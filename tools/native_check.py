@@ -440,12 +440,45 @@ def token_pass(target, paths):
           ("source.now", "tokens.now"), evidence=evidence, label="exact")
 
 
+def future_names(target, paths):
+    module = "from Rattle.seedbed_python.specs.FutureName use"
+    args = ("source.now", "name")
+    inputs = "known.args.source.now known.args.name"
+    state = "known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1"
+    letter = "known.future_letter-letter"
+    read = f"known.loop-pos-test.is {letter}.result {letter}.ensures.model"
+    bound = "length now.text ≤ 17"
+    loop_steps(target, "future_name",
+               (bound + ";", bound + " ×\n      WalkName now.source.now now.args.name now.pos now.text;"),
+               (f"{module} Walk as WalkName", f"{module} begin_name, more_name"),
+               (("loop-pos-init", f"(grind default_tactic, begin_name {inputs} known.new-text.result (grind default_tactic))"),
+                ("loop-pos-preserved", f"""(grind default_tactic,
+        more_name {inputs} {state}
+            {read} known.pos.result known.if-letter-ne0.text
+            (grind default_tactic) (grind default_tactic) (grind default_tactic) known.pos.is)""")))
+    paths(target, "check", "future_name", "fn future_name(source: &[u8], name: TextRange) -> Vec<u8>",
+          "FutureName", "Normalized", "end_name", ("-then-len-ge16",), args,
+          witnesses=("loop-pos.pos", "loop-pos.text", "loop-pos.invariant.1"), evidence={
+              "-then-len-ge16": f"""(inr (known.loop-pos-test.is, {letter}.result,
+        {letter}.ensures.model, grind default_tactic, grind default_tactic))""",
+              "": "(inl (grind default_tactic, refl))",
+          })
+    params = "(source: &[u8], name: TextRange, feature: bool) -> bool"
+    paths(target, "check", "future_spelling", f"fn future_spelling{params}",
+          "FutureWords", "Spelled", "spelling_model", (), (*args, "feature"))
+    paths(target, "check", "future_matches", f"fn future_matches{params}",
+          "FutureWords", "Matched", "matched_model", ("-then-all_ascii",), (*args, "feature"), evidence={
+              "-then-all_ascii": "(inl (grind default_tactic, known.future_spelling.ensures.model))",
+              "": """(inr (grind default_tactic, known.future_name-text.result,
+        known.future_name-text.ensures.model, grind default_tactic))""",
+          })
+    paths(target, "check", "feature_name_ok", "fn feature_name_ok(source: &[u8], name: TextRange) -> bool",
+          "FutureWords", "Permitted", "permitted_model", (), args, evidence="known.future_matches.ensures.model")
+
+
 def tree_views(target, paths):
     for name, model, proof, arguments, result, specs in (
         ("is_future_feature", "Featured", "featured_model", "source: &[u8], name: TextRange", "bool", "FutureWords"),
-        ("feature_name_ok", "Permitted", "permitted_model", "source: &[u8], name: TextRange", "bool", "FutureWords"),
-        ("is_future_module", "FromFuture", "from_future_model",
-         "source: &[u8], module: Option<TextRange>, level: Option<u32>", "bool", "FutureWords"),
         ("stmt_view_of", "StmtOf", "stmt_of_model", "stmt: &Stmt", "StmtView", "TreeReads"),
         ("stmt_view", "StmtSeen", "stmt_seen_model", "arena: &Tree, id: NodeId", "StmtView", "TreeReads"),
         ("is_add_or_subtract", "Adds", "adds_model", "op: Operator", "bool", "TreeReads"),
@@ -460,8 +493,11 @@ def tree_views(target, paths):
     ):
         inputs = tuple(argument.split(":")[0] + (".now" if "&" in argument else "")
                        for argument in arguments.split(", "))
-        inputs = tuple("«module»" if argument == "module" else argument for argument in inputs)
         paths(target, "check", name, f"fn {name}({arguments}) -> {result}", specs, model, proof, (), inputs)
+    paths(target, "check", "is_future_module",
+          "fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool",
+          "FutureWords", "FromFuture", "from_future_model", (), ("source.now", "«module»", "level"),
+          evidence="(grind default_tactic, grind default_tactic, λ name present zero. grind default_tactic)")
 
 
 def alias_checks(target, paths):

@@ -44,5 +44,20 @@ example : verdict "from __future__ import annotations; x = 1; from __future__ im
 example : verdict "from __future__ import annotations\nif 1: pass\nfrom __future__ import nope\n" = some none := by decide +kernel
 example : verdict "from __future__ import annotations\nfrom __future__.x import nope\nfrom __future__ import nope\n" = some none := by decide +kernel
 example : verdict "from ... __future__ import nope\n" = some none := by decide +kernel
+example : Check.featureNameOk (Lexical.utf8 0xE9) ⟨0, 2⟩ = false := by decide +kernel
+example : Check.futureMatches (Lexical.utf8_text "_＿future__") ⟨0, 12⟩ false = true := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
+example : Check.featureNameOk (Lexical.utf8_text "ｎope") ⟨0, 6⟩ = false := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
+example : Check.featureNameOk (Lexical.utf8_text "unicode_literaⅼsX") ⟨0, 19⟩ = false := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
+example : Check.featureNameOk (Lexical.utf8_text "dⅳision") ⟨0, 9⟩ = true := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
+example : Check.featureNameOk (Lexical.utf8_text "diⅵsion") ⟨0, 9⟩ = true := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
+example : Check.featureNameOk (Lexical.utf8_text "neﬅed_scopes") ⟨0, 14⟩ = true := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
+example : Check.featureNameOk (Lexical.utf8_text "generator_ﬆop") ⟨0, 15⟩ = true := by
+  rw [Lexical.utf8_text, String.toList_ofList]; decide +kernel
 
 end Spec.CheckExamples

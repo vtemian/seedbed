@@ -1086,13 +1086,13 @@ def parser.string.debug_pair
     ok (r1, state1)
 
 /-- [seedbed_python::lexer::name::payload]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 413:0-415:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 764:0-766:1 -/
 def lexer.name.payload (byte : Std.U8) : Result Std.U32 := do
   let i ← lift (core.convert.num.FromU32U8.from byte)
   i - 128#u32
 
 /-- [seedbed_python::lexer::name::is_continuation]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 399:0-401:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 750:0-752:1 -/
 def lexer.name.is_continuation (byte : Std.U8) : Result Bool := do
   if 128#u8 <= byte
   then if byte <= 191#u8
@@ -1101,7 +1101,7 @@ def lexer.name.is_continuation (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::lexer::name::second_in_range]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 403:0-411:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 754:0-762:1 -/
 def lexer.name.second_in_range
   (first : Std.U8) (second : Std.U8) : Result Bool := do
   match first with
@@ -1141,7 +1141,7 @@ def lexer.cursor.byte_at
   else ok 0#u8
 
 /-- [seedbed_python::lexer::name::decode_four]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 439:0-457:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 790:0-808:1 -/
 def lexer.name.decode_four
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -1178,7 +1178,7 @@ def lexer.name.decode_four
   else ok none
 
 /-- [seedbed_python::lexer::name::decode_three]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 426:0-437:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 777:0-788:1 -/
 def lexer.name.decode_three
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -1206,7 +1206,7 @@ def lexer.name.decode_three
   else ok none
 
 /-- [seedbed_python::lexer::name::decode_two]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 417:0-424:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 768:0-775:1 -/
 def lexer.name.decode_two
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -1225,7 +1225,7 @@ def lexer.name.decode_two
   else ok none
 
 /-- [seedbed_python::lexer::name::decode]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 389:0-397:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 740:0-748:1 -/
 def lexer.name.decode
   (source : Slice Std.U8) (pos : Std.Usize) :
   Result (Option (Std.U32 × Std.Usize))
@@ -24865,7 +24865,7 @@ def check.kind_at_index
   else ok none
 
 /-- [seedbed_python::check::has_pattern]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1447:4-1454:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1484:4-1491:1 -/
 @[rust_loop]
 def check.has_pattern_loop
   (arena : tree.Tree) (index : Std.Usize) : Result Bool := do
@@ -24923,13 +24923,13 @@ def check.has_pattern_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::has_pattern]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1445:0-1454:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1482:0-1491:1 -/
 @[reducible]
 def check.has_pattern (arena : tree.Tree) : Result Bool := do
   check.has_pattern_loop arena 0#usize
 
 /-- [seedbed_python::check::mark]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1236:0-1241:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1273:0-1278:1 -/
 def check.mark
   (marks : Slice Bool) (id : tree.NodeId) : Result (Slice Bool) := do
   let index ← parser.action.widen id
@@ -24960,7 +24960,7 @@ def check.list_item
     else ok none
 
 /-- [seedbed_python::check::mark_list]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1251:4-1256:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1288:4-1293:5 -/
 @[rust_loop]
 def check.mark_list_loop
   (arena : tree.Tree) (marks : Slice Bool) (list : tree.NodeList)
@@ -24981,7 +24981,7 @@ def check.mark_list_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::mark_list]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1249:0-1257:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1286:0-1294:1 -/
 @[reducible]
 def check.mark_list
   (arena : tree.Tree) (marks : Slice Bool) (list : tree.NodeList) :
@@ -24990,7 +24990,7 @@ def check.mark_list
   check.mark_list_loop arena marks list 0#usize
 
 /-- [seedbed_python::check::mark_optional]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1243:0-1247:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1280:0-1284:1 -/
 def check.mark_optional
   (marks : Slice Bool) (id : Option tree.NodeId) : Result (Slice Bool) := do
   match id with
@@ -24998,7 +24998,7 @@ def check.mark_optional
   | some node => check.mark marks node
 
 /-- [seedbed_python::check::is_imaginary]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1189:0-1193:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1226:0-1230:1 -/
 def check.is_imaginary
   (source : Slice Std.U8) (range : text.TextRange) : Result Bool := do
   if range.end > range.start
@@ -25016,7 +25016,7 @@ def check.is_imaginary
   else ok false
 
 /-- [seedbed_python::check::is_negation]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 970:0-975:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1007:0-1012:1 -/
 def check.is_negation (op : tree.UnaryOperator) : Result Bool := do
   match op with
   | tree.UnaryOperator.Invert => ok false
@@ -25025,7 +25025,7 @@ def check.is_negation (op : tree.UnaryOperator) : Result Bool := do
   | tree.UnaryOperator.USub => ok true
 
 /-- [seedbed_python::check::is_add_or_subtract]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 953:0-968:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 990:0-1005:1 -/
 def check.is_add_or_subtract (op : tree.Operator) : Result Bool := do
   match op with
   | tree.Operator.Add => ok true
@@ -25043,7 +25043,7 @@ def check.is_add_or_subtract (op : tree.Operator) : Result Bool := do
   | tree.Operator.FloorDiv => ok false
 
 /-- [seedbed_python::check::expr_view_of]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1003:0-1051:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1040:0-1088:1 -/
 def check.expr_view_of
   (expr : tree.Expr) (start : Std.Usize) : Result check.ExprView := do
   match expr with
@@ -25107,7 +25107,7 @@ def check.kind_at
   check.kind_at_index arena i
 
 /-- [seedbed_python::check::expr_view]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1053:0-1073:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1090:0-1110:1 -/
 def check.expr_view
   (arena : tree.Tree) (id : tree.NodeId) : Result check.ExprView := do
   let o ← check.kind_at arena id
@@ -25133,7 +25133,7 @@ def check.expr_view
     | tree.NodeKind.TypeParam _ => ok check.ExprView.Other
 
 /-- [seedbed_python::check::is_number_kind]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 991:0-1001:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1028:0-1038:1 -/
 def check.is_number_kind (kind : tree.LiteralKind) : Result Bool := do
   match kind with
   | tree.LiteralKind.Int => ok true
@@ -25161,7 +25161,7 @@ def check.range_at
   else ok { start := 0#usize, «end» := 0#usize }
 
 /-- [seedbed_python::check::is_number_with]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1195:0-1202:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1232:0-1239:1 -/
 def check.is_number_with
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId)
   (imaginary : Bool) :
@@ -25182,7 +25182,7 @@ def check.is_number_with
   | check.ExprView.Other => ok false
 
 /-- [seedbed_python::check::is_real_part]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1204:0-1210:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1241:0-1247:1 -/
 def check.is_real_part
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result Bool
@@ -25201,7 +25201,7 @@ def check.refuse (offset : Std.Usize) : Result error.ParseError := do
   ok (error.ParseError.InvalidSyntax offset)
 
 /-- [seedbed_python::check::check_complex_value]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1212:0-1223:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1249:0-1260:1 -/
 def check.check_complex_value
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result (core.result.Result Unit error.ParseError)
@@ -25224,7 +25224,7 @@ def check.check_complex_value
   | check.ExprView.Other => ok (core.result.Result.Ok ())
 
 /-- [seedbed_python::check::check_complex_keys]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1227:4-1234:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1264:4-1271:1 -/
 @[rust_loop]
 def check.check_complex_keys_loop
   (source : Slice Std.U8) (arena : tree.Tree) (keys : tree.NodeList)
@@ -25253,7 +25253,7 @@ def check.check_complex_keys_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_complex_keys]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1225:0-1234:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1262:0-1271:1 -/
 @[reducible]
 def check.check_complex_keys
   (source : Slice Std.U8) (arena : tree.Tree) (keys : tree.NodeList) :
@@ -25262,7 +25262,7 @@ def check.check_complex_keys
   check.check_complex_keys_loop source arena keys 0#usize
 
 /-- [seedbed_python::check::visit_pattern]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1330:0-1361:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1367:0-1398:1 -/
 def check.visit_pattern
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
   (pattern : tree.Pattern) :
@@ -25293,7 +25293,7 @@ def check.visit_pattern
     ok (core.result.Result.Ok (), marks1)
 
 /-- [seedbed_python::check::mark_handler]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1324:0-1328:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1361:0-1365:1 -/
 def check.mark_handler
   (arena : tree.Tree) (marks : Slice Bool) (handler : tree.ExceptHandler) :
   Result (Slice Bool)
@@ -25302,7 +25302,7 @@ def check.mark_handler
   check.mark_list arena marks body
 
 /-- [seedbed_python::check::mark_case]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1319:0-1322:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1356:0-1359:1 -/
 def check.mark_case
   (arena : tree.Tree) (marks : Slice Bool) (case : tree.MatchCase) :
   Result (Slice Bool)
@@ -25311,7 +25311,7 @@ def check.mark_case
   check.mark_list arena marks1 case.body
 
 /-- [seedbed_python::check::mark_branches]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1266:0-1269:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1303:0-1306:1 -/
 def check.mark_branches
   (arena : tree.Tree) (marks : Slice Bool) (body : tree.NodeList)
   (orelse : tree.NodeList) :
@@ -25321,7 +25321,7 @@ def check.mark_branches
   check.mark_list arena marks1 orelse
 
 /-- [seedbed_python::check::mark_statement]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1271:0-1317:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1308:0-1354:1 -/
 def check.mark_statement
   (arena : tree.Tree) (marks : Slice Bool) (stmt : tree.Stmt) :
   Result (Slice Bool)
@@ -25369,7 +25369,7 @@ def check.mark_statement
   | tree.Stmt.Continue => ok marks
 
 /-- [seedbed_python::check::mark_module]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1259:0-1264:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1296:0-1301:1 -/
 def check.mark_module
   (arena : tree.Tree) (marks : Slice Bool) (module : tree.Mod) :
   Result (Slice Bool)
@@ -25381,7 +25381,7 @@ def check.mark_module
   | tree.Mod.FunctionType _ _ => ok marks
 
 /-- [seedbed_python::check::visit_kind]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1363:0-1386:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1400:0-1423:1 -/
 def check.visit_kind
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
   (kind : tree.NodeKind) :
@@ -25413,7 +25413,7 @@ def check.visit_kind
   | tree.NodeKind.TypeParam _ => ok (core.result.Result.Ok (), marks)
 
 /-- [seedbed_python::check::visit_marked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1388:0-1398:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1425:0-1435:1 -/
 def check.visit_marked
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
   (index : Std.Usize) :
@@ -25425,7 +25425,7 @@ def check.visit_marked
   | some kind => check.visit_kind source arena marks kind
 
 /-- [seedbed_python::check::scan_marked]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1424:4-1431:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1461:4-1468:1 -/
 @[rust_loop]
 def check.scan_marked_loop
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
@@ -25453,7 +25453,7 @@ def check.scan_marked_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::scan_marked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1422:0-1431:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1459:0-1468:1 -/
 def check.scan_marked
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool) :
   Result ((core.result.Result Unit error.ParseError) × (Slice Bool))
@@ -25462,7 +25462,7 @@ def check.scan_marked
   check.scan_marked_loop source arena marks index
 
 /-- [seedbed_python::check::count_marked]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1413:4-1418:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1450:4-1455:5 -/
 @[rust_loop]
 def check.count_marked_loop
   (marks : Slice Bool) (count : Std.Usize) (index : Std.Usize) :
@@ -25481,13 +25481,13 @@ def check.count_marked_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::count_marked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1410:0-1420:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1447:0-1457:1 -/
 @[reducible]
 def check.count_marked (marks : Slice Bool) : Result Std.Usize := do
   check.count_marked_loop marks 0#usize 0#usize
 
 /-- [seedbed_python::check::grow_marks]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1436:4-1443:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1473:4-1480:1 -/
 @[rust_loop]
 def check.grow_marks_loop
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
@@ -25511,7 +25511,7 @@ def check.grow_marks_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::grow_marks]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1433:0-1443:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1470:0-1480:1 -/
 def check.grow_marks
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool) :
   Result ((core.result.Result Unit error.ParseError) × (Slice Bool))
@@ -25520,7 +25520,7 @@ def check.grow_marks
   check.grow_marks_loop source arena marks before true
 
 /-- [seedbed_python::check::fresh_marks]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1403:4-1406:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1440:4-1443:5 -/
 @[rust_loop]
 def check.fresh_marks_loop
   (count : Std.Usize) (marks : alloc.vec.Vec Bool) (index : Std.Usize) :
@@ -25535,13 +25535,13 @@ def check.fresh_marks_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::fresh_marks]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1400:0-1408:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1437:0-1445:1 -/
 @[reducible]
 def check.fresh_marks (count : Std.Usize) : Result (alloc.vec.Vec Bool) := do
   check.fresh_marks_loop count (alloc.vec.Vec.new Bool) 0#usize
 
 /-- [seedbed_python::check::check_complex_parts]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1456:0-1467:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1493:0-1504:1 -/
 def check.check_complex_parts
   (source : Slice Std.U8) (arena : tree.Tree) :
   Result (core.result.Result Unit error.ParseError)
@@ -25567,7 +25567,7 @@ def check.check_complex_parts
   else ok (core.result.Result.Ok ())
 
 /-- [seedbed_python::check::alias_name]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1092:0-1112:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1129:0-1149:1 -/
 def check.alias_name
   (arena : tree.Tree) (id : tree.NodeId) : Result (Option text.TextRange) := do
   let o ← check.kind_at arena id
@@ -25733,6 +25733,638 @@ def check.is_future_feature
                           ]))
                     check.text_is source «name» s9
 
+/-- [seedbed_python::check::future_spelling]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 878:0-884:1 -/
+def check.future_spelling
+  (source : Slice Std.U8) («name» : text.TextRange) (feature : Bool) :
+  Result Bool
+  := do
+  if feature
+  then check.is_future_feature source «name»
+  else
+    let s ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          95#u8, 95#u8, 102#u8, 117#u8, 116#u8, 117#u8, 114#u8, 101#u8, 95#u8,
+          95#u8
+          ]))
+    check.text_is source «name» s
+
+/-- [seedbed_python::lexer::name::constant_scalar]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 183:0-353:1 -/
+def lexer.name.constant_scalar
+  (code : Std.U32) (first : Std.U8) : Result Std.U8 := do
+  let b ←
+    match code with
+    | 7482#uscalar => ok true
+    | 8469#uscalar => ok true
+    | 65326#uscalar => ok true
+    | 119821#uscalar => ok true
+    | 119873#uscalar => ok true
+    | 119925#uscalar => ok true
+    | 119977#uscalar => ok true
+    | 120029#uscalar => ok true
+    | 120081#uscalar => ok true
+    | 120185#uscalar => ok true
+    | 120237#uscalar => ok true
+    | 120289#uscalar => ok true
+    | 120341#uscalar => ok true
+    | 120393#uscalar => ok true
+    | 120445#uscalar => ok true
+    | _ => ok false
+  if b
+  then ok 78#u8
+  else
+    let b1 ←
+      match code with
+      | 186#uscalar => ok true
+      | 7506#uscalar => ok true
+      | 8338#uscalar => ok true
+      | 8500#uscalar => ok true
+      | 65359#uscalar => ok true
+      | 119848#uscalar => ok true
+      | 119900#uscalar => ok true
+      | 119952#uscalar => ok true
+      | 120056#uscalar => ok true
+      | 120108#uscalar => ok true
+      | 120160#uscalar => ok true
+      | 120212#uscalar => ok true
+      | 120264#uscalar => ok true
+      | 120316#uscalar => ok true
+      | 120368#uscalar => ok true
+      | 120420#uscalar => ok true
+      | 120472#uscalar => ok true
+      | _ => ok false
+    if b1
+    then ok 111#u8
+    else
+      let b2 ←
+        match code with
+        | 8319#uscalar => ok true
+        | 8345#uscalar => ok true
+        | 65358#uscalar => ok true
+        | 119847#uscalar => ok true
+        | 119899#uscalar => ok true
+        | 119951#uscalar => ok true
+        | 120003#uscalar => ok true
+        | 120055#uscalar => ok true
+        | 120107#uscalar => ok true
+        | 120159#uscalar => ok true
+        | 120211#uscalar => ok true
+        | 120263#uscalar => ok true
+        | 120315#uscalar => ok true
+        | 120367#uscalar => ok true
+        | 120419#uscalar => ok true
+        | 120471#uscalar => ok true
+        | _ => ok false
+      if b2
+      then ok 110#u8
+      else
+        let b3 ←
+          match code with
+          | 7497#uscalar => ok true
+          | 8337#uscalar => ok true
+          | 8495#uscalar => ok true
+          | 8519#uscalar => ok true
+          | 65349#uscalar => ok true
+          | 119838#uscalar => ok true
+          | 119890#uscalar => ok true
+          | 119942#uscalar => ok true
+          | 120046#uscalar => ok true
+          | 120098#uscalar => ok true
+          | 120150#uscalar => ok true
+          | 120202#uscalar => ok true
+          | 120254#uscalar => ok true
+          | 120306#uscalar => ok true
+          | 120358#uscalar => ok true
+          | 120410#uscalar => ok true
+          | 120462#uscalar => ok true
+          | _ => ok false
+        if b3
+        then ok 101#u8
+        else
+          let b4 ←
+            match code with
+            | 7488#uscalar => ok true
+            | 65332#uscalar => ok true
+            | 119827#uscalar => ok true
+            | 119879#uscalar => ok true
+            | 119931#uscalar => ok true
+            | 119983#uscalar => ok true
+            | 120035#uscalar => ok true
+            | 120087#uscalar => ok true
+            | 120139#uscalar => ok true
+            | 120191#uscalar => ok true
+            | 120243#uscalar => ok true
+            | 120295#uscalar => ok true
+            | 120347#uscalar => ok true
+            | 120399#uscalar => ok true
+            | 120451#uscalar => ok true
+            | _ => ok false
+          if b4
+          then ok 84#u8
+          else
+            let b5 ←
+              match code with
+              | 7512#uscalar => ok true
+              | 7524#uscalar => ok true
+              | 65365#uscalar => ok true
+              | 119854#uscalar => ok true
+              | 119906#uscalar => ok true
+              | 119958#uscalar => ok true
+              | 120010#uscalar => ok true
+              | 120062#uscalar => ok true
+              | 120114#uscalar => ok true
+              | 120166#uscalar => ok true
+              | 120218#uscalar => ok true
+              | 120270#uscalar => ok true
+              | 120322#uscalar => ok true
+              | 120374#uscalar => ok true
+              | 120426#uscalar => ok true
+              | 120478#uscalar => ok true
+              | _ => ok false
+            if b5
+            then ok 117#u8
+            else
+              let b6 ←
+                match code with
+                | 8497#uscalar => ok true
+                | 42995#uscalar => ok true
+                | 65318#uscalar => ok true
+                | 119813#uscalar => ok true
+                | 119865#uscalar => ok true
+                | 119917#uscalar => ok true
+                | 120021#uscalar => ok true
+                | 120073#uscalar => ok true
+                | 120125#uscalar => ok true
+                | 120177#uscalar => ok true
+                | 120229#uscalar => ok true
+                | 120281#uscalar => ok true
+                | 120333#uscalar => ok true
+                | 120385#uscalar => ok true
+                | 120437#uscalar => ok true
+                | _ => ok false
+              if b6
+              then ok 70#u8
+              else
+                let b7 ←
+                  match code with
+                  | 737#uscalar => ok true
+                  | 8343#uscalar => ok true
+                  | 8467#uscalar => ok true
+                  | 8572#uscalar => ok true
+                  | 65356#uscalar => ok true
+                  | 119845#uscalar => ok true
+                  | 119897#uscalar => ok true
+                  | 119949#uscalar => ok true
+                  | 120001#uscalar => ok true
+                  | 120053#uscalar => ok true
+                  | 120105#uscalar => ok true
+                  | 120157#uscalar => ok true
+                  | 120209#uscalar => ok true
+                  | 120261#uscalar => ok true
+                  | 120313#uscalar => ok true
+                  | 120365#uscalar => ok true
+                  | 120417#uscalar => ok true
+                  | 120469#uscalar => ok true
+                  | _ => ok false
+                if b7
+                then ok 108#u8
+                else lexer.name.conversion_scalar code first
+
+/-- [seedbed_python::lexer::name::future_scalar]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 394:0-714:1 -/
+def lexer.name.future_scalar
+  (code : Std.U32) (first : Std.U8) : Result Std.U8 := do
+  let b ←
+    match code with
+    | 7480#uscalar => ok true
+    | 8466#uscalar => ok true
+    | 8556#uscalar => ok true
+    | 65324#uscalar => ok true
+    | 119819#uscalar => ok true
+    | 119871#uscalar => ok true
+    | 119923#uscalar => ok true
+    | 120027#uscalar => ok true
+    | 120079#uscalar => ok true
+    | 120131#uscalar => ok true
+    | 120183#uscalar => ok true
+    | 120235#uscalar => ok true
+    | 120287#uscalar => ok true
+    | 120339#uscalar => ok true
+    | 120391#uscalar => ok true
+    | 120443#uscalar => ok true
+    | _ => ok false
+  if b
+  then ok 76#u8
+  else
+    let b1 ←
+      match code with
+      | 7489#uscalar => ok true
+      | 65333#uscalar => ok true
+      | 119828#uscalar => ok true
+      | 119880#uscalar => ok true
+      | 119932#uscalar => ok true
+      | 119984#uscalar => ok true
+      | 120036#uscalar => ok true
+      | 120088#uscalar => ok true
+      | 120140#uscalar => ok true
+      | 120192#uscalar => ok true
+      | 120244#uscalar => ok true
+      | 120296#uscalar => ok true
+      | 120348#uscalar => ok true
+      | 120400#uscalar => ok true
+      | 120452#uscalar => ok true
+      | _ => ok false
+    if b1
+    then ok 85#u8
+    else
+      let b2 ←
+        match code with
+        | 65075#uscalar => ok true
+        | 65076#uscalar => ok true
+        | 65101#uscalar => ok true
+        | 65102#uscalar => ok true
+        | 65103#uscalar => ok true
+        | 65343#uscalar => ok true
+        | _ => ok false
+      if b2
+      then ok 95#u8
+      else
+        let b3 ←
+          match code with
+          | 7495#uscalar => ok true
+          | 65346#uscalar => ok true
+          | 119835#uscalar => ok true
+          | 119887#uscalar => ok true
+          | 119939#uscalar => ok true
+          | 119991#uscalar => ok true
+          | 120043#uscalar => ok true
+          | 120095#uscalar => ok true
+          | 120147#uscalar => ok true
+          | 120199#uscalar => ok true
+          | 120251#uscalar => ok true
+          | 120303#uscalar => ok true
+          | 120355#uscalar => ok true
+          | 120407#uscalar => ok true
+          | 120459#uscalar => ok true
+          | _ => ok false
+        if b3
+        then ok 98#u8
+        else
+          let b4 ←
+            match code with
+            | 7580#uscalar => ok true
+            | 8573#uscalar => ok true
+            | 65347#uscalar => ok true
+            | 119836#uscalar => ok true
+            | 119888#uscalar => ok true
+            | 119940#uscalar => ok true
+            | 119992#uscalar => ok true
+            | 120044#uscalar => ok true
+            | 120096#uscalar => ok true
+            | 120148#uscalar => ok true
+            | 120200#uscalar => ok true
+            | 120252#uscalar => ok true
+            | 120304#uscalar => ok true
+            | 120356#uscalar => ok true
+            | 120408#uscalar => ok true
+            | 120460#uscalar => ok true
+            | _ => ok false
+          if b4
+          then ok 99#u8
+          else
+            let b5 ←
+              match code with
+              | 7496#uscalar => ok true
+              | 8518#uscalar => ok true
+              | 8574#uscalar => ok true
+              | 65348#uscalar => ok true
+              | 119837#uscalar => ok true
+              | 119889#uscalar => ok true
+              | 119941#uscalar => ok true
+              | 119993#uscalar => ok true
+              | 120045#uscalar => ok true
+              | 120097#uscalar => ok true
+              | 120149#uscalar => ok true
+              | 120201#uscalar => ok true
+              | 120253#uscalar => ok true
+              | 120305#uscalar => ok true
+              | 120357#uscalar => ok true
+              | 120409#uscalar => ok true
+              | 120461#uscalar => ok true
+              | _ => ok false
+            if b5
+            then ok 100#u8
+            else
+              let b6 ←
+                match code with
+                | 7584#uscalar => ok true
+                | 65350#uscalar => ok true
+                | 119839#uscalar => ok true
+                | 119891#uscalar => ok true
+                | 119943#uscalar => ok true
+                | 119995#uscalar => ok true
+                | 120047#uscalar => ok true
+                | 120099#uscalar => ok true
+                | 120151#uscalar => ok true
+                | 120203#uscalar => ok true
+                | 120255#uscalar => ok true
+                | 120307#uscalar => ok true
+                | 120359#uscalar => ok true
+                | 120411#uscalar => ok true
+                | 120463#uscalar => ok true
+                | _ => ok false
+              if b6
+              then ok 102#u8
+              else
+                let b7 ←
+                  match code with
+                  | 7501#uscalar => ok true
+                  | 8458#uscalar => ok true
+                  | 65351#uscalar => ok true
+                  | 119840#uscalar => ok true
+                  | 119892#uscalar => ok true
+                  | 119944#uscalar => ok true
+                  | 120048#uscalar => ok true
+                  | 120100#uscalar => ok true
+                  | 120152#uscalar => ok true
+                  | 120204#uscalar => ok true
+                  | 120256#uscalar => ok true
+                  | 120308#uscalar => ok true
+                  | 120360#uscalar => ok true
+                  | 120412#uscalar => ok true
+                  | 120464#uscalar => ok true
+                  | _ => ok false
+                if b7
+                then ok 103#u8
+                else
+                  let b8 ←
+                    match code with
+                    | 688#uscalar => ok true
+                    | 8341#uscalar => ok true
+                    | 8462#uscalar => ok true
+                    | 65352#uscalar => ok true
+                    | 119841#uscalar => ok true
+                    | 119945#uscalar => ok true
+                    | 119997#uscalar => ok true
+                    | 120049#uscalar => ok true
+                    | 120101#uscalar => ok true
+                    | 120153#uscalar => ok true
+                    | 120205#uscalar => ok true
+                    | 120257#uscalar => ok true
+                    | 120309#uscalar => ok true
+                    | 120361#uscalar => ok true
+                    | 120413#uscalar => ok true
+                    | 120465#uscalar => ok true
+                    | _ => ok false
+                  if b8
+                  then ok 104#u8
+                  else
+                    let b9 ←
+                      match code with
+                      | 7522#uscalar => ok true
+                      | 8305#uscalar => ok true
+                      | 8505#uscalar => ok true
+                      | 8520#uscalar => ok true
+                      | 8560#uscalar => ok true
+                      | 65353#uscalar => ok true
+                      | 119842#uscalar => ok true
+                      | 119894#uscalar => ok true
+                      | 119946#uscalar => ok true
+                      | 119998#uscalar => ok true
+                      | 120050#uscalar => ok true
+                      | 120102#uscalar => ok true
+                      | 120154#uscalar => ok true
+                      | 120206#uscalar => ok true
+                      | 120258#uscalar => ok true
+                      | 120310#uscalar => ok true
+                      | 120362#uscalar => ok true
+                      | 120414#uscalar => ok true
+                      | 120466#uscalar => ok true
+                      | _ => ok false
+                    if b9
+                    then ok 105#u8
+                    else
+                      let b10 ←
+                        match code with
+                        | 7504#uscalar => ok true
+                        | 8344#uscalar => ok true
+                        | 8575#uscalar => ok true
+                        | 65357#uscalar => ok true
+                        | 119846#uscalar => ok true
+                        | 119898#uscalar => ok true
+                        | 119950#uscalar => ok true
+                        | 120002#uscalar => ok true
+                        | 120054#uscalar => ok true
+                        | 120106#uscalar => ok true
+                        | 120158#uscalar => ok true
+                        | 120210#uscalar => ok true
+                        | 120262#uscalar => ok true
+                        | 120314#uscalar => ok true
+                        | 120366#uscalar => ok true
+                        | 120418#uscalar => ok true
+                        | 120470#uscalar => ok true
+                        | _ => ok false
+                      if b10
+                      then ok 109#u8
+                      else
+                        let b11 ←
+                          match code with
+                          | 7510#uscalar => ok true
+                          | 8346#uscalar => ok true
+                          | 65360#uscalar => ok true
+                          | 119849#uscalar => ok true
+                          | 119901#uscalar => ok true
+                          | 119953#uscalar => ok true
+                          | 120005#uscalar => ok true
+                          | 120057#uscalar => ok true
+                          | 120109#uscalar => ok true
+                          | 120161#uscalar => ok true
+                          | 120213#uscalar => ok true
+                          | 120265#uscalar => ok true
+                          | 120317#uscalar => ok true
+                          | 120369#uscalar => ok true
+                          | 120421#uscalar => ok true
+                          | 120473#uscalar => ok true
+                          | _ => ok false
+                        if b11
+                        then ok 112#u8
+                        else
+                          let b12 ←
+                            match code with
+                            | 7511#uscalar => ok true
+                            | 8348#uscalar => ok true
+                            | 65364#uscalar => ok true
+                            | 119853#uscalar => ok true
+                            | 119905#uscalar => ok true
+                            | 119957#uscalar => ok true
+                            | 120009#uscalar => ok true
+                            | 120061#uscalar => ok true
+                            | 120113#uscalar => ok true
+                            | 120165#uscalar => ok true
+                            | 120217#uscalar => ok true
+                            | 120269#uscalar => ok true
+                            | 120321#uscalar => ok true
+                            | 120373#uscalar => ok true
+                            | 120425#uscalar => ok true
+                            | 120477#uscalar => ok true
+                            | _ => ok false
+                          if b12
+                          then ok 116#u8
+                          else
+                            let b13 ←
+                              match code with
+                              | 7515#uscalar => ok true
+                              | 7525#uscalar => ok true
+                              | 8564#uscalar => ok true
+                              | 65366#uscalar => ok true
+                              | 119855#uscalar => ok true
+                              | 119907#uscalar => ok true
+                              | 119959#uscalar => ok true
+                              | 120011#uscalar => ok true
+                              | 120063#uscalar => ok true
+                              | 120115#uscalar => ok true
+                              | 120167#uscalar => ok true
+                              | 120219#uscalar => ok true
+                              | 120271#uscalar => ok true
+                              | 120323#uscalar => ok true
+                              | 120375#uscalar => ok true
+                              | 120427#uscalar => ok true
+                              | 120479#uscalar => ok true
+                              | _ => ok false
+                            if b13
+                            then ok 118#u8
+                            else
+                              let b14 ←
+                                match code with
+                                | 695#uscalar => ok true
+                                | 65367#uscalar => ok true
+                                | 119856#uscalar => ok true
+                                | 119908#uscalar => ok true
+                                | 119960#uscalar => ok true
+                                | 120012#uscalar => ok true
+                                | 120064#uscalar => ok true
+                                | 120116#uscalar => ok true
+                                | 120168#uscalar => ok true
+                                | 120220#uscalar => ok true
+                                | 120272#uscalar => ok true
+                                | 120324#uscalar => ok true
+                                | 120376#uscalar => ok true
+                                | 120428#uscalar => ok true
+                                | 120480#uscalar => ok true
+                                | _ => ok false
+                              if b14
+                              then ok 119#u8
+                              else
+                                let b15 ←
+                                  match code with
+                                  | 696#uscalar => ok true
+                                  | 65369#uscalar => ok true
+                                  | 119858#uscalar => ok true
+                                  | 119910#uscalar => ok true
+                                  | 119962#uscalar => ok true
+                                  | 120014#uscalar => ok true
+                                  | 120066#uscalar => ok true
+                                  | 120118#uscalar => ok true
+                                  | 120170#uscalar => ok true
+                                  | 120222#uscalar => ok true
+                                  | 120274#uscalar => ok true
+                                  | 120326#uscalar => ok true
+                                  | 120378#uscalar => ok true
+                                  | 120430#uscalar => ok true
+                                  | 120482#uscalar => ok true
+                                  | _ => ok false
+                                if b15
+                                then ok 121#u8
+                                else lexer.name.constant_scalar code first
+
+/-- [seedbed_python::lexer::name::future_pair]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 716:0-727:1 -/
+def lexer.name.future_pair
+  (code : Std.U32) (first : Std.U8) (width : Std.Usize) :
+  Result (Std.U8 × Std.Usize × Std.U8)
+  := do
+  let b ← match code with
+            | 8563#uscalar => ok true
+            | _ => ok false
+  if b
+  then ok (105#u8, width, 118#u8)
+  else
+    let b1 ← match code with
+               | 8565#uscalar => ok true
+               | _ => ok false
+    if b1
+    then ok (118#u8, width, 105#u8)
+    else
+      let b2 ←
+        match code with
+        | 64261#uscalar => ok true
+        | 64262#uscalar => ok true
+        | _ => ok false
+      if b2
+      then ok (115#u8, width, 116#u8)
+      else let i ← lexer.name.future_scalar code first
+           ok (i, width, 0#u8)
+
+/-- [seedbed_python::lexer::name::future_letter]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 729:0-738:1 -/
+def lexer.name.future_letter
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Std.U8 × Std.Usize × Std.U8)
+  := do
+  let first ← lexer.cursor.byte_at source start
+  if first < 128#u8
+  then ok (first, 1#usize, 0#u8)
+  else
+    let o ← lexer.name.decode source start
+    match o with
+    | none => ok (first, 1#usize, 0#u8)
+    | some p => let (code, width) := p
+                lexer.name.future_pair code first width
+
+/-- [seedbed_python::check::future_name]: loop 0:
+    Source: 'crates/seedbed_python/src/check.rs', lines 864:4-876:1 -/
+@[rust_loop]
+def check.future_name_loop
+  (source : Slice Std.U8) (i : Std.Usize) (text : alloc.vec.Vec Std.U8)
+  (pos : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if pos < i
+  then
+    let (i1, i2, i3) ← lexer.name.future_letter source pos
+    if i2 = 0#usize
+    then ok (alloc.vec.Vec.new Std.U8)
+    else
+      let i4 ← i - pos
+      if i2 > i4
+      then ok (alloc.vec.Vec.new Std.U8)
+      else
+        let i5 := alloc.vec.Vec.len text
+        if i5 >= 16#usize
+        then ok (alloc.vec.Vec.new Std.U8)
+        else
+          let text1 ← alloc.vec.Vec.push text i1
+          let text2 ←
+            if i3 != 0#u8
+            then alloc.vec.Vec.push text1 i3
+            else ok text1
+          let pos1 ← pos + i2
+          check.future_name_loop source i text2 pos1
+  else ok text
+partial_fixpoint
+
+/-- [seedbed_python::check::future_name]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 861:0-876:1 -/
+@[reducible]
+def check.future_name
+  (source : Slice Std.U8) («name» : text.TextRange) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  check.future_name_loop source «name».end (alloc.vec.Vec.new Std.U8)
+    «name».start
+
 /-- [seedbed_python::check::byte_at]:
     Source: 'crates/seedbed_python/src/check.rs', lines 375:0-377:1 -/
 def check.byte_at
@@ -25772,17 +26404,29 @@ def check.all_ascii
   := do
   check.all_ascii_loop source «end» start
 
-/-- [seedbed_python::check::feature_name_ok]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 861:0-863:1 -/
-def check.feature_name_ok
-  (source : Slice Std.U8) («name» : text.TextRange) : Result Bool := do
+/-- [seedbed_python::check::future_matches]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 886:0-896:1 -/
+def check.future_matches
+  (source : Slice Std.U8) («name» : text.TextRange) (feature : Bool) :
+  Result Bool
+  := do
   let b ← check.all_ascii source «name».start «name».end
   if b
-  then check.is_future_feature source «name»
-  else ok true
+  then check.future_spelling source «name» feature
+  else
+    let text ← check.future_name source «name»
+    let i := alloc.vec.Vec.len text
+    let s := alloc.vec.Vec.deref text
+    check.future_spelling s { start := 0#usize, «end» := i } feature
+
+/-- [seedbed_python::check::feature_name_ok]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 898:0-900:1 -/
+def check.feature_name_ok
+  (source : Slice Std.U8) («name» : text.TextRange) : Result Bool := do
+  check.future_matches source «name» true
 
 /-- [seedbed_python::check::check_alias]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1114:0-1125:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1151:0-1162:1 -/
 def check.check_alias
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result (core.result.Result Unit error.ParseError)
@@ -25798,7 +26442,7 @@ def check.check_alias
          ok (core.result.Result.Err pe)
 
 /-- [seedbed_python::check::check_aliases]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1129:4-1136:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1166:4-1173:1 -/
 @[rust_loop]
 def check.check_aliases_loop
   (source : Slice Std.U8) (arena : tree.Tree) (names : tree.NodeList)
@@ -25827,7 +26471,7 @@ def check.check_aliases_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_aliases]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1127:0-1136:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1164:0-1173:1 -/
 @[reducible]
 def check.check_aliases
   (source : Slice Std.U8) (arena : tree.Tree) (names : tree.NodeList) :
@@ -25836,7 +26480,7 @@ def check.check_aliases
   check.check_aliases_loop source arena names 0#usize
 
 /-- [seedbed_python::check::is_future_module]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1085:0-1090:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1122:0-1127:1 -/
 def check.is_future_module
   (source : Slice Std.U8) (module : Option text.TextRange)
   (level : Option Std.U32) :
@@ -25851,18 +26495,11 @@ def check.is_future_module
     | none => ok false
     | some i =>
       match i with
-      | 0#uscalar =>
-        let s ←
-          lift (Array.to_slice
-            (Array.make 10#usize [
-              95#u8, 95#u8, 102#u8, 117#u8, 116#u8, 117#u8, 114#u8, 101#u8,
-              95#u8, 95#u8
-              ]))
-        check.text_is source «name» s
+      | 0#uscalar => check.future_matches source «name» false
       | _ => ok false
 
 /-- [seedbed_python::check::stmt_view_of]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 890:0-929:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 927:0-966:1 -/
 def check.stmt_view_of (stmt : tree.Stmt) : Result check.StmtView := do
   match stmt with
   | tree.Stmt.FunctionDef _ _ _ _ _ _ _ => ok check.StmtView.Other
@@ -25896,7 +26533,7 @@ def check.stmt_view_of (stmt : tree.Stmt) : Result check.StmtView := do
   | tree.Stmt.Continue => ok check.StmtView.Other
 
 /-- [seedbed_python::check::stmt_view]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 931:0-951:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 968:0-988:1 -/
 def check.stmt_view
   (arena : tree.Tree) (id : tree.NodeId) : Result check.StmtView := do
   let o ← check.kind_at arena id
@@ -25920,7 +26557,7 @@ def check.stmt_view
     | tree.NodeKind.TypeParam _ => ok check.StmtView.Other
 
 /-- [seedbed_python::check::future_import_step]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1138:0-1153:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1175:0-1190:1 -/
 def check.future_import_step
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result (core.result.Result Bool error.ParseError)
@@ -25944,7 +26581,7 @@ def check.future_import_step
   | check.StmtView.Other => ok (core.result.Result.Ok false)
 
 /-- [seedbed_python::check::scan_future_imports]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1170:4-1180:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1207:4-1217:1 -/
 @[rust_loop]
 def check.scan_future_imports_loop
   (source : Slice Std.U8) (arena : tree.Tree) (body : tree.NodeList)
@@ -25970,7 +26607,7 @@ def check.scan_future_imports_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::scan_future_imports]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1162:0-1180:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1199:0-1217:1 -/
 @[reducible]
 def check.scan_future_imports
   (source : Slice Std.U8) (arena : tree.Tree) (body : tree.NodeList)
@@ -25980,7 +26617,7 @@ def check.scan_future_imports
   check.scan_future_imports_loop source arena body «from» true
 
 /-- [seedbed_python::check::is_string_kind]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 977:0-989:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1014:0-1026:1 -/
 def check.is_string_kind (kind : tree.LiteralKind) : Result Bool := do
   match kind with
   | tree.LiteralKind.Int => ok false
@@ -25994,7 +26631,7 @@ def check.is_string_kind (kind : tree.LiteralKind) : Result Bool := do
   | tree.LiteralKind.Ellipsis => ok false
 
 /-- [seedbed_python::check::is_docstring]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1075:0-1083:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1112:0-1120:1 -/
 def check.is_docstring
   (arena : tree.Tree) (id : tree.NodeId) : Result Bool := do
   let sv ← check.stmt_view arena id
@@ -26010,7 +26647,7 @@ def check.is_docstring
   | check.StmtView.Other => ok false
 
 /-- [seedbed_python::check::future_prefix_start]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1155:0-1160:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1192:0-1197:1 -/
 def check.future_prefix_start
   (arena : tree.Tree) (body : tree.NodeList) : Result Std.Usize := do
   let o ← check.list_item arena body 0#usize
@@ -26023,7 +26660,7 @@ def check.future_prefix_start
     else ok 0#usize
 
 /-- [seedbed_python::check::module_body]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 865:0-888:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 902:0-925:1 -/
 def check.module_body (arena : tree.Tree) : Result (Option tree.NodeList) := do
   let o ← check.kind_at arena arena.root
   match o with
@@ -26051,7 +26688,7 @@ def check.module_body (arena : tree.Tree) : Result (Option tree.NodeList) := do
     | tree.NodeKind.TypeParam _ => ok none
 
 /-- [seedbed_python::check::check_future_imports]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1182:0-1187:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1219:0-1224:1 -/
 def check.check_future_imports
   (source : Slice Std.U8) (arena : tree.Tree) :
   Result (core.result.Result Unit error.ParseError)
@@ -27297,188 +27934,6 @@ def check.needs_field
     | token.TokenKind.KwYield => ok false
   ok ((pending || control) || («name» && ((((first >= 128#u8) || (first =
     78#u8)) || (first = 84#u8)) || (first = 70#u8))))
-
-/-- [seedbed_python::lexer::name::constant_scalar]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 183:0-353:1 -/
-def lexer.name.constant_scalar
-  (code : Std.U32) (first : Std.U8) : Result Std.U8 := do
-  let b ←
-    match code with
-    | 7482#uscalar => ok true
-    | 8469#uscalar => ok true
-    | 65326#uscalar => ok true
-    | 119821#uscalar => ok true
-    | 119873#uscalar => ok true
-    | 119925#uscalar => ok true
-    | 119977#uscalar => ok true
-    | 120029#uscalar => ok true
-    | 120081#uscalar => ok true
-    | 120185#uscalar => ok true
-    | 120237#uscalar => ok true
-    | 120289#uscalar => ok true
-    | 120341#uscalar => ok true
-    | 120393#uscalar => ok true
-    | 120445#uscalar => ok true
-    | _ => ok false
-  if b
-  then ok 78#u8
-  else
-    let b1 ←
-      match code with
-      | 186#uscalar => ok true
-      | 7506#uscalar => ok true
-      | 8338#uscalar => ok true
-      | 8500#uscalar => ok true
-      | 65359#uscalar => ok true
-      | 119848#uscalar => ok true
-      | 119900#uscalar => ok true
-      | 119952#uscalar => ok true
-      | 120056#uscalar => ok true
-      | 120108#uscalar => ok true
-      | 120160#uscalar => ok true
-      | 120212#uscalar => ok true
-      | 120264#uscalar => ok true
-      | 120316#uscalar => ok true
-      | 120368#uscalar => ok true
-      | 120420#uscalar => ok true
-      | 120472#uscalar => ok true
-      | _ => ok false
-    if b1
-    then ok 111#u8
-    else
-      let b2 ←
-        match code with
-        | 8319#uscalar => ok true
-        | 8345#uscalar => ok true
-        | 65358#uscalar => ok true
-        | 119847#uscalar => ok true
-        | 119899#uscalar => ok true
-        | 119951#uscalar => ok true
-        | 120003#uscalar => ok true
-        | 120055#uscalar => ok true
-        | 120107#uscalar => ok true
-        | 120159#uscalar => ok true
-        | 120211#uscalar => ok true
-        | 120263#uscalar => ok true
-        | 120315#uscalar => ok true
-        | 120367#uscalar => ok true
-        | 120419#uscalar => ok true
-        | 120471#uscalar => ok true
-        | _ => ok false
-      if b2
-      then ok 110#u8
-      else
-        let b3 ←
-          match code with
-          | 7497#uscalar => ok true
-          | 8337#uscalar => ok true
-          | 8495#uscalar => ok true
-          | 8519#uscalar => ok true
-          | 65349#uscalar => ok true
-          | 119838#uscalar => ok true
-          | 119890#uscalar => ok true
-          | 119942#uscalar => ok true
-          | 120046#uscalar => ok true
-          | 120098#uscalar => ok true
-          | 120150#uscalar => ok true
-          | 120202#uscalar => ok true
-          | 120254#uscalar => ok true
-          | 120306#uscalar => ok true
-          | 120358#uscalar => ok true
-          | 120410#uscalar => ok true
-          | 120462#uscalar => ok true
-          | _ => ok false
-        if b3
-        then ok 101#u8
-        else
-          let b4 ←
-            match code with
-            | 7488#uscalar => ok true
-            | 65332#uscalar => ok true
-            | 119827#uscalar => ok true
-            | 119879#uscalar => ok true
-            | 119931#uscalar => ok true
-            | 119983#uscalar => ok true
-            | 120035#uscalar => ok true
-            | 120087#uscalar => ok true
-            | 120139#uscalar => ok true
-            | 120191#uscalar => ok true
-            | 120243#uscalar => ok true
-            | 120295#uscalar => ok true
-            | 120347#uscalar => ok true
-            | 120399#uscalar => ok true
-            | 120451#uscalar => ok true
-            | _ => ok false
-          if b4
-          then ok 84#u8
-          else
-            let b5 ←
-              match code with
-              | 7512#uscalar => ok true
-              | 7524#uscalar => ok true
-              | 65365#uscalar => ok true
-              | 119854#uscalar => ok true
-              | 119906#uscalar => ok true
-              | 119958#uscalar => ok true
-              | 120010#uscalar => ok true
-              | 120062#uscalar => ok true
-              | 120114#uscalar => ok true
-              | 120166#uscalar => ok true
-              | 120218#uscalar => ok true
-              | 120270#uscalar => ok true
-              | 120322#uscalar => ok true
-              | 120374#uscalar => ok true
-              | 120426#uscalar => ok true
-              | 120478#uscalar => ok true
-              | _ => ok false
-            if b5
-            then ok 117#u8
-            else
-              let b6 ←
-                match code with
-                | 8497#uscalar => ok true
-                | 42995#uscalar => ok true
-                | 65318#uscalar => ok true
-                | 119813#uscalar => ok true
-                | 119865#uscalar => ok true
-                | 119917#uscalar => ok true
-                | 120021#uscalar => ok true
-                | 120073#uscalar => ok true
-                | 120125#uscalar => ok true
-                | 120177#uscalar => ok true
-                | 120229#uscalar => ok true
-                | 120281#uscalar => ok true
-                | 120333#uscalar => ok true
-                | 120385#uscalar => ok true
-                | 120437#uscalar => ok true
-                | _ => ok false
-              if b6
-              then ok 70#u8
-              else
-                let b7 ←
-                  match code with
-                  | 737#uscalar => ok true
-                  | 8343#uscalar => ok true
-                  | 8467#uscalar => ok true
-                  | 8572#uscalar => ok true
-                  | 65356#uscalar => ok true
-                  | 119845#uscalar => ok true
-                  | 119897#uscalar => ok true
-                  | 119949#uscalar => ok true
-                  | 120001#uscalar => ok true
-                  | 120053#uscalar => ok true
-                  | 120105#uscalar => ok true
-                  | 120157#uscalar => ok true
-                  | 120209#uscalar => ok true
-                  | 120261#uscalar => ok true
-                  | 120313#uscalar => ok true
-                  | 120365#uscalar => ok true
-                  | 120417#uscalar => ok true
-                  | 120469#uscalar => ok true
-                  | _ => ok false
-                if b7
-                then ok 108#u8
-                else lexer.name.conversion_scalar code first
 
 /-- [seedbed_python::lexer::name::constant_letter]:
     Source: 'crates/seedbed_python/src/lexer/name.rs', lines 355:0-364:1 -/

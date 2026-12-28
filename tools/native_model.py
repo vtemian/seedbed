@@ -51,6 +51,7 @@ ROOTS = (
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
     (port_chunks.MODULE, "tokenize-loop-eq_def"),
     (port_chunks.MODULE, "constant-word-loop-eq_def"),
+    (port_chunks.MODULE, "future_name-loop-eq_def"),
     (port_chunks.MODULE, "check-fields-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
     (port_chunks.MODULE, "lex_dedents_loop-eq_def"),
@@ -2968,13 +2969,16 @@ def lex_name(target):
 
 def scalar_keys(source, function, labels):
     body = source.split(f"fn {function}(", 1)[1].split("\n}", 1)[0]
-    groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return b'(.)';", body)
-    if [label for _, label in groups] != list(labels):
+    result = r"\(b'(.)', width, b'(.)'\)" if function == "future_pair" else r"b'(.)'"
+    groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return " + result + ";", body)
+    if ["".join(label) for _, *label in groups] != list(labels):
         raise ValueError(f"unexpected {function} cases")
-    return [[int(key, 0) for key in keys.split("|")] for keys, _ in groups]
+    return [[int(key, 0) for key in keys.split("|")] for keys, *_ in groups]
 
 
 CONSTANT_LETTERS = "NoneTuFl"
+FUTURE_LETTERS = "LU_bcdfghimptvwy"
+FUTURE_PAIRS = ("iv", "vi", "st")
 
 
 def conversion_keys(source):
@@ -2983,17 +2987,23 @@ def conversion_keys(source):
     for keys, name in zip(groups, ("ascii", "repr", "str"), strict=True):
         codes = " ∷ ".join(map(str, keys))
         text += f"\nabbrev pub {name}_keys : List ℕ\n{name}_keys = {codes} ∷ []\n"
-    groups = scalar_keys(source, "constant_scalar", CONSTANT_LETTERS)
-    text += "\nabbrev pub constants : List (ℕ × List ℕ)\nconstants =\n"
-    for letter, keys in zip(CONSTANT_LETTERS, groups, strict=True):
-        codes = " ∷ ".join(map(str, keys))
-        text += f"    ({ord(letter)}, {codes} ∷ []) ∷\n"
-    return text + "    []\n"
+    for function, labels, name in (("constant_scalar", CONSTANT_LETTERS, "constants"),
+                                   ("future_scalar", FUTURE_LETTERS, "features"),
+                                   ("future_pair", FUTURE_PAIRS, "pairs")):
+        groups = scalar_keys(source, function, labels)
+        kind = "(ℕ × ℕ)" if function == "future_pair" else "ℕ"
+        text += f"\nabbrev pub {name} : List ({kind} × List ℕ)\n{name} =\n"
+        for label, keys in zip(labels, groups, strict=True):
+            codes = " ∷ ".join(map(str, keys))
+            value = ord(label) if len(label) == 1 else (ord(label[0]), ord(label[1]))
+            text += f"    ({value}, {codes} ∷ []) ∷\n"
+        text += "    []\n"
+    return text
 
 
-def link_letter(target, name, letters, scalar, model, fallback, prefix):
+def link_scalar(target, function, labels, model, proof, fallback):
     source = (target / "src/lexer/name.rt").read_text()
-    groups = scalar_keys(source, f"{name}_scalar", letters)
+    groups = scalar_keys(source, function, labels)
 
     def number(index):
         return f"-{index + 1}" if index else ""
@@ -3015,11 +3025,20 @@ def link_letter(target, name, letters, scalar, model, fallback, prefix):
           | inr way ↦ way.matches!in_default{other}.is ], {scalar_case(index + 1, matched)})"""
 
     branches = tuple(f"-then-matches{number(i)}" for i in range(len(groups)))
-    paths(target, "lexer/name", f"{name}_scalar", f"fn {name}_scalar(code: u32, first: u8) -> u8",
-          "ConversionScalar", scalar, "scalar_model" if name == "conversion" else "constant_scalar_model", branches, ("code", "first"),
+    if function == "future_pair":
+        signature = "fn future_pair(code: u32, first: u8, width: usize) -> (u8, usize, u8)"
+        args = ("code", "first", "width")
+    else:
+        signature = f"fn {function}(code: u32, first: u8) -> u8"
+        args = ("code", "first")
+    paths(target, "lexer/name", function, signature, "ConversionScalar", model, proof, branches, args,
           evidence={suffix: f"({scalar_case(0, i)})" for i, suffix in enumerate((*branches, ""))})
-    signature = f"{prefix}fn {name}_letter(source: &[u8], start: usize) -> (u8, usize)"
-    proof = "letter_model" if name == "conversion" else "constant_letter_model"
+
+
+def link_letter(target, name, model, proof):
+    result = "(u8, usize, u8)" if name == "future" else "(u8, usize)"
+    child = "future_pair" if name == "future" else f"{name}_scalar"
+    signature = f"pub(crate) fn {name}_letter(source: &[u8], start: usize) -> {result}"
     paths(target, "lexer/name", f"{name}_letter", signature, "ConversionLetter", model, proof,
           ("-then-first-lt128",), ("source.now", "start"),
           witnesses=("byte_at-first.result", "byte_at-first.ensures.model"), evidence={
@@ -3027,7 +3046,7 @@ def link_letter(target, name, letters, scalar, model, fallback, prefix):
               "": f"""(inr (grind only known.if-first-lt128.is, known.decode.result, known.decode.ensures.model,
         elim known.match-decode.branch [
           | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is,
-              (way.{name}_scalar.result, way.{name}_scalar.ensures.model, way.value-is))
+              (way.{child}.result, way.{child}.ensures.model, way.value-is))
           | inr way ↦ (None, way.in-None.is, way.value-is) ]))""",
           })
 
@@ -3035,12 +3054,22 @@ def link_letter(target, name, letters, scalar, model, fallback, prefix):
 def conversion_letter(target):
     source = (target / "src/lexer/name.rt").read_text()
     (target / "specs/ConversionKeys.antt").write_text(conversion_keys(source))
-    link_letter(target, "conversion", "ars", "Scalar", "Letter", "refl", "pub(crate) ")
+    link_scalar(target, "conversion_scalar", "ars", "Scalar", "scalar_model", "refl")
+    link_letter(target, "conversion", "Letter", "letter_model")
 
 
 def constant_letter(target):
-    link_letter(target, "constant", CONSTANT_LETTERS, "Constant", "ConstantLetter",
-                "known.conversion_scalar.ensures.model", "pub(crate) ")
+    link_scalar(target, "constant_scalar", CONSTANT_LETTERS, "Constant", "constant_scalar_model",
+                "known.conversion_scalar.ensures.model")
+    link_letter(target, "constant", "ConstantLetter", "constant_letter_model")
+
+
+def future_letter(target):
+    link_scalar(target, "future_scalar", FUTURE_LETTERS, "Future", "future_scalar_model",
+                "known.constant_scalar.ensures.model")
+    link_scalar(target, "future_pair", FUTURE_PAIRS, "FuturePair", "future_pair_model",
+                "(known.future_scalar.result, known.future_scalar.ensures.model, refl)")
+    link_letter(target, "future", "FutureLetter", "future_letter_model")
 
 
 
@@ -9026,7 +9055,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "Bypass", "Skip", "BareName", "KeywordGate", "PatternMark", "ListEqual", "StatementEntry", "StatementItems", "OneBatch",
-               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "NoEscape", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "AliasSpan", "NoAlias", "StreamNeeds", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
+               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "NoEscape", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "AliasSpan", "NoAlias", "StreamNeeds", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureName", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
     "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "WholeCorrect", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
@@ -9388,6 +9417,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_fields.attach(target, paths)
     native_ascii_source.attach(target, paths)
     native_no_alias.attach(target, paths)
+    native_check.future_names(target, paths)
     native_check.tree_views(target, paths)
     native_check.alias_checks(target, paths)
     native_check.future_step(target, paths)
@@ -9413,6 +9443,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     range_search(target)
     conversion_letter(target)
     constant_letter(target)
+    future_letter(target)
     native_constant.word(target, paths)
     native_constant.names(target, paths)
     name_widths(target)

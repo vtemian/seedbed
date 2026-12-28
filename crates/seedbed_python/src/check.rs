@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
-use crate::lexer::{constant_letter, constant_name, conversion_letter};
+use crate::lexer::{constant_letter, constant_name, conversion_letter, future_letter};
 use crate::parser::action::widen;
 use crate::parser::parse_tracked;
 use crate::text::TextRange;
@@ -858,8 +858,45 @@ fn is_future_feature(source: &[u8], name: TextRange) -> bool {
         || text_is(source, name, b"annotations")
 }
 
+fn future_name(source: &[u8], name: TextRange) -> Vec<u8> {
+    let mut text = Vec::new();
+    let mut pos = name.start;
+    while pos < name.end {
+        let letter = future_letter(source, pos);
+        if letter.1 == 0 || letter.1 > name.end - pos || text.len() >= 16 {
+            return Vec::new();
+        }
+        text.push(letter.0);
+        if letter.2 != 0 {
+            text.push(letter.2);
+        }
+        pos += letter.1;
+    }
+    text
+}
+
+fn future_spelling(source: &[u8], name: TextRange, feature: bool) -> bool {
+    if feature {
+        is_future_feature(source, name)
+    } else {
+        text_is(source, name, b"__future__")
+    }
+}
+
+fn future_matches(source: &[u8], name: TextRange, feature: bool) -> bool {
+    if all_ascii(source, name.start, name.end) {
+        return future_spelling(source, name, feature);
+    }
+    let text = future_name(source, name);
+    let normalized = TextRange {
+        start: 0,
+        end: text.len(),
+    };
+    future_spelling(&text, normalized, feature)
+}
+
 fn feature_name_ok(source: &[u8], name: TextRange) -> bool {
-    !all_ascii(source, name.start, name.end) || is_future_feature(source, name)
+    future_matches(source, name, true)
 }
 
 fn module_body(arena: &Tree) -> Option<NodeList> {
@@ -1084,7 +1121,7 @@ fn is_docstring(arena: &Tree, id: NodeId) -> bool {
 
 fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool {
     match (module, level) {
-        (Some(name), Some(0)) => text_is(source, name, b"__future__"),
+        (Some(name), Some(0)) => future_matches(source, name, false),
         (Some(..) | None, Some(..) | None) => false,
     }
 }
@@ -1752,7 +1789,24 @@ mod tests {
         ));
         assert!(!refused("from .__future__ import braces\n"));
         assert!(!refused("from __future__.x import braces\n"));
-        assert!(!refused("from __future__ import \u{ff4e}ope\n"));
+        assert!(refused("from __future__ import \u{ff4e}ope\n"));
+    }
+
+    #[test]
+    fn future_imports_compare_normalized_module_and_feature_names() {
+        assert!(refused("from __future__ import é\n"));
+        assert!(refused("from __ｆuture__ import nope\n"));
+        assert!(refused("from _＿future__ import annotations, ｂraces\n"));
+        assert!(refused("from __future__ import annótations\n"));
+        assert!(refused("from __future__ import unicode_literaⅼsX\n"));
+        assert!(!refused("from __ｆuture__ import ａnnotations as é\n"));
+        assert!(!refused("from __future__ import dⅳision, diⅵsion\n"));
+        assert!(!refused(
+            "from __future__ import neﬅed_scopes, generator_ﬆop\n"
+        ));
+        assert!(!refused("from _＿future__ import unicode_literaⅼs\n"));
+        assert!(!refused("from .__ｆuture__ import é\n"));
+        assert!(!refused("x = 0\nfrom __ｆuture__ import é\n"));
     }
 
     #[test]

@@ -190,6 +190,12 @@ check-check_escapes = record {
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
+abbrev pub check-future_name {𝓁} : parser_frames.check-future_name-given {𝓁, _}
+check-future_name = record {
+  loop-pos = λ now. length now.text ≤ 17;
+  loop-pos-measure = λ now. now.args.name.end - now.pos;
+}
+
 abbrev pub check-check_aliases {𝓁} : parser_frames.check-check_aliases-given {𝓁, _}
 check-check_aliases = record {
   loop-offset = λ _. Unit {0};

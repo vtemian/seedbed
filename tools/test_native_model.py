@@ -1,3 +1,4 @@
+import __future__
 import re
 import tempfile
 import unicodedata
@@ -739,11 +740,15 @@ class ImplementationLinks(unittest.TestCase):
         original = (self.root / "src/check.rt").read_text()
         self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
         check = native_model.native_check
-        for step in (check.tree_views, check.alias_checks, check.future_step, check.future_scan):
+        for step in (check.future_names, check.tree_views, check.alias_checks, check.future_step, check.future_scan):
             step(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
         for contract in ("model { futurewords.FromFuture source.now «module» level result }",
+                         "model { futurename.Normalized source.now name result }",
+                         "model { futurewords.Spelled source.now name feature result }",
+                         "model { futurewords.Matched source.now name feature result }",
+                         "model { futurewords.Permitted source.now name result }",
                          "model { treereads.Prefixed arena.now body result }",
                          "model { aliasloop.Aliases source.now arena.now names result }",
                          "model { futurescan.Scanned source.now arena.now body from result }",
@@ -751,9 +756,12 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, source.count(f"ensures {contract}"))
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         self.assertEqual(2, invariants.count("WalkAliases"))
+        self.assertEqual(2, invariants.count("WalkName"))
         self.assertEqual(2, invariants.count("WalkFuture"))
         proof = self.lib.read_text()
         for goal in ("check_aliases-returns-in_err-check_alias-clause-model",
+                     "future_name-loop-pos-preserved", "future_name-returns-then-len-ge16-clause-model",
+                     "future_matches-returns-then-all_ascii-clause-model", "future_matches-returns-clause-model",
                      "future_import_step-returns-then-not-is_future_module-clause-model",
                      "scan_future_imports-loop-more-preserved", "scan_future_imports-returns-in_err-more-clause-model",
                      "check_future_imports-returns-clause-exact"):
@@ -5812,12 +5820,66 @@ class ImplementationLinks(unittest.TestCase):
             for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
                 row = keys.split(f"{label}_keys = ", 1)[1].splitlines()[0]
                 classes[letter] = list(map(int, re.findall(r"\d+", row)))
-            for row in keys.split("constants =\n", 1)[1].splitlines()[:-1]:
+            for row in keys.split("constants =\n", 1)[1].split("\n\n", 1)[0].splitlines()[:-1]:
                 letter, *codes = map(int, re.findall(r"\d+", row))
                 classes[chr(letter)] = codes
             self.assertEqual(classes, expected, path)
             with self.assertRaisesRegex(ValueError, "constant_scalar"):
                 native_model.conversion_keys(source.replace("return b'N';", "return b'T';"))
+
+    def test_future_tables_cover_every_nfkc_identifier_fragment(self):
+        names = ("None", "True", "False", "__future__", *__future__.all_feature_names)
+        expected = {}
+        for n in range(128, 0x110000):
+            c = chr(n)
+            if ("x" + c).isidentifier():
+                folded = unicodedata.normalize("NFKC", c)
+                if any(folded in name for name in names):
+                    expected[n] = folded
+        self.assertEqual({value for value in expected.values() if len(value) > 1}, {"iv", "vi", "st"})
+        root = native_model.link.RATTLE
+        rust = root.parents[1] / "crates/seedbed_python/src/lexer/name.rs"
+        for path in (rust, root / "src/lexer/name.rt"):
+            source = path.read_text()
+            keys = native_model.conversion_keys(source)
+            actual = {}
+            for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
+                row = keys.split(f"{label}_keys = ", 1)[1].splitlines()[0]
+                for code in map(int, re.findall(r"\d+", row)):
+                    self.assertNotIn(code, actual)
+                    actual[code] = letter
+            for table, width in (("constants", 1), ("features", 1), ("pairs", 2)):
+                rows = keys.split(f"{table} =\n", 1)[1].split("\n\n", 1)[0].splitlines()[:-1]
+                for row in rows:
+                    values = list(map(int, re.findall(r"\d+", row)))
+                    for code in values[width:]:
+                        self.assertNotIn(code, actual)
+                        actual[code] = "".join(map(chr, values[:width]))
+            self.assertEqual(actual, expected, path)
+            with self.assertRaisesRegex(ValueError, "future_pair"):
+                native_model.conversion_keys(source.replace("width, b'v'", "width, b'i'"))
+
+    def test_future_letters_link_pairs_the_scalar_fallback_and_utf8_decoder(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        (self.root / "specs").mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.conversion_letter(self.root)
+        native_model.constant_letter(self.root)
+        native_model.future_letter(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { conversionscalar.Future code first result }", linked)
+        self.assertIn("ensures model { conversionscalar.FuturePair code first width result }", linked)
+        self.assertIn("ensures model { conversionletter.FutureLetter source.now start result }", linked)
+        proofs = self.lib.read_text()
+        self.assertEqual(proofs.count("known = future_scalar_model "), len(native_model.FUTURE_LETTERS) + 1)
+        self.assertEqual(proofs.count("known = future_pair_model "), 4)
+        self.assertIn("known.constant_scalar.ensures.model", proofs)
+        self.assertIn("known.future_scalar.ensures.model", proofs)
+        self.assertEqual(proofs.count("known = future_letter_model "), 2)
+        self.assertIn("way.future_pair.ensures.model", proofs)
 
     def test_constant_words_link_guards_each_letter_and_the_three_spellings(self):
         source = self.root / "src/lexer/name.rt"

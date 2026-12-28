@@ -1,5 +1,5 @@
 import Spec.Actions
-import Spec.ConstantName
+import Spec.FutureName
 
 namespace Spec
 
@@ -196,15 +196,24 @@ def isFutureFeature (src : List Nat) (nm : Span) : Bool :=
     "print_function", "unicode_literals", "barry_as_FLUFL", "generator_stop",
     "annotations"].any (fun w => textIs src nm (wordBytes w))
 
+def futureSpelling (src : List Nat) (nm : Span) (feature : Bool) : Bool :=
+  if feature then isFutureFeature src nm else textIs src nm (wordBytes "__future__")
+
+def futureMatches (src : List Nat) (nm : Span) (feature : Bool) : Bool :=
+  if (bytesIn src nm.start nm.stop).all isAscii then futureSpelling src nm feature
+  else
+    let normalized := futureName src nm
+    futureSpelling normalized ⟨0, normalized.length⟩ feature
+
 def featureNameOk (src : List Nat) (nm : Span) : Bool :=
-  !(bytesIn src nm.start nm.stop).all isAscii || isFutureFeature src nm
+  futureMatches src nm true
 
 def isDocstring : Node → Bool
   | .expr (.constant .Str _) _ => true
   | _ => false
 
 def isFutureFrom (src : List Nat) : Node → Bool
-  | .importFrom (some m) _ level _ => level == 0 && textIs src m (wordBytes "__future__")
+  | .importFrom (some m) _ level _ => level == 0 && futureMatches src m false
   | _ => false
 
 def aliasBad (src : List Nat) : Node → Bool

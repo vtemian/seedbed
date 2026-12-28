@@ -1060,8 +1060,9 @@ properties do not specify which escapes must be accepted.
 The future-import and complex-key scans are also total. The contracts
 give the exact kind, source range, starting offset and list element
 lookups, including their results outside the tree. `specs/Future.antt`
-follows `Spec.Check` for the ten feature names, the non-ASCII exception
-and the spelling of `__future__` at level zero. The imaginary-number
+fixes the ten feature spellings and the level-zero module name
+`__future__`. The direct contracts cover ASCII decisions and bound the
+buffer for normalized names. The imaginary-number
 test checks the bounds and the final `j` or `J`. These proofs cover the
 predicates used by the scans. They leave the choice of which statements
 and patterns to visit open.
@@ -4196,7 +4197,10 @@ compares the two implementations with the shared specification.
 `check_future_imports` matches on every source and tree, including
 trees with list items or a root outside the arena. `linked/TreeViews.antt`
 states what each tree lookup reads, and `linked/TreeReads.antt` proves
-that the extracted lookups read the same. `linked/FutureScan.antt`
+that the extracted lookups read the same. `linked/FutureName.antt` follows
+the normalized bytes for a non-ASCII span, including two-letter expansions.
+`linked/FutureWords.antt` compares the module and imported names on both
+the ASCII and normalized paths. `linked/FutureScan.antt`
 follows the statements after the docstring up to the first one that is
 no future import.
 

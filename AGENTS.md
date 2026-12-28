@@ -2963,10 +2963,12 @@ The six checks in error priority order are as follows.
    cannot exceed that many digits, so only longer tokens need a digit scan.
 5. `check_future_imports` (`futureFeature`, a tree check): walks from `tree.root` to the `Module`
    body prefix CPython's future scan reads (an optional leading docstring statement, an `Expr` of
-   a str `Constant`, then consecutive `ImportFrom` statements). An `ImportFrom` whose module text
-   is exactly `__future__` at level 0 with an alias that is not one of the ten features is
-   refused (`*`, `braces` and `nope` included). The module and alias text are read from the source
-   through their spans.
+   a str `Constant`, then consecutive `ImportFrom` statements). For a level-zero import from
+   `__future__`, each imported name must match one of the ten features. The check reads the
+   module and imported names through their source spans. It compares ASCII bytes directly.
+   For other names it maps the Unicode identifier characters that can normalize to part of a
+   recognized spelling, including the two-letter expansions `iv`, `vi` and `st`. The target of
+   an `as` clause has no effect on the check.
 6. `check_complex_parts` (`complexPart`, a tree check): a `MatchValue`, and each key of a
    `MatchMapping`, whose value is a `BinOp` with `Add` or `Sub` must have a real left part (a
    number that is not imaginary, or a `USub` of one) and an imaginary right part. Imaginary-ness is
@@ -3020,8 +3022,6 @@ Left as documented differences, none of which the pass can refuse:
 - `\N{name}` is checked for its structure only: `'\N{foo}'` is accepted here and refused by CPython,
   because the lookup needs the Unicode name database, which a `no_std` crate with no dependency
   does not have.
-- Non-ASCII names in a `__future__` import are accepted without normalization. CPython
-  applies NFKC and can refuse the result, as in `from __future__ import é`.
 - `barry_as_FLUFL`: `from __future__ import barry_as_FLUFL` is accepted as a feature, but it does
   not switch the `<>` check; `<>` stays refused and `!=` stays accepted. seedbed does not support
   `barry_as_FLUFL` by design.
@@ -4556,9 +4556,8 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   integer literal. `_PyPegen_check_barry_as_flufl` refuses a `NOTEQUAL` token spelled `<>` (and
   `!=` under `barry_as_FLUFL`); `<>` is refused here by the grammar and `barry_as_FLUFL` is not
   supported.
-- What the check pass leaves accepted is listed at the end of Check pass: the `\N{name}` lookup,
-  non-ASCII names in a `__future__` import (NFKC), `barry_as_FLUFL`, and what only
-  `compile` refuses.
+- Check pass lists the remaining exceptions for the `\N{name}` lookup, `barry_as_FLUFL`
+  and what only `compile` refuses.
 - The import rules (`import_from` above all) leave the refusal of `from __future__ import <name>`
   to the check pass (`check_future_imports`). A relative level has no limit here beyond `u32`
   (`TooLarge`).
@@ -5685,8 +5684,7 @@ Where seedbed differs from CPython (details in the Tokens, Check pass and Known 
   only in `compile`), and a token list of more than 1431655765 significant tokens (`TooLarge`). The
   encoding declaration is read on lines that end at `\n` only, as `tokenize.detect_encoding` does, where
   the interpreter also ends a line at a lone `\r`.
-- Accepted here, refused by CPython's `ast.parse`: `\N{name}` with an unknown name and non-ASCII names in
-  a `__future__` import (the check pass lacks the Unicode name database and general NFKC).
+- A `\N{name}` escape with an unknown name is accepted here and refused by CPython's `ast.parse`.
 - Accepted by both, refused only by `compile`: duplicate parameter names, `case [*a, *b]`, duplicate
   mapping keys and the other symbol-table errors.
 - A few inputs that `tokenize` lets through and only `compile` refuses are refused by the tokenizer here
