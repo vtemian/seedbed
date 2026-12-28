@@ -1,0 +1,8 @@
+from Rattle.seedbed_css.types use parser-Node as Node
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, ℕ, ◌≡◌, ◌++◌
+
+abbrev pub Source : List Node → ℕ → Type 0
+Source nodes size =
+    (body : List Node) ×
+    nodes ≡ (body ++ [ record { kind = 1; start = size; end = size; first = length body } ]) ++
+      [ record { kind = 29; start = 0; end = size; first = 0 } ]

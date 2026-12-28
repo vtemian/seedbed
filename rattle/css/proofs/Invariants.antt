@@ -75,3 +75,29 @@ lexer-digits = record {
   loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
   loop-i-measure = λ now. length now.s - now.i;
 }
+
+abbrev pub parser-links {𝓁} : given.parser-links-given {𝓁, _}
+parser-links = record {
+  loop-i = λ now. now.i ≤ length now.ts.now × length now.jumps ≡ now.i;
+  loop-i-measure = λ now. length now.ts - now.i;
+}
+
+abbrev pub parser-skip {𝓁} : given.parser-skip-given {𝓁, _}
+parser-skip = record {
+  loop-i = λ now. now.start ≤ now.i;
+  loop-i-measure = λ now. length now.ts - now.i;
+}
+
+abbrev pub parser-classify {𝓁} : given.parser-classify-given {𝓁, _}
+parser-classify = record {
+  loop-i = λ now. now.value ≤ now.i;
+  loop-i-measure = λ now. length now.ts - now.i;
+}
+
+abbrev pub parser-build {𝓁} : given.parser-build-given {𝓁, _}
+parser-build = record {
+  loop-i = λ now. now.i ≤ length now.ts.now;
+  loop-i-measure = λ now. length now.ts - now.i;
+  loop-stack = λ now. 0 ≤ length now.stack;
+  loop-stack-measure = λ now. length now.stack;
+}
