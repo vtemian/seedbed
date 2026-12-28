@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod DeclaratorGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Goal, Calls, Need, empty, one, both,
+    binding-variable, destructure, target, annotation, initialize
+from Rattle.seedbed_typescript.specs.VariableDecision cap use Marker, marker
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.CompositionAt cap use next, stop
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.VariableProduction cap as item
+use Rattle.seedbed_typescript.specs.AnnotationProduction as ty
+use Rattle.seedbed_typescript.specs.InitializerProduction as init
+
+abbrev pub Name : Bool → Parser → Parser → Type 0
+Name allow a q = (p : Parser) × ¬ (ts.PrivateName a.token.kind) × Marker allow a p q
+
+pub data Match (allow : Bool) (a : Parser) : Parser → Step → Type 0 where
+    private : {b : Parser} {e : Diagnostic} → ts.PrivateName a.token.kind →
+        Reject ts.privateNameError a b e → Match allow a b (Err e)
+    rejected : {b : Parser} {e : Diagnostic} → ¬ (ts.PrivateName a.token.kind) → Match allow a b (Err e)
+    bad-annotation : {q b : Parser} {e : Diagnostic} → Name allow a q → Match allow a b (Err e)
+    bad-initializer : {q x b : Parser} {e : Diagnostic} → Name allow a q → Match allow a b (Err e)
+    declared : {q x y b : Parser} → Name allow a q → b ≡ close (mark a) 261 y → Match allow a b (Ok tt)
+
+abbrev pub calls : {allow : Bool} {a b : Parser} {r : Step} → Match allow a b r → Calls
+calls (private _ _) = empty
+calls {a = a} (rejected {b} {e} _) = one (destructure target a b (Err e))
+calls {a = a} (bad-annotation {q} {b} {e} name) =
+    both (one (destructure target a name.0 (Ok tt))) (one (annotation true false q b (Err e)))
+calls {a = a} (bad-initializer {q} {x} {b} {e} name) =
+    both (one (destructure target a name.0 (Ok tt)))
+        (both (one (annotation true false q x (Ok tt))) (one (initialize x b (Err e))))
+calls {a = a} (declared {q} {x} {y} name _) =
+    both (one (destructure target a name.0 (Ok tt)))
+        (both (one (annotation true false q x (Ok tt))) (one (initialize x y (Ok tt))))
+
+name : {allow : Bool} {a q : Parser} → decl.Name allow a q → Name allow a q
+name {allow} {a} {q} h =
+    (h.0, h.1, (marker {allow = allow} {a = a} {p = h.0} {q = q}).0 h.3)
+
+pub extract : {allow : Bool} {a b : Parser} {r : Step} (d : decl.Variable allow a b r) →
+    (h : Match allow a b r) × calls h ≡ decl.VariableCalls d
+unfolding name
+extract (decl.private-name k err) = (private k err, refl)
+extract (decl.name-error k _) = (rejected k, refl)
+extract (decl.annotation-error {q} h _) = (bad-annotation {q = q} (name h), refl)
+extract (decl.initializer-error {q} {x} h _ _) = (bad-initializer {q = q} {x = x} (name h), refl)
+extract (decl.declared {q} {x} {y} h _ _ eq) = (declared {q = q} {x = x} {y = y} (name h) eq, refl)
+
+pub replay : {allow : Bool} {a b : Parser} {r : Step} (h : Match allow a b r) →
+    ((g : Goal) → Need (calls h) g → Run g) → Run (binding-variable allow a b r)
+replay (private k err) _ = item.reverse (stop (item.private k err))
+replay (rejected k) kids = item.reverse (stop (item.rejected k (kids _ refl)))
+replay (bad-annotation (p, k, m)) kids =
+    item.reverse (next (item.bound k (kids _ (inl refl)) m)
+        (stop (ty.forward (kids _ (inr refl)))))
+replay (bad-initializer (p, k, m)) kids =
+    item.reverse (next (item.bound k (kids _ (inl refl)) m)
+        (next (ty.forward (kids _ (inr (inl refl))))
+            (stop (init.forward (kids _ (inr (inr refl)))))))
+replay (declared (p, k, m) eq) kids =
+    item.reverse (next (item.bound k (kids _ (inl refl)) m)
+        (next (ty.forward (kids _ (inr (inl refl))))
+            (next (init.forward (kids _ (inr (inr refl)))) (eq, refl))))

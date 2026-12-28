@@ -2005,11 +2005,11 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Sixteen of the 54 goal constructors have separate bodies
+statement series. Seventeen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
-`selection`, `statement`, `variable-statement` and `variables`.
-The other 38 use `pending`, which keeps their local derivation and
+`selection`, `statement`, `variable-statement`, `variables` and
+`binding-variable`. The other 37 use `pending`, which keeps their local derivation and
 checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -4005,6 +4005,14 @@ loop initializer.
 
 [VariableProduction](specs/VariableProduction.antt) sequences the binding,
 the optional same-line `!`, the annotation and the initializer.
+[DeclaratorGrammar](specs/DeclaratorGrammar.antt) specifies which children
+each outcome requires. A private name fails before the binding call.
+A failed initializer still requires the preceding binding and ordinary
+annotation. Substituting a return annotation here broke extraction and
+replay. Allowing `!` after a line break broke three implementation
+proofs. All five exits of `parse_variable` now characterize the final
+state and result in both directions against this grammar.
+
 [VariableListProduction](specs/VariableListProduction.antt) composes those
 items, requiring progress after commas. Each rule is equivalent in both
 directions to a recursive run, including failed child calls.

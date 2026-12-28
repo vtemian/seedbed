@@ -519,6 +519,7 @@ pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
 pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
     ensures derivation { decl.Variable allow p.old p.new result }
     ensures choice { variable_result.Declarator 256 allow p.old p.new result }
+    ensures grammar { phrases.DeclaratorResult 256 allow p.old p.new result }
     ensures fields { result ≡ Ok tt → variable_fields.Meaning 256 allow p.old p.new }
     ensures compiler { result ≡ Ok tt → var_schema.Meaning 256 p.old p.new }
     ensures run { links.Run (links.binding-variable allow p.old p.new result) }

@@ -758,25 +758,50 @@ pub parser-statement-parse_variable-returns-then-at-clause-choice :
 parser-statement-parse_variable-returns-then-at-clause-choice known =
     checked-variable.declarator (parser-statement-parse_variable-returns-then-at-clause-run known)
 
+pub parser-statement-parse_variable-returns-then-at-clause-grammar :
+    needs.parser-statement-parse_variable-returns-then-at-clause-grammar-goal
+parser-statement-parse_variable-returns-then-at-clause-grammar known =
+    phrases.declarator-result (parser-statement-parse_variable-returns-then-at-clause-run known)
+
 pub parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice :
     needs.parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice-goal
 parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice known =
     checked-variable.declarator (parser-statement-parse_variable-returns-in_err-parse_binding-clause-run known)
+
+pub parser-statement-parse_variable-returns-in_err-parse_binding-clause-grammar :
+    needs.parser-statement-parse_variable-returns-in_err-parse_binding-clause-grammar-goal
+parser-statement-parse_variable-returns-in_err-parse_binding-clause-grammar known =
+    phrases.declarator-result (parser-statement-parse_variable-returns-in_err-parse_binding-clause-run known)
 
 pub parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice :
     needs.parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice-goal
 parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice known =
     checked-variable.declarator (parser-statement-parse_variable-returns-in_err-parse_annotation-clause-run known)
 
+pub parser-statement-parse_variable-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-statement-parse_variable-returns-in_err-parse_annotation-clause-grammar-goal
+parser-statement-parse_variable-returns-in_err-parse_annotation-clause-grammar known =
+    phrases.declarator-result (parser-statement-parse_variable-returns-in_err-parse_annotation-clause-run known)
+
 pub parser-statement-parse_variable-returns-in_err-initializer-clause-choice :
     needs.parser-statement-parse_variable-returns-in_err-initializer-clause-choice-goal
 parser-statement-parse_variable-returns-in_err-initializer-clause-choice known =
     checked-variable.declarator (parser-statement-parse_variable-returns-in_err-initializer-clause-run known)
 
+pub parser-statement-parse_variable-returns-in_err-initializer-clause-grammar :
+    needs.parser-statement-parse_variable-returns-in_err-initializer-clause-grammar-goal
+parser-statement-parse_variable-returns-in_err-initializer-clause-grammar known =
+    phrases.declarator-result (parser-statement-parse_variable-returns-in_err-initializer-clause-run known)
+
 pub parser-statement-parse_variable-returns-clause-choice :
     needs.parser-statement-parse_variable-returns-clause-choice-goal
 parser-statement-parse_variable-returns-clause-choice known =
     checked-variable.declarator (parser-statement-parse_variable-returns-clause-run known)
+
+pub parser-statement-parse_variable-returns-clause-grammar :
+    needs.parser-statement-parse_variable-returns-clause-grammar-goal
+parser-statement-parse_variable-returns-clause-grammar known =
+    phrases.declarator-result (parser-statement-parse_variable-returns-clause-run known)
 
 pub parser-statement-parse_variables-returns-then-not-at-clause-choice :
     needs.parser-statement-parse_variables-returns-then-not-at-clause-choice-goal

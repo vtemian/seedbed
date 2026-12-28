@@ -158,6 +158,7 @@ pub mod Signatures
 pub mod VariableRules
 pub mod VariableDecision
 pub mod VariableProduction
+pub mod DeclaratorGrammar
 pub mod VariableListGrammar
 pub mod VariableListProduction
 pub mod VariableListAgreement
