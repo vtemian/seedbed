@@ -8,9 +8,10 @@ lists the compiler, checker and machine assumptions.
 | Language | Folder |
 | --- | --- |
 | Python | [`python/`](python/README.md) |
+| PHP | [`php/`](php/README.md) |
 | TypeScript and TSX | [`typescript/`](typescript/README.md) |
 
-Both are packages of the Bazel workspace in this folder. Each has its own Makefile,
+These packages share the Bazel workspace in this folder. Each has its own Makefile,
 comparisons and proofs.
 
 ## Build
@@ -28,3 +29,4 @@ git -C .tools/rattle checkout --detach 3237c1496bb7566637d2bacf51c67d8c984d4e56
 
 Then follow the build steps for [Python](python/README.md#build) or
 [TypeScript](typescript/README.md#reproduce).
+The [PHP guide](php/README.md#build) also covers the PHP 8.5.3 comparisons.
