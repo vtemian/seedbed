@@ -2,6 +2,10 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use ◌<◌, ◌≤◌
+from Rattle.seedbed_php.crate.given use lexer-html-given, lexer-skip-given
+from Rattle.seedbed_php.specs.Tags use text
+from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
 from Rattle.seedbed_php.crate.given use check-children-given, check-spans-given, check-check_tokens-given
 from Rattle.seedbed_php.specs use Prefix, TokenPrefix
@@ -61,5 +65,17 @@ lexer-line_end = record {
 abbrev pub lexer-block_end {𝓁} : lexer-block_end-given {𝓁, _}
 lexer-block_end = record {
   loop-i = λ now. bytes.Prefix bytes.block now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-html {𝓁} : lexer-html-given {𝓁, _}
+lexer-html = record {
+  loop-i = λ now. now.args.start < now.i × bytes.Prefix text now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-skip {𝓁} : lexer-skip-given {𝓁, _}
+lexer-skip = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × Skipped now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }

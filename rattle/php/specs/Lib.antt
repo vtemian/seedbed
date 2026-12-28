@@ -1,4 +1,6 @@
 pub mod Bytes
+pub mod Path
+pub mod Tags
 pub mod Trivia
 pub mod Forest
 

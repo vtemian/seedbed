@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, true, ℕ,
+    ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Text.Char use to_ascii_lowercase
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, space, horizontal, newline, token, End, unique
+
+abbrev head : List ℕ → ℕ → Bool
+head s i = eqb (byte s i) 60 && eqb (byte s (i + 1)) 63
+
+abbrev php : List ℕ → ℕ → Bool
+php s i =
+    eqb (to_ascii_lowercase (byte s (i + 2))) 112 &&
+    eqb (to_ascii_lowercase (byte s (i + 3))) 104 &&
+    eqb (to_ascii_lowercase (byte s (i + 4))) 112 &&
+    (eqb (i + 5) (length s) || space (byte s (i + 5)))
+
+abbrev after : List ℕ → ℕ → ℕ
+after s i = cond (horizontal s i) (i + 1) (newline s i)
+
+abbrev pub opening : List ℕ → ℕ → Option Token
+opening s i =
+    cond (head s i)
+        (cond (eqb (byte s (i + 2)) 61) (Some (token 395 i (i + 3)))
+            (cond (php s i) (Some (token 394 i (after s (i + 5)))) None)) None
+
+abbrev pub text : List ℕ → ℕ → Bool
+text s i = cond (head s i && (eqb (byte s (i + 2)) 61 || php s i)) false true
+
+abbrev pub Html : List ℕ → ℕ → Token → Type 0
+Html s i out =
+    (opening s i ≡ None → End text s i out.end × out ≡ token 267 i out.end) ×
+    ((t : Token) → opening s i ≡ Some t → out ≡ t)
+
+pub same : {s : List ℕ} {i : ℕ} {a b : Token} → Html s i a → Html s i b → a ≡ b
+same {s} {i} {a = x} {b = y} a b =
+    let absent : opening s i ≡ None → x ≡ y = λ h.
+        grind only ((a.0 h).1, (b.0 h).1, unique {test = text} (a.0 h).0 (b.0 h).0) in
+    grind only (absent, a.1, b.1)

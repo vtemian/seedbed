@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Tags as tags };
 ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
 ghost { use Rattle.seedbed_php.specs.Trivia as comments };
 
@@ -69,19 +70,34 @@ fn newline(s: &[u8], i: usize) -> usize
     }
 }
 
-fn html(s: &[u8], start: usize) -> Token {
-    let mut i = start;
+#[total]
+fn opening(s: &[u8], i: usize) -> Option<Token>
+    requires { i < length s.now }
+    ensures { result ≡ tags.opening s.now i }
+    ensures text { (result ≡ None) ↔ (tags.text s.now i ≡ true) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+{
+    if s[i] != b'<' || at(s, i + 1) != b'?' { return None; }
+    if at(s, i + 2) == b'=' { return Some(Token::new(T_OPEN_TAG_WITH_ECHO, i, i + 3)); }
+    if at(s, i + 2).to_ascii_lowercase() != b'p' ||
+        at(s, i + 3).to_ascii_lowercase() != b'h' ||
+        at(s, i + 4).to_ascii_lowercase() != b'p' { return None; }
+    let j = i + 5;
+    if j != s.len() && !space(at(s, j)) { return None; }
+    let end = if matches!(at(s, j), b' ' | b'\t') { j + 1 } else { newline(s, j) };
+    Some(Token::new(T_OPEN_TAG, i, end))
+}
+
+#[total]
+fn html(s: &[u8], start: usize) -> Token
+    requires { start < length s.now }
+    ensures { tags.Html s.now start result }
+    ensures progress { result.start ≡ start × start < result.end × result.end ≤ length s.now }
+{
+    if let Some(t) = opening(s, start) { return t; }
+    let mut i = start + 1;
     while i < s.len() {
-        if s[i..].starts_with(b"<?=") {
-            if i == start { return Token::new(T_OPEN_TAG_WITH_ECHO, i, i + 3); }
-            break;
-        }
-        if prefix(s, i, b"<?php") && (i + 5 == s.len() || space(s[i + 5])) {
-            if i > start { break; }
-            let mut end = newline(s, i + 5);
-            if matches!(at(s, end), b' ' | b'\t') && end == i + 5 { end += 1; }
-            return Token::new(T_OPEN_TAG, start, end);
-        }
+        if opening(s, i).is_some() { break; }
         i += 1;
     }
     Token::new(T_INLINE_HTML, start, i)
@@ -148,7 +164,13 @@ fn trivia(s: &[u8], i: usize) -> Option<Token>
     Some(Token::new(kind, i, end))
 }
 
-fn skip(s: &[u8], mut i: usize) -> usize {
+#[total]
+fn skip(s: &[u8], start: usize) -> usize
+    requires { start ≤ length s.now }
+    ensures { comments.Skip s.now start result }
+    ensures room { start ≤ result × result ≤ length s.now }
+{
+    let mut i = start;
     while i < s.len() {
         let Some(t) = trivia(s, i) else { break; };
         i = t.end;
@@ -306,6 +328,18 @@ mod tests {
         assert_eq!(tokens[3].end, 15);
         assert_eq!(tokens[4].kind, T_OPEN_TAG_WITH_ECHO);
         assert_eq!(tokens[7].kind, EOF);
+    }
+
+    #[test]
+    fn maximal_html_and_trivia() {
+        assert_eq!(html(b"foo<?phpx<?=1", 0).end, 9);
+        assert_eq!(html(b"<?pHp", 0).kind, T_OPEN_TAG);
+        assert_eq!(html(b"<?php\t ", 0).end, 6);
+        assert_eq!(html(b"<?PHP\r\n ", 0).end, 7);
+        assert_eq!(html(b"<?ph", 0).kind, T_INLINE_HTML);
+        assert_eq!(skip(b" /**/\n# hi?>", 0), 10);
+        assert_eq!(skip(b"/* unfinished", 0), 13);
+        assert_eq!(skip(b"#[Attribute]", 0), 0);
     }
 
     #[test]
