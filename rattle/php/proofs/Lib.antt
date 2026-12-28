@@ -1,5 +1,5 @@
-from RattleGenerated.Prelude use ThisTarget, inl, inr
-from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use ThisTarget, inl, inr, ◌≡◌
+from Prim.Native.Nat use ◌-◌, suc
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -9,6 +9,9 @@ from Rattle.seedbed_php.crate.needs use check-children-loop-pos-preserved-goal, 
 
 use Rattle.seedbed_php.specs.Path as path
 from Rattle.seedbed_php.crate.needs use lexer-skip-loop-i-preserved-goal, lexer-skip-returns-goal
+
+use Rattle.seedbed_php.specs.Integer as int
+from Rattle.seedbed_php.crate.needs use number-integer-loop-i-init-goal, number-integer-loop-i-preserved-goal
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
@@ -38,3 +41,11 @@ lexer-skip-returns known =
           | inl way ↦ rw way.in-None.is at way.trivia-t.ensures.value
           | inr way ↦ absurd (grind only (lt, known.len.ensures.value, way.loop-i-test.is))
         ]))
+
+pub number-integer-loop-i-init {𝓁} : number-integer-loop-i-init-goal {𝓁}
+number-integer-loop-i-init known = (known.requires.0, int.zero)
+
+pub number-integer-loop-i-preserved {𝓁} : number-integer-loop-i-preserved-goal {𝓁}
+number-integer-loop-i-preserved known =
+    let h : known.i.result ≡ suc known.loop-i.i = grind in
+    (grind, rw h (int.next known.loop-i.invariant.1 (grind with_elements)))

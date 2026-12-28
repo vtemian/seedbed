@@ -7,7 +7,8 @@ from Rattle.seedbed_php.crate.given use lexer-html-given, lexer-skip-given
 from Rattle.seedbed_php.specs.Tags use text
 from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
-from Rattle.seedbed_php.crate.given use number-digits-given
+from Rattle.seedbed_php.crate.given use number-digits-given, number-integer-given
+from Rattle.seedbed_php.specs.Integer use Value
 from Rattle.seedbed_php.specs.Number use part
 from Rattle.seedbed_php.crate.given use check-children-given, check-spans-given, check-check_tokens-given
 from Rattle.seedbed_php.specs use Prefix, TokenPrefix
@@ -86,4 +87,11 @@ abbrev pub number-digits {𝓁} : number-digits-given {𝓁, _}
 number-digits = record {
   loop-i = λ now. bytes.Prefix (part now.args.base now.args.start) now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub number-integer {𝓁} : number-integer-given {𝓁, _}
+number-integer = record {
+  loop-i = λ now. now.i ≤ now.args.end ×
+      Value now.s.now now.args.base now.args.first now.i (now.value, now.invalid);
+  loop-i-measure = λ now. now.end - now.i;
 }
