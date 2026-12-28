@@ -237,8 +237,9 @@ mod tests {
             SyntaxError::Lex(LexError::UnexpectedByte { .. })
         ));
 
-        let deep = format!("{}x{}\n", "(".repeat(60), ")".repeat(60));
-        let Err(failure) = Ast::read(deep.into()) else {
+        let nested = |n| format!("{}x{}\n", "(".repeat(n), ")".repeat(n));
+        assert!(Ast::read(nested(60).into()).is_ok());
+        let Err(failure) = Ast::read(nested(61).into()) else {
             panic!("accepted");
         };
         assert!(matches!(

@@ -2748,7 +2748,25 @@ belong to a later file of the table).
   and no rule but `file` steps past `EndOfFile`. `start_parser` also refuses a token list with
   more than `MAX_TOKENS` (1431655765) significant tokens with `TooLarge`, the third conjunct of
   `Room` (`3 * tokens.length <= U32.max`). It keeps the dot count of `import_from` inside `u32`.
-- `MAX_DEPTH` is 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
+- `MAX_DEPTH` is 1200. The whole-file tests accept 60 nested parentheses, 56 list displays,
+  70 calls, 53 comparisons, 49 f-strings or t-strings and 588 unary minus operators. The
+  limits depend on the surrounding syntax and which rules already have a memo entry.
+  At 200 open brackets the lexer can reach its own limit before the parser runs out of depth.
+  The Lean bound for `TooDeep` remains half the budget, now 600.
+- The workspace dev profile sets `opt-level = 1` for `seedbed_python` to keep recursive
+  frames small with debug assertions and debug information enabled. The release profile is
+  unchanged. With rustc 1.96 on Linux ARM64 the library suite first passed in 16 KiB steps
+  at 320 KiB per thread with this profile and 1232 KiB with optimization disabled. Build
+  with `cargo test -p seedbed_python --lib --no-run` before setting
+  `RUST_MIN_STACK=1048576` for the test run so the limit applies to the tests alone.
+  An unoptimized build can exceed that stack size. A downstream workspace controls its own
+  profiles and should check its stack allowance separately.
+
+#### Historical stack measurements at the previous budget
+
+The following measurements predate the current dev profile and depth limit.
+
+- `MAX_DEPTH` was 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
   debug, a level of plain parentheses costs 20 budget units and 21.6 KiB of stack (1106 bytes a
   unit); the costliest cycle is a comparison around parentheses, `x < (x < (...))`, with `not in`
@@ -4297,8 +4315,8 @@ A comparison reuses its first operand if no comparison pair follows. With at mos
 one unit of budget, it still attempts the pair to preserve the depth error. A conditional
 expression reuses the body if its tail fails to match. The body calls `disjunction_raw`
 after descending. Other uses of `parse_disjunction`, including the condition after `if`,
-still use the memo table. All 15 deepest accepted input tests pass with a 1 MiB debug
-thread stack and the same `MAX_DEPTH` of 800.
+still use the memo table. The deepest accepted input tests pass with a 1 MiB debug
+thread stack at `MAX_DEPTH` 1200 using the workspace dev profile.
 
 `simple_stmt_raw` skips directly to the keyword statements when the current token
 cannot start an assignment, a type alias or a starred expression. The 19 possible
@@ -5199,7 +5217,8 @@ may stay in `Spec` namespaces for dot notation.
   `resources/ast/checks/<kind>__<n>.py` (143 files, the same kinds) are valid near-misses compared
   tree for tree. `make ast ONLY=checks` runs both. `check.rs` has unit tests, and the specification
   has its examples (Check pass).
-- Known gaps that no fixture may cover yet: nested parentheses beyond 38 to 40, nested brackets beyond 36 to 37 or comprehension target parentheses beyond 39, the count depending on the position (`MAX_DEPTH`; CPython
+- Known gaps that no fixture may cover yet: nesting beyond the parser budget, such as more than
+  60 parentheses or 56 list displays at statement level, depending on position (`MAX_DEPTH`; CPython
   accepts 200); decoded string values, `\N{name}` lookups and what only `compile` refuses (see Check
   pass).
 - A test belongs in an existing file when one covers the behaviour.
@@ -5655,8 +5674,8 @@ What is only tested, not proved:
 
 Where seedbed differs from CPython (details in the Tokens, Check pass and Known differences sections):
 
-- Nesting. `MAX_DEPTH` is 800, which accepts 38 nested parentheses (CPython 3.14: 200), 35 nested
-  comparisons, 36 nested `yield` expressions, 45 nested calls, and an `elif` chain of at most 771 links. The limit comes from the
+- Nesting. `MAX_DEPTH` is 1200, which accepts 60 nested parentheses (CPython 3.14: 200), 53 nested
+  comparisons, 70 nested calls, and a multiline `elif` chain of at most 1171 links. The limit comes from the
   stack, measured on a 2 MiB thread in a debug build, not from the proofs. GitHub issue 4 on the
   repository tracks raising it; the preferred option there is a depth budget that the caller passes to
   `parse`.

@@ -23,7 +23,7 @@ use crate::token::{Token, TokenKind};
 use crate::tree::{CmpOperator, NodeId, Operator, Tree};
 use dispatch::Rule;
 
-const MAX_DEPTH: usize = 800;
+const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
 
 struct Parser {
@@ -1267,7 +1267,7 @@ mod tests {
         format!("{shown}@{start}..{end}")
     }
 
-    const ACCEPTED: usize = 40;
+    const ACCEPTED: usize = 60;
 
     fn nested(depth: usize) -> String {
         format!("{}x{}\n", "(".repeat(depth), ")".repeat(depth))
@@ -1701,8 +1701,8 @@ mod tests {
     #[test]
     fn starred_tuple_reuses_the_bitwise_expression_at_the_depth_limit() {
         let tuple = |count| format!("(*{}z,)", "-".repeat(count));
-        assert_eq!(outcome(&tuple(389)), "ok");
-        assert_eq!(outcome(&tuple(390)), "too deep");
+        assert_eq!(outcome(&tuple(589)), "ok");
+        assert_eq!(outcome(&tuple(590)), "too deep");
     }
 
     fn check_binary_prefix(rule: ExpressionRule2, text: &str) {
@@ -2215,40 +2215,61 @@ mod tests {
     }
 
     #[test]
+    fn nested_expressions_at_cpython_probe_depths() {
+        assert_eq!(
+            dump(&wrapped(["", "(", "0", ")", ""], 48)),
+            "Module([Expr(Constant(0)@48..49)@0..97])"
+        );
+        let cases: [(&str, &str, &[usize]); 5] = [
+            ("(", ")", &[44, 45, 46, 48]),
+            ("[", "]", &[38, 39, 40, 44, 45, 46, 48]),
+            ("a(", ")", &[48]),
+            ("(x<", ")", &[37, 38, 39, 40, 44, 45, 46, 48]),
+            ("f\"{", "}\"", &[35, 37, 38, 39, 40, 44, 45, 46, 48]),
+        ];
+        for (opening, closing, depths) in cases {
+            for depth in depths {
+                let text = wrapped(["", opening, "0", closing, ""], *depth);
+                assert_eq!(outcome(&text), "ok", "{text}");
+            }
+        }
+    }
+
+    #[test]
     fn nesting_past_the_depth_limit_is_refused() {
         assert_eq!(outcome(&nested(ACCEPTED + 1)), "too deep");
     }
 
     #[test]
     fn deepest_accepted_prefix_chains_fit_a_default_thread() {
-        assert_eq!(outcome(&prefixed("-", 388)), "ok");
-        assert_eq!(outcome(&prefixed("not ", 388)), "ok");
-        assert_eq!(outcome(&prefixed("x if x else ", 388)), "ok");
-        assert_eq!(outcome(&prefixed("x ** ", 388)), "ok");
-        assert_eq!(outcome(&prefixed("-", 389)), "too deep");
-        assert_eq!(outcome(&nested_calls("f(", 46)), "ok");
-        assert_eq!(outcome(&nested_calls("f(", 47)), "too deep");
-        assert_eq!(outcome(&nested_calls("f(*", 41)), "ok");
-        assert_eq!(outcome(&nested_calls("f(*", 42)), "too deep");
-        assert_eq!(outcome(&nested_calls("f(a=", 39)), "ok");
-        assert_eq!(outcome(&nested_calls("f(a=", 40)), "too deep");
-        assert_eq!(outcome(&nested_calls("f(**", 39)), "ok");
-        assert_eq!(outcome(&nested_calls("f(**", 40)), "too deep");
-        assert_eq!(outcome(&enclosed("[", "]", 37)), "ok");
-        assert_eq!(outcome(&enclosed("[", "]", 38)), "too deep");
-        assert_eq!(outcome(&enclosed("{1: ", "}", 37)), "ok");
-        assert_eq!(outcome(&enclosed("{1: ", "}", 38)), "too deep");
-        assert_eq!(outcome(&enclosed("{**", "}", 56)), "ok");
-        assert_eq!(outcome(&enclosed("{**", "}", 57)), "too deep");
-        assert_eq!(outcome(&prefixed("lambda: ", 388)), "ok");
-        assert_eq!(outcome(&prefixed("lambda: ", 389)), "too deep");
+        assert_eq!(outcome(&prefixed("-", 588)), "ok");
+        assert_eq!(outcome(&prefixed("not ", 588)), "ok");
+        assert_eq!(outcome(&prefixed("x if x else ", 588)), "ok");
+        assert_eq!(outcome(&prefixed("x ** ", 588)), "ok");
+        assert_eq!(outcome(&prefixed("-", 589)), "too deep");
+        assert_eq!(outcome(&nested_calls("f(", 70)), "ok");
+        assert_eq!(outcome(&nested_calls("f(", 71)), "too deep");
+        assert_eq!(outcome(&nested_calls("f(*", 62)), "ok");
+        assert_eq!(outcome(&nested_calls("f(*", 63)), "too deep");
+        assert_eq!(outcome(&nested_calls("f(a=", 59)), "ok");
+        assert_eq!(outcome(&nested_calls("f(a=", 60)), "too deep");
+        assert_eq!(outcome(&nested_calls("f(**", 59)), "ok");
+        assert_eq!(outcome(&nested_calls("f(**", 60)), "too deep");
+        assert_eq!(outcome(&enclosed("[", "]", 56)), "ok");
+        assert_eq!(outcome(&enclosed("[", "]", 57)), "too deep");
+        assert_eq!(outcome(&enclosed("{1: ", "}", 56)), "ok");
+        assert_eq!(outcome(&enclosed("{1: ", "}", 57)), "too deep");
+        assert_eq!(outcome(&enclosed("{**", "}", 85)), "ok");
+        assert_eq!(outcome(&enclosed("{**", "}", 86)), "too deep");
+        assert_eq!(outcome(&prefixed("lambda: ", 588)), "ok");
+        assert_eq!(outcome(&prefixed("lambda: ", 589)), "too deep");
         for (opening, closing, accepted) in [
-            ("lambda x=", ": x", 110),
-            ("lambda *, x=", ": x", 110),
-            ("lambda a, /, x=", ": x", 129),
-            ("(lambda: ", ")", 35),
-            ("f(a=lambda: ", ")", 35),
-            ("f(lambda: ", ")", 41),
+            ("lambda x=", ": x", 168),
+            ("lambda *, x=", ": x", 168),
+            ("lambda a, /, x=", ": x", 196),
+            ("(lambda: ", ")", 54),
+            ("f(a=lambda: ", ")", 54),
+            ("f(lambda: ", ")", 62),
         ] {
             assert_eq!(outcome(&enclosed(opening, closing, accepted)), "ok");
             assert_eq!(
@@ -2257,8 +2278,8 @@ mod tests {
             );
         }
         for operator in ["<", "not in", "is not"] {
-            assert_eq!(outcome(&comparison_chain(operator, 35)), "ok");
-            assert_eq!(outcome(&comparison_chain(operator, 36)), "too deep");
+            assert_eq!(outcome(&comparison_chain(operator, 53)), "ok");
+            assert_eq!(outcome(&comparison_chain(operator, 54)), "too deep");
         }
     }
 
@@ -2277,31 +2298,31 @@ mod tests {
 
     #[test]
     fn deepest_accepted_branch_chains_fit_a_default_thread() {
-        assert_eq!(outcome(&elif_chain(771, "")), "ok");
-        assert_eq!(outcome(&elif_chain(772, "")), "too deep");
-        assert_eq!(outcome(&elif_chain(770, "else:\n pass\n")), "ok");
-        assert_eq!(outcome(&elif_chain(771, "else:\n pass\n")), "too deep");
+        assert_eq!(outcome(&elif_chain(1171, "")), "ok");
+        assert_eq!(outcome(&elif_chain(1172, "")), "too deep");
+        assert_eq!(outcome(&elif_chain(1170, "else:\n pass\n")), "ok");
+        assert_eq!(outcome(&elif_chain(1171, "else:\n pass\n")), "too deep");
         for keyword in ["if", "while"] {
             assert_eq!(outcome(&nested_blocks(keyword, 99, "pass")), "ok");
             assert_eq!(outcome(&nested_blocks(keyword, 100, "pass")), "lex error");
             assert_eq!(
                 outcome(&format!(
                     "{keyword} {}:\n pass\n",
-                    "(".repeat(38) + "x" + &")".repeat(38)
+                    "(".repeat(58) + "x" + &")".repeat(58)
                 )),
                 "ok"
             );
             assert_eq!(
                 outcome(&format!(
                     "{keyword} {}:\n pass\n",
-                    "(".repeat(39) + "x" + &")".repeat(39)
+                    "(".repeat(59) + "x" + &")".repeat(59)
                 )),
                 "too deep"
             );
         }
         let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
-        assert_eq!(outcome(&nested_blocks("if", 90, &inner(16))), "ok");
-        assert_eq!(outcome(&nested_blocks("if", 90, &inner(17))), "too deep");
+        assert_eq!(outcome(&nested_blocks("if", 90, &inner(36))), "ok");
+        assert_eq!(outcome(&nested_blocks("if", 90, &inner(37))), "too deep");
     }
 
     fn nested_matches(depth: usize, body: &str) -> String {
@@ -2332,13 +2353,13 @@ mod tests {
         assert_eq!(outcome(&nested_matches(49, "pass")), "ok");
         assert_eq!(outcome(&nested_matches(50, "pass")), "lex error");
         let subjects = [
-            ("", "(", ")", "", 38),
-            ("", "f(", ")", "", 45),
-            ("*", "f(", ")", ",", 46),
-            ("", "[", "]", "", 36),
-            ("", "x | (", ")", "", 38),
-            ("", "x < (", ")", "", 35),
-            ("", "f(a=", ")", "", 38),
+            ("", "(", ")", "", 58),
+            ("", "f(", ")", "", 69),
+            ("*", "f(", ")", ",", 69),
+            ("", "[", "]", "", 55),
+            ("", "x | (", ")", "", 58),
+            ("", "x < (", ")", "", 53),
+            ("", "f(a=", ")", "", 58),
         ];
         for (prefix, opening, closing, suffix, accepted) in subjects {
             for (depth, expected) in [(accepted, "ok"), (accepted + 1, "too deep")] {
@@ -2349,7 +2370,7 @@ mod tests {
         let inner = |opening: &str, closing: &str, count: usize| {
             format!("y = {}x{}", opening.repeat(count), closing.repeat(count))
         };
-        let cases = [(49, "(", ")", 24), (25, "f(", ")", 37), (10, "(", ")", 36)];
+        let cases = [(49, "(", ")", 44), (25, "f(", ")", 61), (10, "(", ")", 56)];
         for (levels, opening, closing, accepted) in cases {
             for (count, expected) in [(accepted, "ok"), (accepted + 1, "too deep")] {
                 let source = nested_matches(levels, &inner(opening, closing, count));
@@ -2368,20 +2389,14 @@ mod tests {
 
     #[test]
     fn deepest_accepted_group_pattern_chains_fit_a_default_thread() {
-        for (inner, deepest) in [
-            ("x", 156),
-            ("a.b", 156),
-            ("1", 157),
-            ("_", 156),
-            ("x as y", 156),
-        ] {
-            for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
+        for inner in ["x", "a.b", "1", "_", "x as y"] {
+            for (depth, expected) in [(200, "ok"), (201, "lex error")] {
                 let source = case_group_pattern(inner, depth);
                 assert_eq!(outcome(&source), expected, "{source:?}");
             }
         }
         for inner in ["x =", "x.", "1 |", "x as"] {
-            for depth in [40, 100, 156] {
+            for depth in [40, 100, 156, 200] {
                 let source = case_group_pattern(inner, depth);
                 assert_eq!(outcome(&source), "invalid syntax", "{source:?}");
             }
@@ -2398,16 +2413,16 @@ mod tests {
 
     #[test]
     fn deepest_accepted_sequence_pattern_chains_fit_a_default_thread() {
-        for (open, inner, close, deepest) in [
-            ("[", "x", "]", 111),
-            ("[", "", "]", 111),
-            ("[", "x as y", "]", 111),
-            ("[*a, ", "x", "]", 111),
-            ("(", "x,", "),", 156),
-            ("[(", "x,", "),]", 65),
-            ("([", "x", "],)", 65),
+        for (open, inner, close, deepest, next) in [
+            ("[", "x", "]", 169, "too deep"),
+            ("[", "", "]", 169, "too deep"),
+            ("[", "x as y", "]", 169, "too deep"),
+            ("[*a, ", "x", "]", 169, "too deep"),
+            ("(", "x,", "),", 200, "lex error"),
+            ("[(", "x,", "),]", 98, "too deep"),
+            ("([", "x", "],)", 98, "too deep"),
         ] {
-            for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
+            for (depth, expected) in [(deepest, "ok"), (deepest + 1, next)] {
                 let source = case_nested(open, inner, close, depth);
                 assert_eq!(outcome(&source), expected, "{source:?}");
             }
@@ -2416,23 +2431,23 @@ mod tests {
 
     #[test]
     fn deepest_accepted_mapping_and_class_pattern_chains_fit_a_default_thread() {
-        for (open, inner, close, deepest) in [
-            ("{1: ", "x", "}", 111),
-            ("{1: ", "{**x}", "}", 111),
-            ("{1: ", "{1: x, **r}", "}", 110),
-            ("C(", "x", ")", 130),
-            ("C(a=", "x", ")", 111),
-            ("C(y, a=", "x", ")", 111),
-            ("C(y, ", "x", ")", 130),
-            ("a.b.C(", "x", ")", 130),
-            ("{1: C(a=", "x", ")}", 55),
-            ("C({1: ", "x", "})", 60),
-            ("{1: [", "x", "]}", 55),
-            ("C((", "x", "))", 71),
-            ("C([", "x", "])", 60),
-            ("{1: [C(a=(", "x", "))]}", 30),
+        for (open, inner, close, deepest, next) in [
+            ("{1: ", "x", "}", 169, "too deep"),
+            ("{1: ", "{**x}", "}", 169, "too deep"),
+            ("{1: ", "{1: x, **r}", "}", 168, "too deep"),
+            ("C(", "x", ")", 197, "too deep"),
+            ("C(a=", "x", ")", 169, "too deep"),
+            ("C(y, a=", "x", ")", 169, "too deep"),
+            ("C(y, ", "x", ")", 197, "too deep"),
+            ("a.b.C(", "x", ")", 197, "too deep"),
+            ("{1: C(a=", "x", ")}", 84, "too deep"),
+            ("C({1: ", "x", "})", 91, "too deep"),
+            ("{1: [", "x", "]}", 84, "too deep"),
+            ("C((", "x", "))", 100, "lex error"),
+            ("C([", "x", "])", 91, "too deep"),
+            ("{1: [C(a=(", "x", "))]}", 45, "too deep"),
         ] {
-            for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
+            for (depth, expected) in [(deepest, "ok"), (deepest + 1, next)] {
                 let source = case_nested(open, inner, close, depth);
                 assert_eq!(outcome(&source), expected, "{source:?}");
             }
@@ -2503,44 +2518,44 @@ mod tests {
         let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
         let combos = [
             (
-                headers_chain("for x in y:", 90, &inner(16)),
-                headers_chain("for x in y:", 90, &inner(17)),
+                headers_chain("for x in y:", 90, &inner(36)),
+                headers_chain("for x in y:", 90, &inner(37)),
             ),
             (
-                headers_chain("with x:", 90, &inner(16)),
-                headers_chain("with x:", 90, &inner(17)),
+                headers_chain("with x:", 90, &inner(36)),
+                headers_chain("with x:", 90, &inner(37)),
             ),
             (
-                try_chain(90, &inner(16), "finally:"),
-                try_chain(90, &inner(17), "finally:"),
+                try_chain(90, &inner(36), "finally:"),
+                try_chain(90, &inner(37), "finally:"),
             ),
             (
-                try_in_handler_chain(99, &inner(9)),
-                try_in_handler_chain(99, &inner(10)),
+                try_in_handler_chain(99, &inner(29)),
+                try_in_handler_chain(99, &inner(30)),
             ),
-            (mixed_chain(90, &inner(16)), mixed_chain(90, &inner(17))),
+            (mixed_chain(90, &inner(36)), mixed_chain(90, &inner(37))),
         ];
         for (accepted, refused) in combos {
             assert_eq!(outcome(&accepted), "ok");
             assert_eq!(outcome(&refused), "too deep");
         }
         let shapes = [
-            ("for x in ", "(", "y", ")", ":\n    pass", 38),
-            ("for ", "(", "x", ")", " in y:\n    pass", 39),
-            ("with ", "(", "x", ")", ":\n    pass", 39),
-            ("with (", "(", "x", ")", " as y):\n    pass", 38),
-            ("with x as ", "(", "y", ")", ":\n    pass", 39),
-            ("try:\n    pass\nexcept ", "(", "A", ")", ":\n    pass", 38),
-            ("try:\n    pass\nexcept* ", "(", "A", ")", ":\n    pass", 38),
+            ("for x in ", "(", "y", ")", ":\n    pass", 58),
+            ("for ", "(", "x", ")", " in y:\n    pass", 59),
+            ("with ", "(", "x", ")", ":\n    pass", 59),
+            ("with (", "(", "x", ")", " as y):\n    pass", 58),
+            ("with x as ", "(", "y", ")", ":\n    pass", 59),
+            ("try:\n    pass\nexcept ", "(", "A", ")", ":\n    pass", 58),
+            ("try:\n    pass\nexcept* ", "(", "A", ")", ":\n    pass", 58),
             (
                 "try:\n    pass\nexcept ",
                 "(A, ",
                 "B",
                 ")",
                 ", C:\n    pass",
-                37,
+                56,
             ),
-            ("for x in ", "(a, ", "y", ")", ":\n    pass", 36),
+            ("for x in ", "(a, ", "y", ")", ":\n    pass", 56),
         ];
         for (pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2583,23 +2598,23 @@ mod tests {
         assert_eq!(outcome(&format!("{mixed}{}pass\n", " ".repeat(99))), "ok");
         let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
         for header in ["def f():", "class C:"] {
-            assert_eq!(outcome(&headers_chain(header, 90, &inner(12))), "ok");
-            assert_eq!(outcome(&headers_chain(header, 90, &inner(13))), "too deep");
+            assert_eq!(outcome(&headers_chain(header, 90, &inner(32))), "ok");
+            assert_eq!(outcome(&headers_chain(header, 90, &inner(33))), "too deep");
         }
         let shapes = [
-            ("def f(a=", "(", "x", ")", "): pass", 38),
-            ("def f(a: ", "(", "x", ")", "): pass", 38),
-            ("def f() -> ", "(", "x", ")", ": pass", 38),
-            ("def f(*, a=", "(", "x", ")", "): pass", 38),
-            ("async def f(a=", "(", "x", ")", "): pass", 38),
-            ("def f(a=", "lambda: ", "x", "", "): pass", 386),
-            ("def f(a=", "lambda x=", "y", ": x", "): pass", 110),
-            ("@", "(", "x", ")", "\ndef f(): pass", 38),
-            ("@", "f(", "x", ")", "\ndef f(): pass", 45),
-            ("@", "(", "x", ")", "\nclass C: pass", 38),
-            ("class C(", "(", "x", ")", "): pass", 38),
-            ("class C(", "f(", "x", ")", "): pass", 45),
-            ("class C(k=", "(", "x", ")", "): pass", 38),
+            ("def f(a=", "(", "x", ")", "): pass", 58),
+            ("def f(a: ", "(", "x", ")", "): pass", 58),
+            ("def f() -> ", "(", "x", ")", ": pass", 58),
+            ("def f(*, a=", "(", "x", ")", "): pass", 58),
+            ("async def f(a=", "(", "x", ")", "): pass", 58),
+            ("def f(a=", "lambda: ", "x", "", "): pass", 586),
+            ("def f(a=", "lambda x=", "y", ": x", "): pass", 167),
+            ("@", "(", "x", ")", "\ndef f(): pass", 58),
+            ("@", "f(", "x", ")", "\ndef f(): pass", 69),
+            ("@", "(", "x", ")", "\nclass C: pass", 58),
+            ("class C(", "(", "x", ")", "): pass", 58),
+            ("class C(", "f(", "x", ")", "): pass", 69),
+            ("class C(k=", "(", "x", ")", "): pass", 58),
         ];
         for (pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2611,16 +2626,16 @@ mod tests {
     #[test]
     fn deepest_accepted_type_parameter_chains_fit_a_default_thread() {
         let shapes = [
-            ("def f[T: ", "(", "x", ")", "](): pass", 38),
-            ("def f[T = ", "(", "x", ")", "](): pass", 38),
-            ("def f[*Ts = *", "(", "x", ")", "](): pass", 38),
-            ("def f[**P = ", "(", "x", ")", "](): pass", 38),
-            ("class C[T: ", "(", "x", ")", "]: pass", 38),
-            ("type X[T: ", "(", "x", ")", "] = int", 38),
-            ("type X[T] = ", "(", "x", ")", "", 38),
-            ("def f[T: ", "f(", "x", ")", "](): pass", 45),
-            ("def f[T: ", "lambda: ", "x", "", "](): pass", 386),
-            ("def f[T: ", "[", "x", "]", "](): pass", 36),
+            ("def f[T: ", "(", "x", ")", "](): pass", 58),
+            ("def f[T = ", "(", "x", ")", "](): pass", 58),
+            ("def f[*Ts = *", "(", "x", ")", "](): pass", 58),
+            ("def f[**P = ", "(", "x", ")", "](): pass", 58),
+            ("class C[T: ", "(", "x", ")", "]: pass", 58),
+            ("type X[T: ", "(", "x", ")", "] = int", 58),
+            ("type X[T] = ", "(", "x", ")", "", 58),
+            ("def f[T: ", "f(", "x", ")", "](): pass", 69),
+            ("def f[T: ", "lambda: ", "x", "", "](): pass", 586),
+            ("def f[T: ", "[", "x", "]", "](): pass", 55),
         ];
         for (pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2632,38 +2647,38 @@ mod tests {
     #[test]
     fn deepest_accepted_target_and_comprehension_chains_fit_a_default_thread() {
         let shapes = [
-            ("[0 for ", "(", "x", ")", " in y]", 39, "too deep"),
-            ("[0 for ", "[", "x", "]", " in y]", 37, "too deep"),
-            ("[0 for ", "(a, ", "b", ")", " in y]", 37, "too deep"),
-            ("[0 for ", "[a, ", "b", "]", " in y]", 37, "too deep"),
-            ("[0 for ", "(", "x", ",)", " in y]", 39, "too deep"),
-            ("[0 for ", "(*a, ", "b", ")", " in y]", 37, "too deep"),
-            ("[0 for ", "f(", "x", ")", ".a in y]", 46, "too deep"),
-            ("[0 for ", "a[", "x", "]", ".b in y]", 43, "too deep"),
-            ("[0 for ", "[", "x", "]", ".a in y]", 37, "too deep"),
-            ("[0 for ", "(", "x", ")", ".a in y]", 39, "too deep"),
-            ("[0 for ", "f(a=", "x", ")", ".b in y]", 39, "too deep"),
-            ("[0 for ", "f(*", "x", ")", ".b in y]", 41, "too deep"),
-            ("[0 for ", "f(**", "x", ")", ".b in y]", 39, "too deep"),
-            ("[0 for ", "a[1:", "x", "]", ".b in y]", 43, "too deep"),
+            ("[0 for ", "(", "x", ")", " in y]", 59, "too deep"),
+            ("[0 for ", "[", "x", "]", " in y]", 56, "too deep"),
+            ("[0 for ", "(a, ", "b", ")", " in y]", 56, "too deep"),
+            ("[0 for ", "[a, ", "b", "]", " in y]", 56, "too deep"),
+            ("[0 for ", "(", "x", ",)", " in y]", 59, "too deep"),
+            ("[0 for ", "(*a, ", "b", ")", " in y]", 56, "too deep"),
+            ("[0 for ", "f(", "x", ")", ".a in y]", 69, "too deep"),
+            ("[0 for ", "a[", "x", "]", ".b in y]", 65, "too deep"),
+            ("[0 for ", "[", "x", "]", ".a in y]", 56, "too deep"),
+            ("[0 for ", "(", "x", ")", ".a in y]", 59, "too deep"),
+            ("[0 for ", "f(a=", "x", ")", ".b in y]", 59, "too deep"),
+            ("[0 for ", "f(*", "x", ")", ".b in y]", 62, "too deep"),
+            ("[0 for ", "f(**", "x", ")", ".b in y]", 59, "too deep"),
+            ("[0 for ", "a[1:", "x", "]", ".b in y]", 65, "too deep"),
             (
                 "[0 for ",
                 "f(lambda: ",
                 "x",
                 ")",
                 ".b in y]",
-                41,
+                62,
                 "too deep",
             ),
-            ("[0 for ", "(a.b, ", "c.d", ")", " in y]", 37, "too deep"),
-            ("", "[x for x in ", "y", "]", "", 43, "too deep"),
-            ("", "(x for x in ", "y", ")", "", 43, "too deep"),
-            ("", "{x for x in ", "y", "}", "", 43, "too deep"),
-            ("", "{k: v for k in ", "y", "}", "", 43, "too deep"),
-            ("", "[", "x for x in y", "]", "", 37, "too deep"),
-            ("", "x | [x for x in ", "x", "]", "", 42, "too deep"),
-            ("", "[x for x in y if x | ", "x", "]", "", 43, "too deep"),
-            ("", "[x for x in y if [", "x", "]]", "", 20, "too deep"),
+            ("[0 for ", "(a.b, ", "c.d", ")", " in y]", 56, "too deep"),
+            ("", "[x for x in ", "y", "]", "", 66, "too deep"),
+            ("", "(x for x in ", "y", ")", "", 66, "too deep"),
+            ("", "{x for x in ", "y", "}", "", 66, "too deep"),
+            ("", "{k: v for k in ", "y", "}", "", 66, "too deep"),
+            ("", "[", "x for x in y", "]", "", 56, "too deep"),
+            ("", "x | [x for x in ", "x", "]", "", 65, "too deep"),
+            ("", "[x for x in y if x | ", "x", "]", "", 66, "too deep"),
+            ("", "[x for x in y if [", "x", "]]", "", 30, "too deep"),
         ];
         for (pre, open, mid, close, post, accepted, next) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2675,25 +2690,25 @@ mod tests {
     #[test]
     fn deepest_accepted_assignment_chains_fit_a_default_thread() {
         let shapes = [
-            ("", "(", "a", ")", ": int", 40),
-            ("", "(", "a", ")", " += 1", 40),
-            ("", "[", "a", "]", " = 1", 37),
-            ("", "(a, ", "b", ")", " = 1", 37),
-            ("", "(*a, ", "b", ")", " = 1", 37),
-            ("", "f(", "x", ")", ".a = 1", 46),
-            ("", "a[", "x", "]", " = 1", 43),
-            ("", "a[(", "x", ")]", " = 1", 20),
-            ("", "f(a=", "x", ")", ".b = 1", 39),
-            ("a = ", "(", "x", ")", "", 39),
-            ("a = ", "[", "x", "]", "", 37),
-            ("a = ", "(yield ", "x", ")", "", 37),
-            ("a = ", "x ** ", "x", "", "", 387),
-            ("a: ", "(", "x", ")", "", 38),
-            ("a: ", "f(", "x", ")", "", 45),
-            ("a: ", "-", "x", "", "", 388),
-            ("a += ", "(", "x", ")", "", 38),
-            ("return ", "(", "x", ")", "", 38),
-            ("return ", "f(", "x", ")", "", 45),
+            ("", "(", "a", ")", ": int", 60),
+            ("", "(", "a", ")", " += 1", 60),
+            ("", "[", "a", "]", " = 1", 56),
+            ("", "(a, ", "b", ")", " = 1", 56),
+            ("", "(*a, ", "b", ")", " = 1", 56),
+            ("", "f(", "x", ")", ".a = 1", 70),
+            ("", "a[", "x", "]", " = 1", 66),
+            ("", "a[(", "x", ")]", " = 1", 31),
+            ("", "f(a=", "x", ")", ".b = 1", 59),
+            ("a = ", "(", "x", ")", "", 59),
+            ("a = ", "[", "x", "]", "", 56),
+            ("a = ", "(yield ", "x", ")", "", 56),
+            ("a = ", "x ** ", "x", "", "", 587),
+            ("a: ", "(", "x", ")", "", 58),
+            ("a: ", "f(", "x", ")", "", 69),
+            ("a: ", "-", "x", "", "", 588),
+            ("a += ", "(", "x", ")", "", 58),
+            ("return ", "(", "x", ")", "", 58),
+            ("return ", "f(", "x", ")", "", 69),
         ];
         for (pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2705,15 +2720,15 @@ mod tests {
     #[test]
     fn deepest_accepted_single_and_del_target_chains_fit_a_default_thread() {
         let shapes = [
-            (TargetRule::DelTarget, "", "(a.b, ", "c.d", ")", "", 37),
-            (TargetRule::DelTarget, "", "[a.b, ", "c.d", "]", "", 37),
-            (TargetRule::DelTarget, "", "(", "x", ")", "", 39),
-            (TargetRule::DelTarget, "", "[", "x", "]", "", 37),
-            (TargetRule::DelTarget, "", "(", "x", ",)", "", 39),
-            (TargetRule::DelTarget, "", "f(", "x", ")", ".a", 46),
-            (TargetRule::DelTarget, "", "a[", "x", "]", "", 44),
-            (TargetRule::SingleTarget, "", "(", "x", ")", "", 39),
-            (TargetRule::SingleTarget, "", "f(", "x", ")", ".a", 46),
+            (TargetRule::DelTarget, "", "(a.b, ", "c.d", ")", "", 57),
+            (TargetRule::DelTarget, "", "[a.b, ", "c.d", "]", "", 57),
+            (TargetRule::DelTarget, "", "(", "x", ")", "", 59),
+            (TargetRule::DelTarget, "", "[", "x", "]", "", 57),
+            (TargetRule::DelTarget, "", "(", "x", ",)", "", 59),
+            (TargetRule::DelTarget, "", "f(", "x", ")", ".a", 70),
+            (TargetRule::DelTarget, "", "a[", "x", "]", "", 66),
+            (TargetRule::SingleTarget, "", "(", "x", ")", "", 59),
+            (TargetRule::SingleTarget, "", "f(", "x", ")", ".a", 70),
         ];
         for (rule, pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2737,41 +2752,41 @@ mod tests {
     #[test]
     fn deepest_accepted_simple_statement_chains_fit_a_default_thread() {
         let shapes = [
-            ("del ", "(", "a", ")", "", 39),
-            ("del ", "[", "a", "]", "", 37),
-            ("del ", "(a, ", "b", ")", "", 37),
-            ("del ", "f(", "x", ")", ".a", 46),
-            ("del ", "a[", "x", "]", "", 43),
-            ("del ", "a[1:", "x", "]", "", 43),
-            ("del ", "a[(", "x", ")]", "", 20),
-            ("del ", "f(a=", "x", ")", ".b", 39),
-            ("del ", "f(*", "x", ")", ".b", 41),
-            ("del ", "f(lambda: ", "x", ")", ".b", 41),
-            ("assert ", "(", "x", ")", "", 38),
-            ("assert ", "[", "x", "]", "", 37),
-            ("assert ", "f(", "x", ")", "", 45),
-            ("assert ", "-", "x", "", "", 388),
-            ("assert ", "x ** ", "x", "", "", 388),
-            ("assert ", "lambda: ", "x", "", "", 388),
-            ("assert ", "x if y else ", "x", "", "", 388),
-            ("assert x, ", "(", "x", ")", "", 38),
-            ("assert x, ", "f(", "x", ")", "", 45),
-            ("assert ", "x < (", "x", ")", "", 35),
-            ("assert ", "x | (", "x", ")", "", 38),
-            ("assert ", "(yield ", "x", ")", "", 37),
-            ("yield ", "(", "x", ")", "", 38),
-            ("yield ", "f(", "x", ")", "", 45),
-            ("yield ", "(yield ", "x", ")", "", 36),
-            ("yield from ", "(", "x", ")", "", 38),
-            ("yield from ", "(yield from ", "x", ")", "", 40),
-            ("yield ", "[", "x", "]", "", 36),
-            ("yield ", "-", "x", "", "", 387),
-            ("yield ", "x, (", "x", ")", "", 36),
-            ("type X = ", "(", "x", ")", "", 38),
-            ("type X = ", "f(", "x", ")", "", 45),
-            ("type X = ", "[", "x", "]", "", 37),
-            ("type X = ", "(yield ", "x", ")", "", 37),
-            ("type X = ", "-", "x", "", "", 388),
+            ("del ", "(", "a", ")", "", 59),
+            ("del ", "[", "a", "]", "", 56),
+            ("del ", "(a, ", "b", ")", "", 56),
+            ("del ", "f(", "x", ")", ".a", 70),
+            ("del ", "a[", "x", "]", "", 66),
+            ("del ", "a[1:", "x", "]", "", 66),
+            ("del ", "a[(", "x", ")]", "", 31),
+            ("del ", "f(a=", "x", ")", ".b", 59),
+            ("del ", "f(*", "x", ")", ".b", 62),
+            ("del ", "f(lambda: ", "x", ")", ".b", 62),
+            ("assert ", "(", "x", ")", "", 58),
+            ("assert ", "[", "x", "]", "", 56),
+            ("assert ", "f(", "x", ")", "", 69),
+            ("assert ", "-", "x", "", "", 588),
+            ("assert ", "x ** ", "x", "", "", 588),
+            ("assert ", "lambda: ", "x", "", "", 588),
+            ("assert ", "x if y else ", "x", "", "", 588),
+            ("assert x, ", "(", "x", ")", "", 58),
+            ("assert x, ", "f(", "x", ")", "", 69),
+            ("assert ", "x < (", "x", ")", "", 53),
+            ("assert ", "x | (", "x", ")", "", 58),
+            ("assert ", "(yield ", "x", ")", "", 56),
+            ("yield ", "(", "x", ")", "", 58),
+            ("yield ", "f(", "x", ")", "", 69),
+            ("yield ", "(yield ", "x", ")", "", 55),
+            ("yield from ", "(", "x", ")", "", 58),
+            ("yield from ", "(yield from ", "x", ")", "", 61),
+            ("yield ", "[", "x", "]", "", 55),
+            ("yield ", "-", "x", "", "", 587),
+            ("yield ", "x, (", "x", ")", "", 55),
+            ("type X = ", "(", "x", ")", "", 58),
+            ("type X = ", "f(", "x", ")", "", 69),
+            ("type X = ", "[", "x", "]", "", 56),
+            ("type X = ", "(yield ", "x", ")", "", 56),
+            ("type X = ", "-", "x", "", "", 588),
         ];
         for (pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
@@ -2787,16 +2802,16 @@ mod tests {
     #[test]
     fn deepest_accepted_fstring_chains_fit_a_default_thread() {
         let shapes = [
-            ("f\"{", "}\"", 32),
-            ("f\"{", "=}\"", 32),
-            ("f\"{x:{", "}}\"", 29),
-            ("f\"{(", ")}\"", 17),
-            ("f\"{f(", ")}\"", 19),
-            ("f\"{[", "]}\"", 17),
-            ("f\"{(yield ", ")}\"", 17),
-            ("f\"{x | (", ")}\"", 17),
-            ("f\"{x < (", ")}\"", 17),
-            ("f\"{ 'a' \"a\" f'{", "}'}\"", 16),
+            ("f\"{", "}\"", 49),
+            ("f\"{", "=}\"", 49),
+            ("f\"{x:{", "}}\"", 44),
+            ("f\"{(", ")}\"", 27),
+            ("f\"{f(", ")}\"", 29),
+            ("f\"{[", "]}\"", 26),
+            ("f\"{(yield ", ")}\"", 26),
+            ("f\"{x | (", ")}\"", 27),
+            ("f\"{x < (", ")}\"", 25),
+            ("f\"{ 'a' \"a\" f'{", "}'}\"", 24),
         ];
         for (opening, closing, depth) in shapes {
             assert_eq!(outcome(&enclosed(opening, closing, depth)), "ok");
@@ -2807,16 +2822,16 @@ mod tests {
     #[test]
     fn deepest_accepted_tstring_chains_fit_a_default_thread() {
         let shapes = [
-            ("t\"{", "}\"", 32),
-            ("t\"{", "=}\"", 32),
-            ("t\"{x:{", "}}\"", 29),
-            ("t\"{(", ")}\"", 17),
-            ("t\"{f(", ")}\"", 19),
-            ("t\"{[", "]}\"", 17),
-            ("t\"{(yield ", ")}\"", 17),
-            ("t\"{x | (", ")}\"", 17),
-            ("t\"{x < (", ")}\"", 17),
-            ("t\"{ f'a' f'{", "}'}\"", 16),
+            ("t\"{", "}\"", 49),
+            ("t\"{", "=}\"", 49),
+            ("t\"{x:{", "}}\"", 44),
+            ("t\"{(", ")}\"", 27),
+            ("t\"{f(", ")}\"", 29),
+            ("t\"{[", "]}\"", 26),
+            ("t\"{(yield ", ")}\"", 26),
+            ("t\"{x | (", ")}\"", 27),
+            ("t\"{x < (", ")}\"", 25),
+            ("t\"{ f'a' f'{", "}'}\"", 24),
         ];
         for (opening, closing, depth) in shapes {
             assert_eq!(outcome(&enclosed(opening, closing, depth)), "ok");

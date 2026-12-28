@@ -207,8 +207,8 @@ def parser.start_offset
   else ok 0#usize
 
 /-- [seedbed_python::parser::MAX_DEPTH]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 26:0-26:29 -/
-@[global_simps, irreducible] def parser.MAX_DEPTH : Std.Usize := 800#usize
+    Source: 'crates/seedbed_python/src/parser.rs', lines 26:0-26:30 -/
+@[global_simps, irreducible] def parser.MAX_DEPTH : Std.Usize := 1200#usize
 
 /-- [seedbed_python::parser::matched]:
     Source: 'crates/seedbed_python/src/parser.rs', lines 468:0-470:1 -/

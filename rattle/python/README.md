@@ -4073,8 +4073,8 @@ budget as the index.
 
 `linked/StreamFile.antt` applies the same EOF and allocation proofs
 to the wider statement loop. Public `parse` needs the loop condition
-at depth 798 for each initial parser built from the tokens. Only a
-file miss requires a second loop at depth 799, from token zero in the
+at depth 1198 for each initial parser built from the tokens. Only a
+file miss requires a second loop at depth 1199, from token zero in the
 parser left by the file attempt. This retry determines the diagnostic
 offset or propagates a parser error. The comparison covers the entire
 returned tree or error. `CompoundReady.total_input` proves both loop

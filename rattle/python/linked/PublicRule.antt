@@ -89,7 +89,7 @@ mod _ (src : Bytes) (ts : Tokens) (k : Key) (s t : model.Parser) (out : Native)
 abbrev Evidence : List ℕ → rt.parser-dispatch-Rule → Initial → Native → Type 0
 Evidence xs rule r out =
     ((e : rt.error-ParseError) × (r ≡ Err e) × (out ≡ Err e)) ⊎
-    ((old : Parser) × (new : Parser) × (r ≡ Ok old) × (found : Out) × (v : Out) × Rule rule xs old new 0 800 found ×
+    ((old : Parser) × (new : Parser) × (r ≡ Ok old) × (found : Out) × (v : Out) × Rule rule xs old new 0 1200 found ×
         (found ≡ v) × Complete new v out)
 
 pub public_rule : (xs : List ℕ) (tokens : List rt.token-Token) (rule : rt.parser-dispatch-Rule)
@@ -107,7 +107,7 @@ public_rule xs tokens rule out r start ev src ts k text same key =
       | inr h ↦
           let x = initial u.0 h.0 (sym h.2 ∙ u.2) in
           let eq = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-          let method = subst (λ f. f xs h.0 h.1 0 800 h.3) (ap Rule key ∙ resolve k) h.5 in
+          let method = subst (λ f. f xs h.0 h.1 0 1200 h.3) (ap Rule key ∙ resolve k) h.5 in
           let a = method src x.0 first max_depth text x.2 refl refl in
           let done = subst (λ v. Complete h.1 v out) (sym h.6) h.7 in
           finish src ts k x.0 a.0.1 out eq a.0.0 a.1 (subst (λ z. Complete z.1 z.0 out) a.2 done)
