@@ -50,6 +50,7 @@ def pack_keywords(package):
                     }
                 }
                 if end < source.len() && source[end] >= 128 {
+                    state.needs_checks = true;
                     end = scan_name(source, end);
                 }""".replace("@LOAD@", load)),
          ("(keyword(source, start, end), end)", """let width = end - start;

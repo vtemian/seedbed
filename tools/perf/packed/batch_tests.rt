@@ -62,6 +62,22 @@ mod batch_tests {
     }
 
     #[test]
+    fn batch_checks_constant_aliases_and_debug_fields() {
+        for text in [
+            "Ｎone = 1", "Ｔrue", "a.Ｆalse", "f(ℕone=1)", "Nonｅ", "Nｏne   = 1",
+            "f'{Tｒue}'", "f'{x:{y:{z=}}}'", "t'{x:{y:{z=}}}'", "f'{x:{y:{z=!r}}}'",
+        ] {
+            screen(text, true, false);
+        }
+        for text in ["Ｎonex = 1", "f'{x:{y=:{z}}}'", "t'{x:{y=}}'"] {
+            screen(text, true, true);
+        }
+        for text in ["x = True", "f'{x:{y:{z}}}'", "f'{x == y}'"] {
+            screen(text, false, true);
+        }
+    }
+
+    #[test]
     fn batch_retains_token_check_priority() {
         let mut buffers = ParseBuffers::new();
         assert!(matches!(parse_batch(b"f'{x!z}'\n'a' b'b'\n", &mut buffers),

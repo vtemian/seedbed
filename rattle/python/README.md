@@ -122,9 +122,11 @@ points still return the complete sequence. The lexer counts discarded
 trivia separately and reserves the existing 200 bracket slots inline.
 
 During lexing, the batch parser records whether any token could fail the
-mixed bytes, conversion, escape or integer length checks. A bytes literal,
-an uncertain conversion, a potentially invalid escape or an oversized
-number requests the full checks in their original order. Other streams
+token checks. A bytes literal, an uncertain conversion, a potentially
+invalid escape or an oversized number requests the full checks in their
+original order. So does a possible constant alias or an equals sign
+inside an interpolated string. The eight-byte name scanner requests
+the checks whenever it takes the Unicode path. Other streams
 avoid a second walk over the tokens. A caller supplying its own tokens
 always gets the full checks.
 
