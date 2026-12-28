@@ -3920,6 +3920,12 @@ while a failure retains the child's state.
 and its child obligation from a local step and reconstructs a run
 given the production and the required child run.
 
+[PhraseResult](specs/PhraseResult.antt) lifts a rule's uniqueness,
+depth replay and sufficient-depth proofs to its grammar tree. Its
+`Checked` theorem requires a proof that ordinary runs are exactly
+those without depth exhaustion. The premise for ruling out exhaustion
+itself depends on the rule.
+
 [StatementResult.Checked](specs/StatementResult.antt) is a postcondition
 on all sixteen returns of [parse_statement](src/parser/statement.rt).
 A proposed state and result equal the actual pair if and only if a
