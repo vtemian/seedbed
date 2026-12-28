@@ -2,10 +2,12 @@
 
 pub mod ascii;
 pub mod kind;
+mod lexer;
 pub mod literal;
 mod name;
 mod unicode;
 
+pub use lexer::{scan, tokenize};
 pub use literal::Token;
 
 #[cfg(test)]

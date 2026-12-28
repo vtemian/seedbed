@@ -1,4 +1,4 @@
-load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
 
 rattle_library(
     name = "seedbed_rust",
@@ -9,4 +9,15 @@ rattle_library(
 rattle_test(
     name = "unit",
     crate = ":seedbed_rust",
+)
+
+rattle_binary(
+    name = "tokens",
+    root = "examples/tokens.rt",
+    srcs = ["examples/tokens.rt"],
+    o3 = True,
+    fallback = False,
+    specs = [],
+    proofs = [],
+    deps = [":seedbed_rust", "@rattle//library/std"],
 )
