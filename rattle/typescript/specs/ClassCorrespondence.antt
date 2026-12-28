@@ -1,0 +1,130 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ClassCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Ident
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, type-parameters, class
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.CompilerLists use StopClassMembers
+from Rattle.seedbed_typescript.specs.MethodCorrespondence cap use generics
+from Rattle.seedbed_typescript.specs.HeritageStart use Named
+from Rattle.seedbed_typescript.specs.HeritageDecision cap use name
+from Rattle.seedbed_typescript.specs.HeritageRules cap use HeritageCalls
+from Rattle.seedbed_typescript.specs.ClassGrammar cap use Head, Lead, header, Members, opened, next, items,
+    Match, keyword, parameters, parents, left, member, stuck, right, closed, calls
+use Rattle.seedbed_typescript.specs.ListAgreement cap as stop
+use Rattle.seedbed_typescript.specs.HeritageCorrespondence cap as heritage
+use Rattle.seedbed_typescript.specs.ClassRules cap as local
+
+identifier : (p q : Parser) → Named p → (Ident p q (Ok tt) ↔ Emit 80 p q)
+identifier p q h = grind only (h.0, h.1)
+
+choice : (p q : Parser) →
+    (((local.ClassName p false × q ≡ p) ⊎ (local.ClassName p true × Ident p q (Ok tt)))
+        ↔ ((Named p × Emit 80 p q) ⊎ (¬ Named p × q ≡ p)))
+choice p q =
+    let absent = name p false in let present = name p true in
+    (λ d. elim d [
+      | inl omit ↦ inr (λ h. absurd (grind only ((absent.0 omit.0).1 h)), omit.1)
+      | inr id ↦ let h = (present.0 id.0).0 refl in inl (h, (identifier p q h).0 id.1)
+    ], λ h. elim h [
+      | inl id ↦ inr (present.1 (λ _. id.0, λ _. refl), (identifier p q id.0).1 id.1)
+      | inr omit ↦ inl (absent.1 (λ eq. absurd (grind only (eq)), λ d. absurd (omit.0 d)), omit.1)
+    ])
+
+head : (a q : Parser) → local.ClassHead a q ↔ Head a q
+head a q =
+    (λ d. (d.0, (expect {k = 86} {a = a} {b = d.0} {r = Ok tt}).0 d.1, (choice d.0 q).0 d.2),
+     λ h. (h.0, (expect {k = 86} {a = a} {b = h.0} {r = Ok tt}).1 h.1, (choice h.0 q).1 h.2))
+
+abbrev old : (exp : Bool) (a x p : Parser) (r : Step) → local.Parents exp a x p r → Calls
+old _ _ x _ _ d = both (one (type-parameters true d.0.0 x (Ok tt))) (HeritageCalls d.1)
+
+abbrev children : (exp : Bool) (a x p : Parser) (r : Step) → Lead exp a x p r → Calls
+children exp a x p r = header {exp = exp} {a = a} {x = x} {p = p} {r = r}
+
+lead : (exp : Bool) (a x p : Parser) (r : Step) (d : local.Parents exp a x p r) →
+    (h : Lead exp a x p r) × children exp a x p r h ≡ old exp a x p r d
+lead _ a _ _ _ d =
+    let h = heritage.extract d.1 in
+    ((d.0.0, (head a d.0.0).0 d.0.1, (d.0.2.1, d.0.2.2), h.0), rw h.1 refl)
+
+restore : (exp : Bool) (a x p : Parser) (r : Step) (h : Lead exp a x p r) →
+    Children (children exp a x p r h) → (d : local.Parents exp a x p r) × old exp a x p r d ≡ children exp a x p r h
+restore _ a _ _ _ h kids =
+    let d = heritage.replay h.3 (λ g j. kids g (inr j)) in
+    (((h.0, (head a h.0).1 h.1, generics h.2 (kids _ (inl refl))), d.0), rw d.1 refl)
+
+prefix : {exp : Bool} {a b : Parser} → (d : local.Prefix exp a b) →
+    (h : Members exp a b) × items h ≡ local.ClassPrefixCalls d
+prefix {exp} {a} (local.open-class {x} {p} {b} start brace) =
+    let h = lead exp a x p (Ok tt) start in
+    (opened {x = x} {p = p} h.0 ((expect {k = 19} {a = p} {b = b} {r = Ok tt}).0 brace), h.1)
+prefix (local.another {p} pre more _ lt) =
+    let h = prefix pre in (next h.0 ((stop.class p).0 more) lt, rw h.1 refl)
+
+recover : {exp : Bool} {a b : Parser} → (h : Members exp a b) → Children (items h) →
+    (d : local.Prefix exp a b) × local.ClassPrefixCalls d ≡ items h
+recover {exp} {a} (opened {x} {p} {b} start brace) kids =
+    let d = restore exp a x p (Ok tt) start kids in
+    (local.open-class {x = x} {p = p} d.0 ((expect {k = 19} {a = p} {b = b} {r = Ok tt}).1 brace), d.1)
+recover (next {p} pre more lt) kids =
+    let d = recover pre (λ g j. kids g (inl j)) in
+    (local.another d.0 ((stop.class p).1 more) (project (kids _ (inr refl))) lt, rw d.1 refl)
+
+boundary : (p : Parser) → ¬ local.More p ↔ StopClassMembers p.token.kind
+boundary p = grind
+
+pub extract : {m : Mark} {expr exp : Bool} {a b : Parser} {r : Step} → (d : local.Class m expr exp a b r) →
+    (h : Match m expr exp a b r) × calls h ≡ local.ClassCalls d
+extract {a = a} (local.class-error {b} {e} err) =
+    (keyword ((expect {k = 86} {a = a} {b = b} {r = Err e}).0 err), refl)
+extract {a = a} (local.parameters-error {q} start d) =
+    (parameters {q = q} ((head a q).0 start) (d.1, d.2), refl)
+extract {exp = exp} {a} (local.bases-error {x} {b} {e} start) =
+    let h = lead exp a x b (Err e) start in (parents {x = x} h.0, h.1)
+extract {exp = exp} {a} (local.open-error {x} {p} {b} {e} start err) =
+    let h = lead exp a x p (Ok tt) start in
+    (left {x = x} {p = p} h.0 ((expect {k = 19} {a = p} {b = b} {r = Err e}).0 err), h.1)
+extract (local.member-error {p} pre more _) =
+    let h = prefix pre in (member h.0 ((stop.class p).0 more), rw h.1 refl)
+extract (local.stalled {p} pre more _ le err) =
+    let h = prefix pre in (stuck h.0 ((stop.class p).0 more) le err, rw h.1 refl)
+extract {r = Err e} (local.end-class {p} {q} pre end brace eq) =
+    let h = prefix pre in
+    (right h.0 ((boundary p).0 end) (rw eq ((expect {k = 20} {a = p} {b = q} {r = Err e}).0 brace)), h.1)
+extract {r = Ok _} (local.end-class {p} {q} pre end brace eq) =
+    let h = prefix pre in
+    (closed {q = q} h.0 ((boundary p).0 end) ((expect {k = 20} {a = p} {b = q} {r = Ok tt}).0 brace) eq, h.1)
+
+supply : {x y : Calls} → x ≡ y → Children y → Children x
+supply eq kids = rw eq kids
+
+pub replay : {m : Mark} {expr exp : Bool} {a b : Parser} {r : Step} → (h : Match m expr exp a b r) →
+    Children (calls h) → Run (class m expr exp a b r)
+replay {a = a} (keyword {b} {e} err) kids =
+    node (local.class-error ((expect {k = 86} {a = a} {b = b} {r = Err e}).1 err)) kids
+replay {a = a} (parameters {q} start h) kids =
+    node (local.parameters-error {q = q} ((head a q).1 start) (generics h (kids _ refl))) kids
+replay {exp = exp} {a} (parents {x} {b} {e} start) kids =
+    let d = restore exp a x b (Err e) start kids in
+    node (local.bases-error {x = x} d.0) (supply d.1 kids)
+replay {exp = exp} {a} (left {x} {p} {b} {e} start err) kids =
+    let d = restore exp a x p (Ok tt) start kids in
+    node (local.open-error {x = x} {p = p} d.0 ((expect {k = 19} {a = p} {b = b} {r = Err e}).1 err)) (supply d.1 kids)
+replay (member {p} pre more) kids =
+    let d = recover pre (λ g j. kids g (inl j)) in
+    node (local.member-error d.0 ((stop.class p).1 more) (project (kids _ (inr refl)))) (rw d.1 kids)
+replay (stuck {p} pre more le err) kids =
+    let d = recover pre (λ g j. kids g (inl j)) in
+    node (local.stalled d.0 ((stop.class p).1 more) (project (kids _ (inr refl))) le err) (rw d.1 kids)
+replay (right {p} {b} {e} pre end brace) kids =
+    let d = recover pre kids in
+    node (local.end-class {q = b} d.0 ((boundary p).1 end) ((expect {k = 20} {a = p} {b = b} {r = Err e}).1 brace) refl)
+        (rw d.1 kids)
+replay (closed {p} {q} pre end brace eq) kids =
+    let d = recover pre kids in
+    node (local.end-class {q = q} d.0 ((boundary p).1 end) ((expect {k = 20} {a = p} {b = q} {r = Ok tt}).1 brace) eq)
+        (rw d.1 kids)

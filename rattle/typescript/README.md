@@ -2005,13 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-nine of the 54 goal constructors have separate bodies
+statement series. Thirty of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers`, `decorated-class`, `function` and `method`. The other 25 use
+`modifiers`, `decorated-class`, `function`, `method` and `class`. The other 24 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2033,7 +2033,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 25 pending child bodies remain.
+structural check rules. The same 24 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -2526,6 +2526,13 @@ failure. [HeritageExpansion](specs/HeritageExpansion.antt) attaches
 a grammar tree to each child and proves that a base or a complete
 list of clauses has at most one final state and result at any given
 depth limit.
+
+[HeritageResult](specs/HeritageResult.antt) requires the resulting
+grammar on all four exits of `parse_heritage` and all five exits of
+`heritage`. Ordinary outcomes persist at larger limits. The sufficient
+room conditions are `Ready cap 3` for one base and `Ready cap 0` for
+a list. Consuming the heritage keyword before attempting the first
+base makes room for that call.
 
 [HeritageProof](specs/HeritageProof.antt) follows both loops of
 `extends` and `implements`, including comma handling, failed bases,
@@ -4150,6 +4157,20 @@ returns from `decorator` at its actual limit. An ordinary result persists
 at higher limits and `Ready cap 1` rules out exhaustion. On success
 [DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
 span to the first significant token after `@` through the decorator end.
+
+[ClassGrammar](specs/ClassGrammar.antt) reads the class keyword, an
+optional name and type parameters before enabling await for an
+exported class. It uses the heritage grammar for both declarations
+and expressions. Each successful member must advance the cursor.
+Only a closing brace or EOF stops the member list. EOF then fails
+the required closing brace. A successful close restores the incoming
+await flag and emits a ClassExpression or ClassDeclaration node
+from the original mark.
+
+[ClassCorrespondence](specs/ClassCorrespondence.antt) translates
+each outcome in both directions. The member prefix proof preserves
+all earlier calls when a later member fails. A missing closing brace
+retains the state at the failure and leaves the class unfinished.
 
 [MethodGrammar](specs/MethodGrammar.antt) starts after the function
 name or method head. Type parameters keep the outer context. Parameter
