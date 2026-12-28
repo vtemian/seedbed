@@ -11,6 +11,9 @@ from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 from Rattle.seedbed_python.crate.needs use
+    lexer-indentation-lex_dedents-loop-state-init-goal,
+    lexer-indentation-lex_dedents-loop-state-preserved-goal,
+    lexer-indentation-save_indent-returns-clause-stack-goal,
     lexer-indentation-scan_indentation-loop-scan-init-goal,
     lexer-indentation-scan_indentation-loop-scan-preserved-goal,
     lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal,
@@ -354,6 +357,25 @@ lexer-encoding-declared_name-loop-pos-preserved known =
           grind empty
       | inr way ↦ grind
     ]
+
+pub lexer-indentation-save_indent-returns-clause-stack {𝓁} :
+    lexer-indentation-save_indent-returns-clause-stack-goal {𝓁}
+lexer-indentation-save_indent-returns-clause-stack known =
+    grind (default_tactic, indentation.save_outer known.args.state.old)
+
+pub lexer-indentation-lex_dedents-loop-state-init {𝓁} :
+    lexer-indentation-lex_dedents-loop-state-init-goal {𝓁}
+lexer-indentation-lex_dedents-loop-state-init known =
+    (grind default_tactic, grind, grind, grind, indentation.pending _ _ _ _ refl, λ valid. (valid, refl))
+
+pub lexer-indentation-lex_dedents-loop-state-preserved {𝓁} :
+    lexer-indentation-lex_dedents-loop-state-preserved-goal {𝓁}
+lexer-indentation-lex_dedents-loop-state-preserved known =
+    (grind default_tactic, grind, grind, grind,
+      grind (default_tactic, indentation.popped known.args.state.old known.loop-state.state
+        known.args.column known.args.at (grind only known.loop-state.invariant) (grind)),
+      grind (default_tactic, indentation.conserve known.args.state.old known.loop-state.state
+        known.args.at (grind only known.loop-state.invariant) (grind)))
 
 pub lexer-indentation-scan_indentation-loop-scan-init {𝓁} :
     lexer-indentation-scan_indentation-loop-scan-init-goal {𝓁}
