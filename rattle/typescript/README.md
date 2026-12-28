@@ -2005,12 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Seventeen of the 54 goal constructors have separate bodies
+statement series. Eighteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
-`selection`, `statement`, `variable-statement`, `variables` and
-`binding-variable`. The other 37 use `pending`, which keeps their local derivation and
-checks their children recursively.
+`selection`, `statement`, `variable-statement`, `variables`,
+`binding-variable` and `initialize`. The other 36 use `pending`, which
+keeps their local derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4002,6 +4002,13 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[InitializerProduction](specs/InitializerProduction.antt) leaves the
+parser unchanged when there is no equals sign. With an equals sign,
+the grammar requires a single assignment expression and permits an arrow
+return annotation. Disabling that permission broke both translations.
+[PhraseGrammar.InitializerResult](specs/PhraseGrammar.antt) covers
+both exits of `initializer`, including a failed expression child.
 
 [VariableProduction](specs/VariableProduction.antt) sequences the binding,
 the optional same-line `!`, the annotation and the initializer.

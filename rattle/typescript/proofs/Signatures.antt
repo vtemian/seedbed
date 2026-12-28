@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.GenericParameter 256 as generic-parameter
 use Rattle.seedbed_typescript.specs.GenericFallback 256 as generic-fallback
 use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
@@ -1391,6 +1392,16 @@ pub parser-declaration-initializer-returns-clause-run :
     needs.parser-declaration-initializer-returns-clause-run-goal
 parser-declaration-initializer-returns-clause-run known =
     (parser-declaration-initializer-returns-clause-derivation known).1
+
+pub parser-declaration-initializer-returns-in_err-parse_expr-clause-grammar :
+    needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-grammar-goal
+parser-declaration-initializer-returns-in_err-parse_expr-clause-grammar known =
+    phrases.initializer-result (parser-declaration-initializer-returns-in_err-parse_expr-clause-run known)
+
+pub parser-declaration-initializer-returns-clause-grammar :
+    needs.parser-declaration-initializer-returns-clause-grammar-goal
+parser-declaration-initializer-returns-clause-grammar known =
+    phrases.initializer-result (parser-declaration-initializer-returns-clause-run known)
 
 pub parser-types-type_parameter_head-returns-then-not-context_name-clause-choice :
     needs.parser-types-type_parameter_head-returns-then-not-context_name-clause-choice-goal

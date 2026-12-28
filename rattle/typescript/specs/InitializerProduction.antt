@@ -1,7 +1,7 @@
-from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, ⊤, true, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
-from Rattle.seedbed_typescript.specs.Goals use initialize, operand-in
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, initialize, operand-in
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.ExpressionRules use Assignment
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
@@ -13,10 +13,20 @@ use Rattle.seedbed_typescript.specs.Induction as induction
 use Rattle.seedbed_typescript.specs.BindingBudget as budget
 use Rattle.seedbed_typescript.specs.InitialFields as fields
 
-pub data Meaning (cap : ℕ) (a : Parser) : Parser → Step → Type 0 where
-    absent : {b : Parser} {r : Step} → ¬ (InitializerStart a.token.kind) → b ≡ a → r ≡ Ok tt → Meaning cap a b r
+pub data Form (cap : ℕ) (value : Parser → Parser → Step → Type 0) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} {r : Step} → ¬ (InitializerStart a.token.kind) → b ≡ a → r ≡ Ok tt → Form cap value a b r
     present : {q b : Parser} {r : Step} → InitializerStart a.token.kind → Skip a q →
-        Assignment cap q b r → Run cap (operand-in true q b r) → Meaning cap a b r
+        Assignment cap q b r → value q b r → Form cap value a b r
+
+abbrev pub Meaning : ℕ → Parser → Parser → Step → Type 0
+Meaning cap = Form cap (λ q b r. Run cap (operand-in true q b r))
+
+abbrev pub Match : ℕ → Parser → Parser → Step → Type 0
+Match cap = Form cap (λ _ _ _. ⊤)
+
+abbrev pub calls : {cap : ℕ} {a b : Parser} {r : Step} → Match cap a b r → Calls
+calls (absent _ _ _) = empty
+calls (present {q} {b} {r} _ _ _ _) = one (operand-in true q b r)
 
 pub forward : {cap : ℕ} {a b : Parser} {r : Step} → Run cap (initialize a b r) → Meaning cap a b r
 forward {a = a} (node d sub) =
