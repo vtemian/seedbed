@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
+ghost { use Rattle.seedbed_typescript.specs.ModifierStart as modifier_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.EnumAgreement as enum_fields };
 ghost { use Rattle.seedbed_typescript.specs.HeritageAgreement as checked_bases };
@@ -323,6 +324,7 @@ pub(super) fn modifier_with_const(p: &Parser) -> bool
 #[total]
 fn modifier_in(p: &Parser, member: bool) -> bool
     ensures prediction { sigs.InMode member p.now result }
+    ensures agreement { modifier_start.Verdict member p.now result }
 {
     if !member {
         return modifier(p);
@@ -344,6 +346,7 @@ struct ModifierFlags {
 #[total]
 fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnostic>
     ensures derivation { links.Summary member p.old p.new result }
+    ensures grammar { checked_phrase.Summary 256 member p.old p.new result }
     ensures fields { modifiers.ResultFields 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
@@ -384,6 +387,7 @@ fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnos
 #[total]
 pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diagnostic>
     ensures derivation { links.ModifierList member p.old p.new result }
+    ensures grammar { checked_phrase.ModifierList 256 member p.old p.new result }
     ensures fields { modifiers.ListResult 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }

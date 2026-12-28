@@ -2005,12 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-four of the 54 goal constructors have separate bodies
+statement series. Twenty-six of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure`, `declaration`, `namespace-body` and `decoration`. The other 30 use
+`destructure`, `declaration`, `namespace-body`, `decoration`, `summary` and
+`modifiers`. The other 28 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -3922,11 +3923,17 @@ while a failure retains the child's state.
 and its child obligation from a local step and reconstructs a run
 given the production and the required child run.
 
-[PhraseResult](specs/PhraseResult.antt) lifts a rule's uniqueness,
-depth replay and sufficient-depth proofs to its grammar tree. Its
-`Checked` theorem requires a proof that ordinary runs are exactly
-those without depth exhaustion. The premise for ruling out exhaustion
-itself depends on the rule.
+[ValueLaw](specs/ValueLaw.antt) states uniqueness and stability for a
+parser state paired with a result of any success type. Two successful
+runs must agree on the returned value as well as the final cursor and
+tree. Two failed runs must agree on the diagnostic and final state.
+
+[ValueResult](specs/ValueResult.antt) lifts uniqueness, depth replay and
+sufficient-depth proofs to a grammar tree. Its `Checked` theorem requires
+a proof that ordinary runs are exactly those without depth exhaustion.
+The premise for ruling out exhaustion depends on the rule.
+[PhraseResult](specs/PhraseResult.antt) specializes the theorem to
+parsers that return the unit value on success.
 
 [StatementResult.Checked](specs/StatementResult.antt) is a postcondition
 on all sixteen returns of [parse_statement](src/parser/statement.rt).
@@ -4029,6 +4036,41 @@ actual limit and gives stability of ordinary outcomes. On success
 [NamespaceFields](specs/NamespaceFields.antt) recovers the child rows
 given the earlier root mark, its prefix and a valid cursor. Changing
 the body to read file-level statements broke the implementation proof.
+
+[ModifierStart](specs/ModifierStart.antt) recognizes fifteen modifier
+keywords and checks their following tokens and line breaks. In member
+mode, `static` before an opening brace starts a block even across a
+newline. A member `const` requires a modifier target on the same line.
+Outside member mode it requires `enum`. [ModeAgreement](specs/ModeAgreement.antt)
+proves both directions and supplies the verdict on all three returns
+from `modifier_in`.
+
+[ModifierPrefixGrammar](specs/ModifierPrefixGrammar.antt) divides a
+modifier list into leading decorators, keywords, intervening decorators
+and trailing keywords. A second `static` or a decorator after the trailing
+keywords ends the list. Every item advances the token start. The prefix
+remembers whether `async`, `export`, `default` or a decorator occurred.
+[ModifierStages](specs/ModifierStages.antt) relates these four sections
+to the numeric phases, recovers the flags and child requests in both
+directions, and proves that the stopping condition excludes every
+permitted next item.
+
+[ModifierGrammar](specs/ModifierGrammar.antt) has three outcomes. A
+maximal prefix yields the four flags. An unfinished decorator propagates
+its diagnostic. An item without progress reports TS1128 at the current
+token, subject to token diagnostic precedence.
+[ModifierCorrespondence.projection](specs/ModifierCorrespondence.antt)
+proves that a modifier list derives a given state and result exactly
+when the full scan derives the same state and a result with that
+projection. The projection preserves an error and selects `async` on
+success.
+
+[PhraseResult.Summary and ModifierList](specs/PhraseResult.antt)
+characterize the state and value on all five exits of `scan_modifiers`
+and `parse_modifiers`. Both contracts preserve ordinary results at
+higher limits and exclude exhaustion under `Ready cap 1`. The latter
+also supplies the full scan contract at the same end state, including
+the other three flags on success.
 
 [DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
 token after `@`. In an await context, an unflagged `await` carries TS1109
