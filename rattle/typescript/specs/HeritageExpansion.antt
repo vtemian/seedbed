@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌↔◌, ◌≡◌
+mod HeritageExpansion (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal
+from Rattle.seedbed_typescript.specs.AtomStart use complete
+from Rattle.seedbed_typescript.specs.PhraseGrammar cap use Tree, derive, replay
+from Rattle.seedbed_typescript.specs.Induction cap use agreement
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.HeritageGrammar as grammar
+use Rattle.seedbed_typescript.specs.HeritageCorrespondence cap as proof
+use Rattle.seedbed_typescript.specs.HeritageRules cap as local
+use Rattle.seedbed_typescript.specs.BaseProof cap as base
+use Rattle.seedbed_typescript.specs.HeritageProof cap as full
+
+abbrev Trees : Calls → Type 0
+Trees calls = (g : Goal) → Need calls g → Tree g
+
+abbrev pub Base : Parser → Parser → Step → Type 0
+Base a b r = (h : grammar.Base a b r) × Trees (grammar.requests h)
+
+abbrev pub Clauses : Parser → Parser → Step → Type 0
+Clauses a b r = (h : grammar.Match a complete b r) × Trees (grammar.calls h)
+
+abbrev pub Item : Parser → Parser → Step → Type 0
+Item a b r = (d : local.Base a b r) × Children (local.BaseCalls d)
+
+abbrev pub List : Parser → Parser → Step → Type 0
+List a b r = (d : local.Heritage a complete b r) × Children (local.HeritageCalls d)
+
+pub item : {a b : Parser} {r : Step} → Item a b r ↔ Base a b r
+item =
+    (λ d. let h = proof.base d.0 in (h.0, λ g j. derive (d.1 g (rw (← h.1) j))),
+     λ h. let d = proof.restore h.0 (λ g j. replay (h.1 g j)) in (d.0, λ g j. replay (h.1 g (rw (← d.1) j))))
+
+pub list : {a b : Parser} {r : Step} → List a b r ↔ Clauses a b r
+list =
+    (λ d. let h = proof.extract d.0 in (h.0, λ g j. derive (d.1 g (rw (← h.1) j))),
+     λ h. let d = proof.replay h.0 (λ g j. replay (h.1 g j)) in (d.0, λ g j. replay (h.1 g (rw (← d.1) j))))
+
+pub unique-base : (a b c : Parser) (r s : Step) → Base a b r → Base a c s → b ≡ c × r ≡ s
+unique-base a b c r s h k =
+    let d = (item {a = a} {b = b} {r = r}).1 h in
+    let u = (item {a = a} {b = c} {r = s}).1 k in
+    base.agree a b c r s (base.plan true d.0 (λ g j. agreement (d.1 g j))) (base.plan false u.0 u.1)
+
+pub unique-clauses : (a b c : Parser) (r s : Step) → Clauses a b r → Clauses a c s → b ≡ c × r ≡ s
+unique-clauses a b c r s h k =
+    let d = (list {a = a} {b = b} {r = r}).1 h in
+    let u = (list {a = a} {b = c} {r = s}).1 k in
+    full.agree a b c r s (full.plan true d.0 (λ g j. agreement (d.1 g j))) (full.plan false u.0 u.1)

@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.Goals use Calls
+from Rattle.seedbed_typescript.specs.SignatureRows use Children
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+use Rattle.seedbed_typescript.specs.HeritageExpansion as grammar
+use Rattle.seedbed_typescript.specs.HeritageReplay as lift
+use Rattle.seedbed_typescript.specs.HeritageBaseDriver as base
+use Rattle.seedbed_typescript.specs.HeritageDriver as full
+
+abbrev pub Item : Parser → Rule
+Item a cap = grammar.Base cap a
+
+abbrev pub List : Parser → Rule
+List a cap = grammar.Clauses cap a
+
+item : (a : Parser) → Determined (Item a)
+item a cap b r h c s k = grammar.unique-base cap a b c r s h k
+
+list : (a : Parser) → Determined (List a)
+list a cap b r h c s k = grammar.unique-clauses cap a b c r s h k
+
+move : {lo hi : ℕ} {old new : Calls} → lo ≤ hi → Carries old new → Children lo old → Children hi new
+move le carried kids g j =
+    let k = (read carried).0 g j in run le (kids g k.0) k.1
+
+again : (a : Parser) → Replay (Item a)
+again a cap hi b r h clear le =
+    let d = (grammar.item cap {a = a} {b = b} {r = r}).1 h in
+    let x = lift.base le clear d.0 in
+    (grammar.item hi {a = a} {b = b} {r = r}).0 (x.0, move le x.1 d.1)
+
+repeat-list : (a : Parser) → Replay (List a)
+repeat-list a cap hi b r h clear le =
+    let d = (grammar.list cap {a = a} {b = b} {r = r}).1 h in
+    let x = lift.heritage le clear d.0 in
+    (grammar.list hi {a = a} {b = b} {r = r}).0 (x.0, move le x.1 d.1)
+
+pub one : (cap : ℕ) (a : Parser) → Ready cap 3 a → Answer (Item a) cap
+one cap a cur =
+    let pre = (inputs cap (cost cap 10 a)).1.0 in
+    let d = base.total cap a cur (pre.2, pre.1) in
+    (d.0, d.1, (grammar.item cap {a = a} {b = d.0} {r = d.1}).0 (d.2.0, d.2.1), d.3.2)
+
+pub many : (cap : ℕ) (a : Parser) → Ready cap 0 a → Answer (List a) cap
+many cap a cur =
+    let pre = (inputs cap (cost cap 11 a)).1.0 in
+    let d = full.total cap a cur (pre.2, pre.1) in
+    (d.0, d.1, (grammar.list cap {a = a} {b = d.0} {r = d.1}).0 d.2, d.3.2)
+
+abbrev pub Base : ℕ → Parser → Parser → Step → Type 0
+Base cap a b r = Verified (Item a) cap b r (Ready cap 3 a)
+
+abbrev pub Clauses : ℕ → Parser → Parser → Step → Type 0
+Clauses cap a b r = Verified (List a) cap b r (Ready cap 0 a)
+
+pub applied : {cap : ℕ} {a b : Parser} {r : Step} → grammar.Item cap a b r → Base cap a b r
+applied {cap} {a} {b} {r} d =
+    actual (Item a) (item a) (again a) {cap = cap} {b = b} {r = r} {room = Ready cap 3 a}
+        ((grammar.item cap {a = a} {b = b} {r = r}).0 d) (one cap a)
+
+pub clauses : {cap : ℕ} {a b : Parser} {r : Step} → grammar.List cap a b r → Clauses cap a b r
+clauses {cap} {a} {b} {r} d =
+    actual (List a) (list a) (repeat-list a) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a}
+        ((grammar.list cap {a = a} {b = b} {r = r}).0 d) (many cap a)

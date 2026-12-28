@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod HeritageDecision (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.HeritageStart use Named, Object, Expression, Left, Start
+from Rattle.seedbed_typescript.specs.Prediction use BaseStart
+from Rattle.seedbed_typescript.specs.ClassRules cap use ClassName
+from Rattle.seedbed_typescript.specs.HeritageBaseDriver cap use predict
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.TokenEvidence as token
+
+pub name : (p : Parser) (v : Bool) → ClassName p v ↔ ((v ≡ true) ↔ Named p)
+name p v =
+    let cases : (p.token.kind ≡ 119) ⊎ ¬ (p.token.kind ≡ 119) = grind in
+    elim cases [
+      | inl kw ↦
+          let n = nth p 1 in
+          (λ d. grind only (kw, token.isImplementsClause {p = p} d kw),
+           λ h. (λ _. (n.0, n.1, grind only (kw, h, token.first {p = p} n.1)), λ no. absurd (no kw)))
+      | inr other ↦
+          (λ d. grind only (other, d.1 other), λ h. (λ kw. absurd (other kw), λ _. grind only (other, h)))
+    ]
+
+implements : (p : Parser) (v : Bool) → BaseStart p v → p.token.kind ≡ 119 → ((v ≡ true) ↔ ¬ Expression p)
+implements p v d kw =
+    let n = d.2 kw in
+    let eq = token.first {p = p} n.1 in
+    let valid : Kind n.0 = rw eq (read (ahead p p.token.end).2) in
+    let cases : (n.0 ≡ 102) ⊎ ¬ (n.0 ≡ 102) = grind in
+    elim cases [
+      | inl imp ↦
+          let u = n.2 imp in
+          let next = token.second {p = p} u.1 in
+          grind only (imp, eq, next, u.2)
+      | inr other ↦
+          let binary = token.isBinaryOperator2 {no_in = p.no_in} {k = n.0} in
+          grind only (eq, valid, other, binary, n.3 other)
+    ]
+
+ordinary : (p : Parser) (v : Bool) → BaseStart p v → ¬ (p.token.kind ≡ 19) → ¬ (p.token.kind ≡ 119) →
+    ((v ≡ true) ↔ Left p)
+ordinary p v d brace kw =
+    let cases : Kind p.token.kind ⊎ ¬ (Kind p.token.kind) = grind in
+    elim cases [
+      | inl valid ↦
+          let h = token.isStartOfLeftHandSideExpression {p = p} d valid brace kw in
+          (λ yes. (valid, h.0 yes), λ yes. h.1 yes.1)
+      | inr bad ↦
+          let no : ¬ (p.token.kind ≡ 102) = grind only (bad) in
+          (λ yes. absurd (grind only (bad, (d.3 brace no kw).0 yes)), λ yes. absurd (bad yes.0))
+    ]
+
+pub forward : (p : Parser) (v : Bool) → BaseStart p v → ((v ≡ true) ↔ Start p)
+forward p v d =
+    let cases : (p.token.kind ≡ 19) ⊎ (p.token.kind ≡ 119) ⊎
+        (¬ (p.token.kind ≡ 19) × ¬ (p.token.kind ≡ 119)) = grind in
+    elim cases [
+      | inl brace ↦
+          let h = token.isValidHeritageClauseObjectLiteral {p = p} d brace in
+          (λ yes. inl (brace, h.0 yes), λ start. elim start [
+            | inl hit ↦ h.1 hit.1
+            | inr (inl miss) ↦ absurd (grind only (brace, miss.0))
+            | inr (inr miss) ↦ absurd (miss.0 brace)
+          ])
+      | inr (inl kw) ↦
+          let h = implements p v d kw in
+          (λ yes. inr (inl (kw, h.0 yes)), λ start. elim start [
+            | inl miss ↦ absurd (grind only (kw, miss.0))
+            | inr (inl hit) ↦ h.1 hit.1
+            | inr (inr miss) ↦ absurd (miss.1 kw)
+          ])
+      | inr (inr other) ↦
+          let h = ordinary p v d other.0 other.1 in
+          (λ yes. inr (inr (other.0, other.1, h.0 yes)), λ start. elim start [
+            | inl miss ↦ absurd (other.0 miss.0)
+            | inr (inl miss) ↦ absurd (other.1 miss.0)
+            | inr (inr hit) ↦ h.1 hit.2
+          ])
+    ]
+
+pub agreement : (p : Parser) (v : Bool) → BaseStart p v ↔ ((v ≡ true) ↔ Start p)
+agreement p v =
+    let d = predict p in
+    (forward p v, λ h. rw (bit h (forward p d.0 d.1)) d.1)
