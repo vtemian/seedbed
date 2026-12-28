@@ -5,10 +5,13 @@ pub mod kind;
 mod lexer;
 pub mod literal;
 mod name;
+mod parser;
+pub mod syntax;
 mod unicode;
 
 pub use lexer::{scan, tokenize};
 pub use literal::Token;
+pub use parser::{Diagnostic, Node, parse};
 
 #[cfg(test)]
 mod tests {

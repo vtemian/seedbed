@@ -1,0 +1,11 @@
+#![dialect(Rust)]
+
+pub const SOURCE_FILE: usize = 128;
+pub const TOKEN_TREE: usize = 129;
+pub const ATTRIBUTE: usize = 130;
+pub const VISIBILITY: usize = 131;
+pub const MODULE: usize = 132;
+pub const EXTERN_CRATE: usize = 133;
+pub const IMPORT: usize = 134;
+pub const USE_TREE: usize = 135;
+pub const MACRO: usize = 136;
