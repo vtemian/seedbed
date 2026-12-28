@@ -23,6 +23,7 @@ ghost { use Rattle.seedbed_typescript.specs.SuffixDecision as suffix_test };
 ghost { use Rattle.seedbed_typescript.specs.GenericHead as generic_head };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.AnnotationProduction as typed_annotation };
+ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
@@ -70,6 +71,7 @@ ghost { use Rattle.seedbed_typescript.specs.MappedAgreement as mapped_fields };
 pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.AnnotationMode conditional false p.old p.new result }
     ensures choice { typed_annotation.Result 256 conditional p.old p.new result }
+    ensures grammar { checked_phrase.Annotation 256 conditional p.old p.new result }
     ensures fields { result ≡ Ok tt → initial.TypeField 256 p.old p.new }
     ensures run { links.Run (links.annotation conditional false p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
@@ -85,6 +87,7 @@ pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
 #[total]
 pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
     ensures derivation { ty.Annotation true p.old p.new result }
+    ensures grammar { checked_phrase.ReturnAnnotation 256 p.old p.new result }
     ensures run { links.Run (links.annotation true true p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }

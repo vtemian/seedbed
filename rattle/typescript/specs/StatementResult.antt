@@ -4,7 +4,6 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, last
 from Rattle.seedbed_typescript.specs.Goals use statement
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.Induction use agreement
-from Rattle.seedbed_typescript.specs.RuleBudget use stable
 from Rattle.seedbed_typescript.specs.StatementBudget use item
 from Rattle.seedbed_typescript.specs.Replay use Clear
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
@@ -13,34 +12,15 @@ from Rattle.seedbed_typescript.specs.Forest use View
 from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.StatementDispatch use Layout, resolve, cover
-from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Stable, Answer, actual
-use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Stable, Answer
+use Rattle.seedbed_typescript.specs.PhraseResult as result
 
 abbrev pub Statement : Bool → Parser → Rule
-Statement file a cap b r = grammar.Expansion cap (statement file a b r)
-
-read : {cap : ℕ} {file : Bool} {a b : Parser} {r : Step} →
-    Run cap (statement file a b r) → Statement file a cap b r
-read {cap} d = grammar.open-tree cap (grammar.derive cap d)
-
-write : {cap : ℕ} {file : Bool} {a b : Parser} {r : Step} →
-    Statement file a cap b r → Run cap (statement file a b r)
-write {cap} {file} {a} {b} {r} h =
-    grammar.replay cap (grammar.close-tree cap {g = statement file a b r} h)
-
-unique : (file : Bool) (a : Parser) → Determined (Statement file a)
-unique file a cap b r d c s other =
-    agreement cap {g = statement file a b r} (write d) c s (write other)
-
-move : (file : Bool) (a : Parser) → Replay (Statement file a)
-move file a cap hi b r d clear le =
-    let step : Run cap (statement file a b r) = write d in
-    read (((stable step clear).1 hi le).0)
+Statement file = result.Spec (statement file)
 
 pub total : (file : Bool) (a : Parser) (cap : ℕ) → Ready cap 7 a → Answer (Statement file a) cap
 total file a cap ready =
-    let d = item cap file a ready in
-    (d.0, d.1, read (d.2.1 cap (grind)).0, d.2.0)
+    result.answer (statement file) a (λ _ _. (λ h. h, λ h. h)) cap (item cap file a ready)
 
 abbrev pub Output : ℕ → Parser → Parser → Type 0
 Output cap a b =
@@ -64,7 +44,7 @@ pub data Checked (cap : ℕ) (file : Bool) (a b : Parser) (r : Step) : Type 0 wh
 pub conclude : {cap : ℕ} {file : Bool} {a b : Parser} {r : Step} →
     Run cap (statement file a b r) → Checked cap file a b r
 conclude {cap} {file} {a} {b} {r} d =
-    let verified = actual (Statement file a) (unique file a) (move file a)
-        {cap = cap} {b = b} {r = r} {room = Ready cap 7 a} (read d) (total file a cap) in
-    checked (λ c s. (λ eq. rw (← eq.0, ← eq.1) verified.0.0, verified.0.1 c s))
-        verified.1 verified.2 (λ ready ok. layout cap file a b (rw ok at d) ready)
+    let verified = result.conclude (statement file) a
+        (λ limit c s proof. agreement limit {g = statement file a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 7 a} d (item cap file a) in
+    checked verified.0 verified.1 verified.2 (λ ready ok. layout cap file a b (rw ok at d) ready)

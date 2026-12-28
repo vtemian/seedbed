@@ -2005,11 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Seventeen of the 54 goal constructors have separate bodies
+statement series. Twenty of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
-`selection`, `statement`, `variable-statement`, `variables` and
-`binding-variable`. The other 37 use `pending`, which keeps their local derivation and
+`selection`, `statement`, `variable-statement`, `variables`,
+`binding-variable`, `initialize`, `annotation` and `property-name`.
+The other 34 use `pending`, which keeps their local derivation and
 checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -3920,6 +3921,12 @@ while a failure retains the child's state.
 and its child obligation from a local step and reconstructs a run
 given the production and the required child run.
 
+[PhraseResult](specs/PhraseResult.antt) lifts a rule's uniqueness,
+depth replay and sufficient-depth proofs to its grammar tree. Its
+`Checked` theorem requires a proof that ordinary runs are exactly
+those without depth exhaustion. The premise for ruling out exhaustion
+itself depends on the rule.
+
 [StatementResult.Checked](specs/StatementResult.antt) is a postcondition
 on all sixteen returns of [parse_statement](src/parser/statement.rt).
 A proposed state and result equal the actual pair if and only if a
@@ -4002,6 +4009,33 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[KeyAgreement.Match](specs/KeyAgreement.antt) distinguishes a literal
+key, an invalid name, a failed expression, a missing closing bracket and
+a completed computed key. Inside the brackets the expression permits
+`in`. After a successful expression, the closing bracket sees the
+original restriction. Both changes of context are necessary for the
+proof. A failed expression propagates its own state and diagnostic.
+[PhraseResult.PropertyName](specs/PhraseResult.antt) covers all three
+exits of `parse_property_name`, with the same depth premise as annotations.
+
+[AnnotationProduction](specs/AnnotationProduction.antt) leaves the
+cursor unchanged if the colon is absent. An ordinary annotation inherits
+the conditional-type flag. A return annotation allows conditional types
+and recognizes a predicate when a name valid in the current context
+precedes `is` on the same line. Its type child ends before the predicate
+node is appended. Ignoring the line break or including the parent in
+that child broke both directions of the proof.
+[PhraseResult](specs/PhraseResult.antt) gives all four exits of
+`parse_annotation` and `parse_return_annotation` the exact grammar
+result, stability across limits and non-exhaustion under `Ready cap 0`.
+
+[InitializerProduction](specs/InitializerProduction.antt) leaves the
+parser unchanged when there is no equals sign. With an equals sign,
+the grammar requires a single assignment expression and permits an arrow
+return annotation. Disabling that permission broke both translations.
+[PhraseGrammar.InitializerResult](specs/PhraseGrammar.antt) covers
+both exits of `initializer`, including a failed expression child.
 
 [VariableProduction](specs/VariableProduction.antt) sequences the binding,
 the optional same-line `!`, the annotation and the initializer.

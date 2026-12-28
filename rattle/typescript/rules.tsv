@@ -26,8 +26,8 @@ decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Mea
 scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
 parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
 literal_property	terminal	transition=Grammar.Property	TerminalDriver.property
-parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreement.Meaning	PropertyDriver.name
-initializer	composition	derivation=Links.Initializer,run=Links.Run,choice=InitializerProduction.Result	PropertyDriver.initializer
+parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreement.Meaning,grammar=PhraseResult.PropertyName	PropertyDriver.name
+initializer	composition	derivation=Links.Initializer,run=Links.Run,choice=InitializerProduction.Result,grammar=PhraseGrammar.InitializerResult	PropertyDriver.initializer
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,compiler=BindingTree.Meaning	BindingDriver.total
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding,compiler=BindingTree.Element	BindingElementDriver.total
 parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total
@@ -83,8 +83,8 @@ import_clause	composition	derivation=Modules.Clause	BindingsDriver.clause
 parse_import	composition	derivation=Links.Import	ImportDriver.total
 export_bindings	composition	derivation=Modules.ExportBindings,compiler=ExportFields.Group	BindingsDriver.exports
 parse_export	composition	derivation=Links.Export	ExportDriver.total
-parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run,choice=AnnotationProduction.Result	TypeDriver.annotate
-parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	ReturnDriver.annotate
+parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run,choice=AnnotationProduction.Result,grammar=PhraseResult.Annotation	TypeDriver.annotate
+parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run,grammar=PhraseResult.ReturnAnnotation	ReturnDriver.annotate
 parse_return_type	composition	derivation=Links.Return,compiler=TypeAgreement.Returned	ReturnDriver.total
 parse_assertion	composition	derivation=Links.Assertion,compiler=TypeAgreement.AssertionType,choice=AssertionResult.Result	ReturnDriver.assertion
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead,compiler=GenericAgreement.Head,choice=GenericHead.Checked	GenericHeadDriver.total

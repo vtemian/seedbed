@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name
+use Rattle.seedbed_typescript.specs.BindingBudget as binding
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+use Rattle.seedbed_typescript.specs.TypeBudget as budget
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.FunctionalAt use Fixed
+from Rattle.seedbed_typescript.specs.RuleBudget use Result, stable
+from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Stable, Answer, actual
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+
+abbrev pub Route : Type 0
+Route = Parser → Parser → Step → Goal
+
+abbrev pub Spec : Route → Parser → Rule
+Spec f a cap b r = grammar.Expansion cap (f a b r)
+
+abbrev pub Unique : Route → Parser → Type 0
+Unique f a = (cap : ℕ) (b : Parser) (r : Step) → Run cap (f a b r) → Fixed cap f a b r
+
+abbrev pub Normal : Route → Parser → Type 0
+Normal f a = (b : Parser) (r : Step) → (Clear r ↔ Ordinary (f a b r))
+
+read : (f : Route) (a : Parser) {cap : ℕ} {b : Parser} {r : Step} →
+    Run cap (f a b r) → Spec f a cap b r
+read f a {cap} d = grammar.open-tree cap (grammar.derive cap d)
+
+write : (f : Route) (a : Parser) {cap : ℕ} {b : Parser} {r : Step} →
+    Spec f a cap b r → Run cap (f a b r)
+write f a {cap} {b} {r} h =
+    grammar.replay cap (grammar.close-tree cap {g = f a b r} h)
+
+unique : (f : Route) (a : Parser) → Unique f a → Determined (Spec f a)
+unique f a agree cap b r d c s other =
+    agree cap b r (write f a d) c s (write f a other)
+
+move : (f : Route) (a : Parser) → Normal f a → Replay (Spec f a)
+move f a normal cap hi b r d clear le =
+    let step : Run cap (f a b r) = write f a d in
+    read f a (((stable step ((normal b r).0 clear)).1 hi le).0)
+
+pub answer : (f : Route) (a : Parser) → Normal f a → (cap : ℕ) →
+    Result cap f a → Answer (Spec f a) cap
+answer f a normal cap d =
+    (d.0, d.1, read f a (d.2.1 cap (grind)).0, (normal d.0 d.1).1 d.2.0)
+
+abbrev pub Checked : Route → ℕ → Parser → Parser → Step → Type 0 → Type 0
+Checked f cap a b r room =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Spec f a cap c s)) ×
+        (Clear r → Stable (Spec f a) cap b r) × (room → Clear r)
+
+pub conclude : (f : Route) (a : Parser) → Unique f a → Normal f a →
+    {cap : ℕ} {b : Parser} {r : Step} {room : Type 0} → Run cap (f a b r) →
+    (room → Result cap f a) → Checked f cap a b r room
+conclude f a agree normal {cap} {b} {r} {room} d enough =
+    let verified = actual (Spec f a) (unique f a agree) (move f a normal)
+        {cap = cap} {b = b} {r = r} {room = room} (read f a d)
+        (λ ready. answer f a normal cap (enough ready)) in
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) verified.0.0, verified.0.1 c s), verified.1, verified.2)
+
+abbrev pub Annotation : ℕ → Bool → Parser → Parser → Step → Type 0
+Annotation cap mode a b r = Checked (annotation mode false) cap a b r (Ready cap 0 a)
+
+pub annotated : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (annotation mode false a b r) → Annotation cap mode a b r
+annotated {cap} {mode} {a} {b} {r} d =
+    conclude (annotation mode false) a
+        (λ limit c s proof. agreement limit {g = annotation mode false a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (budget.annotate cap mode a)
+
+abbrev pub ReturnAnnotation : ℕ → Parser → Parser → Step → Type 0
+ReturnAnnotation cap a b r = Checked (annotation true true) cap a b r (Ready cap 0 a)
+
+pub returned : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (annotation true true a b r) → ReturnAnnotation cap a b r
+returned {cap} {a} {b} {r} d =
+    conclude (annotation true true) a
+        (λ limit c s proof. agreement limit {g = annotation true true a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (budget.result cap true a)
+
+abbrev pub PropertyName : ℕ → Parser → Parser → Step → Type 0
+PropertyName cap a b r = Checked property-name cap a b r (Ready cap 0 a)
+
+pub key : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (property-name a b r) → PropertyName cap a b r
+key {cap} {a} {b} {r} d =
+    conclude property-name a
+        (λ limit c s proof. agreement limit {g = property-name a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (binding.key cap a)

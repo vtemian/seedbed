@@ -221,6 +221,7 @@ pub mod StatementProduction
 pub mod EntryAgreement
 pub mod StartAgreement
 pub mod PhraseGrammar
+pub mod PhraseResult
 pub mod StatementResult
 pub mod Links
 pub mod AtomStart
