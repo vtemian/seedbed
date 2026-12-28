@@ -2911,42 +2911,39 @@ def scan_prefix(target):
 def scan_name(target):
     module = "Rattle.seedbed_python.specs.ScanName"
     file = target / "proofs/Invariants.antt"
-    old = """lexer-name-scan_name = record {
-  loop-pos = λ now. now.args.start ≤ now.pos ×
-      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);"""
+    old = "NamePrefix now.source.now now.args.start now.pos;"
     new = old[:-1] + " ×\n      TrackName now.source.now now.args.start now.pos;"
     file.write_text(f"from {module} use Track as TrackName\n" + link.replace_once(file.read_text(), old, new))
     prefix = """known.element-source.value, known.continuation_class-class.result,
-        grind default_tactic, known.element-source.is, known.continuation_class-class.ensures.model"""
+        grind with_elements, known.element-source.is, known.continuation_class-class.ensures.model"""
     width = "known.continue_width-width.ensures.model"
     stopped = f"(grind only ({width}, known.if-width-eq0.is))"
-    wide = "inr (inr (grind default_tactic, grind default_tactic, {}))"
+    wide = "inr (inr (grind with_elements, grind with_elements, {}))"
     args = ("source.now", "start")
     paths(target, "lexer/name", "scan_name", "pub(crate) fn scan_name(source: &[u8], start: usize) -> usize",
           "ScanName", "Scan", "scan_stop", ("-then-class-eq0", "-then-width-eq0"), args,
-          witnesses=("loop-pos.invariant.2",), evidence={
+          witnesses=("loop-pos.invariant.3",), evidence={
               "-then-class-eq0": f"(inl ({prefix}, inr (inl (grind default_tactic, refl))))",
               "-then-width-eq0": f"(inl ({prefix}, {wide.format(stopped)}))",
               "": "(inr (grind default_tactic))",
           })
-    lib = target / "proofs/Lib.antt"
-    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib = target / "proofs/Identifier.antt"
+    needs = "use Rattle.seedbed_python.crate.needs {𝓁} as needs\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use scan_begin, scan_more\n{needs}")
     inputs = "known.args.source.now known.args.start"
     advance = f"scan_more {inputs} known.loop-pos.pos known.pos.result"
     for ending, proof in (
         ("init", f"scan_begin {inputs}"),
-        ("preserved", f"""{advance} 1 known.loop-pos.invariant.2
-        ({prefix}, inl (grind default_tactic, refl)) (grind) (grind default_tactic) (grind default_tactic)"""),
-        ("preserved-2", f"""{advance} known.continue_width-width.result known.loop-pos.invariant.2
-        ({prefix}, {wide.format(width)}) (grind default_tactic) (grind default_tactic) (grind default_tactic)"""),
+        ("preserved", f"""{advance} 1 known.loop-pos.invariant.3
+        ({prefix}, inl (grind with_elements, refl)) (grind) (grind with_elements) (grind with_elements)"""),
+        ("preserved-2", f"""{advance} known.continue_width-width.result known.loop-pos.invariant.3
+        ({prefix}, {wide.format(width)}) (grind with_elements) (grind with_elements) (grind with_elements)"""),
     ):
-        goal = f"lexer-name-scan_name-loop-pos-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = (grind default_tactic, grind default_tactic, {proof})
-"""
+        goal = f"lexer-name-scan_name-loop-pos-{ending} known =\n"
+        body = text.split(goal, 1)[1].split("\n\n", 1)[0]
+        if not body.endswith(")"):
+            raise SystemExit(f"expected a tuple for {goal}")
+        text = link.replace_once(text, goal + body, goal + body[:-1] + f",\n      {proof})")
     lib.write_text(text)
 
 
