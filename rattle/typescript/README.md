@@ -2005,13 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-seven of the 54 goal constructors have separate bodies
+statement series. Twenty-eight of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers` and `decorated-class`. The other 27 use
+`modifiers`, `decorated-class` and `function`. The other 26 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2033,7 +2033,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 27 pending child bodies remain.
+structural check rules. The same 26 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4116,6 +4116,22 @@ returns from `decorator` at its actual limit. An ordinary result persists
 at higher limits and `Ready cap 1` rules out exhaustion. On success
 [DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
 span to the first significant token after `@` through the decorator end.
+
+[FunctionGrammar](specs/FunctionGrammar.antt) reads `function` and an
+optional generator star. The star produces a leaf. A binding identifier
+produces an Identifier leaf, including a contextual keyword in that
+role. Only an expression or a default declaration can omit the name.
+For a required name, a reserved word selects TS1359, a private identifier
+selects TS18016 and other missing names select TS1003, subject to the
+current token diagnostic. The method call carries the outer mark, the
+expression or declaration kind and the async, generator and export flags.
+
+[PhraseResult.Function](specs/PhraseResult.antt) gives exact grammar
+agreement on all three returns from `parse_function`. Ordinary outcomes
+persist at higher limits and `Ready cap 1` excludes exhaustion.
+[FunctionFields](specs/FunctionFields.antt) relates the successful
+star and name to their source positions. Rattle's node rows omit the
+name context flags stored in Lean's function trees.
 
 [DecoratedClassGrammar](specs/DecoratedClassGrammar.antt) starts at
 `@` and requests all four modifier flags. If the scan fails beyond the

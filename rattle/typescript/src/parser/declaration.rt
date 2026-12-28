@@ -671,6 +671,7 @@ pub(super) fn parse_parameters(p: &mut Parser, bracket: bool, conditional: bool)
 #[total]
 pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool, defaulted: bool, exported: bool) -> Step
     ensures derivation { links.Function mark expression asynchronous defaulted exported p.old p.new result }
+    ensures grammar { checked_phrase.Function 256 mark expression asynchronous defaulted exported p.old p.new result }
     ensures fields { result ≡ Ok tt → functions.Meaning 256 mark expression defaulted p.old p.new }
     ensures compiler { result ≡ Ok tt → expression ≡ true → signatures.Expression 256 mark p.old p.new }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
