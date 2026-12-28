@@ -1,0 +1,14 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "seedbed_javascript",
+    deps = [
+        "//typescript:seedbed_typescript",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "unit",
+    crate = ":seedbed_javascript",
+)

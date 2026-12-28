@@ -2,6 +2,7 @@ load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test
 
 rattle_library(
     name = "seedbed_typescript",
+    visibility = ["//javascript:__pkg__"],
     const_eval = True,
     deps = ["@rattle//library/std"],
 )
