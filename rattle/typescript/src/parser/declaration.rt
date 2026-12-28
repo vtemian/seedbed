@@ -964,6 +964,9 @@ fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool
         return Ok(());
     }
     if !value && !typed && is_name(name) {
+        if name == DECLARE_KW {
+            return Ok(());
+        }
         if p.at(UNKNOWN) && !matches!(name, CONST_KW | LET_KW | VAR_KW | IS_KW) {
             return Err(p.fail(1434));
         }

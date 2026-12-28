@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod FieldDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close, Semicolon
@@ -59,10 +59,19 @@ ending name start typed value a cur =
                     λ h. absurd (h (bad.0, inl bad.1)))), missing 1442 a cur (grind))
             | inr (inl invalid) ↦
                 let e = fieldNameError name start a in
-                (a, Err e, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
+                let r : Step = cond (eqb name 138) (Ok tt) (Err e) in
+                let split : (name ≡ 138) ⊎ ¬ (name ≡ 138) = grind in
+                let done : Done cap a a r = elim split [
+                  | inl yes-name ↦
+                      let ok : r ≡ Ok tt = grind only (yes-name) in
+                      rw ok (frame.unchanged cap a cur)
+                  | inr no-name ↦
+                      let bad : r ≡ Err e = grind only (no-name) in
+                      rw bad (frame.same cap a, cur.1, grind only (cur.1.0), λ ok. absurd (grind only (ok)))
+                ] in
+                (a, r, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
                     (λ _ h. absurd (grind only (h, invalid.1)), λ _ _ _. (refl, refl),
-                     λ h. absurd (h (invalid.0, inr invalid.2)))),
-                    (frame.same cap a, cur.1, grind only (cur.1.0), λ ok. absurd (grind only (ok))))
+                     λ h. absurd (h (invalid.0, inr invalid.2)))), done)
             | inr (inr normal) ↦
                 let d = field-semi a cur in
                 (d.0, d.1, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.

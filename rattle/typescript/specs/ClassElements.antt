@@ -67,7 +67,8 @@ FieldEnd name start typed initialized a b r =
     (call → b ≡ a × r ≡ Err (issue a.token 1441)) ×
     (¬ decorator → ¬ call →
         (absent → typed ≡ true → b ≡ a × r ≡ Err (nameIssue a 1442)) ×
-        (absent → typed ≡ false → Name name → b ≡ a × r ≡ Err (fieldNameError name start a)) ×
+        (absent → typed ≡ false → Name name → b ≡ a ×
+            r ≡ cond (eqb name 138) (Ok tt) (Err (fieldNameError name start a))) ×
         (¬ (absent × ((typed ≡ true) ⊎ Name name)) → FieldSemi a b r))
 
 abbrev pub FieldMark : Bool → Parser → Parser → Type 0

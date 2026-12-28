@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Name
 from Rattle.seedbed_typescript.specs.StatementForms use nameError, nameIssue
 from Rattle.seedbed_typescript.specs.JsxTokens use Priority
 from Rattle.seedbed_typescript.specs.InvalidNameAgreement cap use agreement
-from Rattle.seedbed_typescript.specs.FieldGrammar use Marker, Word, Special, Ordinary, WordFault, Absent, Ending,
+from Rattle.seedbed_typescript.specs.FieldGrammar use Marker, Word, Special, Ordinary, WordFault, Absent, Standalone, Ending,
     resume, Match, bad-type, bad-value, result, calls
 use Rattle.seedbed_typescript.specs.ClassElements cap as local
 
@@ -78,15 +78,16 @@ ending n start typed init a b (Err e) =
           let h = d.2 rest.0 rest.1 in
           let miss : unterminated = grind only (h.2) in
           let choice : Choice n start typed init a e = grind only (miss, h) in
-          (grind only (miss, h), inr (inr (rest.0, rest.1, miss.0, grind only (miss), law.0 choice)))
+          let required : ¬ Standalone n typed init = grind only (miss, h.1) in
+          (grind only (miss, h), inr (inr (rest.0, rest.1, miss.0, grind only (miss), required, law.0 choice)))
     ], λ h. elim h.1 [
       | inl hit ↦ (λ _. (h.0, grind only (hit.1)), grind only (hit.0), λ bad. absurd (bad hit.0))
       | inr (inl app) ↦ (grind only (app.0), λ _. (h.0, grind only (app.1)), λ _ bad. absurd (bad app.0))
       | inr (inr absent) ↦
-          let d = law.1 absent.4 in
+          let d = law.1 absent.5 in
           (λ hit. absurd (absent.0 hit), λ app. absurd (absent.1 app), λ _ _.
               (λ miss t. (h.0, grind only (d.0 miss.0 t)),
-               λ miss t k. (h.0, grind only (d.1 miss.0 t k)),
+               λ miss t k. (h.0, grind only (d.1 miss.0 t k, absent.4, miss.0, t)),
                λ other. (absent.2, grind only (absent.3), (h.0, d.2 (grind only (absent.2, absent.3, other))))))
     ])
 

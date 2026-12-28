@@ -15,7 +15,11 @@ end-field : (cap k pos : ℕ) (typed init : Bool) (a b : Parser) →
     c.FieldEnd cap k pos typed init a b (Ok tt) → Grows a b
 end-field _ _ _ _ _ a b d =
     let h = d.2 (λ v. absurd (grind only ((d.0 v).1))) (λ v. absurd (grind only ((d.1 v).1))) in
-    semi a b (h.2 (grind only (h.0, h.1)))
+    let cases : (b ≡ a) ⊎ ¬ (b ≡ a) = grind in
+    elim cases [
+      | inl same ↦ rw same identity
+      | inr moved ↦ semi a b (h.2 (grind only (h.0, h.1, moved)))
+    ]
 
 pub field-step : {cap : ℕ} {m : Mark} {k pos : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
     GoalStep cap (field m k pos opt a b r)
