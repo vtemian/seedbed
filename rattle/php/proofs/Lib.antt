@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, ◌≡◌
 from Prim.Native.Nat use ◌-◌, suc
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Vocabulary
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none
 use Rattle.seedbed_php.specs.Forest as children

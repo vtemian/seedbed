@@ -38,18 +38,83 @@ def kinds(names, terminals):
         } and "(" not in spelling:
             punctuation[spelling] = names[number]
 
-    text += "\npub(crate) fn keyword(lower: &[u8]) -> usize {\n    match lower {\n"
-    for spelling, name in sorted(words.items()):
-        text += f'        b"{spelling}" => {name},\n'
+    numbers = {name: n for n, name in names.items()}
+    text += "\nghost { use Rattle.seedbed_php.specs.Vocabulary as vocabulary };\n"
+    spec = """from RattleGenerated.Prelude use List, ℕ, cond, eqb, length, ◌&&◌
+from Rattle.seedbed_php.specs.Bytes use byte
+"""
+    proofs = """from RattleGenerated.Prelude use ThisTarget
+mod Vocabulary {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_php.crate.needs {𝓁} as needs
+use Rattle.seedbed_php.specs.Vocabulary as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+"""
+
+    def definition(name, args, ty, choices, default):
+        nonlocal spec, proofs
+        spec += f"\nunfoldable pub {name} : {ty}\n{name} {args} =\n"
+        for condition, value in choices:
+            spec += f"    cond ({condition}) {value} (\n"
+        spec += f"    {default}{')' * len(choices)}\n"
+        goal = f"kind-{name}-returns"
+        proofs += (f"\npub {goal} : needs.{goal}-goal\nunfolding rule.{name}\n"
+                   f"{goal} known = grind with_elements\n")
+
+    # Bound proof search by splitting each length into small groups.
+    signature = "List ℕ → ℕ"
+    widths = sorted({len(w) for w in words})
+    dispatch = []
+    for width in widths:
+        spellings = sorted(w for w in words if len(w) == width)
+        dispatch.append((f"eqb (length word) {width}", f"(word{width} word)"))
+        fallback, default = "T_STRING", numbers["T_STRING"]
+        for offset in reversed(range(0, len(spellings), 4)):
+            name = f"word{width}" + (f"_{offset}" if offset else "")
+            text += (f"\n#[total]\nfn {name}(word: &[u8]) -> usize\n"
+                     f"    ensures {{ result ≡ vocabulary.{name} word.now }}\n{{\n    match word {{\n")
+            choices = []
+            for spelling in spellings[offset:offset + 4]:
+                kind = words[spelling]
+                text += f'        b"{spelling}" => {kind},\n'
+                tests = [f"eqb (length word) {width}"]
+                tests.extend(f"eqb (byte word {i}) {ord(c)}" for i, c in enumerate(spelling))
+                choices.append((" && ".join(tests), numbers[kind]))
+            text += f"        _ => {fallback},\n    }}\n}}\n"
+            definition(name, "word", signature, choices, default)
+            fallback, default = f"{name}(word)", f"({name} word)"
+
+    text += """
+#[total]
+pub(crate) fn keyword(lower: &[u8]) -> usize
+    ensures { result ≡ vocabulary.keyword lower.now }
+{
+    match lower.len() {
+"""
+    for width in widths:
+        text += f"        {width} => word{width}(lower),\n"
     text += "        _ => T_STRING,\n    }\n}\n"
-    text += "\npub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize) {\n"
-    text += "    match (a, b, c) {\n"
+    definition("keyword", "word", signature, dispatch, numbers["T_STRING"])
+
+    text += """
+#[total]
+pub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize)
+    ensures { result ≡ vocabulary.operator a b c }
+    ensures width { 1 ≤ result.1 × result.1 ≤ 3 × (1 < result.1 → ¬ (b ≡ 0)) × (2 < result.1 → ¬ (c ≡ 0)) }
+{
+    match (a, b, c) {
+"""
+    choices = []
     for spelling in sorted(punctuation, key=lambda s: (-len(s), s)):
         pattern = [f"b'{c}'" for c in spelling]
         if len(pattern) == 2:
             pattern.append("_")
-        text += f"        ({', '.join(pattern)}) => ({punctuation[spelling]}, {len(spelling)}),\n"
-    return text + "        _ => (a as usize, 1),\n    }\n}\n"
+        kind = punctuation[spelling]
+        text += f"        ({', '.join(pattern)}) => ({kind}, {len(spelling)}),\n"
+        test = " && ".join(f"eqb {v} {ord(c)}" for v, c in zip("abc", spelling))
+        choices.append((test, f"({numbers[kind]}, {len(spelling)})"))
+    text += "        _ => (a as usize, 1),\n    }\n}\n"
+    definition("operator", "a b c", "ℕ → ℕ → ℕ → ℕ × ℕ", choices, "(a, 1)")
+    return text, spec, proofs
 
 
 def tables(c, grammar):
@@ -98,8 +163,11 @@ def generate(source):
         raise ValueError("PHP tokenizer inventory changed")
     grammar = root.find("grammar")
     data, rules = tables(c, grammar)
+    tokens, spec, proofs = kinds(names, grammar.findall("terminals/terminal"))
     return {
-        "src/kind.rt": kinds(names, grammar.findall("terminals/terminal")),
+        "src/kind.rt": tokens,
+        "specs/Vocabulary.antt": spec,
+        "proofs/Vocabulary.antt": proofs,
         "src/tables.rt": data,
         "productions.tsv": rules,
     }

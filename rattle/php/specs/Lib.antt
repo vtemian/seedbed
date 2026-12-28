@@ -4,6 +4,7 @@ pub mod Integer
 pub mod Path
 pub mod Tags
 pub mod Trivia
+pub mod Vocabulary
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌
