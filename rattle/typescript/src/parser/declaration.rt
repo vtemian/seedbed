@@ -208,6 +208,7 @@ fn module(p: &mut Parser, mark: Mark, kind: usize) -> Step
 fn decorator(p: &mut Parser) -> Step
     requires { p.old.token.kind ≡ 60 }
     ensures derivation { links.Decorator p.old p.new result }
+    ensures grammar { checked_phrase.Decorator 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → decorators.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }

@@ -4039,6 +4039,12 @@ diagnostic can remain pending through a successful operand, so an
 abandoned speculative parse can discard it. This differs from the Lean
 rule that rejects the reserved operand immediately.
 
+[PhraseResult.Decorator](specs/PhraseResult.antt) characterizes all three
+returns from `decorator` at its actual limit. An ordinary result persists
+at higher limits and `Ready cap 1` rules out exhaustion. On success
+[DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
+span to the first significant token after `@` through the decorator end.
+
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.
 The variable list starts at its own keyword. Function declarations inherit
