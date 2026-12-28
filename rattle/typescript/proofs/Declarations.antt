@@ -15,6 +15,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.HeritageDecision 256 as heritage
 use Rattle.seedbed_typescript.specs.MemberStartProof as member-start
+use Rattle.seedbed_typescript.specs.MemberChoiceProof 256 as member-choice
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DeclarationKinds 256 as origins
 use Rattle.seedbed_typescript.specs.MemberFields 256 as members
@@ -834,6 +835,27 @@ parser-declaration-constructor_name-returns-clause-prediction known =
     (grind, λ h.
         let token = known.nth.ensures.prediction.0 21 (grind) in
         grind)
+
+pub parser-declaration-method_kind-returns-clause-lookahead :
+    needs.parser-declaration-method_kind-returns-clause-lookahead-goal
+parser-declaration-method_kind-returns-clause-lookahead known =
+    λ same. (member-choice.accessor known.args.p.old _ _).0 (grind)
+
+pub parser-declaration-constructor_name-returns-clause-lookahead :
+    needs.parser-declaration-constructor_name-returns-clause-lookahead-goal
+parser-declaration-constructor_name-returns-clause-lookahead known =
+    grind only (parser-declaration-constructor_name-returns-clause-prediction known,
+        member-choice.constructor false known.args.p.now)
+
+pub parser-types-is_index_signature-returns-then-kind-eq58-clause-lookahead :
+    needs.parser-types-is_index_signature-returns-then-kind-eq58-clause-lookahead-goal
+parser-types-is_index_signature-returns-then-kind-eq58-clause-lookahead known =
+    (member-choice.index known.args.p.now _).0 (grind)
+
+pub parser-types-is_index_signature-returns-clause-lookahead :
+    needs.parser-types-is_index_signature-returns-clause-lookahead-goal
+parser-types-is_index_signature-returns-clause-lookahead known =
+    (member-choice.index known.args.p.now _).0 (grind)
 
 pub parser-declaration-parse_declaration-returns-in_95-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_95-clause-origin-goal

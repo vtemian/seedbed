@@ -34,6 +34,7 @@ ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
+ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
@@ -421,6 +422,7 @@ fn accessor(k: usize, next: usize, default: usize) -> usize
 #[total]
 pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
     ensures prediction { method.Accessor default p.old p.new result }
+    ensures lookahead { default ≡ 175 → member_choice.Accessor p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
@@ -1012,6 +1014,7 @@ fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: 
 #[total]
 fn constructor_name(p: &Parser) -> bool
     ensures prediction { (result ≡ true) ↔ ctor.Constructor p.now }
+    ensures lookahead { (result ≡ true) ↔ member_choice.Constructor false p.now }
 {
     if p.at(CONSTRUCTOR_KW) {
         return true;
