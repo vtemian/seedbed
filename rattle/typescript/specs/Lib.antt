@@ -173,6 +173,7 @@ pub mod VariableStatement
 pub mod VariableBoundary
 pub mod VariableStatementAgreement
 pub mod VariableLoop
+pub mod ValueLaw
 pub mod ProductionLaw
 pub mod AnnotationProduction
 pub mod AssertionProduction
@@ -228,6 +229,7 @@ pub mod StatementProduction
 pub mod EntryAgreement
 pub mod StartAgreement
 pub mod PhraseGrammar
+pub mod ValueResult
 pub mod PhraseResult
 pub mod StatementResult
 pub mod Links

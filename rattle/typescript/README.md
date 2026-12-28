@@ -3922,11 +3922,17 @@ while a failure retains the child's state.
 and its child obligation from a local step and reconstructs a run
 given the production and the required child run.
 
-[PhraseResult](specs/PhraseResult.antt) lifts a rule's uniqueness,
-depth replay and sufficient-depth proofs to its grammar tree. Its
-`Checked` theorem requires a proof that ordinary runs are exactly
-those without depth exhaustion. The premise for ruling out exhaustion
-itself depends on the rule.
+[ValueLaw](specs/ValueLaw.antt) states uniqueness and stability for a
+parser state paired with a result of any success type. Two successful
+runs must agree on the returned value as well as the final cursor and
+tree. Two failed runs must agree on the diagnostic and final state.
+
+[ValueResult](specs/ValueResult.antt) lifts uniqueness, depth replay and
+sufficient-depth proofs to a grammar tree. Its `Checked` theorem requires
+a proof that ordinary runs are exactly those without depth exhaustion.
+The premise for ruling out exhaustion depends on the rule.
+[PhraseResult](specs/PhraseResult.antt) specializes the theorem to
+parsers that return the unit value on success.
 
 [StatementResult.Checked](specs/StatementResult.antt) is a postcondition
 on all sixteen returns of [parse_statement](src/parser/statement.rt).
