@@ -8,9 +8,10 @@ from Rattle.seedbed_python.specs.Peg use
     sequence, choice, action
 from Rattle.seedbed_python.specs.Statements use Append, Keyword, Step
 from Rattle.seedbed_python.specs.ParserInput use EndOffset
-use Rattle.seedbed_python.specs.PegRules as rules
+use Rattle.seedbed_python.specs.Grammar as grammar
+from Rattle.seedbed_python.specs.PythonGrammar use r_pass_stmt, r_break_stmt, r_continue_stmt
 from Rattle.seedbed_python.specs.PegRules use run as run_rules
-from Rattle.seedbed_python.specs.PegStability use same as unchanged
+from Rattle.seedbed_python.specs.PegSyntax use eval
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Some, false, true, inl, inr, refl, ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from native.List use get_elem?
@@ -63,29 +64,36 @@ abbrev pub run : Key → List Token → ℕ → ℕ → Reply (Option Node)
 run _ _ zero _ = timeout
 run k xs (suc _) p = action (build k xs) (body k xs) p
 
-abbrev equal : Key → Key → Bool
-equal pass pass = true
-equal brk brk = true
-equal cont cont = true
-equal _ _ = false
+abbrev pub rule : Key → rt.parser-dispatch-Rule
+rule pass = r_pass_stmt
+rule brk = r_break_stmt
+rule cont = r_continue_stmt
 
-abbrev syntax : List Token → rules.Bodies Key (Option Node)
-syntax xs _ k = body k xs
+abbrev pub action_for : List Token → grammar.Action (Option Node)
+action_for xs (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) = build pass xs
+action_for xs (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) = build brk xs
+action_for xs (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) = build cont xs
+action_for _ _ = λ _ _ _. None
 
 abbrev pub parse : List Token → ℕ → Key → ℕ → Reply (Option Node)
-parse xs = rules.parse equal xs (λ _. false) (λ _. None) (syntax xs) (λ k. build k xs)
+parse xs n k = grammar.parse [] xs (action_for xs) n (rule k)
+
+pub generated : (s : List ℕ) (xs : List Token) (n : ℕ) (k : Key) (p : ℕ) →
+    grammar.parse s xs (action_for xs) n (rule k) p ≡ run k xs n p
+unfolding run_rules eval
+generated s xs zero k p = refl
+generated s xs (suc n) pass p = refl
+generated s xs (suc n) brk p = refl
+generated s xs (suc n) cont p = refl
 
 pub specialization : (xs : List Token) (n : ℕ) (k : Key) (p : ℕ) → parse xs n k p ≡ run k xs n p
-unfolding run_rules
-specialization xs zero k p = refl
-specialization xs (suc n) k p = refl
+specialization = generated []
 
 pub answer : (xs : List Token) (k : Key) (p : ℕ) (out : Reply (Option Node)) →
     ¬ (out ≡ timeout) → run k xs 1 p ≡ out →
-    rules.Answer equal xs (λ _. false) (λ _. None) (syntax xs) (λ k. build k xs) k p out
+    grammar.Answer [] xs (action_for xs) (rule k) p out
 answer xs k p out done found =
-    rules.of_fuel equal xs (λ _. false) (λ _. None) (syntax xs) (λ k. build k xs)
-      (λ _ _ _ _ _. unchanged) 1 k p out done (grind only (specialization xs 1 k p, found))
+    grammar.of_fuel [] xs (action_for xs) 1 (rule k) p out done (grind only (specialization xs 1 k p, found))
 
 pub extent : (k : Key) (xs : List Token) (fuel : ℕ) (node : Node) (q n : ℕ) →
     run k xs (suc fuel) 0 ≡ hit (Some node) q → EndOffset xs 0 q n → (q ≡ 1) × (n ≡ node.range.end)
