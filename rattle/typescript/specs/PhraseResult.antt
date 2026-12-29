@@ -1,15 +1,17 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ⊤, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
-    arrow-signature, arrow, precedence, rejected-infix
+    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
 from Rattle.seedbed_typescript.specs.ModifierCorrespondence use project-list
 use Rattle.seedbed_typescript.specs.ValueResult Flags as scan
 use Rattle.seedbed_typescript.specs.ValueResult Bool as flag
+use Rattle.seedbed_typescript.specs.ValueResult (Option ArrowHead) as probe
+use Rattle.seedbed_typescript.specs.ArrowProbeGrammar as heads
 from Rattle.seedbed_typescript.specs.DecoratorProof use at as starts-at
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 use Rattle.seedbed_typescript.specs.NamespaceDriver as namespaces
@@ -129,6 +131,17 @@ signature {cap} {async} {a} {b} {r} d =
         (λ limit c s proof. agreement limit {g = arrow-signature async a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
         (expressions.signature cap async a)
+
+abbrev pub ArrowProbe : ℕ → Parser → Parser → heads.Output → Type 0
+ArrowProbe cap a b r = probe.Checked arrow-probe cap a b r (Ready cap 1 a)
+
+pub look : {cap : ℕ} {a b : Parser} {r : heads.Output} →
+    Run cap (arrow-probe a b r) → ArrowProbe cap a b r
+look {cap} {a} {b} {r} d =
+    probe.conclude arrow-probe a
+        (λ limit c s proof. agreement limit {g = arrow-probe a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (expressions.look cap a)
 
 abbrev pub ArrowBody : ℕ → Mark → Bool → Bool → Parser → Parser → Step → Type 0
 ArrowBody cap m async allow a b r = Checked (arrow m async allow) cap a b r (Ready cap 6 a)

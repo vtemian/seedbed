@@ -41,7 +41,7 @@ parse_field	composition	derivation=Links.ClassField,grammar=PhraseResult.Field	F
 class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning,grammar=PhraseResult.Member	MemberDriver.total
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar=PhraseGrammar.Commas,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
-arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
+arrow_start	composition	derivation=Links.ArrowProbe,grammar=PhraseResult.ArrowProbe	ArrowProbeDriver.total
 try_arrow	composition	derivation=Links.ArrowDecision	ArrowChoiceDriver.total
 arrow_signature	composition	derivation=Links.ArrowSignature,grammar=PhraseResult.ArrowSignature	ArrowProbeDriver.signature
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run,grammar=PhraseResult.ArrowBody	ArrowBodyDriver.total

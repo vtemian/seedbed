@@ -2552,6 +2552,14 @@ rows added. [Correspondence](specs/ArrowProbeCorrespondence.antt)
 preserves every requested signature in both directions, including the
 state reached before a rollback.
 
+All nine returns of `arrow_start` require
+[PhraseResult.ArrowProbe](specs/PhraseResult.antt). A proposed state
+and probe result have a derivation at depth cap 256 if and only if
+they equal the returned pair. This includes the flags and deferred
+byte offset on a successful probe. An ordinary result persists at
+larger caps. [Ready](specs/DepthRoom.antt) at phase 1 rules out a
+depth error.
+
 [ArrowChoice](specs/ArrowChoice.antt) distinguishes an absent head, a failed
 probe and a provisional body. In the middle arm of a conditional, an
 ambiguous head with a return annotation needs a colon after the body.
