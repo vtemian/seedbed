@@ -656,6 +656,14 @@ preserves each parameter request through a trailing comma, a failed item
 or a progress error. Forcing conditional types on only for the rejected
 parameter broke both directions.
 
+The [parameter postconditions](src/parser/declaration.rt) require the
+[recursive grammar result](specs/PhraseResult.antt) on all nine returns
+of `parse_parameter` and all five returns of `parse_parameters`. At depth
+limit 256 the grammar derives a state and result if and only if the
+parser returns them. Ordinary results persist at larger limits. A valid,
+fresh cursor with the phase-one budget suffices to avoid depth exhaustion.
+Requiring parentheses in both modes broke all five list proofs.
+
 [SignatureRows](specs/SignatureRows.antt) checks parameter fields in
 order. [GenericAgreement](specs/GenericAgreement.antt) does the same for
 type parameters. When a constraint parses as an expression,

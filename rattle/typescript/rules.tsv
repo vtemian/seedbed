@@ -30,8 +30,8 @@ parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreem
 initializer	composition	derivation=Links.Initializer,run=Links.Run,choice=InitializerProduction.Result,grammar=PhraseGrammar.InitializerResult	PropertyDriver.initializer
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,compiler=BindingTree.Meaning,grammar=PhraseResult.Binding	BindingDriver.total
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding,compiler=BindingTree.Element,grammar=PhraseResult.Element	BindingElementDriver.total
-parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total
-parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.Meaning	ParameterListDriver.total
+parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning,grammar=PhraseResult.Parameter	ParameterDriver.total
+parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.Meaning,grammar=PhraseResult.Parameters	ParameterListDriver.total
 parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression,grammar=PhraseResult.Function	FunctionDriver.total
 parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	MethodDriver.total
 heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning,grammar=HeritageResult.Clauses	HeritageDriver.total

@@ -175,6 +175,31 @@ parser-declaration-parse_parameters-returns-clause-derivation known =
       | inr end ↦ links.checked-parameters (rule.stop pre.0 (grind) (grind)) pre.1
     ]
 
+pub parser-declaration-parse_parameters-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-grammar-goal
+parser-declaration-parse_parameters-returns-in_err-expect-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-grammar-goal
+parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-grammar-goal
+parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-in_err-progress-clause-grammar-goal
+parser-declaration-parse_parameters-returns-in_err-progress-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-clause-grammar-goal
+parser-declaration-parse_parameters-returns-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-clause-derivation known).1
+
 pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation-goal
 parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation known =
@@ -277,6 +302,51 @@ parser-declaration-parse_parameter-returns-clause-derivation known =
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (q, known.prove.0, grind, grind),
          grind with_elements, grind) (grind) (grind) (grind)) (known.prove.1, (grind, (grind, grind)))
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-then-len-first-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-then-len-first-clause-grammar-goal
+parser-declaration-parse_parameter-returns-then-len-first-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-then-len-first-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-then-at-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-then-at-clause-grammar-goal
+parser-declaration-parse_parameter-returns-then-at-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-then-matches-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-then-matches-clause-grammar-goal
+parser-declaration-parse_parameter-returns-then-matches-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-then-matches-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-initializer-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-initializer-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-initializer-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-clause-grammar-goal
+parser-declaration-parse_parameter-returns-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-clause-derivation known).1
 
 pub parser-declaration-scan_modifiers-loop-p-init :
     needs.parser-declaration-scan_modifiers-loop-p-init-goal
