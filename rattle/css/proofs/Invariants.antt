@@ -6,7 +6,6 @@ from native.List use length
 use Rattle.seedbed_css.crate.given as given
 from RattleGenerated.Prelude use ◌≡◌, []
 from Rattle.seedbed_css.specs.Tokenization use Trail
-from Rattle.seedbed_css.specs.Tokens use Run
 from Rattle.seedbed_css.specs.ForestCheck use Remaining
 from Rattle.seedbed_css.specs.Tree use Prefix
 from Rattle.seedbed_css.specs.Iteration use Reach
@@ -55,7 +54,7 @@ name-spells = record {
 
 abbrev pub lexer-tokenize {𝓁} : given.lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
-  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i ×
+  loop-i = λ now. now.i ≤ length now.source.now ×
       Trail now.source.now now.tokens now.i;
   loop-i-measure = λ now. length now.source - now.i;
 }

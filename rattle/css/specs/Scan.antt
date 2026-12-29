@@ -6,14 +6,14 @@ from Rattle.seedbed_css.specs.Scalar use byte, space, read, letter
 from Rattle.seedbed_css.specs.Names use initial, name, spells
 from Rattle.seedbed_css.specs.Lexeme use quote, quoted, url, numeric, sign, spaces, comment
 
-abbrev punctuation : ℕ → ℕ
+abbrev pub punctuation : ℕ → ℕ
 punctuation b =
     cond (eqb b 40) 23 (cond (eqb b 41) 24
     (cond (eqb b 91) 25 (cond (eqb b 93) 26
     (cond (eqb b 123) 27 (cond (eqb b 125) 28
     (cond (eqb b 58) 20 (cond (eqb b 59) 21 (cond (eqb b 44) 22 14))))))))
 
-abbrev word : List ℕ → ℕ → ℕ × ℕ
+abbrev pub word : List ℕ → ℕ → ℕ × ℕ
 word s i =
     let end = name s (letter s i).1 in
     cond (ltb end (length s) && eqb (byte s end) 40)
@@ -40,8 +40,8 @@ markers s i =
         eqb (byte s (i + 2)) 62 in
     cond bom (4, 3) (cond cdo (18, i + 4) (cond cdc (19, i + 3) (ordinary s i)))
 
-abbrev pub select : List ℕ → ℕ → ℕ × ℕ
-select s i =
+abbrev pub selectWith : List ℕ → ℕ → Bool → ℕ × ℕ → ℕ × ℕ
+selectWith s i named fallback =
     let b = byte s i in
     let j = i + 1 in
     let slash = eqb b 47 && ltb j (length s) && eqb (byte s j) 42 in
@@ -49,8 +49,11 @@ select s i =
     cond (space b) (2, spaces s j)
       (cond slash (3, comment s (j + 1))
         (cond (quote b) (quoted s i)
-          (cond hash (cond (initial s j) 9 8, name s j)
-            (cond (eqb b 64 && initial s j) (7, name s j) (markers s i)))))
+          (cond hash (cond named 9 8, name s j)
+            (cond (eqb b 64 && named) (7, name s j) fallback))))
+
+abbrev pub select : List ℕ → ℕ → ℕ × ℕ
+select s i = selectWith s i (initial s (i + 1)) (markers s i)
 
 unfoldable pub consume : List ℕ → ℕ → ℕ × ℕ
 consume s i = select s i
