@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, true, Ok, Err, ◌≡◌, ◌≤◌, ◌<◌
+mod InfixGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, close, mark, depth-limit, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unary-expression, typed, precedence, rejected-infix
+from Rattle.seedbed_typescript.specs.Roots use Builds, Unary
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.InfixDecision use Adjacent, TypeHead, Binary, Stop
+
+abbrev pub Initial : Parser → Parser → Type 0
+Initial a b = a.depth < cap × b.depth ≡ (enter a).depth × Frame (enter a) b × Builds Unary (enter a) b
+
+abbrev pub Cast : ℕ → Parser → Parser → Parser → Type 0
+Cast min a p b =
+    (op rhs x : Parser) × TypeHead min p op rhs × Entry rhs x (Ok tt) ×
+        b ≡ close (mark a) (cond (eqb op.token.kind 130) 235 239) x
+
+pub data Prefix (min : ℕ) (a : Parser) : Parser → Type 0 where
+    atom : {p : Parser} → Initial a p → ¬ Adjacent a p → Prefix min a p
+    cast : {p b : Parser} → Prefix min a p → Cast min a p b →
+        p.token.start < b.token.start → Prefix min a b
+    pair : {p rhs x b : Parser} {n : ℕ} → Prefix min a p → Binary min p n rhs →
+        b ≡ close (mark a) 227 x → p.token.start < b.token.start → Prefix min a b
+
+abbrev pub requests : {min : ℕ} {a b : Parser} → Prefix min a b → Calls
+requests {a} (atom {p} _ _) = one (unary-expression (enter a) p (Ok tt))
+requests (cast pre d _) = both (requests pre) (one (typed true d.1 d.2 (Ok tt)))
+requests (pair {rhs} {x} {n} pre _ _ _) = both (requests pre) (one (precedence n rhs x))
+
+abbrev pub Stalled : Parser → Parser → Diagnostic → Type 0
+Stalled p b e = b.token.start ≤ p.token.start × e ≡ issue b.token 1128
+
+pub data Match (min : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    done : {p b : Parser} → Prefix min a p → Stop min p b → Match min a b (Ok tt)
+    depth : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Match min a b (Err e)
+    bad-unary : {b : Parser} {e : Diagnostic} → a.depth < cap → Match min a b (Err e)
+    adjacent : {b : Parser} → Initial a b → Adjacent a b →
+        Match min a b (Err (record { code = 2657; offset = a.token.start }))
+    bad-type : {p op rhs b : Parser} {e : Diagnostic} → Prefix min a p → TypeHead min p op rhs →
+        Entry rhs b (Err e) → Match min a b (Err e)
+    bad-operand : {p rhs b : Parser} {n : ℕ} {e : Diagnostic} → Prefix min a p → Binary min p n rhs →
+        Match min a b (Err e)
+    stuck-cast : {p b : Parser} {e : Diagnostic} → Prefix min a p → Cast min a p b → Stalled p b e →
+        Match min a b (Err e)
+    stuck-pair : {p rhs x b : Parser} {n : ℕ} {e : Diagnostic} → Prefix min a p → Binary min p n rhs →
+        b ≡ close (mark a) 227 x → Stalled p b e → Match min a b (Err e)
+
+abbrev pub calls : {min : ℕ} {a b : Parser} {r : Step} → Match min a b r → Calls
+calls (done pre _) = requests pre
+calls (depth _ _ _) = empty
+calls {a} (bad-unary {b} {e} _) = one (unary-expression (enter a) b (Err e))
+calls {a} (adjacent {b} _ _) = one (unary-expression (enter a) b (Ok tt))
+calls (bad-type {rhs} {b} {e} pre _ _) = both (requests pre) (one (typed true rhs b (Err e)))
+calls (bad-operand {rhs} {b} {n} {e} pre _) = both (requests pre) (one (rejected-infix n rhs b e))
+calls (stuck-cast pre d _) = both (requests pre) (one (typed true d.1 d.2 (Ok tt)))
+calls (stuck-pair {rhs} {x} {n} pre _ _ _) = both (requests pre) (one (precedence n rhs x))

@@ -2052,14 +2052,15 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-four of the 54 goal constructors have separate bodies
+statement series. Thirty-six of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`
-`field`, `arrow-signature` and `arrow`. The other 20 use
+`field`, `arrow-signature`, `arrow`, `precedence` and `rejected-infix`.
+The other 18 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2081,7 +2082,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 20 pending child bodies remain.
+structural check rules. The same 18 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -2381,6 +2382,22 @@ after a rescan, skipping the cast keyword and emitting a binary operator.
 A right operand may take exactly the levels above the current one,
 plus its own level for `**`. This determines the minimum uniquely.
 The parser's `next_min` and the tree proof use the same condition.
+
+[InfixGrammar](specs/InfixGrammar.antt) shares one advancing prefix
+between successful and rejected binary expressions. A successful unary
+operand starts the prefix. Each cast or binary node extends it only
+after the next token start advances. The stopping state keeps the
+rescanned operator and releases one level of depth.
+
+The seven failure cases cover depth exhaustion, a rejected unary
+operand, adjacent JSX roots, a rejected type or right operand, and
+two stalled extensions. TS2657 points at the first root. A stalled
+extension reports the current token error or TS1128. Its child has
+already succeeded, even for a stalled binary pair. The
+[correspondence](specs/InfixCorrespondence.antt) preserves every child
+request in both directions. The cast also retains the type entry
+certificate. Independent grammar bodies for its type and for the
+initial unary operand are still pending.
 
 [InfixProof](specs/InfixProof.antt) compares successes and failures
 in the same relation at each precedence level. Both runs must agree
