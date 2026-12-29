@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use
+    Bool, List, [], ◌∷◌, length, ℕ, true, false, cond, eqb, refl, inl, inr,
+    ◌⊎◌, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌&&◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use take, get_or, get_or-take, get_or-map_of_lt, length-take_of_le, length-zip_with, ext_get_or
+from std.Bool use not
+from std.List use map, zip_with
+from std.Option use some, none
+from Rattle.core.specs.Numbers.Simd use u8, any, leading_unset
+from Rattle.core.specs.Lemmas.Numbers.Simd use none_set, first_is_set, earlier_are_unset, get_or-zip_with
+from Rattle.seedbed_typescript.specs.KeywordRows use slots, rows, Valid, All, valid, located, hash, pick
+from Rattle.seedbed_typescript.specs.Keywords use Classify, hit, miss
+
+abbrev pub mask : List ℕ → List ℕ → List Bool
+mask s r = map not (zip_with u8.eq (take 16 s) r)
+
+unfoldable safe : List ℕ → Bool
+safe [] = true
+safe (x ∷ xs) = eqb (x - 84) 0 && safe xs
+
+checked : safe slots ≡ true
+unfolding safe
+checked = refl
+
+bounded : (xs : List ℕ) (i : ℕ) → safe xs ≡ true → get_or xs i 0 < 85
+unfolding safe
+bounded [] _ _ = grind
+bounded (_ ∷ _) zero h = grind only (h)
+bounded (_ ∷ xs) (suc i) h = bounded xs i (grind only (h))
+
+pub bound : (i : ℕ) → get_or slots i 0 < 85
+bound i = bounded slots i checked
+
+entry : (xs : List (List ℕ)) (i : ℕ) → All xs → i < length xs → Valid (get_or xs i [])
+entry [] _ _ lt = absurd (grind only (lt))
+entry (_ ∷ _) zero h _ = h.0
+entry (_ ∷ xs) (suc i) h lt = entry xs i h.1 (grind only (lt))
+
+pub at-slot : (i : ℕ) → i < 85 → Valid (get_or rows i [])
+at-slot i = entry rows i valid
+
+pub small : (w : List ℕ) → ((length w < 2) ⊎ (11 < length w)) → Classify w 80
+small w bad = miss (λ k h. grind only (bad, located h))
+
+pub wrong : (w r : List ℕ) → r ≡ pick w → ¬ (get_or r 14 0 ≡ length w) → Classify w 80
+wrong w r row bad = miss (λ k h. bad (grind only (row, (located h).2)))
+
+lane : (s r : List ℕ) (j : ℕ) → 16 ≤ length s → length r ≡ 16 → j < 16 →
+    get_or (mask s r) j false ≡ not (eqb (get_or s j 0) (get_or r j 0))
+lane s r j room size lt =
+    let n = length-take_of_le 16 s room in
+    let eqs = zip_with u8.eq (take 16 s) r in
+    let bound : j < length eqs = grind only (lt, n, size, length-zip_with u8.eq (take 16 s) r) in
+    grind only (get_or-map_of_lt eqs false false j not bound, get_or-take 16 s j 0 lt,
+        get_or-zip_with u8.eq (take 16 s) r j 0 0 false (grind only (lt, n)) (grind only (lt, size)))
+
+pub different : (s r : List ℕ) (n i : ℕ) → 16 ≤ length s → n ≤ 11 → length r ≡ 16 →
+    r ≡ pick (take n s) → i < n →
+    let bits = mask s r in
+    cond (any bits) (some (leading_unset bits)) none ≡ some i → Classify (take n s) 80
+different s r n i room limit size row lt found =
+    let bits = mask s r in
+    let yes-bit : any bits ≡ true = grind only (found) in
+    let at : i ≡ leading_unset bits = grind only (found, yes-bit) in
+    let bad : ¬ (get_or s i 0 ≡ get_or r i 0) =
+        grind only (at, first_is_set bits yes-bit, lane s r i room size (grind only (lt, limit))) in
+    let count = length-take_of_le n s (grind only (limit, room)) in
+    miss (λ k h. bad (grind only (get_or-take n s i 0 lt, get_or-take n r i 0 lt, row, count, (located h).3)))
+
+pub matched : (s r : List ℕ) (n : ℕ) → 16 ≤ length s → 2 ≤ n → n ≤ 11 →
+    Valid r → get_or r 14 0 ≡ n →
+    let bits = mask s r in
+    (any bits ≡ true → n ≤ leading_unset bits) → Classify (take n s) (get_or r 15 0)
+matched s r n room lo hi good size clear =
+    let bits = mask s r in
+    let kept : (j : ℕ) → j < n → get_or bits j false ≡ false = λ j lt.
+        let cases : (any bits ≡ true) ⊎ (any bits ≡ false) = grind in
+        elim cases [
+          | inl present ↦ earlier_are_unset bits j (grind only (lt, clear present))
+          | inr missing ↦ none_set bits j missing
+        ] in
+    let left = length-take_of_le n s (grind only (room, hi)) in
+    let right = length-take_of_le n r (grind only (good.0, hi)) in
+    let same = ext_get_or 0 (take n s) (take n r) (grind only (left, right)) (λ j lt.
+        let small : j < n = grind only (lt, left) in
+        grind only (kept j small, lane s r j room good.0 (grind only (small, hi)),
+            get_or-take n s j 0 small, get_or-take n r j 0 small)) in
+    elim good.3 [
+      | inl empty ↦ absurd (grind only (lo, size, empty))
+      | inr word ↦ hit (grind only (word, same, size))
+    ]

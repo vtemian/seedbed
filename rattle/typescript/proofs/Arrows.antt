@@ -3,6 +3,7 @@ mod Arrows {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.Arrows as rule
+use Rattle.seedbed_typescript.specs.FastArrow as fast
 use Rattle.seedbed_typescript.specs.ArrowReturn as returned
 use Rattle.seedbed_typescript.specs.ArrowFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
@@ -174,6 +175,12 @@ pub parser-expression-try_arrow-returns-in-Some-2-clause-derivation :
 parser-expression-try_arrow-returns-in-Some-2-clause-derivation known =
     (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
         {h = known.in-Some.field-0} {r = Ok tt} (grind) (inr (grind, grind, rw known.in-None-head.is (grind))), (grind, grind))
+
+pub parser-expression-try_arrow-returns-then-matches-clause-derivation :
+    needs.parser-expression-try_arrow-returns-then-matches-clause-derivation-goal
+parser-expression-try_arrow-returns-then-matches-clause-derivation known =
+    let miss = rule.absent (fast.absent known.args.p.old (grind) (grind) (grind with_elements)) in
+    rw known.end-p (trial.miss miss, (links.checked-arrow-probe miss tt).1)
 
 pub parser-expression-try_arrow-returns-clause-derivation :
     needs.parser-expression-try_arrow-returns-clause-derivation-goal

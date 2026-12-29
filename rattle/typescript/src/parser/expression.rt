@@ -79,6 +79,18 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
+    if p.at(IDENTIFIER) && p.token.code == 0 && p.token.end < p.source.len() {
+        let j = p.token.end;
+        let k = usize::from(crate::ascii::lead(p.source[j]));
+        if matches!(k, CLOSE_PAREN | COMMA | SEMICOLON | CLOSE_BRACE | CLOSE_BRACKET | COLON) {
+            // Reserve the same depth as parse_binary before consuming the name.
+            p.enter()?;
+            p.quick_name(k);
+            p.leave();
+            p.leave();
+            return Ok(());
+        }
+    }
     let m = p.mark();
     if p.at(YIELD_KW) && (p.generator || contextual_operand(p)) {
         p.bump();
@@ -205,6 +217,12 @@ fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {
+    if !matches!(p.kind(), OPEN_PAREN | LESS_THAN | ASYNC_KW) {
+        let i = p.token.end;
+        if !is_name(p.kind()) || (i < p.source.len() && matches!(crate::ascii::lead(p.source[i]), 9..=79)) {
+            return Ok(false);
+        }
+    }
     let point = p.save();
     let m = p.mark();
     if let Some(head) = arrow_start(p)? {
@@ -839,6 +857,36 @@ fn chain_name(p: &mut Parser, lo: usize, optional: bool) -> Step
     p.ident()
 }
 
+#[inline(always)]
+#[total]
+fn take_property(p: &mut Parser, m: Mark) -> bool
+    ensures step {
+        result ≡ true → (ctor heritage deco : Bool) → links.Suffix m ctor heritage deco p.old p.new (Ok tt)
+    }
+    ensures rollback { result ≡ false → p.new ≡ p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+    ensures form {
+        result ≡ true → forms.Root m 212 p.new × length p.old.nodes < length p.new.nodes
+    }
+{
+    let start = p.token.end;
+    if p.at(DOT) && p.token.code == 0 && start < p.source.len() && crate::ascii::is_start(p.source[start]) {
+        let end = crate::ascii::scan_part(p.source, start + 1);
+        if end == p.source.len() || (p.source[end] < 128 && p.source[end] != b'\\') {
+            // IdentifierName accepts every keyword here. Keep the end of
+            // the dot as the previous position for the document scanner.
+            let first = p.nodes.len();
+            p.nodes.push(Node { kind: IDENTIFIER, start, end, first });
+            p.end = start;
+            p.reset(end);
+            p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+            return true;
+        }
+    }
+    false
+}
+
 #[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
@@ -857,6 +905,14 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
         let before = p.token.start;
         if constructor && p.at(QUESTION_DOT) {
             return Err(p.fail(1209));
+        }
+        if !constructor && !heritage && matches!(p.kind(), CLOSE_PAREN | COMMA | SEMICOLON | CLOSE_BRACKET | CLOSE_BRACE) {
+            return Ok(());
+        }
+        if take_property(p, m) {
+            prove! { links.Extend constructor heritage decorated args.p.old before p.old };
+            p.progress(before)?;
+            continue;
         }
         let optional = p.take(QUESTION_DOT);
         if (!optional && p.eat(DOT)) || (optional && (is_name(p.kind()) || p.at(PRIVATE_IDENTIFIER))) {
@@ -1082,6 +1138,16 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    if p.at(IDENTIFIER) && p.token.code == 0 && p.token.end < p.source.len() {
+        let j = p.token.end;
+        let k = usize::from(crate::ascii::lead(p.source[j]));
+        if (k > NON_TEXT_FILE_MARKER_TRIVIA) & (k < IDENTIFIER)
+            && (k != DOT || (j + 1 < p.source.len() && crate::ascii::lead(p.source[j + 1]) == 80))
+        {
+            p.quick_name(k);
+            return Ok(());
+        }
+    }
     let m = p.mark();
     let next = if matches!(p.kind(), IMPORT_KW | NEW_KW) {
         p.nth(1)
@@ -1231,6 +1297,43 @@ mod tests {
     }
 
     #[test]
+    fn delimited_names_keep_expression_depth_and_offsets() {
+        let mut p = initial(b"arg, next");
+        p.depth = 254;
+        assert!(super::parse_expr(&mut p, true).is_ok());
+        assert_eq!(p.depth, 254);
+        assert_eq!(p.nodes.len(), 1);
+        assert_eq!(p.nodes[0].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[0].end, 3);
+        assert_eq!(p.token.start, 3);
+        assert!(p.at(super::COMMA));
+        let mut deep = initial(b"arg;");
+        deep.depth = 255;
+        assert!(matches!(super::parse_expr(&mut deep, true), Err(e) if e.code == 2321 && e.offset == 0));
+        assert!(deep.nodes.is_empty());
+        assert_eq!(deep.depth, 256);
+        assert!(parse(b"f(x, cond ? x : y, z); obj.field; [one]; ({a});", false).is_ok());
+        assert!(parse(b"f(x => x); let a = one + two;", false).is_ok());
+    }
+
+    #[test]
+    fn plain_properties_keep_names_and_stop_before_delimiters() {
+        let mut p = initial(b"x.default.then);");
+        assert!(super::parse_chain(&mut p, false, false, false).is_ok());
+        assert_eq!(p.nodes.len(), 5);
+        assert_eq!(p.nodes[1].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[1].start, 2);
+        assert_eq!(p.nodes[1].end, 9);
+        assert_eq!(p.nodes[2].kind, super::PROPERTY_ACCESS_EXPRESSION);
+        assert_eq!(p.nodes[3].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[4].first, 0);
+        assert_eq!(p.nodes[4].end, 14);
+        assert!(p.at(super::CLOSE_PAREN));
+        assert!(parse(b"x.a\\u0062; x.a\xCF\x80; new a.default();", false).is_ok());
+        assert!(parse(b"class C extends a.default {}", false).is_ok());
+    }
+
+    #[test]
     fn pending_await_diagnostic() {
         let mut p = initial(b" await()");
         p.in_async = true;
@@ -1263,6 +1366,18 @@ mod tests {
             assert_eq!(p.token.start, 0);
             assert_eq!(p.end, 0);
         }
+    }
+
+    #[test]
+    fn immediate_punctuation_preserves_arrow_rollback() {
+        choice(b"name.property", true, false);
+        choice(b"name(1)", true, false);
+        choice(b"name.5", true, false);
+        choice(b"name...", true, false);
+        choice(b"name;", true, false);
+        choice(b"name=>1", true, true);
+        choice(b"name/* gap */=>1", true, true);
+        choice(b"async(x)=>x", true, true);
     }
 
     #[test]

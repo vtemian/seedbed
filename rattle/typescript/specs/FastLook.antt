@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use
+    Bool, List, length, true, false, inl, inr, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use End, space
+from Rattle.seedbed_typescript.specs.Tokens use Significant
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.DocScan as doc
+
+abbrev pub Gap : List ℕ → ℕ → ℕ → Bool → Type 0
+Gap s i j line =
+    i ≤ j ×
+    (line ≡ true → get_or s i 0 ≡ 10 × End space s (i + 1) j) ×
+    (line ≡ false → (j ≡ i) ⊎ (j ≡ i + 1 × get_or s i 0 ≡ 32))
+
+abbrev pub Visible : List ℕ → ℕ → Token → Type 0
+Visible s j t =
+    j < length s × get_or s j 0 < 128 × space (get_or s j 0) ≡ false ×
+    8 < t.kind × ¬ (t.kind ≡ 42) × scan.Raw s j t
+
+abbrev pub Direct : List ℕ → ℕ → Bool → Token → Bool → Type 0
+Direct s i mode t line = doc.Read s i mode t line × Significant (length s) i t
+
+spaces : {s : List ℕ} {i k j : ℕ} {line : Bool} →
+    scan.Leading s i k line → End space s k j → j < length s → get_or s j 0 < 128 →
+    scan.Leading s i j line
+spaces {s} {k = k} {j = j} start gap lt ascii =
+    let cases : (j ≡ k) ⊎ (k < j) = grind only (gap.0.0) in
+    elim cases [
+      | inl same ↦ rw same start
+      | inr more ↦
+        let first = gap.0.2 k (grind) more in
+        let t : Token = record { kind = 5; start = k; end = j; code = 0; offset = 0 } in
+        let raw : scan.Raw s k t =
+            (grind, grind, λ _.
+                (grind, grind, grind, grind,
+                 λ _. (grind, grind, grind, scan.ascii-end (scan.narrow gap) (grind)),
+                 grind, grind, grind, grind, grind, grind, grind, grind, grind, grind)) in
+        scan.skip start raw (grind) (grind) (grind) (grind)
+    ]
+
+leading : {s : List ℕ} {i j : ℕ} {line : Bool} {t : Token} →
+    Gap s i j line → Visible s j t → scan.Leading s i j line
+leading {s} {i} {line = true} gap v =
+    let step = gap.1 (grind) in
+    let t : Token = record { kind = 4; start = i; end = i + 1; code = 0; offset = 0 } in
+    let raw : scan.Raw s i t = grind only (step.0, step.1.0.0, v.0) in
+    spaces (scan.skip scan.empty raw (grind) (grind) (grind) (grind)) step.1 v.0 v.1
+leading {line = false} gap v =
+    elim (gap.2 (grind)) [
+      | inl same ↦ rw same scan.empty
+      | inr one ↦ spaces scan.empty (grind only (one, v.0, v.2)) v.0 v.1
+    ]
+
+pub direct : {s : List ℕ} {i j : ℕ} {line mode : Bool} {t : Token} →
+    Gap s i j line → Visible s j t → Direct s i mode t line
+direct {s} {i} {t = t} gap v =
+    let d = v.5.2 v.0 in
+    let sig : Significant (length s) i t = grind only (v.0, v.3, v.5.0, gap.0, d.0, d.1) in
+    ((t.start, doc.plain (scan.found (leading gap v) v.5 (sig, grind only (v.3))) (grind only (v.4))), sig)

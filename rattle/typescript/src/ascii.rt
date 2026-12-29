@@ -1,4 +1,8 @@
-ghost { from native.List use get_or };
+use core::simd::prelude::{SimdPartialEq, u8x16};
+
+ghost { from native.List use get_or, take };
+ghost { use Rattle.core.specs.Numbers.Simd as lanes };
+ghost { use Rattle.seedbed_typescript.specs.IdentifierBlock as block };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 
 #[total]
@@ -15,27 +19,92 @@ pub(crate) fn is_start(b: u8) -> bool
     b.is_ascii_alphabetic() || b == b'_' || b == b'$'
 }
 
+// Single-byte kinds, or zero to request the full scanner. Digits (255)
+// continue an identifier but cannot start one.
+const LEAD: [u8; 256] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 4, 5, 5, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    5, 0, 0, 0, 80, 0, 0, 0, 21, 22, 0, 0, 28, 0, 25, 0,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 59, 27, 0, 0, 0, 0,
+    60, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 23, 0, 24, 0, 80,
+    0, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 19, 0, 20, 55, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+#[inline(always)]
+#[total]
+pub(crate) fn lead(b: u8) -> u8
+    ensures { result ≡ ascii.lead b }
+{
+    LEAD[usize::from(b)]
+}
+
 #[total]
 pub(crate) fn is_part(b: u8) -> bool
     ensures { result ≡ ascii.part b }
 {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
+    lead(b) >= 80
 }
 
 #[total]
 fn is_space(b: u8) -> bool
     ensures { result ≡ ascii.space b }
 {
-    b == b'\t' || b == 11 || b == 12 || b == b' '
+    lead(b) == 5
 }
 
+// The high nibble selects a bit for $, digits, A-O/a-o, P-Z/_ or p-z.
+// Each low nibble lists the groups in which that byte continues a name.
+#[inline(always)]
+#[total]
+fn part_block(s: &[u8]) -> usize
+    requires { 16 ≤ length s.now }
+    ensures span { ascii.End ascii.part (take 16 s.now) 0 result }
+{
+    let v = u8x16::from_slice(s);
+    let lo = u8x16::from_array([26, 30, 30, 30, 31, 30, 30, 30, 30, 30, 28, 4, 4, 4, 4, 12]);
+    let hi = u8x16::from_array([0, 0, 1, 2, 4, 8, 4, 16, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let left = lo.swizzle_dyn(v & u8x16::splat(15));
+    let right = hi.swizzle_dyn(v >> u8x16::splat(4));
+    let stop = (left & right).simd_eq(u8x16::splat(0));
+    prove! { lanes.bools stop ≡ block.mask 16 (take 16 s.now) };
+    if let Some(i) = stop.first_set() {
+        return i;
+    }
+    16
+}
+
+#[inline(always)]
 #[total]
 pub(crate) fn scan_part(source: &[u8], start: usize) -> usize
     ensures { ascii.End ascii.part source.now start result }
 {
     let mut pos = start;
-    while pos < source.len() && is_part(source[pos]) {
-        pos += 1;
+    while pos < source.len() {
+        if source.len() - pos >= 16 {
+            let n = part_block(&source[pos..]);
+            prove! {
+                ascii.Prefix ascii.part source.now start (pos + n) × n ≤ 16 ×
+                (n < 16 → ascii.End ascii.part source.now start (pos + n))
+            };
+            if n < 16 {
+                return pos + n;
+            }
+            pos += 16;
+        } else if is_part(source[pos]) {
+            pos += 1;
+        } else {
+            return pos;
+        }
     }
     pos
 }
@@ -76,7 +145,21 @@ pub(crate) fn newline(source: &[u8], pos: usize) -> usize
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_at, is_start, newline, scan_digits, scan_part, scan_space};
+    use super::{byte_at, is_part, is_start, newline, scan_digits, scan_part, scan_space};
+
+    #[test]
+    fn identifier_blocks_stop_at_every_non_part_byte() {
+        for b in 0..256 {
+            let mut s = [b'a'; 35];
+            for i in 1..35 {
+                s[i] = b as u8;
+                let end = if is_part(s[i]) { s.len() } else { i };
+                assert_eq!(scan_part(&s, 1), end);
+                s[i] = b'a';
+            }
+        }
+        assert_eq!(scan_part(b"", 2), 2);
+    }
 
     #[test]
     fn maximal_ascii_runs() {

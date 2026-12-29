@@ -32,7 +32,8 @@ from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
 from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given,
     parser-external-contains_meta-given
 from Rattle.seedbed_typescript.crate.given use parser-awaits-marked_child-given, parser-awaits-await_flags-given, parser-awaits-schedule-given,
-    parser-awaits-next_plain-given
+    parser-awaits-next_plain-given, parser-awaits-may_await-given
+use Rattle.seedbed_typescript.specs.AwaitAbsence as absence
 use Rattle.seedbed_typescript.specs.AwaitCursor as await-cursor
 use Rattle.seedbed_typescript.specs.ScheduleScan as entries
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
@@ -95,6 +96,12 @@ abbrev pub parser-expression-optional_receiver {𝓁} : parser-expression-option
 parser-expression-optional_receiver = record {
   loop-pos = λ now. chain.Remaining now.nodes.now now.lo now.parent now.pos;
   loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-awaits-may_await {𝓁} : parser-awaits-may_await-given {𝓁, _}
+parser-awaits-may_await = record {
+  loop-pos = λ now. now.pos ≤ length now.s.now × absence.Prefix now.s.now now.pos;
+  loop-pos-measure = λ now. length now.s - now.pos;
 }
 
 abbrev pub parser-awaits-next_plain {𝓁} : parser-awaits-next_plain-given {𝓁, _}
@@ -305,6 +312,9 @@ literal-escape = record {
 
 abbrev pub literal-quoted {𝓁} : literal-quoted-given {𝓁, _}
 literal-quoted = record {
+  loop-s = λ now. now.args.start < now.j × now.j ≤ length now.s.now ×
+      QuotedPrefix now.s.now now.args.start now.args.tagged now.j 0 0;
+  loop-s-measure = λ now. length now.s - now.j;
   loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now ×
       (now.args.tagged ≡ true → now.t.code ≡ 0) ×
       QuotedPrefix now.s.now now.args.start now.args.tagged now.i now.t.code now.t.offset;
