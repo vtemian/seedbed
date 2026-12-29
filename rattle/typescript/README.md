@@ -988,6 +988,23 @@ now enters the arrow's own async context and clears the generator flag
 for parameters. Generic parameters and return annotations use the outer
 context. Restoring the outer generator flag too early broke two proofs.
 
+[ArrowGrammar](specs/ArrowGrammar.antt) specifies the parenthesized
+signature and the body after the arrow. Type parameters use the enclosing
+context. The parameter list takes its own async flag, disables yield
+and uses the enclosing await flag for decorators. A successful list
+restores the outer flags for the return annotation. A failed child
+ends the signature at its failing state.
+
+A block permits `in` even inside a loop head. A concise expression
+inherits the restriction and the caller's return annotation policy.
+Only a successful body restores the outer context and closes node 220.
+[ArrowCorrespondence](specs/ArrowCorrespondence.antt) proves both
+directions, including the absence of a child on a missing opening brace.
+The [Lean body rule](../../lean/Spec/TypeScript/Full/ConciseRun.lean)
+sends every non-brace start to assignment parsing before the enclosing
+arrow applies recovery. Here the grammar selects some diagnostics before
+that call. Equivalence of the two recovery strategies remains open.
+
 The `arrow-statement` group checks 280 arrow bodies across TS and TSX.
 Eighteen statement starters require an opening brace, including `throw`,
 `while`, `enum` and a decorator. For `x => @d class {}`, the compiler
@@ -2019,14 +2036,14 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-two of the 54 goal constructors have separate bodies
+statement series. Thirty-four of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`
-and `field`. The other 22 use
+`field`, `arrow-signature` and `arrow`. The other 20 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2048,7 +2065,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 22 pending child bodies remain.
+structural check rules. The same 20 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
