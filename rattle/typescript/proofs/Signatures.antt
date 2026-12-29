@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
+use Rattle.seedbed_typescript.specs.IndexResult as indexed
 use Rattle.seedbed_typescript.specs.ModeAgreement 256 as mode
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
@@ -181,6 +182,21 @@ pub parser-types-parse_index_signature-returns-clause-derivation :
 parser-types-parse_index_signature-returns-clause-derivation known =
     (rule.signature {q = known.borrow-parse_parameters.new} {x = known.borrow-parse_annotation.new}
         (grind) (grind) known.member_end.ensures.transition, (grind, grind))
+
+pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-grammar-goal
+parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-grammar known =
+    let d = parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation known in indexed.signature (d.0, links.supply _ d.1)
+
+pub parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-grammar-goal
+parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-grammar known =
+    let d = parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation known in indexed.signature (d.0, links.supply _ d.1)
+
+pub parser-types-parse_index_signature-returns-clause-grammar :
+    needs.parser-types-parse_index_signature-returns-clause-grammar-goal
+parser-types-parse_index_signature-returns-clause-grammar known =
+    let d = parser-types-parse_index_signature-returns-clause-derivation known in indexed.signature (d.0, links.supply _ d.1)
 
 pub parser-declaration-parse_parameter-prove :
     needs.parser-declaration-parse_parameter-prove-goal

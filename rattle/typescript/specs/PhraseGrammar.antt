@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, field, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
     initialize, binding-variable, variables, variable-statement,
     selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
     block, statement, prefix as block-prefix
@@ -73,6 +73,8 @@ use Rattle.seedbed_typescript.specs.ClassGrammar cap as classes
 use Rattle.seedbed_typescript.specs.ClassCorrespondence cap as class-proof
 use Rattle.seedbed_typescript.specs.FieldGrammar as field-spec
 use Rattle.seedbed_typescript.specs.FieldCorrespondence cap as field-proof
+use Rattle.seedbed_typescript.specs.ClassMemberGrammar as member-spec
+use Rattle.seedbed_typescript.specs.MemberCorrespondence cap as member-proof
 from Rattle.seedbed_typescript.specs.Grammar use Take
 use Rattle.seedbed_typescript.specs.ModifierRules cap as mods
 use Rattle.seedbed_typescript.specs.TerminalDecision as terminal-step
@@ -228,6 +230,7 @@ pub data Rule : Goal → Type 0 where
     modifiers-rule : {m : Bool} {a b : Parser} {r : modifiers-spec.Async} → Rule (modifiers m a b r)
     decorated-rule : {a b : Parser} {r : Step} → Rule (decorated-class a b r)
     decorator-rule : {a b : Parser} {r : Step} → Rule (decoration a b r)
+    member-rule : {a b : Parser} {r : Step} → Rule (class-member a b r)
     field-rule : {m : Mark} {n start : ℕ} {opt : Bool} {a b : Parser} {r : Step} → Rule (field m n start opt a b r)
     class-rule : {m : Mark} {expr exp : Bool} {a b : Parser} {r : Step} → Rule (class m expr exp a b r)
     method-rule : {m : Mark} {k : ℕ} {async gen obj exp : Bool} {a b : Parser} {r : Step} →
@@ -267,6 +270,7 @@ select (summary _ _ _ _) = summary-rule
 select (modifiers _ _ _ _) = modifiers-rule
 select (decoration _ _ _) = decorator-rule
 select (decorated-class _ _ _) = decorated-rule
+select (class-member _ _ _) = member-rule
 select (field _ _ _ _ _ _ _) = field-rule
 select (class _ _ _ _ _ _) = class-rule
 select (method _ _ _ _ _ _ _ _ _) = method-rule
@@ -300,6 +304,7 @@ Body (summary-rule {m} {a} {b} {r}) = modifiers-spec.Match m a b r
 Body (modifiers-rule {m} {a} {b} {r}) = modifiers-spec.List m a b r
 Body (decorator-rule {a} {b} {r}) = decor.Match a b r
 Body (decorated-rule {a} {b} {r}) = decorated.Match a b r
+Body (member-rule {a} {b} {r}) = member-spec.Match a b r
 Body (field-rule {m} {n} {start} {opt} {a} {b} {r}) = field-spec.Match m n start opt a b r
 Body (class-rule {m} {expr} {exp} {a} {b} {r}) = classes.Match m expr exp a b r
 Body (method-rule {m} {k} {async} {gen} {obj} {exp} {a} {b} {r}) = signatures.Match m k async gen obj exp a b r
@@ -333,6 +338,7 @@ Child summary-rule d = Need (modifiers-spec.calls d)
 Child modifiers-rule d = Need (modifiers-spec.calls d.2)
 Child decorator-rule d = Need (decor.calls d)
 Child decorated-rule d = Need (decorated.calls d)
+Child member-rule d = Need (member-spec.calls d)
 Child field-rule d = Need (field-spec.calls d)
 Child class-rule d = Need (classes.calls d)
 Child method-rule d = Need (signatures.calls d)
@@ -411,6 +417,9 @@ expand decorated-rule eq (elements.class-depth {p} start limit bad) kids =
 expand decorated-rule eq (elements.expression-class {p} {b} {r} start room nested end) kids =
     branch decorated-rule eq (decorated.entered {p = p} start.1.0 start.0 start.2 room nested.0
         (λ ok. (grind only (rw ok at (nested.1 ok)), end ok))) kids
+expand member-rule eq d kids =
+    let h = member-proof.extract d in
+    branch member-rule eq h.0 (rw h.1 kids)
 expand field-rule eq d kids =
     let h = field-proof.extract d in
     branch field-rule eq h.0 (rw h.1 kids)
@@ -707,6 +716,7 @@ collapse decorated-rule (decorated.limited {p} f k kw limit bad) kids =
 collapse decorated-rule (decorated.entered {p} f k kw room frame end) kids =
     node (elements.expression-class {p = p} (k, (f, project (kids _ (inl refl))), kw) room
         (frame, λ ok. rw ok (grind only ((end ok).0))) (λ ok. (end ok).1)) kids
+collapse member-rule d kids = member-proof.replay d kids
 collapse field-rule d kids = field-proof.replay d kids
 collapse class-rule d kids = class-proof.replay d kids
 collapse method-rule d kids = signature-proof.replay d kids

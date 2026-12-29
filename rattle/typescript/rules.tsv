@@ -38,7 +38,7 @@ heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meanin
 parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression,grammar=PhraseResult.Class	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField,grammar=PhraseResult.Field	FieldDriver.total
-class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning	MemberDriver.total
+class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning,grammar=PhraseResult.Member	MemberDriver.total
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar=PhraseGrammar.Commas,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
 arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
@@ -123,7 +123,7 @@ mapped_parameter	composition	derivation=Links.MappedParameter,compiler=MappedAgr
 parse_mapped	composition	derivation=Links.Mapped,compiler=MappedAgreement.Meaning	MappedDriver.total
 parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreement.Body	TypeBodyDriver.total
 parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
-parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed	ParameterListDriver.index
+parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed,grammar=IndexResult.Result	ParameterListDriver.index
 parse_member	composition	derivation=Links.TypeMember,compiler=TypeMemberAgreement.Meaning	TypeMemberDriver.total
 parse_signature	composition	derivation=Links.Signature,compiler=TypeSignatureAgreement.Meaning	TypeSignatureDriver.total
 member_end	terminal	transition=Grammar.MemberEnd	TerminalDriver.member

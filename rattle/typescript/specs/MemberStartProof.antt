@@ -1,0 +1,72 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use ModifierKind, ClassModifier, ClassFollower, ClassStart,
+    MemberScan, first-member, skip-modifier
+from Rattle.seedbed_typescript.specs.MemberStart use Prefix, Walk, first, next, Follower, Restricted, Accept, Direct, Verdict
+from Rattle.seedbed_typescript.specs.DocScan use Ahead, ahead
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+use Rattle.seedbed_typescript.specs.MemberPrediction as driver
+use Rattle.seedbed_typescript.specs.MemberLook as unique
+
+prefix : (k : ℕ) → (ModifierKind k × ¬ ClassModifier k) ↔ Prefix k
+prefix k = grind
+
+scan : {a : Parser} {t : Token} {line seen : Bool} → MemberScan a t line seen → Walk a t line seen
+scan first-member = first
+scan {a} (skip-modifier {t} {u} {newline = nl} pre kw other read) =
+    let eq = (ahead a t.end).3 u nl read in
+    rw (← eq.0, ← eq.1) (next (scan pre) ((prefix t.kind).0 (kw, other)))
+
+replay : {a : Parser} {t : Token} {line seen : Bool} → Walk a t line seen → MemberScan a t line seen
+replay first = first-member
+replay {a} (next {t} pre h) =
+    let kw = (prefix t.kind).1 h in
+    skip-modifier (replay pre) kw.0 kw.1 (ahead a t.end).2
+
+abbrev ReadNext : Parser → Token → Bool → Type 0
+ReadNext a t b = (u : Token) × (line : Bool) × Ahead a t.end u line × ((b ≡ true) ↔ ClassFollower u.kind line)
+
+look : (a : Parser) (t : Token) (b : Bool) →
+    ReadNext a t b ↔ ((b ≡ true) ↔ Follower (ahead a t.end).0.kind (ahead a t.end).1)
+look a t b =
+    let u = ahead a t.end in
+    (λ h. grind only (u.3 h.0 h.1 h.2, h.3), λ h. (u.0, u.1, u.2, grind only (h)))
+
+abbrev Last : Parser → Token → Bool → Bool → Bool → Type 0
+Last a t line seen b =
+    let k = t.kind in
+    let forced = ClassModifier k ⊎ (k ≡ 42) in
+    let name = (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) in
+    ¬ (ModifierKind k × ¬ ClassModifier k) ×
+    (forced → b ≡ true) ×
+    (¬ forced → name → ¬ Restricted k → b ≡ true) ×
+    (¬ forced → name → Restricted k → ReadNext a t b) ×
+    (¬ forced → ¬ name → ((b ≡ true) ↔ ((k ≡ 23) ⊎ (seen ≡ true × ClassFollower k line))))
+
+last : (a : Parser) (t : Token) (line seen b : Bool) →
+    Last a t line seen b ↔ (¬ Prefix t.kind × (b ≡ true ↔ Accept a t line seen))
+last a t line seen b =
+    let step = look a t b in
+    (λ h. (λ more. h.0 ((prefix t.kind).1 more), grind only (h.1, h.2, h.3, h.4, step)),
+     λ h. (λ more. h.0 ((prefix t.kind).0 more), grind only (h.1), grind only (h.1),
+         λ free literal check. step.1 (grind only (free, literal, check, h.1)), grind only (h.1)))
+
+pub start : (a : Parser) (b : Bool) → ClassStart a b ↔ Verdict a b
+start a b =
+    let split : Direct a ⊎ ¬ Direct a = grind in
+    (λ d. elim split [
+      | inl hit ↦ inl (hit, d.0 hit)
+      | inr other ↦
+          let p = d.1 other in
+          let h = (last a p.0 p.1 p.2 b).0 p.4 in
+          inr (other, p.0, p.1, p.2, scan p.3, h.0, h.1)
+    ], λ h. elim h [
+      | inl hit ↦ (λ _. hit.1, λ other. absurd (other hit.0))
+      | inr p ↦ (λ hit. absurd (p.0 hit), λ _.
+          (p.1, p.2, p.3, replay p.4, (last a p.1 p.2 p.3 b).1 (p.5, p.6)))
+    ])
+
+pub decide : (a : Parser) → State a → (b : Bool) × Verdict a b × ((c : Bool) → Verdict a c → b ≡ c)
+decide a cur =
+    let d = driver.class-start a cur in
+    (d.0, (start a d.0).0 d.1, λ c h. unique.class-start a d.1 ((start a c).1 h))

@@ -33,6 +33,8 @@ ghost { use Rattle.seedbed_typescript.specs.BindingFields as binding_fields };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
+ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
+ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
@@ -420,6 +422,7 @@ fn accessor(k: usize, next: usize, default: usize) -> usize
 #[total]
 pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
     ensures prediction { method.Accessor default p.old p.new result }
+    ensures lookahead { default ≡ 175 → member_choice.Accessor p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
@@ -914,12 +917,14 @@ fn class_follower(k: usize, line: bool) -> bool
     matches!(
         k,
         OPEN_BRACKET | OPEN_PAREN | LESS_THAN | EXCLAMATION | COLON | EQUALS | QUESTION | SEMICOLON
+            | MULTI_LINE_COMMENT_TRIVIA | NON_TEXT_FILE_MARKER_TRIVIA
     ) || insert_semicolon(k, line)
 }
 
 #[total]
 fn class_start(p: &Parser) -> bool
     ensures prediction { predict.ClassStart p.now result }
+    ensures lookahead { member_start.Verdict p.now result }
 {
     if matches!(p.kind(), AT | SEMICOLON) {
         return true;
@@ -963,6 +968,9 @@ fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool
         return Ok(());
     }
     if !value && !typed && is_name(name) {
+        if name == DECLARE_KW {
+            return Ok(());
+        }
         if p.at(UNKNOWN) && !matches!(name, CONST_KW | LET_KW | VAR_KW | IS_KW) {
             return Err(p.fail(1434));
         }
@@ -1006,6 +1014,7 @@ fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: 
 #[total]
 fn constructor_name(p: &Parser) -> bool
     ensures prediction { (result ≡ true) ↔ ctor.Constructor p.now }
+    ensures lookahead { (result ≡ true) ↔ member_choice.Constructor false p.now }
 {
     if p.at(CONSTRUCTOR_KW) {
         return true;
@@ -1026,6 +1035,7 @@ fn constructor_name(p: &Parser) -> bool
 #[total]
 fn class_member(p: &mut Parser) -> Step
     ensures derivation { links.Member p.old p.new result }
+    ensures grammar { checked_phrase.Member 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → members.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → checked_members.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -1033,7 +1043,12 @@ fn class_member(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     if !class_start(p) {
-        return Err(p.fail(1068));
+        let error = if !p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.offset > p.token.start {
+            Diagnostic { code: 1068, offset: p.token.start }
+        } else {
+            p.fail(1068)
+        };
+        return Err(error);
     }
     if p.eat(SEMICOLON) {
         p.finish(mark, SEMICOLON_CLASS_ELEMENT);

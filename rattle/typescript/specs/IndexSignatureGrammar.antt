@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, parameters, annotation
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ExplicitSemicolon, CanInsert
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+
+abbrev pub enter : Parser → Parser
+enter a = record a { decorator_await = false }
+
+abbrev pub resume : Parser → Parser → Parser
+resume a q = record q { decorator_await = a.decorator_await }
+
+abbrev pub Ending : Mark → ℕ → Parser → Parser → Step → Type 0
+Ending m kind p b r =
+    let separator = ExplicitSemicolon p.token.kind ⊎ p.token.kind ≡ 28 in
+    let insert = CanInsert p.token.kind p.line in
+    elim r [
+      | Ok _ ↦ (separator × b ≡ close m kind (next p)) ⊎ (¬ separator × insert × b ≡ close m kind p)
+      | Err e ↦ ¬ separator × ¬ insert × b ≡ p × e ≡ issue p.token 1005
+    ]
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    bad-list : {b : Parser} {e : Diagnostic} → Match m a b (Err e)
+    bad-type : {q b : Parser} {e : Diagnostic} → Match m a b (Err e)
+    complete : {q x b : Parser} {r : Step} → Ending m 182 x b r → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls {a} (bad-list {b} {e}) = one (parameters true true (enter a) b (Err e))
+calls {a} (bad-type {q} {b} {e}) =
+    both (one (parameters true true (enter a) q (Ok tt))) (one (annotation true false (resume a q) b (Err e)))
+calls {a} (complete {q} {x} _) =
+    both (one (parameters true true (enter a) q (Ok tt))) (one (annotation true false (resume a q) x (Ok tt)))

@@ -39,15 +39,20 @@ Absent n start typed init a e =
     (init ≡ false → typed ≡ false → Word n → WordFault n start a e) ×
     ((init ≡ true) ⊎ (typed ≡ false × ¬ Word n) → Priority a 1005 e)
 
+abbrev pub Standalone : ℕ → Bool → Bool → Type 0
+Standalone n typed init = n ≡ 138 × typed ≡ false × init ≡ false
+
 abbrev pub Ending : ℕ → ℕ → Bool → Bool → Parser → Parser → Step → Type 0
 Ending n start typed init a b r =
     let k = a.token.kind in
     let at = k ≡ 60 × a.line ≡ false in
     let call = k ≡ 21 in
     elim r [
-      | Ok _ ↦ ¬ at × ¬ call × Finish a b (Ok tt)
+      | Ok _ ↦ ¬ at × ¬ call × ((Finish a b (Ok tt)) ⊎
+          (Standalone n typed init × ¬ ts.ExplicitSemicolon k × b ≡ a))
       | Err e ↦ b ≡ a × ((at × e ≡ issue a.token 1436) ⊎ (call × e ≡ issue a.token 1441) ⊎
-          (¬ at × ¬ call × ¬ ts.ExplicitSemicolon k × ¬ ts.CanInsert k a.line × Absent n start typed init a e))
+          (¬ at × ¬ call × ¬ ts.ExplicitSemicolon k × ¬ ts.CanInsert k a.line ×
+              ¬ Standalone n typed init × Absent n start typed init a e))
     ]
 
 abbrev pub initializer : Parser → Parser

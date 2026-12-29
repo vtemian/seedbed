@@ -1,0 +1,109 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod MemberCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use class-member
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.StatementForms use nameIssue
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+from Rattle.seedbed_typescript.specs.ModifierStart use Block
+from Rattle.seedbed_typescript.specs.MemberStartProof use start
+from Rattle.seedbed_typescript.specs.ClassMemberGrammar use Match, calls, invalid, semicolon, modifier-error,
+    static-block, missing, index, accessor-error, accessor, constructor, name-error, method, field
+use Rattle.seedbed_typescript.specs.MemberRules cap as local
+use Rattle.seedbed_typescript.specs.MemberChoiceProof cap as choice
+use Rattle.seedbed_typescript.specs.IndexCorrespondence cap as indexed
+
+priority : (a : Parser) (e : Diagnostic) → e ≡ nameIssue a 1068 ↔ Priority a 1068 e
+priority a e = grind
+
+ordinary : (p : Parser) → local.Static p false ↔ ¬ Block p
+ordinary p = grind only (choice.block p false)
+
+pub extract : {a b : Parser} {r : Step} → (d : local.Member a b r) →
+    (h : Match a b r) × calls h ≡ local.MemberCalls d
+extract {a} (local.invalid {e} test bad) =
+    (invalid ((start a false).0 test) bad.0 ((priority a e).0 bad.1), refl)
+extract {a} (local.semicolon {p} test token skip eq) =
+    (semicolon ((start a true).0 test) token (rw (← (advance {a = a} {b = p}).0 skip) eq), refl)
+extract {a} (local.modifier-error non _) = (modifier-error ((choice.nonempty a).0 non), refl)
+extract {a} (local.static-block {async} {p} {q} {x} head test skip _ eq) =
+    let same = (advance {a = p} {b = q}).0 skip in
+    (static-block {async = async} {p = p} {x = x} ((choice.nonempty a).0 head.0)
+        (((choice.block p true).0 test).0 refl) (rw (← same) eq), rw same refl)
+extract {a} {b} (local.missing {async} head test miss eq) =
+    (missing {async = async} ((choice.nonempty a).0 head.0) ((ordinary b).0 test)
+        ((choice.missing a b).0 miss) eq, refl)
+extract {a} (local.index {async} {p} head test d) =
+    let h = indexed.extract d in
+    (index {async = async} {p = p} ((choice.ready a p async).0 head).0
+        (((choice.index p true).0 test).0 refl) h.0, rw h.1 refl)
+extract {a} (local.accessor-error {async} {p} {q} {k} head special _) =
+    (accessor-error {async = async} {p = p} {q = q} {k = k} ((choice.named a p q async k).0 head).0 special, refl)
+extract {a} (local.accessor {async} {p} {q} {x} {k} head special _ _) =
+    (accessor {async = async} {p = p} {q = q} {x = x} {k = k} ((choice.named a p q async k).0 head).0 special, refl)
+extract {a} (local.constructor {async} {p} {q} {x} head ctor skip _) =
+    (constructor {async = async} {p = p} {q = q} ((choice.ordinary a p q async false).0 head).0
+        ((choice.constructor false q).0 (refl, ctor)), rw ((advance {a = q} {b = x}).0 skip) refl)
+extract {a} (local.name-error {async} {gen} {p} {q} head miss _) =
+    (name-error {async = async} {gen = gen} {p = p} {q = q} ((choice.ordinary a p q async gen).0 head).0
+        (λ h. miss ((choice.constructor gen q).1 h)), refl)
+extract {a} (local.method {async} {gen} {opt} {p} {q} {x} {y} head key test _) =
+    (method {async = async} {gen = gen} {opt = opt} {p = p} {q = q} {x = x} {y = y}
+        ((choice.ordinary a p q async gen).0 head).0 ((choice.key gen q x opt y).0 key).0
+        ((choice.callable gen y).0 test), refl)
+extract {a} (local.field {async} {gen} {opt} {p} {q} {x} {y} head key test _) =
+    (field {async = async} {gen = gen} {opt = opt} {p = p} {q = q} {x = x} {y = y}
+        ((choice.ordinary a p q async gen).0 head).0 ((choice.key gen q x opt y).0 key).0
+        (λ h. test ((choice.callable gen y).1 h)), refl)
+
+pub replay : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) → Run (class-member a b r)
+replay {a} (invalid {e} test same bad) kids =
+    node (local.invalid ((start a false).1 test) (same, (priority a e).1 bad)) kids
+replay {a} (semicolon test token eq) kids =
+    node (local.semicolon {p = next a} ((start a true).1 test) token
+        ((advance {a = a} {b = next a}).1 refl) eq) kids
+replay {a} (modifier-error non) kids =
+    node (local.modifier-error ((choice.nonempty a).1 non) (project (kids _ refl))) kids
+replay {a} (static-block {async} {p} {x} non test eq) kids =
+    node (local.static-block {async = async} {p = p} {q = next p} {x = x}
+        ((choice.nonempty a).1 non, project (kids _ (inl refl)))
+        ((choice.block p true).1 (λ _. test, λ _. refl)) ((advance {a = p} {b = next p}).1 refl)
+        (project (kids _ (inr refl))) eq) kids
+replay {a} {b} (missing {async} non test miss eq) kids =
+    node (local.missing {async = async} ((choice.nonempty a).1 non, project (kids _ refl))
+        ((ordinary b).1 test) ((choice.missing a b).1 miss) eq) kids
+replay {a} (index {async} {p} head test h) kids =
+    let d = indexed.replay h (λ g j. kids g (inr j)) in
+    node (local.index {async = async} {p = p} ((choice.ready a p async).1 (head, project (kids _ (inl refl))))
+        ((choice.index p true).1 (λ _. test, λ _. refl)) d.0) (rw d.1 kids)
+replay {a} (accessor-error {async} {p} {q} {k} head special) kids =
+    node (local.accessor-error {async = async} {p = p} {q = q} {k = k}
+        ((choice.named a p q async k).1 (head, project (kids _ (inl refl)))) special
+        (project (kids _ (inr refl)))) kids
+replay {a} (accessor {async} {p} {q} {x} {k} head special) kids =
+    node (local.accessor {async = async} {p = p} {q = q} {x = x} {k = k}
+        ((choice.named a p q async k).1 (head, project (kids _ (inl refl)))) special
+        (project (kids _ (inr (inl refl)))) (project (kids _ (inr (inr refl))))) kids
+replay {a} (constructor {async} {p} {q} head ctor) kids =
+    node (local.constructor {async = async} {p = p} {q = q} {x = next q}
+        ((choice.ordinary a p q async false).1 (head, project (kids _ (inl refl))))
+        ((choice.constructor false q).1 ctor).1 ((advance {a = q} {b = next q}).1 refl)
+        (project (kids _ (inr refl)))) kids
+replay {a} (name-error {async} {gen} {p} {q} head miss) kids =
+    node (local.name-error {async = async} {gen = gen} {p = p} {q = q}
+        ((choice.ordinary a p q async gen).1 (head, project (kids _ (inl refl))))
+        (λ h. miss ((choice.constructor gen q).0 h)) (project (kids _ (inr refl)))) kids
+replay {a} (method {async} {gen} {opt} {p} {q} {x} {y} head key test) kids =
+    node (local.method {async = async} {gen = gen} {opt = opt} {p = p} {q = q} {x = x} {y = y}
+        ((choice.ordinary a p q async gen).1 (head, project (kids _ (inl refl))))
+        ((choice.key gen q x opt y).1 (key, project (kids _ (inr (inl refl)))))
+        ((choice.callable gen y).1 test) (project (kids _ (inr (inr refl))))) kids
+replay {a} (field {async} {gen} {opt} {p} {q} {x} {y} head key test) kids =
+    node (local.field {async = async} {gen = gen} {opt = opt} {p = p} {q = q} {x = x} {y = y}
+        ((choice.ordinary a p q async gen).1 (head, project (kids _ (inl refl))))
+        ((choice.key gen q x opt y).1 (key, project (kids _ (inr (inl refl)))))
+        (λ h. test ((choice.callable gen y).0 h)) (project (kids _ (inr (inr refl))))) kids

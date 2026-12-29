@@ -535,6 +535,15 @@ pub mod ClassGrammar
 pub mod ClassCorrespondence
 pub mod FieldGrammar
 pub mod FieldCorrespondence
+pub mod MemberStart
+pub mod MemberStartProof
+pub mod MemberChoice
+pub mod MemberChoiceProof
+pub mod IndexSignatureGrammar
+pub mod IndexCorrespondence
+pub mod IndexResult
+pub mod ClassMemberGrammar
+pub mod MemberCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
 pub mod HeritageResult

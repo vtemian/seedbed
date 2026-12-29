@@ -308,7 +308,7 @@ ClassModifier k = (123 ≤ k × k ≤ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148) ⊎ (
 
 abbrev pub ClassFollower : ℕ → Bool → Type 0
 ClassFollower k line =
-    (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 58) ⊎
+    (k ≡ 3) ⊎ (k ≡ 8) ⊎ (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 58) ⊎
     (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (line ≡ true)
 
 pub data MemberScan (a : Parser) : Token → Bool → Bool → Type 0 where
