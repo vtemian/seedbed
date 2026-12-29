@@ -2052,15 +2052,15 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-six of the 54 goal constructors have separate bodies
+statement series. Thirty-seven of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`
-`field`, `arrow-signature`, `arrow`, `precedence` and `rejected-infix`.
-The other 18 use
+`modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
+`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence` and `rejected-infix`.
+The other 17 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2082,7 +2082,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 18 pending child bodies remain.
+structural check rules. The same 17 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -2536,6 +2536,21 @@ signature and reports the fallback error. Both prefixes, with and without
 It compares the restored state on a newline, JSX choice or failed speculation, and the
 consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature
 to roll back diagnostic 2321 broke agreement between rejection and rollback.
+
+[ArrowProbeGrammar](specs/ArrowProbeGrammar.antt) gives the probe a
+separate body in the recursive grammar. A simple parameter emits an
+identifier and closes a parameter node. After an async modifier its
+arrow must follow on the same line. Compound heads request a signature,
+including on a failed tentative parse. A definite head propagates any
+signature failure. An ambiguous head propagates exhaustion and can roll
+back an ordinary failure.
+
+The final decision can restore the original state, report a missing
+arrow, defer the diagnostic at an opening brace or consume the arrow.
+The return annotation flag depends on the final row and the number of
+rows added. [Correspondence](specs/ArrowProbeCorrespondence.antt)
+preserves every requested signature in both directions, including the
+state reached before a rollback.
 
 [ArrowChoice](specs/ArrowChoice.antt) distinguishes an absent head, a failed
 probe and a provisional body. In the middle arm of a conditional, an

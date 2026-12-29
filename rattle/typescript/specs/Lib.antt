@@ -557,6 +557,8 @@ pub mod MemberCorrespondence
 pub mod ArrowGrammar
 pub mod ArrowStart
 pub mod ArrowStartProof
+pub mod ArrowProbeGrammar
+pub mod ArrowProbeCorrespondence
 pub mod ArrowCorrespondence
 pub mod InfixTokens
 pub mod InfixDecision
