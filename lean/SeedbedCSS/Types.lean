@@ -27,4 +27,13 @@ structure input.Scalar where
   value : Std.U32
   next : Std.Usize
 
+/-- [seedbed_css::run::CssRun]
+    Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive run.CssRun where
+| Name : run.CssRun
+| Digits : run.CssRun
+| Spaces : run.CssRun
+
 end seedbed_css

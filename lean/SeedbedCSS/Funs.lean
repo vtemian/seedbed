@@ -516,4 +516,97 @@ def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
   cloneInst := input.Scalar.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}::clone]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14
+    Visibility: public -/
+def run.CssRun.Insts.CoreCloneClone.clone
+  (self : run.CssRun) : Result run.CssRun := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}]
+    Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14 -/
+@[reducible]
+def run.CssRun.Insts.CoreCloneClone : core.clone.Clone run.CssRun := {
+  clone := run.CssRun.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::run::{impl core::marker::Copy for seedbed_css::run::CssRun}]
+    Source: 'crates/seedbed_css/src/run.rs', lines 5:16-5:20 -/
+@[reducible]
+def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
+  cloneInst := run.CssRun.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::run::digit]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 12:0-14:1 -/
+def run.digit (c : Std.U32) : Result Bool := do
+  if 48#u32 <= c
+  then if c <= 57#u32
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_css::run::name_code]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 16:0-18:1 -/
+def run.name_code (c : Std.U32) : Result Bool := do
+  if c = 45#u32
+  then ok true
+  else let b ← run.digit c
+       if b
+       then ok true
+       else identifier.name_start c
+
+/-- [seedbed_css::run::run_point]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 20:0-36:1 -/
+def run.run_point
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
+  Result (Option input.Scalar)
+  := do
+  let s ← identifier.peek source pos
+  match kind with
+  | run.CssRun.Name =>
+    let b ← run.name_code s.value
+    if b
+    then ok (some s)
+    else
+      let b1 ← identifier.valid_escape source s
+      if b1
+      then let s1 ← escape.read_escaped source s.next
+           ok (some s1)
+      else ok none
+  | run.CssRun.Digits =>
+    let accept ← run.digit s.value
+    if accept
+    then ok (some s)
+    else ok none
+  | run.CssRun.Spaces =>
+    let accept ← escape.whitespace s.value
+    if accept
+    then ok (some s)
+    else ok none
+
+/-- [seedbed_css::run::run_end]: loop 0:
+    Source: 'crates/seedbed_css/src/run.rs', lines 40:4-42:5
+    Visibility: public -/
+@[rust_loop]
+def run.run_end_loop
+  (kind : run.CssRun) (source : Slice Std.U8) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let o ← run.run_point source pos kind
+  match o with
+  | none => ok pos
+  | some s => run.run_end_loop kind source s.next
+partial_fixpoint
+
+/-- [seedbed_css::run::run_end]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 39:0-44:1
+    Visibility: public -/
+@[reducible]
+def run.run_end
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
+  Result Std.Usize
+  := do
+  run.run_end_loop kind source pos
+
 end seedbed_css
