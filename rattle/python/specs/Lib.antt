@@ -3,6 +3,7 @@ pub mod ArenaGrowth
 pub mod ArenaRead
 pub mod Ast
 pub mod AstExamples
+pub mod AstMeaning
 pub mod AstSpans
 pub mod BatchCursor
 pub mod Declaration
