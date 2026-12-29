@@ -18,7 +18,9 @@ pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
 pub mod InterpolationExamples
+pub mod KeywordAgreement
 pub mod KeywordDispatch
+pub mod KeywordExamples
 pub mod KeywordGrammar
 pub mod Keywords
 pub mod LexerStep
