@@ -2,9 +2,20 @@ from RattleGenerated.Prelude use ThisTarget
 mod Binary {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Binary as rule
+use Rattle.seedbed_typescript.specs.InfixTokens as tokens
 use Rattle.seedbed_typescript.specs.Links as links
 from RattleGenerated.Prelude use inl, inr, ◌≡◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-expression-rescan_greater-returns-then-not-at-clause-spelling :
+    needs.parser-expression-rescan_greater-returns-then-not-at-clause-spelling-goal
+parser-expression-rescan_greater-returns-then-not-at-clause-spelling known =
+    tokens.exact {cap = 256} {a = known.args.p.old} {b = known.args.p.new} (grind)
+
+pub parser-expression-rescan_greater-returns-clause-spelling :
+    needs.parser-expression-rescan_greater-returns-clause-spelling-goal
+parser-expression-rescan_greater-returns-clause-spelling known =
+    tokens.exact {cap = 256} {a = known.args.p.old} {b = known.args.p.new} (grind with_elements)
 
 pub parser-expression-parse_binary-returns-in_err-enter-clause-failure :
     needs.parser-expression-parse_binary-returns-in_err-enter-clause-failure-goal

@@ -408,6 +408,14 @@ test gives this answer after a successful binary parse. The
 [tree proof](specs/AssignmentFields.antt) requires this category on the
 actual left child. Comma expressions have their own construction.
 
+[InfixTokens](specs/InfixTokens.antt) specifies the byte boundaries of
+`>`, `>=`, `>>`, `>>=`, `>>>` and `>>>=`. The two exits of
+`rescan_greater` require the entire returned state to agree exactly
+with that relation. A token other than a single greater-than sign
+leaves the state unchanged. A raw greater-than token changes only its
+kind and exclusive end. If its start does not point at a greater-than
+byte, the result has kind zero and an empty span.
+
 [AssignmentSpelling](specs/AssignmentSpelling.antt) specifies all sixteen
 assignment operators by source bytes, token kind and exclusive end.
 For a successful `parse_binary` from a valid cursor, the next token
