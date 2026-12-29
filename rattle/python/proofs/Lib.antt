@@ -61,6 +61,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-tokenize-returns-in_err-state-clause-run-goal,
     lexer-tokenize-returns-in_err-lex_step-clause-run-goal,
     lexer-tokenize-returns-clause-run-goal,
+    lexer-tokenize-returns-clause-count-goal,
     lexer-tokenize_batched-loop-state-init-goal,
     lexer-tokenize_batched-loop-state-preserved-goal,
     lexer-tokenize_batched-returns-in_err-state-clause-run-goal,
@@ -144,6 +145,7 @@ from Rattle.seedbed_python.specs.ParserInput use
     completed_end, completed_ready, start, kept, skipped, loopIdx, copy_kept, omit_skipped, shrink
 from RattleGenerated.Prelude use inl, inr, Ok, Err, refl, ◌+◌
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or, get_or-set_same, take_of_length-le, replicate
+from native.List use length-append, length-replicate
 from std.List use append-nil, append_assoc
 from std.Path use subst, sym, ◌≡◌
 
@@ -453,7 +455,7 @@ pub lexer-tokenize-loop-state-init {𝓁} :
 lexer-tokenize-loop-state-init known =
     (grind default_tactic, walk.start single_step known.args.source.now known.in_ok-state.field-0
       (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
-      (known.start_state-state.ensures.stack _ known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is), grind default_tactic)
 
 pub lexer-tokenize-loop-state-preserved {𝓁} :
     lexer-tokenize-loop-state-preserved-goal {𝓁}
@@ -462,7 +464,9 @@ lexer-tokenize-loop-state-preserved known =
       (grind) known.borrow-lex_step.new (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
       (known.lex_step.ensures.progress known.in_ok-lex_step.is)
       (subst (walk.Dispatch single_step known.args.source.now known.loop-state.state known.borrow-lex_step.new)
-        known.in_ok-lex_step.is known.lex_step.ensures.exact))
+        known.in_ok-lex_step.is known.lex_step.ensures.exact),
+      known.lex_step.ensures.budget known.in_ok-lex_step.is
+        known.loop-state.invariant.1.0 known.loop-state.invariant.2)
 
 pub lexer-tokenize-returns-in_err-state-clause-run {𝓁} :
     lexer-tokenize-returns-in_err-state-clause-run-goal {𝓁}
@@ -484,6 +488,11 @@ pub lexer-tokenize-returns-clause-run {𝓁} :
 lexer-tokenize-returns-clause-run known =
     walk.done single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
       (grind) _ known.finish.ensures.suffix
+
+pub lexer-tokenize-returns-clause-count {𝓁} : lexer-tokenize-returns-clause-count-goal {𝓁}
+lexer-tokenize-returns-clause-count known =
+    grind only (known.finish.ensures.suffix known.loop-state.invariant.1.0,
+      known.loop-state.invariant.2.1, length-append, length-replicate)
 
 pub lexer-lex_operator-returns-clause-exact {𝓁} :
     lexer-lex_operator-returns-clause-exact-goal {𝓁}
@@ -877,7 +886,7 @@ lexer-indentation-scan_indentation-loop-scan-init known =
     (grind, grind, grind,
       grind only (known.width.is, known.space_prefix-end.ensures.value.0,
         indentation.initial known.args.source.now known.args.start known.width.result
-          (grind) (λ i lo hi. known.space_prefix-end.ensures.value.3 i lo (grind))))
+          (grind) (λ i lo hi. known.space_prefix-end.ensures.value.3 i lo (grind))), grind)
 
 pub lexer-indentation-scan_indentation-loop-scan-preserved {𝓁} :
     lexer-indentation-scan_indentation-loop-scan-preserved-goal {𝓁}
@@ -885,7 +894,7 @@ lexer-indentation-scan_indentation-loop-scan-preserved known =
     (grind, grind, grind,
       indentation.more known.args.source.now known.args.start known.loop-scan.scan
         (grind only known.loop-scan.invariant) (grind) (grind with_elements)
-        known.in_ok-scan.field-0 (grind) (grind only (known.scan_step-scan.ensures.exact, known.in_ok-scan.is)))
+        known.in_ok-scan.field-0 (grind) (grind only (known.scan_step-scan.ensures.exact, known.in_ok-scan.is)), grind)
 
 pub lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact {𝓁} :
     lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal {𝓁}

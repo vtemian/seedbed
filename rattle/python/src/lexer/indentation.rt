@@ -131,6 +131,10 @@ fn space_prefix(source: &[u8], start: usize) -> usize
 #[total]
 fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError>
     ensures exact { result ≡ indentation.leading source.now start }
+    ensures width {
+        (scan : types.lexer-indentation-Scan) → result ≡ Ok scan →
+            0 < (indentation.level scan).tab_to_eight → start < scan.end
+    }
     ensures {
         (next : types.lexer-indentation-Scan) → result ≡ Ok next →
             start ≤ next.line × next.line ≤ next.end ×
@@ -175,6 +179,10 @@ fn final_column(scan: Scan) -> Column
 pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures budget {
+        result ≡ Ok tt → indentation.Valid state.old →
+            indentation.Budget source.now state.old → indentation.Budget source.now state.new
+    }
     ensures line { indentation.LineStart source.now state.old state.new result }
     ensures exact { (state.new, result) ≡ indentation.prepare source.now state.old }
     ensures stack { indentation.Valid state.old → indentation.Valid state.new }

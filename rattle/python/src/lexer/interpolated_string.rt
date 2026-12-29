@@ -320,6 +320,7 @@ pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Re
     total_if { ⊤ }
     panics_only_if { length source.now ≤ state.old.pos }
     ensures exact { fragment.Step source.now state.old context state.new result }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }

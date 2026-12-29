@@ -65,6 +65,12 @@ struct Lexer {
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
     ensures run { tokenization.Run false source.now result }
     ensures tokens { stream.Tokens source.now result }
+    ensures count {
+        elim result [
+          | Ok xs ↦ length xs ≤ length source.now + length source.now + 2
+          | Err _ ↦ ⊤
+        ]
+    }
     ensures eof {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now)
@@ -186,6 +192,10 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
         lines.InCode state.old → indentation.Code source.now state.old state.new result
     }
     ensures exact { lexer_step.Step source.now state.old state.new result }
+    ensures budget {
+        result ≡ Ok tt → indentation.Valid state.old →
+            indentation.Budget source.now state.old → indentation.Budget source.now state.new
+    }
     ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
@@ -203,6 +213,10 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
     ensures line { indentation.Code source.now state.old state.new result }
+    ensures budget {
+        result ≡ Ok tt → indentation.Valid state.old →
+            indentation.Budget source.now state.old → indentation.Budget source.now state.new
+    }
     ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
@@ -223,6 +237,7 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
 #[total]
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
     ensures quoted {
         literals.Lead (get_or source.now state.old.pos 0) → literals.Step source.now state.old state.new result
     }
@@ -293,6 +308,7 @@ fn lex_quoted(
 ) -> Result<(), LexError>
     requires { state.old.pos ≤ quote_at × quote_at < length source.now }
     ensures exact { literals.Quoted source.now state.old quote_at prefix state.new result }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
@@ -354,6 +370,7 @@ fn lex_newline(source: &[u8], state: &mut Lexer)
 fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
     ensures exact { delimiters.Step source.now state.old state.new result }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
