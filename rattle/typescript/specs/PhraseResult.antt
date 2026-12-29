@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
-    doc-value, doc-parameter, template, seq
+    doc-value, doc-parameter, template, seq, unary-in
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
 from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
@@ -32,6 +32,17 @@ from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
 use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Unary : ℕ → Bool → Parser → Parser → Step → Type 0
+Unary cap outer a b r = Checked (unary-in outer) cap a b r (Ready cap 4 a)
+
+pub unary : {cap : ℕ} {outer : Bool} {a b : Parser} {r : Step} →
+    Run cap (unary-in outer a b r) → Unary cap outer a b r
+unary {cap} {outer} {a} {b} {r} d =
+    conclude (unary-in outer) a
+        (λ limit c s proof. agreement limit {g = unary-in outer a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 4 a} d
+        (expressions.unary cap outer a)
 
 abbrev pub Template : ℕ → Bool → Parser → Parser → Step → Type 0
 Template cap tagged a b r = Checked (template tagged) cap a b r (Ready cap 0 a)

@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Unary {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Unary as rule
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.UnaryFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 from RattleGenerated.Prelude use inl, inr
@@ -98,6 +99,76 @@ pub parser-expression-parse_unary-returns-then-tsx-clause-derivation :
 parser-expression-parse_unary-returns-then-tsx-clause-derivation known =
     links.checked-unary (rule.jsx {n = known.nth-next.result}
         (grind) (grind) known.nth-next.ensures.trace (grind) (grind with_elements)) (grind)
+
+pub parser-expression-parse_unary-returns-in_err-parse_left-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-parse_left-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-parse_left-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-at-clause-grammar :
+    needs.parser-expression-parse_unary-returns-then-at-clause-grammar-goal
+parser-expression-parse_unary-returns-then-at-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-then-at-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-clause-grammar :
+    needs.parser-expression-parse_unary-returns-clause-grammar-goal
+parser-expression-parse_unary-returns-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-in_err-enter-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-enter-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-enter-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-enter-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-in_err-parse_type-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-parse_type-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-parse_type-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-in_err-expect-2-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-expect-2-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-expect-2-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-in_err-parse_left-2-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-parse_left-2-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-parse_left-2-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-parse_left-2-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-matches-clause-grammar :
+    needs.parser-expression-parse_unary-returns-then-matches-clause-grammar-goal
+parser-expression-parse_unary-returns-then-matches-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-then-matches-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-in_err-parse_jsx-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-parse_jsx-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-parse_jsx-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-in_err-parse_unary-clause-grammar :
+    needs.parser-expression-parse_unary-returns-in_err-parse_unary-clause-grammar-goal
+parser-expression-parse_unary-returns-in_err-parse_unary-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-outer-clause-grammar :
+    needs.parser-expression-parse_unary-returns-then-outer-clause-grammar-goal
+parser-expression-parse_unary-returns-then-outer-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-then-outer-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-2-clause-grammar :
+    needs.parser-expression-parse_unary-returns-2-clause-grammar-goal
+parser-expression-parse_unary-returns-2-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-2-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-next-ne32-clause-grammar :
+    needs.parser-expression-parse_unary-returns-then-next-ne32-clause-grammar-goal
+parser-expression-parse_unary-returns-then-next-ne32-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-then-next-ne32-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-grammar :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-grammar-goal
+parser-expression-parse_unary-returns-then-tsx-clause-grammar known =
+    checked-phrase.unary (parser-expression-parse_unary-returns-then-tsx-clause-derivation known).1
 
 pub parser-expression-parse_unary-returns-clause-fields :
     needs.parser-expression-parse_unary-returns-clause-fields-goal

@@ -1179,6 +1179,14 @@ requests through both translations. Treating a nested operand as an
 outer one or replacing TS17007 with TS17006 for a type assertion broke
 both proofs. The type, JSX and chain children still have pending bodies.
 
+All 14 returns of [`parse_unary`](src/parser/expression.rt) require
+the [recursive grammar result](specs/PhraseResult.antt) for the actual
+`outer` argument. At limit 256 a proposed state and result are derivable
+if and only if the parser returns them. This includes errors and depth
+exhaustion. Ordinary answers persist at larger limits. A valid, fresh
+cursor with the phase-four budget excludes exhaustion. Fixing `outer`
+to true in the contract broke all 14 proofs.
+
 The main set includes 266 module context cases. Run them with
 `node oracle.mjs tree module-await ../bazel-bin/typescript/tree`.
 Before the module retry change, 224 of the original 228 matched. The verified build

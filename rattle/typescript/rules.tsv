@@ -46,7 +46,7 @@ try_arrow	composition	derivation=Links.ArrowDecision	ArrowChoiceDriver.total
 arrow_signature	composition	derivation=Links.ArrowSignature,grammar=PhraseResult.ArrowSignature	ArrowProbeDriver.signature
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run,grammar=PhraseResult.ArrowBody	ArrowBodyDriver.total
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=BinaryAgreement.Meaning,grammar=PhraseResult.Infix	BinaryDriver.total
-parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning	UnaryDriver.total
+parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning,grammar=PhraseResult.Unary	UnaryDriver.total
 parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left
 parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning,grammar=HeritageResult.Base	HeritageBaseDriver.total
 type_args	composition	derivation=Types.Speculate,run=Links.Run	ProbeDriver.total

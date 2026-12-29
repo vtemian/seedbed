@@ -508,6 +508,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
 #[total]
 fn parse_unary(p: &mut Parser, outer: bool) -> Step
     ensures derivation { links.Unary outer p.old p.new result }
+    ensures grammar { checked_phrase.Unary 256 outer p.old p.new result }
     ensures fields { result ≡ Ok tt → unary_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → unary_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
