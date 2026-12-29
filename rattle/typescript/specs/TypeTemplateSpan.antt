@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 mod TypeTemplateSpan (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, TemplateToken, Rescan, TemplateSpan,
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, TemplateToken, TemplateSpan,
     TemplatePrefix, template-head, template-more
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, typed
@@ -11,9 +11,8 @@ from Rattle.seedbed_typescript.specs.TemplateFields cap use token
 from Rattle.seedbed_typescript.specs.TemplateSpelling use derive as classify
 from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point
-from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
-from Rattle.seedbed_typescript.specs.QuoteDriver use total as quote
-from Rattle.seedbed_typescript.specs.QuoteProof use unique
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.TemplatePiece use exact, resume, scan
 use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
 use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
 
@@ -25,17 +24,7 @@ aligned {a} {p} (template-head _ d) = (token false a p d).2
 aligned (template-more _ _ h _) = rw h.6 (token false h.0 h.1 h.5).2
 
 pub literal : {a b : Parser} → TemplateToken false a b ↔ b ≡ leaf a.token.kind a
-literal {a} {b} =
-    let emit = emission {k = a.token.kind} {a = a} {b = b} in
-    (λ h. emit.0 (h.0 (grind)), λ eq. (λ _. emit.1 eq, λ bad. absurd (grind only (bad.0))))
-
-abbrev pub resume : Parser → Parser
-resume x = record x { token = (quote x.source.now x.token.start ts.template_tagged).0 }
-
-pub scan : {x y : Parser} → Rescan x y ↔ y ≡ resume x
-scan {x} {y} =
-    let d = (quote x.source.now x.token.start ts.template_tagged).1.0 in
-    (λ h. grind only (h.1, unique h.0 d), λ eq. rw eq (d, refl))
+literal {a} {b} = exact ts.template_tagged a b
 
 abbrev pub Parsed : Parser → Parser → Step → Type 0
 Parsed p x r = Entry p x r × ty.Meaning true p x r

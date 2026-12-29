@@ -9,8 +9,8 @@ prepare	composition	run=File.AttemptFor,choice=File.RouteFor	FileDriver.route
 reparse	composition	run=File.ScheduledFor	FileDriver.scheduled
 attribute_string	composition	derivation=Jsx.AttributeString	JsxStringDriver.total
 parse_regex	composition	derivation=Atoms.Regex	RegexDriver.total
-template_value	composition	derivation=Links.Substitution	TemplateDriver.total
-parse_template	composition	derivation=Links.ExpressionTemplate,compiler=TemplateAgreement.Meaning	TemplateDriver.total
+template_value	composition	derivation=Links.Substitution,grammar=PhraseResult.Substitution	TemplateDriver.total
+parse_template	composition	derivation=Links.ExpressionTemplate,compiler=TemplateAgreement.Meaning,grammar=PhraseResult.Template	TemplateDriver.total
 jsx_ident	composition	derivation=Jsx.Identifier	JsxIdentifierDriver.total
 tag_name	composition	derivation=Jsx.TagName,compiler=JsxNames.Meaning	JsxNameDriver.total
 jsx_expression	composition	derivation=Links.Container,compiler=JsxContainers.Meaning	JsxExpressionDriver.total

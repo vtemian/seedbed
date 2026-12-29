@@ -679,6 +679,9 @@ pub mod MemberDriver
 pub mod ClassDriver
 pub mod RegexDriver
 pub mod TemplateTokenDriver
+pub mod TemplatePiece
+pub mod ExpressionTemplateGrammar
+pub mod ExpressionTemplateCorrespondence
 pub mod TemplateLoopDriver
 pub mod TemplateDriver
 pub mod ObjectDriver

@@ -1541,6 +1541,36 @@ Of 220 tagged templates, 108 differed at `024e70e5`. Ignoring escape
 errors could mask an unterminated template or a trailing backslash.
 The parser now rescans an erroneous tagged token with escape checks off
 and keeps the resulting diagnostic.
+
+[TemplatePiece](specs/TemplatePiece.antt) computes the parser after one
+fragment. Only an erroneous tagged token is rescanned. The new code and
+diagnostic offset replace the old ones while the original kind and token
+range determine the emitted row. A continuation starts with an ordinary
+rescan from the closing brace. Tagged mode applies to that result.
+The token and span equivalences give uniqueness for expression and type
+templates. [The implementation](src/parser/context.rt) must return the
+computed state. Turning off tagged mode in the retry broke this proof.
+
+[ExpressionTemplateGrammar](specs/ExpressionTemplateGrammar.antt) separates
+a single literal from a head followed by substitutions. Each substitution
+requests a full sequence with `in` enabled, then restores the outer flag
+even on failure. A successful child needs a closing brace. Each middle
+span must advance the token start. The tail closes the last span and the
+expression. [ExpressionTemplateCorrespondence](specs/ExpressionTemplateCorrespondence.antt)
+preserves every sequence request in both translations. Disabling `in`
+or dropping the last failed request broke both proofs.
+
+The [template postconditions](src/parser/context.rt) require
+[grammar agreement](specs/PhraseResult.antt) on all five returns of
+`parse_template`. At depth limit 256 the grammar derives exactly the
+returned state and result. Ordinary answers persist at larger limits.
+A valid, fresh cursor with the phase-zero budget excludes depth exhaustion.
+The `template_value` contract also identifies the intermediate sequence
+result before restoring the outer flag. Its sufficient budget is phase
+six at the start of the sequence. Leaving `in` enabled on return broke
+the helper proof. Requiring tagged mode in the grammar for both modes
+broke all five template return proofs.
+
 The 121 literal-type cases distinguish plain backticks from template
 spans. At `cf9d776a` the local smoke build disagreed with the compiler
 on 72. Plain backticks in a type accept invalid escapes and retain
@@ -2116,7 +2146,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-three of the 54 goal constructors have separate bodies
+statement series. Forty-four of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2124,9 +2154,9 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
-`type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`
-and `doc-parameter`.
-The other 11 use
+`type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
+`doc-parameter` and `template`.
+The other 10 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2148,7 +2178,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 11 pending child bodies remain.
+structural check rules. The same 10 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4041,7 +4071,15 @@ template that covers the statement, or for an open template with a single
 operand before it. Depth exhaustion keeps its code in both directions.
 In `throw x y;` the parser now reports 1434 at the name. `throw declare y;`
 is accepted as in TypeScript. The builds before this change rejected it.
-With 164 further cases the group has 182.
+The first 182 cases cover these recovery paths. Twenty more cases compare
+open and closed fragments, tagged and ordinary escape errors, a missing
+brace after spaces and an unfinished comment in TS and TSX. For the three
+bytes <code>&#96;\8</code> the
+[Lean rule](../../lean/Spec/TypeScript/Full/TemplateExamples.lean)
+reports an unterminated template at byte 3. TypeScript 5.9.3 and 6.0.3
+also list TS1160 first in `parseDiagnostics`. Their file-level
+`getSyntacticDiagnostics` lists TS1488 at byte 1 first, as does Rattle.
+For <code>&#96;${x}\8</code> all three agree on the escape at byte 5.
 
 For malformed JSX, TypeScript often reports 17008 at a tag it could not
 close, before the error inside it. The build at `d76267a98` matched 23 of the
