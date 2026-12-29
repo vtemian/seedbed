@@ -10,6 +10,7 @@ byte policy, recovery decisions and later grammar layers.
 | Identifier lookahead | `Spec.CSS.Identifier` | `starts_identifier` | `peek_zero`, `peek_progress`, `startsIdentifier_live`, `starts_identifier_spec` | Hyphens, Unicode range boundaries, malformed sequences, escapes and EOF |
 | Escaped code points | `Spec.CSS.readEscaped` | `read_escaped` | `hexTail_bounds`, `readEscaped_progress`, `hex_tail_loop_spec`, `read_escaped_spec` | Hex classification for every byte, limits, CRLF, surrogates, malformed input, EOF |
 | Name, digit and whitespace runs | `Spec.CSS.RunPrefix`, `runEnd` | `run_end` | `runPoint_progress`, `runEnd_complete`, `runEnd_bounds`, `run_end_spec`, `run_end_longest` | Maximal runs, invalid escapes, Unicode, EOF |
+| Punctuation, whitespace and delimiter fallback | `Spec.CSS.fallbackToken` | `fallback_token` | `punctuation_spec`, `fallback_token_spec`, `fallbackToken_advances`, `fallbackToken_eof` | All nine punctuation kinds, CRLF, nonbreaking space, NUL, malformed bytes and EOF |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -23,7 +24,7 @@ decoder before using its UTF-8 theorem. The CSS crate has no dependencies.
 Run `make verify-css` for import checks, translation drift and the focused
 Lean build. Only CSS specification modules, the shared character definition
 and Lean toolchain modules may occur in CSS specification imports.
-`Proofs.CSS.Coverage` fixes the required statements of the four public Rust
+`Proofs.CSS.Coverage` fixes the required statements of the public Rust
 operations and checks their defining modules and assumptions. It also checks
 the assumptions in the progress, maximality and token stream theorems.
 
@@ -37,6 +38,11 @@ the identifier test but the tokenizer must give the CDC token priority.
 one scalar or up to six hex digits with one optional CSS whitespace scalar.
 At EOF it returns U+FFFD at the same offset. The backslash has already
 advanced the caller. Six digits fit in 24 bits before scalar validation.
+
+`fallback_token` applies after other token families decline. It consumes
+one maximal whitespace run, one punctuation mark or one scalar as a
+delimiter. On its own it treats even an identifier start as a delimiter.
+At and beyond the source length it returns EOF at the source length.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

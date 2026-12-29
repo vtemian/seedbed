@@ -36,4 +36,46 @@ inductive run.CssRun where
 | Digits : run.CssRun
 | Spaces : run.CssRun
 
+/-- [seedbed_css::token::CssKind]
+    Source: 'crates/seedbed_css/src/token.rs', lines 6:0-35:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.CssKind where
+| Bom : token.CssKind
+| Whitespace : token.CssKind
+| Comment : token.CssKind
+| Ident : token.CssKind
+| Function : token.CssKind
+| AtKeyword : token.CssKind
+| Hash : token.CssKind
+| IdHash : token.CssKind
+| String : token.CssKind
+| BadString : token.CssKind
+| Url : token.CssKind
+| BadUrl : token.CssKind
+| Delim : token.CssKind
+| Number : token.CssKind
+| Percentage : token.CssKind
+| Dimension : token.CssKind
+| Cdo : token.CssKind
+| Cdc : token.CssKind
+| Colon : token.CssKind
+| Semicolon : token.CssKind
+| Comma : token.CssKind
+| OpenParen : token.CssKind
+| CloseParen : token.CssKind
+| OpenBracket : token.CssKind
+| CloseBracket : token.CssKind
+| OpenBrace : token.CssKind
+| CloseBrace : token.CssKind
+| Eof : token.CssKind
+
+/-- [seedbed_css::token::Token]
+    Source: 'crates/seedbed_css/src/token.rs', lines 38:0-42:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.CssKind
+  start : Std.Usize
+  stop : Std.Usize
+
 end seedbed_css

@@ -609,4 +609,113 @@ def run.run_end
   := do
   run.run_end_loop kind source pos
 
+/-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
+    Visibility: public -/
+def token.CssKind.Insts.CoreCloneClone.clone
+  (self : token.CssKind) : Result token.CssKind := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14 -/
+@[reducible]
+def token.CssKind.Insts.CoreCloneClone : core.clone.Clone token.CssKind := {
+  clone := token.CssKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::marker::Copy for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:16-5:20 -/
+@[reducible]
+def token.CssKind.Insts.CoreMarkerCopy : core.marker.Copy token.CssKind := {
+  cloneInst := token.CssKind.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}::eq]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31
+    Visibility: public -/
+def token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+  (self : token.CssKind) (other : token.CssKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
+@[reducible]
+def token.CssKind.Insts.CoreCmpPartialEqCssKind : core.cmp.PartialEq
+  token.CssKind token.CssKind := {
+  eq := token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::marker::StructuralPartialEq for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
+@[reducible]
+def token.CssKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq token.CssKind := {
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::cmp::Eq for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:33-5:35 -/
+@[reducible]
+def token.CssKind.Insts.CoreCmpEq : core.cmp.Eq token.CssKind := {
+  partialEqInst := token.CssKind.Insts.CoreCmpPartialEqCssKind
+}
+
+/-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::Token}::clone]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 37:9-37:14
+    Visibility: public -/
+def token.Token.Insts.CoreCloneClone.clone
+  (self : token.Token) : Result token.Token := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::Token}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 37:9-37:14 -/
+@[reducible]
+def token.Token.Insts.CoreCloneClone : core.clone.Clone token.Token := {
+  clone := token.Token.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::marker::Copy for seedbed_css::token::Token}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 37:16-37:20 -/
+@[reducible]
+def token.Token.Insts.CoreMarkerCopy : core.marker.Copy token.Token := {
+  cloneInst := token.Token.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::token::punctuation]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 44:0-57:1 -/
+def token.punctuation (c : Std.U32) : Result token.CssKind := do
+  match c with
+  | 40#uscalar => ok token.CssKind.OpenParen
+  | 41#uscalar => ok token.CssKind.CloseParen
+  | 91#uscalar => ok token.CssKind.OpenBracket
+  | 93#uscalar => ok token.CssKind.CloseBracket
+  | 123#uscalar => ok token.CssKind.OpenBrace
+  | 125#uscalar => ok token.CssKind.CloseBrace
+  | 58#uscalar => ok token.CssKind.Colon
+  | 59#uscalar => ok token.CssKind.Semicolon
+  | 44#uscalar => ok token.CssKind.Comma
+  | _ => ok token.CssKind.Delim
+
+/-- [seedbed_css::token::fallback_token]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 60:0-81:1
+    Visibility: public -/
+def token.fallback_token
+  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
+  let first ← identifier.peek source start
+  if first.value = 0#u32
+  then
+    let i := Slice.len source
+    let i1 := Slice.len source
+    ok { kind := token.CssKind.Eof, start := i, stop := i1 }
+  else
+    let b ← escape.whitespace first.value
+    if b
+    then
+      let i ← run.run_end source first.next run.CssRun.Spaces
+      ok { kind := token.CssKind.Whitespace, start, stop := i }
+    else
+      let ck ← token.punctuation first.value
+      ok { kind := ck, start, stop := first.next }
+
 end seedbed_css
