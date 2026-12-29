@@ -7,13 +7,14 @@ from Rattle.seedbed_python.specs.Keywords use codes
 pub from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
 pub from Rattle.seedbed_python.specs.PythonGrammar use
     r_dotted_name as dotted, r_attr as attr, r_name_or_attr as name_or_attr
-from Rattle.seedbed_python.specs.PythonGrammar use equal
+from Rattle.seedbed_python.specs.PythonGrammar use equal, body, r_file, r_statements, r_simple_stmts
 from Rattle.seedbed_python.specs.Grammar use parse, Answer, of_fuel
-from Rattle.seedbed_python.specs.PegRules use Seeds, lookup, keep, reference, run
+from Rattle.seedbed_python.specs.PegBounds use Safe, may_stay, eval_safe, on_hit
+from Rattle.seedbed_python.specs.PegRules use Calls, Seeds, lookup, keep, reference, run
 from Rattle.seedbed_python.specs.PegSyntax use
     Syntax, expr, atom, soft, group, choose, next, end, alternative, none, eval,
     ahead, opt, loop, separated, commit
-from RattleGenerated.Prelude use List, true, false, refl, ℕ, ◌+◌, ◌≡◌
+from RattleGenerated.Prelude use List, true, false, refl, length, ℕ, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌
 from std.List use [], ◌∷◌, ◌++◌
 
 abbrev t : Kind → ℕ → Token
@@ -86,3 +87,26 @@ pub committed :
     (test (atom (λ _. false) true) 0 ≡ fatal) × (test (choose none) 0 ≡ miss)
 unfolding eval sequence choice
 committed = (refl, refl, refl)
+
+pub nullable_element :
+    (may_stay (λ _. false) (separated dot (opt dot)) ≡ true) ×
+    (test (separated dot (opt dot)) 0 ≡ hit (many (snoc nil absent)) 0)
+unfolding may_stay eval drive
+nullable_element = (refl, refl)
+
+pub reference_progress :
+    (may_stay (λ _. true) (body r_statements) ≡ true) ×
+    (may_stay (λ _. false) (body r_statements) ≡ false) ×
+    (may_stay (λ _. true) (body r_simple_stmts) ≡ false) ×
+    (may_stay (λ _. true) (body dotted) ≡ false)
+unfolding may_stay
+reference_progress = (refl, refl, refl, refl)
+
+pub file_progress : {V : Type 0} (s : List ℕ) (ts : List Token) (call : Calls Rule V) →
+    ((r : Rule) → Safe (length ts) true (call r)) → (p q : ℕ) (t : Tree V) → p ≤ length ts →
+    eval s ts call (body r_file) p ≡ hit t q → p < q × q ≤ length ts
+unfolding may_stay
+file_progress s ts call h p q t bound found =
+    let safe = eval_safe (λ _. true) s ts call h (body r_file) p bound in
+    let span = on_hit safe found in
+    (grind only (span.0, span.2), span.1)

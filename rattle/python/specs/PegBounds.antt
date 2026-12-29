@@ -1,0 +1,218 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use token-Token as Token
+from Rattle.seedbed_python.specs.Peg use
+    Reply, hit, miss, cutMiss, fatal, timeout, select, Capture, nil, snoc, empty,
+    Tree, Reader, Item, read, cut, terminal, sequence, choice, action, optional, look,
+    drive, collected, repeat, separated, gather, grow
+from Rattle.seedbed_python.specs.PegRules use Calls
+from Rattle.seedbed_python.specs.PegSyntax use
+    Part, expr, items, alternatives, Syntax, atom, soft, ref, opt, loop, separated as gatherBy,
+    ahead, group, choose, end, next, commit, none, alternative, Code, accepts, eval
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, false, true, cond, ltb, length, refl, ℕ, ⊤,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌&&◌, ◌||◌
+from native.List use get_elem?, get_elem?-eq-none
+from std.List use [], ◌∷◌
+from std.Path use subst
+
+abbrev pub Span : ℕ → ℕ → Bool → ℕ → Type 0
+Span n p stay q = p ≤ q × q ≤ n × (p ≡ q → stay ≡ true)
+
+abbrev pub Fits : {A : Type 0} → ℕ → ℕ → Bool → Reply A → Type 0
+Fits n p stay (hit _ q) = Span n p stay q
+Fits _ _ _ _ = ⊤
+
+abbrev pub Safe : {A : Type 0} → ℕ → Bool → (ℕ → Reply A) → Type 0
+Safe n stay f = (p : ℕ) → p ≤ n → Fits n p stay (f p)
+
+pub on_hit : {A : Type 0} {n p q : ℕ} {a : Bool} {x : Reply A} {t : A} →
+    Fits n p a x → x ≡ hit t q → Span n p a q
+on_hit {n = n} {p = p} {a = a} h found = subst (Fits n p a) found h
+
+pub map_span : {A : Type 0} {n p q : ℕ} {a b : Bool} (x : Reply A) →
+    ((i : ℕ) → Span n q a i → Span n p b i) → Fits n q a x → Fits n p b x
+map_span (hit _ i) h span = h i span
+map_span _ _ _ = tt
+
+pub selected : {A B : Type 0} {n p : ℕ} {a : Bool} (x : Reply A) {f : A → ℕ → Reply B}
+    {u v : Reply B} → ((t : A) (q : ℕ) → x ≡ hit t q → Fits n p a (f t q)) →
+    Fits n p a u → Fits n p a v → Fits n p a (select x f u v)
+selected (hit t q) h _ _ = h t q refl
+selected miss _ h _ = h
+selected cutMiss _ _ h = h
+selected fatal _ _ _ = tt
+selected timeout _ _ _ = tt
+
+pub cases_fit : {A : Type 0} {n p : ℕ} {a : Bool} (b : Bool) {x y : Reply A} →
+    (b ≡ true → Fits n p a x) → (b ≡ false → Fits n p a y) → Fits n p a (cond b x y)
+cases_fit true h _ = h refl
+cases_fit false _ h = h refl
+
+pub atom_safe : {V : Type 0} (xs : List Token) (test : Token → Bool) (force : Bool) →
+    Safe (length xs) false (terminal {V = V} xs test force)
+atom_safe {V} xs test force p bound = check (get_elem? xs p) refl
+  where
+    check : (found : Option Token) → get_elem? xs p ≡ found →
+        Fits (length xs) p false (terminal {V = V} xs test force p)
+    check None seen = grind only seen
+    check (Some t) seen = grind only (seen, get_elem?-eq-none)
+
+abbrev pub Seq : {V : Type 0} → ℕ → Bool → List (Item V) → Type 0
+Seq {V} n a xs = (c : Bool) (acc : Capture V true) → Safe n a (sequence xs c acc)
+
+abbrev pub Alts : {V : Type 0} → ℕ → Bool → List (Reader V) → Type 0
+Alts n a xs = (i : ℕ) → Safe n a (choice xs i)
+
+pub end_safe : {V : Type 0} {n : ℕ} → Seq {V = V} n true []
+unfolding sequence
+end_safe _ _ _ h = (grind, h, λ _. refl)
+
+pub none_safe : {V : Type 0} {n : ℕ} → Alts {V = V} n false []
+unfolding choice
+none_safe _ _ _ = tt
+
+pub read_cons : {V : Type 0} {n : ℕ} {a b : Bool} {f : Reader V} {xs : List (Item V)} →
+    Safe n a f → Seq n b xs → Seq n (a && b) (read f ∷ xs)
+unfolding sequence
+read_cons {f = f} {xs = xs} first rest c acc p bound =
+    let bad = cases_fit c (λ _. tt) (λ _. tt) in
+    selected (f p)
+      (λ t q seen.
+        let step = on_hit (first p bound) seen in
+        map_span (sequence xs c (snoc acc t) q)
+          (λ i tail. grind only (step, tail)) (rest c (snoc acc t) q step.1)) bad bad
+
+pub cut_cons : {V : Type 0} {n : ℕ} {a : Bool} {xs : List (Item V)} →
+    Seq n a xs → Seq n a (cut ∷ xs)
+unfolding sequence
+cut_cons h _ acc p bound = h true (snoc acc empty) p bound
+
+pub alt_cons : {V : Type 0} {n : ℕ} {a b : Bool} {f : Reader V} {xs : List (Reader V)} →
+    Safe n a f → Alts n b xs → Alts n (a || b) (f ∷ xs)
+unfolding choice
+alt_cons {f = f} {xs = xs} first rest i p bound =
+    selected (f p) (λ _ _ h. grind only (on_hit (first p bound) h))
+      (map_span (choice xs (i + 1) p) (λ _ tail. grind only tail) (rest (i + 1) p bound)) tt
+
+pub action_safe : {V A : Type 0} {n : ℕ} {a : Bool} {f : Reader V} (build : ℕ → ℕ → Tree V → A) →
+    Safe n a f → Safe n a (action build f)
+action_safe {f = f} build h p bound = selected (f p) (λ _ _ seen. on_hit (h p bound) seen) tt tt
+
+pub optional_safe : {V : Type 0} {n : ℕ} {a : Bool} {f : Reader V} →
+    Safe n a f → Safe n true (optional f)
+optional_safe {f = f} h p bound =
+    selected (f p) (λ _ _ seen. grind only (on_hit (h p bound) seen))
+      (grind, bound, λ _. refl) (grind, bound, λ _. refl)
+
+pub look_safe : {V : Type 0} {n : ℕ} (positive : Bool) (f : Reader V) → Safe n true (look positive f)
+look_safe positive f p bound =
+    selected (f p) (λ _ _ _. grind only bound) (grind only bound) (grind only bound)
+
+mod _ {A B S : Type 0} (n p : ℕ) (a : Bool)
+    (step : S → ℕ → Reply A) (add : S → A → ℕ → S) (done : S → ℕ → Reply B)
+    (I : S → ℕ → Type 0)
+    (stop : (s : S) (i : ℕ) → I s i → Fits n p a (done s i))
+    (advance : (s : S) (i : ℕ) → I s i → (t : A) (q : ℕ) →
+        step s i ≡ hit t q → i < q → I (add s t q) q) where
+  pub drive_safe : (fuel : ℕ) (s : S) (i : ℕ) → I s i → Fits n p a (drive step add done fuel s i)
+  unfolding drive
+  drive_safe zero _ _ _ = tt
+  drive_safe (suc fuel) s i h =
+      selected (step s i)
+        (λ t q seen. cases_fit (ltb i q)
+          (λ lt. drive_safe fuel (add s t q) q (advance s i h t q seen (grind only lt)))
+          (λ _. stop s i h)) (stop s i h) (stop s i h)
+
+abbrev Collecting : {V : Type 0} → ℕ → ℕ → Capture V true → ℕ → Type 0
+Collecting n p acc i = p ≤ i × i ≤ n × (p ≡ i → acc ≡ nil)
+
+finish : {V : Type 0} {n p : ℕ} (required a : Bool) (acc : Capture V true) (i : ℕ) →
+    Collecting n p acc i → Fits n p (cond required a true) (collected required acc i)
+finish true _ nil _ _ = tt
+finish true _ (snoc _ _) _ h = (h.0, h.1, λ eq. absurd (grind only (h.2 eq)))
+finish false _ _ _ h = (h.0, h.1, λ _. refl)
+
+pub repeat_safe : {V : Type 0} (xs : List Token) (required : Bool) {a : Bool} {f : Reader V} →
+    Safe (length xs) a f → Safe (length xs) (cond required a true) (repeat xs required f)
+repeat_safe xs required {a} {f} h p bound =
+    let n = length xs in
+    drive_safe n p (cond required a true) (λ _ i. f i) (λ acc t _. snoc acc t)
+      (collected required) (Collecting n p) (finish required a)
+      (λ _ i inv _ _ seen lt.
+        let step = on_hit (h i inv.1) seen in
+        (grind only (inv.0, lt), step.1, λ eq. absurd (grind only (inv.0, lt, eq))))
+      (suc n) nil p (grind, bound, λ _. refl)
+
+pub separated_safe : {V : Type 0} {n : ℕ} {a b : Bool} {sep f : Reader V} →
+    Safe n a sep → Safe n b f → Safe n (a && b) (separated sep f)
+separated_safe {sep = sep} {f = f} separator h p bound =
+    selected (sep p)
+      (λ _ q seen.
+        let step = on_hit (separator p bound) seen in
+        map_span (f q) (λ _ tail. grind only (step, tail)) (h q step.1)) tt tt
+
+pub gather_safe : {V : Type 0} (xs : List Token) {a b : Bool} {sep f : Reader V} →
+    Safe (length xs) a sep → Safe (length xs) b f → Safe (length xs) b (gather xs sep f)
+gather_safe xs {b = b} {sep = sep} {f = f} separator h p bound =
+    let n = length xs in
+    selected (f p)
+      (λ t q first. drive_safe n p b (λ _ i. separated sep f i) (λ acc u _. snoc acc u)
+        (collected false) (λ _. Span n p b) (λ _ _ inv. inv)
+        (λ _ i inv _ _ seen lt.
+          let step = on_hit (separated_safe separator h i inv.1) seen in
+          (grind only (inv.0, lt), step.1, λ eq. absurd (grind only (inv.0, lt, eq))))
+        (suc n) (snoc nil t) q (on_hit (h p bound) first)) tt tt
+
+pub grow_safe : {A : Type 0} (xs : List Token) (p : ℕ) (a : Bool) (round : Reply A → Reply A) →
+    ((best : Reply A) → Fits (length xs) p false best → Fits (length xs) p a (round best)) →
+    Fits (length xs) p false (grow xs round p)
+grow_safe xs p a round h =
+    let n = length xs in
+    drive_safe n p false (λ best _. round best) (λ _ t q. hit t q) (λ best _. best)
+      (λ best i. p ≤ i × Fits n p false best) (λ _ _ inv. inv.1)
+      (λ best i inv _ _ seen lt.
+        let step = on_hit (h best inv.1) seen in
+        (step.0, (step.0, step.1, λ eq. absurd (grind only (inv.0, lt, eq)))))
+      (suc n) miss p (grind, tt)
+
+abbrev Checked : {V : Type 0} (k : Part) → ℕ → Bool → Code V k → Type 0
+Checked expr = Safe
+Checked items = Seq
+Checked alternatives = Alts
+
+mod _ {R : Type 0} (nullable : R → Bool) where
+  unfoldable pub may_stay : {k : Part} → Syntax R k → Bool
+  may_stay (atom _ _) = false
+  may_stay (soft _) = false
+  may_stay (ref r) = nullable r
+  may_stay (opt _) = true
+  may_stay (loop required e) = cond required (may_stay e) true
+  may_stay (gatherBy _ e) = may_stay e
+  may_stay (ahead _ _) = true
+  may_stay (group es) = may_stay es
+  may_stay (choose es) = may_stay es
+  may_stay end = true
+  may_stay (next e es) = may_stay e && may_stay es
+  may_stay (commit es) = may_stay es
+  may_stay none = false
+  may_stay (alternative e es) = may_stay e || may_stay es
+
+  mod _ {V : Type 0} (source : List ℕ) (xs : List Token) (call : Calls R V)
+      (calls : (r : R) → Safe (length xs) (nullable r) (call r)) where
+    pub eval_safe : {k : Part} (e : Syntax R k) →
+        Checked {V = V} k (length xs) (may_stay e) (eval source xs call e)
+    unfolding eval may_stay
+    eval_safe (atom test force) = atom_safe xs test force
+    eval_safe (soft word) = atom_safe xs (accepts source word) false
+    eval_safe (ref r) = calls r
+    eval_safe (opt e) = optional_safe (eval_safe e)
+    eval_safe (loop required e) = repeat_safe xs required (eval_safe e)
+    eval_safe (gatherBy sep e) = gather_safe xs (eval_safe sep) (eval_safe e)
+    eval_safe (ahead positive e) = look_safe positive (eval source xs call e)
+    eval_safe (group es) = eval_safe es false nil
+    eval_safe (choose es) = eval_safe es 0
+    eval_safe end = end_safe
+    eval_safe (next e es) = read_cons (eval_safe e) (eval_safe es)
+    eval_safe (commit es) = cut_cons (eval_safe es)
+    eval_safe none = none_safe
+    eval_safe (alternative e es) = alt_cons (eval_safe e) (eval_safe es)
