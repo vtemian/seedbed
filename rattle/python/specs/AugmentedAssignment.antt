@@ -1,0 +1,164 @@
+from Prim.Native.Nat use suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.OneToken as one
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, parser-RuleValue as Raw, tree-Tree as Tree,
+    tree-Operator as Op, token-Token as Token, token-TokenKind as Kind
+from Rattle.seedbed_python.specs.Grammar use Action, Answer, parse, of_fuel
+from Rattle.seedbed_python.specs.ParserInput use Has, layout
+from Rattle.seedbed_python.specs.Peg use
+    Reply, Tree as Capture, hit, miss, choice, sequence, alt, seq, snoc, nil, tok
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_augassign
+from Rattle.seedbed_python.specs.RuleAgreement use Step, wrap, Agrees
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, Ok, true, false, length, ℕ, refl, ⊤, ◌≡◌, ◌+◌, ◌<◌, ◌↔◌
+from native.List use get_elem?, get_elem?-eq-none
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+abbrev pub operator : Kind → Option Op
+operator rt.PlusEqual = Some rt.tree-Operator.Add
+operator rt.MinEqual = Some rt.tree-Operator.Sub
+operator rt.StarEqual = Some rt.tree-Operator.Mult
+operator rt.AtEqual = Some rt.tree-Operator.MatMult
+operator rt.SlashEqual = Some rt.tree-Operator.Div
+operator rt.PercentEqual = Some rt.tree-Operator.Mod
+operator rt.AmperEqual = Some rt.tree-Operator.BitAnd
+operator rt.VbarEqual = Some rt.tree-Operator.BitOr
+operator rt.CircumflexEqual = Some rt.tree-Operator.BitXor
+operator rt.LeftShiftEqual = Some rt.tree-Operator.LShift
+operator rt.RightShiftEqual = Some rt.tree-Operator.RShift
+operator rt.DoubleStarEqual = Some rt.tree-Operator.Pow
+operator rt.DoubleSlashEqual = Some rt.tree-Operator.FloorDiv
+operator _ = None
+
+abbrev pub token : Op → Kind
+token rt.tree-Operator.Add = rt.PlusEqual
+token rt.tree-Operator.Sub = rt.MinEqual
+token rt.tree-Operator.Mult = rt.StarEqual
+token rt.tree-Operator.MatMult = rt.AtEqual
+token rt.tree-Operator.Div = rt.SlashEqual
+token rt.tree-Operator.Mod = rt.PercentEqual
+token rt.tree-Operator.BitAnd = rt.AmperEqual
+token rt.tree-Operator.BitOr = rt.VbarEqual
+token rt.tree-Operator.BitXor = rt.CircumflexEqual
+token rt.tree-Operator.LShift = rt.LeftShiftEqual
+token rt.tree-Operator.RShift = rt.RightShiftEqual
+token rt.tree-Operator.Pow = rt.DoubleStarEqual
+token rt.tree-Operator.FloorDiv = rt.DoubleSlashEqual
+
+pub corresponds : (kind : Kind) (op : Op) → (operator kind ≡ Some op) ↔ (kind ≡ token op)
+corresponds kind op = grind
+
+pub solid : (op : Op) → layout (token op) ≡ false
+solid op = grind
+
+abbrev pub read : List Token → ℕ → Option Op
+read xs p = elim (get_elem? xs p) [
+  | Some t ↦ operator t.kind
+  | None ↦ None
+]
+
+abbrev pub step : List Token → ℕ → Step Op
+step xs p = elim (read xs p) [
+  | Some op ↦ Ok (Some record { value = op; end = p + 1 })
+  | None ↦ Ok None
+]
+
+pub hit_iff : (xs : List Token) (p q : ℕ) (op : Op) →
+    (step xs p ≡ Ok (Some record { value = op; end = q })) ↔
+      (Has xs p (token op) × (q ≡ p + 1))
+hit_iff xs p q op = decide (get_elem? xs p) refl
+  where
+    decide : (o : Option Token) → get_elem? xs p ≡ o →
+        (step xs p ≡ Ok (Some record { value = op; end = q })) ↔
+          (Has xs p (token op) × (q ≡ p + 1))
+    decide None empty = grind only empty
+    decide (Some t) seen = grind only (seen, corresponds t.kind op)
+
+pub bounds : (xs : List Token) (p : ℕ) (op : Op) → read xs p ≡ Some op → p < length xs
+bounds xs p op h = grind only (h, get_elem?-eq-none xs {n = p})
+
+abbrev pub tag : Step Op → Step Raw
+tag = wrap rt.parser-RuleValue.Operator
+
+abbrev operators : List Op
+operators = [
+    rt.tree-Operator.Add, rt.tree-Operator.Sub, rt.tree-Operator.Mult, rt.tree-Operator.MatMult,
+    rt.tree-Operator.Div, rt.tree-Operator.Mod, rt.tree-Operator.BitAnd, rt.tree-Operator.BitOr,
+    rt.tree-Operator.BitXor, rt.tree-Operator.LShift, rt.tree-Operator.RShift,
+    rt.tree-Operator.Pow, rt.tree-Operator.FloorDiv
+]
+
+abbrev pub construct : Capture ast.Value → ast.Value
+construct (alt i (seq (snoc nil (tok _)))) = elim (get_elem? operators i) [
+  | Some op ↦ ast.op op
+  | None ↦ ast.none
+]
+construct _ = ast.none
+
+abbrev pub statement : rt.parser-dispatch-StatementRule → Bool
+statement rt.parser-dispatch-StatementRule.Augassign = true
+statement _ = false
+
+abbrev pub key : Rule → Bool
+key (rt.parser-dispatch-Rule.Statement r) = statement r
+key _ = false
+
+abbrev pub actions : Action ast.Value → Action ast.Value
+actions next r p q t = elim (key r) [
+  | true ↦ construct t
+  | false ↦ next r p q t
+]
+
+abbrev pub reply : List Token → ℕ → Reply ast.Value
+reply xs p = elim (read xs p) [
+  | Some op ↦ hit (ast.op op) (p + 1)
+  | None ↦ miss
+]
+
+mod _ (s : List ℕ) (xs : List Token) (next : Action ast.Value) where
+  pub generated : (p n : ℕ) →
+      parse s xs (one.actions xs (actions next)) (suc n) r_augassign p ≡ reply xs p
+  unfolding run eval sequence choice
+  generated p n = grind
+
+  pub answer : (p : ℕ) → Answer s xs (one.actions xs (actions next)) r_augassign p (reply xs p)
+  answer p = of_fuel s xs (one.actions xs (actions next)) 1 r_augassign p (reply xs p) grind (generated p 0)
+
+  pub agrees : (a : Tree) (p depth : ℕ) →
+      Agrees s xs (one.actions xs (actions next)) r_augassign p depth a (tag (step xs p))
+  agrees a p depth = decide (read xs p) refl
+    where
+      build : Action ast.Value
+      build = one.actions xs (actions next)
+
+      at : Step Raw → Type 0
+      at = Agrees s xs build r_augassign p depth a
+
+      decide : (o : Option Op) → read xs p ≡ o → at (tag (step xs p))
+      decide None empty =
+          let same : tag (step xs p) ≡ Ok None = grind only empty in
+          let gone : reply xs p ≡ miss = grind only empty in
+          subst at (sym same) (subst (Answer s xs build r_augassign p) gone (answer p))
+      decide (Some op) seen =
+          let z : rt.parser-Hit Raw = record { value = rt.parser-RuleValue.Operator op; end = p + 1 } in
+          let same : tag (step xs p) ≡ Ok (Some z) = grind only seen in
+          let found : reply xs p ≡ hit (ast.op op) (p + 1) = grind only seen in
+          subst at (sym same) (ast.op op,
+            subst (Answer s xs build r_augassign p) found (answer p), (0, refl))
+
+abbrev pub Routed : Bool → Parser → Parser → ℕ → ℕ → Step Raw → Type 0
+Routed false _ _ _ _ _ = ⊤
+Routed true old new p _ out = (new ≡ old) × (out ≡ tag (step old.tokens p))
+
+pub dispatch : (s : List ℕ) (next : Action ast.Value) (old new : Parser) (p budget : ℕ) (out : Step Raw) →
+    Routed (key r_augassign) old new p budget out →
+    (new ≡ old) × Agrees s old.tokens (one.actions old.tokens (actions next)) r_augassign p
+      (budget / 2) new.arena out
+dispatch s next old new p budget out h =
+    let build = one.actions old.tokens (actions next) in
+    (h.0, subst (Agrees s old.tokens build r_augassign p (budget / 2) new.arena)
+      (sym h.1) (agrees s old.tokens next new.arena p (budget / 2)))

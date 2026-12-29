@@ -32,6 +32,7 @@ ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };
 ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
 ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
+ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -310,7 +311,9 @@ fn from_lookahead(step: Step<()>) -> Step<RuleValue>
 }
 
 #[total]
-fn from_operator(step: Step<Operator>) -> Step<RuleValue> {
+fn from_operator(step: Step<Operator>) -> Step<RuleValue>
+    ensures projection { result ≡ aug.tag step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Operator(hit.value), hit.end),
         None => no_match(),

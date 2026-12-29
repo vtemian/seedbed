@@ -5,6 +5,8 @@ pub mod Ast
 pub mod AstExamples
 pub mod AstMeaning
 pub mod AstSpans
+pub mod AugmentedAssignment
+pub mod AugmentedExamples
 pub mod BatchCursor
 pub mod Declaration
 pub mod DelimiterExamples
