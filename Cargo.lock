@@ -163,6 +163,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "seedbed_css"
+version = "0.0.0"
+
+[[package]]
 name = "seedbed_php"
 version = "0.0.0"
 

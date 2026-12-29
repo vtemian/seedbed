@@ -30,6 +30,15 @@ class Builds(unittest.TestCase):
                 ast.parse(snippet * 2)
                 self.assertGreaterEqual(len(workloads.source(snippet).encode()), workloads.SIZE)
 
+    def test_python_proof_size_ignores_css_and_typescript(self):
+        for group, folder in (("specification", "Spec"), ("proofs", "Proofs")):
+            pattern = proof_size.GROUPS["Rust"][group]
+            for name in ("CSS", "TypeScript"):
+                self.assertIsNone(re.fullmatch(pattern, f"lean/{folder}/{name}.lean"))
+                self.assertIsNone(re.fullmatch(pattern, f"lean/{folder}/{name}/Input.lean"))
+            for name in ("CSSName", "Lexical/Input"):
+                self.assertIsNotNone(re.fullmatch(pattern, f"lean/{folder}/{name}.lean"))
+
     def test_proof_generators_cover_contract_and_measure_scripts(self):
         pattern = proof_size.GROUPS["Rattle"]["proof generators"]
         paths = [f"tools/{name}.py" for name in ("native_a", "port_a", "link_a", "gen_parser_sizes", "gen_rattle")]

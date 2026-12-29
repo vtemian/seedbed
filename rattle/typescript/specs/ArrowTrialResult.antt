@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, None, Some, inl, inr, refl, ◌||◌, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, arrow, arrow-probe
+from Rattle.seedbed_typescript.specs.ArrowTrial use Answer, Match, calls, absent, rejected, rollback, committed, Verdict
+from Rattle.seedbed_typescript.specs.ArrowTrialProof use extract, replay
+from Rattle.seedbed_typescript.specs.ArrowChoiceProof use Plan, agree
+from Rattle.seedbed_typescript.specs.Links use ArrowDecision, supply
+from Rattle.seedbed_typescript.specs.ArrowChoice 256 use Required
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed
+from Rattle.seedbed_typescript.specs.ValueLaw Bool use Rule, Determined, Replay, Stable, persist
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+use Rattle.seedbed_typescript.specs.ArrowChoiceReplay as carry
+use Rattle.seedbed_typescript.specs.ExpressionBudget as budget
+use Rattle.seedbed_typescript.specs.ArrowProbeDriver as heads
+
+abbrev pub Language : Bool → Parser → Rule
+Language allow a cap b r =
+    (h : Match allow a b r) × ((g : Goal) → Need (calls h) g → grammar.Tree cap g)
+
+expand : {allow : Bool} {a b : Parser} {r : Answer} {cap : ℕ} →
+    Plan cap allow false a b r → Language allow a cap b r
+expand {cap = cap} (d, kids) =
+    let h = extract cap d in (h.0, λ _ i. grammar.derive cap (kids _ (rw (← h.1) i)))
+
+collapse : {allow : Bool} {a b : Parser} {r : Answer} {cap : ℕ} →
+    Language allow a cap b r → Plan cap allow false a b r
+collapse {cap = cap} (h, kids) =
+    let d = replay cap h (λ _ i. grammar.replay cap (kids _ i)) in
+    (d.0, λ _ i. grammar.replay cap (kids _ (rw (← d.1) i)))
+
+unique : (allow : Bool) (a : Parser) → Determined (Language allow a)
+unique allow a cap b r l c s u =
+    let left = collapse {allow = allow} {a = a} {b = b} {r = r} {cap = cap} l in
+    agree cap (left.0, λ g i. agreement cap {g = g} (left.1 g i)) (collapse u)
+
+move : (allow : Bool) (a : Parser) → Replay (Language allow a)
+move allow a cap hi b r proof clear le =
+    let d = collapse {allow = allow} {a = a} {b = b} {r = r} {cap = cap} proof in
+    let back = (read (carry.calls le clear d.0)).0 in
+    expand {cap = hi} (carry.choice le clear d.0, λ g i.
+        run le (d.1 g (back g i).0) (back g i).1)
+
+safe : {pos : Option ℕ} {r : Step} {s : Answer} → Clear r → Verdict pos r s → Clear s
+safe {pos = None} {r = Ok _} _ eq = rw eq tt
+safe {pos = None} {r = Err _} ok eq = rw eq ok
+safe {pos = Some _} {r = Ok _} _ eq = rw eq (grind)
+safe {pos = Some _} {r = Err _} ok v = rw (v.1 ok) (grind)
+
+room : {allow : Bool} {a b : Parser} {r : Answer} {cap : ℕ} →
+    Language allow a cap b r → Ready cap 1 a → Clear r
+room (absent, _) _ = tt
+room (rollback _, _) _ = tt
+room {a = a} {b} {cap = cap} (rejected {e = e}, kids) ready =
+    let d = budget.look cap a ready in
+    let head = grammar.replay cap (kids _ refl) in
+    let eq = agreement cap {g = arrow-probe a b (Err e)} head d.0 d.1 (d.2.1 cap (grind)).0 in
+    refusal {r = d.1} {e = e} d.2.0 (rw eq.1 refl)
+room {allow} {a} {b} {r = s} {cap} (committed {q} {h = h} {r} _ verdict, kids) cur =
+    let probe = heads.total cap a cur (budget.inputs cap (cost cap 6 a)).1 in
+    let same = agreement cap {g = arrow-probe a q (Ok (Some h))}
+        (grammar.replay cap (kids _ (inl refl))) probe.0 probe.1 probe.2 in
+    let ok = probe.3.3 (rw (← same.1) refl) in
+    let strict = probe.5 h (rw (← same.1) refl) in
+    let ready : Ready cap 6 q = rw same.0
+        (progressed a probe.0 cur ok.1 strict (grind only (ok.0)) probe.3.1 (grind)) in
+    let d = budget.arrow-body cap (mark a) h.0 (allow || h.1) q ready in
+    let eq = agreement cap {g = arrow (mark a) h.0 (allow || h.1) q b r}
+        (grammar.replay cap (kids _ (inr refl))) d.0 d.1 (d.2.1 cap (grind)).0 in
+    safe {pos = h.3} {r = r} {s = s} (rw eq.1 d.2.0) verdict
+
+abbrev pub Trial : ℕ → Bool → Parser → Parser → Answer → Type 0
+Trial cap allow a b r =
+    ((c : Parser) (s : Answer) → ((b ≡ c × r ≡ s) ↔ Language allow a cap c s)) ×
+    (Clear r → Stable (Language allow a) cap b r) × (Ready cap 1 a → Clear r)
+
+pub trial : {allow : Bool} {a b : Parser} {r : Answer} → ArrowDecision allow a b r → Trial 256 allow a b r
+trial {allow} {a} {b} {r} (d, kids) =
+    let proof = expand {allow = allow} {a = a} {b = b} {r = r} {cap = 256} (d, supply (Required d) kids) in
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) proof, unique allow a 256 b r proof c s),
+        persist (Language allow a) (unique allow a) (move allow a) proof, room {allow = allow} {a = a} {b = b} {r = r} {cap = 256} proof)

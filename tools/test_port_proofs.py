@@ -166,6 +166,25 @@ class CompletedProofs(unittest.TestCase):
 
 
 class SpecializedProofs(unittest.TestCase):
+    def test_python_scope_excludes_other_languages(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        lean = root / "lean"
+        for prefix in ("Spec", "Proofs"):
+            for language in ("CSS", "TypeScript"):
+                folder = lean / prefix / language
+                folder.mkdir(parents=True)
+                folder.with_suffix(".lean").write_text("theorem parse_file_correct : True := by trivial")
+                (folder / "Input.lean").write_text(
+                    "theorem parse_file_spec : True := by trivial\nexample : True := by trivial\n"
+                )
+        (lean / "Proofs/CSSName.lean").write_text("theorem kept : True := by trivial")
+        (lean / "Spec/Input.lean").write_text("namespace Spec\nexample : True := by trivial\nend Spec\n")
+        with patch.object(port, "LEAN", lean):
+            self.assertCountEqual(port.modules(), ["Proofs.CSSName", "Spec.Input"])
+        self.assertEqual(port.port_examples.inventory(lean), {"Spec.Input": ["Spec.case_Input_1"]})
+        self.assertEqual(port.check_grammar.python_theorems(lean / "Proofs"), {"kept"})
+        self.assertCountEqual(port.proof_sources(root), ["lean/Proofs/CSSName.lean", "lean/Spec/Input.lean"])
+
     def test_require_the_exported_proof_sources(self):
         names = [
             "lean/Spec/Lexical/Names.lean", "lean/Proofs/Parser/Pass.lean",

@@ -30,6 +30,9 @@ ghost { from Rattle.seedbed_python.specs.Memo use Located };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };
+ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
+ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
+ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -270,6 +273,8 @@ pub fn parse_rule(
 ) -> Result<Option<RuleMatch>, ParseError>
     ensures entry { input.Entry tokens.now result }
     ensures keywords { keyword_route.Public tokens.now rule result }
+    ensures leaves { one_token.Public tokens.now rule result }
+    ensures augassign { aug.Public tokens.now rule result }
 {
     let mut state = start_parser(tokens)?;
     let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;
@@ -297,7 +302,9 @@ fn from_node(step: Step<NodeId>) -> Step<RuleValue>
 }
 
 #[total]
-fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
+fn from_lookahead(step: Step<()>) -> Step<RuleValue>
+    ensures projection { result ≡ leaves.tag step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Lookahead, hit.end),
         None => no_match(),
@@ -305,7 +312,9 @@ fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_operator(step: Step<Operator>) -> Step<RuleValue> {
+fn from_operator(step: Step<Operator>) -> Step<RuleValue>
+    ensures projection { result ≡ aug.tag step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Operator(hit.value), hit.end),
         None => no_match(),

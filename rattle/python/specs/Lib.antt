@@ -5,11 +5,16 @@ pub mod Ast
 pub mod AstExamples
 pub mod AstMeaning
 pub mod AstSpans
+pub mod AugmentedAssignment
+pub mod AugmentedExamples
 pub mod BatchCursor
 pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters
 pub mod EndOfInput
+pub mod ForwardActions
+pub mod ForwardExamples
+pub mod ForwardShapes
 pub mod Future
 pub mod Grammar
 pub mod Identifier
@@ -23,6 +28,8 @@ pub mod KeywordDispatch
 pub mod KeywordExamples
 pub mod KeywordGrammar
 pub mod Keywords
+pub mod LeafExamples
+pub mod LeafRules
 pub mod LexerStep
 pub mod Lines
 pub mod Marks
@@ -35,6 +42,7 @@ pub mod NameToken
 pub mod Numbers
 pub mod NumeralExamples
 pub mod Numerals
+pub mod OneToken
 pub mod Operators
 pub mod OperatorToken
 pub mod ParserInput

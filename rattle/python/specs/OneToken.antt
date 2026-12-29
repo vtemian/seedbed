@@ -1,0 +1,141 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.KeywordAgreement as keyword
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.KeywordGrammar as raw
+use Rattle.seedbed_python.specs.LeafRules as leaves
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, token-Token as Token, tree-Tree as Tree
+from Rattle.seedbed_python.specs.ArenaRead use meaning
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.Grammar use Action, Answer, unique
+from Rattle.seedbed_python.specs.ParserInput use Ready, Started, filtered, stop
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, sequence, choice
+from RattleGenerated.Prelude use
+    Bool, List, Some, None, Ok, cond, true, false, length, ℕ, refl, ⊤,
+    ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌, inl, inr
+from std.List use [], ◌∷◌
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next = keyword.actions xs (leaves.actions next)
+
+abbrev pub Matches : List Token → route.Answer → Reply Value → Type 0
+Matches _ (Ok None) miss = ⊤
+Matches xs (Ok (Some z)) (hit v q) =
+    (q ≡ 1) × (z.end ≡ stop xs 1) × result.Projects (result.payload z.value) z.tree v
+Matches _ _ _ = ⊥
+
+pub determined : (xs : List Token) (a : route.Answer) (x y : Reply Value) →
+    Matches xs a x → Matches xs a y → x ≡ y
+determined xs (Ok None) miss miss _ _ = refl
+determined xs (Ok None) miss _ _ bad = absurd bad
+determined xs (Ok (Some z)) (hit v p) (hit w q) h g =
+    let same = result.unique (result.payload z.value) z.tree v w h.2 g.2 in
+    λ i. hit (same i) ((h.0 ∙ sym g.0) i)
+determined xs (Ok (Some _)) (hit _ _) _ _ bad = absurd bad
+determined xs _ _ _ bad _ = absurd bad
+
+pub exact : (s : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) (a : route.Answer)
+    (x : Reply Value) → Answer s xs (actions xs next) r 0 x → Matches xs a x →
+    (out : Reply Value) → Matches xs a out ↔ Answer s xs (actions xs next) r 0 out
+exact s xs next r a x done seen out =
+    (λ h. subst (Answer s xs (actions xs next) r 0) (determined xs a x out seen h) done,
+     λ h. subst (Matches xs a) (unique s xs (actions xs next) r 0 x out done h) seen)
+
+abbrev pub empty : Tree
+empty = record {
+    nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
+    root = record { field-0 = 0 }
+}
+
+abbrev finish : List Token → Bool → route.Answer
+finish xs b = cond b
+    (Ok (Some record { tree = empty; value = rt.parser-RuleValue.Lookahead; end = stop xs 1 }))
+    (Ok None)
+
+abbrev pub returned : List Token → leaves.Key → route.Answer
+returned xs k = finish xs (leaves.matches k xs 0)
+
+abbrev pub Public : List Token → Rule → route.Answer → Type 0
+Public xs r a = (k : leaves.Key) → leaves.key r ≡ Some k → Ready xs → a ≡ returned (filtered xs) k
+
+present : (xs : List Token) (k : leaves.Key) →
+    leaves.matches k xs 0 ≡ true → 1 ≤ length xs
+present [] leaves.targetEnd h = absurd (grind only h)
+present (_ ∷ _) leaves.targetEnd _ = grind
+present _ leaves.typeComment h = absurd (grind only h)
+
+pub publish : (xs : List Token) (old new : Parser) (out : route.Out) (a : route.Answer) →
+    Started xs old → route.Finish new out a → (r : Rule) →
+    leaves.Routed (leaves.key r) old new 0 1200 out → Public xs r a
+publish xs old new out a started finish r routed k which ready =
+    let ok = subst (λ u. leaves.Routed u old new 0 1200 out) which routed in
+    let done = subst (λ x. route.Finish old x a) ok.1
+          (subst (λ u. route.Finish u out a) ok.0 finish) in
+    from_output k done ∙ ap (λ ts. returned ts k) started.1
+  where
+    from_output : (j : leaves.Key) →
+        route.Finish old (leaves.output j old.tokens 0 1200) a → a ≡ returned old.tokens j
+    from_output leaves.typeComment h = h
+    from_output leaves.targetEnd h =
+        let k = leaves.targetEnd in
+        let split : (leaves.starts old.tokens 0 ≡ true) ⊎ (leaves.starts old.tokens 0 ≡ false) = grind in
+        elim split [
+          | inl yes_hit ↦
+              let z : rt.parser-Hit rt.parser-RuleValue = record { value = rt.parser-RuleValue.Lookahead; end = 1 } in
+              let same : leaves.output k old.tokens 0 1200 ≡ Ok (Some z) = grind only yes_hit in
+              let hit_end = subst (λ x. route.Finish old x a) same h in
+              let end = hit_end.1.0 (grind, present old.tokens k yes_hit) in
+              grind only (yes_hit, end, started.3, hit_end.2)
+          | inr no_hit ↦ grind only (no_hit, h)
+        ]
+
+pub leaf : (s : List ℕ) (xs : List Token) (next : Action Value) (k : leaves.Key) (a : route.Answer) →
+    a ≡ returned xs k → (out : Reply Value) →
+    Matches xs a out ↔ Answer s xs (actions xs next) (leaves.rule k) 0 out
+leaf s xs next k a h =
+    let x = leaves.reply k xs 0 in
+    let done = subst (λ build. Answer s xs build (leaves.rule k) 0 x) (leaves.commute xs next)
+          (leaves.answer s xs (keyword.actions xs next) k 0) in
+    let seen = subst (λ b. Matches xs b x) (sym h) (observe (leaves.matches k xs 0)) in
+    exact s xs next (leaves.rule k) a x done seen
+  where
+    observe : (b : Bool) → Matches xs (finish xs b) (cond b (hit ast.none 1) miss)
+    observe false = tt
+    observe true = (refl, refl, (0, refl))
+
+single : (t : Token) (ts : List Token) (k : raw.Key) →
+    Matches (t ∷ ts) (route.single (raw.leaf k t)) (hit (ast.node (keyword.node k t.range)) 1)
+unfolding meaning
+single t ts raw.pass = (refl, refl, (1, refl))
+single t ts raw.brk = (refl, refl, (1, refl))
+single t ts raw.cont = (refl, refl, (1, refl))
+
+pub statement : (s : List ℕ) (xs : List Token) (next : Action Value) (k : raw.Key) (a : route.Answer) →
+    route.Matches a (raw.run k xs 1 0) → (out : Reply Value) →
+    Matches xs a out ↔ Answer s xs (actions xs next) (raw.rule k) 0 out
+unfolding choice sequence
+statement s [] next k a h =
+    exact s [] next (raw.rule k) a miss (keyword.absent s [] (leaves.actions next) k 0
+      (λ _ seen. absurd (grind only seen))) (subst (λ b. Matches [] b miss) (sym h) tt)
+statement s (t ∷ ts) next k a h =
+    let xs = t ∷ ts in
+    let split : (raw.accept k t.kind ≡ true) ⊎ (raw.accept k t.kind ≡ false) = grind in
+    elim split [
+      | inl ok ↦
+          let found : raw.run k xs 1 0 ≡ hit (Some (raw.leaf k t)) 1 = grind only ok in
+          let same = (subst (route.Matches a) found h).1 in
+          let x = hit (ast.node (keyword.node k t.range)) 1 in
+          exact s xs next (raw.rule k) a x
+            (keyword.present s xs (leaves.actions next) k 0 t refl ((raw.accept_iff k t.kind).0 ok))
+            (subst (λ b. Matches xs b x) (sym same) (single t ts k))
+      | inr other ↦
+          let gone : raw.run k xs 1 0 ≡ miss = grind only other in
+          let same = subst (route.Matches a) gone h in
+          exact s xs next (raw.rule k) a miss
+            (keyword.absent s xs (leaves.actions next) k 0
+              (λ u seen. grind only (other, seen, (raw.accept_iff k t.kind).1)))
+            (subst (λ b. Matches xs b miss) (sym same) tt)
+    ]

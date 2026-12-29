@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace seedbed_rust
 
 /-- [seedbed_rust::input::ByteStep]
-    Source: 'crates/seedbed_rust/src/input.rs', lines 1:0-4:1
+    Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
     Visibility: public -/
 structure input.ByteStep where
   value : Std.U8

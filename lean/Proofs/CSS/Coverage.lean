@@ -1,0 +1,61 @@
+import Proofs.CSS.Run
+import Spec.CSS.Stream
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_css
+
+theorem coverage.read_scalar : ∀ (src : Slice U8) (p : Usize),
+    input.read_scalar src p ⦃ r => r.map specScalar = Spec.CSS.readScalar (specSource src) p.val ⦄ :=
+  @input.read_scalar_spec
+
+theorem coverage.starts_identifier : ∀ (src : Slice U8) (p : Usize),
+    identifier.starts_identifier src p ⦃ r => r = Spec.CSS.startsIdentifier (specSource src) p.val ⦄ :=
+  @identifier.starts_identifier_spec
+
+theorem coverage.read_escaped : ∀ (src : Slice U8) (p : Usize),
+    escape.read_escaped src p ⦃ r => specScalar r = Spec.CSS.readEscaped (specSource src) p.val ⦄ :=
+  @escape.read_escaped_spec
+
+theorem coverage.run_end : ∀ (src : Slice U8) (p : Usize) (k : run.CssRun),
+    run.run_end src p k ⦃ r => r.val = Spec.CSS.runEnd (specSource src) p.val (run.specRun k) ⦄ :=
+  @run.run_end_spec
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let checkModule (decl expected : Name) : Elab.Command.CommandElabM Unit := do
+    let some i := env.getModuleIdxFor? decl | throwError "Missing import for {decl}"
+    unless env.header.moduleNames[i]! == expected do
+      throwError "Expected {decl} in {expected}"
+  let checkProof (decl : Name) : Elab.Command.CommandElabM Unit := do
+    let .thmInfo _ ← getConstInfo decl | throwError "Expected a theorem for {decl}"
+    for dep in ← collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
+        throwError "Unexpected assumption {dep} in {decl}"
+  for (fn, spec, specModule, proofModule, witness) in [
+      (``input.read_scalar, ``Spec.CSS.readScalar, `Spec.CSS.Input, `Proofs.CSS.Read, ``coverage.read_scalar),
+      (``identifier.starts_identifier, ``Spec.CSS.startsIdentifier, `Spec.CSS.Identifier,
+        `Proofs.CSS.Identifier, ``coverage.starts_identifier),
+      (``escape.read_escaped, ``Spec.CSS.readEscaped, `Spec.CSS.Escape,
+        `Proofs.CSS.Escape, ``coverage.read_escaped),
+      (``run.run_end, ``Spec.CSS.runEnd, `Spec.CSS.Run, `Proofs.CSS.Run, ``coverage.run_end)] do
+    let proof := fn.appendAfter "_spec"
+    checkModule fn `SeedbedCSS.Funs
+    checkModule spec specModule
+    checkModule proof proofModule
+    let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
+    let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
+    for decl in [fn, spec] do
+      let .defnInfo _ ← getConstInfo decl | throwError "Expected a definition for {decl}"
+      unless (p.type.find? (·.isConstOf decl)).isSome do
+        throwError "{proof} must relate {fn} to {spec}"
+    unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
+      throwError "Incorrect witness for {proof}"
+    checkProof witness
+  for decl in [``Spec.CSS.readScalar_progress, ``Spec.CSS.peek_zero, ``Spec.CSS.startsIdentifier_live,
+      ``Spec.CSS.readEscaped_progress, ``Spec.CSS.runPoint_progress, ``run.run_end_longest,
+      ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
+      ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
+    checkProof decl
+
+end seedbed_css

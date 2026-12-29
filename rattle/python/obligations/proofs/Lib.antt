@@ -7,6 +7,10 @@ from Rattle.python_obligations.crate.needs use
     rule-returns-clause-generated-goal,
     rule-returns-clause-eventual-goal,
     rule-returns-clause-exact-goal,
+    rule-returns-clause-keyword_ast-goal,
+    rule-returns-clause-leaf_result-goal,
+    rule-returns-clause-leaf_ast-goal,
+    rule-returns-clause-augmented_ast-goal,
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
     tokenizers-returns-clause-well_formed-goal,
@@ -24,12 +28,15 @@ from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
 from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
 from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
 from Rattle.seedbed_python.specs.KeywordGrammar use action_for
+use Rattle.seedbed_python.specs.LeafRules as leaves
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.OneToken as one_token
 from Rattle.seedbed_python.specs.ParserInput use filtered
 from Rattle.seedbed_python.specs.StreamExamples use if_name, bad_join
 from Rattle.seedbed_python.specs.TokenStream use exact, determines, result_iff
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
 from Prim.Native.Nat use suc
-from RattleGenerated.Prelude use false, true, refl
+from RattleGenerated.Prelude use false, true, refl, ◌↔◌
 from std.Path use subst, sym
 
 pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
@@ -64,6 +71,38 @@ rule-returns-clause-exact known k which ready out =
     let found = rule-returns-clause-eventual known k which ready in
     (λ h. subst (Answer s xs (action_for xs) r 0) (matches_unique a found.0 out found.2 h) found.1,
      λ h. subst (Matches a) (unique s xs (action_for xs) r 0 found.0 out found.1 h) found.2)
+
+pub rule-returns-clause-keyword_ast {𝓁} : rule-returns-clause-keyword_ast-goal {𝓁}
+rule-returns-clause-keyword_ast known k which ready next out =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let a = known.parse_rule.result in
+    let seen = rule-returns-clause-keywords known k which ready 0 in
+    subst (λ r. one_token.Matches xs a out ↔ Answer s xs (one_token.actions xs next) r 0 out)
+      (sym which) (one_token.statement s xs next k a seen out)
+
+pub rule-returns-clause-leaf_result {𝓁} : rule-returns-clause-leaf_result-goal {𝓁}
+rule-returns-clause-leaf_result known k which ready =
+    known.parse_rule.ensures.leaves k (grind only (which, leaves.selects k)) ready
+
+pub rule-returns-clause-leaf_ast {𝓁} : rule-returns-clause-leaf_ast-goal {𝓁}
+rule-returns-clause-leaf_ast known k which ready next out =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let a = known.parse_rule.result in
+    let seen = rule-returns-clause-leaf_result known k which ready in
+    subst (λ r. one_token.Matches xs a out ↔ Answer s xs (one_token.actions xs next) r 0 out)
+      (sym which) (one_token.leaf s xs next k a seen out)
+
+pub rule-returns-clause-augmented_ast {𝓁} : rule-returns-clause-augmented_ast-goal {𝓁}
+rule-returns-clause-augmented_ast known which ready next out =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let a = known.parse_rule.result in
+    let seen = known.parse_rule.ensures.augassign which ready in
+    let build = one_token.actions xs (aug.actions next) in
+    subst (λ r. one_token.Matches xs a out ↔ Answer s xs build r 0 out)
+      (sym which) (aug.exact s xs next a seen out)
 
 pub tokenizers-returns-clause-agreement {𝓁} : tokenizers-returns-clause-agreement-goal {𝓁}
 tokenizers-returns-clause-agreement known =
