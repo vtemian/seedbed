@@ -1,10 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, refl, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
-    doc-value, doc-parameter
+    doc-value, doc-parameter, template, seq
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
@@ -30,6 +32,34 @@ from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
 use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Template : ℕ → Bool → Parser → Parser → Step → Type 0
+Template cap tagged a b r = Checked (template tagged) cap a b r (Ready cap 0 a)
+
+pub template-result : {cap : ℕ} {tagged : Bool} {a b : Parser} {r : Step} →
+    Run cap (template tagged a b r) → Tag a → Template cap tagged a b r
+template-result {cap} {tagged} {a} {b} {r} d head =
+    conclude (template tagged) a
+        (λ limit c s proof. agreement limit {g = template tagged a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d
+        (expressions.literal cap tagged a head)
+
+abbrev pub Substitution : ℕ → Parser → Parser → Step → Type 0
+Substitution cap a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔
+        (q : Parser) × Spec (seq true) (start a) cap q s × c ≡ restore a q)) ×
+    ((q : Parser) × b ≡ restore a q × Checked (seq true) cap (start a) q r (Ready cap 6 (start a)))
+
+pub substitution : {cap : ℕ} {a b q : Parser} {r : Step} →
+    Run cap (seq true (start a) q r) → b ≡ restore a q → Substitution cap a b r
+substitution {cap} {a} {b} {q} {r} d end =
+    let h = conclude (seq true) (start a)
+        (λ limit c s proof. agreement limit {g = seq true (start a) c s} proof)
+        (λ _ _. (λ x. x, λ x. x)) {cap = cap} {b = q} {r = r} {room = Ready cap 6 (start a)} d
+        (expressions.sequence cap (start a)) in
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) (q, (h.0 q r).0 (refl, refl), end),
+        λ u. let same = (h.0 u.0 s).1 u.1 in (grind only (same.0, u.2, end), same.1)),
+     (q, end, h))
 
 abbrev pub DocValue : ℕ → Parser → Parser → Step → Type 0
 DocValue cap a b r = Checked doc-value cap a b r (Ready cap 3 a)

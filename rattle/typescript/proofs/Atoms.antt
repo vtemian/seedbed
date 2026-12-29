@@ -674,6 +674,11 @@ pub parser-context-template_value-returns-clause-derivation :
 parser-context-template_value-returns-clause-derivation known =
     ((known.borrow-parse_sequence.new, grind, grind), grind)
 
+pub parser-context-template_value-returns-clause-grammar :
+    needs.parser-context-template_value-returns-clause-grammar-goal
+parser-context-template_value-returns-clause-grammar known =
+    checked-phrase.substitution {q = known.borrow-parse_sequence.new} (grind) (grind)
+
 pub parser-context-parse_template-loop-p-init :
     needs.parser-context-parse_template-loop-p-init-goal
 parser-context-parse_template-loop-p-init known =
@@ -724,6 +729,31 @@ parser-context-parse_template-returns-in_err-progress-clause-derivation known =
     links.checked-template (gram.template-stalled {x = known.borrow-template_value.new} pre.0 value.0
         (known.borrow-rescan_template.new, known.borrow-template_token-2.new, grind, grind, grind, grind, grind) (grind) (grind))
         (pre.1, value.1)
+
+pub parser-context-parse_template-returns-then-simple-clause-grammar :
+    needs.parser-context-parse_template-returns-then-simple-clause-grammar-goal
+parser-context-parse_template-returns-then-simple-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-then-simple-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-in_err-template_value-clause-grammar :
+    needs.parser-context-parse_template-returns-in_err-template_value-clause-grammar-goal
+parser-context-parse_template-returns-in_err-template_value-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-in_err-template_value-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-then-not-at-clause-grammar :
+    needs.parser-context-parse_template-returns-then-not-at-clause-grammar-goal
+parser-context-parse_template-returns-then-not-at-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-then-not-at-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-then-tail-clause-grammar :
+    needs.parser-context-parse_template-returns-then-tail-clause-grammar-goal
+parser-context-parse_template-returns-then-tail-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-then-tail-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-in_err-progress-clause-grammar :
+    needs.parser-context-parse_template-returns-in_err-progress-clause-grammar-goal
+parser-context-parse_template-returns-in_err-progress-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-in_err-progress-clause-derivation known) (grind)
 
 pub parser-context-parse_regex-loop-i-init :
     needs.parser-context-parse_regex-loop-i-init-goal

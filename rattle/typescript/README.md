@@ -1560,6 +1560,17 @@ expression. [ExpressionTemplateCorrespondence](specs/ExpressionTemplateCorrespon
 preserves every sequence request in both translations. Disabling `in`
 or dropping the last failed request broke both proofs.
 
+The [template postconditions](src/parser/context.rt) require
+[grammar agreement](specs/PhraseResult.antt) on all five returns of
+`parse_template`. At depth limit 256 the grammar derives exactly the
+returned state and result. Ordinary answers persist at larger limits.
+A valid, fresh cursor with the phase-zero budget excludes depth exhaustion.
+The `template_value` contract also identifies the intermediate sequence
+result before restoring the outer flag. Its sufficient budget is phase
+six at the start of the sequence. Leaving `in` enabled on return broke
+the helper proof. Requiring tagged mode in the grammar for both modes
+broke all five template return proofs.
+
 The 121 literal-type cases distinguish plain backticks from template
 spans. At `cf9d776a` the local smoke build disagreed with the compiler
 on 72. Plain backticks in a type accept invalid escapes and retain
