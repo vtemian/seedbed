@@ -8,6 +8,9 @@ pub mod AstSpans
 pub mod AugmentedAssignment
 pub mod AugmentedExamples
 pub mod BatchCursor
+pub mod BindingActions
+pub mod BindingResults
+pub mod BindingShapes
 pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters

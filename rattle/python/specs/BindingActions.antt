@@ -1,0 +1,100 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather
+from Rattle.seedbed_python.specs.Peg use
+    Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StatementActions use following
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    assignment : Form
+    named : Form
+    typeAlias : Form
+    typeParam : Form
+    param : Form
+    starred : Form
+    lambdaParam : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) = Some assignment
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) = Some named
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) = Some typeAlias
+form (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) = Some typeParam
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) = Some param
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) = Some starred
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) = Some lambdaParam
+form _ = None
+
+abbrev pub optNode : Tree Value → ast.Ast ast.optional
+optNode (present (val (node n))) = ast.present n
+optNode _ = ast.absent
+
+abbrev pub first : Tree Value → List Node
+first (seq (snoc (snoc nil (val (node n))) _)) = [ n ]
+first _ = []
+
+abbrev annotated : Span → Node → Node → ℕ → Tree Value → Value
+annotated s a b simple t = elim (following t) [
+  | Some v ↦ node (ast.annAssign a b v simple s)
+  | None ↦ ast.none
+]
+
+abbrev store : List Token → ℕ → Node
+store xs i = ast.name rt.tree-ExprContext.Store (tokenSpan xs i)
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build assignment xs s (alt zero (seq (snoc (snoc (snoc (snoc nil (tok i)) (tok _)) (val (node b))) t))) =
+    annotated s (store xs i) b 1 t
+build assignment _ s (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil
+    (alt zero (seq (snoc (snoc (snoc nil (tok _)) (val (node a))) (tok _))))) (tok _)) (val (node b))) t))) =
+    annotated s a b 0 t
+build assignment _ s (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil
+    (alt (suc zero) (val (node a)))) (tok _)) (val (node b))) t))) =
+    annotated s a b 0 t
+build assignment _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc nil
+    (many ts)) (val (node b))) empty) absent))) =
+    node (ast.assign (children (gather first ts [])) b s)
+build assignment _ s (alt (suc (suc (suc zero))) (seq (snoc (snoc (snoc (snoc nil
+    (val (node a))) (val (ast.op op))) empty) (val (node b))))) =
+    node (ast.augAssign a op b s)
+build named xs s (alt zero (seq (snoc (snoc (snoc (snoc nil (tok i)) (tok _)) empty) (val (node b))))) =
+    node (ast.namedExpr (store xs i) b s)
+build typeAlias xs s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok i)) absent) (tok _)) (val (node b))))) =
+    node (ast.typeAlias (store xs i) ast.nil b s)
+build typeAlias xs s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok i)) (present (val (nodes ps)))) (tok _)) (val (node b))))) =
+    node (ast.typeAlias (store xs i) (children ps) b s)
+build typeParam xs s (alt zero (seq (snoc (snoc (snoc nil (tok i)) b) d))) =
+    node (ast.typeVar (tokenSpan xs i) (optNode b) (optNode d) s)
+build typeParam xs s (alt (suc zero) (seq (snoc (snoc (snoc nil (tok _)) (tok i)) d))) =
+    node (ast.typeVarTuple (tokenSpan xs i) (optNode d) s)
+build typeParam xs s (alt (suc (suc zero)) (seq (snoc (snoc (snoc nil (tok _)) (tok i)) d))) =
+    node (ast.paramSpec (tokenSpan xs i) (optNode d) s)
+build param _ s (alt zero (seq (snoc (snoc nil (tok _)) absent))) = node (ast.arg ast.absent s)
+build param _ s (alt zero (seq (snoc (snoc nil (tok _)) (present (val (node a)))))) =
+    node (ast.arg (ast.present a) s)
+build starred _ s (alt zero (seq (snoc (snoc nil (tok _)) (val (node a))))) = node (ast.arg (ast.present a) s)
+build lambdaParam _ s (alt zero (seq (snoc nil (tok _)))) = node (ast.arg ast.absent s)
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

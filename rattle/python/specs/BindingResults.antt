@@ -1,0 +1,108 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use
+    token-Token as Token, text-TextRange as Span, tree-Operator as Operator
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.BindingActions use
+    actions, build, assignment, typeAlias, typeParam, param, starred, lambdaParam, first
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items
+from Rattle.seedbed_python.specs.ListResults use last
+from Rattle.seedbed_python.specs.Peg use
+    Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev target : Node → Tree Value → Tree Value
+target a t = seq (snoc (snoc nil (val (node a))) t)
+
+pub append : (xs : Items) (n : Node) (t : Tree Value) →
+    gather first (snoc xs (target n t)) [] ≡ gather first xs [] ++ [ n ]
+append xs n t = last first xs (target n t)
+
+abbrev annotated : ℕ → Tree Value → Node → Tree Value → Tree Value
+annotated k a b t = alt k (seq (snoc (snoc (snoc (snoc nil a) (tok 1)) (val (node b))) t))
+
+abbrev parens : Node → Tree Value
+parens a = alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (val (node a))) (tok 2)))
+
+abbrev rhs : Node → Tree Value
+rhs c = present (seq (snoc (snoc nil (tok 3)) (val (node c))))
+
+abbrev chained : Items → Node → Tree Value → Tree Value
+chained ts b t = alt 2 (seq (snoc (snoc (snoc (snoc nil (many ts)) (val (node b))) empty) t))
+
+abbrev augmented : Node → Value → Tree Value → Node → Tree Value
+augmented a v cut b = alt 3 (seq (snoc (snoc (snoc (snoc nil (val (node a))) (val v)) cut) (val (node b))))
+
+abbrev alias : ℕ → Tree Value → Node → Tree Value
+alias i t b = alt 0 (seq (snoc (snoc (snoc (snoc (snoc nil (tok 0)) (tok i)) t) (tok 2)) (val (node b))))
+
+mod _ (xs : List Token) (s : Span) where
+  pub annotations : (i : ℕ) (a b c : Node) →
+      build assignment xs s (annotated 0 (tok i) b absent) ≡
+          node (ast.annAssign (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) b ast.absent 1 s) ×
+      build assignment xs s (annotated 1 (parens a) b (rhs c)) ≡
+          node (ast.annAssign a b (ast.present c) 0 s) ×
+      build assignment xs s (annotated 1 (alt 1 (val (node a))) b absent) ≡
+          node (ast.annAssign a b ast.absent 0 s)
+  annotations _ _ _ _ = (refl, refl, refl)
+
+  pub chain : (a b c : Node) (t u : Tree Value) →
+      build assignment xs s (chained (snoc (snoc (snoc nil (target a t)) empty) (target b u)) c absent) ≡
+          node (ast.assign (children [ a, b ]) c s)
+  unfolding gather
+  chain _ _ _ _ _ = refl
+
+  pub update : (a b : Node) (op : Operator) →
+      build assignment xs s (augmented a (ast.op op) empty b) ≡ node (ast.augAssign a op b s)
+  update _ _ _ = refl
+
+  pub aliases : (i : ℕ) (ps : List Node) (n : Node) →
+      build typeAlias xs s (alias i absent n) ≡
+          node (ast.typeAlias (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) ast.nil n s) ×
+      build typeAlias xs s (alias i (present (val (nodes ps))) n) ≡
+          node (ast.typeAlias (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) (children ps) n s)
+  aliases _ _ _ = (refl, refl)
+
+  pub types : (i : ℕ) (a b : Node) →
+      build typeParam xs s (alt 0 (seq (snoc (snoc (snoc nil (tok i)) (present (val (node a))))
+          (present (val (node b)))))) ≡ node (ast.typeVar (tokenSpan xs i) (ast.present a) (ast.present b) s) ×
+      build typeParam xs s (alt 1 (seq (snoc (snoc (snoc nil (tok 0)) (tok i)) absent))) ≡
+          node (ast.typeVarTuple (tokenSpan xs i) ast.absent s) ×
+      build typeParam xs s (alt 2 (seq (snoc (snoc (snoc nil (tok 0)) (tok i)) (present (val (node a)))))) ≡
+          node (ast.paramSpec (tokenSpan xs i) (ast.present a) s)
+  types _ _ _ = (refl, refl, refl)
+
+  pub parameters : (a : Node) →
+      build param xs s (alt 0 (seq (snoc (snoc nil (tok 0)) absent))) ≡ node (ast.arg ast.absent s) ×
+      build param xs s (alt 0 (seq (snoc (snoc nil (tok 0)) (present (val (node a)))))) ≡
+          node (ast.arg (ast.present a) s) ×
+      build starred xs s (alt 0 (seq (snoc (snoc nil (tok 0)) (val (node a))))) ≡ node (ast.arg (ast.present a) s) ×
+      build lambdaParam xs s (alt 0 (seq (snoc nil (tok 0)))) ≡ node (ast.arg ast.absent s)
+  parameters _ = (refl, refl, refl, refl)
+
+  pub malformed : (n : Node) (op : Operator) →
+      build assignment xs s (annotated 0 (tok 0) n (present (val (node n)))) ≡ ast.none ×
+      build assignment xs s (chained nil n (present empty)) ≡ ast.none ×
+      build assignment xs s (augmented n (ast.op op) absent n) ≡ ast.none ×
+      build typeAlias xs s (alias 1 (present (val (node n))) n) ≡ ast.none ×
+      build param xs s (alt 0 (seq (snoc (snoc nil (tok 0)) empty))) ≡ ast.none ×
+      build typeParam xs s (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) empty) empty))) ≡
+          node (ast.typeVar (tokenSpan xs 0) ast.absent ast.absent s)
+  malformed _ _ = (refl, refl, refl, refl, refl, refl)
+
+pub walrus : (xs : List Token) (next : Action Value) (p q i : ℕ) (n : Node) →
+    actions xs next py.r_assignment_expression p q
+        (alt 0 (seq (snoc (snoc (snoc (snoc nil (tok i)) (tok 1)) empty) (val (node n))))) ≡
+        node (ast.namedExpr (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) n (extra xs p q))
+walrus _ _ _ _ _ _ = refl
+
+pub add : (xs : List Token) (next : Action Value) (p q : ℕ) (a b : Node) →
+    let run = aug.actions (actions xs next) in
+    let op = run py.r_augassign 1 2 (alt 0 (seq (snoc nil (tok 1)))) in
+    run py.r_assignment p q (augmented a op empty b) ≡ node (ast.augAssign a rt.tree-Operator.Add b (extra xs p q))
+add _ _ _ _ _ _ = refl
