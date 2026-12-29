@@ -38,7 +38,7 @@ mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
   dispatch : (y : Lexer) (r : Result (Unit {0}) LexError) →
       Dispatch false s x y r → Step s (entered x) y r
   dispatch y r h =
-      let code = h (grind only init.2) in
+      let code = h.0 (grind only init.2) in
       let first = code.1 (grind only init.2) (grind only init.2) in
       let after : AfterBlanks s (entered x) y r = grind only (first, no_indent) in
       grind only (after (grind), no_blanks (length s), plain, room)
