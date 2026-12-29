@@ -547,6 +547,8 @@ pub mod MemberCorrespondence
 pub mod ArrowGrammar
 pub mod ArrowCorrespondence
 pub mod InfixTokens
+pub mod InfixDecision
+pub mod InfixDecisionProof
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
 pub mod HeritageResult

@@ -2372,6 +2372,16 @@ including lookahead after `import`. Exhaustion propagates. An ordinary
 rejection restores the full state before the attempt. Restoring just
 the previous end offset broke agreement.
 
+[InfixDecision](specs/InfixDecision.antt) combines the compiler's
+binary token set with its rank, the line restriction for `as` and
+`satisfies` and the closing tag test. In TSX a slash immediately after
+`<` can start a closing tag. A block comment does not count.
+The [decision proof](specs/InfixDecisionProof.antt) covers stopping
+after a rescan, skipping the cast keyword and emitting a binary operator.
+A right operand may take exactly the levels above the current one,
+plus its own level for `**`. This determines the minimum uniquely.
+The parser's `next_min` and the tree proof use the same condition.
+
 [InfixProof](specs/InfixProof.antt) compares successes and failures
 in the same relation at each precedence level. Both runs must agree
 on the longest operator starting with `>`, whether the chain continues,
