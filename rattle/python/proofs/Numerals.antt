@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Numerals {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_python.crate.needs {𝓁} as needs
+from Rattle.seedbed_python.specs.Numerals use groups_exact, keyword, keyword_iff, zeros_iff
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use Err, Ok, true, ◌-◌, ◌≡◌
+from std.Path use sym
+from native.List use get_or-eq_default
+
+pub lexer-number-scan_groups-returns-then-not-in_radix-clause-exact :
+    needs.lexer-number-scan_groups-returns-then-not-in_radix-clause-exact-goal
+lexer-number-scan_groups-returns-then-not-in_radix-clause-exact known =
+    groups_exact known.args.source.now known.args.radix known.args.start (Err known.invalid.result)
+      (known.loop-pos.pos, known.loop-pos.invariant, grind with_elements,
+       grind only (known.byte_at.ensures.value, known.in_radix.ensures.value, known.if-not-in_radix.is),
+       known.invalid.ensures.value)
+
+pub lexer-number-scan_groups-returns-clause-exact :
+    needs.lexer-number-scan_groups-returns-clause-exact-goal
+lexer-number-scan_groups-returns-clause-exact known =
+    groups_exact known.args.source.now known.args.radix known.args.start (Ok known.loop-pos.pos)
+      (known.loop-pos.invariant, grind (with_elements,
+          get_or-eq_default known.args.source.now 0 {n = known.loop-pos.pos}))
+
+pub lexer-number-end_of_number-returns-clause-exact :
+    needs.lexer-number-end_of_number-returns-clause-exact-goal
+lexer-number-end_of_number-returns-clause-exact known =
+    let b = keyword known.args.source.now known.args.end in
+    let spec = keyword_iff known.args.source.now known.args.end in
+    let call = known.keyword_follows.ensures.value in
+    let yes : known.keyword_follows.result ≡ true → b ≡ true = λ h. spec.1 (call.0 h) in
+    let no : b ≡ true → known.keyword_follows.result ≡ true = λ h. call.1 (spec.0 h) in
+    grind only (yes, no, known.after-if-keyword_follows.branch)
+
+pub lexer-number-only_zeros-returns-then-source-ne95-clause-exact :
+    needs.lexer-number-only_zeros-returns-then-source-ne95-clause-exact-goal
+lexer-number-only_zeros-returns-then-source-ne95-clause-exact known ordered =
+    let iff = zeros_iff known.args.source.now known.args.start (known.args.end - known.args.start) in
+    grind (with_elements, iff.0, known.loop-pos.invariant.0)
+
+pub lexer-number-only_zeros-returns-clause-exact :
+    needs.lexer-number-only_zeros-returns-clause-exact-goal
+lexer-number-only_zeros-returns-clause-exact known ordered =
+    let iff = zeros_iff known.args.source.now known.args.start (known.args.end - known.args.start) in
+    sym (iff.1 (λ i lo hi. known.loop-pos.invariant.1 i lo (grind)))

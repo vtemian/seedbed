@@ -5,6 +5,7 @@ pub mod Batch
 pub mod EndOfInput
 pub mod Identifier
 pub mod Lines
+pub mod Numerals
 pub mod SourceText
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
