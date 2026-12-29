@@ -17,55 +17,37 @@ from Rattle.seedbed_css.specs.Scalar use read-rule, letter-rule
 from Prim.Native.Nat use ◌-◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none
-from RattleGenerated.Prelude use List, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, ◌⊎◌, inl, inr, [], ◌∷◌
-from native.List use get_or-append
-from Rattle.seedbed_css.types use lexer-Token as Token
-from Rattle.seedbed_css.specs.Tokens use Run, at
+from RattleGenerated.Prelude use length, ◌≡◌
+from Rattle.seedbed_css.specs.Tokens use stream
 from Rattle.seedbed_css.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
 from Rattle.seedbed_css.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
 use Rattle.seedbed_css.specs.ForestCheck as children
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
-mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t.end) where
-  push : t.start ≡ i → ¬ (t.kind ≡ 1) → Run (xs ++ [ t ]) t.end
-  push start valid =
-      (grind with_elements, grind with_elements, λ j lt.
-        let cases : (j < length xs) ⊎ (length xs ≤ j) = grind in
-        elim cases [
-          | inl before ↦
-              let prev = run.2 j before in
-              let kept : at (xs ++ [ t ]) j ≡ at xs j = get_or-append xs [ t ] _ j before in
-              (grind only (kept, prev.0), grind only (kept, prev.1),
-               grind only (kept, prev.2, progress), grind only (kept, prev.3),
-               grind only (before, with_elements), λ more.
-                 let inner : (j + 1 < length xs) ⊎ (length xs ≤ j + 1) = grind in
-                 elim inner [
-                   | inl early ↦ grind only (kept, prev.5 early, get_or-append xs [ t ] (at [] 0) (j + 1) early)
-                   | inr last ↦ grind only (kept, prev.4, start, before, last, with_elements)
-                 ])
-          | inr last ↦ grind with_elements
-        ])
-
 pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
-lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.new-tokens.ensures.value grammar.begin)
+lexer-tokenize-loop-i-init known = (grind, rw known.new-tokens.ensures.value grammar.begin)
 
 pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
 lexer-tokenize-loop-i-preserved known =
     let step = known.scan-token.ensures.value in
     (step.2, rw known.push.ensures.value
-      (push _ _ known.loop-i.invariant.1 known.scan-token.result step.1 step.0 step.3),
-     rw known.push.ensures.value (grammar.next known.loop-i.invariant.2 (grind) known.scan-token.ensures.exact step.1))
+        (grammar.next known.loop-i.invariant.1 (grind) known.scan-token.ensures.exact step.1))
+
+pub lexer-tokenize-returns {𝓁} : needs.lexer-tokenize-returns-goal {𝓁}
+lexer-tokenize-returns known =
+    let end : length known.args.source.now ≡ known.loop-i.i = grind in
+    stream {s = known.args.source.now} (known.loop-i.tokens, rw end known.loop-i.invariant.1, grind)
 
 pub lexer-tokenize-returns-clause-exact {𝓁} : needs.lexer-tokenize-returns-clause-exact-goal {𝓁}
 lexer-tokenize-returns-clause-exact known =
     let end : length known.args.source.now ≡ known.loop-i.i = grind in
-    grammar.exact (known.loop-i.tokens, rw end known.loop-i.invariant.2, grind)
+    grammar.exact (known.loop-i.tokens, rw end known.loop-i.invariant.1, grind)
 
 pub lexer-tokenize-returns-clause-computed {𝓁} : needs.lexer-tokenize-returns-clause-computed-goal {𝓁}
 lexer-tokenize-returns-clause-computed known =
     let end : length known.args.source.now ≡ known.loop-i.i = grind in
-    grammar.agrees (known.loop-i.tokens, rw end known.loop-i.invariant.2, grind)
+    grammar.agrees (known.loop-i.tokens, rw end known.loop-i.invariant.1, grind)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
 check-children-loop-pos-preserved known =

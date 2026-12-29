@@ -31,3 +31,10 @@ pub finish : {A : Type 0} {step : A → A} {x y : A} {i n : ℕ} →
     Reach step x i y → i ≤ n → step y ≡ y → run step x n ≡ y
 finish {n = n} (m, lo, eq) hi halt =
     grind only (fixed eq halt (n - m), lo, hi)
+
+pub preserve : {A : Type 0} (P : A → Type 0) (step : A → A) (x : A) (n : ℕ) →
+    P x → ((y : A) → P y → P (step y)) → P (run step x n)
+unfolding run
+preserve _ _ _ zero initial _ = initial
+preserve P step x (suc n) initial nextStep =
+    nextStep (run step x n) (preserve P step x n initial nextStep)

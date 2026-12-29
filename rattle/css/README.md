@@ -28,9 +28,10 @@ rattle/bazel-bin/css/tree rattle/css/fixtures/style.css
   column, the zero-based index of the first row in its subtree. The final
   row covers the entire stylesheet. The token leaves reproduce the input.
 - `check(nodes, size)` validates the tree layout and byte ranges.
-  `parse_checked(source)` returns the tree if this check succeeds. The tree
-  tool uses this entry point and exits with status 1 if the check fails.
-  Both tools exit with status 2 for missing or unreadable files.
+  For every byte slice, `check(&parse(source), source.len())` returns `true`
+  and `parse_checked(source)` returns `Some(parse(source))`. The tree tool
+  uses this checked entry point. Both tools exit with status 2 for missing
+  or unreadable files.
 
 The parser follows the generic [CSS Syntax](https://www.w3.org/TR/css-syntax-3/)
 model. A block can mix declarations, nested rules and at-rules. For example,
@@ -64,11 +65,20 @@ parser or tokenizer returns that answer if and only if its grammar derives it.
   unique recursive interpretation even before checking spans. The stylesheet
   is the only root and EOF is its last child. The proof tracks [open subtrees](specs/Segments.antt)
   across pushes, matching closers and EOF recovery.
-- [Checked.Exact](specs/Checked.antt) covers both outcomes of `parse_checked`.
-  A successful result is the raw derivation satisfying [Tree.File](specs/Tree.antt)
-  and has a [unique recursive interpretation](specs/Forest.antt). `None` is
-  equivalent to the absence of a tree satisfying both requirements. Whether
-  the structural check always accepts the parser's own output remains open.
+- [Total.valid](specs/Total.antt) proves `Tree.File (File.parse s) (length s)`
+  for every input `s`. [Scanner progress](specs/Progress.antt) gives a complete
+  token derivation. Each parser step consumes a token and each implicit
+  close removes a frame, so the raw parser always has a derivation.
+- [Acceptance.accepted](specs/Acceptance.antt) proves that every raw derivation
+  satisfies [Tree.File](specs/Tree.antt). [Marks](specs/Marks.antt) records
+  the byte boundary and first row of each open subtree, including suspended
+  parents. A newly opened group or item must gain a child when the next
+  token is emitted. A declaration value may close empty. [Spans](specs/Spans.antt)
+  combines these row checks with the recursive interpretation.
+- The [Rattle proofs](proofs/Parser.antt) connect these results to the
+  public contracts. The checker accepts the raw rows at the original size.
+  The failure case of [Checked.Exact](specs/Checked.antt) is unreachable,
+  so checked parsing preserves every row.
 
 The proofs concern this generic syntax and recovery policy. Agreement with
 external CSS implementations is tested separately.

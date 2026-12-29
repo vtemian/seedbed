@@ -4,6 +4,7 @@ use crate::kind::*;
 use crate::{Node, parse};
 
 ghost { use Rattle.seedbed_css.specs.Checked as grammar };
+ghost { use Rattle.seedbed_css.specs.File as raw };
 ghost { use Rattle.seedbed_css.specs.Tree as tree };
 ghost { use Rattle.seedbed_css.specs.Forest as forest };
 
@@ -70,6 +71,9 @@ fn spans(nodes: &[Node], size: usize) -> bool
 #[total]
 pub fn check(nodes: &[Node], size: usize) -> bool
     ensures { (result ≡ true) ↔ tree.File nodes.now size }
+    ensures accepts {
+        (s : List ℕ) → nodes.now ≡ raw.parse s → size ≡ length s → result ≡ true
+    }
 {
     let count = nodes.len();
     if count < 2 || !spans(nodes, size) {
@@ -88,6 +92,7 @@ pub fn parse_checked(source: &[u8]) -> Option<Vec<Node>>
           tree.File nodes (length source.now) × tree.Source nodes (length source.now)
     }
     ensures exact { grammar.Exact source.now result }
+    ensures accepted { result ≡ Some (raw.parse source.now) }
 {
     let nodes = parse(source);
     if check(&nodes, source.len()) { Some(nodes) } else { None }
@@ -100,9 +105,25 @@ mod tests {
 
     #[test]
     fn checked_recovery() {
-        assert!(parse_checked(b"").is_some());
-        assert!(parse_checked(b"a{x:; y: !important; &:hover{} z:var(--x,[a").is_some());
-        assert!(parse_checked(b"/* head */ @x{} @y; a{p:f(x)} \n").is_some());
+        fn same(source: &[u8]) {
+            let raw = parse(source);
+            assert!(check(&raw, source.len()));
+            let checked = parse_checked(source).unwrap();
+            assert_eq!(checked.len(), raw.len());
+            let mut i = 0;
+            while i < raw.len() {
+                assert_eq!(checked[i].kind, raw[i].kind);
+                assert_eq!(checked[i].start, raw[i].start);
+                assert_eq!(checked[i].end, raw[i].end);
+                assert_eq!(checked[i].first, raw[i].first);
+                i += 1;
+            }
+        }
+        same(b"");
+        same(b"a{x:; y: !important; &:hover{} z:var(--x,[a");
+        same(b"/* head */ @x{} @y; a{p:f(x)} \n");
+        same(b"}])a{x:!important; --v:{[(");
+        same(b"\xff\0{x:'\xe2\x82\n;y:url(bad\"\\");
     }
 
     #[test]

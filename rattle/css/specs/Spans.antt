@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, refl, Some
+from Prim.Native.Nat use ◌-◌
+from native.List use get_elem?, get_or, get_elem?-eq-get_or, length-append
+from std.List use append-nil
+from std.Path use sym
+from Rattle.seedbed_css.types use parser-Node as Node
+from Rattle.seedbed_css.specs.Tree use Row, File
+from Rattle.seedbed_css.specs.Forest use View, Means, Forest, snoc, empty
+from Rattle.seedbed_css.specs.Segments use Hit, Seen, last
+from Rattle.seedbed_css.specs.Tokens use Real
+from Rattle.seedbed_css.specs.File use wrap
+
+abbrev pub Boundary : List Node → ℕ → ℕ → Type 0
+Boundary xs i a =
+    (i ≡ 0 → a ≡ 0) × ((d : Node) → 0 < i → (get_or xs (i - 1) d).end ≡ a)
+
+abbrev pub Output : List Node → ℕ → ℕ → ℕ → Type 0
+Output xs size i a =
+    a ≤ size × Boundary xs i a ×
+    ((j : ℕ) (n : Node) → j < i → get_elem? xs j ≡ Some n → Row xs size j n)
+
+pub initial : {xs : List Node} {size : ℕ} → Output xs size 0 0
+initial = (grind, (grind, grind), λ _ _ bad _. absurd (grind only (bad)))
+
+pub push : {xs : List Node} {size i j a : ℕ} {n : Node} →
+    Output xs size i a → Hit xs i n → Row xs size i n → j ≡ i + 1 → Output xs size j n.end
+push {xs} {i = i} {n = n} old hit row eq =
+    (row.2, (grind only (eq), λ d _. grind only (eq, hit.1, get_elem?-eq-get_or xs d hit.0)),
+     λ k t lt found.
+       let cases : (k < i) ⊎ (k ≡ i) = grind only (lt, eq) in
+       elim cases [
+         | inl before ↦ old.2 k t before found
+         | inr here ↦
+             let same : t ≡ n = grind only (found, hit.1, here) in
+             rw here (rw same row)
+       ])
+
+pub token : {xs : List Node} {size i : ℕ} {n : Node} →
+    Output xs size i n.start → i + 2 < length xs → Real n.kind →
+    n.first ≡ i → n.start < n.end → n.end ≤ size → Row xs size i n
+token {n = n} old room real pos more bound =
+    let start = old.1.0 in
+    let prev = old.1.1 n in
+    grind only (start, prev, room, real, pos, more, bound)
+
+pub inner : {xs : List Node} {size i : ℕ} {n : Node} →
+    Output xs size i n.end → i + 2 < length xs →
+    30 ≤ n.kind → n.kind ≤ 40 → n.first ≤ i → n.start ≤ n.end →
+    Boundary xs n.first n.start → (n.first ≡ i → n.kind ≡ 34) → Row xs size i n
+inner {i = i} {n = n} old room lo hi pos span mark emptyKind =
+    let same : n.first ≡ i → n.start ≡ n.end = grind only (mark.0, old.1.0, mark.1 n, old.1.1 n) in
+    grind only (old.0, old.1.1 n, room, lo, hi, pos, span, mark.0, mark.1 n, emptyKind, same)
+
+abbrev pub Body : ℕ → List Node → Type 0
+Body size rows = (xs : List Node) → Seen xs rows → length rows + 2 ≤ length xs →
+    Output xs size (length rows) size
+
+children : {xs : List Node} {lo hi : ℕ} {v : View} → Means xs lo hi v →
+    (i : ℕ) (n : Node) → lo ≤ i → i < hi → get_elem? xs i ≡ Some n → Forest xs n.first i
+children empty _ _ lower upper _ = absurd (grind only (lower, upper))
+children (snoc {i = j} {n = m} {children = v} hit _ _ _ siblings kids) i n lower upper found =
+    let cases : (i < m.first) ⊎ ((m.first ≤ i × i < j) ⊎ (i ≡ j)) = grind in
+    elim cases [
+      | inl left ↦ children siblings i n lower left found
+      | inr right ↦ elim right [
+        | inl child ↦ children kids i n child.0 child.1 found
+        | inr here ↦
+            let same : n ≡ m = grind only (hit, found, here) in
+            rw same (rw here (v, kids))
+      ]
+    ]
+
+eofRow : {xs : List Node} {size i : ℕ} {n : Node} →
+    Output xs size i size → i + 2 ≡ length xs →
+    n.kind ≡ 1 → n.first ≡ i → n.start ≡ size → n.end ≡ size → Row xs size i n
+eofRow {n = n} old len kind pos start end =
+    grind only (old.1.0, old.1.1 n, len, kind, pos, start, end)
+
+rootRow : {xs : List Node} {size i : ℕ} {n : Node} →
+    Output xs size i size → i + 1 ≡ length xs → 0 < i →
+    n.kind ≡ 29 → n.first ≡ 0 → n.start ≡ 0 → n.end ≡ size → Row xs size i n
+rootRow {n = n} old len positive kind pos start end =
+    grind only (old.1.1 n, len, positive, kind, pos, start, end)
+
+pub file : {size : ℕ} {rows : List Node} {v : View} → Body size rows →
+    let xs = wrap size rows in Means xs 0 (length xs) v → File xs size
+file {size} {rows} d view =
+    let eof : Node = record { kind = 1; start = size; end = size; first = length rows } in
+    let root : Node = record { kind = 29; start = 0; end = size; first = 0 } in
+    let body = rows ++ [ eof ] in
+    let xs = wrap size rows in
+    let lastRow = last {xs = xs} {rows = body} {n = root} ([], sym (append-nil xs)) in
+    let prev = last {xs = xs} {rows = rows} {n = eof} lastRow.0 in
+    let ready = d xs prev.0 (grind only (length-append)) in
+    let ended = push {j = length body} ready prev.1
+        (eofRow {n = eof} ready (grind only (length-append)) refl refl refl refl) (grind only (length-append)) in
+    let done = push {j = length xs} ended lastRow.1
+        (rootRow {n = root} ended (grind only (length-append)) (grind only (length-append))
+         refl refl refl refl) (grind only (length-append)) in
+    (grind only (length-append),
+     λ i n lt hit. (done.2 i n lt hit, children view i n (grind) lt hit),
+     λ _ _ a b. grind only (a, b, lastRow.1.1, prev.1.1, length-append))
