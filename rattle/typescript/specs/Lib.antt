@@ -698,6 +698,8 @@ pub mod ArrowTrial
 pub mod ArrowRecovery
 pub mod ArrowTrialProof
 pub mod ArrowTrialResult
+pub mod AssignmentGrammar
+pub mod AssignmentCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver
