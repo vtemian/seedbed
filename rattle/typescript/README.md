@@ -2502,6 +2502,18 @@ the node.
 
 [ArrowLook](specs/ArrowLook.antt) proves that candidate detection, the async prefix, TSX
 generic lookahead, typed parameter lookahead and a single unparenthesized parameter agree.
+In TS a less-than token starts a speculative signature only before `const` or
+a name allowed in the current await and yield context. The `arrow-angle`
+cases include empty lists and `<in T>`. Both used to reach a successful
+signature and consume the arrow. A declined probe restores the original
+state even after an `async` prefix.
+
+In TSX the separator after `const` is read at offset three in the token
+sequence. TypeScript 5.9.3 also takes this branch without first requiring
+a property name after `const`. The [Lean rule](../../lean/Spec/TypeScript/Full/Rules/ArrowProbe.lean)
+requires a name. The diagnostic on malformed input can still differ from
+the compiler, for example on `let f = <const {},>(x) => x;`.
+
 [ArrowProbeProof](specs/ArrowProbeProof.antt) combines these results with the signature step.
 It compares the restored state on a newline, JSX choice or failed speculation, and the
 consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature

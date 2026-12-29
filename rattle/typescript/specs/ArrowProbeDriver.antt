@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.Cursor use Valid, point, consumes
 use Rattle.seedbed_typescript.specs.ParameterLists cap as lists
 from Rattle.seedbed_typescript.specs.ReturnDriver cap use same-line
 from Rattle.seedbed_typescript.specs.ArrowRules cap use Following, Brace, Required, Tentative, deferred, provisional
-from Rattle.seedbed_typescript.specs.ArrowRules cap use Angle, Ambiguous
+from Rattle.seedbed_typescript.specs.ArrowRules cap use ExcludedAngle, Ambiguous
 from Rattle.seedbed_typescript.specs.ArrowLook use exclude
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.ArrowReturn use decide as doc
@@ -196,8 +196,14 @@ ambiguous p h t =
 
 choose : (p : Parser) (sure : Bool) → (sure ≡ false × Excluded p) ⊎ (Excluded p → sure ≡ true)
 choose p sure =
-    let cases : (sure ≡ true) ⊎ (sure ≡ false × Angle p) ⊎
-        (sure ≡ false × p.token.kind ≡ 21) ⊎ (¬ (Angle p) × ¬ (p.token.kind ≡ 21)) = grind in
+    let k = (nth p 1).0 in
+    let name : ((k ≡ 87) ⊎ ContextName p k) ⊎ ¬ ((k ≡ 87) ⊎ ContextName p k) = grind in
+    let cases : (sure ≡ true) ⊎ (sure ≡ false × ExcludedAngle p) ⊎
+        (sure ≡ false × p.token.kind ≡ 21) ⊎ (¬ (ExcludedAngle p) × ¬ (p.token.kind ≡ 21)) =
+        elim name [
+          | inl ok ↦ grind only (ok)
+          | inr miss ↦ grind only (miss)
+        ] in
     elim cases [
       | inl certain ↦ inr (λ _. certain)
       | inr (inl tag) ↦ inl (tag.0, inl tag.1)

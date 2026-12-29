@@ -186,8 +186,15 @@ fn definite_arrow(p: &Parser) -> bool
 fn exclude_arrow(p: &Parser) -> bool
     ensures prediction { (result ≡ true) ↔ arrow.Excluded p.now }
 {
+    if p.at(LESS_THAN) {
+        if p.tsx {
+            return true;
+        }
+        let next = p.nth(1);
+        return next != CONST_KW && !context_name(p, next);
+    }
     if !p.at(OPEN_PAREN) {
-        return p.tsx && p.at(LESS_THAN);
+        return false;
     }
     let head = p.nth(1);
     let tail = p.nth(2);
@@ -1277,6 +1284,23 @@ mod tests {
         choice(b"(a:T) : b => b", false, true);
         choice(b"(a) => b", false, true);
         choice(b"(a) : b => b +", false, false);
+    }
+
+    #[test]
+    fn generic_arrow_lookahead() {
+        choice(b"<>(x) => x", true, false);
+        choice(b"<in T>(x) => x", true, false);
+        choice(b"async <in T>(x) => x", true, false);
+        choice(b"<const T>(x) => x", true, true);
+        choice(b"<out T>(x) => x", true, true);
+        let mut p = initial(b"<await>(x) => x");
+        assert!(!super::exclude_arrow(&p));
+        p.in_async = true;
+        assert!(super::exclude_arrow(&p));
+        let mut p = initial(b"<yield>(x) => x");
+        assert!(!super::exclude_arrow(&p));
+        p.generator = true;
+        assert!(super::exclude_arrow(&p));
     }
 
     #[test]
