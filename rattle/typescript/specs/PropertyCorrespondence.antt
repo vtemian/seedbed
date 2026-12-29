@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod PropertyCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, mark, close
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Goals use property, Goal, Need
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.AtomDecision use identifier
+from Rattle.seedbed_typescript.specs.MemberChoiceProof cap use accessor as choose
+from Rattle.seedbed_typescript.specs.MemberChoice use Callable
+from Rattle.seedbed_typescript.specs.PropertyGrammar use Match, Marker, Ordinary, Key, Build, prefix, key, calls, spread,
+    modifier-error, accessor-error, accessor, name-error, method, shorthand, missing-colon, value
+use Rattle.seedbed_typescript.specs.ObjectRules cap as local
+
+marker : (k : ℕ) (a b : Parser) → Take k a b ↔ Marker k a b
+marker k a b = grind only (emission {k = k} {a = a} {b = b})
+
+signature : (gen : Bool) (x : Parser) → local.Signature gen x ↔ Callable gen x
+signature gen x = grind
+
+finish : (a x b : Parser) (r : Step) →
+    (elim r [ | Ok _ ↦ b ≡ close (mark a) 306 x | Err _ ↦ b ≡ x ]) ↔ (b ≡ Build a 306 x r)
+finish a x b (Ok _) = (λ h. h, λ h. h)
+finish a x b (Err _) = (λ h. h, λ h. h)
+
+ordinary : {a q : Parser} {async gen : Bool} → (d : local.Ordinary a async gen q) → Ordinary a d.1.1 gen q
+ordinary {a} {q} d =
+    (d.0, (d.1.0, (choose d.1.1 d.0 175).0 d.1.3), grind only (d.3), (marker 42 d.0 q).0 d.2)
+
+named : {a y : Parser} {async gen short : Bool} → (d : local.Key a async gen short y) →
+    Key a d.3.1.1 gen d.0 short d.1 y
+named {a} {y} {short} d =
+    (ordinary {a = a} d.3, (identifier {p = d.0} {k = d.0.token.kind} {answer = short}).0 d.4,
+        d.2, (marker 58 d.1 d.2).0 d.6, (marker 54 d.2 y).0 d.7)
+
+pub extract : {a b : Parser} {r : Step} → (d : local.Property a b r) →
+    (h : Match a b r) × ((g : Goal) → Need (calls h) g ↔ Need (local.PropertyCalls d) g)
+extract {a} {b} {r} (local.spread {p} {x} test skip _ end) =
+    (spread {x = x} test ((finish a x b r).0 end),
+        λ _. rw ((advance {a = a} {b = p}).0 skip) (λ h. h, λ h. h))
+extract (local.modifier-error non _) = (modifier-error non, λ _. (λ h. h, λ h. h))
+extract (local.accessor-error {p} {async} {k} head special _) =
+    (accessor-error {p = head.1} {q = p} {async = async} {k = k}
+        (head.0, (choose head.1 p k).0 head.3) special, λ _. (λ h. h, λ h. h))
+extract (local.accessor {p} {q} {x} {async} {k} head special _ _ end) =
+    (accessor {p = head.1} {q = p} {x = q} {y = x} {async = async} {k = k}
+        (head.0, (choose head.1 p k).0 head.3) special end, λ _. (λ h. h, λ h. h))
+extract {a} (local.name-error {async} {gen} head _) =
+    (name-error {async = async} {gen = gen} (ordinary {a = a} head), λ _. (λ h. h, λ h. h))
+extract {a} (local.method {p} {x} {async} {gen} {short} head test _ end) =
+    (method {z = x} {async = async} {gen = gen} {short = short} (named {a = a} head)
+        ((signature gen p).0 test) end, λ _. (λ h. h, λ h. h))
+extract {a} (local.shorthand {p} {x} item non init absent end) =
+    let same = λ (h : p.token.kind ≡ 64). (emission {k = 64} {a = p} {b = (init h).0}).0 ((init h).1.0 h) in
+    (shorthand {z = x} {async = item.0} (named {a = a} item.1, λ bad. item.2 ((signature false p).1 bad)) non absent end,
+        λ _. (λ d. elim d [ | inl t ↦ inl t | inr v ↦ inr (v.0, rw (same v.0) v.1) ],
+              λ d. elim d [ | inl t ↦ inl t | inr v ↦ inr (v.0, rw (← same v.0) v.1) ]))
+extract {a} (local.missing-colon {p} item bad) =
+    (missing-colon {async = item.0} (named {a = a} item.1, λ h. item.2 ((signature false p).1 h))
+        ((expect {k = 59} {a = p}).0 bad), λ _. (λ h. h, λ h. h))
+extract {a} (local.value {p} {q} {x} {short} item colon _ end) =
+    (value {u = q} {z = x} {async = item.0} {short = short}
+        (named {a = a} item.1, λ h. item.2 ((signature false p).1 h))
+        ((expect {k = 59} {a = p}).0 colon) end, λ _. (λ h. h, λ h. h))
+
+abbrev plain : {a p q : Parser} {gen async : Bool} →
+    Ordinary a p gen q → Children (prefix a p async) → local.Ordinary a async gen q
+plain {p = p} {q} h kids =
+    (h.0, (h.1.0, p, project (kids _ refl), (choose p h.0 175).1 h.1.1),
+        (marker 42 h.0 q).1 h.3, grind only (h.2))
+
+abbrev restore : {a p q x y : Parser} {gen short async : Bool} →
+    Key a p gen q short x y → Children (key a p async q x) → local.Key a async gen short y
+restore {a} {p} {q} {x} {y} {gen} {short} {async} h kids =
+    (q, x, h.2, plain {a = a} {p = p} {q = q} {gen = gen} {async = async} h.0 (λ g d. kids g (inl d)),
+        (identifier {p = q} {k = q.token.kind} {answer = short}).1 h.1, project (kids _ (inr refl)),
+        (marker 58 x h.2).1 h.3, (marker 54 h.2 y).1 h.4)
+
+pub replay : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) → Run (property a b r)
+replay {a} {b} {r} (spread {x} test end) kids =
+    node (local.spread {p = next a} {x = x} test ((advance {a = a} {b = next a}).1 refl)
+        (project (kids _ refl)) ((finish a x b r).1 end)) kids
+replay (modifier-error non) kids = node (local.modifier-error non (project (kids _ refl))) kids
+replay (accessor-error {p} {q} {async} {k} start test) kids =
+    node (local.accessor-error {p = q} {async = async} {k = k}
+        (start.0, p, project (kids _ (inl refl)), (choose p q k).1 start.1) test
+        (project (kids _ (inr refl)))) kids
+replay (accessor {p} {q} {x} {y} {async} {k} start test end) kids =
+    node (local.accessor {p = q} {q = x} {x = y} {async = async} {k = k}
+        (start.0, p, project (kids _ (inl refl)), (choose p q k).1 start.1) test
+        (project (kids _ (inr (inl refl)))) (project (kids _ (inr (inr refl)))) end) kids
+replay {a} (name-error {p} {q} {async} {gen} head) kids =
+    node (local.name-error {p = q} {async = async} {gen = gen}
+        (plain {a = a} {p = p} {q = q} {gen = gen} {async = async} head (λ g d. kids g (inl d)))
+        (project (kids _ (inr refl)))) kids
+replay {a} (method {p} {q} {x} {y} {z} {async} {gen} {short} head test end) kids =
+    node (local.method {p = y} {x = z} {async = async} {gen = gen} {short = short}
+        (restore {a = a} {p = p} {q = q} {x = x} {y = y} {gen = gen} {short = short} {async = async}
+            head (λ g d. kids g (inl d))) ((signature gen y).1 test) (project (kids _ (inr refl))) end) kids
+replay {a} (shorthand {p} {q} {x} {y} {z} {async} item non absent end) kids =
+    node (local.shorthand {p = y} {x = z}
+        (async, restore {a = a} {p = p} {q = q} {x = x} {y = y} {gen = false} {short = true} {async = async}
+            item.0 (λ g d. kids g (inl d)), λ bad. item.1 ((signature false y).0 bad))
+        non (λ h. (leaf 64 y, (λ _. (emission {k = 64} {a = y} {b = leaf 64 y}).1 refl, λ bad. absurd (bad h)),
+            project (kids _ (inr (h, refl))))) absent end) kids
+replay {a} (missing-colon {p} {q} {x} {y} {async} item bad) kids =
+    node (local.missing-colon {p = y}
+        (async, restore {a = a} {p = p} {q = q} {x = x} {y = y} {gen = false} {short = false} {async = async}
+            item.0 kids, λ h. item.1 ((signature false y).0 h)) ((expect {k = 59} {a = y}).1 bad)) kids
+replay {a} (value {p} {q} {x} {y} {u} {z} {async} {short} item colon end) kids =
+    node (local.value {p = y} {q = u} {x = z} {short = short}
+        (async, restore {a = a} {p = p} {q = q} {x = x} {y = y} {gen = false} {short = short} {async = async}
+            item.0 (λ g d. kids g (inl d)), λ h. item.1 ((signature false y).0 h))
+        ((expect {k = 59} {a = y}).1 colon) (project (kids _ (inr refl))) end) kids

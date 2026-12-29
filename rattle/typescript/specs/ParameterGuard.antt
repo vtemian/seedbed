@@ -34,7 +34,7 @@ Check (annotation-error d _) = Passed d
 Check (default-error d _ _) = Passed d
 Check (named d _ _ _) = Passed d
 
-success : {p x : Parser} → Target p x (Ok tt) → ts.ParameterName p.token.kind
+pub success : {p x : Parser} → Target p x (Ok tt) → ts.ParameterName p.token.kind
 success {p} d =
     let split : Pattern p ⊎ ¬ (Pattern p) = grind in
     elim split [

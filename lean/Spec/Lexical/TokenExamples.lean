@@ -140,6 +140,27 @@ example : tokens (utf8_text "#\n# coding=UTF8\n") =
       ⟨.NonLogicalNewline, 15, 16⟩, ⟨.EndOfFile, 16, 16⟩] := by
   decide +kernel
 
+example : encodings (utf8_text "# coding: cP65001\n") = none := by decide +kernel
+
+example : encodings (utf8_text "# coding: U8\n") = none := by decide +kernel
+
+example : encodings (utf8_text "# coding: UTF\n") = none := by decide +kernel
+
+example : encodings (utf8_text "# coding: -uTf__8__siG-\x2D\n") = none := by decide +kernel
+
+example : encodings (utf8_text "# coding: UTF8.ucs2\n") = none := by decide +kernel
+
+example : encodings (utf8_text "# coding: UTF8_UCS4\n") = none := by decide +kernel
+
+example : encodings (utf8_text "# coding: UTF8.UCS3\n") =
+    some (.UnsupportedEncoding 10) := by decide +kernel
+
+example : encodings (utf8_text "# coding: utf8-sig\n") =
+    some (.UnsupportedEncoding 10) := by decide +kernel
+
+example : encodings (utf8_text "\uFEFF# coding: cp65001\n") =
+    some (.UnsupportedEncoding 13) := by decide +kernel
+
 example : tokens (utf8_text "# coding: latin-1\n") =
     .error (.UnsupportedEncoding 10) := by
   decide +kernel

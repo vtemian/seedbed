@@ -1,3 +1,8 @@
+ghost { use Rattle.seedbed_php.specs.History as history };
+ghost { use Rattle.seedbed_php.specs.Program as program };
+ghost { use Rattle.seedbed_php.specs.Machine as machine };
+ghost { use Rattle.seedbed_php.specs.Reduction as reduction };
+ghost { use Rattle.seedbed_php.specs.Tables as lr };
 use crate::kind::*;
 use crate::tables::*;
 use crate::{Token, tokenize};
@@ -27,29 +32,50 @@ struct Frame {
     first: usize,
 }
 
-fn terminal(kind: usize) -> usize {
+#[total]
+fn terminal(kind: usize) -> usize
+    ensures { result ≡ lr.terminal kind }
+{
     let token = match kind {
         T_OPEN_TAG_WITH_ECHO => T_ECHO,
         T_CLOSE_TAG => b';' as usize,
         _ => kind,
     };
-    TRANSLATE[token] as usize
+    if token >= TRANSLATE.len() { return 2; }
+    let entry = TRANSLATE[token];
+    if entry < 0 { 0 } else { entry as usize }
+}
+
+#[total]
+fn cell(i: usize) -> (i16, i16)
+    ensures { result ≡ lr.cell i }
+{
+    if i < CHECK.len() { return (CHECK[i], TABLE[i]); }
+    let j = i - CHECK.len();
+    if j < CHECK_8192.len() { return (CHECK_8192[j], TABLE_8192[j]); }
+    (-1, 0)
 }
 
 // A displaced row owns a cell only if its check entry matches the column.
-fn lookup(base: i32, column: usize) -> Option<i32> {
-    let index = base + column as i32;
-    if index >= 0 && (index as usize) < CHECK.len() && CHECK[index as usize] as i32 == column as i32 {
-        Some(TABLE[index as usize] as i32)
-    } else {
-        None
-    }
+#[total]
+fn lookup(base: i16, column: usize) -> Option<i32>
+    ensures { result ≡ lr.lookup base column }
+{
+    if column > 32767 { return None; }
+    let index = base as i32 + column as i32;
+    if index < 0 { return None; }
+    let (check, entry) = cell(index as usize);
+    if check as i32 == column as i32 { Some(entry as i32) } else { None }
 }
 
-fn action(state: usize, kind: usize) -> i32 {
-    let base = PACT[state] as i32;
+#[total]
+fn action(state: usize, kind: usize) -> i32
+    ensures { result ≡ lr.action state kind }
+{
+    if state >= PACT.len() { return 0; }
+    let base = PACT[state];
     let default = -(DEFACT[state] as i32);
-    if base == PACT_NINF { return default; }
+    if base as i32 == PACT_NINF { return default; }
     // Only explicit table entries use the error sentinel. A default may reduce rule 607.
     match lookup(base, terminal(kind)) {
         Some(entry) if entry == TABLE_NINF => 0,
@@ -58,17 +84,54 @@ fn action(state: usize, kind: usize) -> i32 {
     }
 }
 
-fn transition(state: usize, rule: usize) -> usize {
-    let lhs = R1[rule] as usize - NTOKENS;
-    match lookup(PGOTO[lhs] as i32, state) {
-        Some(entry) => entry as usize,
-        None => DEFGOTO[lhs] as usize,
+#[total]
+fn arity(rule: usize) -> usize
+    ensures { result ≡ lr.arity rule }
+{
+    if rule >= R2.len() { return 0; }
+    let size = R2[rule];
+    if size < 0 { 0 } else { size as usize }
+}
+
+#[total]
+fn destination(entry: i32) -> usize
+    ensures { result ≡ lr.destination entry }
+{
+    if entry < 0 { 0 } else { entry as usize }
+}
+
+#[total]
+fn row(rule: usize) -> usize
+    ensures { result ≡ lr.row rule }
+{
+    if rule >= R1.len() { return PGOTO.len(); }
+    let symbol = R1[rule];
+    if symbol < NTOKENS as i16 { return PGOTO.len(); }
+    symbol as usize - NTOKENS
+}
+
+#[total]
+fn transition(state: usize, rule: usize) -> usize
+    ensures { result ≡ lr.transition state rule }
+{
+    let lhs = row(rule);
+    if lhs >= PGOTO.len() { return 0; }
+    match lookup(PGOTO[lhs], state) {
+        Some(entry) => destination(entry),
+        None => destination(DEFGOTO[lhs] as i32),
     }
 }
 
-fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: usize) -> Result<(), Diagnostic> {
-    let top = stack.len() - R2[rule] as usize;
+#[total]
+fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: usize) -> Result<(), Diagnostic>
+    ensures { reduction.Read source.now stack.old nodes.old rule (stack.new, nodes.new, result) }
+{
+    let bad = Diagnostic { kind: SOURCE_FILE, offset: source.len() };
+    let count = arity(rule);
+    if rule == 0 || rule >= R2.len() || count >= stack.len() { return Err(bad); }
+    let top = stack.len() - count;
     let first = if top == stack.len() { nodes.len() } else { stack[top].first };
+    if first > nodes.len() { return Err(bad); }
     let end = if nodes.is_empty() { 0 } else { nodes[nodes.len() - 1].end };
     let start = if first == nodes.len() { end } else { nodes[first].start };
     actions::check(source, nodes, rule, first)?;
@@ -79,43 +142,132 @@ fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: us
     Ok(())
 }
 
-pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
+#[derive(Clone, Copy)]
+enum Control {
+    ResumeAt(usize),
+    Accepted,
+    Rejected(Diagnostic),
+}
+
+#[total]
+fn shift(size: usize, token: Token, next: usize, stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, state: usize) -> Control
+    ensures { (stack.new, nodes.new, result) ≡ machine.shift size token next stack.old nodes.old state }
+{
+    let first = nodes.len();
+    nodes.push(Node { kind: token.kind, start: token.start, end: token.end, first });
+    if state == FINAL {
+        nodes.push(Node { kind: SOURCE_FILE, start: 0, end: size, first: 0 });
+        return Control::Accepted;
+    }
+    stack.push(Frame { state, first });
+    Control::ResumeAt(next)
+}
+
+#[total]
+fn step(source: &[u8], tokens: &[Token], cursor: usize, stack: &mut Vec<Frame>, nodes: &mut Vec<Node>) -> Control
+    ensures { machine.Step source.now tokens.now cursor stack.old nodes.old (stack.new, nodes.new, result) }
+{
+    if cursor >= tokens.len() || stack.is_empty() {
+        return Control::Rejected(Diagnostic { kind: SOURCE_FILE, offset: source.len() });
+    }
+    let token = tokens[cursor];
+    let error = Diagnostic { kind: token.kind, offset: token.start };
+    if token.invalid { return Control::Rejected(error); }
+    if token.trivia() { return Control::ResumeAt(cursor + 1); }
+    let entry = action(stack[stack.len() - 1].state, token.kind);
+    if entry == 0 { return Control::Rejected(error); }
+    if entry < 0 {
+        let rule = (-(entry as i64)) as usize;
+        if let Err(d) = reduce(source, stack, nodes, rule) { return Control::Rejected(d); }
+        // A top-level __halt_compiler() leaves the payload opaque.
+        return Control::ResumeAt(if rule == 115 { tokens.len() - 1 } else { cursor });
+    }
+    shift(source.len(), token, cursor + 1, stack, nodes, entry as usize)
+}
+
+#[total]
+pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures { program.Parse source.now result }
+    ensures grammar { (out : program.Output) → (result ≡ out) ↔ program.Parse source.now out }
+    ensures verified { history.Verified source.now result }
+{
     let tokens = tokenize(source);
     let mut stack = Vec::new();
     let mut nodes = Vec::new();
     stack.push(Frame { state: 0, first: 0 });
     let mut cursor = 0;
     loop {
-        let token: Token = tokens[cursor];
-        let error = Diagnostic { kind: token.kind, offset: token.start };
-        if token.invalid { return Err(error); }
-        if token.trivia() {
-            cursor += 1;
-            continue;
+        match step(source, &tokens, cursor, &mut stack, &mut nodes) {
+            Control::ResumeAt(i) => cursor = i,
+            Control::Accepted => return Ok(nodes),
+            Control::Rejected(d) => return Err(d),
         }
-        let entry = action(stack[stack.len() - 1].state, token.kind);
-        if entry == 0 { return Err(error); }
-        if entry < 0 {
-            let rule = (-entry) as usize;
-            reduce(source, &mut stack, &mut nodes, rule)?;
-            // The rest of a file after a top-level __halt_compiler() is opaque.
-            if rule == 115 { cursor = tokens.len() - 1; }
-            continue;
-        }
-        let first = nodes.len();
-        nodes.push(Node { kind: token.kind, start: token.start, end: token.end, first });
-        if entry as usize == FINAL {
-            nodes.push(Node { kind: SOURCE_FILE, start: 0, end: source.len(), first: 0 });
-            return Ok(nodes);
-        }
-        stack.push(Frame { state: entry as usize, first });
-        cursor += 1;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn displaced_rows() {
+        assert_eq!(terminal(T_OPEN_TAG_WITH_ECHO), terminal(T_ECHO));
+        assert_eq!(terminal(T_CLOSE_TAG), terminal(b';' as usize));
+        assert_eq!(lookup(-2, 2), Some(94));
+        assert_eq!(lookup(-3, 2), None);
+        assert_eq!(lookup(8126, 67), Some(37));
+        assert_eq!(lookup(8126, 66), None);
+        assert_eq!(lookup(11202, 115), Some(297));
+        assert_eq!(lookup(11203, 115), None);
+        assert_eq!(lookup(0, usize::MAX), None);
+        assert_eq!(action(550, EOF), -607);
+        assert_eq!(action(569, b'<' as usize), 0);
+        assert_eq!(transition(0, 2), 1);
+        assert_eq!(arity(87), 0);
+        assert_eq!(arity(451), 3);
+    }
+
+    #[test]
+    fn empty_program_steps() {
+        let mut stack = Vec::new();
+        let mut nodes = Vec::new();
+        let tokens = tokenize(b"");
+        let Control::Rejected(d) = step(b"", &tokens, 0, &mut stack, &mut nodes)
+            else { panic!("missing initial state"); };
+        assert_eq!(d.kind, SOURCE_FILE);
+        stack.push(Frame { state: 0, first: 0 });
+        for rule in [87, 2] {
+            let Control::ResumeAt(i) = step(b"", &tokens, 0, &mut stack, &mut nodes)
+                else { panic!("expected a reduction"); };
+            assert_eq!(i, 0);
+            assert_eq!(nodes[nodes.len() - 1].kind, PRODUCTION + rule);
+        }
+        let Control::Accepted = step(b"", &tokens, 0, &mut stack, &mut nodes)
+            else { panic!("expected EOF shift"); };
+        assert_eq!(nodes[2].kind, EOF);
+        assert_eq!(nodes[3].kind, SOURCE_FILE);
+    }
+
+    #[test]
+    fn reduction_stack_and_rows() {
+        let mut stack = Vec::new();
+        let mut nodes = Vec::new();
+        assert!(reduce(b"", &mut stack, &mut nodes, 87).is_err());
+        stack.push(Frame { state: 0, first: 0 });
+        assert!(reduce(b"", &mut stack, &mut nodes, 87).is_ok());
+        assert_eq!(nodes[0].kind, PRODUCTION + 87);
+        assert_eq!(nodes[0].end, 0);
+        assert_eq!(stack[1].first, 0);
+        assert_eq!(stack[1].state, transition(0, 87));
+        stack.push(Frame { state: 0, first: 1 });
+        nodes.push(Node { kind: T_OPEN_TAG_WITH_ECHO, start: 0, end: 3, first: 1 });
+        let Err(d) = reduce(b"<?=", &mut stack, &mut nodes, 19)
+            else { panic!("expected invalid reserved word"); };
+        assert_eq!(d.kind, T_OPEN_TAG_WITH_ECHO);
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(stack.len(), 3);
+        assert!(reduce(b"<?=", &mut stack, &mut nodes, 451).is_err());
+    }
 
     #[test]
     fn precedence_and_postorder() {

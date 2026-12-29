@@ -2,6 +2,7 @@ import Aeneas
 import SeedbedPython.Funs
 import Proofs.Cursor
 import Proofs.Name
+import Spec.Lexical.Encoding
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer.encoding
@@ -235,12 +236,113 @@ theorem starts_utf_spec (source : Slice U8) (begin : Usize) (h : begin.val + 2 �
   unfold starts_utf
   step*
 
+open Spec.Lexical
+
+private theorem byte_eq (a b : U8) : a = b ↔ a.val = b.val :=
+  ⟨fun h => h ▸ rfl, UScalar.eq_of_val_eq⟩
+
+private theorem byte_test (a b : U8) : decide (a = b) = (a.val == b.val) := by
+  apply Bool.eq_iff_iff.2
+  simp [byte_eq]
+
+theorem either_test (byte a b : U8) :
+    either byte a b = ok (byte.val == a.val || byte.val == b.val) := by
+  unfold either
+  split
+  · simp_all
+  · rw [byte_test]
+    congr 1
+    apply Bool.eq_iff_iff.2
+    simp_all [byte_eq]
+
+private theorem alias_choice (test : Bool) (x y : U8) :
+    alias_if test x y = ok (bif test then x else y) := by
+  cases test <;> rfl
+
+private theorem choice_val (test : Bool) (x y : U8) :
+    (bif test then x else y).val = (bif test then x.val else y.val) := by
+  cases test <;> rfl
+
+private theorem alias_cp_eq (state byte : U8) :
+    alias_cp state byte ⦃ r => r.val = aliasCp state.val byte.val ⦄ := by
+  unfold alias_cp
+  split
+  case h_8 =>
+    simp only [byte_eq] at *
+    unfold aliasCp
+    repeat' rw [beq_eq_false_iff_ne.mpr (by assumption), Bool.cond_false]
+    simp
+  all_goals simp only [either_test, alias_choice, bind_ok, WP.spec_ok, choice_val, byte_test]
+  all_goals rfl
+
+private theorem alias_ucs_eq (state byte : U8) :
+    alias_ucs state byte ⦃ r => r.val = aliasUcs state.val byte.val ⦄ := by
+  unfold alias_ucs
+  simp only [either_test, bind_ok]
+  split
+  case h_7 =>
+    simp only [byte_eq] at *
+    dsimp only [aliasUcs]
+    repeat' rw [beq_eq_false_iff_ne.mpr (by assumption), Bool.cond_false]
+    exact alias_cp_eq state byte
+  all_goals simp only [alias_choice, bind_ok, WP.spec_ok, choice_val, byte_test]
+  all_goals rfl
+
+theorem alias_step_eq (state byte : U8) :
+    alias_step state byte ⦃ r => r.val = aliasStep state.val byte.val ⦄ := by
+  unfold alias_step
+  simp only [either_test, bind_ok]
+  split
+  case h_10 =>
+    simp only [byte_eq] at *
+    dsimp only [aliasStep]
+    repeat' rw [beq_eq_false_iff_ne.mpr (by assumption), Bool.cond_false]
+    exact alias_ucs_eq state byte
+  all_goals simp only [alias_choice, bind_ok, WP.spec_ok, choice_val, byte_test]
+  all_goals rfl
+
+theorem alias_accept_eq (state : U8) :
+    alias_accept state ⦃ r => r = aliasAccept state.val ⦄ := by
+  unfold alias_accept
+  split
+  case h_8 =>
+    simp only [byte_eq] at *
+    simp only [WP.spec_ok, aliasAccept, Bool.false_eq, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+    repeat' constructor
+    all_goals assumption
+  all_goals simp only [WP.spec_ok]
+  all_goals rfl
+
+private theorem names_utf8_loop_eq (source : Slice U8) (b e : Usize) (state : U8) (pos : Usize)
+    (bound : e.val ≤ source.length) (lo : b.val ≤ pos.val) (hi : pos.val ≤ e.val)
+    (hs : state.val = aliasPhase (source.val.map (·.val)) b.val (pos.val - b.val)) :
+    names_utf8_loop source e state pos ⦃ r =>
+      r.val = aliasPhase (source.val.map (·.val)) b.val (e.val - b.val) ⦄ := by
+  unfold names_utf8_loop
+  split
+  · step as ⟨x, hx⟩
+    step with alias_step_eq state x as ⟨nextState, hnext⟩
+    step as ⟨j, hj⟩
+    apply names_utf8_loop_eq source b e nextState j bound (by scalar_tac) (by scalar_tac)
+    rw [show j.val - b.val = pos.val - b.val + 1 by scalar_tac, aliasPhase_succ,
+      Nat.add_sub_of_le lo, hnext, hs, hx]
+    have h : pos.val < source.val.length := by scalar_tac
+    simp [List.getD_eq_getElem?_getD, h]
+  · simp only [WP.spec_ok]
+    rw [hs, show pos.val = e.val by scalar_tac]
+termination_by e.val - pos.val
+decreasing_by scalar_decr_tac
+
 @[step]
 theorem names_utf8_spec (source : Slice U8) (begin e : Usize) (h1 : begin.val ≤ e.val)
     (h2 : e.val ≤ source.length) :
-  names_utf8 source begin e ⦃ _ => True ⦄ := by
+    names_utf8 source begin e ⦃ r =>
+      r = aliasAccept (aliasPhase (source.val.map (·.val)) begin.val (e.val - begin.val)) ⦄ := by
   unfold names_utf8
-  step*
+  step with names_utf8_loop_eq source begin e 0#u8 begin h2 (Nat.le_refl _) h1
+      (by rw [Nat.sub_self]; rfl) as ⟨state, hs⟩
+  rw [← hs]
+  exact alias_accept_eq state
 
 @[step]
 theorem names_utf_8_spec (source : Slice U8) (begin e : Usize) (h1 : begin.val ≤ e.val)

@@ -1,0 +1,67 @@
+from Rattle.seedbed_python.specs.Peg use Reply
+from Rattle.seedbed_python.specs.PegRules use Seeds, lookup, keep
+from Rattle.seedbed_python.specs.PegSyntax use Syntax, expr
+from Rattle.seedbed_python.specs.PegTermination use front
+from RattleGenerated.Prelude use
+    Bool, Option, Some, None, true, false, cond, eqb, ltb, refl, ℕ, ◌&&◌, ◌||◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev pub mode : {R : Type 0} → (R → Bool) → Option R → Bool
+mode _ None = false
+mode f (Some x) = f x
+
+mod _ {R : Type 0} (index : R → ℕ) where
+  abbrev pub eq : R → R → Bool
+  eq x y = eqb (index x) (index y)
+
+  abbrev names : Option R → R → Bool
+  names l x = mode (λ m. eq m x) l
+
+  mod _ {V : Type 0} where
+    abbrev pub holds : Seeds R V → ℕ → R → Bool
+    holds ss p x = mode (λ _. true) (lookup eq ss x p)
+
+    holds_cons : (s : R × ℕ × Reply V) (ss : Seeds R V) (p : ℕ) (x : R) →
+        holds (s ∷ ss) p x ≡ ((eq s.0 x && eqb s.1 p) || holds ss p x)
+    unfolding lookup
+    holds_cons s ss p x = grind
+
+    keep_present : (l : Option R) (ss : Seeds R V) (p : ℕ) (x : R) →
+        holds (keep eq l ss) p x ≡ (mode (holds ss p) l && names l x)
+    unfolding keep lookup
+    keep_present None _ _ _ = refl
+    keep_present (Some _) [] _ _ = refl
+    keep_present (Some l) (s ∷ rest) p x =
+        grind only (keep_present (Some l) rest p x, holds_cons s rest p l,
+          holds_cons s (keep eq (Some l) rest) p x)
+
+  mod _ (left : R → Bool) (leader : R → Option R) where
+    abbrev pub seedAt : R → Bool → R → Bool
+    seedAt r b x = (left r && eq r x) || (b && names (leader r) x)
+
+    mod _ {V : Type 0} (ss : Seeds R V) (p : ℕ) (r : R) where
+      abbrev pub Link : Bool → Type 0
+      Link b = (x : R) → holds ss p x ≡ seedAt r b x
+
+      pub linked_mode : (b : Bool) → Link b → (l : Option R) →
+          mode (holds ss p) l ≡ mode (seedAt r b) l
+      linked_mode _ _ None = refl
+      linked_mode _ linked (Some m) = linked m
+
+    mod _ {V : Type 0} (ss : Seeds R V) (p : ℕ) (r : R) where
+      pub ordinary_link : left r ≡ false →
+          Link (keep eq (leader r) ss) p r (mode (holds ss p) (leader r))
+      ordinary_link ordinary x = grind only (ordinary, keep_present (leader r) ss p x)
+
+      pub growing_link : left r ≡ true → (best : Reply V) →
+          Link ((r, p, best) ∷ keep eq (leader r) ss) p r (mode (holds ss p) (leader r))
+      growing_link growing best x =
+          grind only (growing, keep_present (leader r) ss p x,
+            holds_cons (r, p, best) (keep eq (leader r) ss) p x)
+
+    mod _ (rank : R → Bool → ℕ) where
+      abbrev pub allow : R → Bool → R → Bool
+      allow r b x = seedAt r b x || ltb (rank x (mode (seedAt r b) (leader x))) (rank r b)
+
+      abbrev pub check : ℕ → (R → Syntax R expr) → R → Bool → Bool
+      check k body r b = ltb (rank r b) k && front (allow r b) (body r)

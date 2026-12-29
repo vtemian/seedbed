@@ -1,0 +1,76 @@
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, ltb, false, length, true, ℕ, ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_digit, to_ascii_lowercase
+from Rattle.seedbed_php.types use lexer-Token as Token
+from native.List use get_or
+
+abbrev pub byte : List ℕ → ℕ → ℕ
+byte s i = get_or s i 0
+
+abbrev pub token : ℕ → ℕ → ℕ → Token
+token k i j = record { kind = k; start = i; end = j; invalid = false }
+
+abbrev pub Terminal : Token → Type 0
+Terminal t = 0 < t.kind × t.kind < 512
+
+abbrev pub trivia : ℕ → Bool
+trivia k = eqb k 394 || eqb k 397 || eqb k 392 || eqb k 393
+
+abbrev pub first : ℕ → Bool
+first b = is_ascii_alphabetic b || eqb b 95 || ltb 127 b
+
+abbrev pub part : List ℕ → ℕ → Bool
+part s i = first (byte s i) || is_ascii_digit (byte s i)
+
+abbrev pub space : ℕ → Bool
+space b = eqb b 32 || eqb b 9 || eqb b 13 || eqb b 10
+
+abbrev pub horizontal : List ℕ → ℕ → Bool
+horizontal s i = eqb (byte s i) 32 || eqb (byte s i) 9
+
+abbrev pub newline : List ℕ → ℕ → ℕ
+newline s i = cond (eqb (byte s i) 13 && eqb (byte s (i + 1)) 10) (i + 2)
+    (cond (eqb (byte s i) 13 || eqb (byte s i) 10) (i + 1) i)
+
+abbrev pub variable : List ℕ → ℕ → Bool
+variable s i =
+    let b = byte s i in
+    let c = byte s (i + 1) in
+    (eqb b 36 && (first c || eqb c 123)) || (eqb b 123 && eqb c 36)
+
+abbrev pub Same : List ℕ → ℕ → List ℕ → ℕ → Type 0
+Same s i word n = (j : ℕ) → j < n →
+    to_ascii_lowercase (byte s (i + j)) ≡ to_ascii_lowercase (byte word j)
+
+abbrev pub Matches : List ℕ → ℕ → List ℕ → Type 0
+Matches s i word = i + length word ≤ length s × Same s i word (length word)
+
+abbrev pub Test : Type 0
+Test = List ℕ → ℕ → Bool
+
+abbrev pub Prefix : Test → List ℕ → ℕ → ℕ → Type 0
+Prefix test s start stop =
+    start ≤ stop × (start < stop → stop ≤ length s) ×
+    ((j : ℕ) → start ≤ j → j < stop → test s j ≡ true)
+
+abbrev pub End : Test → List ℕ → ℕ → ℕ → Type 0
+End test s start stop = Prefix test s start stop × (stop < length s → test s stop ≡ false)
+
+before : {test : Test} {s : List ℕ} {start i j : ℕ} →
+    End test s start i → End test s start j → i ≤ j
+before {j = j} a b = grind only (a.0.2 j b.0.0, a.0.1, b.0.0, b.1)
+
+pub unique : {test : Test} {s : List ℕ} {start i j : ℕ} →
+    End test s start i → End test s start j → i ≡ j
+unique {test} a b = grind only (before {test = test} a b, before {test = test} b a)
+
+abbrev pub white : Test
+white s i = space (byte s i)
+
+abbrev pub line : Test
+line s i =
+    let b = byte s i in
+    cond (eqb b 10 || eqb b 13 || (eqb b 63 && eqb (byte s (i + 1)) 62)) false true
+
+abbrev pub block : Test
+block s i = cond (eqb (byte s i) 42 && eqb (byte s (i + 1)) 47) false true

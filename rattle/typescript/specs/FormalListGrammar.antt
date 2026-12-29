@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod FormalListGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, issue, Reject
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.CompilerLookahead use PlainType
+from Rattle.seedbed_typescript.specs.CompilerLists use StopParameters
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, parameter
+
+abbrev pub Start : ℕ → Type 0
+Start k = Kind k × ((PlainType false false k × ¬ (k ≡ 100)) ⊎
+    (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103))
+
+abbrev pub Decision : ℕ → Bool → Type 0
+Decision k answer = (answer ≡ true) ↔ Start k
+
+abbrev pub Item : Parser → Parser → Step → Type 0
+Item p x r = Start p.token.kind × Frame p x × (r ≡ Ok tt → p.depth ≡ x.depth × Root (mark p) 170 x)
+
+abbrev pub Unexpected : Parser → Parser → Diagnostic → Type 0
+Unexpected p b e =
+    let keyword = 83 ≤ p.token.kind × p.token.kind ≤ 166 in
+    ¬ (StopParameters p.token.kind) × ¬ (Start p.token.kind) ×
+    (keyword → Reject 1390 p b e) × (¬ keyword → Reject 1138 p b e)
+
+pub data Prefix (bracket : Bool) (a : Parser) : Parser → Type 0 where
+    begin : {p : Parser} → Expected (cond bracket 23 21) a p (Ok tt) → Prefix bracket a p
+    more : {p x q : Parser} → Prefix bracket a p → Item p x (Ok tt) →
+        Expected 28 x q (Ok tt) → p.token.start < q.token.start → Prefix bracket a q
+
+abbrev pub earlier : (mode : Bool) {bracket : Bool} {a p : Parser} → Prefix bracket a p → Calls
+earlier _ (begin _) = empty
+earlier mode (more {p} {x} w _ _ _) = both (earlier mode w) (one (parameter mode p x (Ok tt)))
+
+pub data Match (bracket : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-open : {b : Parser} {e : Diagnostic} → Expected (cond bracket 23 21) a b (Err e) → Match bracket a b (Err e)
+    unexpected : {p b : Parser} {e : Diagnostic} → Prefix bracket a p → Unexpected p b e → Match bracket a b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Prefix bracket a p → Item p b (Err e) → Match bracket a b (Err e)
+    stalled : {p x b : Parser} → Prefix bracket a p → Item p x (Ok tt) → Expected 28 x b (Ok tt) →
+        b.token.start ≤ p.token.start → Match bracket a b (Err (issue b.token 1128))
+    stopped : {p b : Parser} {r : Step} → Prefix bracket a p → StopParameters p.token.kind →
+        Expected (cond bracket 24 22) p b r → Match bracket a b r
+    final : {p x b : Parser} {r : Step} → Prefix bracket a p → Item p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → Expected (cond bracket 24 22) x b r → Match bracket a b r
+
+abbrev pub calls : (mode : Bool) {bracket : Bool} {a b : Parser} {r : Step} → Match bracket a b r → Calls
+calls _ (bad-open _) = empty
+calls mode (unexpected w _) = earlier mode w
+calls mode (rejected {p} {b} {e} w _) = both (earlier mode w) (one (parameter mode p b (Err e)))
+calls mode (stalled {p} {x} w _ _ _) = both (earlier mode w) (one (parameter mode p x (Ok tt)))
+calls mode (stopped w _ _) = earlier mode w
+calls mode (final {p} {x} w _ _ _) = both (earlier mode w) (one (parameter mode p x (Ok tt)))

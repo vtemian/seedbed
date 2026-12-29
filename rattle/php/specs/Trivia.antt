@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, true, ℕ,
+    ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, space, token, End, white, line, block
+
+use Rattle.seedbed_php.specs.Bytes as bytes
+use Rattle.seedbed_php.specs.Path as path
+
+abbrev slash : List ℕ → ℕ → Bool
+slash s i = eqb (byte s i) 47
+
+abbrev pub single : List ℕ → ℕ → Bool
+single s i =
+    (eqb (byte s i) 35 && cond (eqb (byte s (i + 1)) 91) false true) ||
+    (slash s i && slash s (i + 1))
+
+abbrev pub multi : List ℕ → ℕ → Bool
+multi s i = slash s i && eqb (byte s (i + 1)) 42
+
+abbrev pub comment : List ℕ → ℕ → ℕ → Token
+comment s i j =
+    let doc = eqb (byte s (i + 2)) 42 && space (byte s (i + 3)) in
+    let bad = eqb j (length s) in
+    record { kind = cond doc 393 392; start = i; end = cond bad j (j + 2); invalid = bad }
+
+abbrev pub Read : List ℕ → ℕ → Option Token → Type 0
+Read s i out =
+    (space (byte s i) ≡ true → (j : ℕ) × End white s (i + 1) j × out ≡ Some (token 397 i j)) ×
+    (single s i ≡ true → (j : ℕ) × End line s (i + 1) j × out ≡ Some (token 392 i j)) ×
+    (multi s i ≡ true → (j : ℕ) × End block s (i + 2) j × out ≡ Some (comment s i j)) ×
+    (space (byte s i) ≡ false → single s i ≡ false → multi s i ≡ false → out ≡ None)
+
+pub unique : {s : List ℕ} {i : ℕ} {a b : Option Token} → Read s i a → Read s i b → a ≡ b
+unique {s} {i} {a} {b} x y =
+    let w : space (byte s i) ≡ true → a ≡ b = λ h.
+        grind only ((x.0 h).2, (y.0 h).2, bytes.unique {test = white} (x.0 h).1 (y.0 h).1) in
+    let l : single s i ≡ true → a ≡ b = λ h.
+        grind only ((x.1 h).2, (y.1 h).2, bytes.unique {test = line} (x.1 h).1 (y.1 h).1) in
+    let m : multi s i ≡ true → a ≡ b = λ h.
+        grind only ((x.2 h).2, (y.2 h).2, bytes.unique {test = block} (x.2 h).1 (y.2 h).1) in
+    grind only (w, l, m, x.3, y.3)
+
+abbrev pub Step : List ℕ → ℕ → ℕ → Type 0
+Step s i j = (t : Token) × i < length s × Read s i (Some t) × j ≡ t.end
+
+abbrev pub Stop : List ℕ → ℕ → Type 0
+Stop s i = i < length s → Read s i None
+
+abbrev pub Skipped : List ℕ → ℕ → ℕ → Type 0
+Skipped s = path.Prefix (Step s) (Stop s)
+
+abbrev pub Skip : List ℕ → ℕ → ℕ → Type 0
+Skip s i j = path.Run (Step s) (Stop s) j i
+
+pub same : {s : List ℕ} {i a b : ℕ} → Skip s i a → Skip s i b → a ≡ b
+same {s} = path.unique {step = Step s} {halt = Stop s}
+    (λ i j k x y. grind only (unique x.2 y.2, x.3, y.3))
+    (λ i j h d. grind only (unique (h d.1) d.2))

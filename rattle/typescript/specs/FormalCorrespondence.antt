@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, inl, inr, refl, ◌≡◌
+mod FormalCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, parameter, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.FormalGrammar cap use
+    Head, Rest, Allowed, Name, prefix, Match, calls, bad-modifiers, modified, bad-this, receiver,
+    refused, bad-target, bad-type, bad-value, parameter as named
+from Rattle.seedbed_typescript.specs.ParameterGuard cap use success
+from Rattle.seedbed_typescript.specs.BindingRules cap use Target
+from Rattle.seedbed_typescript.specs.Goals use destructure, target
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.ModifierRules cap as mods
+use Rattle.seedbed_typescript.specs.ParameterRules cap as impl
+
+abbrev head : {a q : Parser} → mods.ParameterHead a q → Head a q
+head d = (d.0, d.1.0, d.2)
+
+abbrev rest : {a p : Parser} → mods.Rest a p → Rest a p
+rest {a} d = (d.0, head {a = a} {q = d.0} d.1, d.2, d.3)
+
+abbrev allowed : {p x : Parser} {r : Step} → Target p x r → Allowed p x r
+allowed d = (d.0, d.1, d.3, d.4)
+
+abbrev name : {a y : Parser} → impl.Named a y → Name a y
+name {a} d =
+    (d.0, d.1, rest {a = a} {p = d.0} d.2, success {p = d.0} {x = d.1} d.3,
+        allowed {p = d.0} {x = d.1} {r = Ok tt} d.3, d.4)
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : impl.ParameterRun mode a b r) →
+    (h : Match mode a b r) × calls h ≡ impl.ParameterCalls d
+extract (impl.modifier-error _) = (bad-modifiers, refl)
+extract {a = a} {b} (impl.modified-this d h eq) =
+    rw eq (modified (head {a = a} {q = b} d.0, d.1) h, refl)
+extract {a = a} (impl.this-error {q} {x} d h emit _) =
+    (bad-this {q = q} {x = x} (head {a = a} {q = q} d.0, d.1) h emit, refl)
+extract {a = a} (impl.this-parameter {q} {x} {y} d h emit _ eq) =
+    rw eq (receiver {q = q} {x = x} {y = y} (head {a = a} {q = q} d.0, d.1) h emit, refl)
+extract {a = a} (impl.forbidden {p} d err) = (refused {p = p} (rest {a = a} {p = p} d) err, refl)
+extract {a = a} {b} {r} (impl.target-error {p} d err) =
+    (bad-target {p = p} (rest {a = a} {p = p} d) (allowed {p = p} {x = b} {r = r} err), refl)
+extract {a = a} (impl.annotation-error {y} d _) = (bad-type {y = y} (name {a = a} {y = y} d), refl)
+extract {a = a} (impl.default-error {y} {z} d _ _) =
+    (bad-value {y = y} {z = z} (name {a = a} {y = y} d), refl)
+extract {a = a} (impl.named {y} {z} {u} d _ _ eq) =
+    rw eq (named {y = y} {z = z} {u = u} (name {a = a} {y = y} d), refl)
+
+abbrev resume : (a q : Parser) → (h : Head a q) → Children (prefix a q h) → mods.ParameterHead a q
+resume _ _ h kids = (h.0, (h.1, project (kids _ refl)), h.2)
+
+abbrev dots : (a p : Parser) → (h : Rest a p) → Children (prefix a h.0 h.1) → mods.Rest a p
+dots a _ h kids = (h.0, resume a h.0 h.1 kids, h.2, h.3)
+
+abbrev bind : (p x : Parser) (r : Step) → Allowed p x r → Run (destructure target p x r) → Target p x r
+bind _ _ _ h d = (h.0, h.1, project d, h.2, h.3)
+
+abbrev restore : (a y : Parser) → (h : Name a y) → Children (prefix a h.2.0 h.2.1) →
+    Run (destructure target h.0 h.1 (Ok tt)) → impl.Named a y
+restore a _ h kids d = (h.0, h.1, dots a h.0 h.2 kids, bind h.0 h.1 (Ok tt) h.4 d, h.5)
+
+pub replay : {mode : Bool} {a b : Parser} {r : Step} → (h : Match mode a b r) → Children (calls h) →
+    Run (parameter mode a b r)
+replay bad-modifiers kids = node (impl.modifier-error (project (kids _ refl))) kids
+replay {a = a} {b} (modified d h) kids =
+    node (impl.modified-this (resume a b d.0 kids, d.1) h refl) kids
+replay {a = a} (bad-this {q} {x} d h emit) kids =
+    node (impl.this-error {q = q} {x = x} (resume a q d.0 (λ g j. kids g (inl j)), d.1)
+        h emit (project (kids _ (inr refl)))) kids
+replay {a = a} (receiver {q} {x} {y} d h emit) kids =
+    node (impl.this-parameter {q = q} {x = x} {y = y} (resume a q d.0 (λ g j. kids g (inl j)), d.1)
+        h emit (project (kids _ (inr refl))) refl) kids
+replay {a = a} (refused {p} d err) kids = node (impl.forbidden {p = p} (dots a p d kids) err) kids
+replay {a = a} {b} {r} (bad-target {p} d err) kids =
+    node (impl.target-error {p = p} (dots a p d (λ g j. kids g (inl j))) (bind p b r err (kids _ (inr refl)))) kids
+replay {a = a} (bad-type {y} d) kids =
+    node (impl.annotation-error {y = y} (restore a y d (λ g j. kids g (inl j)) (kids _ (inr (inl refl))))
+        (project (kids _ (inr (inr refl))))) kids
+replay {a = a} (bad-value {y} {z} d) kids =
+    node (impl.default-error {y = y} {z = z} (restore a y d (λ g j. kids g (inl j)) (kids _ (inr (inl refl))))
+        (project (kids _ (inr (inr (inl refl))))) (project (kids _ (inr (inr (inr refl)))))) kids
+replay {a = a} (named {y} {z} {u} d) kids =
+    node (impl.named {y = y} {z = z} {u = u} (restore a y d (λ g j. kids g (inl j)) (kids _ (inr (inl refl))))
+        (project (kids _ (inr (inr (inl refl))))) (project (kids _ (inr (inr (inr refl))))) refl) kids

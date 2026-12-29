@@ -19,14 +19,16 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
 GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs \
+	crates/seedbed_python/src/check/unicode.rs rattle/python/src/check/unicode.rt \
 	crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs \
 	crates/seedbed_python_ast/src/children.rs crates/seedbed_python_ast/src/node_type.rs \
 	lean/Spec/Grammar.lean rattle/python/src/lexer/xid.rt rattle/python/specs/XidData.antt rattle/python/src/tree.rt \
-	rattle/python/src/parser/dispatch.rt rattle/python/examples/tree/fields.rt
+	rattle/python/src/parser/dispatch.rt rattle/python/examples/tree/fields.rt rattle/python/specs/PythonGrammar.antt
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus rules-graph rules-contracts bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: translate-rust verify-rust verify-rust-translation
 .PHONY: translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
@@ -61,6 +63,7 @@ grammar: ts-grammar
 
 generate: ts-generate
 	$(PYTHON) tools/gen_xid.py
+	$(PYTHON) tools/gen_unicode_names.py
 	$(PYTHON) tools/gen_tree.py
 	$(PYTHON) tools/gen_dispatch.py
 	$(PYTHON) tools/gen_lean_grammar.py
@@ -278,7 +281,7 @@ ts-line: ts-lexical ts-scan-driver
 ts-utf8: ts-lexical ts-projection ts-scan-driver
 	$(PYTHON) tools/typescript/compare_utf8.py
 
-translate: translate-python translate-ts translate-php
+translate: translate-python translate-ts translate-rust translate-php
 
 translate-php: tools
 	mkdir -p lean/llbc
@@ -301,6 +304,28 @@ verify-php-translation:
 verify-php: verify-php-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/PHP lean/Spec/PHP
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedPHP $$(find Spec/PHP Proofs/PHP -name '*.lean')
+
+translate-rust: tools
+	mkdir -p lean/llbc
+	cd crates/seedbed_rust && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_rust.llbc
+	rm -rf lean/SeedbedRust
+	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_rust.llbc -dest lean -subdir SeedbedRust -split-files -loops-to-rec -max-heartbeats 3000000
+
+define check_rust_translation
+	git diff --exit-code -- lean/SeedbedRust
+	test -z "$$(git ls-files --others -- lean/SeedbedRust)"
+endef
+
+verify-rust-translation:
+	$(check_rust_translation)
+	$(MAKE) translate-rust
+	$(check_rust_translation)
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/SeedbedRust
+	test -s lean/Proofs/Rust/Coverage.lean
+
+verify-rust: verify-rust-translation
+	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/Rust lean/Spec/Rust
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedRust $$(find Spec/Rust Proofs/Rust -name '*.lean')
 
 translate-python: tools
 	mkdir -p lean/llbc
@@ -329,7 +354,7 @@ verify-ts: ts-grammar verify-ts-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/TypeScript lean/Spec/TypeScript
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedTypeScript $$(find Spec/TypeScript Proofs/TypeScript -name '*.lean')
 
-verify: ts-grammar translate-python verify-ts-translation verify-php-translation
+verify: ts-grammar translate-python verify-ts-translation verify-rust-translation verify-php-translation
 	git diff --exit-code -- lean/SeedbedPython
 	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
 	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/Spec lean/SeedbedPython

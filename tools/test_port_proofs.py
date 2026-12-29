@@ -9,14 +9,33 @@ from graphlib import CycleError
 from pathlib import Path
 from unittest.mock import patch
 
+import check_grammar
 import compare_witnesses
 import native_model
+import port_examples
 import port_grammar
 import port_proofs as port
 import port_replay
 
 
 class ProofImports(unittest.TestCase):
+    def test_python_proof_inputs_exclude_other_languages(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            lean = root / "lean"
+            for prefix in ("Spec", "Proofs"):
+                for module in ("Rust", "TypeScript", "RustName", "Parser/Rust", "Rust/Input", "TypeScript/Text"):
+                    path = lean / prefix / f"{module}.lean"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(f"theorem {module.replace('/', '_')}_spec : True := by trivial\n")
+                modules = dict(port_examples.python_modules(lean, prefix))
+                self.assertCountEqual(modules, [f"{prefix}.RustName", f"{prefix}.Parser.Rust"])
+            self.assertCountEqual(port.proof_sources(root), [
+                f"lean/{prefix}/{module}.lean"
+                for prefix in ("Spec", "Proofs") for module in ("RustName", "Parser/Rust")
+            ])
+            self.assertEqual(check_grammar.python_theorems(lean / "Proofs"), {"RustName_spec", "Parser_Rust_spec"})
+
     def test_build_dependencies_first(self):
         modules = {
             "Proofs.Result": "import Proofs.Left\nimport Proofs.Right",
@@ -54,6 +73,15 @@ class ProofImports(unittest.TestCase):
         done = []
         port.build_modules(modules, done.append, 2)
         self.assertCountEqual(done, port_grammar.MODULES)
+
+    def test_future_names_use_the_shared_matcher_in_both_grammars(self):
+        modules, iso = port_grammar.grammar(port.LEAN)
+        self.assertIn("Spec.FutureName", modules)
+        self.assertIn("Spec.UnicodeName", modules)
+        self.assertIn("unicodeName src", modules["Spec.Checks"])
+        self.assertRegex(iso, r"open Spec\.Check \([^)]*\bfutureMatches\b")
+        for text in (modules["Spec.Checks"], iso):
+            self.assertIn("level == 0 && futureMatches src m false", text)
 
 
 class CompletedProofs(unittest.TestCase):

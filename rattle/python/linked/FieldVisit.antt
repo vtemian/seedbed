@@ -5,7 +5,7 @@ from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Bool-and, Bool-or, Nat-Leᵖ, Nat-dec_le, decide-eq_true, of_decide-eq_true
 from ml.SeedbedPython.FunsPart001 use byte_at, escape-end-proof_2, closed-7d8436ca2d28 as high_bit
-from ml.SeedbedPython.FunsPart022 use needs-field-proof_1, closed-b50c377c2240 as big_f
+from ml.SeedbedPython.FunsPart022 use constant_scalar-proof_8, closed-b50c377c2240 as big_f
 from ml.SeedbedPython.FunsPart022 use needs-field
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -60,7 +60,7 @@ large x = (u_scalar_decidable_le UScalarTy-U8-con high_bit x).decide
 
 abbrev answer : Bool → Bool → Bool → Byte → Bool
 answer p c m x = Bool-or (Bool-or p c) (Bool-and m (Bool-or (Bool-or (Bool-or (large x)
-    (cmp x (U8-of_nat 78 escape-end-proof_2))) (cmp x (U8-of_nat 84 needs-field-proof_1))) (cmp x big_f)))
+    (cmp x (U8-of_nat 78 escape-end-proof_2))) (cmp x (U8-of_nat 84 constant_scalar-proof_8))) (cmp x big_f)))
 
 agrees : (a b : Bool) {P : Type 0} → Test (flag b) P → ((a ≡ true) ↔ P) → a ≡ b
 agrees a b t h = let z = settle t a h in z.2 ∙ sym (unique Bool-coded b z.0 z.1)
@@ -80,7 +80,7 @@ limit x =
 test_eq : (p c m : Bool) (x : Byte) → test p c m (candidate (byte x)) ≡ answer p c m x
 test_eq p c m x = union (union {x = p} {y = c} refl refl) (both {x = m} refl
     (union (union (union (limit x) (compare x (U8-of_nat 78 escape-end-proof_2)))
-        (compare x (U8-of_nat 84 needs-field-proof_1))) (compare x big_f)))
+        (compare x (U8-of_nat 84 constant_scalar-proof_8))) (compare x big_f)))
 
 abbrev pair : Coded (model.TokenKind × Bool)
 pair = Prod-coded model.TokenKind ⦃cα = model.TokenKind-coded⦄ Bool ⦃cβ = Bool-coded⦄

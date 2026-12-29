@@ -69,8 +69,11 @@ antt_library(
 ''')
 
 
-def build_file(target):
+def build_file(target, *, large=False):
     source = (RATTLE / "BUILD.bazel").read_text()
+    if large:
+        crate = '    name = "seedbed_python",\n'
+        source = replace_once(source, crate, crate + "    large = True,\n")
     logic = f'''load("@rattle//bazel:proofs.bzl", "rattle_logic")
 
 MODEL_AXIOMS = {json.dumps(AXIOMS)}

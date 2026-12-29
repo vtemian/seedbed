@@ -21,3 +21,5 @@ pub mod Updates
 pub mod Acceptance
 pub mod Progress
 pub mod Total
+pub mod Rebuild
+pub mod Leaves

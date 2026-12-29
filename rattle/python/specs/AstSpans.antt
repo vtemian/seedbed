@@ -1,0 +1,64 @@
+from Prim.Native.Nat use min, suc, zero
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.ParserInput use layout, begin, stop, loopIdx, Solid
+from RattleGenerated.Prelude use
+    List, Option, Some, None, cond, eqb, false, length, ℕ, refl, ◌≡◌, ◌≤◌, ◌↔◌
+from native.List use get_elem?, get_elem?-eq-none
+from std.List use [], ◌∷◌
+from std.Path use ap
+
+mod _ (xs : List Token) where
+  abbrev pub tokenSpan : ℕ → Span
+  tokenSpan i = elim (get_elem? xs i) [
+    | Some t ↦ t.range
+    | None ↦ record { start = 0; end = 0 }
+  ]
+
+  unfoldable pub lastSolid : ℕ → Option Token
+  lastSolid zero = None
+  lastSolid (suc zero) = get_elem? xs 0
+  lastSolid (suc (suc i)) = elim (get_elem? xs (suc i)) [
+    | Some t ↦ cond (layout t.kind) (lastSolid (suc i)) (Some t)
+    | None ↦ lastSolid (suc i)
+  ]
+
+  abbrev pub extra : ℕ → ℕ → Span
+  extra p q =
+      let start = begin xs p in
+      let end : ℕ = elim (lastSolid q) [
+        | None ↦ start
+        | Some t ↦ t.range.end
+      ] in
+      record { start = start; end = end }
+
+  pub extra_of_solid : (p q : ℕ) (t : Token) → get_elem? xs q ≡ Some t →
+      layout t.kind ≡ false → extra p (suc q) ≡ record { start = begin xs p; end = t.range.end }
+  unfolding lastSolid
+  extra_of_solid p zero t read _ = grind only read
+  extra_of_solid p (suc q) t read solid = grind only (read, solid)
+
+  clamp : (q : ℕ) → lastSolid q ≡ lastSolid (min q (length xs))
+  unfolding lastSolid
+  clamp zero = grind
+  clamp (suc zero) = grind only (get_elem?-eq-none xs {n = 0})
+  clamp (suc (suc i)) =
+      let n = suc (suc i) in
+      let within : n ≤ length xs → lastSolid n ≡ lastSolid (min n (length xs)) =
+            λ h. let same : n ≡ min n (length xs) = grind only h in ap lastSolid same in
+      grind only (within, clamp (suc i), get_elem?-eq-none xs {n = suc i})
+
+inside : (xs : List Token) (p q : ℕ) → q ≤ length xs →
+    (extra xs p q).end ≡ cond (eqb (loopIdx xs q) 0) (begin xs p) (stop xs (loopIdx xs q))
+unfolding lastSolid loopIdx
+inside xs p zero _ = refl
+inside [] p (suc zero) bound = absurd (grind only bound)
+inside (t ∷ ts) p (suc zero) _ = refl
+inside xs p (suc (suc i)) bound = grind only (inside xs p (suc i) (grind only bound))
+
+pub solid_iff : (xs : List Token) (p q end : ℕ) →
+    Solid xs p q end ↔ end ≡ (extra xs p q).end
+solid_iff xs p q end =
+    let h = inside xs p (min q (length xs)) grind in
+    (λ solid. grind only (solid.0, solid.1, h, clamp xs q),
+      λ same. (λ first. grind only (same, first, h, clamp xs q),
+        λ later. grind only (same, later, h, clamp xs q)))

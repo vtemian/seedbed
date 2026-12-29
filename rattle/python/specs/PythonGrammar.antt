@@ -1,0 +1,2547 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, token-Token as Token
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.PegBounds use may_stay
+from Rattle.seedbed_python.specs.PegRank use check
+from Rattle.seedbed_python.specs.PegTermination use front
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, atom, soft, ref, opt, loop, separated, ahead, group, choose,
+    end, next, commit, none, alternative
+from RattleGenerated.Prelude use Bool, Option, Some, None, false, true, eqb, refl, ℕ, ◌≡◌
+
+abbrev is_Amper : Token → Bool
+is_Amper t = elim t.kind [ | rt.token-TokenKind.Amper ↦ true | _ ↦ false ]
+
+abbrev is_AmperEqual : Token → Bool
+is_AmperEqual t = elim t.kind [ | rt.token-TokenKind.AmperEqual ↦ true | _ ↦ false ]
+
+abbrev is_At : Token → Bool
+is_At t = elim t.kind [ | rt.token-TokenKind.At ↦ true | _ ↦ false ]
+
+abbrev is_AtEqual : Token → Bool
+is_AtEqual t = elim t.kind [ | rt.token-TokenKind.AtEqual ↦ true | _ ↦ false ]
+
+abbrev is_Circumflex : Token → Bool
+is_Circumflex t = elim t.kind [ | rt.token-TokenKind.Circumflex ↦ true | _ ↦ false ]
+
+abbrev is_CircumflexEqual : Token → Bool
+is_CircumflexEqual t = elim t.kind [ | rt.token-TokenKind.CircumflexEqual ↦ true | _ ↦ false ]
+
+abbrev is_Colon : Token → Bool
+is_Colon t = elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]
+
+abbrev is_ColonEqual : Token → Bool
+is_ColonEqual t = elim t.kind [ | rt.token-TokenKind.ColonEqual ↦ true | _ ↦ false ]
+
+abbrev is_Comma : Token → Bool
+is_Comma t = elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]
+
+abbrev is_Dedent : Token → Bool
+is_Dedent t = elim t.kind [ | rt.token-TokenKind.Dedent ↦ true | _ ↦ false ]
+
+abbrev is_Dot : Token → Bool
+is_Dot t = elim t.kind [ | rt.token-TokenKind.Dot ↦ true | _ ↦ false ]
+
+abbrev is_DoubleSlash : Token → Bool
+is_DoubleSlash t = elim t.kind [ | rt.token-TokenKind.DoubleSlash ↦ true | _ ↦ false ]
+
+abbrev is_DoubleSlashEqual : Token → Bool
+is_DoubleSlashEqual t = elim t.kind [ | rt.token-TokenKind.DoubleSlashEqual ↦ true | _ ↦ false ]
+
+abbrev is_DoubleStar : Token → Bool
+is_DoubleStar t = elim t.kind [ | rt.token-TokenKind.DoubleStar ↦ true | _ ↦ false ]
+
+abbrev is_DoubleStarEqual : Token → Bool
+is_DoubleStarEqual t = elim t.kind [ | rt.token-TokenKind.DoubleStarEqual ↦ true | _ ↦ false ]
+
+abbrev is_Ellipsis : Token → Bool
+is_Ellipsis t = elim t.kind [ | rt.token-TokenKind.Ellipsis ↦ true | _ ↦ false ]
+
+abbrev is_EndOfFile : Token → Bool
+is_EndOfFile t = elim t.kind [ | rt.token-TokenKind.EndOfFile ↦ true | _ ↦ false ]
+
+abbrev is_EqEqual : Token → Bool
+is_EqEqual t = elim t.kind [ | rt.token-TokenKind.EqEqual ↦ true | _ ↦ false ]
+
+abbrev is_Equal : Token → Bool
+is_Equal t = elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]
+
+abbrev is_Exclamation : Token → Bool
+is_Exclamation t = elim t.kind [ | rt.token-TokenKind.Exclamation ↦ true | _ ↦ false ]
+
+abbrev is_FstringEnd : Token → Bool
+is_FstringEnd t = elim t.kind [ | rt.token-TokenKind.FstringEnd ↦ true | _ ↦ false ]
+
+abbrev is_FstringMiddle : Token → Bool
+is_FstringMiddle t = elim t.kind [ | rt.token-TokenKind.FstringMiddle ↦ true | _ ↦ false ]
+
+abbrev is_FstringStart : Token → Bool
+is_FstringStart t = elim t.kind [ | rt.token-TokenKind.FstringStart ↦ true | _ ↦ false ]
+
+abbrev is_Greater : Token → Bool
+is_Greater t = elim t.kind [ | rt.token-TokenKind.Greater ↦ true | _ ↦ false ]
+
+abbrev is_GreaterEqual : Token → Bool
+is_GreaterEqual t = elim t.kind [ | rt.token-TokenKind.GreaterEqual ↦ true | _ ↦ false ]
+
+abbrev is_Indent : Token → Bool
+is_Indent t = elim t.kind [ | rt.token-TokenKind.Indent ↦ true | _ ↦ false ]
+
+abbrev is_KwAnd : Token → Bool
+is_KwAnd t = elim t.kind [ | rt.token-TokenKind.KwAnd ↦ true | _ ↦ false ]
+
+abbrev is_KwAs : Token → Bool
+is_KwAs t = elim t.kind [ | rt.token-TokenKind.KwAs ↦ true | _ ↦ false ]
+
+abbrev is_KwAssert : Token → Bool
+is_KwAssert t = elim t.kind [ | rt.token-TokenKind.KwAssert ↦ true | _ ↦ false ]
+
+abbrev is_KwAsync : Token → Bool
+is_KwAsync t = elim t.kind [ | rt.token-TokenKind.KwAsync ↦ true | _ ↦ false ]
+
+abbrev is_KwAwait : Token → Bool
+is_KwAwait t = elim t.kind [ | rt.token-TokenKind.KwAwait ↦ true | _ ↦ false ]
+
+abbrev is_KwBreak : Token → Bool
+is_KwBreak t = elim t.kind [ | rt.token-TokenKind.KwBreak ↦ true | _ ↦ false ]
+
+abbrev is_KwClass : Token → Bool
+is_KwClass t = elim t.kind [ | rt.token-TokenKind.KwClass ↦ true | _ ↦ false ]
+
+abbrev is_KwContinue : Token → Bool
+is_KwContinue t = elim t.kind [ | rt.token-TokenKind.KwContinue ↦ true | _ ↦ false ]
+
+abbrev is_KwDef : Token → Bool
+is_KwDef t = elim t.kind [ | rt.token-TokenKind.KwDef ↦ true | _ ↦ false ]
+
+abbrev is_KwDel : Token → Bool
+is_KwDel t = elim t.kind [ | rt.token-TokenKind.KwDel ↦ true | _ ↦ false ]
+
+abbrev is_KwElif : Token → Bool
+is_KwElif t = elim t.kind [ | rt.token-TokenKind.KwElif ↦ true | _ ↦ false ]
+
+abbrev is_KwElse : Token → Bool
+is_KwElse t = elim t.kind [ | rt.token-TokenKind.KwElse ↦ true | _ ↦ false ]
+
+abbrev is_KwExcept : Token → Bool
+is_KwExcept t = elim t.kind [ | rt.token-TokenKind.KwExcept ↦ true | _ ↦ false ]
+
+abbrev is_KwFalse : Token → Bool
+is_KwFalse t = elim t.kind [ | rt.token-TokenKind.KwFalse ↦ true | _ ↦ false ]
+
+abbrev is_KwFinally : Token → Bool
+is_KwFinally t = elim t.kind [ | rt.token-TokenKind.KwFinally ↦ true | _ ↦ false ]
+
+abbrev is_KwFor : Token → Bool
+is_KwFor t = elim t.kind [ | rt.token-TokenKind.KwFor ↦ true | _ ↦ false ]
+
+abbrev is_KwFrom : Token → Bool
+is_KwFrom t = elim t.kind [ | rt.token-TokenKind.KwFrom ↦ true | _ ↦ false ]
+
+abbrev is_KwGlobal : Token → Bool
+is_KwGlobal t = elim t.kind [ | rt.token-TokenKind.KwGlobal ↦ true | _ ↦ false ]
+
+abbrev is_KwIf : Token → Bool
+is_KwIf t = elim t.kind [ | rt.token-TokenKind.KwIf ↦ true | _ ↦ false ]
+
+abbrev is_KwImport : Token → Bool
+is_KwImport t = elim t.kind [ | rt.token-TokenKind.KwImport ↦ true | _ ↦ false ]
+
+abbrev is_KwIn : Token → Bool
+is_KwIn t = elim t.kind [ | rt.token-TokenKind.KwIn ↦ true | _ ↦ false ]
+
+abbrev is_KwIs : Token → Bool
+is_KwIs t = elim t.kind [ | rt.token-TokenKind.KwIs ↦ true | _ ↦ false ]
+
+abbrev is_KwLambda : Token → Bool
+is_KwLambda t = elim t.kind [ | rt.token-TokenKind.KwLambda ↦ true | _ ↦ false ]
+
+abbrev is_KwNone : Token → Bool
+is_KwNone t = elim t.kind [ | rt.token-TokenKind.KwNone ↦ true | _ ↦ false ]
+
+abbrev is_KwNonlocal : Token → Bool
+is_KwNonlocal t = elim t.kind [ | rt.token-TokenKind.KwNonlocal ↦ true | _ ↦ false ]
+
+abbrev is_KwNot : Token → Bool
+is_KwNot t = elim t.kind [ | rt.token-TokenKind.KwNot ↦ true | _ ↦ false ]
+
+abbrev is_KwOr : Token → Bool
+is_KwOr t = elim t.kind [ | rt.token-TokenKind.KwOr ↦ true | _ ↦ false ]
+
+abbrev is_KwPass : Token → Bool
+is_KwPass t = elim t.kind [ | rt.token-TokenKind.KwPass ↦ true | _ ↦ false ]
+
+abbrev is_KwRaise : Token → Bool
+is_KwRaise t = elim t.kind [ | rt.token-TokenKind.KwRaise ↦ true | _ ↦ false ]
+
+abbrev is_KwReturn : Token → Bool
+is_KwReturn t = elim t.kind [ | rt.token-TokenKind.KwReturn ↦ true | _ ↦ false ]
+
+abbrev is_KwTrue : Token → Bool
+is_KwTrue t = elim t.kind [ | rt.token-TokenKind.KwTrue ↦ true | _ ↦ false ]
+
+abbrev is_KwTry : Token → Bool
+is_KwTry t = elim t.kind [ | rt.token-TokenKind.KwTry ↦ true | _ ↦ false ]
+
+abbrev is_KwWhile : Token → Bool
+is_KwWhile t = elim t.kind [ | rt.token-TokenKind.KwWhile ↦ true | _ ↦ false ]
+
+abbrev is_KwWith : Token → Bool
+is_KwWith t = elim t.kind [ | rt.token-TokenKind.KwWith ↦ true | _ ↦ false ]
+
+abbrev is_KwYield : Token → Bool
+is_KwYield t = elim t.kind [ | rt.token-TokenKind.KwYield ↦ true | _ ↦ false ]
+
+abbrev is_Lbrace : Token → Bool
+is_Lbrace t = elim t.kind [ | rt.token-TokenKind.Lbrace ↦ true | _ ↦ false ]
+
+abbrev is_LeftShift : Token → Bool
+is_LeftShift t = elim t.kind [ | rt.token-TokenKind.LeftShift ↦ true | _ ↦ false ]
+
+abbrev is_LeftShiftEqual : Token → Bool
+is_LeftShiftEqual t = elim t.kind [ | rt.token-TokenKind.LeftShiftEqual ↦ true | _ ↦ false ]
+
+abbrev is_Less : Token → Bool
+is_Less t = elim t.kind [ | rt.token-TokenKind.Less ↦ true | _ ↦ false ]
+
+abbrev is_LessEqual : Token → Bool
+is_LessEqual t = elim t.kind [ | rt.token-TokenKind.LessEqual ↦ true | _ ↦ false ]
+
+abbrev is_Lpar : Token → Bool
+is_Lpar t = elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]
+
+abbrev is_Lsqb : Token → Bool
+is_Lsqb t = elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]
+
+abbrev is_MinEqual : Token → Bool
+is_MinEqual t = elim t.kind [ | rt.token-TokenKind.MinEqual ↦ true | _ ↦ false ]
+
+abbrev is_Minus : Token → Bool
+is_Minus t = elim t.kind [ | rt.token-TokenKind.Minus ↦ true | _ ↦ false ]
+
+abbrev is_Name : Token → Bool
+is_Name t = elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]
+
+abbrev is_Newline : Token → Bool
+is_Newline t = elim t.kind [ | rt.token-TokenKind.Newline ↦ true | _ ↦ false ]
+
+abbrev is_NotEqual : Token → Bool
+is_NotEqual t = elim t.kind [ | rt.token-TokenKind.NotEqual ↦ true | _ ↦ false ]
+
+abbrev is_Number : Token → Bool
+is_Number t = elim t.kind [ | rt.token-TokenKind.Number ↦ true | _ ↦ false ]
+
+abbrev is_Percent : Token → Bool
+is_Percent t = elim t.kind [ | rt.token-TokenKind.Percent ↦ true | _ ↦ false ]
+
+abbrev is_PercentEqual : Token → Bool
+is_PercentEqual t = elim t.kind [ | rt.token-TokenKind.PercentEqual ↦ true | _ ↦ false ]
+
+abbrev is_Plus : Token → Bool
+is_Plus t = elim t.kind [ | rt.token-TokenKind.Plus ↦ true | _ ↦ false ]
+
+abbrev is_PlusEqual : Token → Bool
+is_PlusEqual t = elim t.kind [ | rt.token-TokenKind.PlusEqual ↦ true | _ ↦ false ]
+
+abbrev is_Rarrow : Token → Bool
+is_Rarrow t = elim t.kind [ | rt.token-TokenKind.Rarrow ↦ true | _ ↦ false ]
+
+abbrev is_Rbrace : Token → Bool
+is_Rbrace t = elim t.kind [ | rt.token-TokenKind.Rbrace ↦ true | _ ↦ false ]
+
+abbrev is_RightShift : Token → Bool
+is_RightShift t = elim t.kind [ | rt.token-TokenKind.RightShift ↦ true | _ ↦ false ]
+
+abbrev is_RightShiftEqual : Token → Bool
+is_RightShiftEqual t = elim t.kind [ | rt.token-TokenKind.RightShiftEqual ↦ true | _ ↦ false ]
+
+abbrev is_Rpar : Token → Bool
+is_Rpar t = elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]
+
+abbrev is_Rsqb : Token → Bool
+is_Rsqb t = elim t.kind [ | rt.token-TokenKind.Rsqb ↦ true | _ ↦ false ]
+
+abbrev is_Semi : Token → Bool
+is_Semi t = elim t.kind [ | rt.token-TokenKind.Semi ↦ true | _ ↦ false ]
+
+abbrev is_Slash : Token → Bool
+is_Slash t = elim t.kind [ | rt.token-TokenKind.Slash ↦ true | _ ↦ false ]
+
+abbrev is_SlashEqual : Token → Bool
+is_SlashEqual t = elim t.kind [ | rt.token-TokenKind.SlashEqual ↦ true | _ ↦ false ]
+
+abbrev is_Star : Token → Bool
+is_Star t = elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]
+
+abbrev is_StarEqual : Token → Bool
+is_StarEqual t = elim t.kind [ | rt.token-TokenKind.StarEqual ↦ true | _ ↦ false ]
+
+abbrev is_String : Token → Bool
+is_String t = elim t.kind [ | rt.token-TokenKind.String ↦ true | _ ↦ false ]
+
+abbrev is_Tilde : Token → Bool
+is_Tilde t = elim t.kind [ | rt.token-TokenKind.Tilde ↦ true | _ ↦ false ]
+
+abbrev is_TstringEnd : Token → Bool
+is_TstringEnd t = elim t.kind [ | rt.token-TokenKind.TstringEnd ↦ true | _ ↦ false ]
+
+abbrev is_TstringMiddle : Token → Bool
+is_TstringMiddle t = elim t.kind [ | rt.token-TokenKind.TstringMiddle ↦ true | _ ↦ false ]
+
+abbrev is_TstringStart : Token → Bool
+is_TstringStart t = elim t.kind [ | rt.token-TokenKind.TstringStart ↦ true | _ ↦ false ]
+
+abbrev is_Vbar : Token → Bool
+is_Vbar t = elim t.kind [ | rt.token-TokenKind.Vbar ↦ true | _ ↦ false ]
+
+abbrev is_VbarEqual : Token → Bool
+is_VbarEqual t = elim t.kind [ | rt.token-TokenKind.VbarEqual ↦ true | _ ↦ false ]
+
+abbrev pub r_file : Rule
+r_file = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File)
+
+abbrev pub r_statements : Rule
+r_statements = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements)
+
+abbrev pub r_statement : Rule
+r_statement = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement)
+
+abbrev pub r_simple_stmts : Rule
+r_simple_stmts = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts)
+
+abbrev pub r_simple_stmt : Rule
+r_simple_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt)
+
+abbrev pub r_compound_stmt : Rule
+r_compound_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt)
+
+abbrev pub r_assignment : Rule
+r_assignment = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment)
+
+abbrev pub r_annotated_rhs : Rule
+r_annotated_rhs = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs)
+
+abbrev pub r_augassign : Rule
+r_augassign = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign)
+
+abbrev pub r_return_stmt : Rule
+r_return_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt)
+
+abbrev pub r_raise_stmt : Rule
+r_raise_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt)
+
+abbrev pub r_pass_stmt : Rule
+r_pass_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt)
+
+abbrev pub r_break_stmt : Rule
+r_break_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt)
+
+abbrev pub r_continue_stmt : Rule
+r_continue_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt)
+
+abbrev pub r_global_stmt : Rule
+r_global_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt)
+
+abbrev pub r_nonlocal_stmt : Rule
+r_nonlocal_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt)
+
+abbrev pub r_del_stmt : Rule
+r_del_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt)
+
+abbrev pub r_yield_stmt : Rule
+r_yield_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt)
+
+abbrev pub r_assert_stmt : Rule
+r_assert_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt)
+
+abbrev pub r_import_stmt : Rule
+r_import_stmt = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt)
+
+abbrev pub r_import_name : Rule
+r_import_name = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName)
+
+abbrev pub r_import_from : Rule
+r_import_from = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom)
+
+abbrev pub r_import_from_targets : Rule
+r_import_from_targets = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets)
+
+abbrev pub r_import_from_as_names : Rule
+r_import_from_as_names = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames)
+
+abbrev pub r_import_from_as_name : Rule
+r_import_from_as_name = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName)
+
+abbrev pub r_dotted_as_names : Rule
+r_dotted_as_names = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames)
+
+abbrev pub r_dotted_as_name : Rule
+r_dotted_as_name = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName)
+
+abbrev pub r_dotted_name : Rule
+r_dotted_name = (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName)
+
+abbrev pub r_block : Rule
+r_block = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block)
+
+abbrev pub r_decorators : Rule
+r_decorators = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators)
+
+abbrev pub r_class_def : Rule
+r_class_def = (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef)
+
+abbrev pub r_class_def_raw : Rule
+r_class_def_raw = (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw)
+
+abbrev pub r_function_def : Rule
+r_function_def = (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef)
+
+abbrev pub r_function_def_raw : Rule
+r_function_def_raw = (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw)
+
+abbrev pub r_params : Rule
+r_params = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params)
+
+abbrev pub r_parameters : Rule
+r_parameters = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters)
+
+abbrev pub r_slash_no_default : Rule
+r_slash_no_default = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault)
+
+abbrev pub r_slash_with_default : Rule
+r_slash_with_default = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault)
+
+abbrev pub r_star_etc : Rule
+r_star_etc = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc)
+
+abbrev pub r_kwds : Rule
+r_kwds = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds)
+
+abbrev pub r_param_no_default : Rule
+r_param_no_default = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault)
+
+abbrev pub r_param_no_default_star_annotation : Rule
+r_param_no_default_star_annotation = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation)
+
+abbrev pub r_param_with_default : Rule
+r_param_with_default = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault)
+
+abbrev pub r_param_maybe_default : Rule
+r_param_maybe_default = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault)
+
+abbrev pub r_param : Rule
+r_param = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param)
+
+abbrev pub r_param_star_annotation : Rule
+r_param_star_annotation = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation)
+
+abbrev pub r_annotation : Rule
+r_annotation = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation)
+
+abbrev pub r_star_annotation : Rule
+r_star_annotation = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation)
+
+abbrev pub r_default : Rule
+r_default = (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default)
+
+abbrev pub r_if_stmt : Rule
+r_if_stmt = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt)
+
+abbrev pub r_elif_stmt : Rule
+r_elif_stmt = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt)
+
+abbrev pub r_else_block : Rule
+r_else_block = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock)
+
+abbrev pub r_while_stmt : Rule
+r_while_stmt = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt)
+
+abbrev pub r_for_stmt : Rule
+r_for_stmt = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt)
+
+abbrev pub r_with_stmt : Rule
+r_with_stmt = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt)
+
+abbrev pub r_with_item : Rule
+r_with_item = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem)
+
+abbrev pub r_try_stmt : Rule
+r_try_stmt = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt)
+
+abbrev pub r_except_block : Rule
+r_except_block = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock)
+
+abbrev pub r_except_star_block : Rule
+r_except_star_block = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock)
+
+abbrev pub r_finally_block : Rule
+r_finally_block = (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock)
+
+abbrev pub r_match_stmt : Rule
+r_match_stmt = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt)
+
+abbrev pub r_subject_expr : Rule
+r_subject_expr = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr)
+
+abbrev pub r_case_block : Rule
+r_case_block = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock)
+
+abbrev pub r_guard : Rule
+r_guard = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard)
+
+abbrev pub r_patterns : Rule
+r_patterns = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns)
+
+abbrev pub r_pattern : Rule
+r_pattern = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern)
+
+abbrev pub r_as_pattern : Rule
+r_as_pattern = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern)
+
+abbrev pub r_or_pattern : Rule
+r_or_pattern = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern)
+
+abbrev pub r_closed_pattern : Rule
+r_closed_pattern = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern)
+
+abbrev pub r_literal_pattern : Rule
+r_literal_pattern = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern)
+
+abbrev pub r_literal_expr : Rule
+r_literal_expr = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr)
+
+abbrev pub r_complex_number : Rule
+r_complex_number = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber)
+
+abbrev pub r_signed_number : Rule
+r_signed_number = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber)
+
+abbrev pub r_signed_real_number : Rule
+r_signed_real_number = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber)
+
+abbrev pub r_real_number : Rule
+r_real_number = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber)
+
+abbrev pub r_imaginary_number : Rule
+r_imaginary_number = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber)
+
+abbrev pub r_capture_pattern : Rule
+r_capture_pattern = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern)
+
+abbrev pub r_pattern_capture_target : Rule
+r_pattern_capture_target = (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget)
+
+abbrev pub r_wildcard_pattern : Rule
+r_wildcard_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern)
+
+abbrev pub r_value_pattern : Rule
+r_value_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern)
+
+abbrev pub r_attr : Rule
+r_attr = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr)
+
+abbrev pub r_name_or_attr : Rule
+r_name_or_attr = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr)
+
+abbrev pub r_group_pattern : Rule
+r_group_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern)
+
+abbrev pub r_sequence_pattern : Rule
+r_sequence_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern)
+
+abbrev pub r_open_sequence_pattern : Rule
+r_open_sequence_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern)
+
+abbrev pub r_maybe_sequence_pattern : Rule
+r_maybe_sequence_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern)
+
+abbrev pub r_maybe_star_pattern : Rule
+r_maybe_star_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern)
+
+abbrev pub r_star_pattern : Rule
+r_star_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern)
+
+abbrev pub r_mapping_pattern : Rule
+r_mapping_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern)
+
+abbrev pub r_items_pattern : Rule
+r_items_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern)
+
+abbrev pub r_key_value_pattern : Rule
+r_key_value_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern)
+
+abbrev pub r_double_star_pattern : Rule
+r_double_star_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern)
+
+abbrev pub r_class_pattern : Rule
+r_class_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern)
+
+abbrev pub r_positional_patterns : Rule
+r_positional_patterns = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns)
+
+abbrev pub r_keyword_patterns : Rule
+r_keyword_patterns = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns)
+
+abbrev pub r_keyword_pattern : Rule
+r_keyword_pattern = (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern)
+
+abbrev pub r_type_alias : Rule
+r_type_alias = (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias)
+
+abbrev pub r_type_params : Rule
+r_type_params = (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams)
+
+abbrev pub r_type_param_seq : Rule
+r_type_param_seq = (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq)
+
+abbrev pub r_type_param : Rule
+r_type_param = (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam)
+
+abbrev pub r_type_param_bound : Rule
+r_type_param_bound = (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound)
+
+abbrev pub r_type_param_default : Rule
+r_type_param_default = (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault)
+
+abbrev pub r_type_param_starred_default : Rule
+r_type_param_starred_default = (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault)
+
+abbrev pub r_expressions : Rule
+r_expressions = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions)
+
+abbrev pub r_expression : Rule
+r_expression = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression)
+
+abbrev pub r_yield_expr : Rule
+r_yield_expr = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr)
+
+abbrev pub r_star_expressions : Rule
+r_star_expressions = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions)
+
+abbrev pub r_star_expression : Rule
+r_star_expression = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression)
+
+abbrev pub r_star_named_expressions : Rule
+r_star_named_expressions = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions)
+
+abbrev pub r_star_named_expression : Rule
+r_star_named_expression = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression)
+
+abbrev pub r_assignment_expression : Rule
+r_assignment_expression = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression)
+
+abbrev pub r_named_expression : Rule
+r_named_expression = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression)
+
+abbrev pub r_disjunction : Rule
+r_disjunction = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction)
+
+abbrev pub r_conjunction : Rule
+r_conjunction = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction)
+
+abbrev pub r_inversion : Rule
+r_inversion = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion)
+
+abbrev pub r_comparison : Rule
+r_comparison = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison)
+
+abbrev pub r_compare_op_bitwise_or_pair : Rule
+r_compare_op_bitwise_or_pair = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair)
+
+abbrev pub r_eq_bitwise_or : Rule
+r_eq_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr)
+
+abbrev pub r_noteq_bitwise_or : Rule
+r_noteq_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr)
+
+abbrev pub r_lte_bitwise_or : Rule
+r_lte_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr)
+
+abbrev pub r_lt_bitwise_or : Rule
+r_lt_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr)
+
+abbrev pub r_gte_bitwise_or : Rule
+r_gte_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr)
+
+abbrev pub r_gt_bitwise_or : Rule
+r_gt_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr)
+
+abbrev pub r_notin_bitwise_or : Rule
+r_notin_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr)
+
+abbrev pub r_in_bitwise_or : Rule
+r_in_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr)
+
+abbrev pub r_isnot_bitwise_or : Rule
+r_isnot_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr)
+
+abbrev pub r_is_bitwise_or : Rule
+r_is_bitwise_or = (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr)
+
+abbrev pub r_bitwise_or : Rule
+r_bitwise_or = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr)
+
+abbrev pub r_bitwise_xor : Rule
+r_bitwise_xor = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor)
+
+abbrev pub r_bitwise_and : Rule
+r_bitwise_and = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd)
+
+abbrev pub r_shift_expr : Rule
+r_shift_expr = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr)
+
+abbrev pub r_sum : Rule
+r_sum = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum)
+
+abbrev pub r_term : Rule
+r_term = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term)
+
+abbrev pub r_factor : Rule
+r_factor = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor)
+
+abbrev pub r_power : Rule
+r_power = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power)
+
+abbrev pub r_await_primary : Rule
+r_await_primary = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary)
+
+abbrev pub r_primary : Rule
+r_primary = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary)
+
+abbrev pub r_slices : Rule
+r_slices = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices)
+
+abbrev pub r_slice : Rule
+r_slice = (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule)
+
+abbrev pub r_atom : Rule
+r_atom = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom)
+
+abbrev pub r_group : Rule
+r_group = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group)
+
+abbrev pub r_lambdef : Rule
+r_lambdef = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef)
+
+abbrev pub r_lambda_params : Rule
+r_lambda_params = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams)
+
+abbrev pub r_lambda_parameters : Rule
+r_lambda_parameters = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters)
+
+abbrev pub r_lambda_slash_no_default : Rule
+r_lambda_slash_no_default = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault)
+
+abbrev pub r_lambda_slash_with_default : Rule
+r_lambda_slash_with_default = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault)
+
+abbrev pub r_lambda_star_etc : Rule
+r_lambda_star_etc = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc)
+
+abbrev pub r_lambda_kwds : Rule
+r_lambda_kwds = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds)
+
+abbrev pub r_lambda_param_no_default : Rule
+r_lambda_param_no_default = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault)
+
+abbrev pub r_lambda_param_with_default : Rule
+r_lambda_param_with_default = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault)
+
+abbrev pub r_lambda_param_maybe_default : Rule
+r_lambda_param_maybe_default = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault)
+
+abbrev pub r_lambda_param : Rule
+r_lambda_param = (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam)
+
+abbrev pub r_fstring_middle : Rule
+r_fstring_middle = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle)
+
+abbrev pub r_fstring_replacement_field : Rule
+r_fstring_replacement_field = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField)
+
+abbrev pub r_fstring_conversion : Rule
+r_fstring_conversion = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion)
+
+abbrev pub r_fstring_full_format_spec : Rule
+r_fstring_full_format_spec = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec)
+
+abbrev pub r_fstring_format_spec : Rule
+r_fstring_format_spec = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec)
+
+abbrev pub r_fstring : Rule
+r_fstring = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring)
+
+abbrev pub r_tstring_format_spec_replacement_field : Rule
+r_tstring_format_spec_replacement_field = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField)
+
+abbrev pub r_tstring_format_spec : Rule
+r_tstring_format_spec = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec)
+
+abbrev pub r_tstring_full_format_spec : Rule
+r_tstring_full_format_spec = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec)
+
+abbrev pub r_tstring_replacement_field : Rule
+r_tstring_replacement_field = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField)
+
+abbrev pub r_tstring_middle : Rule
+r_tstring_middle = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle)
+
+abbrev pub r_tstring : Rule
+r_tstring = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring)
+
+abbrev pub r_string : Rule
+r_string = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String)
+
+abbrev pub r_strings : Rule
+r_strings = (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings)
+
+abbrev pub r_list : Rule
+r_list = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List)
+
+abbrev pub r_tuple : Rule
+r_tuple = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple)
+
+abbrev pub r_set : Rule
+r_set = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set)
+
+abbrev pub r_dict : Rule
+r_dict = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict)
+
+abbrev pub r_double_starred_kvpairs : Rule
+r_double_starred_kvpairs = (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs)
+
+abbrev pub r_double_starred_kvpair : Rule
+r_double_starred_kvpair = (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair)
+
+abbrev pub r_kvpair : Rule
+r_kvpair = (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair)
+
+abbrev pub r_for_if_clauses : Rule
+r_for_if_clauses = (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses)
+
+abbrev pub r_for_if_clause : Rule
+r_for_if_clause = (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause)
+
+abbrev pub r_listcomp : Rule
+r_listcomp = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp)
+
+abbrev pub r_setcomp : Rule
+r_setcomp = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp)
+
+abbrev pub r_genexp : Rule
+r_genexp = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp)
+
+abbrev pub r_dictcomp : Rule
+r_dictcomp = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp)
+
+abbrev pub r_arguments : Rule
+r_arguments = (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments)
+
+abbrev pub r_args : Rule
+r_args = (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args)
+
+abbrev pub r_kwargs : Rule
+r_kwargs = (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs)
+
+abbrev pub r_starred_expression : Rule
+r_starred_expression = (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression)
+
+abbrev pub r_kwarg_or_starred : Rule
+r_kwarg_or_starred = (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred)
+
+abbrev pub r_kwarg_or_double_starred : Rule
+r_kwarg_or_double_starred = (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred)
+
+abbrev pub r_star_targets : Rule
+r_star_targets = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets)
+
+abbrev pub r_star_targets_list_seq : Rule
+r_star_targets_list_seq = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq)
+
+abbrev pub r_star_targets_tuple_seq : Rule
+r_star_targets_tuple_seq = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq)
+
+abbrev pub r_star_target : Rule
+r_star_target = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget)
+
+abbrev pub r_target_with_star_atom : Rule
+r_target_with_star_atom = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom)
+
+abbrev pub r_star_atom : Rule
+r_star_atom = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom)
+
+abbrev pub r_single_target : Rule
+r_single_target = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget)
+
+abbrev pub r_single_subscript_attribute_target : Rule
+r_single_subscript_attribute_target = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget)
+
+abbrev pub r_t_primary : Rule
+r_t_primary = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary)
+
+abbrev pub r_t_lookahead : Rule
+r_t_lookahead = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead)
+
+abbrev pub r_del_targets : Rule
+r_del_targets = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets)
+
+abbrev pub r_del_target : Rule
+r_del_target = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget)
+
+abbrev pub r_del_t_atom : Rule
+r_del_t_atom = (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom)
+
+abbrev pub r_func_type_comment : Rule
+r_func_type_comment = (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment)
+
+abbrev pub count : ℕ
+count = 199
+
+abbrev pub index : Rule → ℕ
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) = 0
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) = 1
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) = 2
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) = 3
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) = 4
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) = 5
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) = 6
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) = 7
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) = 8
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) = 9
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) = 10
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) = 11
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) = 12
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) = 13
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) = 14
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) = 15
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) = 16
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) = 17
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) = 18
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) = 19
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) = 20
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) = 21
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) = 22
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) = 23
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) = 24
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) = 25
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) = 26
+index (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = 27
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) = 28
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) = 29
+index (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) = 30
+index (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) = 31
+index (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) = 32
+index (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) = 33
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) = 34
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters) = 35
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) = 36
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) = 37
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) = 38
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) = 39
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) = 40
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) = 41
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) = 42
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) = 43
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) = 44
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) = 45
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) = 46
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) = 47
+index (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) = 48
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) = 49
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) = 50
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) = 51
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) = 52
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) = 53
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) = 54
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) = 55
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) = 56
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) = 57
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) = 58
+index (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) = 59
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) = 60
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) = 61
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) = 62
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) = 63
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) = 64
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) = 65
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) = 66
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) = 67
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) = 68
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) = 69
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) = 70
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) = 71
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) = 72
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) = 73
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) = 74
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) = 75
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) = 76
+index (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) = 77
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) = 78
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) = 79
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = 80
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) = 81
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) = 82
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) = 83
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) = 84
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) = 85
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) = 86
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) = 87
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) = 88
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) = 89
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) = 90
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) = 91
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) = 92
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) = 93
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) = 94
+index (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) = 95
+index (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) = 96
+index (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) = 97
+index (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) = 98
+index (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) = 99
+index (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) = 100
+index (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) = 101
+index (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) = 102
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) = 103
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) = 104
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) = 105
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) = 106
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) = 107
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) = 108
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) = 109
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) = 110
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) = 111
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) = 112
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) = 113
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) = 114
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) = 115
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) = 116
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) = 117
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) = 118
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) = 119
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) = 120
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) = 121
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) = 122
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) = 123
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) = 124
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) = 125
+index (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) = 126
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) = 127
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) = 128
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) = 129
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) = 130
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) = 131
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) = 132
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) = 133
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) = 134
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) = 135
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = 136
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) = 137
+index (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) = 138
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) = 139
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) = 140
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef) = 141
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) = 142
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters) = 143
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) = 144
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) = 145
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) = 146
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) = 147
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) = 148
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) = 149
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) = 150
+index (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) = 151
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) = 152
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) = 153
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) = 154
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec) = 155
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) = 156
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring) = 157
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) = 158
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) = 159
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec) = 160
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) = 161
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) = 162
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring) = 163
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) = 164
+index (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) = 165
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) = 166
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) = 167
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) = 168
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) = 169
+index (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) = 170
+index (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) = 171
+index (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) = 172
+index (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) = 173
+index (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) = 174
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) = 175
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) = 176
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) = 177
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) = 178
+index (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) = 179
+index (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) = 180
+index (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) = 181
+index (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) = 182
+index (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) = 183
+index (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) = 184
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets) = 185
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) = 186
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq) = 187
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget) = 188
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom) = 189
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom) = 190
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget) = 191
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget) = 192
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) = 193
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) = 194
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) = 195
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget) = 196
+index (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom) = 197
+index (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) = 198
+
+abbrev pub equal : Rule → Rule → Bool
+equal a b = eqb (index a) (index b)
+
+abbrev pub leader : Rule → Option Rule
+leader (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = Some r_dotted_name
+leader (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = Some r_attr
+leader (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) = Some r_attr
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) = Some r_bitwise_or
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) = Some r_bitwise_xor
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) = Some r_bitwise_and
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) = Some r_shift_expr
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) = Some r_sum
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) = Some r_term
+leader (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = Some r_primary
+leader (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) = Some r_t_primary
+leader _ = None
+
+abbrev pub left : Rule → Bool
+left (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = true
+left (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) = true
+left (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = true
+left (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) = true
+left _ = false
+
+abbrev pub rank : Rule → Bool → ℕ
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) _ = 26
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) _ = 25
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) _ = 24
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) _ = 23
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) _ = 22
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) _ = 2
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) _ = 21
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) _ = 20
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) _ = 1
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) _ = 1
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) _ = 0
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) _ = 0
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) _ = 2
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) _ = 1
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) _ = 0
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) _ = 2
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) _ = 1
+rank (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) _ = 24
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) _ = 0
+rank (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) _ = 1
+rank (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) _ = 0
+rank (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) _ = 1
+rank (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) _ = 0
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) _ = 4
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters) _ = 3
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) _ = 2
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) _ = 2
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) _ = 1
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) _ = 0
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) _ = 1
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) _ = 1
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) _ = 1
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) _ = 1
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) _ = 0
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) _ = 0
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) _ = 0
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) _ = 0
+rank (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) _ = 18
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) _ = 0
+rank (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) _ = 20
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) _ = 10
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) _ = 7
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) _ = 6
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) _ = 5
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) _ = 4
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) _ = 3
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) _ = 3
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) _ = 2
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) _ = 1
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) _ = 1
+rank (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) _ = 2
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) _ = 1
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) false = 2
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) true = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) _ = 9
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) _ = 9
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) _ = 8
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) _ = 5
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) _ = 4
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) _ = 0
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) _ = 3
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) _ = 8
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) _ = 1
+rank (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) _ = 0
+rank (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) _ = 0
+rank (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) _ = 0
+rank (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) _ = 1
+rank (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) _ = 0
+rank (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) _ = 0
+rank (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) _ = 0
+rank (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) _ = 18
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) _ = 17
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) _ = 19
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) _ = 18
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) _ = 20
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) _ = 19
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) _ = 18
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) _ = 16
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) _ = 15
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) _ = 14
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) _ = 13
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) _ = 1
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) _ = 12
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) _ = 11
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) _ = 10
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) _ = 9
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) _ = 8
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) _ = 7
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) _ = 6
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) _ = 5
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) _ = 4
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) _ = 3
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) _ = 20
+rank (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) _ = 19
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) _ = 2
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef) _ = 0
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) _ = 4
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters) _ = 3
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) _ = 2
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) _ = 2
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) _ = 1
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) _ = 0
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) _ = 1
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) _ = 1
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) _ = 1
+rank (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) _ = 1
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) _ = 1
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) _ = 1
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) _ = 1
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) _ = 0
+rank (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) _ = 1
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) _ = 0
+rank (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) _ = 20
+rank (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) _ = 19
+rank (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) _ = 18
+rank (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) _ = 1
+rank (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) _ = 0
+rank (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) _ = 19
+rank (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) _ = 18
+rank (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) _ = 2
+rank (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) _ = 0
+rank (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) _ = 1
+rank (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) _ = 0
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets) _ = 6
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) _ = 6
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq) _ = 6
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget) _ = 5
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom) _ = 4
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom) _ = 0
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget) _ = 5
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget) _ = 4
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) _ = 3
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) _ = 0
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) _ = 5
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget) _ = 4
+rank (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom) _ = 0
+rank (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) _ = 0
+
+abbrev pub body : Rule → Syntax Rule expr
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) = (choose
+    (alternative (group (next (opt (ref r_statements)) (next (atom is_EndOfFile false) end)))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) = (choose
+    (alternative (group (next (loop true (ref r_statement)) end))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) = (choose
+    (alternative (group (next (ref r_compound_stmt) end))
+    (alternative (group (next (ref r_simple_stmts) end))
+    none)))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) = (choose
+    (alternative (group (next (ref r_simple_stmt) (next (ahead false (atom is_Semi false)) (next (atom is_Newline false) end))))
+    (alternative (group (next (separated (atom is_Semi false) (ref r_simple_stmt)) (next (opt (atom is_Semi false)) (next (atom is_Newline false) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) = (choose
+    (alternative (group (next (ref r_assignment) end))
+    (alternative (group (next (ahead true (soft (codes "type"))) (next (ref r_type_alias) end)))
+    (alternative (group (next (ref r_star_expressions) end))
+    (alternative (group (next (ahead true (atom is_KwReturn false)) (next (ref r_return_stmt) end)))
+    (alternative (group (next (ahead true (choose (alternative (atom is_KwImport false) (alternative (atom is_KwFrom false) none)))) (next (ref r_import_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwRaise false)) (next (ref r_raise_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwPass false)) (next (ref r_pass_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwDel false)) (next (ref r_del_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwYield false)) (next (ref r_yield_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwAssert false)) (next (ref r_assert_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwBreak false)) (next (ref r_break_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwContinue false)) (next (ref r_continue_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwGlobal false)) (next (ref r_global_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwNonlocal false)) (next (ref r_nonlocal_stmt) end)))
+    none)))))))))))))))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) = (choose
+    (alternative (group (next (ahead true (choose (alternative (atom is_KwDef false) (alternative (atom is_At false) (alternative (atom is_KwAsync false) none))))) (next (ref r_function_def) end)))
+    (alternative (group (next (ahead true (atom is_KwIf false)) (next (ref r_if_stmt) end)))
+    (alternative (group (next (ahead true (choose (alternative (atom is_KwClass false) (alternative (atom is_At false) none)))) (next (ref r_class_def) end)))
+    (alternative (group (next (ahead true (choose (alternative (atom is_KwWith false) (alternative (atom is_KwAsync false) none)))) (next (ref r_with_stmt) end)))
+    (alternative (group (next (ahead true (choose (alternative (atom is_KwFor false) (alternative (atom is_KwAsync false) none)))) (next (ref r_for_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwTry false)) (next (ref r_try_stmt) end)))
+    (alternative (group (next (ahead true (atom is_KwWhile false)) (next (ref r_while_stmt) end)))
+    (alternative (group (next (ref r_match_stmt) end))
+    none)))))))))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) = (choose
+    (alternative (group (next (atom is_Name false) (next (atom is_Colon false) (next (ref r_expression) (next (opt (group (next (atom is_Equal false) (next (ref r_annotated_rhs) end)))) end)))))
+    (alternative (group (next (choose (alternative (group (next (atom is_Lpar false) (next (ref r_single_target) (next (atom is_Rpar false) end)))) (alternative (ref r_single_subscript_attribute_target) none))) (next (atom is_Colon false) (next (ref r_expression) (next (opt (group (next (atom is_Equal false) (next (ref r_annotated_rhs) end)))) end)))))
+    (alternative (group (next (loop true (group (next (ref r_star_targets) (next (atom is_Equal false) end)))) (next (ref r_annotated_rhs) (next (ahead false (atom is_Equal false)) (next (opt (choose none)) end)))))
+    (alternative (group (next (ref r_single_target) (next (ref r_augassign) (commit (next (ref r_annotated_rhs) end)))))
+    none)))))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) = (choose
+    (alternative (group (next (ref r_yield_expr) end))
+    (alternative (group (next (ref r_star_expressions) end))
+    none)))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) = (choose
+    (alternative (group (next (atom is_PlusEqual false) end))
+    (alternative (group (next (atom is_MinEqual false) end))
+    (alternative (group (next (atom is_StarEqual false) end))
+    (alternative (group (next (atom is_AtEqual false) end))
+    (alternative (group (next (atom is_SlashEqual false) end))
+    (alternative (group (next (atom is_PercentEqual false) end))
+    (alternative (group (next (atom is_AmperEqual false) end))
+    (alternative (group (next (atom is_VbarEqual false) end))
+    (alternative (group (next (atom is_CircumflexEqual false) end))
+    (alternative (group (next (atom is_LeftShiftEqual false) end))
+    (alternative (group (next (atom is_RightShiftEqual false) end))
+    (alternative (group (next (atom is_DoubleStarEqual false) end))
+    (alternative (group (next (atom is_DoubleSlashEqual false) end))
+    none))))))))))))))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) = (choose
+    (alternative (group (next (atom is_KwReturn false) (next (opt (ref r_star_expressions)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) = (choose
+    (alternative (group (next (atom is_KwRaise false) (next (ref r_expression) (next (opt (group (next (atom is_KwFrom false) (next (ref r_expression) end)))) end))))
+    (alternative (group (next (atom is_KwRaise false) end))
+    none)))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) = (choose
+    (alternative (group (next (atom is_KwPass false) end))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) = (choose
+    (alternative (group (next (atom is_KwBreak false) end))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) = (choose
+    (alternative (group (next (atom is_KwContinue false) end))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) = (choose
+    (alternative (group (next (atom is_KwGlobal false) (next (separated (atom is_Comma false) (atom is_Name false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) = (choose
+    (alternative (group (next (atom is_KwNonlocal false) (next (separated (atom is_Comma false) (atom is_Name false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) = (choose
+    (alternative (group (next (atom is_KwDel false) (next (ref r_del_targets) (next (ahead true (choose (alternative (atom is_Semi false) (alternative (atom is_Newline false) none)))) end))))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) = (choose
+    (alternative (group (next (ref r_yield_expr) end))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) = (choose
+    (alternative (group (next (atom is_KwAssert false) (next (ref r_expression) (next (opt (group (next (atom is_Comma false) (next (ref r_expression) end)))) end))))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) = (choose
+    (alternative (group (next (ref r_import_name) end))
+    (alternative (group (next (ref r_import_from) end))
+    none)))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) = (choose
+    (alternative (group (next (atom is_KwImport false) (next (ref r_dotted_as_names) end)))
+    none))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) = (choose
+    (alternative (group (next (atom is_KwFrom false) (next (loop false (choose (alternative (atom is_Dot false) (alternative (atom is_Ellipsis false) none)))) (next (ref r_dotted_name) (next (atom is_KwImport false) (next (ref r_import_from_targets) end))))))
+    (alternative (group (next (atom is_KwFrom false) (next (loop true (choose (alternative (atom is_Dot false) (alternative (atom is_Ellipsis false) none)))) (next (atom is_KwImport false) (next (ref r_import_from_targets) end)))))
+    none)))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) = (choose
+    (alternative (group (next (atom is_Lpar false) (next (ref r_import_from_as_names) (next (opt (atom is_Comma false)) (next (atom is_Rpar false) end)))))
+    (alternative (group (next (ref r_import_from_as_names) (next (ahead false (atom is_Comma false)) end)))
+    (alternative (group (next (atom is_Star false) end))
+    none))))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_import_from_as_name)) end))
+    none))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) = (choose
+    (alternative (group (next (atom is_Name false) (next (opt (group (next (atom is_KwAs false) (next (atom is_Name false) end)))) end)))
+    none))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_dotted_as_name)) end))
+    none))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) = (choose
+    (alternative (group (next (ref r_dotted_name) (next (opt (group (next (atom is_KwAs false) (next (atom is_Name false) end)))) end)))
+    none))
+body (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = (choose
+    (alternative (group (next (ref r_dotted_name) (next (atom is_Dot false) (next (atom is_Name false) end))))
+    (alternative (group (next (atom is_Name false) end))
+    none)))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) = (choose
+    (alternative (group (next (atom is_Newline false) (next (atom is_Indent false) (next (ref r_statements) (next (atom is_Dedent false) end)))))
+    (alternative (group (next (ref r_simple_stmts) end))
+    none)))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) = (choose
+    (alternative (group (next (loop true (group (next (atom is_At false) (next (ref r_named_expression) (next (atom is_Newline false) end))))) end))
+    none))
+body (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) = (choose
+    (alternative (group (next (ref r_decorators) (next (ref r_class_def_raw) end)))
+    (alternative (group (next (ref r_class_def_raw) end))
+    none)))
+body (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) = (choose
+    (alternative (group (next (atom is_KwClass false) (next (atom is_Name false) (next (opt (ref r_type_params)) (next (opt (group (next (atom is_Lpar false) (next (opt (ref r_arguments)) (next (atom is_Rpar false) end))))) (next (atom is_Colon false) (next (ref r_block) end)))))))
+    none))
+body (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) = (choose
+    (alternative (group (next (ref r_decorators) (next (ref r_function_def_raw) end)))
+    (alternative (group (next (ref r_function_def_raw) end))
+    none)))
+body (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) = (choose
+    (alternative (group (next (atom is_KwDef false) (next (atom is_Name false) (next (opt (ref r_type_params)) (next (atom is_Lpar false) (next (opt (ref r_params)) (next (atom is_Rpar false) (next (opt (group (next (atom is_Rarrow false) (next (ref r_expression) end)))) (next (atom is_Colon false) (next (opt (ref r_func_type_comment)) (next (ref r_block) end)))))))))))
+    (alternative (group (next (atom is_KwAsync false) (next (atom is_KwDef false) (next (atom is_Name false) (next (opt (ref r_type_params)) (next (atom is_Lpar false) (next (opt (ref r_params)) (next (atom is_Rpar false) (next (opt (group (next (atom is_Rarrow false) (next (ref r_expression) end)))) (next (atom is_Colon false) (next (opt (ref r_func_type_comment)) (next (ref r_block) end))))))))))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) = (choose
+    (alternative (group (next (ref r_parameters) end))
+    none))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters) = (choose
+    (alternative (group (next (ref r_slash_no_default) (next (loop false (ref r_param_no_default)) (next (loop false (ref r_param_with_default)) (next (opt (ref r_star_etc)) end)))))
+    (alternative (group (next (ref r_slash_with_default) (next (loop false (ref r_param_with_default)) (next (opt (ref r_star_etc)) end))))
+    (alternative (group (next (loop true (ref r_param_no_default)) (next (loop false (ref r_param_with_default)) (next (opt (ref r_star_etc)) end))))
+    (alternative (group (next (loop true (ref r_param_with_default)) (next (opt (ref r_star_etc)) end)))
+    (alternative (group (next (ref r_star_etc) end))
+    none))))))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) = (choose
+    (alternative (group (next (loop true (ref r_param_no_default)) (next (atom is_Slash false) (next (atom is_Comma false) end))))
+    (alternative (group (next (loop true (ref r_param_no_default)) (next (atom is_Slash false) (next (ahead true (atom is_Rpar false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) = (choose
+    (alternative (group (next (loop false (ref r_param_no_default)) (next (loop true (ref r_param_with_default)) (next (atom is_Slash false) (next (atom is_Comma false) end)))))
+    (alternative (group (next (loop false (ref r_param_no_default)) (next (loop true (ref r_param_with_default)) (next (atom is_Slash false) (next (ahead true (atom is_Rpar false)) end)))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) = (choose
+    (alternative (group (next (atom is_Star false) (next (ref r_param_no_default) (next (loop false (ref r_param_maybe_default)) (next (opt (ref r_kwds)) end)))))
+    (alternative (group (next (atom is_Star false) (next (ref r_param_no_default_star_annotation) (next (loop false (ref r_param_maybe_default)) (next (opt (ref r_kwds)) end)))))
+    (alternative (group (next (atom is_Star false) (next (atom is_Comma false) (next (loop true (ref r_param_maybe_default)) (next (opt (ref r_kwds)) end)))))
+    (alternative (group (next (ref r_kwds) end))
+    none)))))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) = (choose
+    (alternative (group (next (atom is_DoubleStar false) (next (ref r_param_no_default) end)))
+    none))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) = (choose
+    (alternative (group (next (ref r_param) (next (atom is_Comma false) (next (opt (choose none)) end))))
+    (alternative (group (next (ref r_param) (next (opt (choose none)) (next (ahead true (atom is_Rpar false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) = (choose
+    (alternative (group (next (ref r_param_star_annotation) (next (atom is_Comma false) (next (opt (choose none)) end))))
+    (alternative (group (next (ref r_param_star_annotation) (next (opt (choose none)) (next (ahead true (atom is_Rpar false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) = (choose
+    (alternative (group (next (ref r_param) (next (ref r_default) (next (atom is_Comma false) (next (opt (choose none)) end)))))
+    (alternative (group (next (ref r_param) (next (ref r_default) (next (opt (choose none)) (next (ahead true (atom is_Rpar false)) end)))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) = (choose
+    (alternative (group (next (ref r_param) (next (opt (ref r_default)) (next (atom is_Comma false) (next (opt (choose none)) end)))))
+    (alternative (group (next (ref r_param) (next (opt (ref r_default)) (next (opt (choose none)) (next (ahead true (atom is_Rpar false)) end)))))
+    none)))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) = (choose
+    (alternative (group (next (atom is_Name false) (next (opt (ref r_annotation)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) = (choose
+    (alternative (group (next (atom is_Name false) (next (ref r_star_annotation) end)))
+    none))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) = (choose
+    (alternative (group (next (atom is_Colon false) (next (ref r_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) = (choose
+    (alternative (group (next (atom is_Colon false) (next (ref r_star_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) = (choose
+    (alternative (group (next (atom is_Equal false) (next (ref r_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) = (choose
+    (alternative (group (next (atom is_KwIf false) (next (ref r_named_expression) (next (atom is_Colon false) (next (ref r_block) (next (ref r_elif_stmt) end))))))
+    (alternative (group (next (atom is_KwIf false) (next (ref r_named_expression) (next (atom is_Colon false) (next (ref r_block) (next (opt (ref r_else_block)) end))))))
+    none)))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) = (choose
+    (alternative (group (next (atom is_KwElif false) (next (ref r_named_expression) (next (atom is_Colon false) (next (ref r_block) (next (ref r_elif_stmt) end))))))
+    (alternative (group (next (atom is_KwElif false) (next (ref r_named_expression) (next (atom is_Colon false) (next (ref r_block) (next (opt (ref r_else_block)) end))))))
+    none)))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) = (choose
+    (alternative (group (next (atom is_KwElse false) (next (atom is_Colon true) (next (ref r_block) end))))
+    none))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) = (choose
+    (alternative (group (next (atom is_KwWhile false) (next (ref r_named_expression) (next (atom is_Colon false) (next (ref r_block) (next (opt (ref r_else_block)) end))))))
+    none))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) = (choose
+    (alternative (group (next (atom is_KwFor false) (next (ref r_star_targets) (next (atom is_KwIn false) (commit (next (ref r_star_expressions) (next (atom is_Colon false) (next (opt (choose none)) (next (ref r_block) (next (opt (ref r_else_block)) end))))))))))
+    (alternative (group (next (atom is_KwAsync false) (next (atom is_KwFor false) (next (ref r_star_targets) (next (atom is_KwIn false) (commit (next (ref r_star_expressions) (next (atom is_Colon false) (next (opt (choose none)) (next (ref r_block) (next (opt (ref r_else_block)) end)))))))))))
+    none)))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) = (choose
+    (alternative (group (next (atom is_KwWith false) (next (atom is_Lpar false) (next (separated (atom is_Comma false) (ref r_with_item)) (next (opt (atom is_Comma false)) (next (atom is_Rpar false) (next (atom is_Colon false) (next (opt (choose none)) (next (ref r_block) end)))))))))
+    (alternative (group (next (atom is_KwWith false) (next (separated (atom is_Comma false) (ref r_with_item)) (next (atom is_Colon false) (next (opt (choose none)) (next (ref r_block) end))))))
+    (alternative (group (next (atom is_KwAsync false) (next (atom is_KwWith false) (next (atom is_Lpar false) (next (separated (atom is_Comma false) (ref r_with_item)) (next (opt (atom is_Comma false)) (next (atom is_Rpar false) (next (atom is_Colon false) (next (ref r_block) end)))))))))
+    (alternative (group (next (atom is_KwAsync false) (next (atom is_KwWith false) (next (separated (atom is_Comma false) (ref r_with_item)) (next (atom is_Colon false) (next (opt (choose none)) (next (ref r_block) end)))))))
+    none)))))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) = (choose
+    (alternative (group (next (ref r_expression) (next (atom is_KwAs false) (next (ref r_star_target) (next (ahead true (choose (alternative (atom is_Comma false) (alternative (atom is_Rpar false) (alternative (atom is_Colon false) none))))) end)))))
+    (alternative (group (next (ref r_expression) end))
+    none)))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) = (choose
+    (alternative (group (next (atom is_KwTry false) (next (atom is_Colon true) (next (ref r_block) (next (ref r_finally_block) end)))))
+    (alternative (group (next (atom is_KwTry false) (next (atom is_Colon true) (next (ref r_block) (next (loop true (ref r_except_block)) (next (opt (ref r_else_block)) (next (opt (ref r_finally_block)) end)))))))
+    (alternative (group (next (atom is_KwTry false) (next (atom is_Colon true) (next (ref r_block) (next (loop true (ref r_except_star_block)) (next (opt (ref r_else_block)) (next (opt (ref r_finally_block)) end)))))))
+    none))))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) = (choose
+    (alternative (group (next (atom is_KwExcept false) (next (ref r_expression) (next (atom is_Colon false) (next (ref r_block) end)))))
+    (alternative (group (next (atom is_KwExcept false) (next (ref r_expression) (next (atom is_KwAs false) (next (atom is_Name false) (next (atom is_Colon false) (next (ref r_block) end)))))))
+    (alternative (group (next (atom is_KwExcept false) (next (ref r_expressions) (next (atom is_Colon false) (next (ref r_block) end)))))
+    (alternative (group (next (atom is_KwExcept false) (next (atom is_Colon false) (next (ref r_block) end))))
+    none)))))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) = (choose
+    (alternative (group (next (atom is_KwExcept false) (next (atom is_Star false) (next (ref r_expression) (next (atom is_Colon false) (next (ref r_block) end))))))
+    (alternative (group (next (atom is_KwExcept false) (next (atom is_Star false) (next (ref r_expression) (next (atom is_KwAs false) (next (atom is_Name false) (next (atom is_Colon false) (next (ref r_block) end))))))))
+    (alternative (group (next (atom is_KwExcept false) (next (atom is_Star false) (next (ref r_expressions) (next (atom is_Colon false) (next (ref r_block) end))))))
+    none))))
+body (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) = (choose
+    (alternative (group (next (atom is_KwFinally false) (next (atom is_Colon true) (next (ref r_block) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) = (choose
+    (alternative (group (next (soft (codes "match")) (next (ref r_subject_expr) (next (atom is_Colon false) (next (atom is_Newline false) (next (atom is_Indent false) (next (loop true (ref r_case_block)) (next (atom is_Dedent false) end))))))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) = (choose
+    (alternative (group (next (ref r_star_named_expression) (next (atom is_Comma false) (next (opt (ref r_star_named_expressions)) end))))
+    (alternative (group (next (ref r_named_expression) end))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) = (choose
+    (alternative (group (next (soft (codes "case")) (next (ref r_patterns) (next (opt (ref r_guard)) (next (atom is_Colon false) (next (ref r_block) end))))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) = (choose
+    (alternative (group (next (atom is_KwIf false) (next (ref r_named_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) = (choose
+    (alternative (group (next (ref r_open_sequence_pattern) end))
+    (alternative (group (next (ref r_pattern) end))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) = (choose
+    (alternative (group (next (ref r_as_pattern) end))
+    (alternative (group (next (ref r_or_pattern) end))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) = (choose
+    (alternative (group (next (ref r_or_pattern) (next (atom is_KwAs false) (next (ref r_pattern_capture_target) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) = (choose
+    (alternative (group (next (separated (atom is_Vbar false) (ref r_closed_pattern)) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) = (choose
+    (alternative (group (next (ref r_literal_pattern) end))
+    (alternative (group (next (ref r_capture_pattern) end))
+    (alternative (group (next (ref r_wildcard_pattern) end))
+    (alternative (group (next (ref r_value_pattern) end))
+    (alternative (group (next (ref r_group_pattern) end))
+    (alternative (group (next (ref r_sequence_pattern) end))
+    (alternative (group (next (ref r_mapping_pattern) end))
+    (alternative (group (next (ref r_class_pattern) end))
+    none)))))))))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) = (choose
+    (alternative (group (next (ref r_signed_number) (next (ahead false (choose (alternative (atom is_Plus false) (alternative (atom is_Minus false) none)))) end)))
+    (alternative (group (next (ref r_complex_number) end))
+    (alternative (group (next (ref r_strings) end))
+    (alternative (group (next (atom is_KwNone false) end))
+    (alternative (group (next (atom is_KwTrue false) end))
+    (alternative (group (next (atom is_KwFalse false) end))
+    none)))))))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) = (choose
+    (alternative (group (next (ref r_signed_number) (next (ahead false (choose (alternative (atom is_Plus false) (alternative (atom is_Minus false) none)))) end)))
+    (alternative (group (next (ref r_complex_number) end))
+    (alternative (group (next (ahead true (choose (alternative (atom is_String false) (alternative (atom is_FstringStart false) (alternative (atom is_TstringStart false) none))))) (next (ref r_strings) end)))
+    (alternative (group (next (atom is_KwNone false) end))
+    (alternative (group (next (atom is_KwTrue false) end))
+    (alternative (group (next (atom is_KwFalse false) end))
+    none)))))))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) = (choose
+    (alternative (group (next (ref r_signed_real_number) (next (atom is_Plus false) (next (ref r_imaginary_number) end))))
+    (alternative (group (next (ref r_signed_real_number) (next (atom is_Minus false) (next (ref r_imaginary_number) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) = (choose
+    (alternative (group (next (atom is_Number false) end))
+    (alternative (group (next (atom is_Minus false) (next (atom is_Number false) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) = (choose
+    (alternative (group (next (ref r_real_number) end))
+    (alternative (group (next (atom is_Minus false) (next (ref r_real_number) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) = (choose
+    (alternative (group (next (atom is_Number false) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) = (choose
+    (alternative (group (next (atom is_Number false) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) = (choose
+    (alternative (group (next (ref r_pattern_capture_target) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) = (choose
+    (alternative (group (next (ahead false (soft (codes "_"))) (next (atom is_Name false) (next (ahead false (choose (alternative (atom is_Dot false) (alternative (atom is_Lpar false) (alternative (atom is_Equal false) none))))) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) = (choose
+    (alternative (group (next (soft (codes "_")) (next (ahead false (atom is_Equal false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) = (choose
+    (alternative (group (next (ref r_attr) (next (ahead false (choose (alternative (atom is_Dot false) (alternative (atom is_Lpar false) (alternative (atom is_Equal false) none))))) end)))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = (choose
+    (alternative (group (next (ref r_name_or_attr) (next (atom is_Dot false) (next (atom is_Name false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) = (choose
+    (alternative (group (next (ref r_attr) end))
+    (alternative (group (next (atom is_Name false) end))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) = (choose
+    (alternative (group (next (atom is_Lpar false) (next (ref r_pattern) (next (atom is_Rpar false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) = (choose
+    (alternative (group (next (atom is_Lsqb false) (next (opt (ref r_maybe_sequence_pattern)) (next (atom is_Rsqb false) end))))
+    (alternative (group (next (atom is_Lpar false) (next (opt (ref r_open_sequence_pattern)) (next (atom is_Rpar false) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) = (choose
+    (alternative (group (next (ref r_maybe_star_pattern) (next (atom is_Comma false) (next (opt (ref r_maybe_sequence_pattern)) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_maybe_star_pattern)) (next (opt (atom is_Comma false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) = (choose
+    (alternative (group (next (ref r_star_pattern) end))
+    (alternative (group (next (ref r_pattern) end))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) = (choose
+    (alternative (group (next (atom is_Star false) (next (ref r_pattern_capture_target) end)))
+    (alternative (group (next (atom is_Star false) (next (ref r_wildcard_pattern) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (atom is_Rbrace false) end)))
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_double_star_pattern) (next (opt (atom is_Comma false)) (next (atom is_Rbrace false) end)))))
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_items_pattern) (next (atom is_Comma false) (next (ref r_double_star_pattern) (next (opt (atom is_Comma false)) (next (atom is_Rbrace false) end)))))))
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_items_pattern) (next (opt (atom is_Comma false)) (next (atom is_Rbrace false) end)))))
+    none)))))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_key_value_pattern)) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) = (choose
+    (alternative (group (next (choose (alternative (ref r_literal_expr) (alternative (ref r_attr) none))) (next (atom is_Colon false) (next (ref r_pattern) end))))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) = (choose
+    (alternative (group (next (atom is_DoubleStar false) (next (ref r_pattern_capture_target) end)))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) = (choose
+    (alternative (group (next (ref r_name_or_attr) (next (atom is_Lpar false) (next (atom is_Rpar false) end))))
+    (alternative (group (next (ref r_name_or_attr) (next (atom is_Lpar false) (next (ref r_positional_patterns) (next (opt (atom is_Comma false)) (next (atom is_Rpar false) end))))))
+    (alternative (group (next (ref r_name_or_attr) (next (atom is_Lpar false) (next (ref r_keyword_patterns) (next (opt (atom is_Comma false)) (next (atom is_Rpar false) end))))))
+    (alternative (group (next (ref r_name_or_attr) (next (atom is_Lpar false) (next (ref r_positional_patterns) (next (atom is_Comma false) (next (ref r_keyword_patterns) (next (opt (atom is_Comma false)) (next (atom is_Rpar false) end))))))))
+    none)))))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_pattern)) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_keyword_pattern)) end))
+    none))
+body (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) = (choose
+    (alternative (group (next (atom is_Name false) (next (atom is_Equal false) (next (ref r_pattern) end))))
+    none))
+body (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) = (choose
+    (alternative (group (next (soft (codes "type")) (next (atom is_Name false) (next (opt (ref r_type_params)) (next (atom is_Equal false) (next (ref r_expression) end))))))
+    none))
+body (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) = (choose
+    (alternative (group (next (atom is_Lsqb false) (next (ref r_type_param_seq) (next (atom is_Rsqb false) end))))
+    none))
+body (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_type_param)) (next (opt (atom is_Comma false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) = (choose
+    (alternative (group (next (atom is_Name false) (next (opt (ref r_type_param_bound)) (next (opt (ref r_type_param_default)) end))))
+    (alternative (group (next (atom is_Star false) (next (atom is_Name false) (next (opt (ref r_type_param_starred_default)) end))))
+    (alternative (group (next (atom is_DoubleStar false) (next (atom is_Name false) (next (opt (ref r_type_param_default)) end))))
+    none))))
+body (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) = (choose
+    (alternative (group (next (atom is_Colon false) (next (ref r_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) = (choose
+    (alternative (group (next (atom is_Equal false) (next (ref r_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) = (choose
+    (alternative (group (next (atom is_Equal false) (next (ref r_star_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) = (choose
+    (alternative (group (next (ref r_expression) (next (loop true (group (next (atom is_Comma false) (next (ref r_expression) end)))) (next (opt (atom is_Comma false)) end))))
+    (alternative (group (next (ref r_expression) (next (atom is_Comma false) end)))
+    (alternative (group (next (ref r_expression) end))
+    none))))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) = (choose
+    (alternative (group (next (ref r_disjunction) (next (atom is_KwIf false) (next (ref r_disjunction) (next (atom is_KwElse false) (next (ref r_expression) end))))))
+    (alternative (group (next (ref r_disjunction) end))
+    (alternative (group (next (ref r_lambdef) end))
+    none))))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) = (choose
+    (alternative (group (next (atom is_KwYield false) (next (atom is_KwFrom false) (next (ref r_expression) end))))
+    (alternative (group (next (atom is_KwYield false) (next (opt (ref r_star_expressions)) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) = (choose
+    (alternative (group (next (ref r_star_expression) (next (loop true (group (next (atom is_Comma false) (next (ref r_star_expression) end)))) (next (opt (atom is_Comma false)) end))))
+    (alternative (group (next (ref r_star_expression) (next (atom is_Comma false) end)))
+    (alternative (group (next (ref r_star_expression) end))
+    none))))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) = (choose
+    (alternative (group (next (atom is_Star false) (next (ref r_bitwise_or) end)))
+    (alternative (group (next (ref r_expression) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_star_named_expression)) (next (opt (atom is_Comma false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) = (choose
+    (alternative (group (next (atom is_Star false) (next (ref r_bitwise_or) end)))
+    (alternative (group (next (ref r_named_expression) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) = (choose
+    (alternative (group (next (atom is_Name false) (next (atom is_ColonEqual false) (commit (next (ref r_expression) end)))))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) = (choose
+    (alternative (group (next (ref r_assignment_expression) end))
+    (alternative (group (next (ref r_expression) (next (ahead false (atom is_ColonEqual false)) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) = (choose
+    (alternative (group (next (ref r_conjunction) (next (loop true (group (next (atom is_KwOr false) (next (ref r_conjunction) end)))) end)))
+    (alternative (group (next (ref r_conjunction) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) = (choose
+    (alternative (group (next (ref r_inversion) (next (loop true (group (next (atom is_KwAnd false) (next (ref r_inversion) end)))) end)))
+    (alternative (group (next (ref r_inversion) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) = (choose
+    (alternative (group (next (atom is_KwNot false) (next (ref r_inversion) end)))
+    (alternative (group (next (ref r_comparison) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) = (choose
+    (alternative (group (next (ref r_bitwise_or) (next (loop true (ref r_compare_op_bitwise_or_pair)) end)))
+    (alternative (group (next (ref r_bitwise_or) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) = (choose
+    (alternative (group (next (ref r_eq_bitwise_or) end))
+    (alternative (group (next (ref r_noteq_bitwise_or) end))
+    (alternative (group (next (ref r_lte_bitwise_or) end))
+    (alternative (group (next (ref r_lt_bitwise_or) end))
+    (alternative (group (next (ref r_gte_bitwise_or) end))
+    (alternative (group (next (ref r_gt_bitwise_or) end))
+    (alternative (group (next (ref r_notin_bitwise_or) end))
+    (alternative (group (next (ref r_in_bitwise_or) end))
+    (alternative (group (next (ref r_isnot_bitwise_or) end))
+    (alternative (group (next (ref r_is_bitwise_or) end))
+    none)))))))))))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) = (choose
+    (alternative (group (next (atom is_EqEqual false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) = (choose
+    (alternative (group (next (atom is_NotEqual false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) = (choose
+    (alternative (group (next (atom is_LessEqual false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) = (choose
+    (alternative (group (next (atom is_Less false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) = (choose
+    (alternative (group (next (atom is_GreaterEqual false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) = (choose
+    (alternative (group (next (atom is_Greater false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) = (choose
+    (alternative (group (next (atom is_KwNot false) (next (atom is_KwIn false) (next (ref r_bitwise_or) end))))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) = (choose
+    (alternative (group (next (atom is_KwIn false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) = (choose
+    (alternative (group (next (atom is_KwIs false) (next (atom is_KwNot false) (next (ref r_bitwise_or) end))))
+    none))
+body (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) = (choose
+    (alternative (group (next (atom is_KwIs false) (next (ref r_bitwise_or) end)))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) = (choose
+    (alternative (group (next (ref r_bitwise_or) (next (atom is_Vbar false) (next (ref r_bitwise_xor) end))))
+    (alternative (group (next (ref r_bitwise_xor) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) = (choose
+    (alternative (group (next (ref r_bitwise_xor) (next (atom is_Circumflex false) (next (ref r_bitwise_and) end))))
+    (alternative (group (next (ref r_bitwise_and) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) = (choose
+    (alternative (group (next (ref r_bitwise_and) (next (atom is_Amper false) (next (ref r_shift_expr) end))))
+    (alternative (group (next (ref r_shift_expr) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) = (choose
+    (alternative (group (next (ref r_shift_expr) (next (atom is_LeftShift false) (next (ref r_sum) end))))
+    (alternative (group (next (ref r_shift_expr) (next (atom is_RightShift false) (next (ref r_sum) end))))
+    (alternative (group (next (ref r_sum) end))
+    none))))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) = (choose
+    (alternative (group (next (ref r_sum) (next (atom is_Plus false) (next (ref r_term) end))))
+    (alternative (group (next (ref r_sum) (next (atom is_Minus false) (next (ref r_term) end))))
+    (alternative (group (next (ref r_term) end))
+    none))))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) = (choose
+    (alternative (group (next (ref r_term) (next (atom is_Star false) (next (ref r_factor) end))))
+    (alternative (group (next (ref r_term) (next (atom is_Slash false) (next (ref r_factor) end))))
+    (alternative (group (next (ref r_term) (next (atom is_DoubleSlash false) (next (ref r_factor) end))))
+    (alternative (group (next (ref r_term) (next (atom is_Percent false) (next (ref r_factor) end))))
+    (alternative (group (next (ref r_term) (next (atom is_At false) (next (ref r_factor) end))))
+    (alternative (group (next (ref r_factor) end))
+    none)))))))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) = (choose
+    (alternative (group (next (atom is_Plus false) (next (ref r_factor) end)))
+    (alternative (group (next (atom is_Minus false) (next (ref r_factor) end)))
+    (alternative (group (next (atom is_Tilde false) (next (ref r_factor) end)))
+    (alternative (group (next (ref r_power) end))
+    none)))))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) = (choose
+    (alternative (group (next (ref r_await_primary) (next (atom is_DoubleStar false) (next (ref r_factor) end))))
+    (alternative (group (next (ref r_await_primary) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) = (choose
+    (alternative (group (next (atom is_KwAwait false) (next (ref r_primary) end)))
+    (alternative (group (next (ref r_primary) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = (choose
+    (alternative (group (next (ref r_primary) (next (atom is_Dot false) (next (atom is_Name false) end))))
+    (alternative (group (next (ref r_primary) (next (ref r_genexp) end)))
+    (alternative (group (next (ref r_primary) (next (atom is_Lpar false) (next (opt (ref r_arguments)) (next (atom is_Rpar false) end)))))
+    (alternative (group (next (ref r_primary) (next (atom is_Lsqb false) (next (ref r_slices) (next (atom is_Rsqb false) end)))))
+    (alternative (group (next (ref r_atom) end))
+    none))))))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) = (choose
+    (alternative (group (next (ref r_slice) (next (ahead false (atom is_Comma false)) end)))
+    (alternative (group (next (separated (atom is_Comma false) (choose (alternative (ref r_slice) (alternative (ref r_starred_expression) none)))) (next (opt (atom is_Comma false)) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) = (choose
+    (alternative (group (next (opt (ref r_expression)) (next (atom is_Colon false) (next (opt (ref r_expression)) (next (opt (group (next (atom is_Colon false) (next (opt (ref r_expression)) end)))) end)))))
+    (alternative (group (next (ref r_named_expression) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) = (choose
+    (alternative (group (next (atom is_Name false) end))
+    (alternative (group (next (atom is_KwTrue false) end))
+    (alternative (group (next (atom is_KwFalse false) end))
+    (alternative (group (next (atom is_KwNone false) end))
+    (alternative (group (next (ahead true (choose (alternative (atom is_String false) (alternative (atom is_FstringStart false) (alternative (atom is_TstringStart false) none))))) (next (ref r_strings) end)))
+    (alternative (group (next (atom is_Number false) end))
+    (alternative (group (next (ahead true (atom is_Lpar false)) (next (choose (alternative (ref r_tuple) (alternative (ref r_group) (alternative (ref r_genexp) none)))) end)))
+    (alternative (group (next (ahead true (atom is_Lsqb false)) (next (choose (alternative (ref r_list) (alternative (ref r_listcomp) none))) end)))
+    (alternative (group (next (ahead true (atom is_Lbrace false)) (next (choose (alternative (ref r_dict) (alternative (ref r_set) (alternative (ref r_dictcomp) (alternative (ref r_setcomp) none))))) end)))
+    (alternative (group (next (atom is_Ellipsis false) end))
+    none)))))))))))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) = (choose
+    (alternative (group (next (atom is_Lpar false) (next (choose (alternative (ref r_yield_expr) (alternative (ref r_named_expression) none))) (next (atom is_Rpar false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef) = (choose
+    (alternative (group (next (atom is_KwLambda false) (next (opt (ref r_lambda_params)) (next (atom is_Colon false) (next (ref r_expression) end)))))
+    none))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) = (choose
+    (alternative (group (next (ref r_lambda_parameters) end))
+    none))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters) = (choose
+    (alternative (group (next (ref r_lambda_slash_no_default) (next (loop false (ref r_lambda_param_no_default)) (next (loop false (ref r_lambda_param_with_default)) (next (opt (ref r_lambda_star_etc)) end)))))
+    (alternative (group (next (ref r_lambda_slash_with_default) (next (loop false (ref r_lambda_param_with_default)) (next (opt (ref r_lambda_star_etc)) end))))
+    (alternative (group (next (loop true (ref r_lambda_param_no_default)) (next (loop false (ref r_lambda_param_with_default)) (next (opt (ref r_lambda_star_etc)) end))))
+    (alternative (group (next (loop true (ref r_lambda_param_with_default)) (next (opt (ref r_lambda_star_etc)) end)))
+    (alternative (group (next (ref r_lambda_star_etc) end))
+    none))))))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) = (choose
+    (alternative (group (next (loop true (ref r_lambda_param_no_default)) (next (atom is_Slash false) (next (atom is_Comma false) end))))
+    (alternative (group (next (loop true (ref r_lambda_param_no_default)) (next (atom is_Slash false) (next (ahead true (atom is_Colon false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) = (choose
+    (alternative (group (next (loop false (ref r_lambda_param_no_default)) (next (loop true (ref r_lambda_param_with_default)) (next (atom is_Slash false) (next (atom is_Comma false) end)))))
+    (alternative (group (next (loop false (ref r_lambda_param_no_default)) (next (loop true (ref r_lambda_param_with_default)) (next (atom is_Slash false) (next (ahead true (atom is_Colon false)) end)))))
+    none)))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) = (choose
+    (alternative (group (next (atom is_Star false) (next (ref r_lambda_param_no_default) (next (loop false (ref r_lambda_param_maybe_default)) (next (opt (ref r_lambda_kwds)) end)))))
+    (alternative (group (next (atom is_Star false) (next (atom is_Comma false) (next (loop true (ref r_lambda_param_maybe_default)) (next (opt (ref r_lambda_kwds)) end)))))
+    (alternative (group (next (ref r_lambda_kwds) end))
+    none))))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) = (choose
+    (alternative (group (next (atom is_DoubleStar false) (next (ref r_lambda_param_no_default) end)))
+    none))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) = (choose
+    (alternative (group (next (ref r_lambda_param) (next (atom is_Comma false) end)))
+    (alternative (group (next (ref r_lambda_param) (next (ahead true (atom is_Colon false)) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) = (choose
+    (alternative (group (next (ref r_lambda_param) (next (ref r_default) (next (atom is_Comma false) end))))
+    (alternative (group (next (ref r_lambda_param) (next (ref r_default) (next (ahead true (atom is_Colon false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) = (choose
+    (alternative (group (next (ref r_lambda_param) (next (opt (ref r_default)) (next (atom is_Comma false) end))))
+    (alternative (group (next (ref r_lambda_param) (next (opt (ref r_default)) (next (ahead true (atom is_Colon false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) = (choose
+    (alternative (group (next (atom is_Name false) end))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) = (choose
+    (alternative (group (next (ref r_fstring_replacement_field) end))
+    (alternative (group (next (atom is_FstringMiddle false) end))
+    none)))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_annotated_rhs) (next (opt (atom is_Equal false)) (next (opt (ref r_fstring_conversion)) (next (opt (ref r_fstring_full_format_spec)) (next (atom is_Rbrace false) end)))))))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) = (choose
+    (alternative (group (next (atom is_Exclamation false) (next (atom is_Name false) end)))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec) = (choose
+    (alternative (group (next (atom is_Colon false) (next (loop false (ref r_fstring_format_spec)) end)))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) = (choose
+    (alternative (group (next (atom is_FstringMiddle false) end))
+    (alternative (group (next (ref r_fstring_replacement_field) end))
+    none)))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring) = (choose
+    (alternative (group (next (atom is_FstringStart false) (next (loop false (ref r_fstring_middle)) (next (atom is_FstringEnd false) end))))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_annotated_rhs) (next (opt (atom is_Equal false)) (next (opt (ref r_fstring_conversion)) (next (opt (ref r_tstring_full_format_spec)) (next (atom is_Rbrace false) end)))))))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) = (choose
+    (alternative (group (next (atom is_TstringMiddle false) end))
+    (alternative (group (next (ref r_tstring_format_spec_replacement_field) end))
+    none)))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec) = (choose
+    (alternative (group (next (atom is_Colon false) (next (loop false (ref r_tstring_format_spec)) end)))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_annotated_rhs) (next (opt (atom is_Equal false)) (next (opt (ref r_fstring_conversion)) (next (opt (ref r_tstring_full_format_spec)) (next (atom is_Rbrace false) end)))))))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) = (choose
+    (alternative (group (next (ref r_tstring_replacement_field) end))
+    (alternative (group (next (atom is_TstringMiddle false) end))
+    none)))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring) = (choose
+    (alternative (group (next (atom is_TstringStart false) (next (loop false (ref r_tstring_middle)) (next (atom is_TstringEnd false) end))))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) = (choose
+    (alternative (group (next (atom is_String false) end))
+    none))
+body (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) = (choose
+    (alternative (group (next (loop true (choose (alternative (ref r_fstring) (alternative (ref r_string) none)))) end))
+    (alternative (group (next (loop true (ref r_tstring)) end))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) = (choose
+    (alternative (group (next (atom is_Lsqb false) (next (opt (ref r_star_named_expressions)) (next (atom is_Rsqb false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) = (choose
+    (alternative (group (next (atom is_Lpar false) (next (opt (group (next (ref r_star_named_expression) (next (atom is_Comma false) (next (opt (ref r_star_named_expressions)) end))))) (next (atom is_Rpar false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_star_named_expressions) (next (atom is_Rbrace false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (opt (ref r_double_starred_kvpairs)) (next (atom is_Rbrace false) end))))
+    none))
+body (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_double_starred_kvpair)) (next (opt (atom is_Comma false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) = (choose
+    (alternative (group (next (atom is_DoubleStar false) (next (ref r_bitwise_or) end)))
+    (alternative (group (next (ref r_kvpair) end))
+    none)))
+body (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) = (choose
+    (alternative (group (next (ref r_expression) (next (atom is_Colon false) (next (ref r_expression) end))))
+    none))
+body (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) = (choose
+    (alternative (group (next (loop true (ref r_for_if_clause)) end))
+    none))
+body (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) = (choose
+    (alternative (group (next (atom is_KwAsync false) (next (atom is_KwFor false) (next (ref r_star_targets) (next (atom is_KwIn false) (commit (next (ref r_disjunction) (next (loop false (group (next (atom is_KwIf false) (next (ref r_disjunction) end)))) end))))))))
+    (alternative (group (next (atom is_KwFor false) (next (ref r_star_targets) (next (atom is_KwIn false) (commit (next (ref r_disjunction) (next (loop false (group (next (atom is_KwIf false) (next (ref r_disjunction) end)))) end)))))))
+    none)))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) = (choose
+    (alternative (group (next (atom is_Lsqb false) (next (ref r_named_expression) (next (ref r_for_if_clauses) (next (atom is_Rsqb false) end)))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_named_expression) (next (ref r_for_if_clauses) (next (atom is_Rbrace false) end)))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) = (choose
+    (alternative (group (next (atom is_Lpar false) (next (choose (alternative (ref r_assignment_expression) (alternative (group (next (ref r_expression) (next (ahead false (atom is_ColonEqual false)) end))) none))) (next (ref r_for_if_clauses) (next (atom is_Rpar false) end)))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) = (choose
+    (alternative (group (next (atom is_Lbrace false) (next (ref r_kvpair) (next (ref r_for_if_clauses) (next (atom is_Rbrace false) end)))))
+    none))
+body (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) = (choose
+    (alternative (group (next (ref r_args) (next (opt (atom is_Comma false)) (next (ahead true (atom is_Rpar false)) end))))
+    none))
+body (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (choose (alternative (ref r_starred_expression) (alternative (group (next (choose (alternative (ref r_assignment_expression) (alternative (group (next (ref r_expression) (next (ahead false (atom is_ColonEqual false)) end))) none))) (next (ahead false (atom is_Equal false)) end))) none)))) (next (opt (group (next (atom is_Comma false) (next (ref r_kwargs) end)))) end)))
+    (alternative (group (next (ref r_kwargs) end))
+    none)))
+body (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_kwarg_or_starred)) (next (atom is_Comma false) (next (separated (atom is_Comma false) (ref r_kwarg_or_double_starred)) end))))
+    (alternative (group (next (separated (atom is_Comma false) (ref r_kwarg_or_starred)) end))
+    (alternative (group (next (separated (atom is_Comma false) (ref r_kwarg_or_double_starred)) end))
+    none))))
+body (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) = (choose
+    (alternative (group (next (atom is_Star false) (next (ref r_expression) end)))
+    none))
+body (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) = (choose
+    (alternative (group (next (atom is_Name false) (next (atom is_Equal false) (next (ref r_expression) end))))
+    (alternative (group (next (ref r_starred_expression) end))
+    none)))
+body (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) = (choose
+    (alternative (group (next (atom is_Name false) (next (atom is_Equal false) (next (ref r_expression) end))))
+    (alternative (group (next (atom is_DoubleStar false) (next (ref r_expression) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets) = (choose
+    (alternative (group (next (ref r_star_target) (next (ahead false (atom is_Comma false)) end)))
+    (alternative (group (next (ref r_star_target) (next (loop false (group (next (atom is_Comma false) (next (ref r_star_target) end)))) (next (opt (atom is_Comma false)) end))))
+    none)))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_star_target)) (next (opt (atom is_Comma false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq) = (choose
+    (alternative (group (next (ref r_star_target) (next (loop true (group (next (atom is_Comma false) (next (ref r_star_target) end)))) (next (opt (atom is_Comma false)) end))))
+    (alternative (group (next (ref r_star_target) (next (atom is_Comma false) end)))
+    none)))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget) = (choose
+    (alternative (group (next (atom is_Star false) (next (group (next (ahead false (atom is_Star false)) (next (ref r_star_target) end))) end)))
+    (alternative (group (next (ref r_target_with_star_atom) end))
+    none)))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom) = (choose
+    (alternative (group (next (ref r_t_primary) (next (atom is_Dot false) (next (atom is_Name false) (next (ahead false (ref r_t_lookahead)) end)))))
+    (alternative (group (next (ref r_t_primary) (next (atom is_Lsqb false) (next (ref r_slices) (next (atom is_Rsqb false) (next (ahead false (ref r_t_lookahead)) end))))))
+    (alternative (group (next (ref r_star_atom) end))
+    none))))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom) = (choose
+    (alternative (group (next (atom is_Name false) end))
+    (alternative (group (next (atom is_Lpar false) (next (ref r_target_with_star_atom) (next (atom is_Rpar false) end))))
+    (alternative (group (next (atom is_Lpar false) (next (opt (ref r_star_targets_tuple_seq)) (next (atom is_Rpar false) end))))
+    (alternative (group (next (atom is_Lsqb false) (next (opt (ref r_star_targets_list_seq)) (next (atom is_Rsqb false) end))))
+    none)))))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget) = (choose
+    (alternative (group (next (ref r_single_subscript_attribute_target) end))
+    (alternative (group (next (atom is_Name false) end))
+    (alternative (group (next (atom is_Lpar false) (next (ref r_single_target) (next (atom is_Rpar false) end))))
+    none))))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget) = (choose
+    (alternative (group (next (ref r_t_primary) (next (atom is_Dot false) (next (atom is_Name false) (next (ahead false (ref r_t_lookahead)) end)))))
+    (alternative (group (next (ref r_t_primary) (next (atom is_Lsqb false) (next (ref r_slices) (next (atom is_Rsqb false) (next (ahead false (ref r_t_lookahead)) end))))))
+    none)))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) = (choose
+    (alternative (group (next (ref r_t_primary) (next (atom is_Dot false) (next (atom is_Name false) (next (ahead true (ref r_t_lookahead)) end)))))
+    (alternative (group (next (ref r_t_primary) (next (atom is_Lsqb false) (next (ref r_slices) (next (atom is_Rsqb false) (next (ahead true (ref r_t_lookahead)) end))))))
+    (alternative (group (next (ref r_t_primary) (next (ref r_genexp) (next (ahead true (ref r_t_lookahead)) end))))
+    (alternative (group (next (ref r_t_primary) (next (atom is_Lpar false) (next (opt (ref r_arguments)) (next (atom is_Rpar false) (next (ahead true (ref r_t_lookahead)) end))))))
+    (alternative (group (next (ref r_atom) (next (ahead true (ref r_t_lookahead)) end)))
+    none))))))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) = (choose
+    (alternative (group (next (atom is_Lpar false) end))
+    (alternative (group (next (atom is_Lsqb false) end))
+    (alternative (group (next (atom is_Dot false) end))
+    none))))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) = (choose
+    (alternative (group (next (separated (atom is_Comma false) (ref r_del_target)) (next (opt (atom is_Comma false)) end)))
+    none))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget) = (choose
+    (alternative (group (next (ref r_t_primary) (next (atom is_Dot false) (next (atom is_Name false) (next (ahead false (ref r_t_lookahead)) end)))))
+    (alternative (group (next (ref r_t_primary) (next (atom is_Lsqb false) (next (ref r_slices) (next (atom is_Rsqb false) (next (ahead false (ref r_t_lookahead)) end))))))
+    (alternative (group (next (ref r_del_t_atom) end))
+    none))))
+body (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom) = (choose
+    (alternative (group (next (atom is_Name false) end))
+    (alternative (group (next (atom is_Lpar false) (next (ref r_del_target) (next (atom is_Rpar false) end))))
+    (alternative (group (next (atom is_Lpar false) (next (opt (ref r_del_targets)) (next (atom is_Rpar false) end))))
+    (alternative (group (next (atom is_Lsqb false) (next (opt (ref r_del_targets)) (next (atom is_Rsqb false) end))))
+    none)))))
+body (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) = (choose
+    (alternative (group (next (atom is_Newline false) (next (choose none) (next (ahead true (group (next (atom is_Newline false) (next (atom is_Indent false) end)))) end))))
+    (alternative (group (next (choose none) end))
+    none)))
+
+pub advancing : (r : Rule) → may_stay (λ _. false) (body r) ≡ false
+unfolding may_stay
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) = refl
+advancing (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) = refl
+advancing (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) = refl
+advancing (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) = refl
+advancing (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) = refl
+advancing (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) = refl
+advancing (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) = refl
+advancing (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) = refl
+advancing (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) = refl
+advancing (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) = refl
+advancing (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) = refl
+advancing (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) = refl
+advancing (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) = refl
+advancing (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) = refl
+advancing (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) = refl
+advancing (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) = refl
+advancing (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) = refl
+advancing (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) = refl
+advancing (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) = refl
+advancing (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) = refl
+advancing (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) = refl
+advancing (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) = refl
+advancing (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) = refl
+advancing (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) = refl
+advancing (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) = refl
+advancing (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) = refl
+advancing (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) = refl
+advancing (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) = refl
+advancing (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) = refl
+advancing (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget) = refl
+advancing (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom) = refl
+advancing (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) = refl
+
+pub ranked : (r : Rule) →
+    check index left leader rank count body r false ≡ true ×
+    check index left leader rank count body r true ≡ true
+unfolding front may_stay
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom) = (refl, refl)
+ranked (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) = (refl, refl)

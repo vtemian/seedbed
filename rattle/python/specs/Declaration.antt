@@ -1,5 +1,5 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
-from RattleGenerated.Prelude use Some, None, Option, Result, Ok, Err, cond, inl, inr
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Some, None, Option, Result, Ok, Err, cond, eqb, ◌||◌, inl, inr
 from Rattle.seedbed_python.types use error-LexError as LexError, UnsupportedEncoding, ByteOrderMark,
     lexer-Lexer as Lexer
 from Rattle.core.specs.Text.Char use is_ascii_alphanumeric
@@ -9,7 +9,7 @@ from native.List use get_or, length
 from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
 from std.Logic use ◌⊎◌, ◌↔◌
-from std.Path use refl, subst, sym, ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 
 abbrev pub Either : ℕ → ℕ → ℕ → Type 0
 Either b x y = (b ≡ x) ⊎ (b ≡ y)
@@ -38,8 +38,76 @@ Normal source i end =
     i + 5 ≤ end × Utf source i × Either (get_or source (i + 3) 0) 45 95 ×
     (get_or source (i + 4) 0 ≡ 56) × ((end ≡ i + 5) ⊎ Either (get_or source (i + 5) 0) 45 95)
 
+abbrev Table : Type 0
+Table = (ℕ → ℕ → Bool) → (Bool → Bool → Bool) → (Bool → ℕ → ℕ → ℕ) → ℕ → ℕ → ℕ
+
+abbrev cp_table : Table
+cp_table eq alt pick q x =
+    pick (eq q 15) (pick (alt (eq x 112) (eq x 80)) 16 22)
+    (pick (eq q 16) (pick (eq x 54) 17 22)
+    (pick (eq q 17) (pick (eq x 53) 18 22)
+    (pick (eq q 18) (pick (eq x 48) 19 22)
+    (pick (eq q 19) (pick (eq x 48) 20 22)
+    (pick (eq q 20) (pick (eq x 49) 21 22)
+    (pick (eq q 21) (pick (alt (eq x 45) (eq x 95)) 21 22) 22))))))
+
+abbrev ucs_table : Table
+ucs_table eq alt pick q x =
+    let sep = alt (eq x 45) (eq x 95) in
+    let u = alt (eq x 117) (eq x 85) in
+    pick (eq q 9) (pick sep 10 (pick (eq x 46) 11 22))
+    (pick (eq q 10) (pick sep 10 (pick u 12 22))
+    (pick (eq q 11) (pick u 12 22)
+    (pick (eq q 12) (pick (alt (eq x 99) (eq x 67)) 13 22)
+    (pick (eq q 13) (pick (alt (eq x 115) (eq x 83)) 14 22)
+    (pick (eq q 14) (pick (alt (eq x 50) (eq x 52)) 21 22)
+        (cp_table eq alt pick q x))))))
+
+abbrev pub alias_table : Table
+alias_table eq alt pick q x =
+    let sep = alt (eq x 45) (eq x 95) in
+    let cp = pick (alt (eq x 99) (eq x 67)) 15 22 in
+    pick (eq q 0) (pick sep 0 (pick (alt (eq x 117) (eq x 85)) 1 cp))
+    (pick (eq q 1) (pick (alt (eq x 116) (eq x 84)) 2 (pick (eq x 56) 21 22))
+    (pick (eq q 2) (pick (alt (eq x 102) (eq x 70)) 3 22)
+    (pick (eq q 3) (pick sep 4 (pick (eq x 56) 9 22))
+    (pick (eq q 4) (pick sep 4 (pick (eq x 56) 5 22))
+    (pick (eq q 5) (pick sep 6 22)
+    (pick (eq q 6) (pick sep 6 (pick (alt (eq x 115) (eq x 83)) 7 22))
+    (pick (eq q 7) (pick (alt (eq x 105) (eq x 73)) 8 22)
+    (pick (eq q 8) (pick (alt (eq x 103) (eq x 71)) 21 22)
+        (ucs_table eq alt pick q x)))))))))
+
+abbrev pub alias_last : (ℕ → ℕ → Bool) → (Bool → Bool → Bool) → ℕ → Bool
+alias_last eq alt q = alt (alt (alt (alt (alt (alt (eq q 3) (eq q 4)) (eq q 5)) (eq q 6))
+    (eq q 9)) (eq q 10)) (eq q 21)
+
+abbrev pub alias_cp : ℕ → ℕ → ℕ
+alias_cp = cp_table eqb (λ a b. a || b) cond
+
+abbrev pub alias_ucs : ℕ → ℕ → ℕ
+alias_ucs = ucs_table eqb (λ a b. a || b) cond
+
+abbrev pub alias_step : ℕ → ℕ → ℕ
+alias_step = alias_table eqb (λ a b. a || b) cond
+
+abbrev pub alias_accept : ℕ → Bool
+alias_accept = alias_last eqb (λ a b. a || b)
+
+unfoldable pub phase : List ℕ → ℕ → ℕ → ℕ
+phase s start zero = 0
+phase s start (suc n) = alias_step (phase s start n) (get_or s (start + n) 0)
+
+pub phase_next : (s : List ℕ) (start i j q x : ℕ) → start ≤ i → j ≡ i + 1 →
+    q ≡ phase s start (i - start) → x ≡ get_or s i 0 → alias_step q x ≡ phase s start (j - start)
+unfolding phase
+phase_next s start i j q x lo step state byte =
+    let b : x ≡ get_or s (start + (i - start)) 0 = grind only (lo, byte) in
+    let size : suc (i - start) ≡ j - start = grind only (lo, step) in
+    (λ t. alias_step (state t) (b t)) ∙ ap (phase s start) size
+
 abbrev pub Alias : List ℕ → ℕ → ℕ → Type 0
-Alias source i end = (end ≡ i + 4) × Utf source i × (get_or source (i + 3) 0 ≡ 56)
+Alias source i end = alias_accept (phase source i (end - i)) ≡ true
 
 abbrev pub Accepted : List ℕ → ℕ → ℕ → Bool → Type 0
 Accepted source i end bom = Normal source i end ⊎ ((bom ≡ false) × Alias source i end)

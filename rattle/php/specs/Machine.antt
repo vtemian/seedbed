@@ -1,0 +1,106 @@
+from Prim.Native.Nat use ◌-◌, ◌*◌
+from RattleGenerated.Prelude use
+    List, Ok, Err, cond, eqb, false, length, true, ℕ, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from RattleIntegers.Integer use ℤ, pos, positive_part, negative_part
+from native.List use get_or, length-append
+from Rattle.seedbed_php.types use parser-Frame as Frame, parser-Node as Node, lexer-Token as Token,
+    parser-Diagnostic as Diagnostic, parser-Control as Control, ResumeAt, Accepted, Rejected
+from Rattle.seedbed_php.specs.Modifiers use Verdict
+from Rattle.seedbed_php.specs.Encoding use malformed
+from Rattle.seedbed_php.specs.Bytes use token, trivia
+from Rattle.seedbed_php.specs.Reduction use top, frame, weight, snoc
+use Rattle.seedbed_php.specs.Reduction as reduction
+use Rattle.seedbed_php.specs.Tables as lr
+use Rattle.seedbed_php.specs.Rank as rank
+
+abbrev pub State : Type 0
+State = List Frame × List Node × Control
+
+abbrev pub remaining : ℕ → ℕ → List Frame → ℕ
+remaining count i fs = 40 * (count - i) + weight fs
+
+abbrev pub leaf : Token → ℕ → Node
+leaf t i = record { kind = t.kind; start = t.start; end = t.end; first = i }
+
+abbrev pub root : ℕ → Node
+root size = record { kind = 513; start = 0; end = size; first = 0 }
+
+abbrev error : Token → Control
+error t = Rejected (record { kind = t.kind; offset = t.start })
+
+abbrev pub shift : ℕ → Token → ℕ → List Frame → List Node → ℕ → State
+shift size t next fs ns q =
+    let rows = ns ++ [ leaf t (length ns) ] in
+    cond (eqb q 3) (fs, rows ++ [ root size ], Accepted)
+        (fs ++ [ frame q (length ns) ], rows, ResumeAt next)
+
+abbrev pub after : ℕ → ℕ → ℕ → Verdict → Control
+after count i r v =
+    elim v [
+      | Ok _ ↦ ResumeAt (cond (eqb r 115) (count - 1) i)
+      | Err e ↦ Rejected e
+    ]
+
+abbrev pub Move : List ℕ → ℕ → Token → ℕ → List Frame → List Node → ℤ → State → Type 0
+Move s count t i fs ns a out =
+    (a ≡ pos 0 → out ≡ (fs, ns, error t)) ×
+    (0 < positive_part a → out ≡ shift (length s) t (i + 1) fs ns (positive_part a)) ×
+    (0 < negative_part a → (v : Verdict) ×
+        reduction.Read s fs ns (negative_part a) (out.0, out.1, v) ×
+        out.2 ≡ after count i (negative_part a) v)
+
+move : {s : List ℕ} {count : ℕ} {t : Token} {i : ℕ} {fs : List Frame} {ns : List Node}
+    {a : ℤ} {x y : State} → Move s count t i fs ns a x → Move s count t i fs ns a y → x ≡ y
+move {a = a} {x} {y} u v =
+    let red : 0 < negative_part a → x ≡ y = λ h.
+        grind only (reduction.same (u.2 h).1 (v.2 h).1, (u.2 h).2, (v.2 h).2) in
+    grind only (u.0, u.1, v.0, v.1, red)
+
+abbrev Ready : List Token → ℕ → List Frame → Type 0
+Ready ts i fs = i < length ts × 0 < length fs
+
+abbrev pub look : List Token → ℕ → Token
+look ts i = get_or ts i (token 0 0 0)
+
+abbrev pub Step : List ℕ → List Token → ℕ → List Frame → List Node → State → Type 0
+Step s ts i fs ns out =
+    let t = look ts i in
+    (¬ (Ready ts i fs) → out ≡ (fs, ns, Rejected (malformed s))) ×
+    (Ready ts i fs → t.invalid ≡ true → out ≡ (fs, ns, error t)) ×
+    (Ready ts i fs → t.invalid ≡ false → trivia t.kind ≡ true → out ≡ (fs, ns, ResumeAt (i + 1))) ×
+    (Ready ts i fs → t.invalid ≡ false → trivia t.kind ≡ false →
+        Move s (length ts) t i fs ns (lr.action (top fs) t.kind) out)
+
+pub same : {s : List ℕ} {ts : List Token} {i : ℕ} {fs : List Frame} {ns : List Node}
+    {x y : State} → Step s ts i fs ns x → Step s ts i fs ns y → x ≡ y
+same {ts = ts} {i} {fs} {x = x} {y} u v =
+    let t = look ts i in
+    let take : Ready ts i fs → t.invalid ≡ false → trivia t.kind ≡ false → x ≡ y =
+        λ h k l. move {t = t} (u.3 h k l) (v.3 h k l) in
+    grind only (take, u.0, v.0, u.1, v.1, u.2, v.2)
+
+shift-cost : (i count q : ℕ) (fs : List Frame) (j : ℕ) → i < count →
+    remaining count (i + 1) (fs ++ [ frame q j ]) < remaining count i fs
+shift-cost i count q fs j room =
+    grind only (room, rank.shift (length fs) (top fs) q, snoc fs q j, length-append fs [ frame q j ])
+
+advance : {s : List ℕ} {count : ℕ} {t : Token} {i : ℕ} {fs : List Frame} {ns : List Node}
+    {a : ℤ} {out : State} → Move s count t i fs ns a out →
+    a ≡ lr.action (top fs) t.kind → i < count → (j : ℕ) → out.2 ≡ ResumeAt j →
+    remaining count j out.0 < remaining count i fs
+advance {count = count} {t} {i} {fs} {ns} {a} {out} u eq room j next =
+    let red : 0 < negative_part a → weight out.0 < weight fs × i ≤ j = λ h.
+        let v = u.2 h in
+        let ok : v.0 ≡ Ok tt = grind only (v.2, next) in
+        (reduction.decreases v.1 ok t.kind (grind only (eq)), grind only (v.2, next, ok, room)) in
+    grind only (red, next, room, u.0, u.1, shift-cost i count (positive_part a) fs (length ns) room)
+
+pub progress : {s : List ℕ} {ts : List Token} {i : ℕ} {fs : List Frame} {ns : List Node}
+    {out : State} → Step s ts i fs ns out → (j : ℕ) → out.2 ≡ ResumeAt j →
+    remaining (length ts) j out.0 < remaining (length ts) i fs
+progress {ts = ts} {i} {fs} {out = out} u j next =
+    let t = look ts i in
+    let step : Ready ts i fs → t.invalid ≡ false → trivia t.kind ≡ false →
+            remaining (length ts) j out.0 < remaining (length ts) i fs =
+        λ h k l. advance {t = t} (u.3 h k l) (grind) h.0 j next in
+    grind only (step, next, u.0, u.1, u.2)

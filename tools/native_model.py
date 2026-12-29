@@ -34,6 +34,7 @@ import native_nodes
 import native_opening
 import native_rules
 import native_types
+import native_unicode
 import native_wrappers
 import native_xid
 import port_chunks
@@ -46,14 +47,16 @@ ROOTS = (
     ("Proofs.CheckedFileTokenize", "tokenize_then_parse_checked_correct"),
     ("Proofs.CheckedFile", "CheckedAgrees"),
     ("Proofs.Parser.File", "parse-file_correct"),
-    ("SeedbedPython.FunsPart022", "plain-block-loop-eq_def"),
-    ("SeedbedPython.FunsPart022", "triple_block-eq_1"),
+    (port_chunks.MODULE, "plain-block-loop-eq_def"),
+    (port_chunks.MODULE, "triple_block-eq_1"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
-    ("SeedbedPython.FunsPart023", "tokenize-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "constant-word-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "check-fields-loop-eq_def"),
+    (port_chunks.MODULE, "tokenize-loop-eq_def"),
+    (port_chunks.MODULE, "constant-word-loop-eq_def"),
+    (port_chunks.MODULE, "future_name-loop-eq_def"),
+    (port_chunks.MODULE, "unicode-name-loop-eq_def"),
+    (port_chunks.MODULE, "check-fields-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
-    ("SeedbedPython.FunsPart023", "lex_dedents_loop-eq_def"),
+    (port_chunks.MODULE, "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
     ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
     ("Proofs.TokenCapacity", "token_capacity_spec"),
@@ -69,7 +72,7 @@ ROOTS = (
     ("Proofs.Lexical.DeclarationScan", "in_run-eq"),
     ("Proofs.Lexical.DeclarationScan", "scan-run-eq"),
     ("Proofs.Lexical.DeclarationScan", "spec_src-length"),
-    ("SeedbedPython.FunsPart023", "tokenize"),
+    (port_chunks.MODULE, "tokenize"),
     ("Proofs.Lexical.SourceText", "check-text-eq"),
     ("Proofs.Lexical.SourceText", "lsc_nil"),
     ("Proofs.Lexical.SourceText", "lsc_none"),
@@ -78,7 +81,7 @@ ROOTS = (
     ("Proofs.Lexical.SourceText", "shift_err-zero"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode_of_prefix"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-ascii"),
-    ("SeedbedPython.FunsPart001", "decode"),
+    (port_chunks.MODULE, "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
     ("Proofs.Lexical.Decode", "lt_of_get_d"),
@@ -90,17 +93,17 @@ ROOTS = (
     ("Proofs.Lexical.Decode", "second_in_range_iff"),
     ("Proofs.Lexical.StartState", "has_bom_eq"),
     ("Proofs.Lexical.StartState", "bom_get_d"),
-    ("SeedbedPython.FunsPart023", "lex-newline"),
+    (port_chunks.MODULE, "lex-newline"),
     ("Proofs.Lexical.LineBlanks", "line-end-width-eq"),
     ("Proofs.Lexical.LineBlanks", "newline_at"),
-    ("SeedbedPython.FunsPart023", "lex-comment"),
+    (port_chunks.MODULE, "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
-    ("SeedbedPython.FunsPart022", "seedbed_python-lexer-emit"),
-    ("SeedbedPython.FunsPart001", "is_continuation"),
-    ("SeedbedPython.FunsPart023", "interpolation"),
-    ("SeedbedPython.FunsPart022", "prefix_letter"),
-    ("SeedbedPython.FunsPart022", "prefix_radix"),
-    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-string-literal"),
+    (port_chunks.MODULE, "seedbed_python-lexer-emit"),
+    (port_chunks.MODULE, "is_continuation"),
+    (port_chunks.MODULE, "interpolation"),
+    (port_chunks.MODULE, "prefix_letter"),
+    (port_chunks.MODULE, "prefix_radix"),
+    (port_chunks.MODULE, "seedbed_python-lexer-string-literal"),
     ("Proofs.Lexical.Decode", "byte_at_get_d"),
     ("Proofs.Lexical.LineBlanks", "starts_gap_eq"),
     ("Proofs.Lexical.LineMoves", "is_line-end-eq"),
@@ -124,16 +127,16 @@ ROOTS = (
     ("Proofs.CheckedFileChain", "check_correct"),
     ("Proofs.Parser.LoopTryTotal", "parse-statements-eq_def"),
     ("Proofs.Parser.LoopTryTotal", "repeat-statement-eq_def"),
-    ("SeedbedPython.FunsPart023", "repeat-statement-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-list-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-identifiers-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-optional-list-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-cmp-operators-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "empty-memo"),
-    ("SeedbedPython.FunsPart022", "max_tokens-eq_1"),
-    ("SeedbedPython.FunsPart023", "start_parser"),
-    ("SeedbedPython.FunsPart023", "parse_checked"),
-    ("SeedbedPython.FunsPart023", "parse-rule"),
+    (port_chunks.MODULE, "repeat-statement-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-list-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-identifiers-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-optional-list-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-cmp-operators-loop-eq_def"),
+    (port_chunks.MODULE, "empty-memo"),
+    (port_chunks.MODULE, "max_tokens-eq_1"),
+    (port_chunks.MODULE, "start_parser"),
+    (port_chunks.MODULE, "parse_checked"),
+    (port_chunks.MODULE, "parse-rule"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
     ("Proofs.Parser.FileRust", "ends_with_eq"),
@@ -155,6 +158,9 @@ def validate(folder, result):
 
 def library(result, target):
     tree = result / "tree"
+    parts = native_deps.parts(result)
+    roots = [(parts[name] if module == port_chunks.MODULE else module, name)
+             for module, name in ROOTS]
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         src = base / "src"
@@ -165,12 +171,14 @@ def library(result, target):
                 shutil.copytree(tree / "src" / name, src / name)
             file = f"{name}.antt"
             shutil.copyfile(tree / "src" / file, src / file)
-        modules = native_deps.collect(result, src, ROOTS, PARTS)
+        modules = native_deps.collect(result, src, roots, PARTS)
         xid = native_deps.path(src, "Proofs.Lexical.Xid")
-        arrays = native_deps.path(src, "SeedbedPython.FunsPart022")
-        xid.write_text(native_xid.accelerate(xid.read_text(), arrays.read_text()))
+        pages = {module for name, module in parts.items() if re.fullmatch(r"xid_(?:start|continue)_\d", name)}
+        arrays = "\n\n".join(native_deps.path(src, module).read_text() for module in sorted(pages))
+        xid.write_text(native_xid.accelerate(xid.read_text(), arrays))
         (src / "Lib.antt").write_text("".join(f"pub mod {name}\n" for name in [*LIBRARIES, *modules]))
         link.library(base, target)
+    return parts
 
 
 def contract(target, file, function, arg, clause, model, proof, *, specs="Results", reuse=False):
@@ -2960,13 +2968,16 @@ def lex_name(target):
 
 def scalar_keys(source, function, labels):
     body = source.split(f"fn {function}(", 1)[1].split("\n}", 1)[0]
-    groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return b'(.)';", body)
-    if [label for _, label in groups] != list(labels):
+    result = r"\(b'(.)', width, b'(.)'\)" if function == "future_pair" else r"b'(.)'"
+    groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return " + result + ";", body)
+    if ["".join(label) for _, *label in groups] != list(labels):
         raise ValueError(f"unexpected {function} cases")
-    return [[int(key, 0) for key in keys.split("|")] for keys, _ in groups]
+    return [[int(key, 0) for key in keys.split("|")] for keys, *_ in groups]
 
 
 CONSTANT_LETTERS = "NoneTuFl"
+FUTURE_LETTERS = "LU_bcdfghimptvwy"
+FUTURE_PAIRS = ("iv", "vi", "st")
 
 
 def conversion_keys(source):
@@ -2975,17 +2986,23 @@ def conversion_keys(source):
     for keys, name in zip(groups, ("ascii", "repr", "str"), strict=True):
         codes = " ∷ ".join(map(str, keys))
         text += f"\nabbrev pub {name}_keys : List ℕ\n{name}_keys = {codes} ∷ []\n"
-    groups = scalar_keys(source, "constant_scalar", CONSTANT_LETTERS)
-    text += "\nabbrev pub constants : List (ℕ × List ℕ)\nconstants =\n"
-    for letter, keys in zip(CONSTANT_LETTERS, groups, strict=True):
-        codes = " ∷ ".join(map(str, keys))
-        text += f"    ({ord(letter)}, {codes} ∷ []) ∷\n"
-    return text + "    []\n"
+    for function, labels, name in (("constant_scalar", CONSTANT_LETTERS, "constants"),
+                                   ("future_scalar", FUTURE_LETTERS, "features"),
+                                   ("future_pair", FUTURE_PAIRS, "pairs")):
+        groups = scalar_keys(source, function, labels)
+        kind = "(ℕ × ℕ)" if function == "future_pair" else "ℕ"
+        text += f"\nabbrev pub {name} : List ({kind} × List ℕ)\n{name} =\n"
+        for label, keys in zip(labels, groups, strict=True):
+            codes = " ∷ ".join(map(str, keys))
+            value = ord(label) if len(label) == 1 else (ord(label[0]), ord(label[1]))
+            text += f"    ({value}, {codes} ∷ []) ∷\n"
+        text += "    []\n"
+    return text
 
 
-def link_letter(target, name, letters, scalar, model, fallback, prefix):
+def link_scalar(target, function, labels, model, proof, fallback):
     source = (target / "src/lexer/name.rt").read_text()
-    groups = scalar_keys(source, f"{name}_scalar", letters)
+    groups = scalar_keys(source, function, labels)
 
     def number(index):
         return f"-{index + 1}" if index else ""
@@ -3007,11 +3024,20 @@ def link_letter(target, name, letters, scalar, model, fallback, prefix):
           | inr way ↦ way.matches!in_default{other}.is ], {scalar_case(index + 1, matched)})"""
 
     branches = tuple(f"-then-matches{number(i)}" for i in range(len(groups)))
-    paths(target, "lexer/name", f"{name}_scalar", f"fn {name}_scalar(code: u32, first: u8) -> u8",
-          "ConversionScalar", scalar, "scalar_model" if name == "conversion" else "constant_scalar_model", branches, ("code", "first"),
+    if function == "future_pair":
+        signature = "fn future_pair(code: u32, first: u8, width: usize) -> (u8, usize, u8)"
+        args = ("code", "first", "width")
+    else:
+        signature = f"fn {function}(code: u32, first: u8) -> u8"
+        args = ("code", "first")
+    paths(target, "lexer/name", function, signature, "ConversionScalar", model, proof, branches, args,
           evidence={suffix: f"({scalar_case(0, i)})" for i, suffix in enumerate((*branches, ""))})
-    signature = f"{prefix}fn {name}_letter(source: &[u8], start: usize) -> (u8, usize)"
-    proof = "letter_model" if name == "conversion" else "constant_letter_model"
+
+
+def link_letter(target, name, model, proof):
+    result = "(u8, usize, u8)" if name == "future" else "(u8, usize)"
+    child = "future_pair" if name == "future" else f"{name}_scalar"
+    signature = f"pub(crate) fn {name}_letter(source: &[u8], start: usize) -> {result}"
     paths(target, "lexer/name", f"{name}_letter", signature, "ConversionLetter", model, proof,
           ("-then-first-lt128",), ("source.now", "start"),
           witnesses=("byte_at-first.result", "byte_at-first.ensures.model"), evidence={
@@ -3019,7 +3045,7 @@ def link_letter(target, name, letters, scalar, model, fallback, prefix):
               "": f"""(inr (grind only known.if-first-lt128.is, known.decode.result, known.decode.ensures.model,
         elim known.match-decode.branch [
           | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is,
-              (way.{name}_scalar.result, way.{name}_scalar.ensures.model, way.value-is))
+              (way.{child}.result, way.{child}.ensures.model, way.value-is))
           | inr way ↦ (None, way.in-None.is, way.value-is) ]))""",
           })
 
@@ -3027,12 +3053,22 @@ def link_letter(target, name, letters, scalar, model, fallback, prefix):
 def conversion_letter(target):
     source = (target / "src/lexer/name.rt").read_text()
     (target / "specs/ConversionKeys.antt").write_text(conversion_keys(source))
-    link_letter(target, "conversion", "ars", "Scalar", "Letter", "refl", "pub(crate) ")
+    link_scalar(target, "conversion_scalar", "ars", "Scalar", "scalar_model", "refl")
+    link_letter(target, "conversion", "Letter", "letter_model")
 
 
 def constant_letter(target):
-    link_letter(target, "constant", CONSTANT_LETTERS, "Constant", "ConstantLetter",
-                "known.conversion_scalar.ensures.model", "pub(crate) ")
+    link_scalar(target, "constant_scalar", CONSTANT_LETTERS, "Constant", "constant_scalar_model",
+                "known.conversion_scalar.ensures.model")
+    link_letter(target, "constant", "ConstantLetter", "constant_letter_model")
+
+
+def future_letter(target):
+    link_scalar(target, "future_scalar", FUTURE_LETTERS, "Future", "future_scalar_model",
+                "known.constant_scalar.ensures.model")
+    link_scalar(target, "future_pair", FUTURE_PAIRS, "FuturePair", "future_pair_model",
+                "(known.future_scalar.result, known.future_scalar.ensures.model, refl)")
+    link_letter(target, "future", "FutureLetter", "future_letter_model")
 
 
 
@@ -8924,7 +8960,22 @@ def lex_token(target):
           | inr rest ↦ absurd (grind only (first, rest))
         ]""",
     }
-    quotes = {"-in_34": "λ _. known.lex_quoted.ensures.model", "": "grind only known.after-if-byte-ge48.branch"}
+    quotes = {
+        "-in_34": "λ _. known.lex_quoted.ensures.model",
+        "": """λ mark. elim known.after-if-byte-ge48.branch [
+          | inl num ↦ absurd (grind only (mark, num.after-if-byte-ge48-2.branch))
+          | inr rest ↦ elim rest [
+              | inl hash ↦ absurd (grind only (mark, hash.in_35.is))
+              | inr other ↦ elim other [
+                  | inl line ↦ absurd (grind only (mark, line.in_10.is))
+                  | inr names ↦ elim names [
+                      | inl word ↦ absurd (grind only (mark, word.in_default.is))
+                      | inr name ↦ absurd (grind only (mark, name.in_default.is))
+                    ]
+                ]
+            ]
+        ]""",
+    }
     evidence = {k: f"({operators.get(k, 'grind default_tactic')}) ({numbers.get(k, 'grind default_tactic')}) "
                    f"({quotes.get(k, 'grind default_tactic')}) {v}"
                 for k, v in evidence.items()}
@@ -8977,8 +9028,8 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / name, target / name)
-    library(result, target)
-    link.build_file(target)
+    parts = library(result, target)
+    link.build_file(target, large=True)
     types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
     draft = result / "out/draft"
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
@@ -9006,7 +9057,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "Bypass", "Skip", "BareName", "KeywordGate", "PatternMark", "ListEqual", "StatementEntry", "StatementItems", "OneBatch",
-               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "NoEscape", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "AliasSpan", "NoAlias", "StreamNeeds", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
+               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "NoEscape", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "AliasSpan", "NoAlias", "StreamNeeds", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureName", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
     "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "WholeCorrect", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
@@ -9052,11 +9103,15 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "ConversionScalar", "ConversionLetter", "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
+    modules += ("UnicodeTable", "UnicodeMove", "UnicodeName")
     if select_sign:
         modules += ("SignChoice",)
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
+    table = specs / "UnicodeTable.antt"
+    table.write_text(native_unicode.certificate(table.read_text(), (target / "src/check/unicode.rt").read_text(),
+                                                native_unicode.arrays(draft, parts)))
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
@@ -9358,6 +9413,8 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_check.digit_loop(target, paths)
     native_check.token_loops(target, paths)
     native_check.escape_leaves(target, paths)
+    native_unicode.unicode_move(target, paths)
+    native_unicode.unicode_name(target, paths)
     native_check.escape_steps(target, paths)
     native_no_escape.attach(target, paths)
     native_check.string_scans(target, paths)
@@ -9368,6 +9425,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_fields.attach(target, paths)
     native_ascii_source.attach(target, paths)
     native_no_alias.attach(target, paths)
+    native_check.future_names(target, paths)
     native_check.tree_views(target, paths)
     native_check.alias_checks(target, paths)
     native_check.future_step(target, paths)
@@ -9393,6 +9451,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     range_search(target)
     conversion_letter(target)
     constant_letter(target)
+    future_letter(target)
     native_constant.word(target, paths)
     native_constant.names(target, paths)
     name_widths(target)
@@ -9453,6 +9512,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
         keyword_lookup(target, table=True)
     if select_sign:
         native_keywords.install_sign(target)
+    native_deps.resolve_package(target, parts)
 
 
 def quoted(build):

@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, false, length, true, ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌++◌, [], ◌∷◌
+from Rattle.seedbed_php.types use lexer-Token as Token, lexer-string-Mode as Mode
+from Rattle.seedbed_php.specs.Bytes use variable
+use Rattle.seedbed_php.specs.Path as path
+use Rattle.seedbed_php.specs.Quoted as quoted
+use Rattle.seedbed_php.specs.Closing as close
+use Rattle.seedbed_php.specs.Interpolation as interp
+
+abbrev pub Boundary : List ℕ → ℕ → Bool → ℕ → Mode → Bool → Type 0
+Boundary s start raw i mode stop =
+    (i ≡ start → stop ≡ false) ×
+    (¬ (i ≡ start) → (t : Option Token) × close.Read s i mode t ×
+        (t ≡ None → raw ≡ true → stop ≡ false) ×
+        (t ≡ None → raw ≡ false → stop ≡ variable s i) ×
+        (¬ (t ≡ None) → stop ≡ true))
+
+boundary : {s : List ℕ} {start i : ℕ} {raw a b : Bool} {m : Mode} →
+    Boundary s start raw i m a → Boundary s start raw i m b → a ≡ b
+boundary {start = start} {i} {a = a} {b} x y =
+    let test : ¬ (i ≡ start) → a ≡ b = λ h.
+        let u = x.1 h in let v = y.1 h in
+        grind only (close.same u.1 v.1, u.2, u.3, u.4, v.2, v.3, v.4) in
+    grind only (x.0, y.0, test)
+
+abbrev pub Advance : List ℕ → Bool → ℕ × Bool → ℕ × Bool → Type 0
+Advance s raw p q =
+    (raw ≡ true → q ≡ (p.0 + 1, p.1)) ×
+    (raw ≡ false → quoted.Advance s false p q)
+
+abbrev State : Type 0
+State = ℕ × Bool × Mode
+
+abbrev Step : List ℕ → ℕ → Bool → State → State → Type 0
+Step s start raw p q =
+    p.0 < length s × Boundary s start raw p.0 p.2 false ×
+    close.Adjust s p.0 p.2 q.2 × Advance s raw (p.0, p.1) (q.0, q.1)
+
+abbrev Stop : List ℕ → ℕ → Bool → State → Type 0
+Stop s start raw p = p.0 < length s → Boundary s start raw p.0 p.2 true
+
+abbrev pub Prefix : List ℕ → ℕ → Mode → Bool → State → Type 0
+Prefix s start m raw = path.Prefix (Step s start raw) (Stop s start raw) (start, false, m)
+
+abbrev pub Scan : List ℕ → ℕ → Mode → Bool → State → Type 0
+Scan s start m raw last = path.Run (Step s start raw) (Stop s start raw) last (start, false, m)
+
+step : {s : List ℕ} {start : ℕ} {raw : Bool} → (p q r : State) →
+    Step s start raw p q → Step s start raw p r → q ≡ r
+step {raw = raw} p q r x y =
+    let escaped : raw ≡ false → (q.0, q.1) ≡ (r.0, r.1) =
+        λ h. quoted.advance (x.3.1 h) (y.3.1 h) in
+    grind only (close.adjust x.2 y.2, x.3.0, y.3.0, escaped)
+
+pub same : {s : List ℕ} {start : ℕ} {m : Mode} {raw : Bool} {p q : State} →
+    Scan s start m raw p → Scan s start m raw q → p ≡ q
+same {s} {start} {raw = raw} = path.unique {step = Step s start raw} {halt = Stop s start raw}
+    step (λ p q x y. grind only (boundary (x y.0) y.1))
+
+abbrev Interpolate : List ℕ → ℕ → Bool → Type 0
+Interpolate s i raw = raw ≡ false × variable s i ≡ true
+
+abbrev pub Read : List ℕ → ℕ → Mode → Bool → List Mode → Token → List Mode → Type 0
+Read s i m raw ms t out =
+    (c : Option Token) × close.Read s i m c ×
+    ((u : Token) → c ≡ Some u → t ≡ u × out ≡ ms) ×
+    (c ≡ None → Interpolate s i raw →
+        (n : Mode) × close.Adjust s i m n × interp.Read s i (ms ++ [ n ]) t out) ×
+    (c ≡ None → ¬ (Interpolate s i raw) →
+        (p : State) × Scan s i m raw p × out ≡ ms ++ [ p.2 ] ×
+        t ≡ record { kind = 268; start = i; end = p.0; invalid = p.1 })
+
+pub read : {s : List ℕ} {i : ℕ} {m : Mode} {raw : Bool} {ms x y : List Mode} {a b : Token} →
+    Read s i m raw ms a x → Read s i m raw ms b y → a ≡ b × x ≡ y
+read {s} {i} {raw = raw} {x = x} {y} {a} {b} u v =
+    let c = close.same u.1 v.1 in
+    let yes : u.0 ≡ None → Interpolate s i raw → a ≡ b × x ≡ y = λ g h.
+        let l = u.3 g h in let r = v.3 (grind only (c, g)) h in
+        interp.same l.2 (rw (close.adjust l.1 r.1) r.2) in
+    let no : u.0 ≡ None → ¬ (Interpolate s i raw) → a ≡ b × x ≡ y = λ g h.
+        let l = u.4 g h in let r = v.4 (grind only (c, g)) h in
+        grind only (same l.1 r.1, l.2, l.3, r.2, r.3) in
+    grind only (yes, no, u.2, v.2, c)

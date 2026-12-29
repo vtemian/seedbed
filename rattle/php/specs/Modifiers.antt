@@ -1,0 +1,72 @@
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, cond, eqb, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+from native.List use get_or
+from Rattle.seedbed_php.types use parser-Node as Node, parser-Diagnostic as Diagnostic
+
+abbrev pub Verdict : Type 0
+Verdict = Result (Unit {0}) Diagnostic
+
+abbrev pub error : Node → Diagnostic
+error n = record { kind = n.kind; offset = n.start }
+
+abbrev visibility : ℕ → Bool
+visibility k = ltb 323 k && ltb k 327
+
+abbrev setter : ℕ → Bool
+setter k = ltb 326 k && ltb k 330
+
+abbrev pub allowed : ℕ → ℕ → Bool
+allowed target k =
+    let field = eqb target 354 || eqb target 269 in
+    let member = eqb target 357 || eqb target 354 in
+    cond (eqb target 200) (eqb k 330)
+        (eqb k 323 || (eqb k 322 && (eqb target 199 || member)) ||
+        (eqb k 330 && (eqb target 199 || field)) || (eqb k 321 && member) ||
+        (visibility k && cond (eqb target 384) false true) || (setter k && field))
+
+abbrev pub group : ℕ → ℕ
+group k = cond (visibility k) 0 (cond (setter k) 1
+    (cond (eqb k 322 || eqb k 323) 2 (cond (eqb k 321) 3 4)))
+
+abbrev pub node : List Node → ℕ → Node
+node ns i = get_or ns i (record { kind = 0; start = 0; end = 0; first = 0 })
+
+abbrev Clear : List Node → ℕ → ℕ → Type 0
+Clear ns i c = (j : ℕ) → j < i → (node ns j).kind < 512 → ¬ (group (node ns j).kind ≡ c)
+
+abbrev Good : List Node → ℕ → ℕ → Type 0
+Good ns target i =
+    let k = (node ns i).kind in
+    k < 512 → allowed target k ≡ true × Clear ns i (group k)
+
+abbrev Prefix : List Node → ℕ → ℕ → Type 0
+Prefix ns target i = (j : ℕ) → j < i → Good ns target j
+
+abbrev pub Seen : List Node → ℕ → ℕ → List Bool → Type 0
+Seen ns target i seen =
+    Prefix ns target i × ((c : ℕ) → c < 5 → ((get_or seen c false ≡ false) ↔ Clear ns i c))
+
+abbrev pub Check : List Node → ℕ → Verdict → Type 0
+Check ns target out =
+    (Prefix ns target (length ns) × out ≡ Ok tt) ⊎
+    ((i : ℕ) × i < length ns × Prefix ns target i × ¬ (Good ns target i) × out ≡ Err (error (node ns i)))
+
+pub same : {ns : List Node} {target : ℕ} {a b : Verdict} →
+    Check ns target a → Check ns target b → a ≡ b
+same {ns} {target} {a} {b} x y =
+    let bad : (i j : ℕ) → Prefix ns target i → ¬ (Good ns target i) →
+            Prefix ns target j → ¬ (Good ns target j) → i ≡ j =
+        λ i j pi ni pj nj. grind only (pi j, pj i, ni, nj) in
+    grind only (x, y, bad)
+
+pub extend : {ns : List Node} {i target j : ℕ} {seen next : List Bool} →
+    Seen ns target i seen → j ≡ i + 1 → Good ns target i →
+    ((c : ℕ) → c < 5 → ((get_or next c false ≡ false) ↔
+        (get_or seen c false ≡ false × ((node ns i).kind < 512 → ¬ (group (node ns i).kind ≡ c))))) →
+    Seen ns target j next
+extend {i = i} before size good change =
+    (λ k lt. grind only (before.0 k, lt, size, good),
+        λ c bound. let old = before.1 c bound in let fresh = change c bound in
+            ((λ h k lt. grind only (lt, size, (fresh.0 h).1, old.0 (fresh.0 h).0 k)),
+             (λ h. fresh.1 (old.1 (λ k lt. h k (grind only (lt, size))), h i (grind only (size))))))

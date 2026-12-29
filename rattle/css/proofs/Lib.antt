@@ -10,6 +10,7 @@ from Rattle.seedbed_css.specs.Frames use finish-rule, leave-rule
 from Rattle.seedbed_css.specs.Lookahead use important-rule, classify-rule
 
 use Rattle.seedbed_css.specs.Tokenization as grammar
+use Rattle.seedbed_css.specs.Rebuild as spans
 use Rattle.seedbed_css.crate.needs as needs
 from Rattle.seedbed_css.specs.Scan use consume-rule
 from Rattle.seedbed_css.specs.Lexeme use quoted-rule, url-rule, numeric-rule
@@ -48,6 +49,11 @@ pub lexer-tokenize-returns-clause-computed {𝓁} : needs.lexer-tokenize-returns
 lexer-tokenize-returns-clause-computed known =
     let end : length known.args.source.now ≡ known.loop-i.i = grind in
     grammar.agrees (known.loop-i.tokens, rw end known.loop-i.invariant.1, grind)
+
+pub lexer-tokenize-returns-clause-rebuild {𝓁} : needs.lexer-tokenize-returns-clause-rebuild-goal {𝓁}
+lexer-tokenize-returns-clause-rebuild known =
+    let end : length known.args.source.now ≡ known.loop-i.i = grind in
+    spans.rebuild (known.loop-i.tokens, rw end known.loop-i.invariant.1, grind)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
 check-children-loop-pos-preserved known =

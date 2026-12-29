@@ -1,0 +1,148 @@
+from Prim.Native.Nat use zero, suc, ◌*◌
+from Rattle.seedbed_python.types use token-Token as Token
+from Rattle.seedbed_python.specs.Peg use Reply, Tree, action, grow
+from Rattle.seedbed_python.specs.PegBounds use Fits, Safe
+from Rattle.seedbed_python.specs.PegRank use
+    eq, mode, holds, seedAt, Link, ordinary_link, growing_link, linked_mode, allow, check
+from Rattle.seedbed_python.specs.PegRules use Seeds, seeded, lookup, keep, reference, run
+from Rattle.seedbed_python.specs.PegRunBounds use
+    SeedFits, keep_fits, reference_safe, body_safe, weaken, run_safe
+from Rattle.seedbed_python.specs.PegSyntax use Syntax, expr, bodies
+from Rattle.seedbed_python.specs.PegTermination use Done, select_done, cond_done, eval_done, grow_done
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, true, false, cond, eqb, length, refl, ℕ, ⊤,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌&&◌
+from native.Nat use suc-mul, mul-le-mul_right
+from std.List use [], ◌∷◌
+
+mod _ {R V : Type 0} where
+  unfoldable Complete : Seeds R V → Type 0
+  Complete [] = ⊤
+  Complete (s ∷ rest) = Done s.2 × Complete rest
+
+  mod _ (equal : R → R → Bool) where
+    keep_done : (l : Option R) (ss : Seeds R V) → Complete ss → Complete (keep equal l ss)
+    unfolding keep Complete
+    keep_done None _ _ = tt
+    keep_done (Some _) [] _ = tt
+    keep_done (Some l) (s ∷ rest) h = choose (equal s.0 l) (keep_done (Some l) rest h.1)
+      where
+        tail : Seeds R V
+        tail = keep equal (Some l) rest
+
+        choose : (b : Bool) → Complete tail → Complete (cond b (s ∷ tail) tail)
+        choose true next = (h.0, next)
+        choose false next = next
+
+    lookup_done : (ss : Seeds R V) (x : R) (i : ℕ) (fallback : Reply V) → Complete ss →
+        (mode (λ _. true) (lookup equal ss x i) ≡ false → Done fallback) →
+        Done (seeded (lookup equal ss x i) fallback)
+    unfolding lookup Complete
+    lookup_done [] _ _ _ _ next = next refl
+    lookup_done (s ∷ rest) x i fallback h next =
+        choose (equal s.0 x && eqb s.1 i) (lookup_done rest x i fallback h.1) next
+      where
+        answer : Bool → Option (Reply V)
+        answer b = cond b (Some s.2) (lookup equal rest x i)
+
+        enough : Bool → Type 0
+        enough b = (mode (λ _. true) (answer b) ≡ false → Done fallback) →
+            Done (seeded (answer b) fallback)
+
+        choose : (b : Bool) → enough false → enough b
+        choose true _ _ = h.0
+        choose false ih next_step = ih next_step
+
+block : (a b k i : ℕ) → a < b → i < k → a * k + i < b * k
+block a b k i lt bound =
+    grind only (suc-mul a k, mul-le-mul_right {m = suc a} {n = b} k lt, bound)
+
+mod _ {R : Type 0} (index : R → ℕ) (left : R → Bool) (leader : R → Option R)
+    (rank : R → Bool → ℕ) (k : ℕ) (grammar : R → Syntax R expr)
+    (checked : (r : R) (b : Bool) → check index left leader rank k grammar r b ≡ true)
+    {V : Type 0} (s : List ℕ) (xs : List Token) (build : R → ℕ → ℕ → Tree V → V) where
+  abbrev price : ℕ → R → Bool → ℕ
+  price p r b = (length xs - p) * k + rank r b
+
+  abbrev mark : Seeds R V → ℕ → R → Bool
+  mark ss p r = mode (holds index ss p) (leader r)
+
+  smaller : (ss : Seeds R V) (r : R) (p : ℕ) (b : Bool) → Link index left leader ss p r b →
+      (x : R) (i : ℕ) → p ≤ i → i ≤ length xs →
+      (p ≡ i → allow index left leader rank r b x ≡ true) → holds index ss i x ≡ false →
+      price i x (mark ss i x) < price p r b
+  smaller ss r p b linked x i le bound at_start absent =
+      let later : p < i → price i x (mark ss i x) < price p r b = λ lt.
+            let step = block (length xs - i) (length xs - p) k (rank x (mark ss i x))
+                  (grind only (lt, bound)) (grind only (checked x (mark ss i x))) in
+            grind only step in
+      let here : p ≡ i → price i x (mark ss i x) < price p r b = λ pos.
+            grind only (pos, at_start pos, absent, linked x,
+              linked_mode index left leader ss p r b linked (leader x)) in
+      grind only (later, here, le)
+
+  abbrev valid : Seeds R V → Type 0
+  valid = SeedFits (eq index) (λ _. true) (length xs)
+
+  abbrev call : ℕ → Seeds R V → R → ℕ → Reply V
+  call = run (eq index) xs left leader (bodies s xs grammar) build
+
+  abbrev Enough : ℕ → Type 0
+  Enough fuel = (ss : Seeds R V) → valid ss → Complete ss → (r : R) (p : ℕ) →
+      p ≤ length xs → price p r (mark ss p r) < fuel → Done (call fuel ss r p)
+
+  mod _ (fuel : ℕ) (ih : Enough fuel) where
+    abbrev read : Seeds R V → R → ℕ → Reply V
+    read ss r = action (build r) (bodies s xs grammar (reference (eq index) (call fuel) ss) r)
+
+    bounded : (ss : Seeds R V) → valid ss → (r : R) → Safe (length xs) true (call fuel ss r)
+    bounded = run_safe (eq index) (λ _. true) s xs left leader grammar build (λ _ _ _. refl) fuel
+
+    body_done : (ss : Seeds R V) → valid ss → Complete ss → (r : R) (p : ℕ) (b : Bool) →
+        p ≤ length xs → Link index left leader ss p r b → price p r b ≤ fuel →
+        Fits (length xs) p true (read ss r p) × Done (read ss r p)
+    body_done ss good done r p b bound linked room =
+        let refs = reference (eq index) (call fuel) ss in
+        let safe = reference_safe (eq index) (λ _. true) s xs left leader grammar build
+              (λ _ _ _. refl) (call fuel) bounded ss good in
+        let fits = body_safe (eq index) (λ _. true) s xs left leader grammar build
+              (λ _ _ _. refl) (call fuel) bounded ss good r p bound in
+        let ready = eval_done (allow index left leader rank r b) s xs p refs safe
+              (λ x i le inside start.
+                select_done (seeded (lookup (eq index) ss x i) (call fuel ss x i))
+                  (lookup_done (eq index) ss x i (call fuel ss x i) done
+                    (λ absent. ih ss good done x i inside
+                      (grind only (smaller ss r p b linked x i le inside start absent, room))))
+                  (λ _ _ _. grind) grind grind)
+              (grammar r) p grind bound (λ _. grind only (checked r b)) in
+        (weaken (read ss r p) (λ _. refl) fits,
+          select_done (bodies s xs grammar refs r p) ready (λ _ _ _. grind) grind grind)
+
+    expand_done : (ss : Seeds R V) → valid ss → Complete ss → (r : R) (p : ℕ) →
+        p ≤ length xs → price p r (mark ss p r) ≤ fuel → Done (call (suc fuel) ss r p)
+    unfolding run SeedFits Complete
+    expand_done ss good done r p bound room =
+        let tail = keep (eq index) (leader r) ss in
+        let valid_tail = keep_fits (eq index) (λ _. true) (length xs) (leader r) ss good in
+        let complete = keep_done (eq index) (leader r) ss done in
+        let round : Reply V → Reply V = λ best. read ((r, p, best) ∷ tail) r p in
+        cond_done (left r)
+          (λ growing. grow_done xs p round bound
+            (λ best fits ok. body_done ((r, p, best) ∷ tail) ((λ _ _. fits), valid_tail)
+              (ok, complete) r p (mark ss p r) bound
+              (growing_link index left leader ss p r growing best) room))
+          (λ ordinary. (body_done tail valid_tail complete r p (mark ss p r) bound
+            (ordinary_link index left leader ss p r ordinary) room).1)
+
+  run_done : (fuel : ℕ) → Enough fuel
+  run_done zero _ _ _ _ _ _ small = absurd (grind only small)
+  run_done (suc fuel) ss good done r p bound room =
+      expand_done fuel (run_done fuel) ss good done r p bound (grind only room)
+
+  pub sufficient : (r : R) (p : ℕ) → p ≤ length xs →
+      Done (call (suc (length xs) * k) [] r p)
+  unfolding SeedFits Complete
+  sufficient r p bound =
+      run_done (suc (length xs) * k) [] tt tt r p bound
+        (block (length xs - p) (suc (length xs)) k (rank r (mark [] p r))
+          grind (grind only (checked r (mark [] p r))))

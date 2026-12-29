@@ -1,0 +1,238 @@
+from RattleGenerated.Prelude use List, ℕ, cond, eqb, length, ◌&&◌
+from Rattle.seedbed_php.specs.Bytes use byte
+
+unfoldable pub word2_4 : List ℕ → ℕ
+word2_4 word =
+    cond (eqb (length word) 2 && eqb (byte word 0) 111 && eqb (byte word 1) 114) 277 (
+    262)
+
+unfoldable pub word2 : List ℕ → ℕ
+word2 word =
+    cond (eqb (length word) 2 && eqb (byte word 0) 97 && eqb (byte word 1) 115) 301 (
+    cond (eqb (length word) 2 && eqb (byte word 0) 100 && eqb (byte word 1) 111) 292 (
+    cond (eqb (length word) 2 && eqb (byte word 0) 102 && eqb (byte word 1) 110) 311 (
+    cond (eqb (length word) 2 && eqb (byte word 0) 105 && eqb (byte word 1) 102) 287 (
+    (word2_4 word)))))
+
+unfoldable pub word3_4 : List ℕ → ℕ
+word3_4 word =
+    cond (eqb (length word) 3 && eqb (byte word 0) 116 && eqb (byte word 1) 114 && eqb (byte word 2) 121) 314 (
+    cond (eqb (length word) 3 && eqb (byte word 0) 117 && eqb (byte word 1) 115 && eqb (byte word 2) 101) 318 (
+    cond (eqb (length word) 3 && eqb (byte word 0) 118 && eqb (byte word 1) 97 && eqb (byte word 2) 114) 331 (
+    cond (eqb (length word) 3 && eqb (byte word 0) 120 && eqb (byte word 1) 111 && eqb (byte word 2) 114) 278 (
+    262))))
+
+unfoldable pub word3 : List ℕ → ℕ
+word3 word =
+    cond (eqb (length word) 3 && eqb (byte word 0) 97 && eqb (byte word 1) 110 && eqb (byte word 2) 100) 279 (
+    cond (eqb (length word) 3 && eqb (byte word 0) 100 && eqb (byte word 1) 105 && eqb (byte word 2) 101) 286 (
+    cond (eqb (length word) 3 && eqb (byte word 0) 102 && eqb (byte word 1) 111 && eqb (byte word 2) 114) 295 (
+    cond (eqb (length word) 3 && eqb (byte word 0) 110 && eqb (byte word 1) 101 && eqb (byte word 2) 119) 284 (
+    (word3_4 word)))))
+
+unfoldable pub word4_4 : List ℕ → ℕ
+word4_4 word =
+    cond (eqb (length word) 4 && eqb (byte word 0) 101 && eqb (byte word 1) 118 && eqb (byte word 2) 97 && eqb (byte word 3) 108) 274 (
+    cond (eqb (length word) 4 && eqb (byte word 0) 101 && eqb (byte word 1) 120 && eqb (byte word 2) 105 && eqb (byte word 3) 116) 286 (
+    cond (eqb (length word) 4 && eqb (byte word 0) 103 && eqb (byte word 1) 111 && eqb (byte word 2) 116 && eqb (byte word 3) 111) 309 (
+    cond (eqb (length word) 4 && eqb (byte word 0) 108 && eqb (byte word 1) 105 && eqb (byte word 2) 115 && eqb (byte word 3) 116) 343 (
+    262))))
+
+unfoldable pub word4 : List ℕ → ℕ
+word4 word =
+    cond (eqb (length word) 4 && eqb (byte word 0) 99 && eqb (byte word 1) 97 && eqb (byte word 2) 115 && eqb (byte word 3) 101) 304 (
+    cond (eqb (length word) 4 && eqb (byte word 0) 101 && eqb (byte word 1) 99 && eqb (byte word 2) 104 && eqb (byte word 3) 111) 291 (
+    cond (eqb (length word) 4 && eqb (byte word 0) 101 && eqb (byte word 1) 108 && eqb (byte word 2) 115 && eqb (byte word 3) 101) 289 (
+    cond (eqb (length word) 4 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 117 && eqb (byte word 3) 109) 339 (
+    (word4_4 word)))))
+
+unfoldable pub word5_16 : List ℕ → ℕ
+word5_16 word =
+    cond (eqb (length word) 5 && eqb (byte word 0) 121 && eqb (byte word 1) 105 && eqb (byte word 2) 101 && eqb (byte word 3) 108 && eqb (byte word 4) 100) 281 (
+    262)
+
+unfoldable pub word5_12 : List ℕ → ℕ
+word5_12 word =
+    cond (eqb (length word) 5 && eqb (byte word 0) 116 && eqb (byte word 1) 104 && eqb (byte word 2) 114 && eqb (byte word 3) 111 && eqb (byte word 4) 119) 317 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 116 && eqb (byte word 1) 114 && eqb (byte word 2) 97 && eqb (byte word 3) 105 && eqb (byte word 4) 116) 337 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 117 && eqb (byte word 1) 110 && eqb (byte word 2) 115 && eqb (byte word 3) 101 && eqb (byte word 4) 116) 332 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 119 && eqb (byte word 1) 104 && eqb (byte word 2) 105 && eqb (byte word 3) 108 && eqb (byte word 4) 101) 293 (
+    (word5_16 word)))))
+
+unfoldable pub word5_8 : List ℕ → ℕ
+word5_8 word =
+    cond (eqb (length word) 5 && eqb (byte word 0) 102 && eqb (byte word 1) 105 && eqb (byte word 2) 110 && eqb (byte word 3) 97 && eqb (byte word 4) 108) 323 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 105 && eqb (byte word 1) 115 && eqb (byte word 2) 115 && eqb (byte word 3) 101 && eqb (byte word 4) 116) 333 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 109 && eqb (byte word 1) 97 && eqb (byte word 2) 116 && eqb (byte word 3) 99 && eqb (byte word 4) 104) 306 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 112 && eqb (byte word 1) 114 && eqb (byte word 2) 105 && eqb (byte word 3) 110 && eqb (byte word 4) 116) 280 (
+    (word5_12 word)))))
+
+unfoldable pub word5_4 : List ℕ → ℕ
+word5_4 word =
+    cond (eqb (length word) 5 && eqb (byte word 0) 99 && eqb (byte word 1) 108 && eqb (byte word 2) 111 && eqb (byte word 3) 110 && eqb (byte word 4) 101) 285 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 99 && eqb (byte word 1) 111 && eqb (byte word 2) 110 && eqb (byte word 3) 115 && eqb (byte word 4) 116) 312 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 101 && eqb (byte word 1) 109 && eqb (byte word 2) 112 && eqb (byte word 3) 116 && eqb (byte word 4) 121) 334 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 100 && eqb (byte word 3) 105 && eqb (byte word 4) 102) 290 (
+    (word5_8 word)))))
+
+unfoldable pub word5 : List ℕ → ℕ
+word5 word =
+    cond (eqb (length word) 5 && eqb (byte word 0) 97 && eqb (byte word 1) 114 && eqb (byte word 2) 114 && eqb (byte word 3) 97 && eqb (byte word 4) 121) 344 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 98 && eqb (byte word 1) 114 && eqb (byte word 2) 101 && eqb (byte word 3) 97 && eqb (byte word 4) 107) 307 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 99 && eqb (byte word 1) 97 && eqb (byte word 2) 116 && eqb (byte word 3) 99 && eqb (byte word 4) 104) 315 (
+    cond (eqb (length word) 5 && eqb (byte word 0) 99 && eqb (byte word 1) 108 && eqb (byte word 2) 97 && eqb (byte word 3) 115 && eqb (byte word 4) 115) 336 (
+    (word5_4 word)))))
+
+unfoldable pub word6_4 : List ℕ → ℕ
+word6_4 word =
+    cond (eqb (length word) 6 && eqb (byte word 0) 114 && eqb (byte word 1) 101 && eqb (byte word 2) 116 && eqb (byte word 3) 117 && eqb (byte word 4) 114 && eqb (byte word 5) 110) 313 (
+    cond (eqb (length word) 6 && eqb (byte word 0) 115 && eqb (byte word 1) 116 && eqb (byte word 2) 97 && eqb (byte word 3) 116 && eqb (byte word 4) 105 && eqb (byte word 5) 99) 321 (
+    cond (eqb (length word) 6 && eqb (byte word 0) 115 && eqb (byte word 1) 119 && eqb (byte word 2) 105 && eqb (byte word 3) 116 && eqb (byte word 4) 99 && eqb (byte word 5) 104) 302 (
+    262)))
+
+unfoldable pub word6 : List ℕ → ℕ
+word6 word =
+    cond (eqb (length word) 6 && eqb (byte word 0) 101 && eqb (byte word 1) 108 && eqb (byte word 2) 115 && eqb (byte word 3) 101 && eqb (byte word 4) 105 && eqb (byte word 5) 102) 288 (
+    cond (eqb (length word) 6 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 100 && eqb (byte word 3) 102 && eqb (byte word 4) 111 && eqb (byte word 5) 114) 296 (
+    cond (eqb (length word) 6 && eqb (byte word 0) 103 && eqb (byte word 1) 108 && eqb (byte word 2) 111 && eqb (byte word 3) 98 && eqb (byte word 4) 97 && eqb (byte word 5) 108) 320 (
+    cond (eqb (length word) 6 && eqb (byte word 0) 112 && eqb (byte word 1) 117 && eqb (byte word 2) 98 && eqb (byte word 3) 108 && eqb (byte word 4) 105 && eqb (byte word 5) 99) 326 (
+    (word6_4 word)))))
+
+unfoldable pub word7_8 : List ℕ → ℕ
+word7_8 word =
+    cond (eqb (length word) 7 && eqb (byte word 0) 114 && eqb (byte word 1) 101 && eqb (byte word 2) 113 && eqb (byte word 3) 117 && eqb (byte word 4) 105 && eqb (byte word 5) 114 && eqb (byte word 6) 101) 275 (
+    262)
+
+unfoldable pub word7_4 : List ℕ → ℕ
+word7_4 word =
+    cond (eqb (length word) 7 && eqb (byte word 0) 102 && eqb (byte word 1) 105 && eqb (byte word 2) 110 && eqb (byte word 3) 97 && eqb (byte word 4) 108 && eqb (byte word 5) 108 && eqb (byte word 6) 121) 316 (
+    cond (eqb (length word) 7 && eqb (byte word 0) 102 && eqb (byte word 1) 111 && eqb (byte word 2) 114 && eqb (byte word 3) 101 && eqb (byte word 4) 97 && eqb (byte word 5) 99 && eqb (byte word 6) 104) 297 (
+    cond (eqb (length word) 7 && eqb (byte word 0) 105 && eqb (byte word 1) 110 && eqb (byte word 2) 99 && eqb (byte word 3) 108 && eqb (byte word 4) 117 && eqb (byte word 5) 100 && eqb (byte word 6) 101) 272 (
+    cond (eqb (length word) 7 && eqb (byte word 0) 112 && eqb (byte word 1) 114 && eqb (byte word 2) 105 && eqb (byte word 3) 118 && eqb (byte word 4) 97 && eqb (byte word 5) 116 && eqb (byte word 6) 101) 324 (
+    (word7_8 word)))))
+
+unfoldable pub word7 : List ℕ → ℕ
+word7 word =
+    cond (eqb (length word) 7 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 100 && eqb (byte word 3) 105 && eqb (byte word 4) 114 && eqb (byte word 5) 95 && eqb (byte word 6) 95) 348 (
+    cond (eqb (length word) 7 && eqb (byte word 0) 100 && eqb (byte word 1) 101 && eqb (byte word 2) 99 && eqb (byte word 3) 108 && eqb (byte word 4) 97 && eqb (byte word 5) 114 && eqb (byte word 6) 101) 299 (
+    cond (eqb (length word) 7 && eqb (byte word 0) 100 && eqb (byte word 1) 101 && eqb (byte word 2) 102 && eqb (byte word 3) 97 && eqb (byte word 4) 117 && eqb (byte word 5) 108 && eqb (byte word 6) 116) 305 (
+    cond (eqb (length word) 7 && eqb (byte word 0) 101 && eqb (byte word 1) 120 && eqb (byte word 2) 116 && eqb (byte word 3) 101 && eqb (byte word 4) 110 && eqb (byte word 5) 100 && eqb (byte word 6) 115) 340 (
+    (word7_4 word)))))
+
+unfoldable pub word8_4 : List ℕ → ℕ
+word8_4 word =
+    cond (eqb (length word) 8 && eqb (byte word 0) 99 && eqb (byte word 1) 111 && eqb (byte word 2) 110 && eqb (byte word 3) 116 && eqb (byte word 4) 105 && eqb (byte word 5) 110 && eqb (byte word 6) 117 && eqb (byte word 7) 101) 308 (
+    cond (eqb (length word) 8 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 100 && eqb (byte word 3) 119 && eqb (byte word 4) 104 && eqb (byte word 5) 105 && eqb (byte word 6) 108 && eqb (byte word 7) 101) 294 (
+    cond (eqb (length word) 8 && eqb (byte word 0) 102 && eqb (byte word 1) 117 && eqb (byte word 2) 110 && eqb (byte word 3) 99 && eqb (byte word 4) 116 && eqb (byte word 5) 105 && eqb (byte word 6) 111 && eqb (byte word 7) 110) 310 (
+    cond (eqb (length word) 8 && eqb (byte word 0) 114 && eqb (byte word 1) 101 && eqb (byte word 2) 97 && eqb (byte word 3) 100 && eqb (byte word 4) 111 && eqb (byte word 5) 110 && eqb (byte word 6) 108 && eqb (byte word 7) 121) 330 (
+    262))))
+
+unfoldable pub word8 : List ℕ → ℕ
+word8 word =
+    cond (eqb (length word) 8 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 102 && eqb (byte word 3) 105 && eqb (byte word 4) 108 && eqb (byte word 5) 101 && eqb (byte word 6) 95 && eqb (byte word 7) 95) 347 (
+    cond (eqb (length word) 8 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 108 && eqb (byte word 3) 105 && eqb (byte word 4) 110 && eqb (byte word 5) 101 && eqb (byte word 6) 95 && eqb (byte word 7) 95) 346 (
+    cond (eqb (length word) 8 && eqb (byte word 0) 97 && eqb (byte word 1) 98 && eqb (byte word 2) 115 && eqb (byte word 3) 116 && eqb (byte word 4) 114 && eqb (byte word 5) 97 && eqb (byte word 6) 99 && eqb (byte word 7) 116) 322 (
+    cond (eqb (length word) 8 && eqb (byte word 0) 99 && eqb (byte word 1) 97 && eqb (byte word 2) 108 && eqb (byte word 3) 108 && eqb (byte word 4) 97 && eqb (byte word 5) 98 && eqb (byte word 6) 108 && eqb (byte word 7) 101) 345 (
+    (word8_4 word)))))
+
+unfoldable pub word9_4 : List ℕ → ℕ
+word9_4 word =
+    cond (eqb (length word) 9 && eqb (byte word 0) 105 && eqb (byte word 1) 110 && eqb (byte word 2) 116 && eqb (byte word 3) 101 && eqb (byte word 4) 114 && eqb (byte word 5) 102 && eqb (byte word 6) 97 && eqb (byte word 7) 99 && eqb (byte word 8) 101) 338 (
+    cond (eqb (length word) 9 && eqb (byte word 0) 110 && eqb (byte word 1) 97 && eqb (byte word 2) 109 && eqb (byte word 3) 101 && eqb (byte word 4) 115 && eqb (byte word 5) 112 && eqb (byte word 6) 97 && eqb (byte word 7) 99 && eqb (byte word 8) 101) 342 (
+    cond (eqb (length word) 9 && eqb (byte word 0) 112 && eqb (byte word 1) 114 && eqb (byte word 2) 111 && eqb (byte word 3) 116 && eqb (byte word 4) 101 && eqb (byte word 5) 99 && eqb (byte word 6) 116 && eqb (byte word 7) 101 && eqb (byte word 8) 100) 325 (
+    262)))
+
+unfoldable pub word9 : List ℕ → ℕ
+word9 word =
+    cond (eqb (length word) 9 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 99 && eqb (byte word 3) 108 && eqb (byte word 4) 97 && eqb (byte word 5) 115 && eqb (byte word 6) 115 && eqb (byte word 7) 95 && eqb (byte word 8) 95) 349 (
+    cond (eqb (length word) 9 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 116 && eqb (byte word 3) 114 && eqb (byte word 4) 97 && eqb (byte word 5) 105 && eqb (byte word 6) 116 && eqb (byte word 7) 95 && eqb (byte word 8) 95) 350 (
+    cond (eqb (length word) 9 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 100 && eqb (byte word 3) 115 && eqb (byte word 4) 119 && eqb (byte word 5) 105 && eqb (byte word 6) 116 && eqb (byte word 7) 99 && eqb (byte word 8) 104) 303 (
+    cond (eqb (length word) 9 && eqb (byte word 0) 105 && eqb (byte word 1) 110 && eqb (byte word 2) 115 && eqb (byte word 3) 116 && eqb (byte word 4) 101 && eqb (byte word 5) 97 && eqb (byte word 6) 100 && eqb (byte word 7) 111 && eqb (byte word 8) 102) 319 (
+    (word9_4 word)))))
+
+unfoldable pub word10_4 : List ℕ → ℕ
+word10_4 word =
+    cond (eqb (length word) 10 && eqb (byte word 0) 105 && eqb (byte word 1) 110 && eqb (byte word 2) 115 && eqb (byte word 3) 116 && eqb (byte word 4) 97 && eqb (byte word 5) 110 && eqb (byte word 6) 99 && eqb (byte word 7) 101 && eqb (byte word 8) 111 && eqb (byte word 9) 102) 283 (
+    262)
+
+unfoldable pub word10 : List ℕ → ℕ
+word10 word =
+    cond (eqb (length word) 10 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 109 && eqb (byte word 3) 101 && eqb (byte word 4) 116 && eqb (byte word 5) 104 && eqb (byte word 6) 111 && eqb (byte word 7) 100 && eqb (byte word 8) 95 && eqb (byte word 9) 95) 351 (
+    cond (eqb (length word) 10 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 100 && eqb (byte word 3) 100 && eqb (byte word 4) 101 && eqb (byte word 5) 99 && eqb (byte word 6) 108 && eqb (byte word 7) 97 && eqb (byte word 8) 114 && eqb (byte word 9) 101) 300 (
+    cond (eqb (length word) 10 && eqb (byte word 0) 101 && eqb (byte word 1) 110 && eqb (byte word 2) 100 && eqb (byte word 3) 102 && eqb (byte word 4) 111 && eqb (byte word 5) 114 && eqb (byte word 6) 101 && eqb (byte word 7) 97 && eqb (byte word 8) 99 && eqb (byte word 9) 104) 298 (
+    cond (eqb (length word) 10 && eqb (byte word 0) 105 && eqb (byte word 1) 109 && eqb (byte word 2) 112 && eqb (byte word 3) 108 && eqb (byte word 4) 101 && eqb (byte word 5) 109 && eqb (byte word 6) 101 && eqb (byte word 7) 110 && eqb (byte word 8) 116 && eqb (byte word 9) 115) 341 (
+    (word10_4 word)))))
+
+unfoldable pub word12 : List ℕ → ℕ
+word12 word =
+    cond (eqb (length word) 12 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 102 && eqb (byte word 3) 117 && eqb (byte word 4) 110 && eqb (byte word 5) 99 && eqb (byte word 6) 116 && eqb (byte word 7) 105 && eqb (byte word 8) 111 && eqb (byte word 9) 110 && eqb (byte word 10) 95 && eqb (byte word 11) 95) 352 (
+    cond (eqb (length word) 12 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 112 && eqb (byte word 3) 114 && eqb (byte word 4) 111 && eqb (byte word 5) 112 && eqb (byte word 6) 101 && eqb (byte word 7) 114 && eqb (byte word 8) 116 && eqb (byte word 9) 121 && eqb (byte word 10) 95 && eqb (byte word 11) 95) 353 (
+    cond (eqb (length word) 12 && eqb (byte word 0) 105 && eqb (byte word 1) 110 && eqb (byte word 2) 99 && eqb (byte word 3) 108 && eqb (byte word 4) 117 && eqb (byte word 5) 100 && eqb (byte word 6) 101 && eqb (byte word 7) 95 && eqb (byte word 8) 111 && eqb (byte word 9) 110 && eqb (byte word 10) 99 && eqb (byte word 11) 101) 273 (
+    cond (eqb (length word) 12 && eqb (byte word 0) 114 && eqb (byte word 1) 101 && eqb (byte word 2) 113 && eqb (byte word 3) 117 && eqb (byte word 4) 105 && eqb (byte word 5) 114 && eqb (byte word 6) 101 && eqb (byte word 7) 95 && eqb (byte word 8) 111 && eqb (byte word 9) 110 && eqb (byte word 10) 99 && eqb (byte word 11) 101) 276 (
+    262))))
+
+unfoldable pub word13 : List ℕ → ℕ
+word13 word =
+    cond (eqb (length word) 13 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 110 && eqb (byte word 3) 97 && eqb (byte word 4) 109 && eqb (byte word 5) 101 && eqb (byte word 6) 115 && eqb (byte word 7) 112 && eqb (byte word 8) 97 && eqb (byte word 9) 99 && eqb (byte word 10) 101 && eqb (byte word 11) 95 && eqb (byte word 12) 95) 354 (
+    262)
+
+unfoldable pub word15 : List ℕ → ℕ
+word15 word =
+    cond (eqb (length word) 15 && eqb (byte word 0) 95 && eqb (byte word 1) 95 && eqb (byte word 2) 104 && eqb (byte word 3) 97 && eqb (byte word 4) 108 && eqb (byte word 5) 116 && eqb (byte word 6) 95 && eqb (byte word 7) 99 && eqb (byte word 8) 111 && eqb (byte word 9) 109 && eqb (byte word 10) 112 && eqb (byte word 11) 105 && eqb (byte word 12) 108 && eqb (byte word 13) 101 && eqb (byte word 14) 114) 335 (
+    262)
+
+unfoldable pub keyword : List ℕ → ℕ
+keyword word =
+    cond (eqb (length word) 2) (word2 word) (
+    cond (eqb (length word) 3) (word3 word) (
+    cond (eqb (length word) 4) (word4 word) (
+    cond (eqb (length word) 5) (word5 word) (
+    cond (eqb (length word) 6) (word6 word) (
+    cond (eqb (length word) 7) (word7 word) (
+    cond (eqb (length word) 8) (word8 word) (
+    cond (eqb (length word) 9) (word9 word) (
+    cond (eqb (length word) 10) (word10 word) (
+    cond (eqb (length word) 12) (word12 word) (
+    cond (eqb (length word) 13) (word13 word) (
+    cond (eqb (length word) 15) (word15 word) (
+    262))))))))))))
+
+unfoldable pub operator : ℕ → ℕ → ℕ → ℕ × ℕ
+operator a b c =
+    cond (eqb a 33 && eqb b 61 && eqb c 61) (373, 3) (
+    cond (eqb a 42 && eqb b 42 && eqb c 61) (407, 3) (
+    cond (eqb a 46 && eqb b 46 && eqb c 46) (404, 3) (
+    cond (eqb a 60 && eqb b 60 && eqb c 61) (365, 3) (
+    cond (eqb a 60 && eqb b 61 && eqb c 62) (376, 3) (
+    cond (eqb a 61 && eqb b 61 && eqb c 61) (372, 3) (
+    cond (eqb a 62 && eqb b 62 && eqb c 61) (366, 3) (
+    cond (eqb a 63 && eqb b 45 && eqb c 62) (390, 3) (
+    cond (eqb a 63 && eqb b 63 && eqb c 61) (367, 3) (
+    cond (eqb a 33 && eqb b 61) (371, 2) (
+    cond (eqb a 35 && eqb b 91) (355, 2) (
+    cond (eqb a 37 && eqb b 61) (361, 2) (
+    cond (eqb a 38 && eqb b 38) (369, 2) (
+    cond (eqb a 38 && eqb b 61) (362, 2) (
+    cond (eqb a 42 && eqb b 42) (406, 2) (
+    cond (eqb a 42 && eqb b 61) (358, 2) (
+    cond (eqb a 43 && eqb b 43) (379, 2) (
+    cond (eqb a 43 && eqb b 61) (356, 2) (
+    cond (eqb a 45 && eqb b 45) (380, 2) (
+    cond (eqb a 45 && eqb b 61) (357, 2) (
+    cond (eqb a 45 && eqb b 62) (389, 2) (
+    cond (eqb a 46 && eqb b 61) (360, 2) (
+    cond (eqb a 47 && eqb b 61) (359, 2) (
+    cond (eqb a 58 && eqb b 58) (402, 2) (
+    cond (eqb a 60 && eqb b 60) (377, 2) (
+    cond (eqb a 60 && eqb b 61) (374, 2) (
+    cond (eqb a 60 && eqb b 62) (371, 2) (
+    cond (eqb a 61 && eqb b 61) (370, 2) (
+    cond (eqb a 61 && eqb b 62) (391, 2) (
+    cond (eqb a 62 && eqb b 61) (375, 2) (
+    cond (eqb a 62 && eqb b 62) (378, 2) (
+    cond (eqb a 63 && eqb b 63) (405, 2) (
+    cond (eqb a 94 && eqb b 61) (364, 2) (
+    cond (eqb a 124 && eqb b 61) (363, 2) (
+    cond (eqb a 124 && eqb b 62) (408, 2) (
+    cond (eqb a 124 && eqb b 124) (368, 2) (
+    (a, 1)))))))))))))))))))))))))))))))))))))

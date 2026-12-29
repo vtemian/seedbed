@@ -1,0 +1,133 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use token-Token as Token, token-TokenKind as Kind, Name, Dot, EndOfFile
+from Rattle.seedbed_python.specs.Peg use
+    Tree, Reply, hit, miss, timeout, val, seq, nil, snoc, alt, tok,
+    sequence, choice, drive, fatal, many, empty, absent
+from Rattle.seedbed_python.specs.Keywords use codes
+pub from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+pub from Rattle.seedbed_python.specs.PythonGrammar use
+    r_dotted_name as dotted, r_attr as attr, r_name_or_attr as name_or_attr
+from Rattle.seedbed_python.specs.PythonGrammar use equal, body, r_file, r_statements, r_simple_stmts
+from Rattle.seedbed_python.specs.Grammar use parse, Answer, of_fuel
+from Rattle.seedbed_python.specs.PegBounds use Safe, may_stay, eval_safe, on_hit
+from Rattle.seedbed_python.specs.PegTermination use Done, front, eval_done
+from Rattle.seedbed_python.specs.PegRules use Calls, Seeds, lookup, keep, reference, run
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, atom, soft, group, choose, next, end, alternative, none, eval,
+    ahead, opt, loop, separated, commit, ref
+from RattleGenerated.Prelude use Bool, List, true, false, refl, length, cond, eqb, ℕ, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev t : Kind → ℕ → Token
+t k i = record { kind = k; range = record { start = i; end = i + 1 } }
+
+abbrev xs : List Token
+xs = [ t Name 0, t Dot 1, t Name 2, t Dot 3, t Name 4, t Dot 5, t EndOfFile 6 ]
+
+abbrev name : Syntax Rule expr
+name = atom (λ token. elim token.kind [ | Name ↦ true | _ ↦ false ]) false
+
+abbrev dot : Syntax Rule expr
+dot = atom (λ token. elim token.kind [ | Dot ↦ true | _ ↦ false ]) false
+
+abbrev build : Rule → ℕ → ℕ → Tree (List ℕ) → List ℕ
+build _ _ _ (alt (suc zero) (seq (snoc nil (tok i)))) = [ i ]
+build _ _ _ (alt zero (seq (snoc nil (val prefix)))) = prefix
+build _ _ _ (alt zero (seq (snoc (snoc (snoc nil (val prefix)) (tok _)) (tok j)))) =
+    prefix ++ [ j ]
+build _ _ _ _ = []
+
+abbrev parse_name : ℕ → Rule → ℕ → Reply (List ℕ)
+parse_name = parse [] xs build
+
+pub direct : parse_name 1 dotted 0 ≡ hit [ 0, 2, 4 ] 5
+unfolding run lookup keep sequence choice drive eval
+direct = refl
+
+pub indirect : parse_name 2 attr 0 ≡ hit [ 0, 2, 4 ] 5
+unfolding run lookup keep sequence choice drive eval
+indirect = refl
+
+pub eventual : Answer [] xs build attr 0 (hit [ 0, 2, 4 ] 5)
+eventual = of_fuel [] xs build 2 attr 0 _ (grind) indirect
+
+pub depth_and_miss :
+    (parse_name 0 dotted 0 ≡ timeout) × (parse_name 1 attr 0 ≡ timeout) ×
+    (parse_name 2 attr 4 ≡ miss) × (parse_name 3 name_or_attr 4 ≡ hit [ 4 ] 5)
+unfolding run lookup keep sequence choice drive eval
+depth_and_miss = (refl, refl, refl, refl)
+
+pub shadow :
+    let seeds : Seeds Rule (List ℕ) = [ (attr, 0, miss), (attr, 1, hit [ 1 ] 2), (attr, 0, hit [ 0 ] 1) ] in
+    (reference equal (λ _ _ _. timeout) seeds attr 0 ≡ miss) ×
+    (reference equal (λ _ _ _. timeout) seeds attr 1 ≡ hit (val [ 1 ]) 2) ×
+    (reference equal (λ _ _ _. timeout) seeds dotted 0 ≡ timeout)
+unfolding lookup
+shadow = (refl, refl, refl)
+
+abbrev test : Syntax Rule expr → ℕ → Reply (Tree ℕ)
+test e = eval (codes "_.x.y.") xs (λ _ _. timeout) e
+
+pub lookahead :
+    (test (soft (codes "_")) 0 ≡ hit (tok 0) 1) ×
+    (test (soft (codes "_")) 2 ≡ miss) ×
+    (test (ahead true name) 0 ≡ hit empty 0) ×
+    (test (ahead false name) 1 ≡ hit empty 1) ×
+    (test (opt dot) 0 ≡ hit absent 0)
+unfolding eval
+lookahead = (refl, refl, refl, refl, refl)
+
+pub repetition :
+    (test (separated dot name) 0 ≡ hit (many (snoc (snoc (snoc nil (tok 0)) (tok 2)) (tok 4))) 5) ×
+    (test (loop true dot) 0 ≡ miss) × (test (loop false dot) 0 ≡ hit (many nil) 0)
+unfolding eval drive
+repetition = (refl, refl, refl)
+
+pub committed :
+    (test (choose (alternative (group (commit (next dot end))) (alternative name none))) 0 ≡ miss) ×
+    (test (atom (λ _. false) true) 0 ≡ fatal) × (test (choose none) 0 ≡ miss)
+unfolding eval sequence choice
+committed = (refl, refl, refl)
+
+pub nullable_element :
+    (may_stay (λ _. false) (separated dot (opt dot)) ≡ true) ×
+    (test (separated dot (opt dot)) 0 ≡ hit (many (snoc nil absent)) 0)
+unfolding may_stay eval drive
+nullable_element = (refl, refl)
+
+pub reference_progress :
+    (may_stay (λ _. true) (body r_statements) ≡ true) ×
+    (may_stay (λ _. false) (body r_statements) ≡ false) ×
+    (may_stay (λ _. true) (body r_simple_stmts) ≡ false) ×
+    (may_stay (λ _. true) (body dotted) ≡ false)
+unfolding may_stay
+reference_progress = (refl, refl, refl, refl)
+
+pub file_progress : {V : Type 0} (s : List ℕ) (ts : List Token) (call : Calls Rule V) →
+    ((r : Rule) → Safe (length ts) true (call r)) → (p q : ℕ) (t : Tree V) → p ≤ length ts →
+    eval s ts call (body r_file) p ≡ hit t q → p < q × q ≤ length ts
+unfolding may_stay
+file_progress s ts call h p q t bound found =
+    let safe = eval_safe (λ _. true) s ts call h (body r_file) p bound in
+    let span = on_hit safe found in
+    (grind only (span.0, span.2), span.1)
+
+pub first_calls :
+    let allow : Rule → Bool = λ _. false in
+    (front allow (group (next name (next (ref dotted) end))) ≡ true) ×
+    (front allow (group (next (ahead true name) (next (ref dotted) end))) ≡ false) ×
+    (front allow (separated (ref dotted) name) ≡ true) ×
+    (front allow (separated (ref dotted) (opt name)) ≡ false) ×
+    (front allow (body r_file) ≡ false)
+unfolding may_stay front
+first_calls = (refl, refl, refl, refl, refl)
+
+abbrev blocked_at_start : Calls Rule ℕ
+blocked_at_start _ i = cond (eqb i 0) timeout miss
+
+pub later_calls : (s : List ℕ) (ts : List Token) (e : Syntax Rule expr) →
+    front (λ _. false) e ≡ true → Done (eval s ts blocked_at_start e 0)
+later_calls s ts e no_initial =
+    eval_done (λ _. false) s ts 0 blocked_at_start
+      (λ _ _ _. grind) (λ _ _ _ _ at_start. grind only at_start)
+      e 0 grind grind (λ _. no_initial)

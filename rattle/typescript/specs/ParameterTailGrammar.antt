@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, ⊤, true, false, Ok, Err, [], ◌≡◌
+mod ParameterTailGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, guarded, one, typed
+from Rattle.seedbed_typescript.specs.TypeEntry cap use EntryMode
+from Rattle.seedbed_typescript.specs.TypeLookahead use Fallback
+from Rattle.seedbed_typescript.specs.Tree use Appended
+from Rattle.seedbed_typescript.specs.CompilerLookahead use genericExtends, genericDefault
+from Rattle.seedbed_typescript.specs.ConstraintGrammar cap use Value, calls
+
+abbrev Slot : ℕ → (Parser → Type 0) → Bool → Parser → Parser → Step → Type 0
+Slot k guard mode a b r =
+    (¬ (a.token.kind ≡ k) → b ≡ a × r ≡ Ok tt) ×
+    (a.token.kind ≡ k → (q : Parser) × Skip a q × guard q × EntryMode mode q b r)
+
+abbrev pub Default : Bool → Parser → Parser → Step → Type 0
+Default = Slot genericDefault (λ _. ⊤)
+
+abbrev pub Bound : Bool → Parser → Parser → Step → Type 0
+Bound = Slot genericExtends (λ q. ¬ (Fallback q))
+
+abbrev request : (k : ℕ) {guard : Parser → Type 0} {mode : Bool} {a b : Parser} {r : Step} →
+    Slot k guard mode a b r → Calls
+request k {mode = mode} {a} {b} {r} d = guarded a.token.kind k (λ h. one (typed mode (d.1 h).0 b r))
+
+abbrev resume : Parser → Parser → Parser
+resume a x = record x { nodes = a.nodes }
+
+pub data Expression (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-value : {x : Parser} {e : Diagnostic} → Value (record a { nodes = [] }) x (Err e) →
+        Expression mode a (resume a x) (Err e)
+    bad-default : {x b : Parser} {e : Diagnostic} → Value (record a { nodes = [] }) x (Ok tt) →
+        Default mode (resume a x) b (Err e) → Expression mode a b (Err e)
+    append : {x p b : Parser} {r : Step} {ok : Bool} → Value (record a { nodes = [] }) x (Ok tt) →
+        Default mode (resume a x) p (Ok tt) → Appended p.nodes x.nodes b.nodes ok →
+        b ≡ record p { nodes = b.nodes } →
+        (ok ≡ true → r ≡ Ok tt) → (ok ≡ false → r ≡ Err (issue p.token 0)) → Expression mode a b r
+
+abbrev pub children : {mode : Bool} {a b : Parser} {r : Step} → Expression mode a b r → Calls
+children (bad-value d) = calls d
+children {mode} {a} (bad-default {x} d t) =
+    both (calls d) (request genericDefault {mode = mode} {a = resume a x} t)
+children {mode} {a} (append {x} d t _ _ _ _) =
+    both (calls d) (request genericDefault {mode = mode} {a = resume a x} t)
+
+pub data Tail (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-bound : {b : Parser} {e : Diagnostic} → Bound mode a b (Err e) → Tail mode a b (Err e)
+    ordinary : {q b : Parser} {r : Step} → Bound mode a q (Ok tt) → Default mode q b r → Tail mode a b r
+    fallback : {q b : Parser} {r : Step} → a.token.kind ≡ genericExtends → Skip a q → Fallback q →
+        Expression mode q b r → Tail mode a b r
+
+abbrev pub requests : {mode : Bool} {a b : Parser} {r : Step} → Tail mode a b r → Calls
+requests {mode} {a} (bad-bound d) = request genericExtends {mode = mode} {a = a} d
+requests {mode} {a} (ordinary {q} d t) =
+    both (request genericExtends {mode = mode} {a = a} d) (request genericDefault {mode = mode} {a = q} t)
+requests (fallback _ _ _ d) = children d

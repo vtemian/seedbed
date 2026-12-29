@@ -1,10 +1,7 @@
 import re
 from pathlib import Path
 
-if __package__:
-    from .check_grammar import python_lean_files
-else:
-    from check_grammar import python_lean_files
+from check_grammar import python_module
 
 
 EXAMPLE = re.compile(r"^example\b", re.MULTILINE)
@@ -15,9 +12,9 @@ REPEATED = {
 
 
 def python_modules(lean, prefix):
-    for path in python_lean_files(lean / prefix):
-        parts = path.relative_to(lean).with_suffix("").parts
-        yield ".".join(parts), path
+    for path in sorted((lean / prefix).rglob("*.lean")):
+        if python_module(path.relative_to(lean / prefix)):
+            yield ".".join(path.relative_to(lean).with_suffix("").parts), path
 
 
 def pairs():

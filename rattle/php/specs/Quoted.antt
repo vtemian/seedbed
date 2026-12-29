@@ -1,0 +1,77 @@
+from Prim.Native.Nat use ◌*◌
+from RattleGenerated.Prelude use
+    Bool, List, eqb, cond, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_php.specs.Bytes use byte, variable
+from Rattle.seedbed_php.specs.Number use digit
+use Rattle.seedbed_php.specs.Path as path
+
+abbrev Marker : List ℕ → ℕ → Type 0
+Marker s i = byte s i ≡ 92 × byte s (i + 1) ≡ 117 × byte s (i + 2) ≡ 123
+
+abbrev hex : List ℕ → ℕ × ℕ → Bool
+hex s p = ltb p.1 1114112 && ltb (digit (byte s p.0)) 16
+
+abbrev Hex : List ℕ → ℕ × ℕ → ℕ × ℕ → Type 0
+Hex s p q = hex s p ≡ true × q ≡ (p.0 + 1, p.1 * 16 + digit (byte s p.0))
+
+abbrev End : List ℕ → ℕ × ℕ → Type 0
+End s p = hex s p ≡ false
+
+abbrev pub Digits : List ℕ → ℕ → ℕ × ℕ → Type 0
+Digits s i = path.Prefix (Hex s) (End s) (i, 0)
+
+abbrev pub Escape : List ℕ → ℕ → Bool → Type 0
+Escape s i ok =
+    (¬ (Marker s i) → ok ≡ true) ×
+    (Marker s i → (p : ℕ × ℕ) × path.Run (Hex s) (End s) p (i + 3, 0) ×
+        ok ≡ (ltb (i + 3) p.0 && ltb p.1 1114112 && eqb (byte s p.0) 125))
+
+pub escape : {s : List ℕ} {i : ℕ} {a b : Bool} → Escape s i a → Escape s i b → a ≡ b
+escape {s} {i} {a} {b} x y =
+    let marked : Marker s i → a ≡ b = λ h.
+        let eq = path.unique {step = Hex s} {halt = End s}
+            (λ p q r u v. grind only (u.1, v.1)) (λ p q u v. grind only (u, v.0))
+            (x.1 h).1 (y.1 h).1 in
+        grind only (eq, (x.1 h).2, (y.1 h).2) in
+    grind only (marked, x.0, y.0)
+
+abbrev pub slash : List ℕ → ℕ → Bool
+slash s i = eqb (byte s i) 92 && ltb (i + 1) (length s)
+
+abbrev pub Advance : List ℕ → Bool → ℕ × Bool → ℕ × Bool → Type 0
+Advance s raw p q =
+    let i = p.0 in
+    (slash s i ≡ false → q ≡ (i + 1, p.1)) ×
+    (slash s i ≡ true → raw ≡ true → q ≡ (i + 2, p.1)) ×
+    (slash s i ≡ true → raw ≡ false → (ok : Bool) × Escape s i ok ×
+        q ≡ (i + 2, cond ok p.1 true))
+
+pub advance : {s : List ℕ} {raw : Bool} {p q r : ℕ × Bool} →
+    Advance s raw p q → Advance s raw p r → q ≡ r
+advance {s} {raw} {p} {q} {r} x y =
+    let esc : slash s p.0 ≡ true → raw ≡ false → q ≡ r = λ h g.
+        grind only (escape (x.2 h g).1 (y.2 h g).1, (x.2 h g).2, (y.2 h g).2) in
+    grind only (x.0, y.0, x.1, y.1, esc)
+
+abbrev ordinary : List ℕ → ℕ → ℕ → Bool
+ordinary s quote i =
+    ltb i (length s) &&
+    cond (eqb (byte s i) quote || (eqb quote 34 && variable s i)) false true
+
+abbrev Step : List ℕ → ℕ → ℕ × Bool → ℕ × Bool → Type 0
+Step s quote p q = ordinary s quote p.0 ≡ true × Advance s (eqb quote 39) p q
+
+abbrev Stop : List ℕ → ℕ → ℕ × Bool → Type 0
+Stop s quote p = ordinary s quote p.0 ≡ false
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → ℕ × Bool → Type 0
+Prefix s quote i = path.Prefix (Step s quote) (Stop s quote) (i, false)
+
+abbrev pub Scan : List ℕ → ℕ → ℕ → ℕ × Bool → Type 0
+Scan s quote i last = path.Run (Step s quote) (Stop s quote) last (i, false)
+
+pub same : {s : List ℕ} {quote i : ℕ} {a b : ℕ × Bool} →
+    Scan s quote i a → Scan s quote i b → a ≡ b
+same {s} {quote} = path.unique {step = Step s quote} {halt = Stop s quote}
+    (λ p q r x y. advance x.1 y.1) (λ p q x y. grind only (x, y.0))
