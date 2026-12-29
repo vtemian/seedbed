@@ -1,0 +1,32 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.OneToken as one
+from Rattle.seedbed_python.types use token-Token as Token, token-TokenKind as Kind, tree-Operator as Op
+from Rattle.seedbed_python.specs.AugmentedAssignment use
+    actions, construct, generated, hit_iff, reply, step, tag, token
+from Rattle.seedbed_python.specs.Grammar use Action, parse
+from Rattle.seedbed_python.specs.Peg use alt, seq, snoc, nil, tok, hit, miss
+from Rattle.seedbed_python.specs.PythonGrammar use r_augassign
+from RattleGenerated.Prelude use Ok, Some, None, List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev t : Kind → Token
+t k = record { kind = k; range = record { start = 7; end = 10 } }
+
+pub every_operator : (op : Op) →
+    step [ t rt.Name, t (token op) ] 1 ≡ Ok (Some record { value = op; end = 2 })
+every_operator op = (hit_iff [ t rt.Name, t (token op) ] 1 2 op).1 (refl, refl)
+
+pub floor_division : (s : List ℕ) (next : Action ast.Value) →
+    let xs = [ t rt.Name, t rt.DoubleSlashEqual ] in
+    parse s xs (one.actions xs (actions next)) 1 r_augassign 1 ≡ hit (ast.op rt.tree-Operator.FloorDiv) 2
+floor_division s next = generated s [ t rt.Name, t rt.DoubleSlashEqual ] next 1 0
+
+pub matrix : tag (step [ t rt.AtEqual ] 0) ≡
+    Ok (Some record { value = rt.parser-RuleValue.Operator rt.tree-Operator.MatMult; end = 1 })
+matrix = refl
+
+pub rejected : (step [ t rt.Equal ] 0 ≡ Ok None) × (reply [ t rt.ColonEqual ] 0 ≡ miss) ×
+    (step [ t rt.PlusEqual ] 1 ≡ Ok None) ×
+    (construct (alt 13 (seq (snoc nil (tok 0)))) ≡ ast.none) × (construct (alt 0 (seq nil)) ≡ ast.none)
+rejected = (refl, refl, refl, refl, refl)

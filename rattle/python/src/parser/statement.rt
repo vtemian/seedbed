@@ -24,6 +24,7 @@ use crate::token::TokenKind;
 use crate::tree::{IdentifierList, Mod, Node, NodeId, NodeKind, Operator, Stmt};
 
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 ghost { use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 
@@ -934,6 +935,7 @@ pub(super) fn parse_augassign(
     _budget: usize,
 ) -> Step<Operator>
     ensures frame { specs.Preserves state.old state.new }
+    ensures exact { (state.new ≡ state.old) × (result ≡ aug.step state.old.tokens pos) }
 {
     if at(state, pos, TokenKind::PlusEqual) {
         return matched(Operator::Add, pos + 1);

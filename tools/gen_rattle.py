@@ -148,6 +148,8 @@ def dispatch_contracts(dispatch: Path) -> str:
         ("DefinitionRule", "leaves", "leaves", "definition"),
         ("TargetRule", "leaves", "leaves", "target"),
         ("Rule", "leaves", "leaves", "key"),
+        ("StatementRule", "augassign", "aug", "statement"),
+        ("Rule", "augassign", "aug", "key"),
     )
     for owner, label, module, selector in routes:
         start = text.index(f"impl {owner} {{")
@@ -162,7 +164,8 @@ def dispatch_contracts(dispatch: Path) -> str:
     )
     return text.replace(
         "impl StatementRule {",
-        "ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };\n\nimpl StatementRule {",
+        "ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };\n"
+        "ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };\n\nimpl StatementRule {",
     )
 
 
