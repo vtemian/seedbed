@@ -1,0 +1,156 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-RuleValue as Raw, parser-NameDefaultPair as Parameter, parser-Hit as Hit,
+    parser-dispatch-Rule as Rule, tree-Tree as Tree, tree-NodeId as Id, token-Token as Token,
+    error-ParseError as ParseError, TooDeep, TooLarge, InvalidSyntax
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends, unchanged
+from Rattle.seedbed_python.specs.ArenaRead use Read, pure, child, map, bind, optional, each, meaning_le
+from Rattle.seedbed_python.specs.Ast use Node, Value
+from Rattle.seedbed_python.specs.AstMeaning use decode, meaning, Means
+from Rattle.seedbed_python.specs.Grammar use Action, Answer, parse, fuel, enough, stable_at_bound, answer_progress
+from Rattle.seedbed_python.specs.Peg use hit, miss, fatal, timeout
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Result, Ok, Err, length, ℕ, refl, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌, ◌⊎◌, inl, inr
+from native.List use length-append
+from std.List use IsPrefix, ◌∷◌
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev parameter : Parameter → Read (Node × Option Node)
+parameter p = bind (child p.arg) (λ x. map (λ y. (x, y)) (optional child p.value))
+
+abbrev pub payload : Raw → Read Value
+payload (rt.parser-RuleValue.Node id) = map ast.node (child id)
+payload (rt.parser-RuleValue.Nodes ids) = map ast.nodes (each child ids)
+payload (rt.parser-RuleValue.Comparison op id) = map (ast.cmp op) (child id)
+payload (rt.parser-RuleValue.Arguments xs ys) = bind (each child xs) (λ a. map (ast.args a) (each child ys))
+payload (rt.parser-RuleValue.Pair x y) = bind (optional child x) (λ a. map (ast.pair a) (child y))
+payload (rt.parser-RuleValue.Pairs xs ys) =
+    bind (each (optional child) xs) (λ ks. map (ast.pairs ks) (each child ys))
+payload (rt.parser-RuleValue.Parameter p) = map (λ z. ast.param z.0 z.1) (parameter p)
+payload (rt.parser-RuleValue.SlashDefaults d) =
+    bind (each child d.plain_names) (λ ns. map (ast.slashDefaults ns) (each parameter d.names_with_defaults))
+payload (rt.parser-RuleValue.StarParameters p) =
+    bind (optional child p.vararg) (λ va. bind (each parameter p.kwonlyargs) (λ ks.
+      map (ast.starEtc va ks) (optional child p.kwarg)))
+payload rt.parser-RuleValue.Lookahead = pure ast.none
+payload (rt.parser-RuleValue.Operator op) = pure (ast.op op)
+
+mod _ {A : Type 0} (read : Read A) where
+  abbrev pub Projects : Tree → A → Type 0
+  Projects a v = (n : ℕ) × read.run a (meaning a n) ≡ Some v
+
+  pub later : (a b : Tree) → Extends a b → (v : A) (h : Projects a v) →
+      (m : ℕ) → h.0 ≤ m → read.run b (meaning b m) ≡ Some v
+  later a b grew v h m le =
+      read.keep a b (meaning a h.0) (meaning b m) grew (meaning_le decode a b grew h.0 m le) v h.1
+
+  pub extend : (a b : Tree) → Extends a b → (v : A) → Projects a v → Projects b v
+  extend a b grew v h = (h.0, later a b grew v h h.0 grind)
+
+  pub unique : (a : Tree) (x y : A) → Projects a x → Projects a y → x ≡ y
+  unique a x y left right =
+      let n = left.0 + right.0 in
+      let longer = later a a (unchanged a) in
+      grind only (longer x left n grind, longer y right n grind)
+
+mod _ {A B : Type 0} (a : Tree) where
+  pub project_map : (f : A → B) (r : Read A) (v : A) → Projects r a v → Projects (map f r) a (f v)
+  project_map f r v h = (h.0, grind only h.1)
+
+  pub project_bind : (r : Read A) (k : A → Read B) (v : A) (w : B) →
+      Projects r a v → Projects (k v) a w → Projects (bind r k) a w
+  project_bind r k v w left right =
+      let n = left.0 + right.0 in
+      let first = later r a a (unchanged a) v left n grind in
+      let second = later (k v) a a (unchanged a) w right n grind in
+      (n, grind only (first, second))
+
+mod _ {A B : Type 0} (a : Tree) where
+  pub project_cons : (read : A → Read B) (x : A) (xs : List A) (v : B) (vs : List B) →
+      Projects (read x) a v → Projects (each read xs) a vs → Projects (each read (x ∷ xs)) a (v ∷ vs)
+  unfolding each
+  project_cons read x xs v vs h tail =
+      project_bind a (read x) (λ b. map (λ bs. b ∷ bs) (each read xs)) v (v ∷ vs)
+        h (project_map a (λ bs. v ∷ bs) (each read xs) vs tail)
+
+pub node_value : (a : Tree) (id : Id) (n : Node) →
+    Means a id n → Projects (payload (rt.parser-RuleValue.Node id)) a (ast.node n)
+node_value a id n h = project_map a ast.node (child id) n h
+
+pub node_of_value : (a : Tree) (id : Id) (v : Value) →
+    Projects (payload (rt.parser-RuleValue.Node id)) a v →
+    (n : Node) × (v ≡ ast.node n) × Means a id n
+node_of_value a id v h =
+    let read = meaning a h.0 id in
+    let extract : (x : Option Node) → read ≡ x → (n : Node) × (v ≡ ast.node n) × Means a id n =
+      λ x. elim x as (λ y. read ≡ y → (n : Node) × (v ≡ ast.node n) × Means a id n) [
+        | None ↦ λ eq. absurd (grind only (h.1, eq))
+        | Some n ↦ λ eq. (n, grind only (h.1, eq), (h.0, eq))
+      ] in
+    extract read refl
+
+abbrev pub Big : Tree → Type 0
+Big a = (4294967295 < length a.nodes) ⊎ ((4294967295 < length a.lists) ⊎
+    ((4294967295 < length a.cmp_operators) ⊎
+    ((4294967295 < length a.optional_lists) ⊎ (4294967295 < length a.identifiers))))
+
+longer : {A : Type 0} (xs ys : List A) → IsPrefix xs ys → 4294967295 < length xs → 4294967295 < length ys
+longer xs ys h large =
+    grind only (large, length-append xs h.0, ap length h.1)
+
+pub big_grows : (a b : Tree) → Extends a b → Big a → Big b
+big_grows a b h (inl n) = inl (longer a.nodes b.nodes h.0 n)
+big_grows a b h (inr (inl n)) = inr (inl (longer a.lists b.lists h.1 n))
+big_grows a b h (inr (inr (inl n))) = inr (inr (inl (longer a.cmp_operators b.cmp_operators h.2 n)))
+big_grows a b h (inr (inr (inr (inl n)))) =
+    inr (inr (inr (inl (longer a.optional_lists b.optional_lists h.3 n))))
+big_grows a b h (inr (inr (inr (inr n)))) =
+    inr (inr (inr (inr (longer a.identifiers b.identifiers h.4 n))))
+
+abbrev pub Step : Type 0 → Type 0
+Step A = Result (Option (Hit A)) ParseError
+
+mod _ {A : Type 0} (tag : A → Raw) where
+  abbrev pub wrap : Step A → Step Raw
+  wrap (Ok None) = Ok None
+  wrap (Ok (Some z)) = Ok (Some record { value = tag z.value; end = z.end })
+  wrap (Err e) = Err e
+
+mod _ (s : List ℕ) (xs : List Token) (build : Action Value) (rule : Rule) (p depth : ℕ) where
+  abbrev pub Agrees : Tree → Step Raw → Type 0
+  Agrees _ (Ok None) = Answer s xs build rule p miss
+  Agrees a (Ok (Some z)) =
+      (v : Value) × Answer s xs build rule p (hit v z.end) × Projects (payload z.value) a v
+  Agrees _ (Err (InvalidSyntax _)) = Answer s xs build rule p fatal
+  Agrees _ (Err (TooDeep _)) = parse s xs build depth rule p ≡ timeout
+  Agrees a (Err TooLarge) = Big a
+
+  pub grow : (a b : Tree) → Extends a b → (out : Step Raw) → Agrees a out → Agrees b out
+  grow _ _ _ (Ok None) ok = ok
+  grow a b h (Ok (Some z)) ok = (ok.0, ok.1, extend (payload z.value) a b h ok.0 ok.2)
+  grow _ _ _ (Err (InvalidSyntax _)) ok = ok
+  grow _ _ _ (Err (TooDeep _)) ok = ok
+  grow a b h (Err TooLarge) ok = big_grows a b h ok
+
+  pub progress : (a : Tree) (z : Hit Raw) →
+      p ≤ length xs → Agrees a (Ok (Some z)) → p < z.end × z.end ≤ length xs
+  progress a z bound ok = answer_progress s xs build rule p z.end ok.0 bound ok.1
+
+  pub no_timeout : (a : Tree) (offset : ℕ) →
+      p ≤ length xs → fuel xs ≤ depth → ¬ Agrees a (Err (TooDeep offset))
+  no_timeout a offset bound room h =
+      enough s xs build rule p bound (sym (stable_at_bound s xs build depth rule p bound room) ∙ h)
+
+  abbrev pub NodeAgrees : Tree → Step Id → Type 0
+  NodeAgrees a out = Agrees a (wrap rt.parser-RuleValue.Node out)
+
+  pub found : (a : Tree) (z : Hit Id) (n : Node) →
+      Answer s xs build rule p (hit (ast.node n) z.end) → Means a z.value n → NodeAgrees a (Ok (Some z))
+  found a z n ans ok = (ast.node n, ans, node_value a z.value n ok)
+
+  pub unpack : (a : Tree) (z : Hit Id) → NodeAgrees a (Ok (Some z)) →
+      (n : Node) × Answer s xs build rule p (hit (ast.node n) z.end) × Means a z.value n
+  unpack a z h =
+      let n = node_of_value a z.value h.0 h.2 in
+      (n.0, subst (λ v. Answer s xs build rule p (hit v z.end)) n.1 h.1, n.2)

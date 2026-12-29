@@ -48,6 +48,8 @@ pub mod PegStability
 pub mod PegSyntax
 pub mod PegTermination
 pub mod PythonGrammar
+pub mod RuleAgreement
+pub mod RuleAgreementExamples
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples
