@@ -2,8 +2,9 @@ BAZEL ?= bazel
 BAZEL_FLAGS ?=
 BIN := ../bazel-bin/rust
 PYTHON ?= python3
+ANTT_STD ?= ../../.tools/rattle/antt/lib
 
-.PHONY: build generated check boundaries
+.PHONY: build generated check boundaries conditions
 
 build:
 	cd .. && $(BAZEL) build $(BAZEL_FLAGS) //rust:tokens //rust:tree
@@ -20,3 +21,6 @@ check: generated build
 
 boundaries:
 	$(PYTHON) grammar.py $(BIN)/tree
+
+conditions:
+	$(PYTHON) conditions.py $(BIN)/tree "$(ANTT_STD)"
