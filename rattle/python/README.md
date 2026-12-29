@@ -43,6 +43,24 @@ and an unclosed bracket at byte 5 for `if x(`.
 The parser checks cover token entry requirements, module roots and file spans.
 The checked paths also enforce the integer digit limit.
 
+The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
+rules and 410 ordered alternatives of the pinned CPython grammar after
+excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
+tokens, tree actions and a fuel budget. For every rule and choice of actions,
+once a run finishes, increasing the budget preserves the result. The
+[recursive examples](specs/PegRuleExamples.antt) use this grammar to collect
+name positions for `dotted_name`, `attr` and `name_or_attr`.
+
+For `pass_stmt`, `break_stmt` and `continue_stmt`, the separate caller
+connects the executable `parse_rule` to this grammar. Given tokens satisfying
+`ParserInput.Ready`, it proves agreement at every positive fuel budget and
+exhibits a completed answer. A proposed grammar reply matches the parser
+result if and only if it is that rule's eventual answer. A match fixes
+the singleton tree, node kind, byte range and end offset. A miss gives
+`Ok(None)`. These three rules
+use [keyword actions](specs/KeywordGrammar.antt). Agreement with the
+executable parser for the remaining rules and full AST actions is still open.
+
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use
 the linked proofs in `make -C rattle/python verify`.
@@ -1294,7 +1312,12 @@ Run `python3.14 tools/gen_rattle.py --check` from the repository root to
 check the generated files without writing them. Omit `--check` to refresh
 them. The generators read Python 3.14's identifier classes, `Python.asdl`
 and `python.gram`. Rule dispatch uses the signatures in `rattle/python/src/parser/`.
-The repository's `make generate` also refreshes these four files.
+The repository's `make generate` also refreshes the generated grammar.
+To reproduce the grammar alone, run `python3.14 tools/gen_python_peg.py`
+from the repository root. It writes the AnTT module to standard output.
+Its inputs are the pinned CPython `python.gram` and `Tokens` files, the
+Rattle token and dispatch definitions, and the Python grammar reader.
+The standalone proof build uses the committed module directly.
 
 The ordinary Rattle build checks the contracts written here. The separate
 implementation run below checks whole-file correctness on the shared source.
