@@ -17,8 +17,10 @@ pub mod Operators
 pub mod ParserInput
 pub mod SourceText
 pub mod Statements
+pub mod StreamExamples
 pub mod Strings
 pub mod Tokenization
+pub mod TokenStream
 pub mod Utf8
 pub mod Xid
 pub mod XidData

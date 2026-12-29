@@ -18,6 +18,15 @@ The caller supplies arbitrary inputs to all eight entry points. The
 agree on the first invalid UTF-8 sequence or NUL, and on an unsupported
 encoding after text validation. They also give the exact tokens and byte
 ranges for an empty file and a file containing only a UTF-8 byte order mark.
+Both tokenizers now expose a history of individual steps. The
+[token stream proof](specs/TokenStream.antt) shows that a derivation fixing
+each step also fixes the result of either tokenizer on validated text with
+a supported encoding. The caller checks single identifiers and keywords,
+including their byte ranges and the implicit newline. Two
+[multi-token examples](specs/StreamExamples.antt) check the stream for
+`if x` and the error at byte 6 when two spaces and a trailing backslash
+follow that text.
+
 The parser checks cover token entry requirements, module roots and file spans.
 The checked paths also enforce the integer digit limit.
 
