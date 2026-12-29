@@ -15,3 +15,5 @@ pub mod Forest
 pub mod ForestCheck
 pub mod Segments
 pub mod Shape
+pub mod Spans
+pub mod Marks

@@ -181,10 +181,10 @@ finished {p} d end block =
     let eq : flush p end block ≡ endItem (endValue p end) end block = grind only (finish-rule) in
     (cast eq (complete {p = endValue p end} (seal {p = p} d end) refl end block), grind only (eq))
 
-abbrev parent : List Frame → Frame → Frame
+abbrev pub parent : List Frame → Frame → Frame
 parent stack f = get_or stack (length stack - 1) f
 
-abbrev rest : List Frame → List Frame
+abbrev pub rest : List Frame → List Frame
 rest stack = take (length stack - 1) stack
 
 resume : {xs : List Node} {stack : List Frame} {a i j : ℕ} {n : Node} {f : Frame} →
