@@ -16,6 +16,7 @@ ghost { use Rattle.seedbed_typescript.specs.KeyAgreement as key_schema };
 ghost { use Rattle.seedbed_typescript.specs.SignatureRows as param_rows };
 ghost { use Rattle.seedbed_typescript.specs.ParameterAgreement as param_schema };
 ghost { use Rattle.seedbed_typescript.specs.ParameterGuard as param_guard };
+ghost { use Rattle.seedbed_typescript.specs.FormalListGrammar as formal_list };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
@@ -644,6 +645,7 @@ fn parse_parameter(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn parameter_start(k: usize) -> bool
     ensures prediction { (result ≡ true) ↔ sigs.Start k }
+    ensures decision { formal_list.Decision 256 k result }
 {
     matches!(k, PRIVATE_IDENTIFIER | AT | DEFAULT_KW | EXPORT_KW | IN_KW)
         || (starts_type(k) && !matches!(k, OPEN_PAREN | MINUS | QUESTION_QUESTION | FUNCTION_KW))

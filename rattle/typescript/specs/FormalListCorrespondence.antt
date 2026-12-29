@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod FormalListCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, parameter, parameters, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.FormalListGrammar cap use
+    Start, Decision, Item, Unexpected, Prefix, begin, more, earlier, Match, bad-open, unexpected, rejected,
+    stalled, stopped, final, calls
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ListAgreement cap use parameters as ending
+use Rattle.seedbed_typescript.specs.ParameterLists cap as impl
+use Rattle.seedbed_typescript.specs.ParameterRules cap as param
+
+pub start : (k : ℕ) → param.Start k ↔ Start k
+start k = grind
+
+pub decision : {k : ℕ} {answer : Bool} → (answer ≡ true ↔ param.Start k) → Decision k answer
+decision {k} d = (λ h. (start k).0 (d.0 h), λ h. d.1 ((start k).1 h))
+
+invalid : (p b : Parser) (e : Diagnostic) → impl.Unexpected p b e ↔ Unexpected p b e
+invalid p _ _ =
+    (λ h. (λ d. h.0 ((ending p.token.kind).1 d), λ d. h.1 ((start p.token.kind).1 d), h.2, h.3),
+     λ h. (λ d. h.0 ((ending p.token.kind).0 d), λ d. h.1 ((start p.token.kind).0 d), h.2, h.3))
+
+item : (p x : Parser) (r : Step) {mode : Bool} → param.Parameter mode p x r → Item p x r
+item p _ _ d = ((start p.token.kind).0 d.0, d.2, d.3)
+
+recover : (mode : Bool) (p x : Parser) (r : Step) → Item p x r → Run (parameter mode p x r) →
+    param.Parameter mode p x r
+recover _ p _ _ h d = ((start p.token.kind).1 h.0, project d, h.1, h.2)
+
+walk : {bracket mode : Bool} {a p : Parser} → (d : impl.Prefix bracket mode a p) →
+    (w : Prefix bracket a p) × earlier mode w ≡ impl.ParameterPrefixCalls d
+walk {bracket} {a = a} {p} (impl.left d) =
+    (begin ((expect {k = cond bracket 23 21} {a = a} {b = p} {r = Ok tt}).0 d), refl)
+walk {p = q} (impl.item {p} {x} pre d sep lt) =
+    let w = walk pre in
+    (more {x = x} w.0 (item p x (Ok tt) d) ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).0 sep) lt, rw w.1 refl)
+
+restore : (mode : Bool) {bracket : Bool} {a p : Parser} → (w : Prefix bracket a p) → Children (earlier mode w) →
+    (d : impl.Prefix bracket mode a p) × impl.ParameterPrefixCalls d ≡ earlier mode w
+restore _ {bracket} {a} {p} (begin d) _ =
+    (impl.left ((expect {k = cond bracket 23 21} {a = a} {b = p} {r = Ok tt}).1 d), refl)
+restore mode {p = q} (more {p} {x} w h sep lt) kids =
+    let pre = restore mode w (λ g j. kids g (inl j)) in
+    let d = recover mode p x (Ok tt) h (kids _ (inr refl)) in
+    (impl.item {x = x} pre.0 d ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).1 sep) lt, rw pre.1 refl)
+
+pub extract : {bracket mode : Bool} {a b : Parser} {r : Step} → (d : impl.ParametersIn bracket mode a b r) →
+    (h : Match bracket a b r) × calls mode h ≡ impl.ParametersCalls d
+extract {bracket} {a = a} {b} (impl.left-error {e = e} d) =
+    (bad-open ((expect {k = cond bracket 23 21} {a = a} {b = b} {r = Err e}).0 d), refl)
+extract {b = b} (impl.unexpected {p} {e = e} pre d) =
+    let w = walk pre in (unexpected w.0 ((invalid p b e).0 d), w.1)
+extract {b = b} {r} (impl.rejected {p} pre d) =
+    let w = walk pre in (rejected w.0 (item p b r d), rw w.1 refl)
+extract {b = b} (impl.stalled {p} {x} pre d sep le eq) =
+    let w = walk pre in
+    let comma = (expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep in
+    rw eq (stalled {x = x} w.0 (item p x (Ok tt) d) comma le, rw w.1 refl)
+extract {bracket} {b = b} {r} (impl.stop {p} pre stop d) =
+    let w = walk pre in
+    (stopped w.0 ((ending p.token.kind).0 stop) ((expect {k = cond bracket 24 22} {a = p} {b = b} {r = r}).0 d), w.1)
+extract {bracket} {b = b} {r} (impl.final {p} {x} pre d n end) =
+    let w = walk pre in
+    (final {x = x} w.0 (item p x (Ok tt) d) n ((expect {k = cond bracket 24 22} {a = x} {b = b} {r = r}).0 end),
+        rw w.1 refl)
+
+pub replay : (mode : Bool) {bracket : Bool} {a b : Parser} {r : Step} → (h : Match bracket a b r) →
+    Children (calls mode h) → Run (parameters bracket mode a b r)
+replay _ {bracket} {a} {b} (bad-open {e = e} d) kids =
+    node (impl.left-error ((expect {k = cond bracket 23 21} {a = a} {b = b} {r = Err e}).1 d)) kids
+replay mode {b = b} (unexpected {p} {e = e} w h) kids =
+    let pre = restore mode w kids in
+    node (impl.unexpected pre.0 ((invalid p b e).1 h)) (rw pre.1 kids)
+replay mode {b = b} {r} (rejected {p} w h) kids =
+    let pre = restore mode w (λ g j. kids g (inl j)) in
+    node (impl.rejected pre.0 (recover mode p b r h (kids _ (inr refl)))) (rw pre.1 kids)
+replay mode {b = b} (stalled {p} {x} w h sep le) kids =
+    let pre = restore mode w (λ g j. kids g (inl j)) in
+    let d = recover mode p x (Ok tt) h (kids _ (inr refl)) in
+    let comma = (expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep in
+    node (impl.stalled {x = x} pre.0 d comma le refl) (rw pre.1 kids)
+replay mode {bracket} {b = b} {r} (stopped {p} w stop d) kids =
+    let pre = restore mode w kids in
+    let end = (expect {k = cond bracket 24 22} {a = p} {b = b} {r = r}).1 d in
+    node (impl.stop pre.0 ((ending p.token.kind).1 stop) end) (rw pre.1 kids)
+replay mode {bracket} {b = b} {r} (final {p} {x} w h n end) kids =
+    let pre = restore mode w (λ g j. kids g (inl j)) in
+    let d = recover mode p x (Ok tt) h (kids _ (inr refl)) in
+    let close = (expect {k = cond bracket 24 22} {a = x} {b = b} {r = r}).1 end in
+    node (impl.final {x = x} pre.0 d n close) (rw pre.1 kids)
