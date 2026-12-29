@@ -189,6 +189,22 @@ prepare s old =
             (next, Ok tt)
     ]
 
+drain_context : (n : ℕ) (x : Lexer) (c : Column) (i : ℕ) →
+    (drain n x c i).context_levels ≡ x.context_levels
+unfolding drain
+drain_context zero x c i = grind
+drain_context (suc n) x c i = grind only (drain_context n (pop x i) c i)
+
+mod _ (s : List ℕ) (x : Lexer) where
+  prepared_context : (scan : Result Scan LexError) → leading s x.pos ≡ scan →
+      (prepare s x).0.context_levels ≡ x.context_levels
+  prepared_context (Err _) bad = grind only bad
+  prepared_context (Ok a) good =
+      grind only (good, drain_context x.levels (record x { pos = a.end }) (level a) a.end)
+
+  pub prepare_context : (prepare s x).0.context_levels ≡ x.context_levels
+  prepare_context = prepared_context (leading s x.pos) refl
+
 abbrev pub LineStart : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
 LineStart s old new result =
     elim (leading s old.pos) [

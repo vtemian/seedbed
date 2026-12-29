@@ -422,7 +422,8 @@ abbrev pub lexer-batch_step {𝓁} : parser_frames.lexer-batch_step-given {𝓁,
 lexer-batch_step = record {
   loop-state = λ now. (now.args.state.old.pos ≤ now.state.old.pos ×
       now.state.old.levels ≤ length now.state.old.outer_indents) ×
-      (Stack now.args.state.old → Stack now.state.old) × (now.args.state.old.context_levels ≡ 0) ×
+      (Stack now.args.state.old → Stack now.state.old) ×
+      ((now.args.state.old.context_levels ≡ 0) × (now.state.old.context_levels ≡ 0)) ×
       (Active false now.source.now now.args.state.old → BatchCursor now.source.now now.state.old);
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
