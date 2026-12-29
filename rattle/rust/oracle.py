@@ -106,36 +106,43 @@ def reference(source, expected):
     return [tokens, items]
 
 
-def rows(driver, path, width, ok=True):
+def read_rows(driver, path, width):
     result = subprocess.run([driver, path], capture_output=True, timeout=10)
-    require(result.returncode == (0 if ok else 1), (driver, result.stdout[:100], result.stderr[:200]))
-    if not ok:
-        match = re.fullmatch(rb"error ([1-9]\d*) (\d+)\n", result.stdout)
+    require(result.returncode in (0, 1), (driver, result.stdout[:100], result.stderr[:200]))
+    if result.returncode == 1:
+        match = re.fullmatch(rb"error ([1-9]|1[0-3]) (\d+)\n", result.stdout)
         require(match and int(match[2]) <= path.stat().st_size, result.stdout[:100])
-        return []
+        return [], (int(match[1]), int(match[2]))
     data = [list(map(int, row.split())) for row in result.stdout.splitlines()]
     require(data and all(len(row) == width for row in data), driver)
-    return data
+    return data, None
+
+
+def validate_tree(tree, size):
+    require(tree[-2:] == [[1, size, size, len(tree)-2], [128, 0, size, 0]], "root")
+    for i, (_, a, b, first) in enumerate(tree):
+        require(0 <= first <= i and 0 <= a <= b <= size, i)
 
 
 def compare(path, drivers, source, answer):
     data = source.encode()
     path.write_bytes(data)
     size = len(data)
-    tokens = rows(drivers[0], path, 3)
+    tokens, error = read_rows(drivers[0], path, 3)
+    require(error is None, ("token driver", error))
     require(tokens[-1] == [1, size, size], "EOF")
     end = 0
     for kind, a, b in tokens[:-1]:
         require(kind != 1 and end == a < b <= size, (a, b))
         end = b
     require(end == size, "missing bytes")
-    tree = rows(drivers[1], path, 4, answer is not None)
+    tree, error = read_rows(drivers[1], path, 4)
     if answer is None:
+        require(error is not None and error[0] != 6, ("expected syntax rejection", error))
         return
+    require(error is None, ("unexpected rejection", error))
     require([t[1:] for t in tokens if t[0] > 6] == answer[0], "token spans")
-    require(tree[-2:] == [[1, size, size, len(tree)-2], [128, 0, size, 0]], "root")
-    for i, (_, a, b, first) in enumerate(tree):
-        require(0 <= first <= i and 0 <= a <= b <= size, i)
+    validate_tree(tree, size)
     items = []
     i = len(tree) - 3
     while i >= 0:
