@@ -1154,6 +1154,19 @@ include `!!x ** y`, `-<T>x ** y`, `<T>-x ** y`, `-<X/> ** y`,
 in both dialects found eight erroneous acceptances and six incorrect
 diagnostics at `ec7d1454`. All 28 comparisons matched at `76b54cca`.
 
+[UnaryDecision](specs/UnaryDecision.antt) specifies the result of
+`contextual_operand` on every parser state. The scanned successor satisfies
+the compiler's same-line operand predicate whenever the helper returns
+true outside a module retry. During reparse with an empty schedule, the
+helper also accepts nine token kinds after `await`, even across a line
+break. The [Lean rule](../../lean/Spec/TypeScript/Full/Rules/Unary.lean)
+tests the enclosing await context or a same-line operand. The Rattle
+helper is also used after `yield`, where the retry cannot apply.
+Requiring a single scheduled item broke both directions. The operator
+choice proof distinguishes the three unary keywords, six prefix tokens,
+contextual `await`, a type assertion and the remaining inputs.
+Reversing the TSX test for the assertion broke that proof.
+
 The main set includes 266 module context cases. Run them with
 `node oracle.mjs tree module-await ../bazel-bin/typescript/tree`.
 Before the module retry change, 224 of the original 228 matched. The verified build

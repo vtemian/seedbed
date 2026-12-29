@@ -652,6 +652,7 @@ pub mod MethodDriver
 pub mod FunctionDriver
 pub mod BinaryDriver
 pub mod UnaryStartDriver
+pub mod UnaryDecision
 pub mod UnaryDriver
 pub mod ArrowPrediction
 pub mod ArrowProbeDriver

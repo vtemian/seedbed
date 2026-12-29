@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_sc
 ghost { use Rattle.seedbed_typescript.specs.ConstraintValueResult as constraint_result };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.UnaryDecision as unary_decision };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
@@ -139,6 +140,7 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
 #[total]
 fn contextual_operand(p: &mut Parser) -> bool
     ensures prediction { predict.Operand p.old result }
+    ensures decision { unary_decision.Decision p.old result }
     ensures state { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
