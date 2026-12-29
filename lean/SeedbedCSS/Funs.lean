@@ -21,6 +21,67 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
+/-- [seedbed_css::comment::pair_at]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 3:0-8:1 -/
+def comment.pair_at
+  (source : Slice Std.U8) (pos : Std.Usize) (a : Std.U8) (b : Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 < 2#usize
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      if i3 = a
+      then
+        let i4 ← pos + 1#usize
+        let i5 ← Slice.index_usize source i4
+        ok (i5 = b)
+      else ok false
+
+/-- [seedbed_css::comment::comment_end]: loop 0:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 11:4-18:1 -/
+@[rust_loop]
+def comment.comment_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← comment.pair_at source pos 42#u8 47#u8
+    if b
+    then pos + 2#usize
+    else let pos1 ← pos + 1#usize
+         comment.comment_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_css::comment::comment_end]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 10:0-18:1 -/
+@[reducible]
+def comment.comment_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  comment.comment_end_loop source pos
+
+/-- [seedbed_css::comment::comment_token]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 21:0-30:1
+    Visibility: public -/
+def comment.comment_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let b ← comment.pair_at source start 47#u8 42#u8
+  if b
+  then
+    let i ← start + 2#usize
+    let i1 ← comment.comment_end source i
+    ok (some { kind := token.CssKind.Comment, start, stop := i1 })
+  else ok none
+
 /-- [seedbed_css::escape::whitespace]:
     Source: 'crates/seedbed_css/src/escape.rs', lines 4:0-6:1 -/
 def escape.whitespace (c : Std.U32) : Result Bool := do

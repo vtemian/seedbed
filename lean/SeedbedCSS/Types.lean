@@ -20,13 +20,6 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
-/-- [seedbed_css::input::Scalar]
-    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
-    Visibility: public -/
-structure input.Scalar where
-  value : Std.U32
-  next : Std.Usize
-
 /-- [seedbed_css::token::CssKind]
     Source: 'crates/seedbed_css/src/token.rs', lines 6:0-35:1
     Visibility: public -/
@@ -68,6 +61,13 @@ structure token.Token where
   kind : token.CssKind
   start : Std.Usize
   stop : Std.Usize
+
+/-- [seedbed_css::input::Scalar]
+    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
+    Visibility: public -/
+structure input.Scalar where
+  value : Std.U32
+  next : Std.Usize
 
 /-- [seedbed_css::run::CssRun]
     Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
