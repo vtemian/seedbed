@@ -204,4 +204,22 @@ def input.normalized_byte
                        else ok o
     else ok o
 
+/-- [seedbed_rust::input::source_start]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 35:0-45:1
+    Visibility: public -/
+def input.source_start
+  (src : Slice Std.U8) : Result (core.result.Result Std.Usize Std.Usize) := do
+  let r ← input.utf8.validate_utf8 src
+  match r with
+  | core.result.Result.Ok _ =>
+    let o ← input.utf8.decode_at src 0#usize
+    match o with
+    | none => ok (core.result.Result.Ok 0#usize)
+    | some p =>
+      let (value, width) := p
+      if value = 65279#u32
+      then ok (core.result.Result.Ok width)
+      else ok (core.result.Result.Ok 0#usize)
+  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
 end seedbed_rust

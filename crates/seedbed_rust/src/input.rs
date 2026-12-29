@@ -32,9 +32,32 @@ pub fn normalized_byte(src: &[u8], pos: usize) -> Option<ByteStep> {
     }
 }
 
+pub fn source_start(src: &[u8]) -> Result<usize, usize> {
+    if let Err(pos) = utf8::validate_utf8(src) {
+        Err(pos)
+    } else if let Some((value, width)) = utf8::decode_at(src, 0)
+        && value == 0xFEFF
+    {
+        Ok(width)
+    } else {
+        Ok(0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ByteStep, normalized_byte, read_byte};
+    use super::{ByteStep, normalized_byte, read_byte, source_start};
+
+    #[test]
+    fn validate_then_skip_only_the_initial_bom() {
+        assert_eq!(source_start(b""), Ok(0));
+        assert_eq!(source_start(b"\xEF\xBB"), Err(0));
+        assert_eq!(source_start(b"\xEF\xBB\xBF\x80"), Err(3));
+        assert_eq!(source_start(b"\xEF\xBB\xBF"), Ok(3));
+        assert_eq!(source_start(" \u{feff}".as_bytes()), Ok(0));
+        assert_eq!(source_start("\u{fffe}".as_bytes()), Ok(0));
+        assert_eq!(source_start("\u{feff}\u{feff}".as_bytes()), Ok(3));
+    }
 
     #[test]
     fn only_a_crlf_pair_changes_the_first_byte() {
