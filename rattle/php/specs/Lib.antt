@@ -29,24 +29,10 @@ pub mod Forest
 pub mod Checked
 pub from Rattle.seedbed_php.specs.Checked use Prefix, File
 
-from Prim.Native.Nat use ◌-◌
-from RattleGenerated.Prelude use List, ℕ, Option, Some, None, ◌⊎◌, ◌↔◌, length, ◌<◌, ◌≤◌, ◌≡◌
+pub mod Coverage
+pub from Rattle.seedbed_php.specs.Coverage use Stream, TokenPrefix
+from RattleGenerated.Prelude use List, ℕ, Option, Some, None, ◌⊎◌, ◌↔◌, length, ◌≡◌
 from Rattle.seedbed_php.types use lexer-Token as Token
-from native.List use get_elem?, get_or
-from std.Option use some
-
-abbrev pub TokenPrefix : List Token → ℕ → ℕ → Type 0
-TokenPrefix tokens size stop =
-    (i : ℕ) (t : Token) → i < stop → get_elem? tokens i ≡ some t →
-        t.start ≤ t.end × t.end ≤ size × (i ≡ 0 → t.start ≡ 0) ×
-        (0 < i → (get_or tokens (i - 1) t).end ≡ t.start) ×
-        (i < length tokens - 1 → ¬ (t.kind ≡ 0))
-
-abbrev pub Stream : List Token → ℕ → Type 0
-Stream tokens size =
-    0 < length tokens × TokenPrefix tokens size (length tokens) ×
-    ((eof : Token) → get_elem? tokens (length tokens - 1) ≡ some eof →
-        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size)
 
 abbrev pub CheckedTokens : List ℕ → Option (List Token) → Type 0
 CheckedTokens s out =

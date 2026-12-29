@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget, Err, None, refl, ℕ, inl, inr, ◌≡◌
 from Prim.Native.Nat use ◌-◌, suc
+from native.List use length
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Vocabulary
@@ -33,8 +34,9 @@ from Rattle.seedbed_php.crate.needs use lexer-next-returns-in-Some-2-goal, lexer
     lexer-next-returns-goal
 
 use Rattle.seedbed_php.specs.Tokens as stream
+use Rattle.seedbed_php.specs.Coverage as coverage
 from Rattle.seedbed_php.crate.needs use lexer-tokenize-loop-i-preserved-goal, lexer-tokenize-returns-goal,
-    lexer-tokenize-returns-clause-grammar-goal
+    lexer-tokenize-returns-clause-grammar-goal, lexer-tokenize-returns-clause-layout-goal
 
 from Rattle.seedbed_php.crate.needs use check-tokenize_checked-returns-clause-grammar-goal
 from Rattle.seedbed_php.specs use checked-tokens
@@ -188,7 +190,12 @@ pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goa
 lexer-tokenize-loop-i-preserved known =
     (grind, λ last rest. known.loop-i.invariant.1 last
         (path.more (grind, known.next-token.result, known.next-token.ensures.value,
-            rw (← known.len-2.ensures.value) known.emit-i.ensures.value) rest))
+            rw (← known.len-2.ensures.value) known.emit-i.ensures.value) rest),
+     let n = known.next-token in
+     let l = known.loop-i in
+     coverage.extend (length known.args.source.now) n.result l.script l.property l.halt l.tokens
+         known.emit-i.result.0 known.borrow-emit.new
+         (rw n.ensures.span.0 l.invariant.2) (grind) (grind) n.ensures.terminal (grind) (grind))
 
 pub lexer-tokenize-returns {𝓁} : lexer-tokenize-returns-goal {𝓁}
 lexer-tokenize-returns known =
@@ -198,6 +205,13 @@ lexer-tokenize-returns known =
 
 pub lexer-tokenize-returns-clause-grammar {𝓁} : lexer-tokenize-returns-clause-grammar-goal {𝓁}
 lexer-tokenize-returns-clause-grammar known = stream.exact (lexer-tokenize-returns known)
+
+pub lexer-tokenize-returns-clause-layout {𝓁} : lexer-tokenize-returns-clause-layout-goal {𝓁}
+lexer-tokenize-returns-clause-layout known =
+    let l = known.loop-i in
+    let eq : l.i ≡ length known.args.source.now = grind in
+    coverage.finish (length known.args.source.now) l.tokens known.borrow-push.new
+        (rw eq at l.invariant.2) (grind)
 
 pub check-tokenize_checked-returns-clause-grammar {𝓁} : check-tokenize_checked-returns-clause-grammar-goal {𝓁}
 check-tokenize_checked-returns-clause-grammar known =

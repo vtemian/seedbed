@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Tokens as stream };
 ghost { use Rattle.seedbed_php.specs.Checked as checked };
 ghost { use Rattle.seedbed_php.specs.Program as program };
 use crate::kind::EOF;
@@ -28,6 +29,7 @@ pub fn tokenize_checked(source: &[u8]) -> Option<Vec<Token>>
     ensures { specs.CheckedTokens source.now result }
     ensures grammar { (ts : Option (List types.lexer-Token)) → (result ≡ ts) ↔ specs.CheckedTokens source.now ts }
     ensures layout { (ts : List types.lexer-Token) → result ≡ Some ts → specs.Stream ts (length source.now) }
+    ensures complete { (ts : List types.lexer-Token) × result ≡ Some ts × stream.Scan source.now ts }
 {
     let tokens = tokenize(source);
     if check_tokens(&tokens, source.len()) { Some(tokens) } else { None }

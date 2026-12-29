@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Coverage as coverage };
 ghost { use Rattle.seedbed_php.specs.Tokens as stream };
 ghost { use Rattle.seedbed_php.specs.Scanner as scanner };
 ghost { use Rattle.seedbed_php.specs.Code as script };
@@ -418,6 +419,7 @@ fn emit(size: usize, t: Token, php: bool, property: bool, halt: usize, tokens: &
 pub fn tokenize(source: &[u8]) -> Vec<Token>
     ensures { stream.Scan source.now result }
     ensures grammar { (ts : List types.lexer-Token) → (result ≡ ts) ↔ stream.Scan source.now ts }
+    ensures layout { coverage.Full result (length source.now) }
 {
     let mut tokens = Vec::new();
     let mut script = false;
