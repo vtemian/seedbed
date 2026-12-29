@@ -635,6 +635,18 @@ exhaustion. A definite signature propagates the failure. This describes
 the Rattle decision. The compiler can recover a malformed parameter and
 commit to an arrow after Rattle has rolled back.
 
+[FormalGrammar](specs/FormalGrammar.antt) defines the ordinary parameter
+production for both conditional type modes. Modifiers see the decorator's
+await context. The parameter recovers the original async context on a
+successful modifier scan. A `this` receiver then takes only its annotation.
+A modified receiver reports TS1433 at the original end offset before any
+modifiers. Moving that offset past the modifiers broke both directions
+of [FormalCorrespondence](specs/FormalCorrespondence.antt). An ordinary
+name or pattern can have a rest marker, a question mark, a type and an
+initializer. The proof preserves the exact recursive calls through the
+first failure. This grammar does not add the Lean type probe's recovery
+of missing or private parameter names.
+
 [SignatureRows](specs/SignatureRows.antt) checks parameter fields in
 order. [GenericAgreement](specs/GenericAgreement.antt) does the same for
 type parameters. When a constraint parses as an expression,
@@ -2052,7 +2064,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-nine of the 54 goal constructors have separate bodies
+statement series. Forty of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2060,8 +2072,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
-`type-arguments` and `type-parameters`.
-The other 15 use
+`type-arguments`, `type-parameters` and `parameter`.
+The other 14 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2083,7 +2095,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 15 pending child bodies remain.
+structural check rules. The same 14 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
