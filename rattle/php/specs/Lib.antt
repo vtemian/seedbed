@@ -29,6 +29,7 @@ pub mod Forest
 pub mod Checked
 pub from Rattle.seedbed_php.specs.Checked use Prefix, File
 
+pub mod Stack
 pub mod Coverage
 pub from Rattle.seedbed_php.specs.Coverage use Stream, TokenPrefix
 from RattleGenerated.Prelude use List, ℕ, Option, Some, None, ◌⊎◌, ◌↔◌, length, ◌≡◌

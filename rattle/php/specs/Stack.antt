@@ -1,0 +1,163 @@
+from Prim.Native.Nat use suc, ◌-◌
+from RattleGenerated.Prelude use
+    List, cond, eqb, ltb, length, refl, ℕ, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?, get_elem?-eq-get_or, get_or-append, get_or-append_right,
+    length-append, take, get_or-take, take-length, length-take_of_le
+from std.Option use some
+from std.Path use subst, sym
+from Rattle.seedbed_php.types use parser-Frame as Frame, parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_php.specs.Forest use View, Means, nil, add, empty, snoc
+from Rattle.seedbed_php.specs.Modifiers use node
+from Rattle.seedbed_php.specs.Reduction use frame, slot, branch, first, cut, push
+from Rattle.seedbed_php.specs.Machine use leaf
+from Rattle.seedbed_php.specs.Checked use Prefix
+use Rattle.seedbed_php.specs.Tables as lr
+
+unfoldable pub width : View → ℕ
+width nil = 0
+width (add siblings _ _ _ _) = width siblings + 1
+
+abbrev pub Range : List Node → ℕ → ℕ → ℕ → Type 0
+Range ns lo hi k = lo ≤ hi × (v : View) × Means ns lo hi v × width v ≡ k
+
+pub hit : (ns : List Node) (i : ℕ) → i < length ns → get_elem? ns i ≡ some (node ns i)
+hit ns i lt = get_elem?-eq-get_or ns (record { kind = 0; start = 0; end = 0; first = 0 }) lt
+
+prior : (ns : List Node) (n : Node) (i : ℕ) → i < length ns → get_elem? (ns ++ [ n ]) i ≡ get_elem? ns i
+prior ns n i lt =
+    grind only (get_elem?-eq-get_or ns n lt, get_or-append ns [ n ] n i lt,
+        get_elem?-eq-get_or (ns ++ [ n ]) n {n = i} (grind only (lt, length-append ns [ n ])))
+
+pub last : (ns : List Node) (n : Node) → get_elem? (ns ++ [ n ]) (length ns) ≡ some n
+last ns n =
+    grind only (get_or-append_right ns [ n ] n (length ns) (grind),
+        get_elem?-eq-get_or (ns ++ [ n ]) n {n = length ns} (grind only (length-append ns [ n ])))
+
+grow : {ns : List Node} {lo hi : ℕ} {v : View} → (n : Node) → Means ns lo hi v → Means (ns ++ [ n ]) lo hi v
+grow n empty = empty
+grow {ns} n (snoc {i = i} found lt l r before children) =
+    snoc (rw (prior ns n i lt) found) (grind only (lt, length-append ns [ n ])) l r
+        (grow n before) (grow n children)
+
+widen : {ns : List Node} {lo hi k : ℕ} → (n : Node) → Range ns lo hi k → Range (ns ++ [ n ]) lo hi k
+widen n d = (d.0, d.1, grow n d.2, d.3)
+
+join : {ns : List Node} {lo k m : ℕ} → (n : Node) → Range ns lo n.first k → Range ns n.first (length ns) m →
+    Range (ns ++ [ n ]) lo (length (ns ++ [ n ])) (k + 1)
+unfolding width
+join {ns} {lo} n a b =
+    let len = length-append ns [ n ] in
+    let eq : length (ns ++ [ n ]) ≡ suc (length ns) = grind only (len) in
+    let v = add a.1 n.kind n.start n.end b.1 in
+    (grind only (len, a.0, b.0), v,
+        subst (λ k. Means (ns ++ [ n ]) lo k v) (sym eq)
+            (snoc (last ns n) (grind only (len)) a.0 b.0 (grow n a.2) (grow n b.2)),
+        grind only (a.3))
+
+abbrev pub children : Node → ℕ
+children n = cond (ltb n.kind 512) 0 (lr.arity (n.kind - 512))
+
+abbrev pub end : List Node → ℕ
+end ns = cond (eqb (length ns) 0) 0 (node ns (length ns - 1)).end
+
+abbrev pub Rows : List Node → Type 0
+Rows ns =
+    (i : ℕ) (n : Node) → i < length ns → get_elem? ns i ≡ some n →
+        n.start ≤ n.end × n.end ≤ end ns × Range ns n.first i (children n)
+
+pub prefix : {ns : List Node} {size : ℕ} → Rows ns → end ns ≤ size → Prefix ns size (length ns)
+prefix rows bound i n lt found =
+    let d = rows i n lt found in
+    (d.2.0, d.0, grind only (bound, d.1), (d.2.1, d.2.2))
+
+pub ending : (ns : List Node) (n : Node) → end (ns ++ [ n ]) ≡ n.end
+ending ns n =
+    let len = length-append ns [ n ] in
+    grind only (len, last ns n, hit (ns ++ [ n ]) (length ns) (grind only (len)))
+
+append : {ns : List Node} (n : Node) → Rows ns → n.start ≤ n.end → end ns ≤ n.end →
+    Range ns n.first (length ns) (children n) → Rows (ns ++ [ n ])
+append {ns} n rows le grows kids i m lt found =
+    let len = length-append ns [ n ] in
+    let done = ending ns n in
+    let old : i < length ns →
+            m.start ≤ m.end × m.end ≤ end (ns ++ [ n ]) × Range (ns ++ [ n ]) m.first i (children m) = λ h.
+        let d = rows i m h (rw (← prior ns n i h) found) in
+        (d.0, grind only (done, d.1, grows), widen n d.2) in
+    let new : i ≡ length ns → m ≡ n = λ h. grind only (found, h, last ns n) in
+    grind only (lt, len, done, old, new, le, widen n kids)
+
+abbrev pub edge : List Frame → List Node → ℕ → ℕ
+edge fs ns k = cond (eqb k (length fs)) (length ns) (slot fs k).first
+
+abbrev pub Stack : List Frame → List Node → Type 0
+Stack fs ns =
+    Rows ns × 0 < length fs × edge fs ns 1 ≡ 0 ×
+    ((i j : ℕ) → 0 < i → i ≤ j → j ≤ length fs →
+        Range ns (edge fs ns i) (edge fs ns j) (j - i))
+
+single : {ns : List Node} → (i : ℕ) → Range ns i i 0
+unfolding width
+single i = (grind, nil, empty, refl)
+
+pub start : Stack [ frame 0 0 ] []
+start =
+    (grind, grind, refl, λ i j a b c.
+        let x : i ≡ 1 = grind only (a, b, c) in
+        let y : j ≡ 1 = grind only (a, b, c) in
+        rw x (rw y (single 0)))
+
+abbrev put : List Frame → ℕ → ℕ → Node → List Frame
+put fs k q n = take k fs ++ [ frame q n.first ]
+
+keep : (fs : List Frame) (ns : List Node) (k q : ℕ) (n : Node) →
+    k ≤ length fs → n.first ≡ edge fs ns k → (i : ℕ) → i ≤ k →
+    edge (put fs k q n) (ns ++ [ n ]) i ≡ edge fs ns i
+keep fs ns k q n room at i le =
+    let f = frame q n.first in
+    let size = length-take_of_le k fs room in
+    let len = length-append (take k fs) [ f ] in
+    let before : i < k → slot (put fs k q n) i ≡ slot fs i = λ h.
+        grind only (get_or-append (take k fs) [ f ] (frame 0 0) i (grind only (size, h)),
+            get_or-take k fs i (frame 0 0) h) in
+    let final = get_or-append_right (take k fs) [ f ] (frame 0 0) k (grind only (size)) in
+    grind only (room, le, at, size, len, before, final)
+
+extend : {fs : List Frame} {ns : List Node} → (k q : ℕ) (n : Node) → Stack fs ns →
+    0 < k → k ≤ length fs → n.first ≡ edge fs ns k → children n ≡ length fs - k →
+    n.start ≤ n.end → end ns ≤ n.end → Stack (put fs k q n) (ns ++ [ n ])
+extend {fs} {ns} k q n old pos room at arity le grows =
+    let size = length-take_of_le k fs room in
+    let len : length (put fs k q n) ≡ k + 1 =
+        grind only (size, length-append (take k fs) [ frame q n.first ]) in
+    let same = keep fs ns k q n room at in
+    let eq : edge fs ns (length fs) ≡ length ns = grind in
+    let kids : Range ns n.first (length ns) (children n) =
+        rw at (rw arity (subst (λ j. Range ns (edge fs ns k) j (length fs - k)) eq
+            (old.3 k (length fs) pos room (grind)))) in
+    (append n old.0 le grows kids, grind only (len), grind only (old.2, same 1, pos),
+        λ i j a b c.
+        let before : j ≤ k → Range (ns ++ [ n ]) (edge fs ns i) (edge fs ns j) (j - i) =
+            λ h. widen n (old.3 i j a b (grind only (room, h))) in
+        let through : i ≤ k → Range (ns ++ [ n ]) (edge fs ns i) (length (ns ++ [ n ])) (k - i + 1) =
+            λ h. join n (rw at (old.3 i k a h room)) kids in
+        grind only (before, through, same i, same j, len, b, c, single {ns = ns ++ [ n ]} (length (ns ++ [ n ]))))
+
+pub shift : {fs : List Frame} {ns : List Node} (t : Token) (q : ℕ) → Stack fs ns →
+    t.kind < 512 → t.start ≤ t.end → end ns ≤ t.end →
+    Stack (fs ++ [ frame q (length ns) ]) (ns ++ [ leaf t (length ns) ])
+shift {fs} {ns} t q old kind le grows =
+    rw (take-length fs) at (extend (length fs) q (leaf t (length ns)) old old.1
+        (grind) (grind) (grind only (kind)) le grows)
+
+pub reduce : {fs : List Frame} {ns : List Node} → (r : ℕ) → Stack fs ns → lr.arity r < length fs →
+    Stack (push fs r (first fs ns r)) (ns ++ [ branch ns r (first fs ns r) ])
+reduce {fs} {ns} r old room =
+    let k = cut fs r in
+    let q = lr.transition (slot fs (k - 1)).state r in
+    let i = first fs ns r in
+    let kids = old.3 k (length fs) (grind only (room)) (grind) (grind) in
+    let prev : i < length ns → (node ns i).start ≤ end ns = λ h.
+        let d = old.0 i (node ns i) h (hit ns i h) in grind only (d.0, d.1) in
+    extend k q (branch ns r i) old (grind only (room)) (grind) refl (grind only (room))
+        (grind only (prev, kids.0)) (grind)
