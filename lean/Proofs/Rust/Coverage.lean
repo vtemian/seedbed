@@ -13,6 +13,27 @@ theorem coverage.normalized_byte : ∀ (src : Slice U8) (pos : Usize),
       r.map specByteStep = Spec.Rust.normalizedByte (specSource src) pos.val ⦄ :=
   @input.normalized_byte_spec
 
+structure Correspondence where
+  function : Lean.Name
+  proofModule : Lean.Name
+  witness : Lean.Name
+
+structure Evidence where
+  key : String
+  spec : Lean.Name
+  correspondence : Option Correspondence
+  tests : List String
+
+def evidence : List Evidence := [
+  ⟨"helper.read_byte", ``Spec.Rust.readByte,
+    some ⟨``input.read_byte, `Proofs.Rust.Input, ``coverage.read_byte⟩,
+    ["input::tests::only_a_crlf_pair_changes_the_first_byte"]⟩,
+  ⟨"input.crlf", ``Spec.Rust.normalizedByte,
+    some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
+    ["input::tests::only_a_crlf_pair_changes_the_first_byte",
+     "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩
+]
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -20,18 +41,32 @@ run_cmd do
     let some i := env.getModuleIdxFor? decl | throwError "Missing import for {decl}"
     unless env.header.moduleNames[i]! == expected do
       throwError "Expected {decl} in {expected}"
-  for (fn, witness) in [(``input.read_byte, ``coverage.read_byte),
-      (``input.normalized_byte, ``coverage.normalized_byte)] do
+  let mut implemented : NameSet := {}
+  for entry in evidence do
+    let some i := env.getModuleIdxFor? entry.spec | throwError "Missing spec for {entry.key}"
+    unless (`Spec.Rust).isPrefixOf env.header.moduleNames[i]! do
+      throwError "Expected {entry.spec} in the Rust specification"
+    let .defnInfo _ ← getConstInfo entry.spec | throwError "Expected a definition for {entry.spec}"
+    let some ⟨fn, proofModule, witness⟩ := entry.correspondence | continue
+    implemented := implemented.insert fn
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedRust.Funs
-    checkModule proof `Proofs.Rust.Input
+    checkModule proof proofModule
     let .defnInfo _ ← getConstInfo fn | throwError "Expected a definition for {fn}"
     let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
     let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
+    for decl in [fn, entry.spec] do
+      unless (p.type.find? (·.isConstOf decl)).isSome do
+        throwError "{proof} must relate {fn} to {entry.spec}"
     unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
       throwError "Incorrect witness for {proof}"
     for dep in ← collectAxioms witness do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {witness}"
+  let some idx := env.getModuleIdx? `SeedbedRust.Funs | throwError "Missing translation"
+  for info in env.header.moduleData[idx]!.constants do
+    if let .defnInfo d := info then
+      unless Meta.isMatcherCore env d.name || implemented.contains d.name do
+        throwError "Missing Rust evidence for {d.name}"
 
 end seedbed_rust

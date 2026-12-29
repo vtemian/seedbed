@@ -29,6 +29,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
+.PHONY: rust-evidence rust-coverage
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -289,10 +290,19 @@ rust-inventory:
 rust-reference:
 	$(PYTHON) tools/rust/reference.py --compare
 
-rust-grammar:
+rust-evidence: tools
+	$(PYTHON) tools/typescript/check_imports.py --language Rust
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.Rust.Coverage
+
+rust-coverage: rust-evidence
+	$(PYTHON) tools/rust/ledger.py --write
+
+rust-grammar: rust-evidence
 	git ls-files --error-unmatch -- crates/seedbed_rust/grammar/sources.tsv
-	git diff --exit-code -- crates/seedbed_rust/grammar/sources.tsv
+	git ls-files --error-unmatch -- crates/seedbed_rust/grammar/coverage.tsv
+	git diff --exit-code -- crates/seedbed_rust/grammar/sources.tsv crates/seedbed_rust/grammar/coverage.tsv
 	$(PYTHON) tools/rust/reference.py
+	$(PYTHON) tools/rust/ledger.py
 
 translate-rust: tools
 	mkdir -p lean/llbc
