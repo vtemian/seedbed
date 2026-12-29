@@ -352,7 +352,12 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: b
     let outer = (p.in_async, p.generator, p.no_in);
     p.in_async = asynchronous;
     p.generator = false;
-    if matches!(p.kind(), CONST_KW | VAR_KW | RETURN_KW | IF_KW) {
+    if matches!(
+        p.kind(),
+        CONST_KW | VAR_KW | RETURN_KW | IF_KW | WHILE_KW | DO_KW | FOR_KW | WITH_KW
+            | SWITCH_KW | TRY_KW | DEBUGGER_KW | BREAK_KW | CONTINUE_KW | THROW_KW
+            | CATCH_KW | FINALLY_KW | AT | ENUM_KW
+    ) {
         return Err(p.fail(1005));
     }
     if p.at(OPEN_BRACE) {

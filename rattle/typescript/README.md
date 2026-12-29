@@ -988,6 +988,13 @@ now enters the arrow's own async context and clears the generator flag
 for parameters. Generic parameters and return annotations use the outer
 context. Restoring the outer generator flag too early broke two proofs.
 
+The `arrow-statement` group checks 280 arrow bodies across TS and TSX.
+Eighteen statement starters require an opening brace, including `throw`,
+`while`, `enum` and a decorator. For `x => @d class {}`, the compiler
+reports TS1005 at the decorator. Parentheses make `x => (@d class {})`
+an expression body. The binary at `bcf82cc59` differed on 140 cases.
+TypeScript 5.9.3 and 6.0.3 gave the same trees and first errors.
+
 The 188 conditional arrow cases compare ambiguous and definite heads,
 async calls, assignment and nested conditional arms in both language modes.
 The binary at `53bdd2c5` matched 116. For `x = c ? (a) : b => b;`, the
