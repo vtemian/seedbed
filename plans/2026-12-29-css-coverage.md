@@ -5,7 +5,7 @@ byte policy, recovery decisions and later grammar layers.
 
 | Operation | Lean specification | Rust | Proof | Tests |
 | --- | --- | --- | --- | --- |
-| Raw bytes and preprocessing | `Spec.CSS.Input.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
+| Raw bytes and preprocessing | `Spec.CSS.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
 | Leading BOM as trivia | `Spec.CSS.initialBOM` | Open | Open | Lean examples |
 | Identifier lookahead | `Spec.CSS.Identifier` | `starts_identifier` | `peek_zero`, `peek_progress`, `startsIdentifier_live`, `starts_identifier_spec` | Hyphens, Unicode range boundaries, malformed sequences, escapes and EOF |
 | Escaped code points | `Spec.CSS.readEscaped` | `read_escaped` | `hexTail_bounds`, `readEscaped_progress`, `hex_tail_loop_spec`, `read_escaped_spec` | Hex classification for every byte, limits, CRLF, surrogates, malformed input, EOF |
@@ -20,7 +20,12 @@ byte policy, recovery decisions and later grammar layers.
 every byte offset, including at and beyond EOF. Lean checks that the
 multibyte decoder is definitionally equal to the existing verified
 decoder before using its UTF-8 theorem. The CSS crate has no dependencies.
-Run `make verify-css` for translation drift and the focused Lean build.
+Run `make verify-css` for import checks, translation drift and the focused
+Lean build. Only CSS specification modules, the shared character definition
+and Lean toolchain modules may occur in CSS specification imports.
+`Proofs.CSS.Coverage` fixes the required statements of the four public Rust
+operations and checks their defining modules and assumptions. It also checks
+the assumptions in the progress, maximality and token stream theorems.
 
 Identifier lookahead uses zero for EOF. CSS preprocessing replaces every
 source NUL, so this sentinel cannot match a live scalar. A backslash at EOF

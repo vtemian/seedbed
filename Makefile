@@ -297,6 +297,9 @@ define check_css_translation
 endef
 
 verify-css-translation:
+	$(PYTHON) tools/typescript/check_imports.py --language CSS
+	git ls-files --error-unmatch -- lean/Proofs/CSS/Coverage.lean
+	test -s lean/Proofs/CSS/Coverage.lean
 	$(check_css_translation)
 	$(MAKE) translate-css
 	$(check_css_translation)

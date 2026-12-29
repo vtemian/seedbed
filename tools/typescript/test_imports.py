@@ -48,6 +48,19 @@ class ImportTests(unittest.TestCase):
             f"Spec/Rust/Input.lean: forbidden Rust spec import {name}" for name in imports
         ])
 
+    def test_css_only_imports_shared_characters_builtins_and_its_own_spec(self) -> None:
+        self.write(self.shared, "import Init")
+        self.write("Spec/Rust/Input.lean", "import Init")
+        self.assertEqual(check_imports(self.root, "CSS"), ["No Lean modules found for Spec.CSS"])
+        self.write("Spec/CSS/Run.lean", "import Spec.CSS.Input")
+        self.write("Spec/CSS/Input.lean", "import Spec.Lexical.SourceCharacter\nimport Std")
+        self.assertEqual(check_imports(self.root, "CSS"), [])
+        imports = ["Proofs.CSS.Read", "SeedbedCSS.Funs", "Spec.Rust.Input", "Aeneas"]
+        self.write("Spec/CSS/Input.lean", "\n".join(f"import {name}" for name in imports))
+        self.assertCountEqual(check_imports(self.root, "CSS"), [
+            f"Spec/CSS/Input.lean: forbidden CSS spec import {name}" for name in imports
+        ])
+
     def test_only_shared_character_spec_is_allowed_and_must_exist(self) -> None:
         self.write("Spec/TypeScript/Source.lean", "import Spec.Lexical.SourceCharacter")
         self.assertIn("Spec.Lexical.SourceCharacter", check_imports(self.root)[0])
