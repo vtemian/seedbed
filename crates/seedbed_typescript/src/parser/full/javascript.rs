@@ -1,5 +1,9 @@
 use super::file_name::{basename, suffix};
 use super::file_text::{Glyph, units};
+use super::{Parser, Request, StageError, Value};
+use crate::parser::driver;
+use crate::parser::reader::Input;
+use crate::parser::rule::Rule;
 use crate::scanner::utf8::validate_utf8;
 use crate::text::Span;
 use crate::token::Mode;
@@ -64,11 +68,151 @@ pub fn of_name(path: &[u8]) -> Option<FileKind> {
     classify(&units(path, range, true))
 }
 
+pub fn probe_incremental(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+    source_type: SourceType,
+) -> Result<Value, StageError> {
+    driver::probe_incremental_input(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+            javascript: Some(source_type),
+        },
+        state,
+        request,
+        rule,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::SourceType::{Module, Script};
-    use super::{FileKind, Mode, of_name};
-    use crate::full::file_name;
+    use super::{FileKind, Mode, SourceType, of_name, probe_incremental};
+    use crate::full::{self, Context, Kind, Parser, Request, StageError, Value, file_name};
+    use crate::{DelimitedRule, Goal, NodeRule, ParseError, Rule, TokenKind};
+
+    fn request() -> Request {
+        Request {
+            pos: 0,
+            depth: 96,
+            context: Context::root(),
+        }
+    }
+
+    fn assert_comparisons(mode: Mode, goal: SourceType) {
+        let src = b"f<T>(x)";
+        let rule = Rule::Node(NodeRule::Expression);
+        let mut s = Parser::empty(mode);
+        let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(), rule, goal) else {
+            panic!("expected comparisons")
+        };
+        assert_eq!((n.span.start, n.span.stop), (0, 7));
+        let Kind::BinaryExpression(lhs, gt, rhs) = s.node(n.id).unwrap().kind else {
+            panic!("expected greater than")
+        };
+        let left = s.node(lhs).unwrap();
+        assert_eq!((left.span.start, left.span.stop), (0, 3));
+        let Kind::BinaryExpression(_, lt, _) = left.kind else {
+            panic!("expected less than")
+        };
+        for (id, kind) in [(lt, TokenKind::Less), (gt, TokenKind::Greater)] {
+            assert!(matches!(s.node(id).unwrap().kind, Kind::Operator(k) if k == kind));
+        }
+        assert!(matches!(
+            s.node(rhs).unwrap().kind,
+            Kind::ParenthesizedExpression(_)
+        ));
+        assert_eq!(s.log.checkpoint(), 7);
+        for i in 0..7 {
+            let t = s.log.token(i).unwrap();
+            assert_eq!((t.span.start, t.span.stop), (i, i + 1));
+            assert!(matches!(t.goal, Goal::Normal));
+        }
+    }
+
+    #[test]
+    fn javascript_compares_where_typescript_calls() {
+        let src = b"f<T>(x)";
+        let rule = Rule::Node(NodeRule::Expression);
+        for mode in [Mode::Ts, Mode::Tsx] {
+            assert_comparisons(mode, Script);
+            assert_comparisons(mode, Module);
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) = full::probe_incremental(src, &mut s, request(), rule) else {
+                panic!("expected a generic call")
+            };
+            assert!(matches!(
+                s.node(n.id).unwrap().kind,
+                Kind::CallExpression(..)
+            ));
+            assert!(matches!(s.log.token(1).unwrap().goal, Goal::TypeDelimiter));
+        }
+    }
+
+    #[test]
+    fn disabled_angles_ignore_lookahead_errors_but_obey_depth_checks() {
+        for rule in [
+            Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
+            Rule::Delimited(DelimitedRule::TypeArguments),
+            Rule::Delimited(DelimitedRule::TypeParameters),
+            Rule::Node(NodeRule::TypeAssertion),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let mut q = request();
+            assert!(matches!(
+                probe_incremental(b"\xff", &mut s, q, rule, Script),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            q.depth = 0;
+            assert!(matches!(
+                probe_incremental(b"<T>", &mut s, q, rule, Script),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            assert_eq!(s.log.checkpoint(), 0);
+        }
+    }
+
+    fn assert_no_type_delimiters(s: &Parser) {
+        for i in 0..s.log.checkpoint() {
+            assert!(!matches!(s.log.token(i).unwrap().goal, Goal::TypeDelimiter));
+        }
+    }
+
+    #[test]
+    fn jsx_and_optional_calls_exclude_type_arguments() {
+        let rule = Rule::Node(NodeRule::Expression);
+        for (src, mode, offset) in [
+            ("<T>x", Mode::Ts, None),
+            ("<T>(x)=>x", Mode::Ts, None),
+            ("<A />", Mode::Ts, None),
+            ("<T,>(x)=>x", Mode::Tsx, Some(0)),
+            ("<A<T> />", Mode::Tsx, Some(2)),
+            ("f?.<T>(x)", Mode::Ts, Some(3)),
+        ] {
+            let mut s = Parser::empty(mode);
+            let result = probe_incremental(src.as_bytes(), &mut s, request(), rule, Script);
+            match result {
+                Err(StageError::Parse(ParseError::SyntaxError { offset: at })) => {
+                    assert_eq!(Some(at), offset);
+                    assert_no_type_delimiters(&s);
+                }
+                Err(StageError::Parse(ParseError::Miss)) => {
+                    assert!(offset.is_none());
+                    assert_eq!(s.log.checkpoint(), 0);
+                }
+                _ => panic!("unexpected result for {src}"),
+            }
+        }
+        for src in ["<A />", "f?.(x)", "a<<b>>c"] {
+            let mut s = Parser::empty(Mode::Tsx);
+            let result = probe_incremental(src.as_bytes(), &mut s, request(), rule, Module);
+            assert!(matches!(result, Ok(Value::Node(n)) if n.span.stop == src.len()));
+        }
+    }
 
     #[test]
     fn javascript_and_typescript_paths_are_disjoint() {

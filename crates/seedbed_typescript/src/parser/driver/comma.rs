@@ -106,6 +106,9 @@ pub(super) fn parameters(src: Input<'_, '_>, state: &mut Parser, inner: Request)
 }
 
 pub(super) fn type_parameters(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
+    if src.javascript.is_some() {
+        return failed(ParseError::Miss);
+    }
     enclosed(src, state, inner, Enclosure::TypeParameters)
 }
 

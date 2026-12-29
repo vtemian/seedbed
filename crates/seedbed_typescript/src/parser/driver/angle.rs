@@ -94,6 +94,9 @@ fn next(src: Input<'_, '_>, state: &mut Parser, site: Site, mut head: Head) -> S
 }
 
 pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request, site: Site) -> Step {
+    if src.javascript.is_some() {
+        return failed(ParseError::Miss);
+    }
     let saved = state.log.checkpoint();
     let left = match scan(src, inner.pos, Goal::TypeDelimiter, state.mode) {
         Ok(t) => t,

@@ -40,10 +40,10 @@ structure Around where
   mode : token.Mode
   pos : Usize
 
-structure Kept (src : Slice U8) (around : Around) (m : memory.Memory) (t : tokens.Tokens) :
+structure Kept (src : reader.Input) (around : Around) (m : memory.Memory) (t : tokens.Tokens) :
     Prop where
-  seen : m.Sound (specSource src)
-  known : t.Sound src around.mode
+  seen : m.Sound (specSource src.src) (reader.specLanguage src.javascript)
+  known : t.Sound src.src around.mode
 
 structure Around.Shows (w : Around) (src : reader.Input) (a : reader.Ahead) : Prop where
   seen : src.ahead = some a
@@ -58,9 +58,9 @@ abbrev runStack (w : Around) (next : Step) (src : reader.Input) (s : full.Parser
 def Delivers (src : reader.Input) (depth : Nat) (Q : Post) (next : Step) (s : full.Parser) : Prop :=
   ∀ (limit : Usize) (xs : List Stack.Slot) (stack : Stack) (m : memory.Memory)
     (tokens : tokens.Tokens) (w : Around) (a : reader.Ahead) (P : Post),
-    stack.Bounded xs limit → Kept src.src w m tokens → w.Shows src a →
+    stack.Bounded xs limit → Kept src w m tokens → w.Shows src a →
     xs.length + depth ≤ limit.val →
-    (∀ r out rest m' tokens', Q r out → Stack.Bounded rest xs limit → Kept src.src w m' tokens' →
+    (∀ r out rest m' tokens', Q r out → Stack.Bounded rest xs limit → Kept src w m' tokens' →
       runStack w (.Done r) src out rest m' tokens' ⦃ v t => P v t ⦄) →
     runStack w next src s stack m tokens ⦃ v t => P v t ⦄
 
@@ -143,12 +143,13 @@ private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
     {v : Reply} {u : full.Parser} (bytes : inner.src = src.src)
     (language : inner.javascript = src.javascript)
     (bounded : stack.Bounded ((frame, src.entry, attempt, w.pos) :: xs) limit)
-    (kept : Kept src.src w m tokens) (shows : w.Shows src a)
-    (fact : ∀ x, attempt = some x → v = missed → memory.Fact (specSource src.src) x.missed)
+    (kept : Kept src w m tokens) (shows : w.Shows src a)
+    (fact : ∀ x, attempt = some x → v = missed →
+      memory.Fact (specSource src.src) src.spec.language x.missed)
     (after : resume src u frame v ⦃ next t => Delivers src depth Q next t ⦄)
     (room : xs.length + depth ≤ limit.val)
     (finish : ∀ r out rest m' tokens', Q r out → Stack.Bounded rest xs limit →
-      Kept src.src w m' tokens' → runStack w (.Done r) src out rest m' tokens' ⦃ v t => P v t ⦄) :
+      Kept src w m' tokens' → runStack w (.Done r) src out rest m' tokens' ⦃ v t => P v t ⦄) :
     runStack { w with pos } (.Done v) inner u stack m tokens ⦃ v t => P v t ⦄ := by
   rw [runStack, probe_incremental_input_loop, bytes, language]
   apply WP.spec_bind (Stack.pop_bounded stack bounded)
@@ -182,16 +183,16 @@ private theorem pushed_spec {limit : Usize} {xs : List Stack.Slot} {P T : Post}
     {tokens : tokens.Tokens} {w : Around} {a : reader.Ahead}
     (bytes : inner.src = src.src) (language : inner.javascript = src.javascript)
     (hd : child.depth.val < depth)
-    (bounded : stack.Bounded xs limit) (kept : Kept src.src w m tokens) (shows : w.Shows src a)
+    (bounded : stack.Bounded xs limit) (kept : Kept src w m tokens) (shows : w.Shows src a)
     (room : xs.length + depth ≤ limit.val)
     (run : ∀ b : reader.Ahead, b.Of inner.src → enter (inner.seeing b) s child target ⦃ next t =>
       Delivers (inner.seeing b) child.depth.val T next t ⦄)
     (fact : ∀ v u, T v u → ∀ x, attempt = some x → v = missed →
-      memory.Fact (specSource src.src) x.missed)
+      memory.Fact (specSource src.src) src.spec.language x.missed)
     (after : ∀ v t, T v t →
       resume src t frame v ⦃ next u => Delivers src depth Q next u ⦄)
     (finish : ∀ r out rest m' tokens', Q r out → Stack.Bounded rest xs limit →
-      Kept src.src w m' tokens' → runStack w (.Done r) src out rest m' tokens' ⦃ v t => P v t ⦄) :
+      Kept src w m' tokens' → runStack w (.Done r) src out rest m' tokens' ⦃ v t => P v t ⦄) :
     (do
       let larger ← Stack.push stack (frame, src.entry, attempt, w.pos)
       let tokens ← tokens.load inner.src child.pos w.mode
@@ -211,10 +212,13 @@ private theorem pushed_spec {limit : Usize} {xs : List Stack.Slot} {P T : Post}
   apply WP.spec_bind (run b of)
   rintro ⟨next, t⟩ go
   apply go limit _ larger m tokens' { w with pos := child.pos } b P pushed
-    ⟨by rw [bytes]; exact kept.seen, known'⟩ ⟨rfl, of, place, same⟩ (fits _)
+    ⟨by
+      change m.Sound (specSource inner.src) (reader.specLanguage inner.javascript)
+      rw [bytes, language]
+      exact kept.seen, known'⟩ ⟨rfl, of, place, same⟩ (fits _)
   intro v u rest m' tokens'' result suffix kept'
-  have kept' : Kept src.src w m' tokens'' :=
-    ⟨by rw [← bytes]; exact kept'.seen, by rw [← bytes]; exact kept'.known⟩
+  have kept' : Kept src w m' tokens'' :=
+    ⟨by rw [← bytes, ← language]; exact kept'.seen, by rw [← bytes]; exact kept'.known⟩
   exact after_pop bytes language suffix kept' shows (fact v u result) (after v u result) room finish
 
 theorem Delivers.call (hd : child.depth.val < depth) (start : Launch src s child target R)
@@ -277,7 +281,7 @@ theorem Delivers.run (start : Launch src s q k Q) :
     probe_incremental_input src s q k ⦃ r out => Q r out ⦄ := by
   obtain ⟨ctx, _, _, _, run, strong⟩ := start
   unfold probe_incremental_input
-  apply WP.spec_bind (memory.new_spec src.src)
+  apply WP.spec_bind (memory.new_spec src.src src.spec.language)
   intro m sound
   apply WP.spec_bind (tokens.Tokens.new_spec src.src s.mode)
   intro tokens known

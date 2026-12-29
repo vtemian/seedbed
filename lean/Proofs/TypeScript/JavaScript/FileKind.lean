@@ -1,3 +1,4 @@
+import Proofs.TypeScript.JavaScript.Language
 import Proofs.TypeScript.Parser.FullFileName
 import Spec.TypeScript.JavaScript.FileKind
 open Aeneas Aeneas.Std Result
@@ -11,10 +12,6 @@ def FileKind.spec : FileKind → JavaScript.FileKind
   | .Mjs => .mjs
   | .Cjs => .cjs
   | .Jsx => .jsx
-
-def SourceType.spec : SourceType → JavaScript.SourceType
-  | .Script => .script
-  | .Module => .module
 
 theorem javascript_source_type_spec (kind : FileKind) (base : SourceType) :
     kind.source_type base ⦃ r => r.spec = kind.spec.sourceType base.spec ⦄ := by

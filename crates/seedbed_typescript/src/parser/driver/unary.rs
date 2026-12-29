@@ -108,6 +108,9 @@ pub(super) struct Assertion {
 }
 
 pub(super) fn assertion(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
+    if src.javascript.is_some() {
+        return failed(ParseError::Miss);
+    }
     if matches!(state.mode, Mode::Tsx) {
         return failed(ParseError::Miss);
     }

@@ -1,4 +1,4 @@
-import Proofs.TypeScript.View
+import Proofs.TypeScript.JavaScript.Language
 import Spec.TypeScript.Full.ReadInput
 open Aeneas Aeneas.Std
 
@@ -7,14 +7,23 @@ namespace seedbed_typescript.parser.reader
 open Spec.TypeScript
 
 def Input.spec (src : Input) : Full.Read.Input :=
-  ⟨specSource src.src, src.entry.map (·.val), .typescript⟩
+  ⟨specSource src.src, src.entry.map (·.val), specLanguage src.javascript⟩
+
+theorem Input.typed_eq (src : Input) : src.spec.language.typed = src.javascript.isNone := by
+  rcases src with ⟨_, _, _, _ | _⟩ <;> rfl
 
 theorem Input.length_bound (src : Input) : src.spec.length ≤ Usize.max := by
   simp [Input.spec, Full.Read.Input.length, specSource]
 
-theorem Input.run_plain {Out} (g : Initial.Grammar Out) (src : Slice U8) {a : Option Ahead}
+theorem Input.run_language {Out} (g : Initial.Grammar Out) (src : Slice U8) {a : Option Ahead}
     {js : Option full.javascript.SourceType} (depth : Nat) :
-    Full.Read.run g (Input.mk src none a js).spec depth = Initial.run g (specSource src) depth :=
+    Full.Read.run g (Input.mk src none a js).spec depth =
+      Initial.run (JavaScript.specialize (specLanguage js) g) (specSource src) depth :=
+  Full.Read.run_plain g (specSource src) (specLanguage js) depth
+
+theorem Input.run_plain {Out} (g : Initial.Grammar Out) (src : Slice U8) {a : Option Ahead}
+    (depth : Nat) :
+    Full.Read.run g (Input.mk src none a none).spec depth = Initial.run g (specSource src) depth :=
   Full.Read.run_none g (specSource src) depth
 
 theorem Input.scan_plain (src : Slice U8) {a : Option Ahead} {js : Option full.javascript.SourceType}

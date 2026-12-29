@@ -76,6 +76,7 @@ import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.FullFileName
+import Proofs.TypeScript.JavaScript.Driver
 import Proofs.TypeScript.JavaScript.FileKind
 import Proofs.TypeScript.Parser.FullPragma
 import Proofs.TypeScript.Parser.FullFileModule
@@ -724,6 +725,38 @@ theorem coverage.javascript_disjoint : ∀ (src : Slice U8) (path : String)
     parser.full.javascript.of_name src ⦃ js =>
       parser.full.file_name.of_name src ⦃ ts => js ≠ none → ts = none ⦄ ⦄ :=
   @parser.full.javascript.javascript_disjoint_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_probe : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (k : parser.rule.Rule) (goal : parser.full.javascript.SourceType)
+    (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : parser.driver.EntryContext (specSource src) s (parser.rule.decode k) q.context ctx)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q k goal ⦃ r out =>
+      parser.dispatch.CompletePost
+        (parser.driver.EntryRel (specSource src) q.pos.val (parser.rule.decode k)) s r out
+        (Initial.run (JavaScript.grammar (.javascript goal.spec)) (specSource src)
+          q.depth.val (parser.rule.decode k) ctx q.pos.val) ⦄ :=
+  @parser.full.javascript.javascript_probe_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_comparisons : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (goal : parser.full.javascript.SourceType)
+    (_ : specSource src = Initial.ascii "f<T>(x)") (_ : q.pos.val = 0)
+    (_ : q.depth.val = 96) (_ : q.context = parser.full.project (.root (specMode s.mode)))
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q (.Node .Expression) goal ⦃ r out =>
+      parser.full.javascript.ExpressionView (specSource src) s r out JavaScript.Angle.comparisons ⦄ :=
+  @parser.full.javascript.javascript_comparisons_spec
+
+open Spec.TypeScript in
+theorem coverage.typescript_call : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (_ : specSource src = Initial.ascii "f<T>(x)") (_ : q.pos.val = 0)
+    (_ : q.depth.val = 96) (_ : q.context = parser.full.project (.root (specMode s.mode)))
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.driver.probe_incremental src s q (.Node .Expression) ⦃ r out =>
+      parser.full.javascript.ExpressionView (specSource src) s r out JavaScript.Angle.call ⦄ :=
+  @parser.full.javascript.typescript_call_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

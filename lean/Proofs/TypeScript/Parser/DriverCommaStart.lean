@@ -148,7 +148,15 @@ theorem type_parameters_spec (src : reader.Input) [src.Fresh] (s : full.Parser) 
       (relatedPost (dispatch.DelimitedValue src.spec) s
         (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .type_parameters ctx q.pos.val)) k t ⦄ := by
-  rw [Full.run_incremental_type_parameters (extra := Full.driverRules) q.depth.val rfl]
+  rw [Full.run_incremental_type_parameters (extra := Full.driverRules) q.depth.val rfl,
+    reader.Input.typed_eq]
+  cases js : src.javascript
+  case some =>
+    rw [show type_parameters src s q = ok (.Done missed, s) by
+      simp [type_parameters, js, core.option.Option.is_some, failed, missed], WP.spec_ok]
+    exact Delivers.done ⟨.refl h, rfl, rfl⟩
+  rw [show type_parameters src s q = enclosed src s q .TypeParameters by
+    simp [type_parameters, js, core.option.Option.is_some], ite_eq_left (by rfl)]
   exact enclosed_spec src s q .TypeParameters ctx hm hc h ih
 
 end seedbed_typescript.parser.driver.comma

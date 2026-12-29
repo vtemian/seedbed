@@ -1507,7 +1507,7 @@ fn resume_lookahead(pos: usize, frame: &Frame, reply: &Reply) -> usize {
     }
 }
 
-fn probe_incremental_input(
+pub(super) fn probe_incremental_input(
     mut src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,

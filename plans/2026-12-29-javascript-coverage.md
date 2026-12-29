@@ -10,8 +10,8 @@ TypeScript coverage alone does not close it.
 | Filename suffix | `FileKind.ofName`, `ofBytes` | `of_name` | `javascript_of_name_spec` | Eleven Lean examples and Rust suffix, separator and malformed UTF-8 cases |
 | Script or Module | `FileKind.sourceType` | `FileKind::source_type` | `javascript_source_type_spec` | Both defaults for all four kinds in Lean and Rust |
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
-| Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Open | Open | Lean expression trees, byte spans, lexical goals and relational marks |
-| Incremental reader | `Full.Read.run`, `driver_run` | Open | Open | `driver_comparisons` for both source types and scanner modes |
+| Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
+| Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Annotations and type-only imports | Open | Open | Open | Open |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
@@ -69,10 +69,25 @@ source and depth. The equality covers every rule, starting context and byte.
 `driver_typescript` recovers the original evaluator on TS and TSX.
 `driver_comparisons` checks the same tree and tokens through the reader.
 
-These are Lean results. The Rust driver still uses the original TypeScript
-grammar. Its language selection, rollback, caches and preservation proofs
-remain open. Other typed syntax and the interaction between JSX attributes
-and generic arrow lookahead still need separate treatment.
+The low-level Rust entry `javascript::probe_incremental` takes the bytes,
+a `full::Parser` initialized with the scanner mode, a `Request`, a `Rule` and
+the selected `SourceType`. The request supplies the starting context, byte
+and depth. A successful probe may leave a suffix. Whole-file validation
+requires a separate check for EOF.
+
+[The driver proof](../lean/Proofs/TypeScript/JavaScript/Driver.lean) connects
+the translated probe to the specialized grammar for every exposed rule. It
+retains the shared arena and trace relation and excludes pending rules.
+The concrete expression theorems use byte zero, root context and depth 96.
+They give the two different views of `f<T>(x)` or require evidence that the
+arena or log reached its capacity. Each probe starts with a fresh failure
+cache. `Memory.Sound` ties all entries to the same bytes and language through
+stack pushes and pops. The original TS and TSX entry still has its full
+`probe_complete_spec` statement.
+
+Other typed syntax and the interaction between JSX attributes and generic
+arrow lookahead still need separate treatment. The file entry will supply
+the initial await context and require EOF.
 
 ## External evidence still needed
 
