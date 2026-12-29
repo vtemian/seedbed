@@ -62,6 +62,7 @@ pub mod Keywords
 pub mod KeywordRows
 pub mod KeywordMatch
 pub mod KeywordEscape
+pub mod EscapeBlock
 pub mod Tokens
 pub mod Quoted
 pub mod QuoteProof

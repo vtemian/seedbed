@@ -27,6 +27,22 @@ use Rattle.seedbed_typescript.specs.KeywordRows as table
 from native.List use take, get_or-take, length-take_of_le, drop-take
 from Prim.Native.Nat use ◌-◌
 
+use Rattle.seedbed_typescript.specs.EscapeBlock as escapes-block
+
+pub parser-context-plain_name-returns-in-Some :
+    needs.parser-context-plain_name-returns-in-Some-goal
+parser-context-plain_name-returns-in-Some known =
+    let answer = escapes-block.hit known.args.s.now known.args.start known.args.end known.in-Some.field-0
+        (grind) (grind) (grind only (known.prove, known.first_set.ensures.first, known.in-Some.is)) in
+    (λ h. answer.0 (grind), λ h. grind only (answer.1 h))
+
+pub parser-context-plain_name-returns-then-end-add :
+    needs.parser-context-plain_name-returns-then-end-add-goal
+parser-context-plain_name-returns-then-end-add known =
+    (λ _. escapes-block.miss known.args.s.now known.args.start known.args.end
+        (grind) (grind) (grind only (known.prove, known.first_set.ensures.first, known.in-None.is)),
+     λ _. refl)
+
 pub ascii-part_block-returns-in-Some-clause-span :
     needs.ascii-part_block-returns-in-Some-clause-span-goal
 ascii-part_block-returns-in-Some-clause-span known =
