@@ -16,7 +16,7 @@ from Rattle.seedbed_python.specs.Identifier use Prefix as NamePrefix
 from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.Indentation use Prefix as LeadingPrefix, Pending as DedentPrefix, Conserved
-from Rattle.seedbed_python.specs.Indentation use Valid as Stack
+from Rattle.seedbed_python.specs.Indentation use Valid as Stack, level as column_of, Budget
 from Rattle.seedbed_python.specs.Tokenization use Active
 from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
@@ -269,7 +269,8 @@ abbrev pub lexer-indentation-scan_indentation {𝓁} : parser_frames.lexer-inden
 lexer-indentation-scan_indentation = record {
   loop-scan = λ now. now.args.start ≤ now.scan.line × now.scan.line ≤ now.scan.end ×
       (now.args.start ≤ length now.source.now → now.scan.end ≤ length now.source.now) ×
-      LeadingPrefix now.source.now now.args.start now.scan;
+      LeadingPrefix now.source.now now.args.start now.scan ×
+      (0 < (column_of now.scan).tab_to_eight → now.args.start < now.scan.end);
   loop-scan-measure = λ now. length now.source - now.scan.end;
 }
 
@@ -412,7 +413,8 @@ lexer-ascii-ascii_block = record {
 abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
   loop-state = λ now. (Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
-      now.state.levels ≤ length now.state.outer_indents) × Active false now.source.now now.state;
+      now.state.levels ≤ length now.state.outer_indents) × Active false now.source.now now.state ×
+      Budget now.source.now now.state;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 

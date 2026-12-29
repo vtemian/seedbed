@@ -147,6 +147,11 @@ shrink (suc n) x c i eq lt = grind only (eq, lt)
 abbrev pub Conserved : Lexer → Lexer → Type 0
 Conserved old x = Valid old → Valid x × (length x.tokens + x.levels ≡ length old.tokens + old.levels)
 
+abbrev pub Budget : List ℕ → Lexer → Type 0
+Budget s x =
+    length x.tokens + x.levels ≤ x.pos + x.pos ×
+    length x.tokens + x.levels ≤ length s + length s
+
 pub conserve : (old x : Lexer) (i : ℕ) → Conserved old x → 0 < x.indent.tab_to_eight →
     Conserved old (pop x i)
 conserve old x i prev positive valid =
