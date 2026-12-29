@@ -1,3 +1,11 @@
+ghost { use Rattle.seedbed_php.specs.Resume as resume };
+ghost { use Rattle.seedbed_php.specs.Segment as segment };
+ghost { use Rattle.seedbed_php.specs.Interpolation as interp };
+ghost { use Rattle.seedbed_php.specs.Closing as close };
+ghost { use Rattle.seedbed_php.specs.Opening as opening };
+ghost { use Rattle.seedbed_php.specs.Quoted as quoted };
+ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
+
 use super::{Token, at, first, label, newline, space};
 use crate::kind::*;
 
@@ -11,38 +19,90 @@ pub(super) enum Mode {
     Expression,
 }
 
-pub(super) fn brace(b: u8, modes: &mut Vec<Mode>) {
+#[total]
+pub(super) fn brace(b: u8, modes: &mut Vec<Mode>)
+    ensures { modes.new ≡ interp.brace b modes.old }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+{
     if !modes.is_empty() {
         if b == b'{' { modes.push(Mode::Expression); }
         if b == b'}' { modes.pop(); }
     }
 }
 
-fn variable(s: &[u8], i: usize) -> bool {
+#[total]
+fn variable(s: &[u8], i: usize) -> bool
+    requires { i < length s.now }
+    ensures { result ≡ bytes.variable s.now i }
+{
     let c = at(s, i + 1);
     (s[i] == b'$' && (first(c) || c == b'{')) || (s[i] == b'{' && c == b'$')
 }
 
-fn valid_escape(s: &[u8], i: usize) -> bool {
-    if !s[i..].starts_with(b"\\u{") { return true; }
+#[total]
+fn valid_escape(s: &[u8], i: usize) -> bool
+    requires { i < length s.now }
+    ensures { quoted.Escape s.now i result }
+{
+    if s[i] != b'\\' || at(s, i + 1) != b'u' || at(s, i + 2) != b'{' { return true; }
     let mut j = i + 3;
     let mut value = 0usize;
-    while j < s.len() && s[j].is_ascii_hexdigit() {
-        let c = s[j].to_ascii_lowercase();
-        let digit = if c >= b'a' { c - b'a' + 10 } else { c - b'0' };
-        value = value * 16 + digit as usize;
-        if value > 0x10ffff { return false; }
+    while j < s.len() && value <= 0x10ffff {
+        let digit = crate::number::digit(s[j]);
+        if digit >= 16 { break; }
+        value = value * 16 + digit;
         j += 1;
     }
-    j > i + 3 && at(s, j) == b'}'
+    j > i + 3 && value <= 0x10ffff && at(s, j) == b'}'
 }
 
-fn horizontal(s: &[u8], mut i: usize) -> usize {
-    while matches!(at(s, i), b' ' | b'\t') { i += 1; }
+#[total]
+fn advance(s: &[u8], raw: bool, i: usize, invalid: bool) -> (usize, bool)
+    requires { i < length s.now }
+    ensures { quoted.Advance s.now raw (i, invalid) result }
+    ensures span { i < result.0 × result.0 ≤ length s.now }
+{
+    if s[i] == b'\\' && i + 1 < s.len() {
+        let bad = !raw && !valid_escape(s, i);
+        (i + 2, bad || invalid)
+    } else {
+        (i + 1, invalid)
+    }
+}
+
+#[total]
+fn quoted_end(s: &[u8], start: usize, quote: u8) -> (usize, bool)
+    requires { start ≤ length s.now × ((quote ≡ 34) ⊎ (quote ≡ 39)) }
+    ensures { quoted.Scan s.now quote start result }
+    ensures span { start ≤ result.0 × result.0 ≤ length s.now }
+{
+    let mut i = start;
+    let mut invalid = false;
+    while i < s.len() {
+        if s[i] == quote || (quote == b'"' && variable(s, i)) { break; }
+        (i, invalid) = advance(s, quote == b'\'', i, invalid);
+    }
+    (i, invalid)
+}
+
+#[total]
+pub(super) fn horizontal(s: &[u8], start: usize) -> usize
+    ensures { bytes.End bytes.horizontal s.now start result }
+{
+    let mut i = start;
+    while i < s.len() && matches!(s[i], b' ' | b'\t') { i += 1; }
     i
 }
 
-fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<Token> {
+#[total]
+fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { start ≤ q × q + 3 ≤ length s.now }
+    ensures { opening.DocumentStart s.now start q modes.old (result, modes.new) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ start × start < t.end × t.end ≤ length s.now }
+    ensures miss { result ≡ None → modes.new ≡ modes.old }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
     let mut i = horizontal(s, q + 3);
     let quote = at(s, i);
     let quoted = matches!(quote, b'\'' | b'"');
@@ -59,63 +119,128 @@ fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<T
     Some(Token::new(T_START_HEREDOC, start, newline(s, j)))
 }
 
-pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) -> Option<Token> {
+#[total]
+pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { i < length s.now }
+    ensures { opening.Read s.now i property modes.old (result, modes.new) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures miss { result ≡ None → modes.new ≡ modes.old }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
     let mut q = i;
     if matches!(s[i], b'b' | b'B') && !property { q += 1; }
-    if s[q..].starts_with(b"<<<") { return document(s, i, q, modes); }
+    if at(s, q) == b'<' && at(s, q + 1) == b'<' && at(s, q + 2) == b'<' {
+        return document(s, i, q, modes);
+    }
     let quote = at(s, q);
     if quote == 96 && q == i {
         modes.push(Mode::Quoted(quote));
         return Some(Token::new(96, i, i + 1));
     }
     if !matches!(quote, b'\'' | b'"') { return None; }
-    let mut j = q + 1;
-    let mut invalid = false;
-    while j < s.len() {
-        if s[j] == quote {
-            let mut t = Token::new(T_CONSTANT_ENCAPSED_STRING, i, j + 1);
-            t.invalid = invalid;
-            return Some(t);
-        }
-        if quote == b'"' && variable(s, j) { break; }
-        if s[j] == b'\\' && j + 1 < s.len() {
-            if quote == b'"' && !valid_escape(s, j) { invalid = true; }
-            j += 1;
-        }
-        j += 1;
+    let (j, invalid) = quoted_end(s, q + 1, quote);
+    if at(s, j) == quote {
+        return Some(Token { kind: T_CONSTANT_ENCAPSED_STRING, start: i, end: j + 1, invalid });
     }
     if quote == b'\'' { return Some(Token::new(T_ENCAPSED_AND_WHITESPACE, i, j)); }
     modes.push(Mode::Quoted(quote));
     Some(Token::new(quote as usize, i, q + 1))
 }
 
-fn limit(s: &[u8], i: usize, whitespace: u8, previous: usize) -> usize {
+#[total]
+fn limit(s: &[u8], i: usize, whitespace: u8, previous: usize) -> usize
+    requires { i ≤ length s.now }
+    ensures { close.Limit s.now i whitespace previous result }
+    ensures bound { result ≤ previous }
+{
     let mut j = i;
-    while j - i < previous && at(s, j) == whitespace { j += 1; }
+    while j < s.len() && j - i < previous && s[j] == whitespace { j += 1; }
     if matches!(at(s, j), b'\r' | b'\n') { previous } else { j - i }
 }
 
-fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token> {
-    match mode {
-        Mode::Quoted(q) if s[i] == q => Some(Token::new(q as usize, i, i + 1)),
-        Mode::Document(a, b, _, spaces, tabs) if i > 0 && matches!(s[i - 1], b'\r' | b'\n') => {
-            let j = horizontal(s, i);
-            let end = j + (b - a);
-            if end >= s.len() || !s[j..].starts_with(&s[a..b]) ||
-                first(s[end]) || s[end].is_ascii_digit() { return None; }
-            let mut token = Token::new(T_END_HEREDOC, i, end);
-            let limit = if s[i] == b' ' { spaces } else { tabs };
-            token.invalid = j - i > limit;
-            for k in i..j {
-                if s[k] != s[i] { token.invalid = true; }
-            }
-            Some(token)
+#[total]
+fn adjust(s: &[u8], i: usize, mode: Mode) -> Mode
+    requires { i < length s.now }
+    ensures { close.Adjust s.now i mode result }
+{
+    if let Mode::Document(a, b, literal, spaces, tabs) = mode {
+        if i > 0 && matches!(s[i - 1], b'\r' | b'\n') {
+            let left = limit(s, i, b' ', spaces);
+            let right = limit(s, i, b'\t', tabs);
+            return Mode::Document(a, b, literal, left, right);
         }
+    }
+    mode
+}
+
+#[total]
+fn equal(s: &[u8], i: usize, j: usize, n: usize) -> bool
+    requires { i + n ≤ length s.now × j + n ≤ length s.now }
+    ensures { (result ≡ true) ↔ close.Equal s.now i j n }
+{
+    let mut k = 0;
+    while k < n {
+        if s[i + k] != s[j + k] { return false; }
+        k += 1;
+    }
+    true
+}
+
+#[total]
+fn uniform(s: &[u8], i: usize, j: usize) -> bool
+    requires { i ≤ j × j ≤ length s.now }
+    ensures { (result ≡ true) ↔ close.Uniform s.now i j }
+{
+    let mut k = i;
+    while k < j {
+        if s[k] != s[i] { return false; }
+        k += 1;
+    }
+    true
+}
+
+#[total]
+fn end_label(s: &[u8], i: usize, a: usize, b: usize, spaces: usize, tabs: usize) -> Option<Token>
+    requires { i < length s.now }
+    ensures { close.Label s.now i a b spaces tabs result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
+    if i == 0 || !matches!(s[i - 1], b'\r' | b'\n') || a >= b || b > s.len() { return None; }
+    let j = horizontal(s, i);
+    let end = j + (b - a);
+    if end >= s.len() || !equal(s, a, j, b - a) || first(s[end]) || s[end].is_ascii_digit() {
+        return None;
+    }
+    let bound = if s[i] == b' ' { spaces } else { tabs };
+    let invalid = j - i > bound || !uniform(s, i, j);
+    Some(Token { kind: T_END_HEREDOC, start: i, end, invalid })
+}
+
+#[total]
+fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token>
+    requires { i < length s.now }
+    ensures { close.Read s.now i mode result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
+    match mode {
+        Mode::Quoted(q) if q != 0 && s[i] == q => Some(Token::new(q as usize, i, i + 1)),
+        Mode::Document(a, b, _, spaces, tabs) => end_label(s, i, a, b, spaces, tabs),
         _ => None,
     }
 }
 
-fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
+#[total]
+fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
+    requires { i < length s.now }
+    ensures { interp.Index s.now i modes.old result modes.new }
+    ensures span { result.start ≡ i × i ≤ result.end × result.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old }
+    ensures release { result.end ≡ i → 0 < length modes.old → length modes.new < length modes.old }
+    ensures terminal { bytes.Terminal result }
+{
     let b = s[i];
     if b == b']' { modes.pop(); }
     if space(b) || matches!(b, b'\\' | b'\'' | b'#') {
@@ -133,7 +258,22 @@ fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
     Token::new(kind, i, i + 1)
 }
 
-fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
+#[total]
+fn arrow(s: &[u8], j: usize) -> bool
+    requires { j ≤ length s.now }
+    ensures { result ≡ interp.arrow s.now j }
+{
+    at(s, j) == b'-' && at(s, j + 1) == b'>' && first(at(s, j + 2))
+}
+
+#[total]
+fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
+    requires { i < length s.now × bytes.variable s.now i ≡ true }
+    ensures { interp.Read s.now i modes.old result modes.new }
+    ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures terminal { bytes.Terminal result }
+{
     if s[i] == b'{' {
         modes.push(Mode::Expression);
         return Token::new(T_CURLY_OPEN, i, i + 1);
@@ -145,72 +285,179 @@ fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
     let end = label(s, i + 1);
     if at(s, end) == b'[' {
         modes.push(Mode::Offset);
-    } else if (s[end..].starts_with(b"->") && first(at(s, end + 2))) ||
-        (s[end..].starts_with(b"?->") && first(at(s, end + 3))) {
+    } else if arrow(s, end) || (at(s, end) == b'?' && arrow(s, end + 1)) {
         modes.push(Mode::Member);
     }
     Token::new(T_VARIABLE, i, end)
 }
 
-pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token> {
-    let mut mode = *modes.last()?;
+#[total]
+fn boundary(s: &[u8], start: usize, raw: bool, i: usize, mode: Mode) -> bool
+    requires { i < length s.now }
+    ensures { segment.Boundary s.now start raw i mode result }
+    ensures after { result ≡ true → ¬ (i ≡ start) }
+{
+    if i == start { return false; }
+    closing(s, i, mode).is_some() || (!raw && variable(s, i))
+}
+
+#[total]
+fn consume(s: &[u8], raw: bool, i: usize, invalid: bool) -> (usize, bool)
+    requires { i < length s.now }
+    ensures { segment.Advance s.now raw (i, invalid) result }
+    ensures span { i < result.0 × result.0 ≤ length s.now }
+{
+    if raw { (i + 1, invalid) } else { advance(s, false, i, invalid) }
+}
+
+#[total]
+fn segment(s: &[u8], start: usize, initial: Mode, raw: bool) -> (usize, bool, Mode)
+    requires { start < length s.now }
+    ensures { segment.Scan s.now start initial raw result }
+    ensures span { start < result.0 × result.0 ≤ length s.now }
+{
+    let mut i = start;
+    let mut invalid = false;
+    let mut mode = initial;
+    while i < s.len() {
+        if boundary(s, start, raw, i, mode) { break; }
+        mode = adjust(s, i, mode);
+        (i, invalid) = consume(s, raw, i, invalid);
+    }
+    (i, invalid, mode)
+}
+
+#[total]
+fn text(s: &[u8], i: usize, mode: Mode, raw: bool, modes: &mut Vec<Mode>) -> Token
+    requires { i < length s.now }
+    ensures { segment.Read s.now i mode raw modes.old result modes.new }
+    ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old + 2 }
+    ensures terminal { bytes.Terminal result }
+{
+    if let Some(t) = closing(s, i, mode) { return t; }
+    if !raw && variable(s, i) {
+        modes.push(adjust(s, i, mode));
+        return interpolation(s, i, modes);
+    }
+    let (end, invalid, updated) = segment(s, i, mode, raw);
+    modes.push(updated);
+    Token { kind: T_ENCAPSED_AND_WHITESPACE, start: i, end, invalid }
+}
+
+#[total]
+fn varname(s: &[u8], i: usize) -> Option<Token>
+    requires { i < length s.now }
+    ensures { resume.Variable s.now i result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
+    let end = label(s, i);
+    if first(s[i]) && matches!(at(s, end), b'[' | b'}') {
+        return Some(Token::new(T_STRING_VARNAME, i, end));
+    }
+    None
+}
+
+#[total]
+fn member(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { i < length s.now }
+    ensures { resume.Property s.now i modes.old (result, modes.new) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
+    if s[i] == b'?' && arrow(s, i + 1) {
+        return Some(Token::new(T_NULLSAFE_OBJECT_OPERATOR, i, i + 3));
+    }
+    if arrow(s, i) {
+        return Some(Token::new(T_OBJECT_OPERATOR, i, i + 2));
+    }
+    modes.pop();
+    if !first(s[i]) { return None; }
+    Some(Token::new(T_STRING, i, label(s, i)))
+}
+
+#[total]
+pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { i < length s.now }
+    ensures { resume.Read s.now i modes.old (result, modes.new) }
+    ensures span {
+        (t : types.lexer-Token) → result ≡ Some t →
+            t.start ≡ i × i ≤ t.end × t.end ≤ length s.now ×
+            (t.end ≡ i → length modes.new < length modes.old)
+    }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures miss { result ≡ None → length modes.new ≤ length modes.old }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
+{
+    let mode = *modes.last()?;
     match mode {
-        Mode::Expression => return None,
-        Mode::Offset => return Some(offset(s, i, modes)),
-        Mode::Member => {
-            if s[i] == b'?' { return Some(Token::new(T_NULLSAFE_OBJECT_OPERATOR, i, i + 3)); }
-            if s[i] == b'-' { return Some(Token::new(T_OBJECT_OPERATOR, i, i + 2)); }
-            modes.pop();
-            return Some(Token::new(T_STRING, i, label(s, i)));
-        }
+        Mode::Expression => None,
+        Mode::Offset => Some(offset(s, i, modes)),
+        Mode::Member => member(s, i, modes),
         Mode::VariableName => {
             modes.pop();
             modes.push(Mode::Expression);
-            let end = label(s, i);
-            if first(s[i]) && matches!(at(s, end), b'[' | b'}') {
-                return Some(Token::new(T_STRING_VARNAME, i, end));
-            }
-            return None;
+            varname(s, i)
         }
-        _ => {}
-    }
-    let raw = matches!(mode, Mode::Document(_, _, true, _, _));
-    let mut end = i;
-    let mut invalid = false;
-    while end < s.len() {
-        if let Some(t) = closing(s, end, mode) {
-            if end > i { break; }
+        Mode::Quoted(_) | Mode::Document(..) => {
+            let raw = matches!(mode, Mode::Document(_, _, true, _, _));
             modes.pop();
-            return Some(t);
+            Some(text(s, i, mode, raw, modes))
         }
-        if let Mode::Document(a, b, literal, spaces, tabs) = mode {
-            if end > 0 && matches!(s[end - 1], b'\r' | b'\n') {
-                let left = limit(s, end, b' ', spaces);
-                let right = limit(s, end, b'\t', tabs);
-                mode = Mode::Document(a, b, literal, left, right);
-                modes.pop();
-                modes.push(mode);
-            }
-        }
-        if !raw && variable(s, end) {
-            if end > i { break; }
-            return Some(interpolation(s, i, modes));
-        }
-        if !raw && s[end] == b'\\' && end + 1 < s.len() {
-            if !valid_escape(s, end) { invalid = true; }
-            end += 1;
-        }
-        end += 1;
     }
-    let mut token = Token::new(T_ENCAPSED_AND_WHITESPACE, i, end);
-    token.invalid = invalid;
-    Some(token)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tokenize;
+
+    #[test]
+    fn unicode_escape_boundaries() {
+        assert!(valid_escape(b"\\u{000010fFff}", 0));
+        assert!(!valid_escape(b"\\u{110000}", 0));
+        assert!(!valid_escape(b"\\u{FFFFFFFFFFFFFFFFFF}", 0));
+        assert!(!valid_escape(b"\\u{}", 0));
+        assert!(!valid_escape(b"\\u{0", 0));
+        assert!(valid_escape(b"\\u", 0));
+    }
+
+    #[test]
+    fn escaped_quote_and_interpolation() {
+        assert_eq!(quoted_end(b"\\\"a$x", 0, b'"'), (3, false));
+        assert_eq!(quoted_end(b"\\u{}$x", 0, b'"'), (4, true));
+        assert_eq!(quoted_end(b"\\u{}$x", 0, b'\''), (6, false));
+        assert_eq!(quoted_end(b"\\$x\\", 0, b'"'), (4, false));
+    }
+
+    #[test]
+    fn nul_is_not_a_closing_quote() {
+        assert!(closing(b"\0", 0, Mode::Quoted(0)).is_none());
+        let mut stack = Vec::new();
+        let token = text(b"\0\"", 0, Mode::Quoted(34), false, &mut stack);
+        assert_eq!(token.kind, T_ENCAPSED_AND_WHITESPACE);
+        assert_eq!(token.end, 1);
+    }
+
+    #[test]
+    fn text_boundaries() {
+        let quoted = Mode::Quoted(34);
+        let mut stack = Vec::new();
+        let escaped = text(b"a\\$x\\u{}$x", 0, quoted, false, &mut stack);
+        assert_eq!(escaped.end, 8);
+        assert!(escaped.invalid);
+        assert!(matches!(stack.pop(), Some(Mode::Quoted(34))));
+        let t = text(b"\"$a", 0, quoted, false, &mut stack);
+        assert_eq!(t.kind, 34);
+        assert!(stack.is_empty());
+        let doc = Mode::Document(0, 1, true, 10, 10);
+        let literal = text(b"X\n$x\\u{}\nX;", 2, doc, true, &mut stack);
+        assert_eq!(literal.end, 9);
+        assert!(!literal.invalid);
+        assert!(matches!(stack.pop(), Some(Mode::Document(0, 1, true, 0, 0))));
+    }
 
     #[test]
     fn nested_and_simple_offsets() {
@@ -221,6 +468,23 @@ mod tests {
         assert_eq!(t[13].kind, T_NULLSAFE_OBJECT_OPERATOR);
         assert_eq!(t[14].kind, T_STRING);
         assert_eq!(t[15].kind, 34);
+    }
+
+    #[test]
+    fn opening_delimiters() {
+        let mut stack = Vec::new();
+        assert!(open(b"<<<'A\"\n", 0, false, &mut stack).is_none());
+        assert!(open(b"<<<9X\n", 0, false, &mut stack).is_none());
+        assert!(open(b"<<<X", 0, false, &mut stack).is_none());
+        assert!(open(b"B\"x\"", 0, true, &mut stack).is_none());
+        assert!(stack.is_empty());
+        let Some(t) = open(b"B<<< 'Doc'\r\n", 0, false, &mut stack) else { panic!("missing nowdoc"); };
+        assert_eq!(t.kind, T_START_HEREDOC);
+        assert_eq!(t.end, 12);
+        assert!(matches!(stack.pop(), Some(Mode::Document(6, 9, true, 12, 12))));
+        let Some(t) = open(b"b\"$x\"", 0, false, &mut stack) else { panic!("missing quote"); };
+        assert_eq!(t.end, 2);
+        assert!(matches!(stack.pop(), Some(Mode::Quoted(34))));
     }
 
     #[test]
@@ -235,12 +499,71 @@ mod tests {
     }
 
     #[test]
+    fn closing_label_and_indentation() {
+        let mode = Mode::Document(0, 3, false, 2, 1);
+        assert!(closing(b"END\n  End;", 4, mode).is_none());
+        assert!(closing(b"END\n  END2", 4, mode).is_none());
+        assert!(closing(b"END\n  EN", 4, mode).is_none());
+        let Some(t) = closing(b"END\n  END;", 4, mode) else { panic!("missing label"); };
+        assert_eq!(t.end, 9);
+        assert!(!t.invalid);
+        let Some(t) = closing(b"END\n \tEND;", 4, mode) else { panic!("missing mixed label"); };
+        assert!(t.invalid);
+        assert!(matches!(adjust(b"END\n x", 4, mode), Mode::Document(0, 3, false, 1, 0)));
+        assert_eq!(limit(b"   x", 0, b' ', 2), 2);
+        assert_eq!(limit(b" \nx", 0, b' ', 3), 3);
+        assert_eq!(limit(b"\tx", 0, b'\t', 2), 1);
+    }
+
+    #[test]
     fn document_indentation() {
         let t = tokenize(b"<?php <<<X\n   a\n $b\n  X;");
         assert_eq!(t[5].kind, T_END_HEREDOC);
         assert!(t[5].invalid);
         let valid = tokenize(b"<?php <<<'X'\n  a\n\n  X;");
         assert!(!valid[3].invalid);
+    }
+
+    #[test]
+    fn interpolation_modes() {
+        let mut stack = Vec::new();
+        assert_eq!(interpolation(b"$a?->name", 0, &mut stack).end, 2);
+        assert!(matches!(stack.pop(), Some(Mode::Member)));
+        assert_eq!(interpolation(b"$a->2", 0, &mut stack).end, 2);
+        assert!(stack.is_empty());
+        assert_eq!(interpolation(b"$abc[", 0, &mut stack).end, 4);
+        assert!(matches!(stack.pop(), Some(Mode::Offset)));
+        assert_eq!(interpolation(b"${name}", 0, &mut stack).kind, T_DOLLAR_OPEN_CURLY_BRACES);
+        assert!(matches!(stack.pop(), Some(Mode::VariableName)));
+        assert_eq!(interpolation(b"{$a}", 0, &mut stack).kind, T_CURLY_OPEN);
+        brace(b'{', &mut stack);
+        brace(b'}', &mut stack);
+        assert!(matches!(stack.pop(), Some(Mode::Expression)));
+        assert!(stack.is_empty());
+    }
+
+    #[test]
+    fn resume_member_and_varname() {
+        let mut stack = Vec::new();
+        assert!(resume(b"x", 0, &mut stack).is_none());
+        stack.push(Mode::Member);
+        assert!(resume(b"?-", 0, &mut stack).is_none());
+        assert!(stack.is_empty());
+        stack.push(Mode::Member);
+        let Some(op) = resume(b"->if", 0, &mut stack) else { panic!("missing arrow"); };
+        assert_eq!(op.kind, T_OBJECT_OPERATOR);
+        assert_eq!(op.end, 2);
+        let Some(id) = resume(b"->if", 2, &mut stack) else { panic!("missing member"); };
+        assert_eq!(id.kind, T_STRING);
+        assert_eq!(id.end, 4);
+        assert!(stack.is_empty());
+        stack.push(Mode::VariableName);
+        let Some(t) = resume(b"x[0]}", 0, &mut stack) else { panic!("missing variable name"); };
+        assert_eq!(t.kind, T_STRING_VARNAME);
+        assert!(matches!(stack.pop(), Some(Mode::Expression)));
+        stack.push(Mode::VariableName);
+        assert!(resume(b"x+1}", 0, &mut stack).is_none());
+        assert!(matches!(stack.pop(), Some(Mode::Expression)));
     }
 
     #[test]

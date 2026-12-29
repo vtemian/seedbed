@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, true, ℕ, [], ◌∷◌, ◌++◌,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from native.List use get_or
+from Rattle.seedbed_php.types use lexer-Token as Token, lexer-string-Mode as Mode,
+    Quoted, Document, Offset, Member, VariableName, Expression
+from Rattle.seedbed_php.specs.Bytes use byte, first, token, part, End, unique
+use Rattle.seedbed_php.specs.Interpolation as interp
+use Rattle.seedbed_php.specs.Segment as segment
+
+abbrev Output : Type 0
+Output = Option Token × List Mode
+
+abbrev name : List ℕ → ℕ → ℕ → Option Token
+name s i j = cond (first (byte s i) && (eqb (byte s j) 91 || eqb (byte s j) 125))
+    (Some (token 270 i j)) None
+
+abbrev pub Variable : List ℕ → ℕ → Option Token → Type 0
+Variable s i t = (j : ℕ) × End part s i j × t ≡ name s i j
+
+variable : {s : List ℕ} {i : ℕ} {a b : Option Token} →
+    Variable s i a → Variable s i b → a ≡ b
+variable u v = grind only (unique {test = part} u.1 v.1, u.2, v.2)
+
+abbrev member : List ℕ → ℕ → List Mode → ℕ → Output
+member s i ms j =
+    cond (eqb (byte s i) 63 && interp.arrow s (i + 1)) (Some (token 390 i (i + 3)), ms)
+        (cond (interp.arrow s i) (Some (token 389 i (i + 2)), ms)
+            (cond (first (byte s i)) (Some (token 262 i j)) None, interp.pop ms))
+
+abbrev pub Property : List ℕ → ℕ → List Mode → Output → Type 0
+Property s i ms out =
+    (first (byte s i) ≡ true → (j : ℕ) × End part s i j × out ≡ member s i ms j) ×
+    (first (byte s i) ≡ false → out ≡ member s i ms i)
+
+property : {s : List ℕ} {i : ℕ} {ms : List Mode} {a b : Output} →
+    Property s i ms a → Property s i ms b → a ≡ b
+property {s} {i} {a = a} {b} u v =
+    let id : first (byte s i) ≡ true → a ≡ b = λ h.
+        grind only (unique {test = part} (u.0 h).1 (v.0 h).1, (u.0 h).2, (v.0 h).2) in
+    grind only (id, u.1, v.1)
+
+abbrev Text : List ℕ → ℕ → Mode → Bool → List Mode → Output → Type 0
+Text s i m raw ms out =
+    (t : Token) × out.0 ≡ Some t × segment.Read s i m raw (interp.pop ms) t out.1
+
+text : {s : List ℕ} {i : ℕ} {m : Mode} {raw : Bool} {ms : List Mode} {a b : Output} →
+    Text s i m raw ms a → Text s i m raw ms b → a ≡ b
+text u v = grind only (u.1, v.1, segment.read u.2 v.2)
+
+abbrev Dispatch : List ℕ → ℕ → List Mode → Mode → Output → Type 0
+Dispatch s i ms m out =
+    (m ≡ Expression → out ≡ (None, ms)) ×
+    (m ≡ Member → Property s i ms out) ×
+    (m ≡ VariableName → Variable s i out.0 × out.1 ≡ interp.pop ms ++ [ Expression ]) ×
+    (m ≡ Offset → (t : Token) × out.0 ≡ Some t × interp.Index s i ms t out.1) ×
+    ((q : ℕ) → m ≡ Quoted q → Text s i m false ms out) ×
+    ((a b : ℕ) (raw : Bool) (l r : ℕ) → m ≡ Document a b raw l r → Text s i m raw ms out)
+
+dispatch : {s : List ℕ} {i : ℕ} {ms : List Mode} {m : Mode} {a b : Output} →
+    Dispatch s i ms m a → Dispatch s i ms m b → a ≡ b
+dispatch {m = m} {a} {b} u v =
+    let prop : m ≡ Member → a ≡ b = λ h. property (u.1 h) (v.1 h) in
+    let var : m ≡ VariableName → a ≡ b = λ h.
+        grind only (variable (u.2 h).0 (v.2 h).0, (u.2 h).1, (v.2 h).1) in
+    let off : m ≡ Offset → a ≡ b = λ h.
+        grind only (interp.index (u.3 h).2 (v.3 h).2, (u.3 h).1, (v.3 h).1) in
+    let q : (c : ℕ) → m ≡ Quoted c → a ≡ b = λ c h. text (u.4 c h) (v.4 c h) in
+    let doc : (j k : ℕ) (raw : Bool) (l r : ℕ) → m ≡ Document j k raw l r → a ≡ b =
+        λ j k raw l r h. text (u.5 j k raw l r h) (v.5 j k raw l r h) in
+    grind only (u.0, v.0, prop, var, off, q, doc)
+
+abbrev pub Read : List ℕ → ℕ → List Mode → Output → Type 0
+Read s i ms out =
+    (length ms ≡ 0 → out ≡ (None, ms)) ×
+    (0 < length ms → Dispatch s i ms (get_or ms (length ms - 1) Expression) out)
+
+pub same : {s : List ℕ} {i : ℕ} {ms : List Mode} {a b : Output} →
+    Read s i ms a → Read s i ms b → a ≡ b
+same {ms = ms} {a} {b} u v =
+    let top : 0 < length ms → a ≡ b = λ h. dispatch (u.1 h) (v.1 h) in
+    grind only (top, u.0, v.0)

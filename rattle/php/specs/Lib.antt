@@ -1,34 +1,44 @@
+pub mod Bytes
+pub mod Number
+pub mod Integer
+pub mod Path
+pub mod Tags
+pub mod Trivia
+pub mod Vocabulary
+pub mod Word
+pub mod Name
+pub mod Code
+pub mod Quoted
+pub mod Opening
+pub mod Closing
+pub mod Interpolation
+pub mod Segment
+pub mod Resume
+pub mod Scanner
+pub mod Tokens
+pub mod Modifiers
+pub mod Encoding
+pub mod Actions
+pub mod Tables
+pub mod Ranks
+pub mod Rank
+pub mod Reduction
+pub mod Machine
+pub mod Program
 pub mod Forest
+pub mod Checked
+pub from Rattle.seedbed_php.specs.Checked use Prefix, File
 
-from Prim.Native.Nat use ◌-◌
-from RattleGenerated.Prelude use List, ℕ, length, ◌<◌, ◌≤◌, ◌≡◌
-from Rattle.seedbed_php.types use parser-Node as Node, lexer-Token as Token
-from native.List use get_elem?, get_or
-from std.Option use some
+pub mod Coverage
+pub from Rattle.seedbed_php.specs.Coverage use Stream, TokenPrefix
+from RattleGenerated.Prelude use List, ℕ, Option, Some, None, ◌⊎◌, ◌↔◌, length, ◌≡◌
+from Rattle.seedbed_php.types use lexer-Token as Token
 
-abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
-Prefix nodes size stop =
-    (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
-        n.first ≤ i × n.start ≤ n.end × n.end ≤ size × Forest.Forest nodes n.first i
+abbrev pub CheckedTokens : List ℕ → Option (List Token) → Type 0
+CheckedTokens s out =
+    (ts : List Token) × Tokens.Scan s ts ×
+    ((Stream ts (length s) × out ≡ Some ts) ⊎ (¬ (Stream ts (length s)) × out ≡ None))
 
-abbrev pub File : List Node → ℕ → Type 0
-File nodes size =
-    2 ≤ length nodes × Prefix nodes size (length nodes) ×
-    ((root eof : Node) →
-        get_elem? nodes (length nodes - 1) ≡ some root →
-        get_elem? nodes (length nodes - 2) ≡ some eof →
-        root.kind ≡ 513 × root.first ≡ 0 × root.start ≡ 0 × root.end ≡ size ×
-        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
-
-abbrev pub TokenPrefix : List Token → ℕ → ℕ → Type 0
-TokenPrefix tokens size stop =
-    (i : ℕ) (t : Token) → i < stop → get_elem? tokens i ≡ some t →
-        t.start ≤ t.end × t.end ≤ size × (i ≡ 0 → t.start ≡ 0) ×
-        (0 < i → (get_or tokens (i - 1) t).end ≡ t.start) ×
-        (i < length tokens - 1 → ¬ (t.kind ≡ 0))
-
-abbrev pub Stream : List Token → ℕ → Type 0
-Stream tokens size =
-    0 < length tokens × TokenPrefix tokens size (length tokens) ×
-    ((eof : Token) → get_elem? tokens (length tokens - 1) ≡ some eof →
-        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size)
+pub checked-tokens : {s : List ℕ} {a : Option (List Token)} →
+    CheckedTokens s a → (b : Option (List Token)) → (a ≡ b) ↔ CheckedTokens s b
+checked-tokens x b = (λ h. rw (← h) x, λ y. grind only (Tokens.same x.1 y.1, x.2, y.2))

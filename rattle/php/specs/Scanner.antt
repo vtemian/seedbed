@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, true, false, ℕ, ◌≡◌
+from Rattle.seedbed_php.types use lexer-Token as Token, lexer-string-Mode as Mode
+from Rattle.seedbed_php.specs.Bytes use byte
+from Rattle.seedbed_php.specs.Interpolation use brace
+use Rattle.seedbed_php.specs.Tags as tags
+use Rattle.seedbed_php.specs.Code as code
+use Rattle.seedbed_php.specs.Opening as opening
+use Rattle.seedbed_php.specs.Trivia as trivia
+use Rattle.seedbed_php.specs.Resume as resume
+
+abbrev Output : Type 0
+Output = Token × List Mode
+
+abbrev Attempt : Type 1
+Attempt = List Mode → Option Token × List Mode → Type 0
+
+abbrev Rule : Type 1
+Rule = List Mode → Output → Type 0
+
+abbrev Pick : Attempt → Rule → Rule
+Pick attempt rest ms out =
+    (p : Option Token × List Mode) × attempt ms p ×
+    ((t : Token) → p.0 ≡ Some t → out ≡ (t, p.1)) ×
+    (p.0 ≡ None → rest p.1 out)
+
+abbrev Unique : {A : Type 0} → (List Mode → A → Type 0) → Type 0
+Unique {A} f = (ms : List Mode) (a b : A) → f ms a → f ms b → a ≡ b
+
+pick : {f : Attempt} {g : Rule} → Unique f → Unique g → Unique (Pick f g)
+pick {g = g} first next ms a b u v =
+    let eq = first ms u.0 v.0 u.1 v.1 in
+    let miss : u.0.0 ≡ None → a ≡ b = λ h.
+        next u.0.1 a b (u.3 h) (rw eq (v.3 (grind only (h, eq)))) in
+    grind only (eq, miss, u.2, v.2)
+
+abbrev Code : List ℕ → ℕ → Bool → Rule
+Code s i prop ms out = code.Read s i prop out.0 × out.1 ≡ brace (byte s i) ms
+
+abbrev Comment : List ℕ → ℕ → Attempt
+Comment s i ms out = trivia.Read s i out.0 × out.1 ≡ ms
+
+abbrev Script : List ℕ → ℕ → Bool → Rule
+Script s i prop = Pick (resume.Read s i)
+    (Pick (Comment s i) (Pick (opening.Read s i prop) (Code s i prop)))
+
+script : {s : List ℕ} {i : ℕ} {prop : Bool} → Unique (Script s i prop)
+script {s} {i} {prop} =
+    let comments : Unique (Comment s i) = λ ms a b u v. grind only (trivia.unique u.0 v.0, u.1, v.1) in
+    let fallback : Unique (Code s i prop) = λ ms a b u v. grind only (code.same u.0 v.0, u.1, v.1) in
+    pick {f = resume.Read s i} (λ _ _ _ u v. resume.same u v)
+        (pick {f = Comment s i} comments (pick {f = opening.Read s i prop} {g = Code s i prop}
+            (λ _ _ _ u v. opening.same u v) fallback))
+
+abbrev pub Read : List ℕ → ℕ → Bool → Bool → Rule
+Read s i php prop ms out =
+    (php ≡ false → tags.Html s i out.0 × out.1 ≡ ms) ×
+    (php ≡ true → Script s i prop ms out)
+
+pub same : {s : List ℕ} {i : ℕ} {php prop : Bool} → Unique (Read s i php prop)
+same {php = php} ms a b u v =
+    let html : php ≡ false → a ≡ b = λ h.
+        grind only (tags.same (u.0 h).0 (v.0 h).0, (u.0 h).1, (v.0 h).1) in
+    let scan : php ≡ true → a ≡ b = λ h. script ms a b (u.1 h) (v.1 h) in
+    grind only (html, scan)

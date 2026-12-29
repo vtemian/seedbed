@@ -1,0 +1,54 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, length, ltb, true, ℕ, [], ◌∷◌, ◌++◌,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌↔◌
+from Rattle.seedbed_php.types use lexer-Token as Token, lexer-string-Mode as Mode
+from Rattle.seedbed_php.specs.Bytes use token, trivia
+use Rattle.seedbed_php.specs.Path as path
+use Rattle.seedbed_php.specs.Scanner as scanner
+
+abbrev pub State : Type 0
+State = ℕ × Bool × Bool × ℕ × List Token × List Mode
+
+abbrev pub emit : ℕ → Token → Bool → Bool → ℕ → List Token → ℕ × Bool × Bool × ℕ × List Token
+emit size t php prop halt ts =
+    let k = t.kind in
+    let script = cond (eqb k 396) false (php || eqb k 394 || eqb k 395) in
+    let xs = ts ++ [ t ] in
+    let member = eqb k 389 || eqb k 390 in
+    let rest = cond (eqb halt 0 && eqb k 335) 3 (halt - 1) in
+    cond (trivia k) (t.end, script, prop, halt, xs)
+        (cond (eqb halt 1 && ltb t.end size)
+            (size, script, member, 0, xs ++ [ token 267 t.end size ])
+            (t.end, script, member, rest, xs))
+
+abbrev Step : List ℕ → State → State → Type 0
+Step s p q =
+    p.0 < length s × (t : Token) × scanner.Read s p.0 p.1 p.2 p.5 (t, q.5) ×
+    (q.0, q.1, q.2, q.3, q.4) ≡ emit (length s) t p.1 p.2 p.3 p.4
+
+abbrev Stop : List ℕ → State → Type 0
+Stop s p = p.0 ≡ length s
+
+abbrev start : State
+start = (0, false, false, 0, [], [])
+
+abbrev pub Prefix : List ℕ → State → Type 0
+Prefix s = path.Prefix (Step s) (Stop s) start
+
+abbrev pub Scan : List ℕ → List Token → Type 0
+Scan s ts = (p : State) × path.Run (Step s) (Stop s) p start × ts ≡ p.4 ++ [ token 0 (length s) (length s) ]
+
+step : {s : List ℕ} → (p q r : State) → Step s p q → Step s p r → q ≡ r
+step p q r x y =
+    let eq = scanner.same p.5 (x.1, q.5) (y.1, r.5) x.2 y.2 in
+    grind only (eq, x.3, y.3)
+
+pub same : {s : List ℕ} {a b : List Token} → Scan s a → Scan s b → a ≡ b
+same {s} x y =
+    let eq = path.unique {step = Step s} {halt = Stop s}
+        step (λ p q u v. grind only (u, v.0)) x.1 y.1 in
+    grind only (eq, x.2, y.2)
+
+pub exact : {s : List ℕ} {a : List Token} → Scan s a → (b : List Token) → (a ≡ b) ↔ Scan s b
+exact p b = (λ h. rw (← h) p, λ q. same p q)

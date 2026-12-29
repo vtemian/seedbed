@@ -1,0 +1,96 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, Ok, Err, cond, eqb, false, length, ltb, true, ℕ, [], ◌∷◌,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌↔◌
+from Rattle.seedbed_php.types use parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_php.specs.Modifiers use node, error, Verdict
+from Rattle.seedbed_php.specs.Bytes use Matches
+use Rattle.seedbed_php.specs.Path as path
+
+abbrev parens : List Node → ℕ → Bool
+parens ns i = ltb 1 i && ltb i (length ns) && eqb (node ns i).kind (512 + 472)
+
+abbrev Inner : List Node → ℕ → ℕ → Type 0
+Inner ns i j = parens ns i ≡ true × j ≡ i - 2
+
+abbrev Base : List Node → ℕ → Type 0
+Base ns i = parens ns i ≡ false
+
+abbrev pub Unwrap : List Node → ℕ → ℕ → Type 0
+Unwrap ns = path.Prefix (Inner ns) (Base ns)
+
+abbrev pub scalar : List Node → ℕ → Bool
+scalar ns i =
+    let k = (node ns (i - 1)).kind in
+    ltb 0 i && ltb i (length ns) && eqb (node ns i).kind (512 + 488) &&
+        ((ltb (512 + 535) k && ltb k (512 + 540)) ||
+        (eqb k (512 + 541) && ltb 1 i && eqb (node ns (i - 2)).kind (512 + 534)))
+
+abbrev pub Literal : List Node → ℕ → Bool → Type 0
+Literal ns i b = (j : ℕ) × path.Run (Inner ns) (Base ns) j i × b ≡ scalar ns j
+
+literal : {ns : List Node} {i : ℕ} {a b : Bool} → Literal ns i a → Literal ns i b → a ≡ b
+literal {ns} x y =
+    let eq = path.unique {step = Inner ns} {halt = Base ns}
+        (λ i j k u v. grind only (u.1, v.1)) (λ i j u v. grind only (u, v.0)) x.1 y.1 in
+    grind only (eq, x.2, y.2)
+
+abbrev pub malformed : List ℕ → Diagnostic
+malformed s = record { kind = 513; offset = length s }
+
+abbrev pub Name : List ℕ → Node → Type 0
+Name s n = n.end ≡ n.start + 8 × Matches s n.start [ 101, 110, 99, 111, 100, 105, 110, 103 ]
+
+abbrev Answer : Type 0
+Answer = Option ℕ × Verdict
+
+abbrev valid : List Node → ℕ → Type 0
+valid ns i = 3 ≤ i × i < length ns × (node ns (i - 1)).first < i
+
+abbrev prior : List ℕ → List Node → ℕ → Answer
+prior s ns i =
+    let j = (node ns (i - 1)).first in
+    cond (eqb (node ns i).kind (512 + 144)) (None, Ok tt)
+        (cond (ltb j 2) (None, Err (malformed s)) (Some (j - 2), Ok tt))
+
+abbrev failure : List ℕ → List Node → ℕ → Answer
+failure s ns i =
+    let j = (node ns (i - 3)).first in
+    (None, Err (cond (ltb j (length ns)) (error (node ns j)) (malformed s)))
+
+abbrev pub Decl : List ℕ → List Node → ℕ → Answer → Type 0
+Decl s ns i out =
+    let n = node ns (node ns (i - 1)).first in
+    (¬ (valid ns i) → out ≡ (None, Err (malformed s))) ×
+    (valid ns i → ¬ (Name s n) → out ≡ prior s ns i) ×
+    (valid ns i → Name s n → (b : Bool) × Literal ns (i - 3) b × out ≡ cond b (prior s ns i) (failure s ns i))
+
+decl : {s : List ℕ} {ns : List Node} {i : ℕ} {a b : Answer} →
+    Decl s ns i a → Decl s ns i b → a ≡ b
+decl {s} {ns} {i} {a} {b} x y =
+    let enc : valid ns i → Name s (node ns (node ns (i - 1)).first) → a ≡ b = λ h g.
+        grind only (literal (x.2 h g).1 (y.2 h g).1, (x.2 h g).2, (y.2 h g).2) in
+    grind only (x.0, y.0, x.1, y.1, enc)
+
+abbrev Step : List ℕ → List Node → ℕ → ℕ → Type 0
+Step s ns i j = Decl s ns i (Some j, Ok tt)
+
+abbrev Stop : List ℕ → List Node → ℕ → Type 0
+Stop s ns i = (v : Verdict) × Decl s ns i (None, v)
+
+abbrev pub Prefix : List ℕ → List Node → ℕ → Type 0
+Prefix s ns = path.Prefix (Step s ns) (Stop s ns) (length ns - 2)
+
+abbrev pub Check : List ℕ → List Node → Verdict → Type 0
+Check s ns out = (i : ℕ) × path.Run (Step s ns) (Stop s ns) i (length ns - 2) × Decl s ns i (None, out)
+
+pub same : {s : List ℕ} {ns : List Node} {a b : Verdict} → Check s ns a → Check s ns b → a ≡ b
+same {s} {ns} {b = b} x y =
+    let eq = path.unique {step = Step s ns} {halt = Stop s ns}
+        (λ i j k u v. grind only (decl u v)) (λ i j u v. grind only (decl u.1 v)) x.1 y.1 in
+    grind only (decl {b = (None, b)} x.2 (rw eq y.2))
+
+pub project : {s : List ℕ} {ns : List Node} {i : ℕ} {x y : Answer} →
+    Decl s ns i x → x.0 ≡ y.0 → x.1 ≡ y.1 → Decl s ns i y
+project {x = x} {y} d fst snd =
+    let eq : y ≡ x = grind only (fst, snd) in rw eq d

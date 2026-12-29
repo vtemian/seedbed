@@ -38,24 +38,162 @@ def kinds(names, terminals):
         } and "(" not in spelling:
             punctuation[spelling] = names[number]
 
-    text += "\npub(crate) fn keyword(lower: &[u8]) -> usize {\n    match lower {\n"
-    for spelling, name in sorted(words.items()):
-        text += f'        b"{spelling}" => {name},\n'
+    numbers = {name: n for n, name in names.items()}
+    text += "\nghost { use Rattle.seedbed_php.specs.Vocabulary as vocabulary };\n"
+    spec = """from RattleGenerated.Prelude use List, ℕ, cond, eqb, length, ◌&&◌
+from Rattle.seedbed_php.specs.Bytes use byte
+"""
+    proofs = """from RattleGenerated.Prelude use ThisTarget
+mod Vocabulary {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_php.crate.needs {𝓁} as needs
+use Rattle.seedbed_php.specs.Vocabulary as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+"""
+
+    def definition(name, args, ty, choices, default):
+        nonlocal spec, proofs
+        spec += f"\nunfoldable pub {name} : {ty}\n{name} {args} =\n"
+        for condition, value in choices:
+            spec += f"    cond ({condition}) {value} (\n"
+        spec += f"    {default}{')' * len(choices)}\n"
+        goal = f"kind-{name}-returns"
+        proofs += (f"\npub {goal} : needs.{goal}-goal\nunfolding rule.{name}\n"
+                   f"{goal} known = grind with_elements\n")
+
+    # Bound proof search by splitting each length into small groups.
+    signature = "List ℕ → ℕ"
+    widths = sorted({len(w) for w in words})
+    dispatch = []
+    for width in widths:
+        spellings = sorted(w for w in words if len(w) == width)
+        dispatch.append((f"eqb (length word) {width}", f"(word{width} word)"))
+        fallback, default = "T_STRING", numbers["T_STRING"]
+        for offset in reversed(range(0, len(spellings), 4)):
+            name = f"word{width}" + (f"_{offset}" if offset else "")
+            text += (f"\n#[total]\nfn {name}(word: &[u8]) -> usize\n"
+                     f"    ensures {{ result ≡ vocabulary.{name} word.now }}\n"
+                     "    ensures terminal { 0 < result × result < 512 }\n{\n    match word {\n")
+            choices = []
+            for spelling in spellings[offset:offset + 4]:
+                kind = words[spelling]
+                text += f'        b"{spelling}" => {kind},\n'
+                tests = [f"eqb (length word) {width}"]
+                tests.extend(f"eqb (byte word {i}) {ord(c)}" for i, c in enumerate(spelling))
+                choices.append((" && ".join(tests), numbers[kind]))
+            text += f"        _ => {fallback},\n    }}\n}}\n"
+            definition(name, "word", signature, choices, default)
+            fallback, default = f"{name}(word)", f"({name} word)"
+
+    text += """
+#[total]
+pub(crate) fn keyword(lower: &[u8]) -> usize
+    ensures { result ≡ vocabulary.keyword lower.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match lower.len() {
+"""
+    for width in widths:
+        text += f"        {width} => word{width}(lower),\n"
     text += "        _ => T_STRING,\n    }\n}\n"
-    text += "\npub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize) {\n"
-    text += "    match (a, b, c) {\n"
+    definition("keyword", "word", signature, dispatch, numbers["T_STRING"])
+
+    text += """
+#[total]
+pub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize)
+    ensures { result ≡ vocabulary.operator a b c }
+    ensures terminal { 0 < a → 0 < result.0 × result.0 < 512 }
+    ensures width { 1 ≤ result.1 × result.1 ≤ 3 × (1 < result.1 → ¬ (b ≡ 0)) × (2 < result.1 → ¬ (c ≡ 0)) }
+{
+    match (a, b, c) {
+"""
+    choices = []
     for spelling in sorted(punctuation, key=lambda s: (-len(s), s)):
         pattern = [f"b'{c}'" for c in spelling]
         if len(pattern) == 2:
             pattern.append("_")
-        text += f"        ({', '.join(pattern)}) => ({punctuation[spelling]}, {len(spelling)}),\n"
-    return text + "        _ => (a as usize, 1),\n    }\n}\n"
+        kind = punctuation[spelling]
+        text += f"        ({', '.join(pattern)}) => ({kind}, {len(spelling)}),\n"
+        test = " && ".join(f"eqb {v} {ord(c)}" for v, c in zip("abc", spelling))
+        choices.append((test, f"({numbers[kind]}, {len(spelling)})"))
+    text += "        _ => (a as usize, 1),\n    }\n}\n"
+    definition("operator", "a b c", "ℕ → ℕ → ℕ → ℕ × ℕ", choices, "(a, 1)")
+    return text, spec, proofs
+
+
+def rank_function(name, values, default=0):
+    # A balanced tree keeps normalization of concrete lookups logarithmic.
+    changes = []
+    previous = default
+    for i, v in enumerate([*values, default]):
+        if v != previous:
+            changes.append((i, v))
+            previous = v
+
+    def tree(lo, hi, depth):
+        if lo == hi:
+            return str(changes[lo - 1][1] if lo else default)
+        mid = (lo + hi) // 2
+        pad = "\n" + "    " * depth if hi - lo > 3 else " "
+        left, right = tree(lo, mid, depth + 1), tree(mid + 1, hi, depth + 1)
+        return f"(cond (ltb i {changes[mid][0]}){pad}{left}{pad}{right})"
+
+    return f"\nunfoldable pub {name} : ℕ → ℕ\n{name} i = {tree(0, len(changes), 1)}\n"
+
+
+def ranks(arrays, constants):
+    # Group explicit entries by the only base for which the check can succeed.
+    cells = {}
+    for i, (col, value) in enumerate(zip(arrays["check"], arrays["table"], strict=True)):
+        if col >= 0:
+            cells.setdefault(i - col, set()).add(value)
+    pact, pgoto = arrays["pact"], arrays["pgoto"]
+    height = [0] * len(pact)
+
+    # A shift adds one frame. A reduction pops k frames and pushes one.
+    # Require 3*k + height(old) > 3 + height(new), for every possible goto.
+    for _ in range(len(pact)):
+        cap = [max(height[max(0, v)] for v in {*cells.get(b, ()), default})
+               for b, default in zip(pgoto, arrays["defgoto"], strict=True)]
+        need = [0] + [max(0, 4 + cap[lhs - constants["NTOKENS"]] - 3 * n)
+                      for lhs, n in zip(arrays["r1"][1:], arrays["r2"][1:], strict=True)]
+        new = []
+        for b, default in zip(pact, arrays["defact"], strict=True):
+            rules = [default]
+            if b != constants["PACT_NINF"]:
+                rules.extend(-v for v in cells.get(b, ()) if v < 0 and v != constants["TABLE_NINF"])
+            new.append(max(need[r] for r in rules))
+        if new == height:
+            break
+        height = new
+    else:
+        raise ValueError("no decreasing reduction rank")
+
+    def bounds(bases, values, skip=None):
+        # The proof indexes signed bases by their positive part after adding 1205.
+        out = [max([*height, *need])] * (max(bases) + len(pact) + 1)
+        for b, v in zip(bases, values, strict=True):
+            if b != skip:
+                if b < -len(pact):
+                    raise ValueError("base below the rank index range")
+                out[b + len(pact)] = min(out[b + len(pact)], v)
+        return out
+
+    text = "-- Generated by generate.py. Checked against the Bison arrays in Rank.antt.\n"
+    text += "from RattleGenerated.Prelude use cond, ltb, ℕ\n"
+    text += rank_function("height", height)
+    text += rank_function("cap", cap)
+    text += rank_function("need", need)
+    text += rank_function("floor", bounds(pact, height, constants["PACT_NINF"]), max(need))
+    text += rank_function("ceiling", bounds(pgoto, cap), max(need))
+    return text
 
 
 def tables(c, grammar):
     text = HEADER
+    constants = {}
     for name in ("FINAL", "NTOKENS", "PACT_NINF", "TABLE_NINF"):
         value = re.search(rf"#define YY{name}\s+\(?(-?\d+)", c)[1]
+        constants[name] = int(value)
         ty = "i32" if value.startswith("-") else "usize"
         text += f"pub(crate) const {name}: {ty} = {value};\n"
 
@@ -64,10 +202,14 @@ def tables(c, grammar):
         body = re.search(rf"yy{key}\[\]\s*=\s*\{{([^}}]+)\}};", c)[1]
         values = [int(n) for n in re.findall(r"-?\d+", body)]
         arrays[key] = values
-        text += f"\npub(crate) static {key.upper()}: [i16; {len(values)}] = [\n"
-        for i in range(0, len(values), 16):
-            text += "    " + ", ".join(map(str, values[i:i + 16])) + ",\n"
-        text += "];\n"
+        # Rattle exposes at most 10,000 elements per static to AnTT.
+        for start in range(0, len(values), 8192):
+            name = key.upper() if start == 0 else f"{key.upper()}_{start}"
+            chunk = values[start:start + 8192]
+            text += f"\npub(crate) static {name}: [i16; {len(chunk)}] = [\n"
+            for i in range(0, len(chunk), 16):
+                text += "    " + ", ".join(map(str, chunk[i:i + 16])) + ",\n"
+            text += "];\n"
 
     symbols = {n.get("name"): int(n.get("symbol-number"))
                for n in grammar.findall("nonterminals/nonterminal")}
@@ -79,7 +221,7 @@ def tables(c, grammar):
         if (arrays["r1"][index], arrays["r2"][index]) != (symbols[lhs], len(rhs)):
             raise ValueError(f"inconsistent production {index}")
         rows.append(f"{index}\t{symbols[lhs]}\t{lhs}\t{' '.join(rhs) or '%empty'}")
-    return text, "\n".join(rows) + "\n"
+    return text, "\n".join(rows) + "\n", ranks(arrays, constants)
 
 
 def generate(source):
@@ -97,10 +239,14 @@ def generate(source):
     if list(names) != list(range(260, 412)):
         raise ValueError("PHP tokenizer inventory changed")
     grammar = root.find("grammar")
-    data, rules = tables(c, grammar)
+    data, rules, certificate = tables(c, grammar)
+    tokens, spec, proofs = kinds(names, grammar.findall("terminals/terminal"))
     return {
-        "src/kind.rt": kinds(names, grammar.findall("terminals/terminal")),
+        "src/kind.rt": tokens,
+        "specs/Vocabulary.antt": spec,
+        "proofs/Vocabulary.antt": proofs,
         "src/tables.rt": data,
+        "specs/Ranks.antt": certificate,
         "productions.tsv": rules,
     }
 

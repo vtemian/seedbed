@@ -1,0 +1,113 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Vocabulary {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_php.crate.needs {𝓁} as needs
+use Rattle.seedbed_php.specs.Vocabulary as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub kind-word2_4-returns : needs.kind-word2_4-returns-goal
+unfolding rule.word2_4
+kind-word2_4-returns known = grind with_elements
+
+pub kind-word2-returns : needs.kind-word2-returns-goal
+unfolding rule.word2
+kind-word2-returns known = grind with_elements
+
+pub kind-word3_4-returns : needs.kind-word3_4-returns-goal
+unfolding rule.word3_4
+kind-word3_4-returns known = grind with_elements
+
+pub kind-word3-returns : needs.kind-word3-returns-goal
+unfolding rule.word3
+kind-word3-returns known = grind with_elements
+
+pub kind-word4_4-returns : needs.kind-word4_4-returns-goal
+unfolding rule.word4_4
+kind-word4_4-returns known = grind with_elements
+
+pub kind-word4-returns : needs.kind-word4-returns-goal
+unfolding rule.word4
+kind-word4-returns known = grind with_elements
+
+pub kind-word5_16-returns : needs.kind-word5_16-returns-goal
+unfolding rule.word5_16
+kind-word5_16-returns known = grind with_elements
+
+pub kind-word5_12-returns : needs.kind-word5_12-returns-goal
+unfolding rule.word5_12
+kind-word5_12-returns known = grind with_elements
+
+pub kind-word5_8-returns : needs.kind-word5_8-returns-goal
+unfolding rule.word5_8
+kind-word5_8-returns known = grind with_elements
+
+pub kind-word5_4-returns : needs.kind-word5_4-returns-goal
+unfolding rule.word5_4
+kind-word5_4-returns known = grind with_elements
+
+pub kind-word5-returns : needs.kind-word5-returns-goal
+unfolding rule.word5
+kind-word5-returns known = grind with_elements
+
+pub kind-word6_4-returns : needs.kind-word6_4-returns-goal
+unfolding rule.word6_4
+kind-word6_4-returns known = grind with_elements
+
+pub kind-word6-returns : needs.kind-word6-returns-goal
+unfolding rule.word6
+kind-word6-returns known = grind with_elements
+
+pub kind-word7_8-returns : needs.kind-word7_8-returns-goal
+unfolding rule.word7_8
+kind-word7_8-returns known = grind with_elements
+
+pub kind-word7_4-returns : needs.kind-word7_4-returns-goal
+unfolding rule.word7_4
+kind-word7_4-returns known = grind with_elements
+
+pub kind-word7-returns : needs.kind-word7-returns-goal
+unfolding rule.word7
+kind-word7-returns known = grind with_elements
+
+pub kind-word8_4-returns : needs.kind-word8_4-returns-goal
+unfolding rule.word8_4
+kind-word8_4-returns known = grind with_elements
+
+pub kind-word8-returns : needs.kind-word8-returns-goal
+unfolding rule.word8
+kind-word8-returns known = grind with_elements
+
+pub kind-word9_4-returns : needs.kind-word9_4-returns-goal
+unfolding rule.word9_4
+kind-word9_4-returns known = grind with_elements
+
+pub kind-word9-returns : needs.kind-word9-returns-goal
+unfolding rule.word9
+kind-word9-returns known = grind with_elements
+
+pub kind-word10_4-returns : needs.kind-word10_4-returns-goal
+unfolding rule.word10_4
+kind-word10_4-returns known = grind with_elements
+
+pub kind-word10-returns : needs.kind-word10-returns-goal
+unfolding rule.word10
+kind-word10-returns known = grind with_elements
+
+pub kind-word12-returns : needs.kind-word12-returns-goal
+unfolding rule.word12
+kind-word12-returns known = grind with_elements
+
+pub kind-word13-returns : needs.kind-word13-returns-goal
+unfolding rule.word13
+kind-word13-returns known = grind with_elements
+
+pub kind-word15-returns : needs.kind-word15-returns-goal
+unfolding rule.word15
+kind-word15-returns known = grind with_elements
+
+pub kind-keyword-returns : needs.kind-keyword-returns-goal
+unfolding rule.keyword
+kind-keyword-returns known = grind with_elements
+
+pub kind-operator-returns : needs.kind-operator-returns-goal
+unfolding rule.operator
+kind-operator-returns known = grind with_elements

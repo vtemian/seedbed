@@ -1,7 +1,14 @@
+ghost { use Rattle.seedbed_php.specs.Integer as int };
+ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
+ghost { use Rattle.seedbed_php.specs.Number as num };
+
 use crate::kind::*;
 use crate::lexer::{Token, at};
 
-fn digit(c: u8) -> usize {
+#[total]
+pub(crate) fn digit(c: u8) -> usize
+    ensures { result ≡ num.digit c }
+{
     match c {
         b'0'..=b'9' => (c - b'0') as usize,
         b'a'..=b'f' => (c - b'a') as usize + 10,
@@ -10,15 +17,28 @@ fn digit(c: u8) -> usize {
     }
 }
 
-fn digits(s: &[u8], mut i: usize, base: usize) -> usize {
-    while digit(at(s, i)) < base {
+#[total]
+fn digits(s: &[u8], start: usize, base: usize) -> usize
+    requires { start ≤ length s.now × base ≤ 16 }
+    ensures { num.Digits s.now base start result }
+    ensures room { start ≤ result × result ≤ length s.now }
+    ensures progress { num.digit (bytes.byte s.now start) < base → start < result }
+{
+    let mut i = start;
+    while i < s.len() {
+        if digit(s[i]) >= base && (i == start || s[i] != b'_' || digit(at(s, i + 1)) >= base) { break; }
         i += 1;
-        if at(s, i) == b'_' && digit(at(s, i + 1)) < base { i += 1; }
     }
     i
 }
 
-fn radix(s: &[u8], start: usize) -> usize {
+#[total]
+fn radix(s: &[u8], start: usize) -> usize
+    requires { start < length s.now }
+    ensures { result ≡ num.radix s.now start }
+    ensures valid { result ≡ 2 ⊎ result ≡ 8 ⊎ result ≡ 10 ⊎ result ≡ 16 }
+    ensures room { ¬ (result ≡ 10) → start + 2 < length s.now }
+{
     let mut base = 10;
     if s[start] == b'0' {
         base = match at(s, start + 1).to_ascii_lowercase() {
@@ -32,44 +52,152 @@ fn radix(s: &[u8], start: usize) -> usize {
     base
 }
 
-pub(crate) fn integer_end(s: &[u8], start: usize) -> usize {
+#[total]
+pub(crate) fn integer_end(s: &[u8], start: usize) -> usize
+    requires { start < length s.now × num.digit (bytes.byte s.now start) < 10 }
+    ensures { num.Whole s.now start result }
+    ensures room { start < result × result ≤ length s.now }
+{
     let base = radix(s, start);
     digits(s, if base == 10 { start } else { start + 2 }, base)
 }
 
-pub(crate) fn number(s: &[u8], start: usize) -> Token {
-    let mut base = radix(s, start);
-    let mut i = if base == 10 { start } else { start + 2 };
-    let mut end = digits(s, i, base);
-    if base == 10 {
-        let dot = at(s, end) == b'.';
-        if dot { end = digits(s, end + 1, 10); }
-        if matches!(at(s, end), b'e' | b'E') {
-            let mut j = end + 1;
-            if matches!(at(s, j), b'+' | b'-') { j += 1; }
-            if at(s, j).is_ascii_digit() {
-                return Token::new(T_DNUMBER, start, digits(s, j, 10));
-            }
-        }
-        if dot { return Token::new(T_DNUMBER, start, end); }
-        if s[start] == b'0' { base = 8; }
+#[total]
+fn fraction(s: &[u8], i: usize) -> usize
+    requires { i ≤ length s.now }
+    ensures { num.Fraction s.now i result }
+    ensures room { i ≤ result × result ≤ length s.now }
+    ensures progress { bytes.byte s.now i ≡ 46 → i < result }
+{
+    if at(s, i) == b'.' { digits(s, i + 1, 10) } else { i }
+}
+
+#[total]
+fn float_end(s: &[u8], i: usize, j: usize) -> Option<usize>
+    requires { i ≤ j × j ≤ length s.now }
+    ensures { num.Float s.now i j result }
+    ensures room { (k : ℕ) → result ≡ Some k → j ≤ k × k ≤ length s.now }
+    ensures dot { result ≡ None → ¬ (bytes.byte s.now i ≡ 46) }
+{
+    if matches!(at(s, j), b'e' | b'E') {
+        let mut k = j + 1;
+        if matches!(at(s, k), b'+' | b'-') { k += 1; }
+        if at(s, k).is_ascii_digit() { return Some(digits(s, k, 10)); }
     }
+    if at(s, i) == b'.' { Some(j) } else { None }
+}
+
+#[total]
+fn append(value: usize, base: usize, n: usize) -> usize
+    requires { int.Base base × n < base }
+    ensures { result ≡ int.append value base n }
+    ensures range { result ≤ int.limit }
+{
+    // One past PHP_INT_MAX stands for every magnitude requiring a float.
+    let overflow = match base {
+        2 => value >= 1 << 62,
+        8 => value >= 1 << 60,
+        16 => value >= 1 << 59,
+        _ => value > 922337203685477580 || (value == 922337203685477580 && n > 7),
+    };
+    if overflow { 9223372036854775808 } else { value * base + n }
+}
+
+#[total]
+fn integer(s: &[u8], start: usize, first: usize, end: usize, base: usize) -> Token
+    requires {
+        first ≤ end × end ≤ length s.now × int.Base base ×
+        first ≡ num.start s.now start × base ≡ int.base s.now start
+    }
+    ensures { int.Integer s.now start end result }
+    ensures span { result.start ≡ start × result.end ≡ end }
+    ensures terminal { bytes.Terminal result }
+{
+    let mut i = first;
     let mut value = 0usize;
-    let mut token = Token::new(T_LNUMBER, start, end);
+    let mut invalid = false;
     while i < end {
-        let n = digit(s[i]);
-        if s[i] != b'_' {
-            if n >= base {
-                token.invalid = true;
-                break;
-            }
-            if value > (9223372036854775807 - n) / base {
-                token.kind = T_DNUMBER;
-            } else {
-                value = value * base + n;
-            }
+        if !invalid && s[i] != b'_' {
+            let n = digit(s[i]);
+            if n >= base { invalid = true; } else { value = append(value, base, n); }
         }
         i += 1;
     }
-    token
+    let kind = if value < 9223372036854775808 { T_LNUMBER } else { T_DNUMBER };
+    Token { kind, start, end, invalid }
+}
+
+#[total]
+fn suffix(s: &[u8], start: usize, end: usize, base: usize) -> Option<usize>
+    requires { end ≤ length s.now × base ≡ num.radix s.now start }
+    ensures { int.Suffix s.now start end result }
+    ensures room { (k : ℕ) → result ≡ Some k → end ≤ k × k ≤ length s.now }
+    ensures dot { base ≡ 10 → bytes.byte s.now end ≡ 46 → (k : ℕ) × result ≡ Some k × end < k }
+{
+    if base != 10 { return None; }
+    float_end(s, end, fraction(s, end))
+}
+
+#[total]
+pub(crate) fn number(s: &[u8], start: usize) -> Token
+    requires { start < length s.now × ((num.digit (bytes.byte s.now start) < 10) ⊎ (bytes.byte s.now start ≡ 46)) }
+    ensures { int.Read s.now start result }
+    ensures span { result.start ≡ start × start < result.end × result.end ≤ length s.now }
+    ensures terminal { bytes.Terminal result }
+{
+    let mut base = radix(s, start);
+    let i = if base == 10 { start } else { start + 2 };
+    let end = digits(s, i, base);
+    if let Some(k) = suffix(s, start, end, base) { return Token::new(T_DNUMBER, start, k); }
+    if base == 10 && s[start] == b'0' { base = 8; }
+    integer(s, start, i, end, base)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integer_thresholds() {
+        assert_eq!(number(b"9223372036854775807", 0).kind, T_LNUMBER);
+        assert_eq!(number(b"9223372036854775808", 0).kind, T_DNUMBER);
+        assert_eq!(number(b"0x7fffffffffffffff", 0).kind, T_LNUMBER);
+        assert_eq!(number(b"0x8000000000000000", 0).kind, T_DNUMBER);
+        assert_eq!(number(b"0o777777777777777777777", 0).kind, T_LNUMBER);
+        assert_eq!(number(b"0o1000000000000000000000", 0).kind, T_DNUMBER);
+        assert_eq!(number(b"0b111111111111111111111111111111111111111111111111111111111111111", 0).kind, T_LNUMBER);
+        assert_eq!(number(b"0b1000000000000000000000000000000000000000000000000000000000000000", 0).kind, T_DNUMBER);
+        assert_eq!(number(b"92233720368547758080_00", 0).kind, T_DNUMBER);
+    }
+
+    #[test]
+    fn invalid_implicit_octal() {
+        assert!(number(b"07_8", 0).invalid);
+        assert!(!number(b"08.0", 0).invalid);
+        assert!(!number(b"08e3", 0).invalid);
+        assert_eq!(number(b"08999999999999999999999", 0).kind, T_LNUMBER);
+        let t = number(b"07777777777777777777777_9", 0);
+        assert_eq!(t.kind, T_DNUMBER);
+        assert!(t.invalid);
+    }
+
+    #[test]
+    fn bases_and_separators() {
+        assert_eq!(integer_end(b"0b1_0_2", 0), 5);
+        assert_eq!(integer_end(b"0o7_8", 0), 3);
+        assert_eq!(integer_end(b"0Xf_F__1", 0), 5);
+        assert_eq!(integer_end(b"0x_1", 0), 1);
+        assert_eq!(integer_end(b"1_0_", 0), 3);
+        assert_eq!(integer_end(b"08", 0), 2);
+    }
+
+    #[test]
+    fn decimal_suffixes() {
+        assert_eq!(number(b".2_3e-4_5", 0).end, 9);
+        assert_eq!(number(b"1.e+2", 0).end, 5);
+        assert_eq!(number(b"1._2", 0).end, 2);
+        assert_eq!(number(b"1e+_2", 0).kind, T_LNUMBER);
+        assert_eq!(number(b"1e-2", 0).kind, T_DNUMBER);
+        assert_eq!(number(b"0xF.2", 0).end, 3);
+    }
 }

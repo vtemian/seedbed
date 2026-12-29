@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use refl, ◌≡◌
+
+pub data Run {A : Type 0} (step : A → A → Type 0) (halt : A → Type 0) (last : A) : A → Type 0 where
+    done : halt last → Run step halt last last
+    more : {i j : A} → step i j → Run step halt last j → Run step halt last i
+
+abbrev pub Prefix : {A : Type 0} → (A → A → Type 0) → (A → Type 0) → A → A → Type 0
+Prefix {A} step halt i j = (last : A) → Run step halt last j → Run step halt last i
+
+pub unique : {A : Type 0} {step : A → A → Type 0} {halt : A → Type 0} →
+    ((i j k : A) → step i j → step i k → j ≡ k) → ((i j : A) → halt i → step i j → ⊥) →
+    {x y i : A} → Run step halt x i → Run step halt y i → x ≡ y
+unique _ _ (done _) (done _) = refl
+unique _ apart {i = i} (done h) (more {j = j} d _) = absurd (apart i j h d)
+unique _ apart {i = i} (more {j = j} d _) (done h) = absurd (apart i j h d)
+unique same apart {i = i} (more {j = j} a p) (more {j = k} b q) =
+    unique same apart p (rw (same i j k a b) q)
