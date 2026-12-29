@@ -577,6 +577,8 @@ pub mod FormalGrammar
 pub mod FormalCorrespondence
 pub mod FormalListGrammar
 pub mod FormalListCorrespondence
+pub mod DocValueGrammar
+pub mod DocValueCorrespondence
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion

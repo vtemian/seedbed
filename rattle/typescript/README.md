@@ -1175,6 +1175,15 @@ proves exactly which other rows change start, preserves previous rows
 and keeps the forest structure. [DocValueDriver](specs/DocValueDriver.antt)
 constructs the new derivation.
 
+[DocValueGrammar](specs/DocValueGrammar.antt) reads a type or predicate
+in JSDoc mode. It restores the outer mode even when that child fails.
+For a spread the scanner determines the display position. Only rows with
+a changed start need adjustment. The variadic node encloses the type and
+an optional `=` adds a second wrapper around the result.
+[DocValueCorrespondence](specs/DocValueCorrespondence.antt) proves both
+translations and preserves the exact type requests. Replacing the
+variadic node kind 319 with the optional kind 317 broke the wrapper proof.
+
 The 56 cases in `node oracle.mjs tree doc-optional ../bazel-bin/typescript/tree`
 cover a line-leading star before the optional parameter marker. In the
 Spark smoke comparison with TypeScript 5.9.3 the original parser matched
@@ -2081,7 +2090,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-one of the 54 goal constructors have separate bodies
+statement series. Forty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2089,8 +2098,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
-`type-arguments`, `type-parameters`, `parameter` and `parameters`.
-The other 13 use
+`type-arguments`, `type-parameters`, `parameter`, `parameters` and `doc-value`.
+The other 12 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2112,7 +2121,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 13 pending child bodies remain.
+structural check rules. The same 12 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
