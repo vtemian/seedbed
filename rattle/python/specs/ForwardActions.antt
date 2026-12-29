@@ -1,0 +1,97 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use Option, Some, None, ℕ, ◌≡◌
+
+pub data Form : Type 0 where
+    delegate : Form
+    singleValue : Form
+    groupChoice : Form
+    parenthesized : Form
+    named : Form
+    arguments : Form
+    afterToken : Form
+    lambdaParameter : Form
+    parameter : Form
+    typeParameters : Form
+    suite : Form
+    block : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) = Some delegate
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) = Some delegate
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) = Some delegate
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) = Some delegate
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) = Some delegate
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) = Some delegate
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) = Some delegate
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) = Some singleValue
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) = Some singleValue
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) = Some groupChoice
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) = Some parenthesized
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) = Some named
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) = Some arguments
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) = Some afterToken
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) = Some afterToken
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) = Some afterToken
+form (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) = Some afterToken
+form (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) = Some afterToken
+form (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) = Some afterToken
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) = Some afterToken
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) = Some afterToken
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) = Some afterToken
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) = Some afterToken
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) = Some lambdaParameter
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) = Some parameter
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) = Some parameter
+form (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) = Some typeParameters
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) = Some suite
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) = Some suite
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) = Some block
+form _ = None
+
+abbrev pub passOn : Tree Value → Value
+passOn (seq (snoc nil (val v))) = v
+passOn (seq (snoc (snoc nil empty) (val v))) = v
+passOn (seq (snoc (snoc nil empty) (alt _ (val v)))) = v
+passOn _ = ast.none
+
+abbrev pub project : Form → Tree Value → Value
+project delegate (alt _ t) = passOn t
+project singleValue (alt zero (seq (snoc nil (val v)))) = v
+project groupChoice (alt zero (seq (snoc (snoc (snoc nil (tok _)) (alt _ (val v))) (tok _)))) = v
+project parenthesized (alt zero (seq (snoc (snoc (snoc nil (tok _)) (val v)) (tok _)))) = v
+project named (alt zero t) = passOn t
+project named (alt (suc zero) (seq (snoc (snoc nil (val v)) empty))) = v
+project arguments (alt zero (seq (snoc (snoc (snoc nil (val v)) absent) empty))) = v
+project arguments (alt zero (seq (snoc (snoc (snoc nil (val v)) (present _)) empty))) = v
+project afterToken (alt zero (seq (snoc (snoc nil (tok _)) (val (ast.node n))))) = ast.node n
+project lambdaParameter (alt zero (seq (snoc (snoc nil (val (ast.node n))) (tok _)))) = ast.node n
+project lambdaParameter (alt (suc zero) (seq (snoc (snoc nil (val (ast.node n))) empty))) = ast.node n
+project parameter (alt zero (seq (snoc (snoc (snoc nil (val (ast.node n))) (tok _)) absent))) = ast.node n
+project parameter (alt (suc zero) (seq (snoc (snoc (snoc nil (val (ast.node n))) absent) empty))) = ast.node n
+project typeParameters (alt zero (seq (snoc (snoc (snoc nil (tok _)) (val (ast.nodes ns))) (tok _)))) =
+    ast.nodes ns
+project suite (alt zero (seq (snoc (snoc (snoc nil (tok _)) (tok _)) (val (ast.nodes ns))))) = ast.nodes ns
+project block (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) (tok _)) (val (ast.nodes ns))) (tok _)))) =
+    ast.nodes ns
+project block (alt (suc zero) (seq (snoc nil (val (ast.nodes ns))))) = ast.nodes ns
+project _ _ = ast.none
+
+abbrev pub actions : Action Value → Action Value
+actions build r p q t = elim (form r) [
+  | Some f ↦ project f t
+  | None ↦ build r p q t
+]
+
+pub forwards : (build : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions build r p q t ≡ project f t
+forwards build r f selected p q t = grind only selected
+
+pub unchanged : (build : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions build r p q t ≡ build r p q t
+unchanged build r other p q t = grind only other

@@ -12,6 +12,9 @@ pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters
 pub mod EndOfInput
+pub mod ForwardActions
+pub mod ForwardExamples
+pub mod ForwardShapes
 pub mod Future
 pub mod Grammar
 pub mod Identifier

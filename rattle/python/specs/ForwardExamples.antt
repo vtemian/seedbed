@@ -1,0 +1,59 @@
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.ForwardActions as forward
+use Rattle.seedbed_python.specs.OneToken as one
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use token-Token as Token, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, none
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, ℕ, refl, ◌≡◌
+
+abbrev run : List Token → Action Value → Rule → Tree Value → Value
+run xs next r = one.actions xs (aug.actions (forward.actions next)) r 0 1
+
+pub alternatives : (xs : List Token) (next : Action Value) (v : Value) (i j : ℕ) →
+    run xs next py.r_import_stmt (alt i (seq (snoc nil (val v)))) ≡ v ×
+    run xs next py.r_compound_stmt (alt i (seq (snoc (snoc nil empty) (val v)))) ≡ v ×
+    run xs next py.r_pattern (alt i (seq (snoc (snoc nil empty) (alt j (val v))))) ≡ v ×
+    run xs next py.r_params (alt 0 (seq (snoc nil (val v)))) ≡ v
+alternatives _ _ _ _ _ = (refl, refl, refl, refl)
+
+pub groups : (xs : List Token) (next : Action Value) (v : Value) (i : ℕ) →
+    run xs next py.r_group (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (alt i (val v))) (tok 2)))) ≡ v ×
+    run xs next py.r_group_pattern (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (val v)) (tok 2)))) ≡ v ×
+    run xs next py.r_named_expression (alt 0 (seq (snoc nil (val v)))) ≡ v ×
+    run xs next py.r_named_expression (alt 1 (seq (snoc (snoc nil (val v)) empty))) ≡ v
+groups _ _ _ _ = (refl, refl, refl, refl)
+
+pub commas : (xs : List Token) (next : Action Value) (v : Value) (t : Tree Value) →
+    run xs next py.r_arguments (alt 0 (seq (snoc (snoc (snoc nil (val v)) absent) empty))) ≡ v ×
+    run xs next py.r_arguments (alt 0 (seq (snoc (snoc (snoc nil (val v)) (present t)) empty))) ≡ v
+commas _ _ _ _ = (refl, refl)
+
+pub prefix : (n : Node) (i : ℕ) →
+    forward.project forward.afterToken (alt 0 (seq (snoc (snoc nil (tok i)) (val (node n))))) ≡ node n ×
+    forward.project forward.lambdaParameter (alt 0 (seq (snoc (snoc nil (val (node n))) (tok i)))) ≡ node n ×
+    forward.project forward.lambdaParameter (alt 1 (seq (snoc (snoc nil (val (node n))) empty))) ≡ node n
+prefix _ _ = (refl, refl, refl)
+
+pub parameters : (n : Node) (i : ℕ) →
+    forward.project forward.parameter (alt 0 (seq (snoc (snoc (snoc nil (val (node n))) (tok i)) absent))) ≡ node n ×
+    forward.project forward.parameter (alt 1 (seq (snoc (snoc (snoc nil (val (node n))) absent) empty))) ≡ node n
+parameters _ _ = (refl, refl)
+
+pub bodies : (ns : List Node) →
+    forward.project forward.typeParameters
+        (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (val (nodes ns))) (tok 2)))) ≡ nodes ns ×
+    forward.project forward.suite (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (tok 1)) (val (nodes ns))))) ≡ nodes ns ×
+    forward.project forward.block
+        (alt 0 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (tok 1)) (val (nodes ns))) (tok 3)))) ≡ nodes ns ×
+    forward.project forward.block (alt 1 (seq (snoc nil (val (nodes ns))))) ≡ nodes ns
+bodies _ = (refl, refl, refl, refl)
+
+pub malformed : (n : Node) (ns : List Node) (t : Tree Value) →
+    forward.project forward.parameter
+        (alt 0 (seq (snoc (snoc (snoc nil (val (node n))) (tok 1)) (present t)))) ≡ none ×
+    forward.project forward.arguments (alt 0 (seq (snoc (snoc nil (val (node n))) absent))) ≡ none ×
+    forward.project forward.afterToken (alt 0 (seq (snoc (snoc nil (tok 0)) (val (nodes ns))))) ≡ none ×
+    forward.project forward.block (alt 1 (seq (snoc nil (val (node n))))) ≡ none
+malformed _ _ _ = (refl, refl, refl, refl)
