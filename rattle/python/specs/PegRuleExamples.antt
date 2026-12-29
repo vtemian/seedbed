@@ -10,11 +10,12 @@ pub from Rattle.seedbed_python.specs.PythonGrammar use
 from Rattle.seedbed_python.specs.PythonGrammar use equal, body, r_file, r_statements, r_simple_stmts
 from Rattle.seedbed_python.specs.Grammar use parse, Answer, of_fuel
 from Rattle.seedbed_python.specs.PegBounds use Safe, may_stay, eval_safe, on_hit
+from Rattle.seedbed_python.specs.PegTermination use Done, front, eval_done
 from Rattle.seedbed_python.specs.PegRules use Calls, Seeds, lookup, keep, reference, run
 from Rattle.seedbed_python.specs.PegSyntax use
     Syntax, expr, atom, soft, group, choose, next, end, alternative, none, eval,
-    ahead, opt, loop, separated, commit
-from RattleGenerated.Prelude use List, true, false, refl, length, ℕ, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌
+    ahead, opt, loop, separated, commit, ref
+from RattleGenerated.Prelude use Bool, List, true, false, refl, length, cond, eqb, ℕ, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌
 from std.List use [], ◌∷◌, ◌++◌
 
 abbrev t : Kind → ℕ → Token
@@ -110,3 +111,23 @@ file_progress s ts call h p q t bound found =
     let safe = eval_safe (λ _. true) s ts call h (body r_file) p bound in
     let span = on_hit safe found in
     (grind only (span.0, span.2), span.1)
+
+pub first_calls :
+    let allow : Rule → Bool = λ _. false in
+    (front allow (group (next name (next (ref dotted) end))) ≡ true) ×
+    (front allow (group (next (ahead true name) (next (ref dotted) end))) ≡ false) ×
+    (front allow (separated (ref dotted) name) ≡ true) ×
+    (front allow (separated (ref dotted) (opt name)) ≡ false) ×
+    (front allow (body r_file) ≡ false)
+unfolding may_stay front
+first_calls = (refl, refl, refl, refl, refl)
+
+abbrev blocked_at_start : Calls Rule ℕ
+blocked_at_start _ i = cond (eqb i 0) timeout miss
+
+pub later_calls : (s : List ℕ) (ts : List Token) (e : Syntax Rule expr) →
+    front (λ _. false) e ≡ true → Done (eval s ts blocked_at_start e 0)
+later_calls s ts e no_initial =
+    eval_done (λ _. false) s ts 0 blocked_at_start
+      (λ _ _ _. grind) (λ _ _ _ _ at_start. grind only at_start)
+      e 0 grind grind (λ _. no_initial)
