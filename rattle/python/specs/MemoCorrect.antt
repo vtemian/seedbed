@@ -1,0 +1,215 @@
+from Prim.Native.Nat use ◌*◌
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.Memo as memo
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, parser-Memoized as Key, parser-Memo as Memo,
+    parser-MemoTable as Table, parser-Parser as Parser, token-Token as Token, tree-Tree as Tree,
+    Matched, NoMatch, Unknown, Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt,
+    StarExpression, StarTarget, TargetWithStarAtom, TPrimary, DelTarget, DottedName, ClosedPattern, Attr
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends
+from Rattle.seedbed_python.specs.Ast use Node, Value, node
+from Rattle.seedbed_python.specs.AstMeaning use Means, grow, in_bounds
+from Rattle.seedbed_python.types use tree-NodeId as Id
+from Rattle.seedbed_python.specs.Grammar use Action, Answer, answer_progress
+from Rattle.seedbed_python.specs.ParserInput use Started
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss
+from RattleGenerated.Prelude use
+    List, Option, Some, None, true, cond, eqb, length, ℕ, ⊤, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌, ◌&&◌, inl, inr
+from native.List use get_or-replicate, length-replicate
+from std.Path use subst, sym, ◌∙◌
+
+abbrev pub rule : Key → Rule
+rule Primary = py.r_primary
+rule Expression = py.r_expression
+rule Disjunction = py.r_disjunction
+rule BitwiseOr = py.r_bitwise_or
+rule Strings = py.r_strings
+rule SimpleStmt = py.r_simple_stmt
+rule StarExpression = py.r_star_expression
+rule StarTarget = py.r_star_target
+rule TargetWithStarAtom = py.r_target_with_star_atom
+rule TPrimary = py.r_t_primary
+rule DelTarget = py.r_del_target
+rule DottedName = py.r_dotted_name
+rule ClosedPattern = py.r_closed_pattern
+rule Attr = py.r_attr
+
+abbrev pub Seeds : Type 0
+Seeds = Key → ℕ → Option (Reply Value)
+
+abbrev pub empty : Seeds
+empty _ _ = None
+
+abbrev pub Leaders : Seeds → Type 0
+Leaders ss = (k : Key) (p : ℕ) (best : Reply Value) → ss k p ≡ Some best → py.left (rule k) ≡ true
+
+abbrev pub set : Seeds → Key → ℕ → Option (Reply Value) → Seeds
+set ss k p v j q = cond (eqb (memo.index k) (memo.index j) && eqb p q) v (ss j q)
+
+other : (ss : Seeds) (k : Key) (p : ℕ) (v : Option (Reply Value)) (j : Key) (q : ℕ) →
+    (¬ (p ≡ q) ⊎ ¬ (k ≡ j)) → ss j q ≡ set ss k p v j q
+other ss k p v j q (inl pos) = grind only pos
+other ss k p v j q (inr key) = grind only (key, memo.index_injective k j)
+
+leaders_set : (ss : Seeds) (k : Key) (p : ℕ) (v : Option (Reply Value)) →
+    Leaders ss → ((r : Reply Value) → v ≡ Some r → py.left (rule k) ≡ true) → Leaders (set ss k p v)
+leaders_set ss k p v leaders h j q best chosen =
+    grind only (chosen, h best, leaders j q best, memo.index_injective k j)
+
+abbrev pub SeedOk : Tree → Reply Value → Memo → Type 0
+SeedOk _ miss NoMatch = ⊤
+SeedOk a (hit (node n) q) (Matched id stop) = (stop ≡ q) × Means a id n
+SeedOk _ _ _ = ⊥
+
+seed_grows : (a b : Tree) → Extends a b → (v : Reply Value) (e : Memo) → SeedOk a v e → SeedOk b v e
+seed_grows _ _ _ miss NoMatch _ = tt
+seed_grows a b h (hit (node n) _) (Matched id _) ok = (ok.0, grow a b h id n ok.1)
+seed_grows _ _ _ _ _ bad = absurd bad
+
+mod _ (s : List ℕ) (xs : List Token) (build : Action Value) where
+  abbrev pub EntryOk : Tree → Key → ℕ → Memo → Type 0
+  EntryOk _ _ _ Unknown = ⊤
+  EntryOk _ k p NoMatch = Answer s xs build (rule k) p miss
+  EntryOk a k p (Matched id q) =
+      (n : Node) × Answer s xs build (rule k) p (hit (node n) q) × Means a id n
+
+  entry_grows : (a b : Tree) → Extends a b → (k : Key) (p : ℕ) (e : Memo) →
+      EntryOk a k p e → EntryOk b k p e
+  entry_grows _ _ _ _ _ Unknown _ = tt
+  entry_grows _ _ _ _ _ NoMatch ok = ok
+  entry_grows a b h k p (Matched id q) ok = (ok.0, ok.1, grow a b h id ok.0 ok.2)
+
+  abbrev pub Cell : Tree → Key → ℕ → Option (Reply Value) → Memo → Type 0
+  Cell a k p None e = EntryOk a k p e
+  Cell a _ _ (Some best) e = SeedOk a best e
+
+  cell_grows : (a b : Tree) → Extends a b → (k : Key) (p : ℕ) (v : Option (Reply Value)) (e : Memo) →
+      Cell a k p v e → Cell b k p v e
+  cell_grows a b h k p None e = entry_grows a b h k p e
+  cell_grows a b h _ _ (Some best) e = seed_grows a b h best e
+
+  pub record Correct (ss : Seeds) (a : Tree) (t : Table) : Type 0 where
+    pub valid : memo.Valid t
+    pub size : length t.rows ≡ length xs
+    pub bound : 3 * length xs ≤ 4294967295
+    pub leaders : Leaders ss
+    pub at : (p : ℕ) → p < length t.rows → (k : Key) →
+        (e : Memo) × memo.Decodes (memo.lookup t p (memo.index k)) e × Cell a k p (ss k p) e
+
+  pub extend : (ss : Seeds) (a b : Tree) (t : Table) → Extends a b → Correct ss a t → Correct ss b t
+  extend ss a b t h ok = record {
+      valid = ok.valid; size = ok.size; bound = ok.bound; leaders = ok.leaders;
+      at = λ p inside k.
+        let old = ok.at p inside k in
+        (old.0, old.1, cell_grows a b h k p (ss k p) old.0 old.2)
+  }
+
+  pub read : (ss : Seeds) (a : Tree) (t : Table) (p : ℕ) (k : Key) (e : Memo) →
+      Correct ss a t → p < length t.rows → memo.Reads t p k e → Cell a k p (ss k p) e
+  read ss a t p k e ok inside found =
+      let old = ok.at p inside k in
+      let same = memo.same_decoding (memo.lookup t p (memo.index k)) old.0 e old.1
+            (memo.selected t p k e ok.valid inside found) in
+      subst (Cell a k p (ss k p)) same old.2
+
+  pub match_bounds : (ss : Seeds) (a : Tree) (t : Table) (p : ℕ) (k : Key) (id : Id) (q : ℕ) →
+      Correct ss a t → p < length t.rows → ss k p ≡ None → memo.Reads t p k (Matched id q) →
+      p < q × q ≤ length xs × id.field-0 < length a.nodes
+  match_bounds ss a t p k id q ok inside final seen =
+      let entry = subst (λ v. Cell a k p v (Matched id q)) final
+            (read ss a t p k (Matched id q) ok inside seen) in
+      let span = answer_progress s xs build (rule k) p q (node entry.0)
+            (grind only (inside, ok.size)) entry.1 in
+      (span.0, span.1, in_bounds a id entry.0 entry.2)
+
+  pub initial : (a : Tree) (t : Table) → memo.Initial (length xs) t →
+      3 * length xs ≤ 4294967295 → Correct empty a t
+  initial a t init small =
+      let size : length t.rows ≡ length xs =
+            grind only (init.0, length-replicate (length xs) memo.empty_row) in
+      record {
+        valid = memo.initial_valid (length xs) t (grind only small) init;
+        size = size;
+        bound = small;
+        leaders = λ _ _ _ bad. absurd (grind only bad);
+        at = λ p inside k.
+          let same : memo.row t p ≡ memo.empty_row = grind only
+                (init.0, get_or-replicate memo.empty_row memo.empty_row {i = p}
+                  (length xs) (grind only (inside, size))) in
+          (Unknown, grind only (same,
+              get_or-replicate memo.empty_slot memo.empty_slot {i = memo.index k} 2), tt)
+      }
+
+  pub write : (ss next : Seeds) (a b : Parser) (p : ℕ) (k : Key) (e : Memo) →
+      Correct ss a.arena a.memo → p < length a.memo.rows → memo.Storable e →
+      memo.Writes a b p k e → Leaders next → Cell a.arena k p (next k p) e →
+      ((j : Key) (q : ℕ) → (¬ (p ≡ q) ⊎ ¬ (k ≡ j)) → ss j q ≡ next j q) →
+      Correct next b.arena b.memo
+  write ss next a b p k e old inside fits written leaders here elsewhere =
+      let change = memo.updated a b p k e old.valid inside written in
+      subst (λ u. Correct next u b.memo) (sym written.1)
+        (record {
+           valid = change.valid;
+           size = change.size ∙ old.size;
+           bound = old.bound;
+           leaders = leaders;
+           at = λ q at j. cell q (grind only (change.size, at)) j
+         })
+    where
+      cell : (q : ℕ) → q < length a.memo.rows → (j : Key) →
+          (v : Memo) × memo.Decodes (memo.lookup b.memo q (memo.index j)) v ×
+          Cell a.arena j q (next j q) v
+      cell q at j =
+          let change = memo.updated a b p k e old.valid inside written in
+          let split : ((p ≡ q) × (memo.index k ≡ memo.index j)) ⊎
+                (¬ (p ≡ q) ⊎ ¬ (memo.index k ≡ memo.index j)) = grind in
+          elim split [
+            | inl same ↦
+                let keys = memo.index_injective k j same.1 in
+                let target : memo.lookup b.memo q (memo.index j) ≡ memo.encode e =
+                      grind only (change.set_at, same.0, same.1) in
+                (e, subst (λ x. memo.Decodes x e) (sym target) (memo.roundtrip e fits),
+                  subst (λ z. Cell a.arena j z (next j z) e) same.0
+                    (subst (λ r. Cell a.arena r p (next r p) e) keys here))
+            | inr diff ↦
+                let prev = old.at q at j in
+                let kept = change.other q (memo.index j) at diff in
+                let link = elsewhere j q (elim diff [
+                    | inl pos ↦ inl pos
+                    | inr key ↦ inr (λ eq. key (grind only eq))
+                  ]) in
+                (prev.0, subst (λ x. memo.Decodes x prev.0) (sym kept) prev.1,
+                  subst (λ u. Cell a.arena j q u prev.0) link prev.2)
+          ]
+
+  pub store_seed : (ss : Seeds) (a b : Parser) (p : ℕ) (k : Key) (best : Reply Value) (e : Memo) →
+      Correct ss a.arena a.memo → p < length a.memo.rows → py.left (rule k) ≡ true →
+      SeedOk a.arena best e → memo.Storable e → memo.Writes a b p k e →
+      Correct (set ss k p (Some best)) b.arena b.memo
+  store_seed ss a b p k best e ok inside left seed fits written =
+      let at : set ss k p (Some best) k p ≡ Some best = grind in
+      write ss (set ss k p (Some best)) a b p k e ok inside fits written
+        (leaders_set ss k p (Some best) ok.leaders (λ _ _. left))
+        (subst (λ v. Cell a.arena k p v e) (sym at) seed) (other ss k p (Some best))
+
+  storable : (a : Tree) (k : Key) (p : ℕ) (e : Memo) → 3 * length xs ≤ 4294967295 →
+      p < length xs → EntryOk a k p e → memo.Storable e
+  storable _ _ _ Unknown _ _ _ = tt
+  storable _ _ _ NoMatch _ _ _ = tt
+  storable a k p (Matched id q) small inside h =
+      let span = answer_progress s xs build (rule k) p q (node h.0) (grind only inside) h.1 in
+      grind only (span.1, small)
+
+  pub finish : (ss : Seeds) (a b : Parser) (p : ℕ) (k : Key) (e : Memo) →
+      Correct ss a.arena a.memo → p < length a.memo.rows → EntryOk a.arena k p e →
+      memo.Writes a b p k e → Correct (set ss k p None) b.arena b.memo
+  finish ss a b p k e ok inside entry written =
+      let at : set ss k p None k p ≡ None = grind in
+      let fits = storable a.arena k p e ok.bound (grind only (ok.size, inside)) entry in
+      write ss (set ss k p None) a b p k e ok inside fits written
+        (leaders_set ss k p None ok.leaders (λ _ bad. absurd (grind only bad)))
+        (subst (λ v. Cell a.arena k p v e) (sym at) entry) (other ss k p None)
+
+pub started : (s : List ℕ) (raw : List Token) (a : Parser) (build : Action Value) →
+    Started raw a → Correct s a.tokens build empty a.arena a.memo
+started s raw a build h = initial s a.tokens build a.arena a.memo h.2 (grind only (h.0.0, h.1))

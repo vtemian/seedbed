@@ -18,13 +18,17 @@ pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
 pub mod InterpolationExamples
+pub mod KeywordAgreement
 pub mod KeywordDispatch
+pub mod KeywordExamples
 pub mod KeywordGrammar
 pub mod Keywords
 pub mod LexerStep
 pub mod Lines
 pub mod Marks
 pub mod Memo
+pub mod MemoCorrect
+pub mod MemoExamples
 pub mod NameFile
 pub mod Names
 pub mod NameToken
@@ -46,6 +50,8 @@ pub mod PegStability
 pub mod PegSyntax
 pub mod PegTermination
 pub mod PythonGrammar
+pub mod RuleAgreement
+pub mod RuleAgreementExamples
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples
