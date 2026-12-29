@@ -21,6 +21,8 @@ ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
+mod unicode;
+
 const MAX_INT_DIGITS: usize = 4300;
 
 #[derive(Clone, Copy)]
@@ -605,18 +607,65 @@ fn unicode_range_ok(source: &[u8], from: usize) -> bool {
 }
 
 #[total]
+fn unicode_value(word: u128) -> usize
+    ensures { result ≡ word % 33554432 }
+{
+    (word % 33_554_432) as usize
+}
+
+#[total]
+fn unicode_edge(index: usize) -> usize {
+    if index >= 81_920 {
+        return 0;
+    }
+    let pages = &unicode::PAGES;
+    let word = pages[index / 640][index / 5 % 128];
+    unicode_value(word >> (index % 5 * 25))
+}
+
+#[total]
+fn unicode_move(state: usize, letter: u8) -> usize {
+    if state >= 81_920 {
+        return 0;
+    }
+    let byte = usize::from(letter);
+    let key = if matches!(byte, 97..=122) {
+        byte - 32
+    } else {
+        byte
+    };
+    let edge = unicode_edge(state + key);
+    if edge % 256 == key { edge / 256 } else { 0 }
+}
+
+#[total]
+fn unicode_name(source: &[u8], start: usize, end: usize) -> bool {
+    let mut state = unicode::ROOT;
+    let mut pos = start;
+    while pos < end {
+        state = unicode_move(state, byte_at(source, pos));
+        if state == 0 {
+            return false;
+        }
+        pos += 1;
+    }
+    state < unicode::FIRST_NONFINAL
+}
+
+#[total]
 fn named_escape(source: &[u8], from: usize, end: usize) -> Escape
     ensures { (n : ℕ) → result ≡ types.Next n → from < n × n ≤ end }
 {
     if from >= end || byte_at(source, from) != b'{' {
         return Escape::Invalid;
     }
-    let mut pos = from + 1;
+    let start = from + 1;
+    let mut pos = start;
     while pos < end && byte_at(source, pos) != b'}' {
         pos = next_text_byte(source, pos, end);
     }
-    if pos < end && pos > from + 1 {
-        Escape::Next(pos + 1)
+    if pos < end && pos > start {
+        fixed_escape(unicode_name(source, start, pos), pos, 1)
     } else {
         Escape::Invalid
     }
@@ -2069,6 +2118,24 @@ mod tests {
     }
 
     #[test]
+    fn unicode_names_must_identify_one_character() {
+        assert!(refused_at("s = \"\\N{NOT A REAL CHARACTER}\"\n", 5));
+        assert!(refused("'\\N{KEYCAP DIGIT ONE}'\n"));
+        assert!(refused("'\\N{CJK UNIFIED IDEOGRAPH-04E00}'\n"));
+        assert!(refused("'\\N{LATIN  SMALL LETTER A}'\n"));
+        assert!(refused("'\\N{TANGUT IDEOGRAPH-18D09}'\n"));
+        assert!(refused("'\\N{é}'\n"));
+        assert!(refused("f'\\N{DIGIT ON}{x}'\n"));
+        assert!(refused("t'{x:\\N{DIGIT ONE }}'\n"));
+        assert!(accepted("'\\N{NUL}\\N{lf}\\N{Zwj}'\n"));
+        assert!(accepted("'\\N{LATIN small LETTER a}\\N{HANGUL SYLLABLE ga}'\n"));
+        assert!(accepted("'\\N{cjk unified ideograph-4e00}\\N{TANGUT IDEOGRAPH-18D08}'\n"));
+        assert!(accepted("r'\\N{foo}'\n"));
+        assert!(accepted("b'\\N{foo}'\n"));
+        assert!(accepted("'\\\\N{foo}'\n"));
+    }
+
+    #[test]
     fn escapes_are_checked_in_non_raw_strings() {
         assert!(refused("'\\x'\n"));
         assert!(refused("'\\x4'\n"));
@@ -2084,7 +2151,7 @@ mod tests {
         assert!(refused("'''\\x'''\n"));
         assert!(!refused("'\\x41'\n"));
         assert!(!refused("'\\U0010FFFF'\n"));
-        assert!(!refused("'\\N{foo}'\n"));
+        assert!(refused("'\\N{foo}'\n"));
         assert!(!refused("b'\\u12\\N'\n"));
         assert!(!refused("r'\\x'\n"));
         assert!(!refused("rb'\\x'\n"));
@@ -2483,7 +2550,11 @@ mod tests {
         assert!(check(b"'ok'", &[string], &tree).is_ok());
         let middle = token(TokenKind::FstringMiddle, 0, TOP);
         assert!(check(b"\\", &[middle], &tree).is_ok());
-        assert!(check(b"\\N{a}", &[middle], &tree).is_ok());
+        assert!(check(b"\\N{LF}", &[middle], &tree).is_ok());
+        assert!(matches!(
+            check(b"\\N{a}", &[middle], &tree),
+            Err(crate::ParseError::InvalidSyntax { offset: 0 })
+        ));
         assert!(matches!(
             check(b"x\\N{a", &[middle], &tree),
             Err(crate::ParseError::InvalidSyntax { offset: 1 })

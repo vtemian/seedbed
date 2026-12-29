@@ -166,6 +166,12 @@ check-hex_run = record {
   loop-offset-measure = λ now. now.args.count - now.offset;
 }
 
+abbrev pub check-unicode_name {𝓁} : parser_frames.check-unicode_name-given {𝓁, _}
+check-unicode_name = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
 abbrev pub check-named_escape {𝓁} : parser_frames.check-named_escape-given {𝓁, _}
 check-named_escape = record {
   loop-pos = λ _. Unit {0};

@@ -109,6 +109,17 @@ check = early.a late.b late.b
 """
         self.assertEqual(native_deps.resolve(text, parts), expected)
 
+    def test_resolves_both_specifications_and_generated_proof_bodies(self):
+        spec = self.root / "specs/Nodes.antt"
+        proof = self.root / "proofs/Lib.antt"
+        spec.parent.mkdir()
+        proof.parent.mkdir()
+        spec.write_text("from ml.SeedbedPython.FunsPart022 use from_nodes\n")
+        proof.write_text("use ml.SeedbedPython.FunsPart022 as early\nf = early.from_nodes x\n")
+        native_deps.resolve_package(self.root, {"from_nodes": "SeedbedPython.FunsPart023"})
+        self.assertEqual(spec.read_text(), "from ml.SeedbedPython.FunsPart023 use from_nodes\n")
+        self.assertEqual(proof.read_text(), "use ml.SeedbedPython.FunsPart023 as early\nf = early.from_nodes x\n")
+
     def test_resolver_rejects_missing_names_and_ambiguous_namespaces(self):
         for text in ("from ml.SeedbedPython.FunsPart022 use missing as alias",
                      "use ml.SeedbedPython.FunsPart022 as impl\nx = impl.missing"):

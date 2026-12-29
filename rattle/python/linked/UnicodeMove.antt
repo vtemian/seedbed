@@ -1,0 +1,152 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌^◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Array.Array use Array-val
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, Andᵖ, ∧ᵖ_intro, ∧ᵖ_left, ∧ᵖ_right, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Nat use Nat-add, Nat-sub, Nat-pow, Nat-mul
+from ml.Base.NatLaws use Nat-add_native, Nat-sub_native, Nat-mul_native, Nat-pow_native, le_of_ble, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.GetElem use List-get?internal
+from ml.Init.Data.Nat.Div.Basic use Nat-mod_core-eq-mod
+from ml.Init.Prelude use List as LeanList, List-nil-con as nil, List-cons-con as cons,
+    Option as Maybe, Option-none-con as no, Option-some-con as yes, Nat-mod, Nat-Leᵖ, Nat-dec_le,
+    Nat-ble-eq_true_of_le, Nat-le_of_ble-eq_true, ite, inst_decidable_and, inst_decidable_eq_nat
+from ml.SeedbedPython.FunsPart025 use pages, unicode_move
+from ml.Spec.UnicodeName use Spec-unicode_word as unicode_word, Spec-unicode_value as value,
+    Spec-unicode_value-mod as unicode_value_mod, Spec-unicode_edge as edge, Spec-unicode_move as move
+from ml.Proofs.CheckUnicodeName use unicode_move_eq
+from Rattle.seedbed_python.specs.UnicodeTable use Word, Page, word_code, page_code, word, row, view, raw, read_table
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from native.List use get_elem?
+from native.Nat use mul_comm, add_comm
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Option use some
+from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev cell : Maybe Word → ℕ
+cell x = elim x as (λ _. ℕ) [ no ↦ 0 | yes v ↦ word v ]
+
+abbrev select : Maybe Page → ℕ → ℕ
+select x j = elim x as (λ _. ℕ) [ no ↦ 0 | yes p ↦
+    cell (List-get?internal ⦃cα = word_code⦄ (Array-val ⦃cα = word_code⦄ p) j) ]
+
+cell_eq : (xs : LeanList Word) (j w : ℕ) → get_elem? (view word xs) j ≡ some w →
+    w ≡ cell (List-get?internal ⦃cα = word_code⦄ xs j)
+cell_eq nil _ _ h = absurd (grind only h)
+cell_eq (cons x xs) zero w h = grind only h
+cell_eq (cons x xs) (suc j) w h = cell_eq xs j w h
+
+row_eq : (xs : LeanList Page) (i j : ℕ) (p : List ℕ) (w : ℕ) →
+    get_elem? (view row xs) i ≡ some p → get_elem? p j ≡ some w →
+    w ≡ select (List-get?internal ⦃cα = page_code⦄ xs i) j
+row_eq nil _ _ _ _ h _ = absurd (grind only h)
+row_eq (cons x xs) zero j p w h a =
+    cell_eq (Array-val ⦃cα = word_code⦄ x) j w (subst (λ r. get_elem? r j ≡ some w) (grind only h) a)
+row_eq (cons x xs) (suc i) j p w h a = row_eq xs i j p w h a
+
+le : (n m : ℕ) → El (Nat-Leᵖ n m) ↔ (n ≤ m)
+le n m = (λ p. le_of_ble n m (Nat-ble-eq_true_of_le n m (record { out = p })),
+    λ h. (Nat-le_of_ble-eq_true n m (ble_of_le h)).out)
+
+abbrev inside : ℕ → ℕ → ℕ
+inside n value = ite (Nat-Leᵖ 81920 n) ⦃h = Nat-dec_le 81920 n⦄ 0 value
+
+outside : (n value : ℕ) → 81920 ≤ n → 0 ≡ inside n value
+outside n value h = sym (ite-eq_left (Nat-Leᵖ 81920 n) (Nat-dec_le 81920 n)
+    ((le 81920 n).1 h) ℕ ℕ_coded 0 value)
+
+within : (n value : ℕ) → n < 81920 → value ≡ inside n value
+within n value h = sym (ite-eq_right (Nat-Leᵖ 81920 n) (Nat-dec_le 81920 n)
+    (λ p. absurd (grind only (h, (le 81920 n).0 p))) ℕ ℕ_coded 0 value)
+
+abbrev pub Edge : ℕ → ℕ → Type 0
+Edge i out = out ≡ edge i
+
+abbrev Read : ℕ → ℕ → Type 0
+Read i out = ((81920 ≤ i) × (out ≡ 0)) ⊎ ((i < 81920) ×
+    (p : List ℕ) × (w : ℕ) × (get_elem? raw (i / 640) ≡ some p) × (get_elem? p (i / 5 % 128) ≡ some w) ×
+    (out ≡ w / (2 ^ ((i % 5) * 25)) % 33554432))
+
+abbrev lane : ℕ → ℕ
+lane i = Nat-pow 2 (Nat-mul (Nat-mod i 5) 25)
+
+lane_eq : (i : ℕ) → 2 ^ ((i % 5) * 25) ≡ lane i
+lane_eq i =
+    let mul = ap (λ k. k * 25) (Nat-mod_core-eq-mod i 5) ∙ mul_comm (Nat-mod i 5) 25 ∙
+        sym (Nat-mul_native (Nat-mod i 5) 25) in
+    ap (λ k. 2 ^ k) mul ∙ sym (Nat-pow_native 2 (Nat-mul (Nat-mod i 5) 25))
+
+abbrev field : ℕ → ℕ
+field i = value (unicode_word (i / 640) (Nat-mod (i / 5) 128) / lane i)
+
+pub edge_model : (i out : ℕ) → Read i out → Edge i out
+edge_model i out (inl h) = h.1 ∙ outside i (field i) h.0
+edge_model i out (inr h) =
+    let found = subst (λ rows. get_elem? rows (i / 640) ≡ some h.1) (sym read_table) h.3 in
+    let x : h.2 ≡ unicode_word (i / 640) (i / 5 % 128) =
+        row_eq (Array-val ⦃cα = page_code⦄ pages) (i / 640) (i / 5 % 128) h.1 h.2 found h.4 in
+    let w = x ∙ ap (unicode_word (i / 640)) (Nat-mod_core-eq-mod (i / 5) 128) in
+    h.5 ∙ Nat-mod_core-eq-mod (h.2 / (2 ^ ((i % 5) * 25))) 33554432 ∙
+        sym (unicode_value_mod (h.2 / (2 ^ ((i % 5) * 25)))) ∙
+        (λ j. value (w j / lane_eq i j)) ∙ within i (field i) h.0
+
+abbrev key : ℕ → ℕ
+key x = ite (Andᵖ (Nat-Leᵖ 97 x) (Nat-Leᵖ x 122))
+    ⦃h = inst_decidable_and ⦃dp = Nat-dec_le 97 x⦄ ⦃dq = Nat-dec_le x 122⦄⦄ (Nat-sub x 32) x
+
+abbrev Fold : ℕ → ℕ → Type 0
+Fold x k = (((97 ≤ x) × (x ≤ 122)) × (k ≡ x - 32)) ⊎ ((¬ ((97 ≤ x) × (x ≤ 122))) × (k ≡ x))
+
+folded : (x k : ℕ) → Fold x k → k ≡ key x
+folded x k (inl h) =
+    let p = Nat-Leᵖ 97 x in
+    let q = Nat-Leᵖ x 122 in
+    let d = inst_decidable_and ⦃dp = Nat-dec_le 97 x⦄ ⦃dq = Nat-dec_le x 122⦄ in
+    h.1 ∙ sym (Nat-sub_native x 32) ∙ sym (ite-eq_left (Andᵖ p q) d
+        (∧ᵖ_intro p q ((le 97 x).1 h.0.0) ((le x 122).1 h.0.1)) ℕ ℕ_coded (Nat-sub x 32) x)
+folded x k (inr h) =
+    let p = Nat-Leᵖ 97 x in
+    let q = Nat-Leᵖ x 122 in
+    let d = inst_decidable_and ⦃dp = Nat-dec_le 97 x⦄ ⦃dq = Nat-dec_le x 122⦄ in
+    h.1 ∙ sym (ite-eq_right (Andᵖ p q) d
+        (λ a. h.0 ((le 97 x).0 (∧ᵖ_left p q a), (le x 122).0 (∧ᵖ_right p q a))) ℕ ℕ_coded (Nat-sub x 32) x)
+
+abbrev target : ℕ → ℕ → ℕ
+target v k = ite (Eqᵖ ℕ (Nat-mod v 256) k) ⦃h = inst_decidable_eq_nat (Nat-mod v 256) k⦄ (v / 256) 0
+
+abbrev Hit : ℕ → ℕ → ℕ → Type 0
+Hit v k out = ((v % 256 ≡ k) × (out ≡ v / 256)) ⊎ ((¬ (v % 256 ≡ k)) × (out ≡ 0))
+
+hit : (v k out : ℕ) → Hit v k out → out ≡ target v k
+hit v k out (inl h) = h.1 ∙ sym (ite-eq_left (Eqᵖ ℕ (Nat-mod v 256) k) (inst_decidable_eq_nat (Nat-mod v 256) k)
+    (≡ᵖ_intro ℕ (Nat-mod v 256) k (sym (Nat-mod_core-eq-mod v 256) ∙ h.0)) ℕ ℕ_coded (v / 256) 0)
+hit v k out (inr h) = h.1 ∙ sym (ite-eq_right (Eqᵖ ℕ (Nat-mod v 256) k) (inst_decidable_eq_nat (Nat-mod v 256) k)
+    (λ p. h.0 (Nat-mod_core-eq-mod v 256 ∙ ≡ᵖ_elim ℕ ℕ_coded (Nat-mod v 256) k p)) ℕ ℕ_coded (v / 256) 0)
+
+abbrev Moved : ℕ → ℕ → ℕ → Type 0
+Moved s x out = ((81920 ≤ s) × (out ≡ 0)) ⊎ ((s < 81920) × (k : ℕ) × Fold x k ×
+    (v : ℕ) × Edge (s + k) v × Hit v k out)
+
+abbrev result : ℕ → ℕ → ℕ
+result s x = target (edge (Nat-add s (key x))) (key x)
+
+moved : (s x out : ℕ) → Moved s x out → out ≡ move s x
+moved s x out (inl h) = h.1 ∙ outside s (result s x) h.0
+moved s x out (inr h) =
+    let k = folded x h.1 h.2 in
+    let a = ap (λ n. s + n) k ∙ add_comm s (key x) ∙ sym (Nat-add_native s (key x)) in
+    let v = h.4 ∙ ap edge a in
+    hit h.3 h.1 out h.5 ∙ (λ i. target (v i) (k i)) ∙ within s (result s x) h.0
+
+abbrev pub Move : ℕ → ℕ → ℕ → Type 0
+Move s x out = (p : Count) (c : Byte) → s ≡ count p → x ≡ byte c →
+    Returns index_code count (unicode_move p c) out
+
+pub move_model : (s x out : ℕ) → Moved s x out → Move s x out
+move_model s x out h p c state letter =
+    let v = move (count p) (byte c) in
+    let r = complete index_code (unicode_move p c) (λ a. Eqᵖ ℕ (count a) v) (unicode_move_eq p c) in
+    (r.0, r.1, moved s x out h ∙ (λ i. move (state i) (letter i)) ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) v r.2))

@@ -91,6 +91,14 @@ def resolve(text, parts):
     return NAMESPACE.sub(namespace, qualified.sub(reference, text))
 
 
+def resolve_package(target, parts):
+    for folder in ("specs", "proofs"):
+        for file in (target / folder).glob("*.antt"):
+            text = file.read_text()
+            if "ml.SeedbedPython.FunsPart" in text:
+                file.write_text(resolve(text, parts))
+
+
 def path(src, module):
     return src / Path(*module.split(".")).with_suffix(".antt")
 

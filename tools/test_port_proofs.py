@@ -58,6 +58,8 @@ class ProofImports(unittest.TestCase):
     def test_future_names_use_the_shared_matcher_in_both_grammars(self):
         modules, iso = port_grammar.grammar(port.LEAN)
         self.assertIn("Spec.FutureName", modules)
+        self.assertIn("Spec.UnicodeName", modules)
+        self.assertIn("unicodeName src", modules["Spec.Checks"])
         self.assertRegex(iso, r"open Spec\.Check \([^)]*\bfutureMatches\b")
         for text in (modules["Spec.Checks"], iso):
             self.assertIn("level == 0 && futureMatches src m false", text)

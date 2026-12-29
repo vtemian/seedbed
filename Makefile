@@ -19,6 +19,7 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
 GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs \
+	crates/seedbed_python/src/check/unicode.rs rattle/python/src/check/unicode.rt \
 	crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs \
 	crates/seedbed_python_ast/src/children.rs crates/seedbed_python_ast/src/node_type.rs \
 	lean/Spec/Grammar.lean rattle/python/src/lexer/xid.rt rattle/python/src/tree.rt \
@@ -60,6 +61,7 @@ grammar: ts-grammar
 
 generate: ts-generate
 	$(PYTHON) tools/gen_xid.py
+	$(PYTHON) tools/gen_unicode_names.py
 	$(PYTHON) tools/gen_tree.py
 	$(PYTHON) tools/gen_dispatch.py
 	$(PYTHON) tools/gen_lean_grammar.py

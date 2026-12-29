@@ -1,5 +1,6 @@
 import Spec.Actions
 import Spec.FutureName
+import Spec.UnicodeName
 
 namespace Spec
 
@@ -83,7 +84,8 @@ def namedEscape (src : List Nat) (from_ stop : Nat) : Esc :=
   if from_ ≥ stop || byteAt src from_ != 123 then .invalid
   else
     let pos := seekClose src stop stop (from_ + 1)
-    if pos < stop && pos > from_ + 1 then .next (pos + 1) else .invalid
+    if pos < stop && pos > from_ + 1 && unicodeName src (from_ + 1) pos then .next (pos + 1)
+    else .invalid
 
 def fixedEscape (ok : Bool) (next : Nat) : Esc := if ok then .next next else .invalid
 

@@ -26,7 +26,7 @@ end Spec.Lexical.Examples
         lean = port_proofs.LEAN
         examples = port_examples.inventory(lean)
         roots = {name for names in examples.values() for name in names}
-        self.assertEqual(len(roots), 489)
+        self.assertEqual(len(roots), 498)
         port_proofs.check_examples(roots, [])
         with self.assertRaisesRegex(SystemExit, "case_TokenExamples_35"):
             port_proofs.check_examples(roots - {"Spec.Lexical.Examples.case_TokenExamples_35"}, [])

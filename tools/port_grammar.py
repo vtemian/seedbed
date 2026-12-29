@@ -2,7 +2,7 @@ import re
 
 import port_actions
 
-SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "ConstantName", "FutureName", "Checks",
+SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "ConstantName", "FutureName", "UnicodeName", "Checks",
          "Lexical.SourceCharacter")
 NUMBER_PROOFS = ("Spec", "Cursor", "Number")
 MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]

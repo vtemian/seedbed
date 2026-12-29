@@ -34,6 +34,7 @@ import native_nodes
 import native_opening
 import native_rules
 import native_types
+import native_unicode
 import native_wrappers
 import native_xid
 import port_chunks
@@ -52,6 +53,7 @@ ROOTS = (
     (port_chunks.MODULE, "tokenize-loop-eq_def"),
     (port_chunks.MODULE, "constant-word-loop-eq_def"),
     (port_chunks.MODULE, "future_name-loop-eq_def"),
+    (port_chunks.MODULE, "unicode-name-loop-eq_def"),
     (port_chunks.MODULE, "check-fields-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
     (port_chunks.MODULE, "lex_dedents_loop-eq_def"),
@@ -9101,11 +9103,15 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "ConversionScalar", "ConversionLetter", "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
+    modules += ("UnicodeTable", "UnicodeMove", "UnicodeName")
     if select_sign:
         modules += ("SignChoice",)
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
+    table = specs / "UnicodeTable.antt"
+    table.write_text(native_unicode.certificate(table.read_text(), (target / "src/check/unicode.rt").read_text(),
+                                                native_unicode.arrays(draft, parts)))
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
@@ -9407,6 +9413,8 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_check.digit_loop(target, paths)
     native_check.token_loops(target, paths)
     native_check.escape_leaves(target, paths)
+    native_unicode.unicode_move(target, paths)
+    native_unicode.unicode_name(target, paths)
     native_check.escape_steps(target, paths)
     native_no_escape.attach(target, paths)
     native_check.string_scans(target, paths)
@@ -9504,10 +9512,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
         keyword_lookup(target, table=True)
     if select_sign:
         native_keywords.install_sign(target)
-    for file in specs.glob("*.antt"):
-        text = file.read_text()
-        if "ml.SeedbedPython.FunsPart" in text:
-            file.write_text(native_deps.resolve(text, parts))
+    native_deps.resolve_package(target, parts)
 
 
 def quoted(build):

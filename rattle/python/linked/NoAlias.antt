@@ -8,8 +8,8 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart022 use no_alias, no_alias_loop as loop, no_alias_loop-proof_1
-from ml.SeedbedPython.FunsPart023 use no_alias_loop-eq_def as unrolled
+from ml.SeedbedPython.FunsPart025 use unicode_move-proof_3 as width_bound
+from ml.SeedbedPython.FunsPart026 use no_alias, no_alias_loop as loop, no_alias_loop-eq_def as unrolled
 from Rattle.seedbed_python.specs.AliasSpan use Clear as Unchanged, clean as no_alias_span
 from Rattle.seedbed_python.specs.AsciiSource use Ascii, clean as ascii_span
 from Rattle.seedbed_python.specs.ByteTests use byte, source
@@ -41,7 +41,7 @@ Window xs i e = (i < length xs) × (((256 < length xs - i) × (e ≡ i + 256)) �
     ((¬ 256 < length xs - i) × (e ≡ length xs)))
 
 abbrev width : Count
-width = Usize-of_nat 256 no_alias_loop-proof_1
+width = Usize-of_nat 256 width_bound
 
 abbrev after_wide : Bytes → Count → Bool → Run Bool-coded
 after_wide src q b = when Bool-coded b (loop src q) (flag false)

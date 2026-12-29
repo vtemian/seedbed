@@ -63,7 +63,7 @@ make ts-bench TS_CORPUS=<folder>   # time the full parser and checks beside crea
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
-make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs, seedbed_python_ast/src/children.rs and node_type.rs (tools/gen_tree.py),
+make generate   # rewrite lexer/xid.rs, check/unicode.rs, tree.rs, examples/tree/fields.rs, seedbed_python_ast/src/children.rs and node_type.rs,
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
@@ -87,7 +87,7 @@ make bench-rules   # time a release seedbed check on the three projects, best of
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
 with warnings denied, Rust tests and the release driver unit tests, `tools/check_core.py`,
 `make grammar`, `make generated`, which runs
-`make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs`,
+`make generate` and fails if `lexer/xid.rs`, `check/unicode.rs`, their Rattle tables, `tree.rs`, `examples/tree/fields.rs`,
 `children.rs` or `node_type.rs` of `crates/seedbed_python_ast/src`, or `lean/Spec/Grammar.lean` then differs
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
@@ -2953,9 +2953,18 @@ The six checks in error priority order are as follows.
 3. `check_escapes` (`escape`): the source bytes of every non-raw `String`, `FstringMiddle` and
    `TstringMiddle` token, with no decoding. A backslash hides the next byte (`\\x` is fine). In a
    str, `\x` needs 2 hex digits, `\u` 4, `\U` 8 with a value at most `0x10FFFF`, and `\N` must be
-   followed by `{`, a non-empty name and `}` (structure only); in bytes only `\x` is checked. The
+   followed by a Unicode character name or alias in braces. In bytes only `\x` is checked. The
    raw-ness of a middle comes from the prefix of the enclosing `FstringStart` or `TstringStart`,
    kept on a stack of flags with a depth index (`Nest`, no `Vec::pop`).
+   `tools/unicode_names.py` combines the pinned Python name database, the two ranges of
+   algorithmic Tangut names and Unicode 16.0.0 [NameAliases.txt](https://www.unicode.org/Public/16.0.0/ucd/NameAliases.txt).
+   The test enumerates every accepting path of the resulting automaton and checks all 155,475
+   lowercased spellings against the Unicode escape decoder. Named sequences are excluded.
+   `tools/gen_unicode_names.py` packs five 25-bit transitions per word in 128 pages. States with
+   identical continuations share an entry. Each state owns a distinct base offset, and the low byte
+   of the entry at base plus input must match the uppercased byte. A missing edge returns zero.
+   `Spec.UnicodeName` reads the translated pages. The proofs cover the lookup and scan for arbitrary
+   spans. The equality between the table's language and the Python database is tested at generation time.
 4. `check_int_digits` (`intTooLong`): a `Number` token that is a decimal integer (only digits and
    single underscores) with more than 4300 digits, underscores not counted. A number starting
    with `0` is exempt. All-zero integers are unlimited, and CPython 3.14.10 reads a nonzero
@@ -3019,9 +3028,6 @@ about `parse` are unchanged and add no hypothesis.
 
 Left as documented differences, none of which the pass can refuse:
 
-- `\N{name}` is checked for its structure only: `'\N{foo}'` is accepted here and refused by CPython,
-  because the lookup needs the Unicode name database, which a `no_std` crate with no dependency
-  does not have.
 - `barry_as_FLUFL`: `from __future__ import barry_as_FLUFL` is accepted as a feature, but it does
   not switch the `<>` check; `<>` stays refused and `!=` stays accepted. seedbed does not support
   `barry_as_FLUFL` by design.
@@ -4549,15 +4555,13 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   where pegen would loop forever. No repetition in `python.gram` can match empty, so it never
   shows.
 - Rejections made by actions are not modelled by the grammar: an alternative matches whenever its
-  items do. The check pass (Check pass) makes the ones that `ast.parse` makes and that need no
-  name database: `_PyPegen_concatenate_strings` (`b"a" "a"`), the conversion character of
+  items do. The check pass covers `_PyPegen_concatenate_strings` (`b"a" "a"`), the conversion character of
   `_PyPegen_formatted_value`, the escape errors of string decoding, `_PyPegen_checked_future_import`
   and `_PyPegen_ensure_real` and `_PyPegen_ensure_imaginary`, and the limit of 4300 digits in an
   integer literal. `_PyPegen_check_barry_as_flufl` refuses a `NOTEQUAL` token spelled `<>` (and
   `!=` under `barry_as_FLUFL`); `<>` is refused here by the grammar and `barry_as_FLUFL` is not
   supported.
-- Check pass lists the remaining exceptions for the `\N{name}` lookup, `barry_as_FLUFL`
-  and what only `compile` refuses.
+- Check pass lists the remaining exceptions for `barry_as_FLUFL` and what only `compile` refuses.
 - The import rules (`import_from` above all) leave the refusal of `from __future__ import <name>`
   to the check pass (`check_future_imports`). A relative level has no limit here beyond `u32`
   (`TooLarge`).
@@ -5211,14 +5215,14 @@ may stay in `Spec` namespaces for dot notation.
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
 - The example calls `parse_checked`, so the fixtures of the check pass go through `check` as well:
-  `resources/reject/checks/<kind>__<n>.py` (120 files, kinds `strings_mixed`, `conversion`,
+  `resources/reject/checks/<kind>__<n>.py` (146 files, kinds `strings_mixed`, `conversion`,
   `escape`, `int_digits`, `future`, `complex_part`) are refused by `ast.parse` and by seedbed, and
-  `resources/ast/checks/<kind>__<n>.py` (143 files, the same kinds) are valid near-misses compared
+  `resources/ast/checks/<kind>__<n>.py` (160 files, the same kinds) are valid near-misses compared
   tree for tree. `make ast ONLY=checks` runs both. `check.rs` has unit tests, and the specification
   has its examples (Check pass).
 - Known gaps that no fixture may cover yet: nesting beyond the parser budget, such as more than
   60 parentheses or 56 list displays at statement level, depending on position (`MAX_DEPTH`; CPython
-  accepts 200); decoded string values, `\N{name}` lookups and what only `compile` refuses (see Check
+  accepts 200); decoded string values and what only `compile` refuses (see Check
   pass).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
@@ -5684,7 +5688,6 @@ Where seedbed differs from CPython (details in the Tokens, Check pass and Known 
   only in `compile`), and a token list of more than 1431655765 significant tokens (`TooLarge`). The
   encoding declaration is read on lines that end at `\n` only, as `tokenize.detect_encoding` does, where
   the interpreter also ends a line at a lone `\r`.
-- A `\N{name}` escape with an unknown name is accepted here and refused by CPython's `ast.parse`.
 - Accepted by both, refused only by `compile`: duplicate parameter names, `case [*a, *b]`, duplicate
   mapping keys and the other symbol-table errors.
 - A few inputs that `tokenize` lets through and only `compile` refuses are refused by the tokenizer here
@@ -6222,7 +6225,7 @@ Differential runs of `ast.parse` against `parse_checked` (release build): 36075 
 stdlib and the fixtures (three seeds, 15 percent of the mutations replace a string with one of a list of string
 literals with escape, conversion and mixing errors) and 25000 programs from the targeted generator of
 `__future__` imports and complex literal patterns (`match` nested in every compound statement): no
-difference except the documented ones (`\N{foo}` names, and a leading U+FEFF character, which seedbed
+difference except the two gaps at the time (unknown `\N{foo}` names, since fixed, and a leading U+FEFF character, which seedbed
 reads as a byte order mark). Cost, release build, Apple silicon, a machine shared with
 other work (load average 30 to 50 at the time, minimum of 7 runs a file, the whole standard library
 without `site-packages`, 1863 files, 36.5 MB, 6.4 million tokens, tokens computed once): `parse` 1250 to

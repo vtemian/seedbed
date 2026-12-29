@@ -21,6 +21,7 @@ import native_keywords
 import native_lists
 import native_model
 import native_rules
+import native_unicode
 import native_xid
 import port_runtime
 
@@ -632,6 +633,31 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.conversion_letter-letter.ensures.model", body)
         self.assertNotIn("check-conversion_name_ok-returns-then-not-all_ascii", proof)
 
+    def test_unicode_certificate_binds_each_page_to_its_extracted_array(self):
+        source = (native_model.link.RATTLE / "src/check/unicode.rt").read_text()
+        names = ["pages", *(f"page_{i}" for i in range(128))]
+        data = {
+            name: {"body": f"{name} =\n  Array-make ⦃cα = code⦄ closed-abcd (xs_{name}) size_{name}",
+                   "uses": [["closed-abcd", "ml.SeedbedPython.FunsPart001"],
+                            ["closed-1234", "ml.Mathlib.Algebra.Group.Nat.Defs"]],
+                   "term_uses": [[f"size_{name}", "ml.SeedbedPython.FunsPart002"]]}
+            for name in names
+        }
+        proof = native_unicode.certificate("", source, data)
+        self.assertIn("closed-abcd as width, pages", proof)
+        self.assertIn("from ml.Mathlib.Algebra.Group.Nat.Defs use closed-1234", proof)
+        self.assertIn("size_page_127", proof.splitlines()[0])
+        self.assertIn("reveal word_code word (xs_page_127) size_page_127", proof)
+        self.assertIn("reveal page_code row (xs_pages) size_pages", proof)
+        self.assertIn("read_126 t, read_127 t", proof)
+        with self.assertRaisesRegex(ValueError, "128 Unicode name pages"):
+            native_unicode.certificate("", source.replace("PAGE_3:", "PAGE_4:"), data)
+        with self.assertRaisesRegex(ValueError, "128 words on Unicode name page 0"):
+            native_unicode.certificate("", source.replace("= [\n", "= [\n    0,\n", 1), data)
+        data["page_7"]["body"] = "page_7 = unexpected"
+        with self.assertRaisesRegex(ValueError, "unexpected extracted array for page_7"):
+            native_unicode.certificate("", source, data)
+
     def test_escape_and_digit_checks_cover_every_return_once(self):
         for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
@@ -640,7 +666,8 @@ class ImplementationLinks(unittest.TestCase):
         scans = original[original.index("pub check-scan_digits-loop-pos-init"):original.index("pub lexer-open-returns")]
         self.lib.write_text(needs + scans)
         check = native_model.native_check
-        for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
+        for step in (check.digit_step, check.digit_loop, check.escape_leaves, native_unicode.unicode_move,
+                     native_unicode.unicode_name, check.escape_steps,
                      native_model.native_no_escape.attach, check.string_scans, check.nest_steps, check.escape_loop):
             step(self.root, native_model.paths)
         check.stream_loop(self.root, native_model.paths)
@@ -649,11 +676,19 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for contract in ("digitloop.Finished source.now tokens.now", "escapeloop.Finished source.now tokens.now",
                          "neststeps.Token source.now tok nest.old nest.new", "stringescapes.Strung source.now tok",
-                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count",
+                         "escapestep.Step source.now at end bytes", "escapestep.Named source.now from end",
+                         "unicodename.Name source.now start end", "unicodemove.Move state letter",
+                         "unicodemove.Edge index",
+                         "hexloop.HexRun source.now from end count",
                          "noescape.Clear source.now start end"):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
-        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
+        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkUnicode", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
             self.assertEqual(2, invariants.count(walk))
+        self.assertIn("known.element-pages.is", proof)
+        self.assertIn("known.element-pages-2.is", proof)
+        self.assertIn("known.unicode_move-state.ensures.model", proof)
+        self.assertIn("known.unicode_edge-edge.ensures.model", proof)
+        self.assertIn("way.unicode_name.ensures.model", proof)
         for step, count in (("clear_begin", 1), ("clear_more", 1), ("clear_end", 2)):
             self.assertEqual(count, proof.count(f"{step} known.args.source.now"))
         self.assertIn("check-no_escape-returns-then-sub-lt32-clause-model known =", proof)
@@ -662,6 +697,10 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
+        for step in ("close_begin", "close_more", "close_end"):
+            self.assertEqual(1, proof.count(f"{step} known.args.source.now (known.args.from + 1) known.args.end"))
+        for branch in ("-then-byte_at-ne123", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-named_escape-returns{branch}-clause-model known ="))
         self.assertIn("check-int_digits_step-returns-then-byte_at-eq48-clause-model known =", proof)
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))

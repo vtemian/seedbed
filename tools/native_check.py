@@ -221,7 +221,7 @@ def escape_steps(target, paths):
       WalkClose now.source.now (now.args.from + 1) now.args.end now.pos;"""),
                (f"from Prim.Native.Nat use ◌+◌\n{home} CloseWalk as WalkClose",
                 f"{home} close_begin, close_more, close_end"),
-               (("loop-pos-init", f"close_begin {inputs} known.pos.result known.pos.is"),
+               (("loop-pos-init", f"close_begin {inputs} _ (grind default_tactic)"),
                 ("loop-pos-preserved", f"""close_more {inputs} known.loop-pos.pos known.next_text_byte-pos.result
     known.byte_at-then-pos-end.result known.loop-pos.invariant (grind default_tactic)
     known.byte_at-then-pos-end.ensures.model (grind default_tactic) known.next_text_byte-pos.ensures.exact""")))
@@ -237,7 +237,12 @@ def escape_steps(target, paths):
                 known.loop-pos.invariant (elim known.not-then-pos-end.branch [
                   | inl way ↦ inl (grind default_tactic)
                   | inr way ↦ inr (grind default_tactic, way.byte_at-then-pos-end.result,
-                      way.byte_at-then-pos-end.ensures.model, grind default_tactic) ]), grind default_tactic)))""",
+                      way.byte_at-then-pos-end.ensures.model, grind default_tactic) ]),
+            elim known.after-if-pos-end-2.branch [
+              | inl way ↦ inl (way.if-pos-end-2.is, grind default_tactic, way.unicode_name.result,
+                  (λ src p q text start stop. way.unicode_name.ensures.model src p q text
+                      (known.start.is ∙ start) stop), grind default_tactic)
+              | inr way ↦ inr (grind default_tactic, grind default_tactic) ])))""",
           })
     paths(target, "check", "wide_escape", "fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape",
           "EscapeStep", "Wide", "wide_escape_model", (), ("source.now", "from", "end"))

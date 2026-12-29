@@ -7,6 +7,7 @@ from pathlib import Path
 import gen_dispatch
 import gen_parser_frames
 import gen_tree
+import gen_unicode_names
 import gen_xid
 
 ROOT = Path(__file__).resolve().parent.parent / "rattle/python"
@@ -60,6 +61,7 @@ def outputs() -> dict[Path, str]:
     dispatch = ROOT / "src/parser/dispatch.rt"
     dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
     return {
+        ROOT / "src/check/unicode.rt": gen_unicode_names.render(rattle=True),
         ROOT / "src/lexer/xid.rt": gen_xid.render().replace("pub(super) fn ", "#[total]\npub(super) fn "),
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),

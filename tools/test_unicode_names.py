@@ -3,6 +3,7 @@ import hashlib
 import unittest
 from collections import defaultdict
 
+import gen_unicode_names
 import unicode_names
 
 
@@ -19,6 +20,12 @@ class UnicodeNames(unittest.TestCase):
     def test_accepts_exactly_the_character_names(self):
         names = {name.encode("ascii") for name in unicode_names.names()}
         table = unicode_names.build(list(names))
+        pages = gen_unicode_names.pages(table.edges)
+        self.assertEqual(len(pages), 128)
+        for i in range(81920):
+            word = pages[i // 640][i // 5 % 128]
+            edge = (word >> (i % 5 * 25)) % 33554432
+            self.assertEqual(edge, table.edges[i] if i < len(table.edges) else 0)
         children = defaultdict(list)
         for index, edge in enumerate(table.edges):
             if edge:

@@ -4175,6 +4175,15 @@ a shorter span or invalid bounds send the span through the original
 escape decoder. `Proofs.CheckEscapeScan` proves that every span the
 decoder skips is free of escape errors.
 
+After finding the closing brace of a nonempty `\N{...}` escape, the
+decoder checks the name against the single-character names and aliases
+of Unicode 16.0.0. ASCII case is ignored. Spacing and hyphens must match.
+`linked/UnicodeMove.antt` connects the packed transition table to the
+extracted lookup. `linked/UnicodeName.antt` follows the state through
+the name, including an early return on an unknown transition.
+`linked/EscapeStep.antt` uses that answer when deciding whether to
+advance past the brace or report the original backslash.
+
 `linked/ConstantWord.antt` follows each decoded letter of an identifier
 that could normalize to `None`, `True` or `False`. The lexer preserves
 the raw name. The check rejects aliases of those three constants and
