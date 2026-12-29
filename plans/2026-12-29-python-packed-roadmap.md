@@ -1,0 +1,109 @@
+# Packed Python in Rust and Lean
+
+The reference is [032e901c](https://github.com/vtemian/seedbed/commit/032e901c01e9d22a8f0d283a73636ca0d2176f73).
+The [coverage report](2026-12-29-python-packed-coverage.md) tracks which
+claims have evidence. A smaller row alone does not establish a saving.
+Measure the number of promoted rows, the space retained between files and
+the cost of decoding on the path consumers use.
+
+## What must stay observable
+
+* Keep `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`. Keep
+  `Token.range`, the public vectors in `Tree` and the references returned
+  by `seedbed_python_ast::Ast`. Callers can supply tokens and trees that
+  the lexer and parser would never produce.
+* Preserve trivia, every byte offset, order, end position, node ID, list,
+  error variant and error priority. Distinguish the raw parse from the
+  checked result. Retain all 199 grammar rules and the seven checks in
+  `Spec.check`, including `invalidField`.
+* Preserve the budget charged at each descent, speculative writes, memo
+  seeds, the 800-unit depth limit and existing size errors. An offset
+  beyond 32 bits must survive. Do not rely on ordered spans for arbitrary
+  supplied tokens or on equal ranges for caller-constructed nodes.
+* Keep the independent Lean specifications and theorem inventory. The
+  generated model must come from the Rust under review. Existing file
+  agreement alone leaves some errors and offsets unconstrained. Prove
+  exact read and state transitions where the representation changes and
+  compare raw results, including errors, in addition to the grammar proofs.
+
+## Checkpoints
+
+1. Freeze an ordinary release and profile stage costs, heap use and
+   representation sizes. Keep project and standard library input manifests
+   separate from the training set.
+2. Reduce number lookahead at separators. Compare all following bytes,
+   keyword exceptions, malformed numbers and remaining-input boundaries.
+   Prove the same lexical end and error through `end_of_number_eq`.
+3. Decouple logical memo rows from the physical layout. Use the existing
+   read and write contracts as the boundary with the grammar proofs.
+   Pack primary and expression into two 32-bit codes, with a relative
+   length and a full row for exceptions. Prove promotion preserves **all**
+   14 logical entries before the selected write. Add bitwise OR sharing
+   only when the complete answer agrees. Exercise collisions, overwrites,
+   misses, high IDs, long spans and neighboring rows.
+4. Pack significant tokens into 12-byte rows. Check both endpoints.
+   Retain full-width exceptional ranges and prove that decoding the whole
+   vector gives exactly the former filter, including string opener indices.
+   Apply size bounds on significant positions only.
+5. Add a 32-byte common node representation. Preserve complete uncommon
+   nodes, distinct spans and optional metadata in wide storage. Prove
+   append, lookup, stable earlier reads, all sequence vectors, root and
+   pattern tracking against the full tree. Offer compact results without
+   forcing existing consumers to expand a second tree.
+6. Reuse token, memo, opener, tree and list allocations across files.
+   Prove reset from arbitrary prior contents, including partial state on
+   each error path. Exercise big/small alternation, repeated malformed
+   files, empty files and success after lexical, parse and check failures.
+   Include buffer destruction and evaluate a retention limit.
+7. Measure blocks of ASCII name characters, keyword selection, runs of
+   spaces, bracket handling, numbers and string bodies. Prove exact exits
+   into the ordinary scanner at a separator, Unicode, interpolation,
+   ambiguity or a short tail. Check NUL, BOM, CRLF and truncated UTF-8.
+8. Compare cached primary suffix dispatch, binary precedence descent,
+   generator and slice probes, positional and keyword gathers, statement
+   dispatch and assignment lookahead. Check budgets including zero,
+   chained assignments, walruses, decorators and soft keywords. Each
+   shortcut must preserve the state later alternatives can observe.
+9. Derive a sufficient condition for passing the token checks while lexing.
+   Keep the ordered retry for uncertain inputs, full checks on supplied
+   tokens, future imports and reachable pattern checks. Test competing
+   errors, Unicode aliases, debug fields, escapes and digit limits.
+10. Compose results at public boundaries and compare with the frozen
+    implementation and CPython 3.14.10. Repeat the matrix on the integration
+    candidate. Retain the verified standard path where a change regresses.
+
+Split these checkpoints further at independently verifiable interfaces.
+Keep each behavior change with its tests, translation and proofs. Run
+the repository hook on the exact staged tree and verify the resulting
+commit before the next change. Keep Rattle independent of production.
+
+## Measurement protocol
+
+Use the CPython 3.14.10 `Lib` tree and the five revisions and Python
+inventory hashes in [projects.py](../tools/perf/projects.py). Record the
+rejections of each parser before selecting their common inputs. Include
+the intentional Django syntax error in qualification only. Compare exact
+token and tree dumps separately from the timed workload.
+
+Use the same native host, CPU, file order, input buffer policy, driver
+scope and training policy within each comparison. Start with untrained
+release builds. For trained runs freeze sorted top-level `tools/*.py`
+outside all six evaluation sets. Record hashes of inputs and executables.
+Run Rust and Ruff on ARM64. Include both Rattle variants only in a separate
+matched native x86-64 comparison on a quiet worker with sufficient reserve.
+
+Run a warmup and rotate fresh processes over complete cycles for path,
+reverse path, largest first, smallest first, alternating extremes and
+rank-based shuffles with published seeds. Exclude file I/O. Time
+tokenization, parsing, checks and destruction including final buffers.
+Report per-corpus medians, spread, paired changes, MB/s, peak process
+RSS, allocated bytes and blocks, executable size and proof cost. Separate
+profiling from timing and report driver overhead. Compare the candidate
+with its predecessor and with the base. The goal is at least 20% lower
+elapsed time (25% higher throughput at fixed bytes) and less memory.
+
+The reference experiments are [storage](https://github.com/vtemian/seedbed/pull/14),
+[dispatch](https://github.com/vtemian/seedbed/pull/18) and
+[sharing and probes](https://github.com/vtemian/seedbed/pull/30).
+Their generated optimizations have differential tests. Each Rust change
+needs its own evidence against the translated functions.
