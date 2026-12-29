@@ -32,7 +32,7 @@ table is a requirement until the proof column identifies its witness.
 | Area | Required result | Rust | Lean proof | Tests and measurements |
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
-| Memo | Eight bytes per common row, lossless promotion and sharing | Original layout | Logical reads and writes proved for the original layout | Packed cases open |
+| Memo | Eight bytes per common row, lossless promotion and sharing | Original layout | Logical reads and writes, single-entry encoding model | Lean boundary examples, Rust packing open |
 | Token storage | Twelve bytes per common token, exact filter and wide spans | Open | Open | Open |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
@@ -245,3 +245,21 @@ out-of-bounds reads, without assuming valid storage. On a valid table
 logical entries. `memo_put_stored` changes only the requested position
 and rule. These results cover the original 20-byte rows. Packing also
 requires proving that promotion copies the existing entries exactly.
+
+The [entry model](../lean/Proofs/Parser/MemoCode.lean) reserves zero
+for an unknown result and one for a failed match. A match uses
+`2 + 1024 * node + (end - pos)`. To keep a complete block of lengths
+for each node, encode directly only for node IDs below 2,097,151,
+lengths from 0 to 1,023 and positions within the existing parser
+limit. Earlier ends and larger values select the side table. This
+position is a token index. Byte offsets do not enter the encoding.
+
+`encode_cases` proves that every entry either requests a spill or
+fits below 2³¹ and decodes exactly. `shared` proves that equal direct
+codes at the same position denote equal results. `decode_bounds`
+covers arbitrary words, including ones no encoder emits. In particular
+any decoded match has an end below 4,294,967,294, the limit for storing
+an end in the original slot. The examples check the last full block,
+the length boundary, an earlier end and out-of-range positions and IDs.
+These are Lean model results. The Rust bridge and promotion proof remain
+open.
