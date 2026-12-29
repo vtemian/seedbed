@@ -8,6 +8,7 @@ ghost { from native.List use get_elem?, get_or, set };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
+ghost { use Rattle.seedbed_python.specs.StringToken as literals };
 
 const MAX_NESTED_STRINGS: usize = 149;
 const MAX_NESTED_FIELDS: usize = 3;
@@ -277,6 +278,9 @@ pub(crate) fn lex_string_start(
 ) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { length source.now ≤ quote_at }
+    ensures exact {
+        (state.new, result) ≡ literals.begin source.now state.old quote_at interpolation raw
+    }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }

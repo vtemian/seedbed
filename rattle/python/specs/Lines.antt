@@ -6,8 +6,11 @@ use Rattle.seedbed_python.specs.NameToken as word
 use Rattle.seedbed_python.specs.OperatorToken as punctuation
 use Rattle.seedbed_python.specs.Delimiters as delimiters
 use Rattle.seedbed_python.specs.Numerals as numerals
+use Rattle.seedbed_python.specs.StringToken as literals
+from Rattle.seedbed_python.specs.Names use starts
+from Rattle.seedbed_python.specs.Strings use letter
 from RattleGenerated.Prelude use
-    Bool, Err, List, None, Ok, Result, Some, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌,
+    Bool, Err, List, None, Ok, Result, Some, cond, eqb, false, inl, inr, length, ltb, true, ℕ, ◌&&◌, ◌+◌,
     ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or
 from std.List use [], ◌++◌, ◌∷◌
@@ -120,7 +123,45 @@ AtToken s start new result =
     (word.Candidate s start.pos → word.Step s start new result) ×
     (punctuation.Candidate s start.pos → punctuation.Step s start new result) ×
     (delimiters.Special s start.pos → delimiters.Step s start new result) ×
-    (numerals.Candidate s start.pos → numerals.Step s start new result)
+    (numerals.Candidate s start.pos → numerals.Step s start new result) ×
+    (literals.Lead (get_or s start.pos 0) → literals.Step s start new result)
+
+abbrev Other : List ℕ → ℕ → Type 0
+Other s i =
+    let c = get_or s i 0 in
+    (c ≡ 35) ⊎ BreakAt s i ⊎ numerals.Candidate s i ⊎
+    ((c ≡ 40) ⊎ (c ≡ 91) ⊎ (c ≡ 123) ⊎ (c ≡ 41) ⊎ (c ≡ 93) ⊎ (c ≡ 125) ⊎ (c ≡ 58) ⊎ (c ≡ 33)) ⊎
+    punctuation.Candidate s i
+
+pub token_unique : (s : List ℕ) (x y z : Lexer) (r t : Result (Unit {0}) LexError) →
+    AtToken s x y r → AtToken s x z t → y ≡ z × r ≡ t
+token_unique s x y z r t a b =
+    let c = get_or s x.pos 0 in
+    let name : word.Candidate s x.pos → y ≡ z × r ≡ t = λ h.
+        word.unique s x y z r t (a.2 h) (b.2 h) in
+    let first : literals.Lead c ⊎ ((starts c ≡ true) × letter c ≡ 0) ⊎ Other s x.pos = grind in
+    elim first [
+      | inl lead ↦ literals.decide s x y z r t (a.6 lead) (b.6 lead) name
+      | inr rest ↦ elim rest [
+          | inl ordinary ↦ name (literals.not_letter s x.pos ordinary.0 ordinary.1)
+          | inr other ↦ elim other [
+              | inl hash ↦ grind only ((a.0 hash).0, (b.0 hash).0,
+                  comment_step_unique s x y z (a.0 hash).1 (b.0 hash).1)
+              | inr line ↦ elim line [
+                  | inl br ↦ grind only (a.1 br, b.1 br)
+                  | inr code ↦ elim code [
+                      | inl num ↦ numerals.unique s x y r z t (a.5 num) (b.5 num)
+                      | inr symbol ↦ elim symbol [
+                          | inl mark ↦
+                              let special : delimiters.Special s x.pos = grind only mark in
+                              grind only (a.4 special, b.4 special)
+                          | inr op ↦ punctuation.unique s x y z r t (a.3 op) (b.3 op)
+                        ]
+                    ]
+                ]
+            ]
+        ]
+    ]
 
 abbrev pub AtRead : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Result ℕ LexError → Type 0
 AtRead s ready new result scan =
