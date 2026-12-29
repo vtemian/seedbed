@@ -1,0 +1,68 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, children, cons, nil, moduleNode, pass
+from Rattle.seedbed_python.specs.ArenaGrowth use slice, push
+from Rattle.seedbed_python.specs.ArenaRead use
+    Read, pure, fail, map, many, slots, each, meaning, Means, grow
+from RattleGenerated.Prelude use Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev key : ℕ → Id
+key i = record { field-0 = i }
+
+abbrev span : Span
+span = record { start = 2; end = 6 }
+
+abbrev stmt : Raw
+stmt = record { kind = rt.Stmt rt.tree-Stmt.Pass; range = span }
+
+abbrev root : Raw
+root = record {
+    kind = rt.Mod (rt.tree-Mod.Module (record { start = 0; len = 1 }) (record { start = 1; len = 0 }));
+    range = span
+}
+
+abbrev arena : Tree
+arena = record {
+    nodes = [ stmt, root ]; lists = [ key 0 ]; identifiers = [];
+    optional_lists = [ None, Some (key 0) ]; cmp_operators = []; root = key 1
+}
+
+abbrev example : Raw → Read Node
+example n = elim n.kind [
+  | rt.Stmt rt.tree-Stmt.Pass ↦ pure (pass n.range)
+  | rt.Mod (rt.tree-Mod.Module body _) ↦ map (λ xs. moduleNode (children xs)) (many body)
+  | _ ↦ fail
+]
+
+abbrev expected : Node
+expected = moduleNode (cons (pass span) nil)
+
+pub complete : Means example arena (key 1) expected
+unfolding meaning each children
+complete = (2, refl)
+
+pub missing_depth : meaning example arena 1 (key 1) ≡ None
+unfolding meaning each
+missing_depth = refl
+
+pub missing_id : meaning example (record arena { lists = [ key 3 ] }) 2 (key 1) ≡ None
+unfolding meaning each
+missing_id = refl
+
+pub short_list : slice arena.lists 0 2 ≡ None
+short_list = refl
+
+pub empty_slice : slice arena.lists 4 0 ≡ Some []
+empty_slice = refl
+
+pub optional_keys :
+    (slots (record { start = 0; len = 2 })).run arena (meaning example arena 1) ≡
+      Some [ None, Some (pass span) ]
+unfolding meaning each
+optional_keys = refl
+
+pub after_push : (n : Raw) →
+    Means example (record arena { nodes = arena.nodes ++ [ n ] }) (key 1) expected
+after_push n = grow example arena _ (push arena n) (key 1) expected complete
