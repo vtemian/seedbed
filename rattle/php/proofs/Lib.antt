@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, Err, None, refl, ℕ, inl, inr, ◌≡◌
+from RattleGenerated.Prelude use ThisTarget, Ok, Err, None, refl, ℕ, inl, inr, ◌≡◌
 from Prim.Native.Nat use ◌-◌, suc
 from native.List use length
 mod proofs ⦃this_target : ThisTarget⦄ where
@@ -70,6 +70,12 @@ from Rattle.seedbed_php.crate.needs use check-parse_checked-returns-in_err-nodes
     check-parse_checked-returns-in_err-nodes-clause-language-goal,
     check-parse_checked-returns-clause-grammar-goal,
     check-parse_checked-returns-clause-language-goal
+
+use Rattle.seedbed_php.specs.History as history
+from Rattle.seedbed_php.crate.needs use parser-parse-returns-in-Accepted-clause-verified-goal,
+    parser-parse-returns-in-Rejected-clause-verified-goal,
+    check-parse_checked-returns-in_err-nodes-clause-verified-goal,
+    check-parse_checked-returns-clause-verified-goal
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
@@ -339,4 +345,28 @@ pub check-parse_checked-returns-clause-language {𝓁} : check-parse_checked-ret
 check-parse_checked-returns-clause-language known =
     let p = known.parse-nodes in
     checked.language {s = known.args.source.now} known.if-check.value
+        (p.result, p.ensures.value, grind default_tactic)
+
+pub parser-parse-returns-in-Accepted-clause-verified {𝓁} : parser-parse-returns-in-Accepted-clause-verified-goal {𝓁}
+parser-parse-returns-in-Accepted-clause-verified known =
+    let scan = known.tokenize-tokens.ensures in
+    history.verified (Ok known.borrow-step-2.new) scan.value scan.layout
+        (parser-parse-returns-in-Accepted known)
+
+pub parser-parse-returns-in-Rejected-clause-verified {𝓁} : parser-parse-returns-in-Rejected-clause-verified-goal {𝓁}
+parser-parse-returns-in-Rejected-clause-verified known =
+    let scan = known.tokenize-tokens.ensures in
+    history.verified (Err known.in-Rejected.field-0) scan.value scan.layout
+        (parser-parse-returns-in-Rejected known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-verified {𝓁} : check-parse_checked-returns-in_err-nodes-clause-verified-goal {𝓁}
+check-parse_checked-returns-in_err-nodes-clause-verified known =
+    let p = known.parse-nodes in
+    history.agree {b = (Err known.in_err-nodes.field-0)} p.ensures.verified
+        (p.result, p.ensures.value, grind default_tactic)
+
+pub check-parse_checked-returns-clause-verified {𝓁} : check-parse_checked-returns-clause-verified-goal {𝓁}
+check-parse_checked-returns-clause-verified known =
+    let p = known.parse-nodes in
+    history.agree {b = known.if-check.value} p.ensures.verified
         (p.result, p.ensures.value, grind default_tactic)
