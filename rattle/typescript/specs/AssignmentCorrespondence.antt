@@ -1,0 +1,137 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod AssignmentCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, enter
+from Rattle.seedbed_typescript.specs.Goals use operand-in
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.UnaryDecision use operand
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.AssignmentForms use assignment-in
+from Rattle.seedbed_typescript.specs.AssignmentGrammar cap use Generator, Star, Start, Ordinary, Decline, resume,
+    Match, calls, exhausted, bare, yield-value, arrow-error, arrow-body, binary-error, binary, invalid-target, write,
+    middle-error, missing-colon, conditional
+use Rattle.seedbed_typescript.specs.AssignmentRules cap as local
+use Rattle.seedbed_typescript.specs.ArrowTrial as trial
+use Rattle.seedbed_typescript.specs.ArrowTrialProof cap as arrows
+use Rattle.seedbed_typescript.specs.ArrowChoice cap as choices
+
+pub yield-test : (a : Parser) (answer : Bool) → local.Yields a answer ↔ ((answer ≡ true) ↔ Generator a)
+yield-test a answer =
+    let token : (a.token.kind ≡ 127) ⊎ ¬ (a.token.kind ≡ 127) = grind in
+    let flag : (a.generator ≡ true) ⊎ (a.generator ≡ false) = grind in
+    (λ h. elim token [
+       | inr miss ↦ grind only (miss, h.0 miss)
+       | inl hit ↦ elim flag [
+           | inl inside ↦ grind only (hit, inside, h.1 hit inside)
+           | inr outside ↦
+               let d = (operand (enter a) answer).0 (h.2 hit outside) in
+               grind only (hit, outside, d)
+         ]
+     ], λ h. (λ miss. grind only (miss, h), λ hit inside. h.1 (hit, inl inside),
+        λ hit outside. (operand (enter a) answer).1
+            (λ ok. grind only (outside, (h.0 ok).1), λ look. h.1 (hit, inr look))))
+
+begin : {a p : Parser} → local.Yield a p ↔ Start a p
+begin {a} {p} =
+    (λ h. (h.0, ((yield-test a true).0 h.1).0 refl, (advance {a = enter a} {b = p}).0 h.2),
+     λ h. (h.0, (yield-test a true).1 (λ _. h.1, λ _. refl), (advance {a = enter a} {b = p}).1 h.2))
+
+normal : {a : Parser} → local.Ordinary a ↔ Ordinary a
+normal {a} =
+    (λ h. (h.0, λ hit. absurd (grind only ((((yield-test a false).0 h.1).1 hit)))),
+     λ h. (h.0, (yield-test a false).1 (λ bad. absurd (grind only (bad)), λ hit. absurd (h.1 hit))))
+
+star : {p q : Parser} → Take 42 p q ↔ Star p q
+star {p} {q} =
+    let test : (p.token.kind ≡ 42) ⊎ ¬ (p.token.kind ≡ 42) = grind in
+    let emit = emission {k = 42} {a = p} {b = q} in
+    (λ h. elim test [
+       | inl hit ↦ inl (hit, emit.0 (h.0 hit))
+       | inr miss ↦ inr (miss, h.1 miss)
+     ], λ h. (λ hit. emit.1 (grind only (hit, h)), λ miss. grind only (miss, h)))
+
+fall : {allow : Bool} {a : Parser} → (d : local.Infix allow a) →
+    (h : Decline allow a) × trial.calls h.1 ≡ choices.Required d.1
+fall {a = a} d =
+    let t = arrows.extract d.1 in (((normal {a = a}).0 d.0, t.0), t.1)
+
+pub extract : {allow : Bool} {a b : Parser} {r : Step} →
+    (d : local.Derive (assignment-in allow) a b r) → (h : Match allow a b r) × calls h ≡ local.Assignment d
+extract (local.depth limit err) = (exhausted limit err.0 err.1, refl)
+extract (local.bare-yield {a} {p} d stop eq) = (bare {p = p} ((begin {a = a} {p = p}).0 d) stop eq, refl)
+extract (local.yielded {a} {p} {q} {x} d more op _ eq) =
+    (yield-value {p = p} {q = q} {x = x} ((begin {a = a} {p = p}).0 d) more ((star {p = p} {q = q}).0 op) eq, refl)
+extract (local.probe-error {a} d bad) =
+    let t = arrows.extract bad in (arrow-error ((normal {a = a}).0 d) t.0, t.1)
+extract (local.lambda {a} d ok) =
+    let t = arrows.extract ok in (arrow-body ((normal {a = a}).0 d) t.0, t.1)
+extract (local.infix-error d _) =
+    let t = fall d in (binary-error t.0, rw t.1 refl)
+extract (local.plain {p = p} d missing op eq) =
+    let t = fall d.0 in (binary {p = p} t.0 missing op eq, rw t.1 refl)
+extract (local.invalid {p = p} d op bad err) =
+    let t = fall d.0 in (invalid-target {p = p} t.0 op bad err.0 err.1, rw t.1 refl)
+extract (local.assign {p = p} {q} {x} d op target emit _ eq) =
+    let t = fall d.0 in
+    (write {p = p} {q = q} {x = x} t.0 op target ((emission {k = p.token.kind} {a = p} {b = q}).0 emit) eq, rw t.1 refl)
+extract (local.true-error {p = p} {q} d _) =
+    let t = fall d.0.0 in
+    (middle-error {p = p} {q = q} t.0 (d.1, (emission {k = 58} {a = p} {b = q}).0 d.2), rw t.1 refl)
+extract (local.missing-colon {p = p} {q} {x} d _ missing err) =
+    let t = fall d.0.0 in
+    (missing-colon {p = p} {q = q} {x = x} t.0 (d.1, (emission {k = 58} {a = p} {b = q}).0 d.2) missing err.0 err.1, rw t.1 refl)
+extract (local.conditional {p = p} {q} {x} {y} {z} d _ colon emit _ eq) =
+    let t = fall d.0.0 in
+    (conditional {p = p} {q = q} {x = x} {y = y} {z = z} t.0
+        (d.1, (emission {k = 58} {a = p} {b = q}).0 d.2) colon
+        ((emission {k = 59} {a = resume q x} {b = y}).0 emit) eq, rw t.1 refl)
+
+restore : {allow : Bool} {a : Parser} → (h : Decline allow a) → Children (trial.calls h.1) →
+    (d : local.Infix allow a) × choices.Required d.1 ≡ trial.calls h.1
+restore {a = a} h kids =
+    let t = arrows.replay h.1 kids in (((normal {a = a}).1 h.0, t.0), t.1)
+
+pub replay : {allow : Bool} {a b : Parser} {r : Step} →
+    (h : Match allow a b r) → Children (calls h) → Run (operand-in allow a b r)
+replay (exhausted limit eq e) kids = node (local.depth limit (eq, e)) kids
+replay {a = a} (bare {p} d stop eq) kids =
+    node (local.bare-yield {p = p} ((begin {a = a} {p = p}).1 d) stop eq) kids
+replay {a = a} (yield-value {p} {q} {x} d more op eq) kids =
+    node (local.yielded {p = p} {q = q} {x = x} ((begin {a = a} {p = p}).1 d) more
+        ((star {p = p} {q = q}).1 op) (project (kids _ refl)) eq) kids
+replay {a = a} (arrow-error d bad) kids =
+    let t = arrows.replay bad kids in node (local.probe-error ((normal {a = a}).1 d) t.0) (rw t.1 kids)
+replay {a = a} (arrow-body d ok) kids =
+    let t = arrows.replay ok kids in node (local.lambda ((normal {a = a}).1 d) t.0) (rw t.1 kids)
+replay (binary-error d) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.infix-error t.0 (project (kids _ (inr refl)))) (rw t.1 kids)
+replay (binary {p} d missing op eq) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.plain {p = p} (t.0, project (kids _ (inr refl))) missing op eq) (rw t.1 kids)
+replay (invalid-target {p} d op bad eq e) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.invalid {p = p} (t.0, project (kids _ (inr refl))) op bad (eq, e)) (rw t.1 kids)
+replay (write {p} {q} {x} d op target emit eq) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.assign {p = p} {q = q} {x = x} (t.0, project (kids _ (inr (inl refl)))) op target
+        ((emission {k = p.token.kind} {a = p} {b = q}).1 emit) (project (kids _ (inr (inr refl)))) eq) (rw t.1 kids)
+replay (middle-error {p} {q} d test) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.true-error {p = p} {q = q}
+        ((t.0, project (kids _ (inr (inl refl)))), test.0, (emission {k = 58} {a = p} {b = q}).1 test.1)
+        (project (kids _ (inr (inr refl))))) (rw t.1 kids)
+replay (missing-colon {p} {q} {x} d test missing eq e) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.missing-colon {p = p} {q = q} {x = x}
+        ((t.0, project (kids _ (inr (inl refl)))), test.0, (emission {k = 58} {a = p} {b = q}).1 test.1)
+        (project (kids _ (inr (inr refl)))) missing (eq, e)) (rw t.1 kids)
+replay (conditional {p} {q} {x} {y} {z} d test colon emit eq) kids =
+    let t = restore d (λ g i. kids g (inl i)) in
+    node (local.conditional {p = p} {q = q} {x = x} {y = y} {z = z}
+        ((t.0, project (kids _ (inr (inl refl)))), test.0, (emission {k = 58} {a = p} {b = q}).1 test.1)
+        (project (kids _ (inr (inr (inl refl))))) colon ((emission {k = 59} {a = resume q x} {b = y}).1 emit)
+        (project (kids _ (inr (inr (inr refl))))) eq) (rw t.1 kids)

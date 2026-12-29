@@ -40,7 +40,7 @@ field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField,grammar=PhraseResult.Field	FieldDriver.total
 class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning,grammar=PhraseResult.Member	MemberDriver.total
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar=PhraseGrammar.Commas,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
-parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
+parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning,grammar=PhraseResult.Assignment	ExpressionDriver.total
 arrow_start	composition	derivation=Links.ArrowProbe,grammar=PhraseResult.ArrowProbe	ArrowProbeDriver.total
 try_arrow	composition	derivation=Links.ArrowDecision,grammar=ArrowTrialResult.Trial	ArrowChoiceDriver.total
 arrow_signature	composition	derivation=Links.ArrowSignature,grammar=PhraseResult.ArrowSignature	ArrowProbeDriver.signature

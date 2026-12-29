@@ -1099,6 +1099,23 @@ first colon belongs to the conditional. In `x = c ? (a) : b => b : z;`
 it introduces a return type. The unit test `conditional_arrow_depth`
 checks that one extra unary operator in a provisional body returns 2321.
 
+The 82 `arrow-colon` fixtures compare TS and TSX against TypeScript 5.9.3.
+Replaying the same inputs against 6.0.3 gave the same token rows, accepted
+trees and first parse errors. The binary at `2fe4ce7b9` accepted 18 invalid
+files and returned 26 wrong first diagnostics. All 82 matched at `ce48bfa41`.
+For `p ? c ? async(x): y => await.foo : z;` the attempted async body
+reports TS1109 at byte 28. [ArrowRecovery](specs/ArrowRecovery.antt) finds
+the following colon across a member name, an optional empty call, an empty
+pair of parentheses or the closing brace in `{return await}`. A closing
+delimiter needs its own opening token in that body. The cursor stays at the
+error. The assignment `await = n` can still belong to an ordinary arrow.
+
+Recovery is bounded. In a separate set of twelve longer variants the
+compiler rejected all twelve and Rattle accepted ten. Replace `await.foo`
+above with `await.foo(x)`, `await.foo.bar`, `await.x[0]`, `await.x().y`,
+`await()()`, `await().x`, `{return await;}`, `{return (await)}`,
+`await?.(x)` or `await.x + 1` to reproduce those false acceptances.
+
 Another 572 cases cover contextual single parameters, bare generator
 yields, line breaks before arrows and JSDoc function return annotations.
 A single parameter after `async` needs the arrow on the same line.
@@ -2022,6 +2039,40 @@ switches, cases and individual clauses to their child goals. These proofs use
 the same transported statement derivation. Dropping the final block from the
 `finally` path failed verification.
 
+[AssignmentGrammar](specs/AssignmentGrammar.antt) covers all twelve
+outcomes of `operand-in`. A yield operand enables return annotations.
+The middle arm of a conditional disables them for an uncertain arrow
+and admits `in`. Only a successful arm restores the saved `no_in` flag
+before testing for a colon. The other arm inherits the caller's mode.
+[AssignmentCorrespondence](specs/AssignmentCorrespondence.antt) preserves
+the exact child requests in both directions. Even a plain operand retains
+the unsuccessful arrow trial followed by the precedence parse.
+
+All twelve returns of [parse_expr](src/parser/expression.rt) require
+[PhraseResult.Assignment](specs/PhraseResult.antt). This includes the fast
+name path and failure of the second depth check on that path. At the actual
+limit of 256 the proposed state and result equal the returned pair exactly
+when the grammar derives them. Ordinary answers persist at larger limits.
+`Ready cap 6 a` suffices to exclude exhaustion. Fixing the return annotation
+mode to false in the contract failed all twelve proofs.
+
+The `assignment-context` group has 66 TS and TSX cases. In a generator,
+`c ? yield*(a): b => b;` needs another colon after the arrow body.
+Replacing `yield*` with `k=` lets the parser reconsider the arrow and use
+the existing colon. In `for (x = c ? y in p : z in q);`, the first `in`
+belongs to the middle arm and the second introduces the loop's expression.
+The compiler comparisons include first diagnostics for malformed arms,
+missing operands, invalid targets and bare yields across line breaks.
+
+[ArrowTrialResult](specs/ArrowTrialResult.antt) checks all eight exits
+from `try_arrow`. Its grammar determines the final state and answer,
+including rollback and errors. A clear answer is stable at larger limits.
+One phase of room at entry suffices because the head advances before
+the recursive body starts. Dropping the speculative body, allowing rollback
+after TS2321 or preferring a saved TS1005 to TS2321 broke the proof.
+Changing the yield operand mode or disabling `in` in the middle arm broke
+the assignment correspondence.
+
 [AssignmentReplay](specs/AssignmentReplay.antt) transports yields, arrow
 probes, assignment targets, both arms of conditionals and the expression or
 block body of an arrow. Omitting the true arm of a conditional from the
@@ -2207,7 +2258,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-seven of the 54 goal constructors have separate bodies
+statement series. Forty-eight of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2216,8 +2267,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template`, `unary-in`, `property` and `probe`.
-The other seven use
+`doc-parameter`, `template`, `unary-in`, `property`, `probe` and `operand-in`.
+The other six use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2239,7 +2290,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same seven pending child bodies remain.
+structural check rules. The same six pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and

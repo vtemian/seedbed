@@ -299,6 +299,66 @@ parser-expression-parse_expr-returns-clause-run known =
         ]
     ]
 
+pub parser-expression-parse_expr-returns-in_err-enter-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-enter-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-enter-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-enter-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-parse_expr-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-try_arrow-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-try_arrow-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-try_arrow-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-try_arrow-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-parse_binary-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-parse_binary-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-parse_binary-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-parse_binary-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-run known)
+
+pub parser-expression-parse_expr-returns-then-not-take-clause-grammar :
+    needs.parser-expression-parse_expr-returns-then-not-take-clause-grammar-goal
+parser-expression-parse_expr-returns-then-not-take-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-then-not-take-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-enter-2-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-enter-2-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-enter-2-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-enter-2-clause-run known)
+
+pub parser-expression-parse_expr-returns-then-matches-clause-grammar :
+    needs.parser-expression-parse_expr-returns-then-matches-clause-grammar-goal
+parser-expression-parse_expr-returns-then-matches-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-then-matches-clause-run known)
+
+pub parser-expression-parse_expr-returns-then-matches-2-clause-grammar :
+    needs.parser-expression-parse_expr-returns-then-matches-2-clause-grammar-goal
+parser-expression-parse_expr-returns-then-matches-2-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-then-matches-2-clause-run known)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-grammar :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-grammar-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-run known)
+
+pub parser-expression-parse_expr-returns-clause-grammar :
+    needs.parser-expression-parse_expr-returns-clause-grammar-goal
+parser-expression-parse_expr-returns-clause-grammar known =
+    checked-phrase.assignment (parser-expression-parse_expr-returns-clause-run known)
+
 pub parser-expression-parse_expr-returns-clause-derivation :
     needs.parser-expression-parse_expr-returns-clause-derivation-goal
 parser-expression-parse_expr-returns-clause-derivation known =
