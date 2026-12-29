@@ -277,6 +277,32 @@ ts-line: ts-lexical ts-scan-driver
 ts-utf8: ts-lexical ts-projection ts-scan-driver
 	$(PYTHON) tools/typescript/compare_utf8.py
 
+.PHONY: translate-css verify-css-translation verify-css
+
+translate: translate-css
+verify: verify-css-translation
+
+translate-css: tools
+	mkdir -p lean/llbc
+	cd crates/seedbed_css && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_css.llbc
+	rm -rf lean/SeedbedCSS
+	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_css.llbc -dest lean -subdir SeedbedCSS -split-files -loops-to-rec -max-heartbeats 3000000
+
+define check_css_translation
+	git diff --exit-code -- lean/SeedbedCSS
+	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedCSS)"
+endef
+
+verify-css-translation:
+	$(check_css_translation)
+	$(MAKE) translate-css
+	$(check_css_translation)
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/SeedbedCSS
+
+verify-css: verify-css-translation
+	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/CSS lean/Spec/CSS
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedCSS $$(find Spec/CSS Proofs/CSS -name '*.lean')
+
 translate: translate-python translate-ts
 
 translate-python: tools

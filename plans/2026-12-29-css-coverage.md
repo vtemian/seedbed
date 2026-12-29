@@ -5,12 +5,19 @@ byte policy, recovery decisions and later grammar layers.
 
 | Operation | Lean specification | Rust | Proof | Tests |
 | --- | --- | --- | --- | --- |
-| Input | `Spec.CSS.Input` | Open | `readScalar_none`, `readScalar_progress` | Lean examples for BOM, newlines, NUL, malformed bytes and UTF-8 |
+| Raw bytes and preprocessing | `Spec.CSS.Input.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
+| Leading BOM as trivia | `Spec.CSS.initialBOM` | Open | Open | Lean examples |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
 | Flat and recursive tree token projections and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and structural checking | Open | Open | Open | Open |
+
+`Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
+every byte offset, including at and beyond EOF. Lean checks that the
+multibyte decoder is definitionally equal to the existing verified
+decoder before using its UTF-8 theorem. The CSS crate has no dependencies.
+Run `make verify-css` for translation drift and the focused Lean build.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

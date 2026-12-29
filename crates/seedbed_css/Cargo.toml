@@ -1,0 +1,14 @@
+[package]
+name = "seedbed_css"
+version = "0.0.0"
+description = "Lossless CSS Syntax tokenizer and parser verified in Lean"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+[package.metadata.seedbed]
+verified = true
+
+[lints]
+workspace = true
