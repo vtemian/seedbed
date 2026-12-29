@@ -4092,10 +4092,21 @@ Every transition consumes at least one byte, so a token budget equal to
 the byte length suffices. The grammar for the scan has no budget.
 
 The retry token starts at the comma and ends after the matched close.
-The next token must close the outer list. The outer parser still consumes
-its own close and applies the ordinary follower test. The loop measure
-uses the strictly increasing start. The cursor proof bounds the extended
-end by the source length.
+The next token must close the outer list or separate its arguments.
+A separating comma permits another retry at that later byte. The outer
+parser still consumes its own close and applies the ordinary follower
+test. The loop measure uses the strictly increasing start. The cursor
+proof bounds the extended end by the source length.
+
+For `f<,A<,>,,B>();` the first error is TS1110 at byte 2. At `b496bf559`
+the comma after the nested list prevented recovery and the parser
+reported TS1109 at that byte. With a property access instead of a call,
+the enclosing rule can now give TS1477 at the opening angle. The
+`angle-nested-next` group covers 540 TS and TSX cases with earlier,
+nested and later omissions, including rollback with a missing outer
+close, a plus or an adjacent equality operator. The previous binary
+matched 306. The updated binary matched all 540. Restoring the previous
+test in `nested_close` broke its AnTT proof.
 
 For `f<A<,>>();` this gives 1110 at byte 4. With `+ x` after the angles the
 parser rolls back and reports 1109. The `angle-nested` group exercises 74
@@ -4108,8 +4119,8 @@ delimiters. The `angle-nested-unclosed` group includes the eight former
 differences with missing brackets and braces. Its 198 comparisons also
 test the diagnostic at the preceding angle for a following property access,
 rollback on a following plus, and the distinction between empty brackets
-and an empty parenthesis without a close. All four groups run in the main
-suite.
+and an empty parenthesis without a close. All five nested groups run in
+the main suite.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give

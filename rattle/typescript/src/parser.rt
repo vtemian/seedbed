@@ -464,7 +464,7 @@ impl<'a> Parser<'a> {
             return 0;
         }
         let stop = self.matching_angle(start + 1, offset);
-        if stop > 0 && self.scan_at(stop).0.kind == GREATER_THAN {
+        if stop > 0 && matches!(self.scan_at(stop).0.kind, GREATER_THAN | COMMA) {
             stop
         } else {
             0
