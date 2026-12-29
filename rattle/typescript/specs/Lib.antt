@@ -573,6 +573,10 @@ pub mod ParameterTailResult
 pub mod ParameterHeadGrammar
 pub mod GenericGrammar
 pub mod GenericCorrespondence
+pub mod FormalGrammar
+pub mod FormalCorrespondence
+pub mod FormalListGrammar
+pub mod FormalListCorrespondence
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion

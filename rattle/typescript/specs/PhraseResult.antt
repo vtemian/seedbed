@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
-    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters
+    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
@@ -24,6 +24,28 @@ from Rattle.seedbed_typescript.specs.DepthRoom use Ready
 use Rattle.seedbed_typescript.specs.TypeBudget as budget
 from Rattle.seedbed_typescript.specs.Derivations use Run
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Parameter : ℕ → Bool → Parser → Parser → Step → Type 0
+Parameter cap mode a b r = Checked (parameter mode) cap a b r (Ready cap 1 a)
+
+pub formal : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (parameter mode a b r) → Parameter cap mode a b r
+formal {cap} {mode} {a} {b} {r} d =
+    conclude (parameter mode) a
+        (λ limit c s proof. agreement limit {g = parameter mode a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (budget.argument cap mode a)
+
+abbrev pub Parameters : ℕ → Bool → Bool → Parser → Parser → Step → Type 0
+Parameters cap bracket mode a b r = Checked (parameters bracket mode) cap a b r (Ready cap 1 a)
+
+pub formals : {cap : ℕ} {bracket mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (parameters bracket mode a b r) → Parameters cap bracket mode a b r
+formals {cap} {bracket} {mode} {a} {b} {r} d =
+    conclude (parameters bracket mode) a
+        (λ limit c s proof. agreement limit {g = parameters bracket mode a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (budget.list cap bracket mode a)
 
 abbrev pub TypeParameters : ℕ → Bool → Parser → Parser → Step → Type 0
 TypeParameters cap mode a b r = Checked (type-parameters mode) cap a b r (Ready cap 0 a)
