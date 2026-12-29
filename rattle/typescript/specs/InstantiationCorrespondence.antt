@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Option, Some, None, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod InstantiationCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, probe, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use reset
+from Rattle.seedbed_typescript.specs.Restart use Reopen, extent
+from Rattle.seedbed_typescript.specs.ArgumentDecision use split
+from Rattle.seedbed_typescript.specs.ProbeDriver cap use choice
+from Rattle.seedbed_typescript.specs.InstantiationGrammar cap use Output, Retry, resume, Attempts, first, again,
+    previous, Match, calls, absent, exhausted, failed, rejected, accepted, recovered
+use Rattle.seedbed_typescript.specs.TypeArguments cap as local
+use Rattle.seedbed_typescript.specs.ArgumentCorrespondence cap as lists
+
+opened : (a p x q : Parser) (e : Diagnostic) →
+    (local.Missing p x e × Reopen a e.offset (extent p.token.start p.depth x) q) ↔
+    (Retry a p x e × q ≡ resume a p x e)
+opened a p x q e =
+    let r = reset a e.offset in
+    (λ h. let same = r.2 h.1.0 h.1.1 in
+        ((h.0, rw same h.1.2), rw same h.1.3),
+     λ h. (h.0.0, (r.0, r.1, h.0.1, h.1)))
+
+settled : (a p x : Parser) (e : Diagnostic) →
+    local.Settled a p x (Err e) ↔ ¬ Retry a p x e
+settled a p x e =
+    let r = reset a e.offset in
+    let comma : (r.0.token.kind ≡ 28) ⊎ ¬ (r.0.token.kind ≡ 28) = grind in
+    (λ h d. elim h [
+       | inl bad ↦ bad d.0
+       | inr shut ↦ shut.2 (rw (← r.2 shut.0 shut.1) d.1)
+     ], λ h. elim comma [
+       | inl hit ↦ inl (λ gap. h (gap, hit))
+       | inr miss ↦ inr (r.0, r.1, miss)
+     ])
+
+walk : {a q : Parser} {saved : Option Diagnostic} → (d : local.Trail a q saved) →
+    (h : Attempts a q saved) × previous h ≡ local.TrailCalls d
+walk {a} {q} (local.opening d) = (first ((split {a = a} {b = q}).0 d), refl)
+walk {a} {q} (local.missing {p} {x} {e = e} pre child gap mark) =
+    let w = walk pre in
+    let step = (opened a p x q e).0 (gap, mark) in
+    (again w.0 (lists.extract child).0 step.0 step.1, rw w.1 refl)
+
+pub extract : {heritage : Bool} {a b : Parser} {r : Output} → (d : local.Speculate heritage a b r) →
+    (h : Match heritage a b r) × calls h ≡ local.ProbeCalls d
+extract (local.absent miss eq) = (absent miss eq, refl)
+extract (local.exhausted start pre child code) =
+    let w = walk pre in (exhausted start w.0 (lists.extract child).0 code, rw w.1 refl)
+extract (local.attempt {r = Err _} {answer = true} _ _ _ _ test _ _) = absurd (grind only (test.1))
+extract {a = a} (local.attempt {q} {x} {r = Err e} {answer = false} start pre child done test _ back) =
+    let w = walk pre in
+    (failed start w.0 (lists.extract child).0 test.0 ((settled a q x e).0 done) (back refl), rw w.1 refl)
+extract {heritage} (local.attempt {r = Ok _} {answer = false} start pre child _ test _ back) =
+    let w = walk pre in
+    let t = (choice heritage false child).0 test in
+    (rejected start w.0 (lists.extract child).0 (λ bad. absurd (grind only (t.1 bad))) (back refl), rw w.1 refl)
+extract {heritage} (local.attempt {r = Ok _} {answer = true} start pre child _ test keep _) =
+    let w = walk pre in
+    let t = (choice heritage true child).0 test in
+    (accepted start w.0 (lists.extract child).0 (t.0 refl) (keep refl).1 (keep refl).0, rw w.1 refl)
+extract {heritage} (local.recovered start pre child test) =
+    let w = walk pre in
+    (recovered start w.0 (lists.extract child).0 (((choice heritage true child).0 test).0 refl), rw w.1 refl)
+
+restore : {a q : Parser} {saved : Option Diagnostic} → (h : Attempts a q saved) → Children (previous h) →
+    (d : local.Trail a q saved) × local.TrailCalls d ≡ previous h
+restore {a} {q} (first d) _ = (local.opening ((split {a = a} {b = q}).1 d), refl)
+restore {a} {q} (again {p} {x} {e} pre _ gap eq) kids =
+    let w = restore pre (λ g i. kids g (inl i)) in
+    let step = (opened a p x q e).1 (gap, eq) in
+    (local.missing w.0 (project (kids _ (inr refl))) step.0 step.1, rw w.1 refl)
+
+pub replay : {heritage : Bool} {a b : Parser} {r : Output} → (h : Match heritage a b r) →
+    Children (calls h) → Run (probe heritage a b r)
+replay (absent miss eq) kids = node (local.absent miss eq) kids
+replay (exhausted start pre _ code) kids =
+    let w = restore pre (λ g i. kids g (inl i)) in
+    node (local.exhausted start w.0 (project (kids _ (inr refl))) code) (rw w.1 kids)
+replay {a = a} (failed {q} {x} {e} start pre _ non done eq) kids =
+    let w = restore pre (λ g i. kids g (inl i)) in
+    node (local.attempt {x = x} {r = Err e} start w.0 (project (kids _ (inr refl)))
+        ((settled a q x e).1 done) (non, refl) (λ bad. absurd (grind only (bad))) (λ _. eq)) (rw w.1 kids)
+replay {heritage} (rejected {q} {x} start pre _ miss eq) kids =
+    let w = restore pre (λ g i. kids g (inl i)) in
+    let child : local.Arguments q x (Ok tt) = project (kids _ (inr refl)) in
+    let test = (choice heritage false child).1
+        (λ bad. absurd (grind only (bad)), λ ok. absurd (miss ok)) in
+    node (local.attempt start w.0 child tt test (λ bad. absurd (grind only (bad))) (λ _. eq)) (rw w.1 kids)
+replay {heritage} (accepted {q} {x} start pre _ hit none eq) kids =
+    let w = restore pre (λ g i. kids g (inl i)) in
+    let child : local.Arguments q x (Ok tt) = project (kids _ (inr refl)) in
+    let test = (choice heritage true child).1 (λ _. hit, λ _. refl) in
+    node (local.attempt start w.0 child tt test (λ _. (eq, none)) (λ bad. absurd (grind only (bad)))) (rw w.1 kids)
+replay {heritage} {b = b} (recovered {q} start pre _ hit) kids =
+    let w = restore pre (λ g i. kids g (inl i)) in
+    let child : local.Arguments q b (Ok tt) = project (kids _ (inr refl)) in
+    let test = (choice heritage true child).1 (λ _. hit, λ _. refl) in
+    node (local.recovered start w.0 child test) (rw w.1 kids)

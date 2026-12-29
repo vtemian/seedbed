@@ -142,13 +142,24 @@ def dispatch_contracts(dispatch: Path) -> str:
         gen_parser_frames.CLAUSE,
         gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
     )
-    for owner, selector in (("StatementRule", "statement"), ("Rule", "key")):
+    routes = (
+        ("StatementRule", "grammar", "keyword_route", "statement"),
+        ("Rule", "grammar", "keyword_route", "key"),
+        ("DefinitionRule", "leaves", "leaves", "definition"),
+        ("TargetRule", "leaves", "leaves", "target"),
+        ("Rule", "leaves", "leaves", "key"),
+    )
+    for owner, label, module, selector in routes:
         start = text.index(f"impl {owner} {{")
         stop = text.index("\n}", start)
         frame = text.index(gen_parser_frames.CLAUSE, start, stop) + len(gen_parser_frames.CLAUSE)
-        clause = (f"\n        ensures grammar {{ keyword_route.Routed (keyword_route.{selector} self)"
+        clause = (f"\n        ensures {label} {{ {module}.Routed ({module}.{selector} self)"
                   " state.old state.new pos budget result }")
         text = text[:frame] + clause + text[frame:]
+    text = text.replace(
+        "impl DefinitionRule {",
+        "ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };\n\nimpl DefinitionRule {",
+    )
     return text.replace(
         "impl StatementRule {",
         "ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };\n\nimpl StatementRule {",

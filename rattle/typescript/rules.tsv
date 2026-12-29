@@ -49,7 +49,7 @@ parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=
 parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning,grammar=PhraseResult.Unary	UnaryDriver.total
 parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left
 parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning,grammar=HeritageResult.Base	HeritageBaseDriver.total
-type_args	composition	derivation=Types.Speculate,run=Links.Run	ProbeDriver.total
+type_args	composition	derivation=Types.Speculate,run=Links.Run,grammar=PhraseResult.Instantiation	ProbeDriver.total
 parse_tail	composition	derivation=Links.Tail	TailDriver.total
 chain_name	terminal	transition=Atoms.Read	AccessNameProof.total
 parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	ChainDriver.total

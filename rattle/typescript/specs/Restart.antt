@@ -31,7 +31,8 @@ Nested start offset x =
     let previous = get_or x.source.now (x.end - 1) 0 in
     x.token.kind ≡ 28 × x.token.start ≡ offset × start + 2 < x.end ×
     ((previous ≡ 60) ⊎ (previous ≡ 44)) ×
-    0 < stop × stop ≤ length x.source.now × (ahead x stop).0.kind ≡ 32
+    0 < stop × stop ≤ length x.source.now ×
+    (((ahead x stop).0.kind ≡ 32) ⊎ ((ahead x stop).0.kind ≡ 28))
 
 abbrev pub Closing : ℕ → ℕ → Parser → ℕ → Type 0
 Closing start offset x stop =

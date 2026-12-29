@@ -536,6 +536,8 @@ export function terminalInventory(graph, load = read) {
     }
     if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing terminal proof ' + name)
   }
+  requireClause('follows_instantiation', load('src/parser/expression.rt').split('#[cfg(test)]')[0],
+    'TokenEvidence.Decision p.now result')
   if (!/^pub mod TokenEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing token evidence')
   const theorems = load('specs/TokenEvidence.antt')
   const decisions = load('specs/CompilerTokens.antt')

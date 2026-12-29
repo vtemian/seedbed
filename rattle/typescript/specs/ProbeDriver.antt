@@ -19,6 +19,10 @@ from Rattle.seedbed_typescript.specs.FrameDriver use Done
 from Rattle.seedbed_typescript.specs.TerminalDriver use split, bind
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
 from Rattle.seedbed_typescript.specs.TypeArgumentDriver cap use ListRule, total as arguments
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, after
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.TokenEvidence as tokens
+use Rattle.seedbed_typescript.specs.TypeArguments cap as lists
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 use Rattle.seedbed_typescript.specs.TypeArgumentRestart as restart
@@ -57,6 +61,25 @@ decide true _ = (true, (λ _. refl, λ bad. absurd (grind only (bad))))
 decide false x =
     let d = follows x in
     (d.0, (λ bad. absurd (grind only (bad)), λ _. d.1))
+
+scanned : {p x : Parser} → lists.Arguments p x (Ok tt) → Kind x.token.kind
+scanned {x = x} (lists.stop {p} _ _ close) = after {a = p} {b = x} close.1
+scanned {x = x} (lists.final {x = q} _ _ _ _ close) = after {a = q} {b = x} close.1
+
+pub choice : (heritage : Bool) {q x : Parser} (answer : Bool) → lists.Arguments q x (Ok tt) →
+    (Decision heritage x (Ok tt) answer ↔ ((answer ≡ true) ↔ tokens.Accept heritage x))
+choice true answer _ = (λ h. (λ _. inl refl, λ _. h.0 refl),
+    λ h. (λ _. h.1 (inl refl), λ bad. absurd (grind only (bad))))
+choice false {x = x} answer args =
+    let valid = scanned args in
+    let known = follows x in
+    let law = tokens.decide {p = x} known.1 valid in
+    (λ h. let t = tokens.decide {p = x} (h.1 refl) valid in
+        (λ yes. inr (t.0 yes), λ ok. elim ok [ | inl bad ↦ absurd (grind only (bad)) | inr hit ↦ t.1 hit ]),
+     λ h. let same = bit {x = answer} {y = known.0}
+            (λ yes. elim (h.0 yes) [ | inl bad ↦ absurd (grind only (bad)) | inr ok ↦ ok ],
+                λ ok. h.1 (inr ok)) law in
+        (λ bad. absurd (grind only (bad)), λ _. rw same known.1))
 
 abbrev pub Result : Bool → Parser → Type 0
 Result h a = (p : Parser) × (r : Continue) × Run (probe h a p r) ×

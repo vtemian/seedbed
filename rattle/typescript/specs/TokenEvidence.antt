@@ -345,11 +345,22 @@ follows {gen} {async} {no_in} {newline} {k} {n} valid plain =
           ]
     ]
 
-pub canFollowTypeArgumentsInExpression : {p : Parser} {answer : Bool} → Instantiation p answer → Kind p.token.kind →
-    ¬ (p.token.start ≡ p.end) →
-    (answer ≡ true ↔ ts.CanFollowTypeArgumentsInExpression p.generator p.in_async p.no_in
-        p.token.kind (one p).kind p.line)
-canFollowTypeArgumentsInExpression {p} d valid apart =
+abbrev pub Joined : Parser → Type 0
+Joined p = p.token.start ≡ p.end ×
+    ((p.token.kind ≡ 35) ⊎ (p.token.kind ≡ 37) ⊎ (p.token.kind ≡ 39) ⊎ (p.token.kind ≡ 64))
+
+abbrev pub Follower : Parser → Type 0
+Follower p = ¬ Joined p × ts.CanFollowTypeArgumentsInExpression p.generator p.in_async p.no_in
+    p.token.kind (one p).kind p.line
+
+abbrev pub Accept : Bool → Parser → Type 0
+Accept heritage p = (heritage ≡ true) ⊎ Follower p
+
+abbrev pub Decision : Parser → Bool → Type 0
+Decision p answer = Kind p.token.kind → (answer ≡ true ↔ Follower p)
+
+pub decide : {p : Parser} {answer : Bool} → Instantiation p answer → Decision p answer
+decide {p} d valid =
     let check = p.token.kind ≡ 102 × p.line ≡ false in
     let cases : check ⊎ ¬ check = grind in
     elim cases [
@@ -357,8 +368,17 @@ canFollowTypeArgumentsInExpression {p} d valid apart =
       | inr n ↦
           let h = d.1 n in
           let f = follows {gen = p.generator} {async = p.in_async} {no_in = p.no_in} {n = (one p).kind} valid n in
-          (λ yes. let v = h.0 yes in f.0 (v.1, v.2), λ yes. let v = f.1 yes in h.1 ((λ x. apart x.0), v.0, v.1))
+          (λ yes. let v = h.0 yes in (v.0, f.0 (v.1, v.2)),
+           λ yes. let v = f.1 yes.1 in h.1 (yes.0, v.0, v.1))
     ]
+
+pub canFollowTypeArgumentsInExpression : {p : Parser} {answer : Bool} → Instantiation p answer → Kind p.token.kind →
+    ¬ (p.token.start ≡ p.end) →
+    (answer ≡ true ↔ ts.CanFollowTypeArgumentsInExpression p.generator p.in_async p.no_in
+        p.token.kind (one p).kind p.line)
+canFollowTypeArgumentsInExpression {p} d valid apart =
+    let test = decide {p = p} d valid in
+    (λ h. (test.0 h).1, λ h. test.1 (λ joined. apart joined.0, h))
 
 unwrapped : {p : Parser} {t : Token} → Parentheses p t → ¬ (p.token.kind ≡ 21) → t ≡ p.token
 unwrapped start _ = refl
