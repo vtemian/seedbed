@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
+ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
@@ -29,6 +30,10 @@ pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
     ensures count {
         (xs : List python.token-Token) → ((result.0 ≡ Ok xs) ⊎ (result.1 ≡ Ok xs)) →
             length xs ≤ length source.now + length source.now + 2
+    }
+    ensures well_formed {
+        (xs : List python.token-Token) → ((result.0 ≡ Ok xs) ⊎ (result.1 ≡ Ok xs)) →
+            lines.Prefix source.now xs (length source.now) × input.Completed xs (length source.now)
     }
     ensures exact {
         (out : Result (List python.token-Token) python.error-LexError) →

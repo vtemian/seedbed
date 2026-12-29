@@ -19,6 +19,10 @@ use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.StringToken as literals
 use Rattle.seedbed_python.specs.Interpolation as interpolated
 from Rattle.seedbed_python.crate.needs use
+    lexer-lex_step-returns-clause-prefix-goal,
+    lexer-lex_code-returns-clause-prefix-goal,
+    lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix-goal,
+    lexer-indentation-lex_line_start-returns-clause-prefix-goal,
     lexer-interpolated_string-scan_text-loop-pos-init-goal,
     lexer-interpolated_string-scan_text-loop-pos-preserved-goal,
     lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact-goal,
@@ -62,6 +66,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-tokenize-returns-in_err-lex_step-clause-run-goal,
     lexer-tokenize-returns-clause-run-goal,
     lexer-tokenize-returns-clause-count-goal,
+    lexer-tokenize-returns-clause-ordered-goal,
     lexer-tokenize_batched-loop-state-init-goal,
     lexer-tokenize_batched-loop-state-preserved-goal,
     lexer-tokenize_batched-returns-in_err-state-clause-run-goal,
@@ -124,6 +129,9 @@ from Rattle.seedbed_python.crate.needs use
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
     lexer-encoding-text_character_end-returns-then-byte-lt128-goal
 from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, blanks_stop
+use Rattle.seedbed_python.crate.proofs.Lines as spans
+use Rattle.seedbed_python.specs.Lines as layout
+from Rattle.seedbed_python.types use token-Token as span_token, Indent as span_indent
 from Rattle.seedbed_python.crate.proofs.EndOfInput use suffix as dedent_suffix
 use Rattle.seedbed_python.specs.Indentation as indentation
 use Rattle.seedbed_python.specs.Tokenization as walk
@@ -147,7 +155,7 @@ from RattleGenerated.Prelude use inl, inr, Ok, Err, refl, ◌+◌
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or, get_or-set_same, take_of_length-le, replicate
 from native.List use length-append, length-replicate
 from std.List use append-nil, append_assoc
-from std.Path use subst, sym, ◌≡◌
+from std.Path use subst, sym, ◌≡◌, ◌∙◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
@@ -450,12 +458,70 @@ lexer-encoding-check_text-returns-in_err-pos known =
           known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)) in
     ((λ eq. absurd (grind only eq), λ valid. absurd (no_error _ _ bad valid)), bad)
 
+pub lexer-lex_step-returns-clause-prefix {𝓁} :
+    lexer-lex_step-returns-clause-prefix-goal {𝓁}
+lexer-lex_step-returns-clause-prefix known ok positive h =
+    elim known.match-text_context.branch [
+      | inl text ↦
+          let call = text.lex_text.ensures in
+          let hit = sym text.value-is ∙ ok in
+          spans.emit known.args.source.now known.args.state.old known.args.state.new h
+            (call.span hit) (call.progress hit) (call.bounded hit positive)
+      | inr code ↦ code.lex_code.ensures.prefix (grind only (ok, code.value-is)) h
+    ]
+
+pub lexer-lex_code-returns-clause-prefix {𝓁} :
+    lexer-lex_code-returns-clause-prefix-goal {𝓁}
+lexer-lex_code-returns-clause-prefix known ok h =
+    let s = known.args.source.now in
+    let x = known.after-if-at_line_start.state in
+    let start : layout.Prefix s x.tokens x.pos = elim known.after-if-at_line_start.branch [
+        | inl line ↦ grind only (line.state-is, line.lex_line_start.ensures.prefix line.in_ok-lex_line_start.is h)
+        | inr skip ↦ grind only (skip.state-is, h)
+      ] in
+    let i = known.in_ok-pos.field-0 in
+    let scan = known.scan_blanks-pos.ensures in
+    let bound = scan.bounds i known.in_ok-pos.is in
+    let prior = spans.skip s x.tokens x.pos i start bound.0 (bound.1 start.0) (scan.gap i known.in_ok-pos.is) in
+    elim known.if-pos-len.branch [
+      | inl token ↦
+          let call = token.lex_token.ensures in
+          let hit = sym token.value-is ∙ ok in
+          spans.emit s (record x { at_line_start = single_step; pos = i }) known.args.state.new prior
+            (call.span hit) (call.progress hit) (call.bounded hit)
+      | inr end ↦ grind only (end.end-state, prior)
+    ]
+
+pub lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix {𝓁} :
+    lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix-goal {𝓁}
+lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix known ok h =
+    let s = known.args.source.now in
+    let old = known.args.state.old in
+    let scan = known.in_ok-scan.field-0 in
+    let gap = known.scan_indentation-scan.ensures.gap scan known.in_ok-scan.is in
+    let before = spans.skip s old.tokens old.pos scan.line h (grind) (grind) gap.0 in
+    let t : span_token = record { kind = span_indent; range = record { start = scan.line; end = scan.end } } in
+    let out = spans.push s old.tokens t before (grind) (grind) in
+    grind only (out, known.lex_indent.ensures, ok)
+
+pub lexer-indentation-lex_line_start-returns-clause-prefix {𝓁} :
+    lexer-indentation-lex_line_start-returns-clause-prefix-goal {𝓁}
+lexer-indentation-lex_line_start-returns-clause-prefix known ok h =
+    let s = known.args.source.now in
+    let old = known.args.state.old in
+    let scan = known.in_ok-scan.field-0 in
+    let gap = known.scan_indentation-scan.ensures.gap scan known.in_ok-scan.is in
+    let before = spans.skip s old.tokens old.pos scan.end h (grind) (grind) gap.1 in
+    let call = known.lex_dedents.ensures in
+    let out = spans.dedents s scan.end old.tokens known.args.state.new.tokens before call.tokens in
+    grind only (out, call, ok)
+
 pub lexer-tokenize-loop-state-init {𝓁} :
     lexer-tokenize-loop-state-init-goal {𝓁}
 lexer-tokenize-loop-state-init known =
     (grind default_tactic, walk.start single_step known.args.source.now known.in_ok-state.field-0
       (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
-      (known.start_state-state.ensures.stack _ known.in_ok-state.is), grind default_tactic)
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is), grind default_tactic, grind default_tactic)
 
 pub lexer-tokenize-loop-state-preserved {𝓁} :
     lexer-tokenize-loop-state-preserved-goal {𝓁}
@@ -466,7 +532,9 @@ lexer-tokenize-loop-state-preserved known =
       (subst (walk.Dispatch single_step known.args.source.now known.loop-state.state known.borrow-lex_step.new)
         known.in_ok-lex_step.is known.lex_step.ensures.exact),
       known.lex_step.ensures.budget known.in_ok-lex_step.is
-        known.loop-state.invariant.1.0 known.loop-state.invariant.2)
+        known.loop-state.invariant.1.0 known.loop-state.invariant.2,
+      known.lex_step.ensures.prefix known.in_ok-lex_step.is
+        (known.loop-state.invariant.0.0.3 known.loop-state.state.pos (grind) (grind)) known.loop-state.invariant.3)
 
 pub lexer-tokenize-returns-in_err-state-clause-run {𝓁} :
     lexer-tokenize-returns-in_err-state-clause-run-goal {𝓁}
@@ -493,6 +561,11 @@ pub lexer-tokenize-returns-clause-count {𝓁} : lexer-tokenize-returns-clause-c
 lexer-tokenize-returns-clause-count known =
     grind only (known.finish.ensures.suffix known.loop-state.invariant.1.0,
       known.loop-state.invariant.2.1, length-append, length-replicate)
+
+pub lexer-tokenize-returns-clause-ordered {𝓁} : lexer-tokenize-returns-clause-ordered-goal {𝓁}
+lexer-tokenize-returns-clause-ordered known =
+    spans.ordered known.args.source.now known.loop-state.state known.loop-state.invariant.3 (grind)
+      known.finish.result (known.finish.ensures.suffix known.loop-state.invariant.1.0)
 
 pub lexer-lex_operator-returns-clause-exact {𝓁} :
     lexer-lex_operator-returns-clause-exact-goal {𝓁}
@@ -886,7 +959,8 @@ lexer-indentation-scan_indentation-loop-scan-init known =
     (grind, grind, grind,
       grind only (known.width.is, known.space_prefix-end.ensures.value.0,
         indentation.initial known.args.source.now known.args.start known.width.result
-          (grind) (λ i lo hi. known.space_prefix-end.ensures.value.3 i lo (grind))), grind)
+          (grind) (λ i lo hi. known.space_prefix-end.ensures.value.3 i lo (grind))), grind,
+      (grind, λ i lo hi. inl (grind only (known.space_prefix-end.ensures.value.3 i lo hi))))
 
 pub lexer-indentation-scan_indentation-loop-scan-preserved {𝓁} :
     lexer-indentation-scan_indentation-loop-scan-preserved-goal {𝓁}
@@ -894,7 +968,11 @@ lexer-indentation-scan_indentation-loop-scan-preserved known =
     (grind, grind, grind,
       indentation.more known.args.source.now known.args.start known.loop-scan.scan
         (grind only known.loop-scan.invariant) (grind) (grind with_elements)
-        known.in_ok-scan.field-0 (grind) (grind only (known.scan_step-scan.ensures.exact, known.in_ok-scan.is)), grind)
+        known.in_ok-scan.field-0 (grind) (grind only (known.scan_step-scan.ensures.exact, known.in_ok-scan.is)), grind,
+      spans.scanned known.args.source.now known.args.start known.loop-scan.scan.line known.loop-scan.scan.end
+        known.in_ok-scan.field-0.line known.in_ok-scan.field-0.end (grind) (grind)
+        (grind only known.loop-scan.invariant) (grind only known.loop-scan.invariant) (grind with_elements)
+        (known.scan_step-scan.ensures.gap _ known.in_ok-scan.is (grind with_elements)))
 
 pub lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact {𝓁} :
     lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal {𝓁}

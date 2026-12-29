@@ -5,6 +5,7 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
+    tokenizers-returns-clause-well_formed-goal,
     tokenizers-returns-clause-exact-goal,
     tokenizers-returns-clause-rejected-goal,
     tokenizers-returns-clause-derived-goal,
@@ -32,6 +33,11 @@ tokenizers-returns-clause-agreement known =
 pub tokenizers-returns-clause-count {𝓁} : tokenizers-returns-clause-count-goal {𝓁}
 tokenizers-returns-clause-count known xs ok =
     grind only (known.tokenize-single.ensures.count, tokenizers-returns-clause-agreement known, ok)
+
+pub tokenizers-returns-clause-well_formed {𝓁} : tokenizers-returns-clause-well_formed-goal {𝓁}
+tokenizers-returns-clause-well_formed known xs ok =
+    let a = known.tokenize-single.ensures in
+    grind only (a.ordered, a.eof, tokenizers-returns-clause-agreement known, ok)
 
 pub tokenizers-returns-clause-exact {𝓁} : tokenizers-returns-clause-exact-goal {𝓁}
 tokenizers-returns-clause-exact known out =
