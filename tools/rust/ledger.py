@@ -9,7 +9,9 @@ REPORT = SOURCES.with_name("coverage.tsv")
 FIELDS = ("specification", "implementation", "proof", "tests")
 HEADER = "\t".join(("id", *FIELDS))
 EMPTY = ("-",) * len(FIELDS)
-INPUT = ["helper.read_byte", "input.encoding.utf8", "input.encoding.invalid", "input.byte-order-mark",
+HELPERS = ["helper.read_byte", "helper.tail_byte", "helper.continuation", "helper.second_allowed",
+           "helper.decode_at"]
+INPUT = ["input.encoding.utf8", "input.encoding.invalid", "input.byte-order-mark",
          "input.crlf", "input.shebang.removal", "input.tokenization"]
 
 
@@ -69,7 +71,7 @@ def main() -> None:
     args = parser.parse_args()
     data = SOURCES.read_bytes()
     check_snapshot(data)
-    keys = INPUT + [row.partition("\t")[0] for row in data.decode().splitlines()[1:]]
+    keys = HELPERS + INPUT + [row.partition("\t")[0] for row in data.decode().splitlines()[1:]]
     env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"}}
     ledger = subprocess.check_output(["lake", "env", "lean", "--run", "../tools/rust/Evidence.lean"],
                                      cwd=ROOT / "lean", env=env, text=True)

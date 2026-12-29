@@ -1,5 +1,9 @@
 id	specification	implementation	proof	tests
 helper.read_byte	Spec.Rust.readByte	seedbed_rust.input.read_byte	seedbed_rust.input.read_byte_spec	input::tests::only_a_crlf_pair_changes_the_first_byte
+helper.tail_byte	Spec.Rust.tailByte	seedbed_rust.input.utf8.tail_byte	seedbed_rust.input.utf8.tail_byte_spec	input::utf8::tests::every_scalar_and_truncated_prefix
+helper.continuation	Spec.Rust.continuation	seedbed_rust.input.utf8.continuation	seedbed_rust.input.utf8.continuation_spec	input::utf8::tests::fourth_byte_and_unaligned_offsets
+helper.second_allowed	Spec.Rust.secondAllowed	seedbed_rust.input.utf8.second_allowed	seedbed_rust.input.utf8.second_allowed_spec	input::utf8::tests::malformed_leads_and_continuations
+helper.decode_at	Spec.Rust.decodeAt	seedbed_rust.input.utf8.decode_at	seedbed_rust.input.utf8.decode_at_spec	input::utf8::tests::every_scalar_and_truncated_prefix,input::utf8::tests::malformed_leads_and_continuations,input::utf8::tests::fourth_byte_and_unaligned_offsets
 input.encoding.utf8	-	-	-	-
 input.encoding.invalid	-	-	-	-
 input.byte-order-mark	-	-	-	-

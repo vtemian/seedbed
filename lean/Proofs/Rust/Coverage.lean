@@ -1,4 +1,5 @@
 import Proofs.Rust.Input
+import Proofs.Rust.Utf8
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -12,6 +13,23 @@ theorem coverage.normalized_byte : ∀ (src : Slice U8) (pos : Usize),
     input.normalized_byte src pos ⦃ r =>
       r.map specByteStep = Spec.Rust.normalizedByte (specSource src) pos.val ⦄ :=
   @input.normalized_byte_spec
+
+theorem coverage.tail_byte : ∀ (src : Slice U8) (pos : Usize),
+    input.utf8.tail_byte src pos ⦃ r => r.val = Spec.Rust.tailByte (specSource src) pos.val ⦄ :=
+  @input.utf8.tail_byte_spec
+
+theorem coverage.continuation : ∀ (b : U8),
+    input.utf8.continuation b ⦃ r => r = true ↔ Spec.Rust.continuation b.val ⦄ :=
+  @input.utf8.continuation_spec
+
+theorem coverage.second_allowed : ∀ (a b : U8),
+    input.utf8.second_allowed a b ⦃ r => r = true ↔ Spec.Rust.secondAllowed a.val b.val ⦄ :=
+  @input.utf8.second_allowed_spec
+
+theorem coverage.decode_at : ∀ (src : Slice U8) (pos : Usize),
+    input.utf8.decode_at src pos ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) = Spec.Rust.decodeAt (specSource src) pos.val ⦄ :=
+  @input.utf8.decode_at_spec
 
 structure Correspondence where
   function : Lean.Name
@@ -28,6 +46,20 @@ def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
     some ⟨``input.read_byte, `Proofs.Rust.Input, ``coverage.read_byte⟩,
     ["input::tests::only_a_crlf_pair_changes_the_first_byte"]⟩,
+  ⟨"helper.tail_byte", ``Spec.Rust.tailByte,
+    some ⟨``input.utf8.tail_byte, `Proofs.Rust.Utf8, ``coverage.tail_byte⟩,
+    ["input::utf8::tests::every_scalar_and_truncated_prefix"]⟩,
+  ⟨"helper.continuation", ``Spec.Rust.continuation,
+    some ⟨``input.utf8.continuation, `Proofs.Rust.Utf8, ``coverage.continuation⟩,
+    ["input::utf8::tests::fourth_byte_and_unaligned_offsets"]⟩,
+  ⟨"helper.second_allowed", ``Spec.Rust.secondAllowed,
+    some ⟨``input.utf8.second_allowed, `Proofs.Rust.Utf8, ``coverage.second_allowed⟩,
+    ["input::utf8::tests::malformed_leads_and_continuations"]⟩,
+  ⟨"helper.decode_at", ``Spec.Rust.decodeAt,
+    some ⟨``input.utf8.decode_at, `Proofs.Rust.Utf8, ``coverage.decode_at⟩,
+    ["input::utf8::tests::every_scalar_and_truncated_prefix",
+     "input::utf8::tests::malformed_leads_and_continuations",
+     "input::utf8::tests::fourth_byte_and_unaligned_offsets"]⟩,
   ⟨"input.crlf", ``Spec.Rust.normalizedByte,
     some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
     ["input::tests::only_a_crlf_pair_changes_the_first_byte",
