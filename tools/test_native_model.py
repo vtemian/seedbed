@@ -6582,6 +6582,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value", proof)
         self.assertIn("known.lex_quoted.ensures.model", proof)
         self.assertIn("known.lex_quoted-then-is_quote.ensures.model", proof)
+        ordinary = proof.split("lexer-lex_token-returns-clause-model known =", 1)[1]
+        self.assertIn("λ mark. elim known.after-if-byte-ge48.branch", ordinary)
+        for case in ("num.after-if-byte-ge48-2.branch", "hash.in_35.is", "line.in_10.is",
+                     "word.in_default.is", "name.in_default.is"):
+            self.assertIn(f"absurd (grind only (mark, {case}))", ordinary)
         self.assertIn("known.scan_prefix-quote_at.ensures.model", proof)
         self.assertIn("known.is_quote.ensures.model", proof)
         self.assertIn("word.prefix_letter.ensures.model", proof)

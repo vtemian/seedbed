@@ -8960,7 +8960,22 @@ def lex_token(target):
           | inr rest ↦ absurd (grind only (first, rest))
         ]""",
     }
-    quotes = {"-in_34": "λ _. known.lex_quoted.ensures.model", "": "grind only known.after-if-byte-ge48.branch"}
+    quotes = {
+        "-in_34": "λ _. known.lex_quoted.ensures.model",
+        "": """λ mark. elim known.after-if-byte-ge48.branch [
+          | inl num ↦ absurd (grind only (mark, num.after-if-byte-ge48-2.branch))
+          | inr rest ↦ elim rest [
+              | inl hash ↦ absurd (grind only (mark, hash.in_35.is))
+              | inr other ↦ elim other [
+                  | inl line ↦ absurd (grind only (mark, line.in_10.is))
+                  | inr names ↦ elim names [
+                      | inl word ↦ absurd (grind only (mark, word.in_default.is))
+                      | inr name ↦ absurd (grind only (mark, name.in_default.is))
+                    ]
+                ]
+            ]
+        ]""",
+    }
     evidence = {k: f"({operators.get(k, 'grind default_tactic')}) ({numbers.get(k, 'grind default_tactic')}) "
                    f"({quotes.get(k, 'grind default_tactic')}) {v}"
                 for k, v in evidence.items()}
