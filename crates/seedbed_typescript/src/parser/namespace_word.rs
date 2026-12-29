@@ -107,6 +107,7 @@ pub fn parse_namespace_import(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -131,6 +132,7 @@ pub fn parse_namespace_export(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -279,6 +281,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

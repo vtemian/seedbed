@@ -188,6 +188,7 @@ pub fn parse_named_imports(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -204,6 +205,7 @@ pub fn parse_named_exports(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -336,6 +338,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

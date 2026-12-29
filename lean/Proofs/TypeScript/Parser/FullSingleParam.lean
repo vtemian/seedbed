@@ -59,6 +59,6 @@ theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .single_parameter ctx q.pos.val) ⦄ := by
   rw [parse_single_parameter]
   simpa only [reader.Input.run_plain] using
-    read_single_parameter_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_single_parameter_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

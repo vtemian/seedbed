@@ -132,7 +132,7 @@ theorem parse_jsx_opening_fragment_spec (src : Slice U8) (s : full.Parser) (q : 
       (Initial.run Full.grammar (specSource src) q.depth.val .jsx_opening_fragment ctx q.pos.val) ⦄ := by
   rw [parse_jsx_opening_fragment]
   simpa only [reader.Input.run_plain] using
-    read_jsx_opening_fragment_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_jsx_opening_fragment_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_jsx_closing_fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -141,6 +141,6 @@ theorem parse_jsx_closing_fragment_spec (src : Slice U8) (s : full.Parser) (q : 
       (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_fragment ctx q.pos.val) ⦄ := by
   rw [parse_jsx_closing_fragment]
   simpa only [reader.Input.run_plain] using
-    read_jsx_closing_fragment_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_jsx_closing_fragment_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_delimiter

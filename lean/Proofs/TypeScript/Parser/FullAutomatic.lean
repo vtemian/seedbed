@@ -64,6 +64,6 @@ theorem parse_automatic_semicolon_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .automatic_semicolon ctx q.pos.val) ⦄ := by
   rw [parse_automatic_semicolon]
   simpa only [reader.Input.run_plain] using
-    read_automatic_semicolon_spec ⟨src, none, none⟩ s q ctx hm h
+    read_automatic_semicolon_spec ⟨src, none, none, none⟩ s q ctx hm h
 
 end seedbed_typescript.parser.terminator

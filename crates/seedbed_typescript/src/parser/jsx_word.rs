@@ -119,6 +119,7 @@ pub fn parse_jsx_namespaced_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -135,6 +136,7 @@ pub fn parse_jsx_attribute_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -239,6 +241,7 @@ mod tests {
             src: b"T\n* ns\n* :\n* id=",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut state = Parser::empty(Mode::Tsx);
         let mut q = request(2);
@@ -255,6 +258,7 @@ mod tests {
             src: b"Tns:\n* \\u0061",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         assert!(matches!(
             super::read_jsx_attribute_name(bad, &mut state, q),

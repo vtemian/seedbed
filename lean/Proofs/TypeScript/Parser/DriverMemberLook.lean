@@ -48,7 +48,8 @@ private theorem last_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ct
 private theorem loop_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (seen : Bool) (hm : ctx.mode = specMode mode) (fuel : Nat)
     (room : src.spec.bytes.length - pos.val < fuel) :
-    ahead_loop mode src.src src.entry src.ahead pos seen = ok (Full.memberLook src.spec ctx seen pos.val fuel) := by
+    ahead_loop mode src.src src.entry src.ahead src.javascript pos seen =
+      ok (Full.memberLook src.spec ctx seen pos.val fuel) := by
   induction fuel generalizing pos seen with
   | zero => exact False.elim (Nat.not_lt_zero _ room)
   | succ fuel ih =>
@@ -78,7 +79,7 @@ private theorem loop_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ct
           (Nat.le_of_lt_succ room)
         have tail := ih x.span.stop true remaining
         rw [Full.memberLook] at tail
-        have same : ahead_loop mode src.src src.entry src.ahead x.span.stop true =
+        have same : ahead_loop mode src.src src.entry src.ahead src.javascript x.span.stop true =
             ok (Full.memberWords src.spec ctx true x.span.stop.val fuel) := by
           cases hnext : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes x.span.stop.val .normal with
           | ok => rw [hnext] at tail; exact tail

@@ -97,7 +97,7 @@ theorem parse_import_specifier_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .import_specifier ctx q.pos.val) ⦄ := by
   rw [parse_import_specifier]
   simpa only [reader.Input.run_plain] using
-    read_import_specifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_import_specifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_export_specifier_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -106,6 +106,6 @@ theorem parse_export_specifier_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .export_specifier ctx q.pos.val) ⦄ := by
   rw [parse_export_specifier]
   simpa only [reader.Input.run_plain] using
-    read_export_specifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_export_specifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.specifier

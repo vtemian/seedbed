@@ -118,6 +118,6 @@ theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run Full.grammar (specSource src) q.depth.val .literal ctx q.pos.val) ⦄ := by
   rw [parse_literal]
   simpa only [reader.Input.run_plain] using
-    read_literal_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_literal_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary

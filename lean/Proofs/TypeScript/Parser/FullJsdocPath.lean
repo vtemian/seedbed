@@ -94,6 +94,6 @@ theorem parse_jsdoc_namepath_type_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .jsdoc_namepath_type ctx q.pos.val) ⦄ := by
   rw [parse_jsdoc_namepath_type]
   simpa only [reader.Input.run_plain] using
-    read_jsdoc_namepath_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_jsdoc_namepath_type_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsdoc_path

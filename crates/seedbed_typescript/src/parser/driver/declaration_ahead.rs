@@ -194,6 +194,7 @@ pub(super) fn ahead_plain(src: &[u8], mode: Mode, q: Request) -> bool {
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         mode,
         q,

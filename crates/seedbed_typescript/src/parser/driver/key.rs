@@ -142,6 +142,7 @@ pub(super) fn bracket_plain(src: &[u8], state: &mut Parser, inner: Request, form
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         inner,

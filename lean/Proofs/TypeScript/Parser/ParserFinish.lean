@@ -23,7 +23,7 @@ theorem finish_spec [src.Fresh] (h : s.log.Valid) (hm : m = specMode t.mode)
     finish src t.mode t.log s.log.live ⦃ r log =>
       dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (finishReply x r)
         { t with log } (src.spec.leave m a) ⦄ := by
-  rcases src with ⟨bytes, _ | entry, _⟩
+  rcases src with ⟨bytes, _ | entry, _, _⟩
   case some =>
     rw [finish, WP.spec_ok]
     exact post
@@ -43,7 +43,7 @@ theorem finish_error {e : dispatch.StageError}
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Err e) t a) :
     dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Err e) t
       (src.spec.leave m a) := by
-  rcases src with ⟨bytes, _ | entry, _⟩
+  rcases src with ⟨bytes, _ | entry, _, _⟩
   case some => exact post
   obtain ⟨ext, fail⟩ := post
   refine ⟨ext, ?_⟩

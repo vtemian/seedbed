@@ -65,7 +65,7 @@ theorem parse_for_separator_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .for_separator ctx q.pos.val) ⦄ := by
   rw [parse_for_separator]
   simpa only [reader.Input.run_plain] using
-    read_for_separator_spec ⟨src, none, none⟩ s q ctx hm h
+    read_for_separator_spec ⟨src, none, none, none⟩ s q ctx hm h
 
 theorem read_terminator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
@@ -96,6 +96,6 @@ theorem parse_terminator_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       (Initial.run Full.grammar (specSource src) q.depth.val .terminator ctx q.pos.val) ⦄ := by
   rw [parse_terminator]
   simpa only [reader.Input.run_plain] using
-    read_terminator_spec ⟨src, none, none⟩ s q ctx hm h
+    read_terminator_spec ⟨src, none, none, none⟩ s q ctx hm h
 
 end seedbed_typescript.parser.terminator

@@ -88,7 +88,7 @@ theorem parse_binding_identifier_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .binding_identifier ctx q.pos.val) ⦄ := by
   rw [parse_binding_identifier]
   simpa only [reader.Input.run_plain] using
-    read_binding_identifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_binding_identifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_property_identifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -110,7 +110,7 @@ theorem parse_property_identifier_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .property_identifier ctx q.pos.val) ⦄ := by
   rw [parse_property_identifier]
   simpa only [reader.Input.run_plain] using
-    read_property_identifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_property_identifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_identifier_reference_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -132,7 +132,7 @@ theorem parse_identifier_reference_spec (src : Slice U8) (s : full.Parser) (q : 
       (Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx q.pos.val) ⦄ := by
   rw [parse_identifier_reference]
   simpa only [reader.Input.run_plain] using
-    read_identifier_reference_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_identifier_reference_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_label_identifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -154,6 +154,6 @@ theorem parse_label_identifier_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ := by
   rw [parse_label_identifier]
   simpa only [reader.Input.run_plain] using
-    read_label_identifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_label_identifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary

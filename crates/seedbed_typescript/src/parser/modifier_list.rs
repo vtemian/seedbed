@@ -104,6 +104,7 @@ pub fn parse_modifier_list(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -214,6 +215,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

@@ -67,6 +67,7 @@ pub(super) fn ahead_plain(src: &[u8], mode: Mode, pos: usize) -> bool {
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         mode,
         pos,

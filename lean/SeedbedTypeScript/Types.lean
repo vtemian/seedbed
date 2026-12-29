@@ -3271,27 +3271,36 @@ inductive parser.binary.Level where
 | Multiplicative : parser.binary.Level
 
 /-- [seedbed_typescript::parser::reader::Ahead]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 8:0-12:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 9:0-13:1 -/
 structure parser.reader.Ahead where
   pos : Std.Usize
   mode : token.Mode
   token : core.result.Result token.Token error.LexError
 
+/-- [seedbed_typescript::parser::full::javascript::SourceType]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 8:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.javascript.SourceType where
+| Script : parser.full.javascript.SourceType
+| Module : parser.full.javascript.SourceType
+
 /-- [seedbed_typescript::parser::reader::Input]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 15:0-19:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 16:0-21:1 -/
 structure parser.reader.Input where
   src : Slice Std.U8
   entry : Option Std.Usize
   ahead : Option parser.reader.Ahead
+  javascript : Option parser.full.javascript.SourceType
 
 /-- [seedbed_typescript::parser::reader::Packet]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 27:0-30:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 29:0-32:1 -/
 structure parser.reader.Packet where
   star : Option token.Token
   raw : token.Token
 
 /-- [seedbed_typescript::parser::reader::Reader]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 22:0-25:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 24:0-27:1 -/
 structure parser.reader.Reader where
   mode : token.Mode
   entry : Option Std.Usize
@@ -6338,14 +6347,6 @@ inductive parser.full.file.Next where
   parser.full.file.Cursor →
   parser.full.file.Next
 | End : text.Span → parser.full.file.Next
-
-/-- [seedbed_typescript::parser::full::javascript::SourceType]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 8:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive parser.full.javascript.SourceType where
-| Script : parser.full.javascript.SourceType
-| Module : parser.full.javascript.SourceType
 
 /-- [seedbed_typescript::parser::full::javascript::FileKind]
     Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 14:0-19:1

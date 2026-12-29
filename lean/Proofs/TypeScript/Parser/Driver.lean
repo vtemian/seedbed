@@ -791,7 +791,7 @@ theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
           q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
   rw [probe_incremental]
   simpa only [reader.Input.run_plain] using
-    probe_incremental_input_spec ⟨src, none, none⟩ s q k ctx hm hc h h32
+    probe_incremental_input_spec ⟨src, none, none, none⟩ s q k ctx hm hc h h32
 
 private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : Reply}
     {a b : Initial.Reply α} (grows : Initial.PendingStable a b)
@@ -833,6 +833,6 @@ theorem probe_incremental_full (src : Slice U8) (s : full.Parser) (q : full.Requ
         (Initial.run Full.grammar (specSource src) q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
   rw [probe_incremental]
   simpa only [reader.Input.run_plain] using
-    probe_incremental_input_full ⟨src, none, none⟩ s q k ctx hm hc h h32
+    probe_incremental_input_full ⟨src, none, none, none⟩ s q k ctx hm hc h h32
 
 end seedbed_typescript.parser.driver

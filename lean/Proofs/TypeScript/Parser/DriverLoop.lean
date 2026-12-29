@@ -18,11 +18,11 @@ def entered (src : Input) (pos : Usize) : Input :=
 
 theorem entered_spec (src : Input) (pos : Usize) :
     (src.entered pos).spec = src.spec.entered pos.val := by
-  rcases src with ⟨_, _ | _, _⟩ <;> rfl
+  rcases src with ⟨_, _ | _, _, _⟩ <;> rfl
 
 theorem entered_twice (src : Input) (p q : Usize) :
     (src.entered p).entered q = src.entered p := by
-  rcases src with ⟨_, _ | _, _⟩ <;> rfl
+  rcases src with ⟨_, _ | _, _, _⟩ <;> rfl
 
 instance entered_fresh (src : Input) [fresh : src.Fresh] (pos : Usize) :
     (src.entered pos).Fresh := ⟨fresh.known⟩
@@ -53,7 +53,7 @@ structure Around.Shows (w : Around) (src : reader.Input) (a : reader.Ahead) : Pr
 
 abbrev runStack (w : Around) (next : Step) (src : reader.Input) (s : full.Parser) (stack : Stack)
     (m : memory.Memory) (t : tokens.Tokens) :=
-  probe_incremental_input_loop next src.src src.entry w.rest s w.mode stack m t w.pos
+  probe_incremental_input_loop next src.src src.entry w.rest src.javascript s w.mode stack m t w.pos
 
 def Delivers (src : reader.Input) (depth : Nat) (Q : Post) (next : Step) (s : full.Parser) : Prop :=
   ∀ (limit : Usize) (xs : List Stack.Slot) (stack : Stack) (m : memory.Memory)
@@ -93,9 +93,9 @@ theorem Launch.mono (h : Launch src s q k Q) (weaken : ∀ r out, Q r out → R 
 
 private theorem Around.Shows.eq {w : Around} {a b : reader.Ahead} (h : w.Shows src a)
     (known : b.Of src.src) (pos : b.pos = w.pos) (mode : b.mode = w.mode) :
-    reader.Input.seeing ⟨src.src, src.entry, w.rest⟩ b = src := by
+    reader.Input.seeing { src with ahead := w.rest } b = src := by
   rw [known.same h.known (pos.trans h.pos.symm) (mode.trans h.mode.symm)]
-  obtain ⟨_, _, _⟩ := src
+  obtain ⟨_, _, _, _⟩ := src
   have seen := h.seen
   dsimp only at seen
   subst seen
@@ -141,6 +141,7 @@ private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
     {inner : reader.Input} {attempt : Option memory.Attempt} {stack : Stack} {m : memory.Memory}
     {tokens : tokens.Tokens} {w : Around} {a : reader.Ahead} {pos : Usize}
     {v : Reply} {u : full.Parser} (bytes : inner.src = src.src)
+    (language : inner.javascript = src.javascript)
     (bounded : stack.Bounded ((frame, src.entry, attempt, w.pos) :: xs) limit)
     (kept : Kept src.src w m tokens) (shows : w.Shows src a)
     (fact : ∀ x, attempt = some x → v = missed → memory.Fact (specSource src.src) x.missed)
@@ -149,7 +150,7 @@ private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
     (finish : ∀ r out rest m' tokens', Q r out → Stack.Bounded rest xs limit →
       Kept src.src w m' tokens' → runStack w (.Done r) src out rest m' tokens' ⦃ v t => P v t ⦄) :
     runStack { w with pos } (.Done v) inner u stack m tokens ⦃ v t => P v t ⦄ := by
-  rw [runStack, probe_incremental_input_loop, bytes]
+  rw [runStack, probe_incremental_input_loop, bytes, language]
   apply WP.spec_bind (Stack.pop_bounded stack bounded)
   rintro ⟨top, smaller⟩ ⟨eq, popped⟩
   subst top
@@ -158,9 +159,9 @@ private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
   intro m' sound'
   apply WP.spec_bind (resume_lookahead_spec w.pos frame v)
   intro look chosen
-  apply ahead_spec (src := ⟨src.src, src.entry, w.rest⟩) kept.known look
+  apply ahead_spec (src := { src with ahead := w.rest }) kept.known look
   intro tokens' b known' of place same
-  have eq : resume (reader.Input.seeing ⟨src.src, src.entry, w.rest⟩ b) u frame v =
+  have eq : resume (reader.Input.seeing { src with ahead := w.rest } b) u frame v =
       resume src u frame v := by
     rcases chosen with fixed | ⟨k, x, rfl, rfl⟩
     · rw [shows.eq of (place.trans fixed) same]
@@ -179,7 +180,8 @@ private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
 private theorem pushed_spec {limit : Usize} {xs : List Stack.Slot} {P T : Post}
     {inner : reader.Input} {attempt : Option memory.Attempt} {stack : Stack} {m : memory.Memory}
     {tokens : tokens.Tokens} {w : Around} {a : reader.Ahead}
-    (bytes : inner.src = src.src) (hd : child.depth.val < depth)
+    (bytes : inner.src = src.src) (language : inner.javascript = src.javascript)
+    (hd : child.depth.val < depth)
     (bounded : stack.Bounded xs limit) (kept : Kept src.src w m tokens) (shows : w.Shows src a)
     (room : xs.length + depth ≤ limit.val)
     (run : ∀ b : reader.Ahead, b.Of inner.src → enter (inner.seeing b) s child target ⦃ next t =>
@@ -193,7 +195,7 @@ private theorem pushed_spec {limit : Usize} {xs : List Stack.Slot} {P T : Post}
     (do
       let larger ← Stack.push stack (frame, src.entry, attempt, w.pos)
       let tokens ← tokens.load inner.src child.pos w.mode
-      let i ← ahead ⟨inner.src, inner.entry, w.rest⟩ tokens child.pos
+      let i ← ahead { inner with ahead := w.rest } tokens child.pos
       let (next, t) ← enter i s child target
       runStack { w with pos := child.pos } next inner t larger m tokens) ⦃ v t => P v t ⦄ := by
   have space : xs.length < limit.val :=
@@ -203,7 +205,7 @@ private theorem pushed_spec {limit : Usize} {xs : List Stack.Slot} {P T : Post}
     exact Nat.le_trans (Nat.add_le_add_left hd _) room
   apply WP.spec_bind (Stack.push_bounded stack (frame, src.entry, attempt, w.pos) bounded space)
   intro larger pushed
-  apply ahead_spec (src := ⟨inner.src, inner.entry, w.rest⟩)
+  apply ahead_spec (src := { inner with ahead := w.rest })
     (show tokens.Sound inner.src w.mode by rw [bytes]; exact kept.known) child.pos
   intro tokens' b known' of place same
   apply WP.spec_bind (run b of)
@@ -213,7 +215,7 @@ private theorem pushed_spec {limit : Usize} {xs : List Stack.Slot} {P T : Post}
   intro v u rest m' tokens'' result suffix kept'
   have kept' : Kept src.src w m' tokens'' :=
     ⟨by rw [← bytes]; exact kept'.seen, by rw [← bytes]; exact kept'.known⟩
-  exact after_pop bytes suffix kept' shows (fact v u result) (after v u result) room finish
+  exact after_pop bytes language suffix kept' shows (fact v u result) (after v u result) room finish
 
 theorem Delivers.call (hd : child.depth.val < depth) (start : Launch src s child target R)
     (after : ∀ v t, R v t →
@@ -222,7 +224,7 @@ theorem Delivers.call (hd : child.depth.val < depth) (start : Launch src s child
   obtain ⟨ctx, hm, hc, valid, run, strong⟩ := start
   intro limit xs stack m tokens w a P bounded kept shows room finish
   rw [runStack, probe_incremental_input_loop]
-  apply WP.spec_bind (memory.attempt_spec (src := ⟨src.src, src.entry, w.rest⟩) kept.seen s target child)
+  apply WP.spec_bind (memory.attempt_spec (src := { src with ahead := w.rest }) kept.seen s target child)
   intro attempt can
   replace can : ∀ x, attempt = some x → memory.Eligible src s target child x.missed :=
     fun x eq => { can x eq with }
@@ -233,7 +235,7 @@ theorem Delivers.call (hd : child.depth.val < depth) (start : Launch src s child
   | true =>
     obtain ⟨x, eq, fact⟩ := hit rfl
     simp only [↓reduceIte]
-    apply ahead_spec (src := ⟨src.src, src.entry, w.rest⟩) kept.known w.pos
+    apply ahead_spec (src := { src with ahead := w.rest }) kept.known w.pos
     intro tokens' b known' of place same
     rw [shows.eq of place same]
     apply WP.spec_bind (after missed s (strong _ _ (Answer.skip (can x eq) hm hc valid fact)))
@@ -241,7 +243,7 @@ theorem Delivers.call (hd : child.depth.val < depth) (start : Launch src s child
     exact tail limit xs stack m tokens' w a P bounded ⟨kept.seen, known'⟩ shows room finish
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
-    apply pushed_spec rfl hd bounded kept shows room run ?_
+    apply pushed_spec rfl rfl hd bounded kept shows room run ?_
       (fun v t post => after v t (strong v t post)) finish
     intro v u result x eq miss
     subst v
@@ -252,11 +254,11 @@ private theorem doc_step (pos : Usize) (stack : Stack) (m : memory.Memory)
     runStack w (.Doc target child frame pos) src s stack m tokens = (do
       let larger ← Stack.push stack (frame, src.entry, none, w.pos)
       let tokens ← tokens.load (src.entered pos).src child.pos w.mode
-      let i ← ahead ⟨(src.entered pos).src, (src.entered pos).entry, w.rest⟩ tokens child.pos
+      let i ← ahead { src.entered pos with ahead := w.rest } tokens child.pos
       let (next, t) ← enter i s child target
       runStack { w with pos := child.pos } next (src.entered pos) t larger m tokens) := by
   rw [runStack, probe_incremental_input_loop]
-  rcases src with ⟨_, _ | _, _⟩ <;>
+  rcases src with ⟨_, _ | _, _, _⟩ <;>
     simp only [core.option.Option.is_none, Option.isNone_none, Option.isNone_some, ↓reduceIte,
       Bool.false_eq_true, Std.bind_ok, reader.Input.entered, runStack]
 
@@ -268,7 +270,7 @@ theorem Delivers.doc {pos : Usize} (hd : child.depth.val < depth)
   obtain ⟨ctx, _, _, _, run, strong⟩ := start
   intro limit xs stack m tokens w a P bounded kept shows room finish
   rw [doc_step]
-  exact pushed_spec rfl hd bounded kept shows room run (by simp)
+  exact pushed_spec rfl rfl hd bounded kept shows room run (by simp)
     (fun v t post => after v t (strong v t post)) finish
 
 theorem Delivers.run (start : Launch src s q k Q) :

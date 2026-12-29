@@ -92,6 +92,6 @@ theorem parse_keyword_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run Full.grammar (specSource src) q.depth.val .keyword_type ctx q.pos.val) ⦄ := by
   rw [parse_keyword_type]
   simpa only [reader.Input.run_plain] using
-    read_keyword_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_keyword_type_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.type_word

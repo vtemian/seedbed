@@ -112,6 +112,6 @@ theorem parse_jsx_namespaced_name_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .jsx_namespaced_name ctx q.pos.val) ⦄ := by
   rw [parse_jsx_namespaced_name]
   simpa only [reader.Input.run_plain] using
-    read_jsx_namespaced_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_jsx_namespaced_name_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_word

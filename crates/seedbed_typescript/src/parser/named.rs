@@ -35,6 +35,7 @@ pub fn parse_module_export_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -69,6 +70,7 @@ pub fn parse_namespace_segment(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -110,6 +112,7 @@ pub fn parse_single_parameter(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -162,6 +165,7 @@ pub fn parse_property_access(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -347,6 +351,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

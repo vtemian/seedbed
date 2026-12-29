@@ -162689,7 +162689,7 @@ def parser.type_word.invalid_escape
        else ok flags.braced
 
 /-- [seedbed_typescript::parser::reader::join]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 116:4-119:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 119:4-122:5 -/
 @[rust_loop]
 def parser.reader.join_loop
   (leading : alloc.vec.Vec token.Trivia) (raw : Slice token.Trivia)
@@ -162707,7 +162707,7 @@ def parser.reader.join_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::reader::join]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 114:0-121:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 117:0-124:1 -/
 @[reducible]
 def parser.reader.join
   (leading : alloc.vec.Vec token.Trivia) (raw : Slice token.Trivia) :
@@ -162716,7 +162716,7 @@ def parser.reader.join
   parser.reader.join_loop leading raw 0#usize
 
 /-- [seedbed_typescript::parser::reader::logical]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 123:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 126:0-132:1 -/
 def parser.reader.logical
   (packet : parser.reader.Packet) : Result token.Token := do
   match packet.star with
@@ -162727,7 +162727,7 @@ def parser.reader.logical
     ok { packet.raw with leading := v }
 
 /-- [seedbed_typescript::parser::reader::copied]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 46:0-54:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 48:0-56:1 -/
 def parser.reader.copied (item : token.Token) : Result token.Token := do
   let i := alloc.vec.Vec.len item.leading
   let v := alloc.vec.Vec.with_capacity token.Trivia i
@@ -162736,7 +162736,7 @@ def parser.reader.copied (item : token.Token) : Result token.Token := do
   ok { item with leading := v1 }
 
 /-- [seedbed_typescript::parser::reader::same_mode]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 42:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 44:0-46:1 -/
 def parser.reader.same_mode
   (a : token.Mode) (b : token.Mode) : Result Bool := do
   match a with
@@ -162750,7 +162750,7 @@ def parser.reader.same_mode
     | token.Mode.Tsx => ok true
 
 /-- [seedbed_typescript::parser::reader::known_scan]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 56:0-66:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 58:0-68:1 -/
 def parser.reader.known_scan
   (input : parser.reader.Input) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -162788,7 +162788,7 @@ def parser.reader.known_scan
     else scanner.scan input.src pos goal mode
 
 /-- [seedbed_typescript::parser::reader::{seedbed_typescript::parser::reader::Reader}::star]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 82:4-92:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 85:4-95:5 -/
 def parser.reader.Reader.star
   (self : parser.reader.Reader) (src : parser.reader.Input) (pos : Std.Usize) :
   Result (Option token.Token)
@@ -162815,7 +162815,7 @@ def parser.reader.Reader.star
     else ok none
 
 /-- [seedbed_typescript::parser::reader::{seedbed_typescript::parser::reader::Reader}::read]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 94:4-111:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 97:4-114:5 -/
 def parser.reader.Reader.read
   (self : parser.reader.Reader) (src : parser.reader.Input) (pos : Std.Usize)
   (goal : token.Goal) :
@@ -162850,7 +162850,7 @@ def parser.reader.Reader.read
       parser.reader.Packet (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::parser::reader::scan]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 142:0-156:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 145:0-159:1 -/
 def parser.reader.scan
   (input : parser.reader.Input) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -162963,7 +162963,7 @@ def parser.primary.name
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::primary::read_identifier_reference]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 114:0-120:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 117:0-123:1 -/
 def parser.primary.read_identifier_reference
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -162973,7 +162973,7 @@ def parser.primary.read_identifier_reference
   parser.primary.name src state request name_role.NameRole.Ordinary true
 
 /-- [seedbed_typescript::parser::named::property_word]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 139:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 142:0-144:1 -/
 def parser.named.property_word (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -163032,7 +163032,7 @@ def parser.named.read_export_string
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::primary::read_fixed_leaf]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 146:0-165:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 150:0-169:1 -/
 def parser.primary.read_fixed_leaf
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (expected : token.TokenKind)
@@ -163055,7 +163055,7 @@ def parser.primary.read_fixed_leaf
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::primary::read_property_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 90:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 92:0-98:1 -/
 def parser.primary.read_property_identifier
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -163065,7 +163065,7 @@ def parser.primary.read_property_identifier
   parser.primary.name src state request name_role.NameRole.Property false
 
 /-- [seedbed_typescript::parser::keyword_head::read_identifier_or_keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 111:0-133:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 114:0-136:1 -/
 def parser.keyword_head.read_identifier_or_keyword
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -163092,7 +163092,7 @@ def parser.keyword_head.read_identifier_or_keyword
       | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::parser::named::read_module_export_name]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 44:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 45:0-61:1 -/
 def parser.named.read_module_export_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -163247,7 +163247,7 @@ def parser.namespace_word.namespace_word
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::namespace_word::read_namespace_import]:
-    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 116:0-122:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 117:0-123:1 -/
 def parser.namespace_word.read_namespace_import
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -163783,23 +163783,26 @@ def parser.named_list.named_entry
 @[rust_loop]
 def parser.named_list.named_rest_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (request : parser.full.Request)
-  (importing : Bool) (items : parser.full.Items) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (request : parser.full.Request) (importing : Bool)
+  (items : parser.full.Items) :
   Result ((core.result.Result parser.full.Items error.ParseError) ×
     parser.full.Parser)
   := do
   let (r, state1) ←
-    parser.named_list.read_named_comma { src := s, entry := o, ahead := o1 }
-      state items.span.stop
+    parser.named_list.read_named_comma
+      { src := s, entry := o, ahead := o1, javascript := o2 } state
+      items.span.stop
   match r with
   | core.result.Result.Ok pos =>
     let (r1, state2) ←
-      parser.named_list.named_entry { src := s, entry := o, ahead := o1 }
-        state1 { request with pos } importing
+      parser.named_list.named_entry
+        { src := s, entry := o, ahead := o1, javascript := o2 } state1
+        { request with pos } importing
     match r1 with
     | core.result.Result.Ok item =>
       let v ← alloc.vec.Vec.push items.values item.id
-      parser.named_list.named_rest_loop s o o1 state2 request importing
+      parser.named_list.named_rest_loop s o o1 o2 state2 request importing
         {
           items
             with
@@ -163842,8 +163845,8 @@ def parser.named_list.named_rest
   Result ((core.result.Result parser.full.Items error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named_list.named_rest_loop src.src src.entry src.ahead state request
-    importing items
+  parser.named_list.named_rest_loop src.src src.entry src.ahead src.javascript
+    state request importing items
 
 /-- [seedbed_typescript::parser::named_list::named_items]:
     Source: 'crates/seedbed_typescript/src/parser/named_list.rs', lines 83:0-105:1 -/
@@ -163966,7 +163969,7 @@ def parser.clause.read_named_bindings
       | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::parser::namespace_word::read_namespace_export]:
-    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 140:0-146:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 142:0-148:1 -/
 def parser.namespace_word.read_namespace_export
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164321,7 +164324,7 @@ def parser.clause.read_import_clause
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::clause::parse_named_bindings]:
-    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 209:0-223:1
+    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 209:0-224:1
     Visibility: public -/
 def parser.clause.parse_named_bindings
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -164329,11 +164332,11 @@ def parser.clause.parse_named_bindings
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.clause.read_named_bindings { src, entry := none, ahead := none } state
-    request
+  parser.clause.read_named_bindings
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::clause::parse_export_clause]:
-    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 225:0-239:1
+    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 226:0-241:1
     Visibility: public -/
 def parser.clause.parse_export_clause
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -164341,11 +164344,11 @@ def parser.clause.parse_export_clause
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.clause.read_export_clause { src, entry := none, ahead := none } state
-    request
+  parser.clause.read_export_clause
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::clause::parse_import_clause]:
-    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 241:0-255:1
+    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 243:0-258:1
     Visibility: public -/
 def parser.clause.parse_import_clause
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -164353,8 +164356,8 @@ def parser.clause.parse_import_clause
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.clause.read_import_clause { src, entry := none, ahead := none } state
-    request
+  parser.clause.read_import_clause
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::dispatch::node_result]:
     Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 60:0-65:1 -/
@@ -164640,7 +164643,7 @@ def parser.dispatch.terminator_rule
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::punctuation::assignment_kind]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 197:0-217:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 203:0-223:1 -/
 def parser.punctuation.assignment_kind
   (k : token.TokenKind) : Result Bool := do
   match k with
@@ -164805,7 +164808,7 @@ def parser.punctuation.assignment_kind
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::punctuation::read_assignment_operator]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 235:0-253:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 242:0-260:1 -/
 def parser.punctuation.read_assignment_operator
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164828,7 +164831,7 @@ def parser.punctuation.read_assignment_operator
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::punctuation::read_definite_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 178:0-195:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 184:0-201:1 -/
 def parser.punctuation.read_definite_assignment
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164857,7 +164860,7 @@ def parser.punctuation.read_definite_assignment
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::punctuation::read_jsdoc_all_type]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 143:0-160:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 148:0-165:1 -/
 def parser.punctuation.read_jsdoc_all_type
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164883,7 +164886,7 @@ def parser.punctuation.read_jsdoc_all_type
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::punctuation::read_rest_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 113:0-125:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 117:0-129:1 -/
 def parser.punctuation.read_rest_parameter
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164894,7 +164897,7 @@ def parser.punctuation.read_rest_parameter
     parser.full.Kind.DotDotDotToken
 
 /-- [seedbed_typescript::parser::punctuation::read_rest_binding]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 83:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 86:0-98:1 -/
 def parser.punctuation.read_rest_binding
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164905,7 +164908,7 @@ def parser.punctuation.read_rest_binding
     parser.full.Kind.DotDotDotToken
 
 /-- [seedbed_typescript::parser::punctuation::read_semicolon_element]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 53:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 55:0-67:1 -/
 def parser.punctuation.read_semicolon_element
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164916,7 +164919,7 @@ def parser.punctuation.read_semicolon_element
     parser.full.Kind.SemicolonClassElement
 
 /-- [seedbed_typescript::parser::punctuation::read_empty_statement]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 23:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 24:0-36:1 -/
 def parser.punctuation.read_empty_statement
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -164927,7 +164930,7 @@ def parser.punctuation.read_empty_statement
     parser.full.Kind.EmptyStatement
 
 /-- [seedbed_typescript::parser::primary::ordinary_literal]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 245:0-263:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 252:0-270:1 -/
 def parser.primary.ordinary_literal
   (k : token.TokenKind) (braced : Bool) :
   Result (Option parser.full.Kind)
@@ -164969,7 +164972,7 @@ def parser.primary.ordinary_literal
             else ok none
 
 /-- [seedbed_typescript::parser::primary::read_literal]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 281:0-313:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 289:0-321:1 -/
 def parser.primary.read_literal
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165030,7 +165033,7 @@ def parser.primary.read_literal
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::primary::read_private_name]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 231:0-243:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 238:0-250:1 -/
 def parser.primary.read_private_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165041,7 +165044,7 @@ def parser.primary.read_private_name
     token.TokenKind.PrivateIdentifier parser.full.Kind.PrivateIdentifier
 
 /-- [seedbed_typescript::parser::primary::read_super_keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 207:0-213:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 213:0-219:1 -/
 def parser.primary.read_super_keyword
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165052,7 +165055,7 @@ def parser.primary.read_super_keyword
     parser.full.Kind.SuperKeyword
 
 /-- [seedbed_typescript::parser::primary::read_this_expression]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 183:0-189:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 188:0-194:1 -/
 def parser.primary.read_this_expression
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165063,7 +165066,7 @@ def parser.primary.read_this_expression
     parser.full.Kind.ThisKeyword
 
 /-- [seedbed_typescript::parser::primary::read_label_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 138:0-144:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 142:0-148:1 -/
 def parser.primary.read_label_identifier
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165073,7 +165076,7 @@ def parser.primary.read_label_identifier
   parser.primary.name src state request name_role.NameRole.Ordinary true
 
 /-- [seedbed_typescript::parser::primary::read_binding_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 66:0-72:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 67:0-73:1 -/
 def parser.primary.read_binding_identifier
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165083,7 +165086,7 @@ def parser.primary.read_binding_identifier
   parser.primary.name src state request name_role.NameRole.Ordinary false
 
 /-- [seedbed_typescript::parser::keyword_head::property_or_eof]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 135:0-139:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 138:0-142:1 -/
 def parser.keyword_head.property_or_eof
   (kind : token.TokenKind) : Result Bool := do
   let b ←
@@ -165100,7 +165103,7 @@ def parser.keyword_head.property_or_eof
         token.TokenKind.Eof
 
 /-- [seedbed_typescript::parser::keyword_head::read_required_property]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 141:0-157:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 144:0-160:1 -/
 def parser.keyword_head.read_required_property
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165124,7 +165127,7 @@ def parser.keyword_head.read_required_property
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::keyword_head::meta_tail]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 159:0-190:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 162:0-193:1 -/
 def parser.keyword_head.meta_tail
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (first : token.Token) :
@@ -165182,7 +165185,7 @@ def parser.keyword_head.meta_tail
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::keyword_head::read_meta_property]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 208:0-229:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 212:0-233:1 -/
 def parser.keyword_head.read_meta_property
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165217,7 +165220,7 @@ def parser.keyword_head.read_meta_property
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::keyword_head::read_super_expression]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 67:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 69:0-95:1 -/
 def parser.keyword_head.read_super_expression
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165266,7 +165269,7 @@ def parser.keyword_head.read_super_expression
       ok (r1, state1)
 
 /-- [seedbed_typescript::parser::keyword_head::read_import_head]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 27:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 28:0-50:1 -/
 def parser.keyword_head.read_import_head
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165739,7 +165742,7 @@ def parser.signed.modifier
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::signed::read_readonly_modifier]:
-    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 113:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 115:0-121:1 -/
 def parser.signed.read_readonly_modifier
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165749,7 +165752,7 @@ def parser.signed.read_readonly_modifier
   parser.signed.modifier src state request true
 
 /-- [seedbed_typescript::parser::signed::read_optional_modifier]:
-    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 89:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 90:0-96:1 -/
 def parser.signed.read_optional_modifier
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165759,7 +165762,7 @@ def parser.signed.read_optional_modifier
   parser.signed.modifier src state request false
 
 /-- [seedbed_typescript::parser::named::record_property]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 143:0-153:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 146:0-156:1 -/
 def parser.named.record_property
   (state : parser.full.Parser) (context : parser.full.Context)
   (item : token.Token) :
@@ -165775,7 +165778,7 @@ def parser.named.record_property
   else parser.primary.record state context item parser.full.Kind.Identifier
 
 /-- [seedbed_typescript::parser::named::read_property_access]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 171:0-199:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 175:0-203:1 -/
 def parser.named.read_property_access
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165879,7 +165882,7 @@ def parser.qualified.qualified_property
       else parser.qualified.checked_property src state request next.kind
 
 /-- [seedbed_typescript::parser::qualified::read_qualified_name]:
-    Source: 'crates/seedbed_typescript/src/parser/qualified.rs', lines 65:0-94:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/qualified.rs', lines 66:0-95:1 -/
 def parser.qualified.read_qualified_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -165928,7 +165931,7 @@ def parser.qualified.read_qualified_name
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::named::read_single_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 119:0-137:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 122:0-140:1 -/
 def parser.named.read_single_parameter
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -166683,19 +166686,19 @@ def parser.modifier_list.non_static_modifier
 @[rust_loop]
 def parser.modifier_list.read_modifier_rest_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (request : parser.full.Request)
-  (items : parser.full.Items) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (request : parser.full.Request) (items : parser.full.Items) :
   Result (parser.full.Parser × Std.Usize × Std.Usize × (alloc.vec.Vec
     parser.full.NodeId) × Bool × error.ParseError)
   := do
   let (r, state1) ←
     parser.modifier_list.non_static_modifier
-      { src := s, entry := o, ahead := o1 } state
+      { src := s, entry := o, ahead := o1, javascript := o2 } state
       { request with pos := items.span.stop }
   match r with
   | core.result.Result.Ok item =>
     let v ← alloc.vec.Vec.push items.values item.id
-    parser.modifier_list.read_modifier_rest_loop s o o1 state1 request
+    parser.modifier_list.read_modifier_rest_loop s o o1 o2 state1 request
       {
         items
           with
@@ -166716,7 +166719,7 @@ def parser.modifier_list.read_modifier_rest
   := do
   let (state1, i, i1, v, b, pe) ←
     parser.modifier_list.read_modifier_rest_loop src.src src.entry src.ahead
-      state request items
+      src.javascript state request items
   match pe with
   | error.ParseError.Miss =>
     ok (core.result.Result.Ok
@@ -166836,7 +166839,7 @@ def parser.literal_type.literal_wrapper
     }
 
 /-- [seedbed_typescript::parser::reader::probe]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 131:0-140:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 134:0-143:1 -/
 def parser.reader.probe
   (input : parser.reader.Input) (pos : Std.Usize) (mode : token.Mode) :
   Result Std.Usize
@@ -167177,7 +167180,7 @@ def parser.literal_type.invalid_keyword
   else ok false
 
 /-- [seedbed_typescript::parser::literal_type::read_literal_type]:
-    Source: 'crates/seedbed_typescript/src/parser/literal_type.rs', lines 108:0-140:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/literal_type.rs', lines 109:0-141:1 -/
 def parser.literal_type.read_literal_type
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -167816,23 +167819,25 @@ def parser.jsx_member.member_dot
 @[rust_loop]
 def parser.jsx_member.member_rest_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (request : parser.full.Request)
-  (head : parser.full.Parsed) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (request : parser.full.Request) (head : parser.full.Parsed) :
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
   let r ←
-    parser.jsx_member.member_dot { src := s, entry := o, ahead := o1 }
-      head.span.stop state.mode
+    parser.jsx_member.member_dot
+      { src := s, entry := o, ahead := o1, javascript := o2 } head.span.stop
+      state.mode
   match r with
   | core.result.Result.Ok dot =>
     let (r1, state1) ←
-      parser.jsx_member.member_step { src := s, entry := o, ahead := o1 } state
-        request head dot
+      parser.jsx_member.member_step
+        { src := s, entry := o, ahead := o1, javascript := o2 } state request
+        head dot
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
-      parser.jsx_member.member_rest_loop s o o1 state1 request val
+      parser.jsx_member.member_rest_loop s o o1 o2 state1 request val
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r2 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -167858,8 +167863,8 @@ def parser.jsx_member.member_rest
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jsx_member.member_rest_loop src.src src.entry src.ahead state request
-    head
+  parser.jsx_member.member_rest_loop src.src src.entry src.ahead src.javascript
+    state request head
 
 /-- [seedbed_typescript::parser::jsx_member::read_jsx_member_name]:
     Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 93:0-113:1 -/
@@ -168183,7 +168188,7 @@ def parser.jsdoc_path.path_boundary
   else ok true
 
 /-- [seedbed_typescript::parser::jsdoc_path::read_jsdoc_namepath_type]:
-    Source: 'crates/seedbed_typescript/src/parser/jsdoc_path.rs', lines 35:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/jsdoc_path.rs', lines 36:0-68:1 -/
 def parser.jsdoc_path.read_jsdoc_namepath_type
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -168286,14 +168291,15 @@ def parser.entity.qualify
 @[rust_loop]
 def parser.entity.entity_rest_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (request : parser.full.Request)
-  (head : parser.full.Parsed) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (request : parser.full.Request) (head : parser.full.Parsed) :
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
   let (r, state1) ←
-    parser.qualified.read_qualified_name { src := s, entry := o, ahead := o1 }
-      state { request with pos := head.span.stop }
+    parser.qualified.read_qualified_name
+      { src := s, entry := o, ahead := o1, javascript := o2 } state
+      { request with pos := head.span.stop }
   match r with
   | core.result.Result.Ok «name» =>
     let (r1, state2) ←
@@ -168301,7 +168307,7 @@ def parser.entity.entity_rest_loop
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
-      parser.entity.entity_rest_loop s o o1 state2 request val
+      parser.entity.entity_rest_loop s o o1 o2 state2 request val
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r2 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -168311,8 +168317,8 @@ def parser.entity.entity_rest_loop
   | core.result.Result.Err pe =>
     match pe with
     | error.ParseError.Miss =>
-      parser.entity.read_finish_entity { src := s, entry := o, ahead := o1 }
-        state1 head
+      parser.entity.read_finish_entity
+        { src := s, entry := o, ahead := o1, javascript := o2 } state1 head
     | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
     | error.ParseError.SyntaxError _ => ok (core.result.Result.Err pe, state1)
     | error.ParseError.Exhausted =>
@@ -168330,10 +168336,11 @@ def parser.entity.entity_rest
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
-  parser.entity.entity_rest_loop src.src src.entry src.ahead state request head
+  parser.entity.entity_rest_loop src.src src.entry src.ahead src.javascript
+    state request head
 
 /-- [seedbed_typescript::parser::entity::read_entity_name]:
-    Source: 'crates/seedbed_typescript/src/parser/entity.rs', lines 82:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/entity.rs', lines 83:0-97:1 -/
 def parser.entity.read_entity_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -168359,7 +168366,7 @@ def parser.entity.read_entity_name
       ok (r1, state1)
 
 /-- [seedbed_typescript::parser::named::read_namespace_segment]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 78:0-101:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 80:0-103:1 -/
 def parser.named.read_namespace_segment
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -168489,7 +168496,7 @@ def parser.export_namespace.export_keyword
     ok (core.result.Result.Err (error.ParseError.Lexical e))
 
 /-- [seedbed_typescript::parser::export_namespace::read_namespace_export_declaration]:
-    Source: 'crates/seedbed_typescript/src/parser/export_namespace.rs', lines 87:0-124:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/export_namespace.rs', lines 88:0-125:1 -/
 def parser.export_namespace.read_namespace_export_declaration
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) :
@@ -170340,7 +170347,7 @@ def parser.dispatch.read_rule
     parser.dispatch.secondary_rule src state request rule
 
 /-- [seedbed_typescript::parser::dispatch::parse_rule]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 291:0-307:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 291:0-308:1
     Visibility: public -/
 def parser.dispatch.parse_rule
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -170348,11 +170355,12 @@ def parser.dispatch.parse_rule
   Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
     × parser.full.Parser)
   := do
-  parser.dispatch.read_rule { src, entry := none, ahead := none } state request
+  parser.dispatch.read_rule
+    { src, entry := none, ahead := none, javascript := none } state request
     rule
 
 /-- [seedbed_typescript::parser::dispatch::parse_optional]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 309:0-320:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 310:0-321:1
     Visibility: public -/
 def parser.dispatch.parse_optional
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -170378,7 +170386,7 @@ def parser.dispatch.parse_optional
       ok (core.result.Result.Err se, state1)
 
 /-- [seedbed_typescript::parser::dispatch::parse_choice]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 322:0-333:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 323:0-334:1
     Visibility: public -/
 def parser.dispatch.parse_choice
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -170402,7 +170410,7 @@ def parser.dispatch.parse_choice
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::dispatch::parse_negative]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 335:0-351:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 336:0-352:1
     Visibility: public -/
 def parser.dispatch.parse_negative
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -171897,13 +171905,14 @@ def parser.driver.type_ahead.malformed
 @[rust_loop]
 def parser.driver.type_ahead.group_loop
   (mode : token.Mode) (s : Slice Std.U8) (o : Option Std.Usize)
-  (o1 : Option parser.reader.Ahead) (context : parser.full.Context)
-  (pos : Std.Usize) :
+  (o1 : Option parser.reader.Ahead)
+  (o2 : Option parser.full.javascript.SourceType)
+  (context : parser.full.Context) (pos : Std.Usize) :
   Result Bool
   := do
   let r ←
-    parser.reader.scan { src := s, entry := o, ahead := o1 } pos
-      token.Goal.Normal mode
+    parser.reader.scan { src := s, entry := o, ahead := o1, javascript := o2 }
+      pos token.Goal.Normal mode
   match r with
   | core.result.Result.Ok t =>
     let b ←
@@ -171912,12 +171921,13 @@ def parser.driver.type_ahead.group_loop
         token.TokenKind.LeftParen
     if b
     then
-      parser.driver.type_ahead.starts { src := s, entry := o, ahead := o1 }
-        mode context t true
-    else parser.driver.type_ahead.group_loop mode s o o1 context t.span.stop
+      parser.driver.type_ahead.starts
+        { src := s, entry := o, ahead := o1, javascript := o2 } mode context t
+        true
+    else parser.driver.type_ahead.group_loop mode s o o1 o2 context t.span.stop
   | core.result.Result.Err e =>
-    parser.driver.type_ahead.malformed { src := s, entry := o, ahead := o1 }
-      mode pos e true
+    parser.driver.type_ahead.malformed
+      { src := s, entry := o, ahead := o1, javascript := o2 } mode pos e true
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::type_ahead::group]:
@@ -171928,8 +171938,8 @@ def parser.driver.type_ahead.group
   (context : parser.full.Context) (pos : Std.Usize) :
   Result Bool
   := do
-  parser.driver.type_ahead.group_loop mode src.src src.entry src.ahead context
-    pos
+  parser.driver.type_ahead.group_loop mode src.src src.entry src.ahead
+    src.javascript context pos
 
 /-- [seedbed_typescript::parser::driver::type_ahead::ahead]:
     Source: 'crates/seedbed_typescript/src/parser/driver/type_ahead.rs', lines 133:0-139:1 -/
@@ -172073,14 +172083,15 @@ def parser.driver.angle.hole
 @[rust_loop]
 def parser.driver.angle.next_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (site : parser.driver.angle.Site)
-  (head : parser.driver.list.Head) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (site : parser.driver.angle.Site) (head : parser.driver.list.Head) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
   if head.context.type_probe
   then
     let r ←
-      parser.reader.scan { src := s, entry := o, ahead := o1 }
+      parser.reader.scan
+        { src := s, entry := o, ahead := o1, javascript := o2 }
         head.items.span.stop token.Goal.Normal state.mode
     match r with
     | core.result.Result.Ok item =>
@@ -172095,7 +172106,7 @@ def parser.driver.angle.next_loop
         let (r1, state1) ← parser.driver.angle.hole state head item
         match r1 with
         | core.result.Result.Ok after =>
-          parser.driver.angle.next_loop s o o1 state1 site after
+          parser.driver.angle.next_loop s o o1 o2 state1 site after
         | core.result.Result.Err e =>
           let s1 ← parser.driver.failed e
           ok (s1, state1)
@@ -172114,7 +172125,8 @@ def parser.driver.angle.next
   (site : parser.driver.angle.Site) (head : parser.driver.list.Head) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
-  parser.driver.angle.next_loop src.src src.entry src.ahead state site head
+  parser.driver.angle.next_loop src.src src.entry src.ahead src.javascript
+    state site head
 
 /-- [seedbed_typescript::parser::driver::list::begin]:
     Source: 'crates/seedbed_typescript/src/parser/driver/list.rs', lines 17:0-32:1 -/
@@ -183713,14 +183725,15 @@ def parser.driver.optional.call
 @[rust_loop]
 def parser.driver.chain.member_loop
   (m : token.Mode) (s : Slice Std.U8) (o : Option Std.Usize)
-  (o1 : Option parser.reader.Ahead) (t : trace.Trace) (q : parser.full.Request)
-  (saved : Std.Usize) (chain : parser.full.Chain) (before : Std.Usize)
-  (bangs : alloc.vec.Vec Std.Usize) :
+  (o1 : Option parser.reader.Ahead)
+  (o2 : Option parser.full.javascript.SourceType) (t : trace.Trace)
+  (q : parser.full.Request) (saved : Std.Usize) (chain : parser.full.Chain)
+  (before : Std.Usize) (bangs : alloc.vec.Vec Std.Usize) :
   Result (parser.driver.Step × trace.Trace)
   := do
   let r ←
-    parser.reader.scan { src := s, entry := o, ahead := o1 } q.pos
-      token.Goal.Normal m
+    parser.reader.scan { src := s, entry := o, ahead := o1, javascript := o2 }
+      q.pos token.Goal.Normal m
   match r with
   | core.result.Result.Ok t1 =>
     let b ←
@@ -183754,7 +183767,7 @@ def parser.driver.chain.member_loop
         match r1 with
         | core.result.Result.Ok _ =>
           let bangs1 ← alloc.vec.Vec.push bangs t1.span.stop
-          parser.driver.chain.member_loop m s o o1 t2
+          parser.driver.chain.member_loop m s o o1 o2 t2
             { q with pos := t1.span.stop } saved chain before bangs1
         | core.result.Result.Err e =>
           let s1 ← parser.driver.failed e
@@ -183774,7 +183787,8 @@ def parser.driver.chain.member
   let before ← trace.Trace.checkpoint state.log
   let (s, t) ←
     parser.driver.chain.member_loop state.mode src.src src.entry src.ahead
-      state.log q saved chain before (alloc.vec.Vec.new Std.Usize)
+      src.javascript state.log q saved chain before (alloc.vec.Vec.new
+      Std.Usize)
   ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::chain::miss]:
@@ -186918,11 +186932,12 @@ def parser.driver.compound.close
 @[rust_loop]
 def parser.driver.compound.tuple_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (head : parser.driver.list.Head) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (head : parser.driver.list.Head) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
   let r ←
-    parser.reader.scan { src := s, entry := o, ahead := o1 }
+    parser.reader.scan { src := s, entry := o, ahead := o1, javascript := o2 }
       head.items.span.stop token.Goal.Normal state.mode
   match r with
   | core.result.Result.Ok t =>
@@ -186933,8 +186948,9 @@ def parser.driver.compound.tuple_loop
     if b
     then
       let b1 ←
-        parser.driver.type_ahead.ahead { src := s, entry := o, ahead := o1 }
-          state.mode head.context t
+        parser.driver.type_ahead.ahead
+          { src := s, entry := o, ahead := o1, javascript := o2 } state.mode
+          head.context t
       if b1
       then
         ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -186946,8 +186962,9 @@ def parser.driver.compound.tuple_loop
           } (parser.driver.Frame.Types (parser.driver.TypeFrame.TupleItem
           head)), state)
       else
-        parser.driver.compound.close { src := s, entry := o, ahead := o1 }
-          state (parser.driver.compound.Form.Tuple, head.context) head.start
+        parser.driver.compound.close
+          { src := s, entry := o, ahead := o1, javascript := o2 } state
+          (parser.driver.compound.Form.Tuple, head.context) head.start
           head.items
     else
       if head.context.type_probe
@@ -186965,8 +186982,8 @@ def parser.driver.compound.tuple_loop
           match r2 with
           | core.result.Result.Ok _ =>
             let head1 ← parser.driver.list.append head p t.span.stop true
-            parser.driver.compound.tuple_loop s o o1 { state1 with log := t1 }
-              head1
+            parser.driver.compound.tuple_loop s o o1 o2
+              { state1 with log := t1 } head1
           | core.result.Result.Err e =>
             let s1 ← parser.driver.failed e
             ok (s1, { state1 with log := t1 })
@@ -186990,7 +187007,8 @@ def parser.driver.compound.tuple
   (head : parser.driver.list.Head) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
-  parser.driver.compound.tuple_loop src.src src.entry src.ahead state head
+  parser.driver.compound.tuple_loop src.src src.entry src.ahead src.javascript
+    state head
 
 /-- [seedbed_typescript::parser::driver::compound::after_item]:
     Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 126:0-159:1 -/
@@ -190701,25 +190719,28 @@ def parser.driver.declaration_ahead.terminal
 @[rust_loop]
 def parser.driver.declaration_ahead.walk_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (mode : token.Mode) (q : parser.full.Request) (word : token.Token) :
+  (o2 : Option parser.full.javascript.SourceType) (mode : token.Mode)
+  (q : parser.full.Request) (word : token.Token) :
   Result Bool
   := do
   let b ← name_role.NameRole.accepts name_role.NameRole.Property word.kind
   if b
   then
     let r ←
-      parser.reader.scan { src := s, entry := o, ahead := o1 } word.span.stop
+      parser.reader.scan
+        { src := s, entry := o, ahead := o1, javascript := o2 } word.span.stop
         token.Goal.Normal mode
     match r with
     | core.result.Result.Ok next =>
       let b1 ← parser.driver.declaration_ahead.skip_prefix word.kind next
       if b1
       then
-        parser.driver.declaration_ahead.walk_loop s o o1 mode
+        parser.driver.declaration_ahead.walk_loop s o o1 o2 mode
           { q with pos := word.span.stop } next
       else
         parser.driver.declaration_ahead.terminal
-          { src := s, entry := o, ahead := o1 } mode q word.kind next
+          { src := s, entry := o, ahead := o1, javascript := o2 } mode q
+          word.kind next
     | core.result.Result.Err _ => ok false
   else ok false
 partial_fixpoint
@@ -190732,8 +190753,8 @@ def parser.driver.declaration_ahead.walk
   (word : token.Token) :
   Result Bool
   := do
-  parser.driver.declaration_ahead.walk_loop src.src src.entry src.ahead mode q
-    word
+  parser.driver.declaration_ahead.walk_loop src.src src.entry src.ahead
+    src.javascript mode q word
 
 /-- [seedbed_typescript::parser::driver::declaration_ahead::ahead]:
     Source: 'crates/seedbed_typescript/src/parser/driver/declaration_ahead.rs', lines 136:0-144:1 -/
@@ -198638,7 +198659,7 @@ def trace.Trace.slot
   else ok none
 
 /-- [seedbed_typescript::parser::reader::{seedbed_typescript::parser::reader::Packet}::commit]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 187:4-197:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 190:4-200:5 -/
 def parser.reader.Packet.commit
   (self : parser.reader.Packet) (log : trace.Trace) (marks : (Bool × Bool)) :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
@@ -198663,7 +198684,7 @@ def parser.reader.Packet.commit
       ok (r1, log1)
 
 /-- [seedbed_typescript::parser::reader::replay]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 158:0-176:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 161:0-179:1 -/
 def parser.reader.replay
   (src : Slice Std.U8) (mode : token.Mode) (item : token.Token) :
   Result (Option parser.reader.Packet)
@@ -198688,7 +198709,7 @@ def parser.reader.replay
     | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::parser::reader::recover]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 178:0-184:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 181:0-187:1 -/
 def parser.reader.recover
   (src : Slice Std.U8) (mode : token.Mode) (item : token.Token) :
   Result (Option parser.reader.Packet)
@@ -198712,7 +198733,7 @@ def parser.reader.recover
   else parser.reader.replay src mode { item with goal := g }
 
 /-- [seedbed_typescript::parser::reader::append_item]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 200:0-205:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 203:0-208:1 -/
 def parser.reader.append_item
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
   (item : trace.Slot) :
@@ -198725,7 +198746,7 @@ def parser.reader.append_item
     parser.reader.Packet.commit packet log (item.left, item.imported)
 
 /-- [seedbed_typescript::parser::reader::append_tail]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 214:4-219:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 217:4-222:1 -/
 @[rust_loop]
 def parser.reader.append_tail_loop
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
@@ -198755,7 +198776,7 @@ def parser.reader.append_tail_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::reader::append_tail]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 207:0-219:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 210:0-222:1 -/
 @[reducible]
 def parser.reader.append_tail
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
@@ -198765,7 +198786,7 @@ def parser.reader.append_tail
   parser.reader.append_tail_loop src mode log tail 0#usize
 
 /-- [seedbed_typescript::parser::reader::expand]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 222:4-232:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 225:4-235:1 -/
 @[rust_loop]
 def parser.reader.expand_loop
   (i : Std.Usize) (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
@@ -198796,7 +198817,7 @@ def parser.reader.expand_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::reader::expand]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 221:0-232:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 224:0-235:1 -/
 @[reducible]
 def parser.reader.expand
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace) (i : Std.Usize)
@@ -198806,7 +198827,7 @@ def parser.reader.expand
   parser.reader.expand_loop i src mode log
 
 /-- [seedbed_typescript::parser::reader::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 234:0-244:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 237:0-247:1 -/
 def parser.reader.finish
   (input : parser.reader.Input) (mode : token.Mode) (log : trace.Trace)
   (saved : Std.Usize) :
@@ -198836,7 +198857,7 @@ def parser.driver.jsdoc_type.leave
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::reader::{seedbed_typescript::parser::reader::Input<'_0, '_1>}::with_entry]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 69:4-78:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 71:4-81:5 -/
 def parser.reader.Input.with_entry
   (self : parser.reader.Input) (pos : Std.Usize) :
   Result parser.reader.Input
@@ -205193,22 +205214,26 @@ def parser.driver.member_look.last
 @[rust_loop]
 def parser.driver.member_look.ahead_loop
   (mode : token.Mode) (s : Slice Std.U8) (o : Option Std.Usize)
-  (o1 : Option parser.reader.Ahead) (pos : Std.Usize) (seen : Bool) :
+  (o1 : Option parser.reader.Ahead)
+  (o2 : Option parser.full.javascript.SourceType) (pos : Std.Usize)
+  (seen : Bool) :
   Result Bool
   := do
   let r ←
-    parser.reader.scan { src := s, entry := o, ahead := o1 } pos
-      token.Goal.Normal mode
+    parser.reader.scan { src := s, entry := o, ahead := o1, javascript := o2 }
+      pos token.Goal.Normal mode
   match r with
   | core.result.Result.Ok item =>
     if seen
     then
       let b ← parser.modifier.modifier_kind item.kind
       if b
-      then parser.driver.member_look.ahead_loop mode s o o1 item.span.stop true
+      then
+        parser.driver.member_look.ahead_loop mode s o o1 o2 item.span.stop true
       else
-        parser.driver.member_look.last { src := s, entry := o, ahead := o1 }
-          mode seen item
+        parser.driver.member_look.last
+          { src := s, entry := o, ahead := o1, javascript := o2 } mode seen
+          item
     else
       let b ← parser.driver.member_look.direct item.kind
       if b
@@ -205217,10 +205242,12 @@ def parser.driver.member_look.ahead_loop
         let b1 ← parser.modifier.modifier_kind item.kind
         if b1
         then
-          parser.driver.member_look.ahead_loop mode s o o1 item.span.stop true
+          parser.driver.member_look.ahead_loop mode s o o1 o2 item.span.stop
+            true
         else
-          parser.driver.member_look.last { src := s, entry := o, ahead := o1 }
-            mode seen item
+          parser.driver.member_look.last
+            { src := s, entry := o, ahead := o1, javascript := o2 } mode seen
+            item
   | core.result.Result.Err _ => ok false
 partial_fixpoint
 
@@ -205231,8 +205258,8 @@ def parser.driver.member_look.ahead
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
   := do
-  parser.driver.member_look.ahead_loop mode src.src src.entry src.ahead pos
-    false
+  parser.driver.member_look.ahead_loop mode src.src src.entry src.ahead
+    src.javascript pos false
 
 /-- [seedbed_typescript::parser::driver::memory::LEVELS]
     Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 12:0-12:25 -/
@@ -206623,13 +206650,14 @@ def parser.driver.module_path.part
 @[rust_loop]
 def parser.driver.module_path.rest_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (q : parser.full.Request)
-  (head : parser.full.Parsed) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (q : parser.full.Request) (head : parser.full.Parsed) :
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
   let (r, state1) ←
-    parser.driver.module_path.part { src := s, entry := o, ahead := o1 } state
+    parser.driver.module_path.part
+      { src := s, entry := o, ahead := o1, javascript := o2 } state
       { q with pos := head.span.stop }
   match r with
   | core.result.Result.Ok «name» =>
@@ -206637,7 +206665,7 @@ def parser.driver.module_path.rest_loop
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
-      parser.driver.module_path.rest_loop s o o1 state2 q val
+      parser.driver.module_path.rest_loop s o o1 o2 state2 q val
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r2 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -206647,8 +206675,8 @@ def parser.driver.module_path.rest_loop
   | core.result.Result.Err pe =>
     match pe with
     | error.ParseError.Miss =>
-      parser.entity.read_finish_entity { src := s, entry := o, ahead := o1 }
-        state1 head
+      parser.entity.read_finish_entity
+        { src := s, entry := o, ahead := o1, javascript := o2 } state1 head
     | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
     | error.ParseError.SyntaxError _ => ok (core.result.Result.Err pe, state1)
     | error.ParseError.Exhausted =>
@@ -206666,7 +206694,8 @@ def parser.driver.module_path.rest
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
-  parser.driver.module_path.rest_loop src.src src.entry src.ahead state q head
+  parser.driver.module_path.rest_loop src.src src.entry src.ahead
+    src.javascript state q head
 
 /-- [seedbed_typescript::parser::driver::module_path::path]:
     Source: 'crates/seedbed_typescript/src/parser/driver/module_path.rs', lines 88:0-91:1 -/
@@ -211947,7 +211976,7 @@ def parser.driver.this_parameter.finish
 def parser.driver.tokens.SLOTS : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::parser::reader::{seedbed_typescript::parser::reader::Ahead}::read]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 33:4-39:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 35:4-41:5 -/
 def parser.reader.Ahead.read
   (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
   Result parser.reader.Ahead
@@ -215325,21 +215354,22 @@ def parser.driver.type_postfix.bracket
 @[rust_loop]
 def parser.driver.type_postfix.tail_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (head : parser.driver.type_postfix.Head)
-  (read : parser.driver.cursor.Read) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (head : parser.driver.type_postfix.Head) (read : parser.driver.cursor.Read) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
   let r ←
-    parser.reader.scan { src := s, entry := o, ahead := o1 } read.stop
-      token.Goal.Normal state.mode
+    parser.reader.scan { src := s, entry := o, ahead := o1, javascript := o2 }
+      read.stop token.Goal.Normal state.mode
   match r with
   | core.result.Result.Ok t =>
     let r1 ←
-      parser.driver.type_postfix.route { src := s, entry := o, ahead := o1 }
-        state.mode head.inner.context t
+      parser.driver.type_postfix.route
+        { src := s, entry := o, ahead := o1, javascript := o2 } state.mode
+        head.inner.context t
     match r1 with
-    | core.result.Result.Ok o2 =>
-      match o2 with
+    | core.result.Result.Ok o3 =>
+      match o3 with
       | none => let s1 ← parser.driver.cursor.done read
                 ok (s1, state)
       | some form =>
@@ -215350,11 +215380,12 @@ def parser.driver.type_postfix.tail_loop
           | parser.driver.type_postfix.Form.Array =>
             let (result, state1) ←
               parser.driver.type_postfix.bracket
-                { src := s, entry := o, ahead := o1 } { state with log := t1 }
-                { head, left := read.node } t.span.stop none
+                { src := s, entry := o, ahead := o1, javascript := o2 }
+                { state with log := t1 } { head, left := read.node }
+                t.span.stop none
             match result with
             | core.result.Result.Ok node =>
-              parser.driver.type_postfix.tail_loop s o o1 state1 head
+              parser.driver.type_postfix.tail_loop s o o1 o2 state1 head
                 { node, stop := node.span.stop }
             | core.result.Result.Err e =>
               let s1 ← parser.driver.failed e
@@ -215372,7 +215403,7 @@ def parser.driver.type_postfix.tail_loop
                 (parser.full.Kind.JsDocNullableType read.node.id true)
             match result with
             | core.result.Result.Ok node =>
-              parser.driver.type_postfix.tail_loop s o o1 state1 head
+              parser.driver.type_postfix.tail_loop s o o1 o2 state1 head
                 { node, stop := node.span.stop }
             | core.result.Result.Err e =>
               let s1 ← parser.driver.failed e
@@ -215384,7 +215415,7 @@ def parser.driver.type_postfix.tail_loop
                 (parser.full.Kind.JsDocNonNullableType read.node.id true)
             match result with
             | core.result.Result.Ok node =>
-              parser.driver.type_postfix.tail_loop s o o1 state1 head
+              parser.driver.type_postfix.tail_loop s o o1 o2 state1 head
                 { node, stop := node.span.stop }
             | core.result.Result.Err e =>
               let s1 ← parser.driver.failed e
@@ -215408,8 +215439,8 @@ def parser.driver.type_postfix.tail
   (head : parser.driver.type_postfix.Head) (read : parser.driver.cursor.Read) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
-  parser.driver.type_postfix.tail_loop src.src src.entry src.ahead state head
-    read
+  parser.driver.type_postfix.tail_loop src.src src.entry src.ahead
+    src.javascript state head read
 
 /-- [seedbed_typescript::parser::driver::type_postfix::after_index]:
     Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 156:0-185:1 -/
@@ -216044,17 +216075,18 @@ def parser.driver.type_query.last_dot
 @[rust_loop]
 def parser.driver.type_query.recover_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (o1 : Option parser.reader.Ahead)
-  (state : parser.full.Parser) (q : parser.full.Request) :
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
+  (q : parser.full.Request) :
   Result (parser.full.Parser × parser.full.Request × Std.Usize ×
     error.ParseError)
   := do
   let saved ← trace.Trace.checkpoint state.log
   let (r, state1) ←
-    parser.qualified.read_qualified_name { src := s, entry := o, ahead := o1 }
-      state q
+    parser.qualified.read_qualified_name
+      { src := s, entry := o, ahead := o1, javascript := o2 } state q
   match r with
   | core.result.Result.Ok right =>
-    parser.driver.type_query.recover_loop s o o1 state1
+    parser.driver.type_query.recover_loop s o o1 o2 state1
       { q with pos := right.span.stop }
   | core.result.Result.Err pe => ok (state1, q, saved, pe)
 partial_fixpoint
@@ -216068,7 +216100,8 @@ def parser.driver.type_query.recover
     error.ParseError) × parser.full.Parser)
   := do
   let (state1, q1, saved, pe) ←
-    parser.driver.type_query.recover_loop src.src src.entry src.ahead state q
+    parser.driver.type_query.recover_loop src.src src.entry src.ahead
+      src.javascript state q
   match pe with
   | error.ParseError.Miss =>
     let t ← trace.Trace.rewind state1.log saved
@@ -221622,7 +221655,7 @@ def parser.driver.resume
     parser.driver.yield_expression.finish state head reply
 
 /-- [seedbed_typescript::parser::driver::ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1488:0-1494:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1488:0-1495:1 -/
 def parser.driver.ahead
   (src : parser.reader.Input) (tokens : parser.driver.tokens.Tokens)
   (pos : Std.Usize) :
@@ -221632,7 +221665,7 @@ def parser.driver.ahead
   ok { src with ahead := (some a) }
 
 /-- [seedbed_typescript::parser::driver::resume_lookahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1496:0-1507:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1497:0-1508:1 -/
 def parser.driver.resume_lookahead
   (pos : Std.Usize) (frame : parser.driver.Frame)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -221697,11 +221730,12 @@ def parser.driver.resume_lookahead
   | parser.driver.Frame.YieldOperand _ => ok pos
 
 /-- [seedbed_typescript::parser::driver::probe_incremental_input]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1526:8-1563:13 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1527:8-1564:13 -/
 @[rust_loop]
 def parser.driver.probe_incremental_input_loop
   (step : parser.driver.Step) (s : Slice Std.U8) (o : Option Std.Usize)
-  (o1 : Option parser.reader.Ahead) (state : parser.full.Parser)
+  (o1 : Option parser.reader.Ahead)
+  (o2 : Option parser.full.javascript.SourceType) (state : parser.full.Parser)
   (mode : token.Mode) (stack : parser.driver.Stack)
   (seen : parser.driver.memory.Memory) (tokens : parser.driver.tokens.Tokens)
   (pos : Std.Usize) :
@@ -221712,7 +221746,8 @@ def parser.driver.probe_incremental_input_loop
   | parser.driver.Step.Call target child frame =>
     let attempt ←
       parser.driver.memory.Memory.attempt seen
-        { src := s, entry := o, ahead := o1 } state target child
+        { src := s, entry := o, ahead := o1, javascript := o2 } state target
+        child
     let known ←
       match attempt with
       | none => ok false
@@ -221721,37 +221756,40 @@ def parser.driver.probe_incremental_input_loop
     then
       let tokens1 ← parser.driver.tokens.Tokens.load tokens s pos mode
       let i ←
-        parser.driver.ahead { src := s, entry := o, ahead := o1 } tokens1 pos
+        parser.driver.ahead
+          { src := s, entry := o, ahead := o1, javascript := o2 } tokens1 pos
       let (step1, state1) ←
         parser.driver.resume i state frame (core.result.Result.Err
           (parser.dispatch.StageError.Parse error.ParseError.Miss))
-      parser.driver.probe_incremental_input_loop step1 s o o1 state1 mode stack
-        seen tokens1 pos
+      parser.driver.probe_incremental_input_loop step1 s o o1 o2 state1 mode
+        stack seen tokens1 pos
     else
       let stack1 ← parser.driver.Stack.push stack (frame, o, attempt, pos)
       let tokens1 ← parser.driver.tokens.Tokens.load tokens s child.pos mode
       let i ←
-        parser.driver.ahead { src := s, entry := o, ahead := o1 } tokens1
+        parser.driver.ahead
+          { src := s, entry := o, ahead := o1, javascript := o2 } tokens1
           child.pos
       let (step1, state1) ← parser.driver.enter i state child target
-      parser.driver.probe_incremental_input_loop step1 s o o1 state1 mode
+      parser.driver.probe_incremental_input_loop step1 s o o1 o2 state1 mode
         stack1 seen tokens1 child.pos
   | parser.driver.Step.Doc target child frame «at» =>
     let stack1 ← parser.driver.Stack.push stack (frame, o, none, pos)
     let b := core.option.Option.is_none o
-    let o2 ← if b
+    let o3 ← if b
                then ok (some «at»)
                else ok o
     let tokens1 ← parser.driver.tokens.Tokens.load tokens s child.pos mode
     let i ←
-      parser.driver.ahead { src := s, entry := o2, ahead := o1 } tokens1
+      parser.driver.ahead
+        { src := s, entry := o3, ahead := o1, javascript := o2 } tokens1
         child.pos
     let (step1, state1) ← parser.driver.enter i state child target
-    parser.driver.probe_incremental_input_loop step1 s o2 o1 state1 mode stack1
-      seen tokens1 child.pos
+    parser.driver.probe_incremental_input_loop step1 s o3 o1 o2 state1 mode
+      stack1 seen tokens1 child.pos
   | parser.driver.Step.Done reply =>
-    let (o2, stack1) ← parser.driver.Stack.pop stack
-    match o2 with
+    let (o3, stack1) ← parser.driver.Stack.pop stack
+    match o3 with
     | none => ok (reply, state)
     | some t =>
       let (frame, previous, attempt, «at») := t
@@ -221760,15 +221798,16 @@ def parser.driver.probe_incremental_input_loop
       let look ← parser.driver.resume_lookahead «at» frame reply
       let tokens1 ← parser.driver.tokens.Tokens.load tokens s look mode
       let i1 ←
-        parser.driver.ahead { src := s, entry := previous, ahead := o1 }
+        parser.driver.ahead
+          { src := s, entry := previous, ahead := o1, javascript := o2 }
           tokens1 look
       let (step1, state1) ← parser.driver.resume i1 state frame reply
-      parser.driver.probe_incremental_input_loop step1 s previous o1 state1
+      parser.driver.probe_incremental_input_loop step1 s previous o1 o2 state1
         mode stack1 seen1 tokens1 «at»
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::probe_incremental_input]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1509:0-1566:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1510:0-1567:1 -/
 def parser.driver.probe_incremental_input
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (rule : parser.rule.Rule) :
@@ -221783,7 +221822,7 @@ def parser.driver.probe_incremental_input
   let i1 ← parser.driver.ahead src tokens1 request.pos
   let (step, state1) ← parser.driver.enter i1 state request rule
   parser.driver.probe_incremental_input_loop step src.src src.entry src.ahead
-    state1 state.mode
+    src.javascript state1 state.mode
     {
       slots :=
         (alloc.vec.Vec.new
@@ -221800,7 +221839,7 @@ def parser.driver.probe_incremental_input
     } seen tokens1 request.pos
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1596:0-1607:1
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1599:0-1611:1
     Visibility: public -/
 def parser.driver.probe_incremental
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -221808,11 +221847,12 @@ def parser.driver.probe_incremental
   Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
     × parser.full.Parser)
   := do
-  parser.driver.probe_incremental_input { src, entry := none, ahead := none }
-    state request rule
+  parser.driver.probe_incremental_input
+    { src, entry := none, ahead := none, javascript := none } state request
+    rule
 
 /-- [seedbed_typescript::parser::entity::parse_entity_name]:
-    Source: 'crates/seedbed_typescript/src/parser/entity.rs', lines 66:0-80:1
+    Source: 'crates/seedbed_typescript/src/parser/entity.rs', lines 66:0-81:1
     Visibility: public -/
 def parser.entity.parse_entity_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -221820,11 +221860,11 @@ def parser.entity.parse_entity_name
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
-  parser.entity.read_entity_name { src, entry := none, ahead := none } state
-    request
+  parser.entity.read_entity_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::export_namespace::parse_namespace_export_declaration]:
-    Source: 'crates/seedbed_typescript/src/parser/export_namespace.rs', lines 71:0-85:1
+    Source: 'crates/seedbed_typescript/src/parser/export_namespace.rs', lines 71:0-86:1
     Visibility: public -/
 def parser.export_namespace.parse_namespace_export_declaration
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -221833,7 +221873,7 @@ def parser.export_namespace.parse_namespace_export_declaration
     parser.full.Parser)
   := do
   parser.export_namespace.read_namespace_export_declaration
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::full::check_keys::{impl core::clone::Clone for seedbed_typescript::parser::full::check_keys::Spelling}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full/check_keys.rs', lines 11:9-11:14
@@ -232708,7 +232748,7 @@ def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::jsdoc_path::parse_jsdoc_namepath_type]:
-    Source: 'crates/seedbed_typescript/src/parser/jsdoc_path.rs', lines 19:0-33:1
+    Source: 'crates/seedbed_typescript/src/parser/jsdoc_path.rs', lines 19:0-34:1
     Visibility: public -/
 def parser.jsdoc_path.parse_jsdoc_namepath_type
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232717,10 +232757,10 @@ def parser.jsdoc_path.parse_jsdoc_namepath_type
     parser.full.Parser)
   := do
   parser.jsdoc_path.read_jsdoc_namepath_type
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_delimiter::parse_jsx_opening_fragment]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_delimiter.rs', lines 90:0-104:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_delimiter.rs', lines 90:0-105:1
     Visibility: public -/
 def parser.jsx_delimiter.parse_jsx_opening_fragment
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232729,10 +232769,10 @@ def parser.jsx_delimiter.parse_jsx_opening_fragment
     parser.full.Parser)
   := do
   parser.jsx_delimiter.read_jsx_opening_fragment
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_delimiter::parse_jsx_closing_fragment]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_delimiter.rs', lines 106:0-120:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_delimiter.rs', lines 107:0-122:1
     Visibility: public -/
 def parser.jsx_delimiter.parse_jsx_closing_fragment
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232741,10 +232781,10 @@ def parser.jsx_delimiter.parse_jsx_closing_fragment
     parser.full.Parser)
   := do
   parser.jsx_delimiter.read_jsx_closing_fragment
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_member::parse_jsx_member_name]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 203:0-217:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 203:0-218:1
     Visibility: public -/
 def parser.jsx_member.parse_jsx_member_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232752,11 +232792,11 @@ def parser.jsx_member.parse_jsx_member_name
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jsx_member.read_jsx_member_name { src, entry := none, ahead := none }
-    state request
+  parser.jsx_member.read_jsx_member_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_member::parse_jsx_tag_name]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 219:0-233:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 220:0-235:1
     Visibility: public -/
 def parser.jsx_member.parse_jsx_tag_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232764,11 +232804,11 @@ def parser.jsx_member.parse_jsx_tag_name
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jsx_member.read_jsx_tag_name { src, entry := none, ahead := none }
-    state request
+  parser.jsx_member.read_jsx_tag_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_member::parse_jsx_closing_element]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 235:0-249:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_member.rs', lines 237:0-252:1
     Visibility: public -/
 def parser.jsx_member.parse_jsx_closing_element
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232777,10 +232817,10 @@ def parser.jsx_member.parse_jsx_closing_element
     parser.full.Parser)
   := do
   parser.jsx_member.read_jsx_closing_element
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_word::parse_jsx_namespaced_name]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_word.rs', lines 112:0-126:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_word.rs', lines 112:0-127:1
     Visibility: public -/
 def parser.jsx_word.parse_jsx_namespaced_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232789,10 +232829,10 @@ def parser.jsx_word.parse_jsx_namespaced_name
     parser.full.Parser)
   := do
   parser.jsx_word.read_jsx_namespaced_name
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jsx_word::parse_jsx_attribute_name]:
-    Source: 'crates/seedbed_typescript/src/parser/jsx_word.rs', lines 128:0-142:1
+    Source: 'crates/seedbed_typescript/src/parser/jsx_word.rs', lines 129:0-144:1
     Visibility: public -/
 def parser.jsx_word.parse_jsx_attribute_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232800,11 +232840,11 @@ def parser.jsx_word.parse_jsx_attribute_name
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jsx_word.read_jsx_attribute_name { src, entry := none, ahead := none }
-    state request
+  parser.jsx_word.read_jsx_attribute_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jump::parse_break_statement]:
-    Source: 'crates/seedbed_typescript/src/parser/jump.rs', lines 136:0-150:1
+    Source: 'crates/seedbed_typescript/src/parser/jump.rs', lines 136:0-151:1
     Visibility: public -/
 def parser.jump.parse_break_statement
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232812,11 +232852,11 @@ def parser.jump.parse_break_statement
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jump.read_break_statement { src, entry := none, ahead := none } state
-    request
+  parser.jump.read_break_statement
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jump::parse_continue_statement]:
-    Source: 'crates/seedbed_typescript/src/parser/jump.rs', lines 152:0-166:1
+    Source: 'crates/seedbed_typescript/src/parser/jump.rs', lines 153:0-168:1
     Visibility: public -/
 def parser.jump.parse_continue_statement
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232824,11 +232864,11 @@ def parser.jump.parse_continue_statement
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jump.read_continue_statement { src, entry := none, ahead := none }
-    state request
+  parser.jump.read_continue_statement
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::jump::parse_debugger_statement]:
-    Source: 'crates/seedbed_typescript/src/parser/jump.rs', lines 168:0-182:1
+    Source: 'crates/seedbed_typescript/src/parser/jump.rs', lines 170:0-185:1
     Visibility: public -/
 def parser.jump.parse_debugger_statement
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232836,11 +232876,11 @@ def parser.jump.parse_debugger_statement
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.jump.read_debugger_statement { src, entry := none, ahead := none }
-    state request
+  parser.jump.read_debugger_statement
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::keyword_head::parse_import_head]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 11:0-25:1
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 11:0-26:1
     Visibility: public -/
 def parser.keyword_head.parse_import_head
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232848,11 +232888,11 @@ def parser.keyword_head.parse_import_head
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.keyword_head.read_import_head { src, entry := none, ahead := none }
-    state request
+  parser.keyword_head.read_import_head
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::keyword_head::parse_super_expression]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 51:0-65:1
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 52:0-67:1
     Visibility: public -/
 def parser.keyword_head.parse_super_expression
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232861,10 +232901,10 @@ def parser.keyword_head.parse_super_expression
     parser.full.Parser)
   := do
   parser.keyword_head.read_super_expression
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::keyword_head::parse_identifier_or_keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 95:0-109:1
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 97:0-112:1
     Visibility: public -/
 def parser.keyword_head.parse_identifier_or_keyword
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232873,10 +232913,10 @@ def parser.keyword_head.parse_identifier_or_keyword
     parser.full.Parser)
   := do
   parser.keyword_head.read_identifier_or_keyword
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::keyword_head::parse_meta_property]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 192:0-206:1
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 195:0-210:1
     Visibility: public -/
 def parser.keyword_head.parse_meta_property
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232884,11 +232924,11 @@ def parser.keyword_head.parse_meta_property
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.keyword_head.read_meta_property { src, entry := none, ahead := none }
-    state request
+  parser.keyword_head.read_meta_property
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::literal_type::parse_literal_type]:
-    Source: 'crates/seedbed_typescript/src/parser/literal_type.rs', lines 92:0-106:1
+    Source: 'crates/seedbed_typescript/src/parser/literal_type.rs', lines 92:0-107:1
     Visibility: public -/
 def parser.literal_type.parse_literal_type
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232896,11 +232936,11 @@ def parser.literal_type.parse_literal_type
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.literal_type.read_literal_type { src, entry := none, ahead := none }
-    state request
+  parser.literal_type.read_literal_type
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::modifier::parse_modifier]:
-    Source: 'crates/seedbed_typescript/src/parser/modifier.rs', lines 155:0-169:1
+    Source: 'crates/seedbed_typescript/src/parser/modifier.rs', lines 155:0-170:1
     Visibility: public -/
 def parser.modifier.parse_modifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232908,11 +232948,11 @@ def parser.modifier.parse_modifier
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.modifier.read_modifier { src, entry := none, ahead := none } state
-    request
+  parser.modifier.read_modifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::modifier_list::parse_modifier_list]:
-    Source: 'crates/seedbed_typescript/src/parser/modifier_list.rs', lines 97:0-111:1
+    Source: 'crates/seedbed_typescript/src/parser/modifier_list.rs', lines 97:0-112:1
     Visibility: public -/
 def parser.modifier_list.parse_modifier_list
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232920,11 +232960,11 @@ def parser.modifier_list.parse_modifier_list
   Result ((core.result.Result parser.full.Items error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.modifier_list.read_modifier_list { src, entry := none, ahead := none }
-    state request
+  parser.modifier_list.read_modifier_list
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::named::parse_module_export_name]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 28:0-42:1
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 28:0-43:1
     Visibility: public -/
 def parser.named.parse_module_export_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232932,11 +232972,11 @@ def parser.named.parse_module_export_name
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named.read_module_export_name { src, entry := none, ahead := none }
-    state request
+  parser.named.read_module_export_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::named::parse_namespace_segment]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 62:0-76:1
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 63:0-78:1
     Visibility: public -/
 def parser.named.parse_namespace_segment
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232944,11 +232984,11 @@ def parser.named.parse_namespace_segment
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named.read_namespace_segment { src, entry := none, ahead := none }
-    state request
+  parser.named.read_namespace_segment
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::named::parse_single_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 103:0-117:1
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 105:0-120:1
     Visibility: public -/
 def parser.named.parse_single_parameter
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232956,11 +232996,11 @@ def parser.named.parse_single_parameter
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named.read_single_parameter { src, entry := none, ahead := none }
-    state request
+  parser.named.read_single_parameter
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::named::parse_property_access]:
-    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 155:0-169:1
+    Source: 'crates/seedbed_typescript/src/parser/named.rs', lines 158:0-173:1
     Visibility: public -/
 def parser.named.parse_property_access
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232968,11 +233008,11 @@ def parser.named.parse_property_access
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named.read_property_access { src, entry := none, ahead := none } state
-    request
+  parser.named.read_property_access
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::named_list::parse_named_imports]:
-    Source: 'crates/seedbed_typescript/src/parser/named_list.rs', lines 181:0-195:1
+    Source: 'crates/seedbed_typescript/src/parser/named_list.rs', lines 181:0-196:1
     Visibility: public -/
 def parser.named_list.parse_named_imports
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232980,11 +233020,11 @@ def parser.named_list.parse_named_imports
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named_list.read_named_imports { src, entry := none, ahead := none }
-    state request
+  parser.named_list.read_named_imports
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::named_list::parse_named_exports]:
-    Source: 'crates/seedbed_typescript/src/parser/named_list.rs', lines 197:0-211:1
+    Source: 'crates/seedbed_typescript/src/parser/named_list.rs', lines 198:0-213:1
     Visibility: public -/
 def parser.named_list.parse_named_exports
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -232992,11 +233032,11 @@ def parser.named_list.parse_named_exports
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.named_list.read_named_exports { src, entry := none, ahead := none }
-    state request
+  parser.named_list.read_named_exports
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::namespace_word::parse_namespace_import]:
-    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 100:0-114:1
+    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 100:0-115:1
     Visibility: public -/
 def parser.namespace_word.parse_namespace_import
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233005,10 +233045,10 @@ def parser.namespace_word.parse_namespace_import
     parser.full.Parser)
   := do
   parser.namespace_word.read_namespace_import
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::namespace_word::parse_namespace_export]:
-    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 124:0-138:1
+    Source: 'crates/seedbed_typescript/src/parser/namespace_word.rs', lines 125:0-140:1
     Visibility: public -/
 def parser.namespace_word.parse_namespace_export
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233017,10 +233057,10 @@ def parser.namespace_word.parse_namespace_export
     parser.full.Parser)
   := do
   parser.namespace_word.read_namespace_export
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_binding_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 50:0-64:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 50:0-65:1
     Visibility: public -/
 def parser.primary.parse_binding_identifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233028,11 +233068,11 @@ def parser.primary.parse_binding_identifier
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_binding_identifier { src, entry := none, ahead := none }
-    state request
+  parser.primary.read_binding_identifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_property_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 74:0-88:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 75:0-90:1
     Visibility: public -/
 def parser.primary.parse_property_identifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233040,11 +233080,11 @@ def parser.primary.parse_property_identifier
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_property_identifier { src, entry := none, ahead := none }
-    state request
+  parser.primary.read_property_identifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_identifier_reference]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 98:0-112:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 100:0-115:1
     Visibility: public -/
 def parser.primary.parse_identifier_reference
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233053,10 +233093,10 @@ def parser.primary.parse_identifier_reference
     parser.full.Parser)
   := do
   parser.primary.read_identifier_reference
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_label_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 122:0-136:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 125:0-140:1
     Visibility: public -/
 def parser.primary.parse_label_identifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233064,11 +233104,11 @@ def parser.primary.parse_label_identifier
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_label_identifier { src, entry := none, ahead := none }
-    state request
+  parser.primary.read_label_identifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_this_expression]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 167:0-181:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 171:0-186:1
     Visibility: public -/
 def parser.primary.parse_this_expression
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233076,11 +233116,11 @@ def parser.primary.parse_this_expression
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_this_expression { src, entry := none, ahead := none }
-    state request
+  parser.primary.read_this_expression
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_super_keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 191:0-205:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 196:0-211:1
     Visibility: public -/
 def parser.primary.parse_super_keyword
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233088,11 +233128,11 @@ def parser.primary.parse_super_keyword
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_super_keyword { src, entry := none, ahead := none } state
-    request
+  parser.primary.read_super_keyword
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_private_name]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 215:0-229:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 221:0-236:1
     Visibility: public -/
 def parser.primary.parse_private_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233100,11 +233140,11 @@ def parser.primary.parse_private_name
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_private_name { src, entry := none, ahead := none } state
-    request
+  parser.primary.read_private_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::primary::parse_literal]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 265:0-279:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 272:0-287:1
     Visibility: public -/
 def parser.primary.parse_literal
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233112,11 +233152,11 @@ def parser.primary.parse_literal
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.primary.read_literal { src, entry := none, ahead := none } state
-    request
+  parser.primary.read_literal
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_empty_statement]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 7:0-21:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 7:0-22:1
     Visibility: public -/
 def parser.punctuation.parse_empty_statement
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233124,11 +233164,11 @@ def parser.punctuation.parse_empty_statement
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.punctuation.read_empty_statement { src, entry := none, ahead := none }
-    state request
+  parser.punctuation.read_empty_statement
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_semicolon_element]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 37:0-51:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 38:0-53:1
     Visibility: public -/
 def parser.punctuation.parse_semicolon_element
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233137,10 +233177,10 @@ def parser.punctuation.parse_semicolon_element
     parser.full.Parser)
   := do
   parser.punctuation.read_semicolon_element
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_rest_binding]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 67:0-81:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 69:0-84:1
     Visibility: public -/
 def parser.punctuation.parse_rest_binding
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233148,11 +233188,11 @@ def parser.punctuation.parse_rest_binding
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.punctuation.read_rest_binding { src, entry := none, ahead := none }
-    state request
+  parser.punctuation.read_rest_binding
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_rest_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 97:0-111:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 100:0-115:1
     Visibility: public -/
 def parser.punctuation.parse_rest_parameter
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233160,11 +233200,11 @@ def parser.punctuation.parse_rest_parameter
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.punctuation.read_rest_parameter { src, entry := none, ahead := none }
-    state request
+  parser.punctuation.read_rest_parameter
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_jsdoc_all_type]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 127:0-141:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 131:0-146:1
     Visibility: public -/
 def parser.punctuation.parse_jsdoc_all_type
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233172,11 +233212,11 @@ def parser.punctuation.parse_jsdoc_all_type
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.punctuation.read_jsdoc_all_type { src, entry := none, ahead := none }
-    state request
+  parser.punctuation.read_jsdoc_all_type
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_definite_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 162:0-176:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 167:0-182:1
     Visibility: public -/
 def parser.punctuation.parse_definite_assignment
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233185,10 +233225,10 @@ def parser.punctuation.parse_definite_assignment
     parser.full.Parser)
   := do
   parser.punctuation.read_definite_assignment
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::punctuation::parse_assignment_operator]:
-    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 219:0-233:1
+    Source: 'crates/seedbed_typescript/src/parser/punctuation.rs', lines 225:0-240:1
     Visibility: public -/
 def parser.punctuation.parse_assignment_operator
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233197,10 +233237,10 @@ def parser.punctuation.parse_assignment_operator
     parser.full.Parser)
   := do
   parser.punctuation.read_assignment_operator
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::qualified::parse_qualified_name]:
-    Source: 'crates/seedbed_typescript/src/parser/qualified.rs', lines 49:0-63:1
+    Source: 'crates/seedbed_typescript/src/parser/qualified.rs', lines 49:0-64:1
     Visibility: public -/
 def parser.qualified.parse_qualified_name
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -233208,18 +233248,18 @@ def parser.qualified.parse_qualified_name
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.qualified.read_qualified_name { src, entry := none, ahead := none }
-    state request
+  parser.qualified.read_qualified_name
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::reader::{impl core::clone::Clone for seedbed_typescript::parser::reader::Input<'a, 'b>}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 14:9-14:14
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 15:9-15:14
     Visibility: public -/
 def parser.reader.Input.Insts.CoreCloneClone.clone
   (self : parser.reader.Input) : Result parser.reader.Input := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::reader::{impl core::clone::Clone for seedbed_typescript::parser::reader::Input<'a, 'b>}]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 14:9-14:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 15:9-15:14 -/
 @[reducible]
 def parser.reader.Input.Insts.CoreCloneClone : core.clone.Clone
   parser.reader.Input := {
@@ -233227,7 +233267,7 @@ def parser.reader.Input.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::reader::{impl core::marker::Copy for seedbed_typescript::parser::reader::Input<'a, 'b>}]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 14:16-14:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 15:16-15:20 -/
 @[reducible]
 def parser.reader.Input.Insts.CoreMarkerCopy : core.marker.Copy
   parser.reader.Input := {
@@ -233235,14 +233275,14 @@ def parser.reader.Input.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::reader::{impl core::clone::Clone for seedbed_typescript::parser::reader::Reader}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 21:9-21:14
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 23:9-23:14
     Visibility: public -/
 def parser.reader.Reader.Insts.CoreCloneClone.clone
   (self : parser.reader.Reader) : Result parser.reader.Reader := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::reader::{impl core::clone::Clone for seedbed_typescript::parser::reader::Reader}]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 21:9-21:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 23:9-23:14 -/
 @[reducible]
 def parser.reader.Reader.Insts.CoreCloneClone : core.clone.Clone
   parser.reader.Reader := {
@@ -233250,7 +233290,7 @@ def parser.reader.Reader.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::reader::{impl core::marker::Copy for seedbed_typescript::parser::reader::Reader}]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 21:16-21:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 23:16-23:20 -/
 @[reducible]
 def parser.reader.Reader.Insts.CoreMarkerCopy : core.marker.Copy
   parser.reader.Reader := {
@@ -235509,7 +235549,7 @@ def parser.rule.ChainRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::signed::parse_optional_modifier]:
-    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 73:0-87:1
+    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 73:0-88:1
     Visibility: public -/
 def parser.signed.parse_optional_modifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235517,11 +235557,11 @@ def parser.signed.parse_optional_modifier
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
-  parser.signed.read_optional_modifier { src, entry := none, ahead := none }
-    state request
+  parser.signed.read_optional_modifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::signed::parse_readonly_modifier]:
-    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 97:0-111:1
+    Source: 'crates/seedbed_typescript/src/parser/signed.rs', lines 98:0-113:1
     Visibility: public -/
 def parser.signed.parse_readonly_modifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235529,11 +235569,11 @@ def parser.signed.parse_readonly_modifier
   Result ((core.result.Result (parser.full.Parsed × Std.Usize)
     error.ParseError) × parser.full.Parser)
   := do
-  parser.signed.read_readonly_modifier { src, entry := none, ahead := none }
-    state request
+  parser.signed.read_readonly_modifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::specifier::parse_import_specifier]:
-    Source: 'crates/seedbed_typescript/src/parser/specifier.rs', lines 244:0-258:1
+    Source: 'crates/seedbed_typescript/src/parser/specifier.rs', lines 244:0-259:1
     Visibility: public -/
 def parser.specifier.parse_import_specifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235541,11 +235581,11 @@ def parser.specifier.parse_import_specifier
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.specifier.read_import_specifier { src, entry := none, ahead := none }
-    state request
+  parser.specifier.read_import_specifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::specifier::parse_export_specifier]:
-    Source: 'crates/seedbed_typescript/src/parser/specifier.rs', lines 260:0-274:1
+    Source: 'crates/seedbed_typescript/src/parser/specifier.rs', lines 261:0-276:1
     Visibility: public -/
 def parser.specifier.parse_export_specifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235553,8 +235593,8 @@ def parser.specifier.parse_export_specifier
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.specifier.read_export_specifier { src, entry := none, ahead := none }
-    state request
+  parser.specifier.read_export_specifier
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::terminator::{impl core::clone::Clone for seedbed_typescript::parser::terminator::Insertion}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 7:9-7:14
@@ -235607,7 +235647,7 @@ def parser.terminator.Terminator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::terminator::parse_automatic_semicolon]:
-    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 144:0-158:1
+    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 144:0-159:1
     Visibility: public -/
 def parser.terminator.parse_automatic_semicolon
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235616,10 +235656,10 @@ def parser.terminator.parse_automatic_semicolon
     parser.full.Parser)
   := do
   parser.terminator.read_automatic_semicolon
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::terminator::parse_for_separator]:
-    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 160:0-174:1
+    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 161:0-176:1
     Visibility: public -/
 def parser.terminator.parse_for_separator
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235627,11 +235667,11 @@ def parser.terminator.parse_for_separator
   Result ((core.result.Result parser.terminator.Terminator error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.terminator.read_for_separator { src, entry := none, ahead := none }
-    state request
+  parser.terminator.read_for_separator
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::terminator::parse_terminator]:
-    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 176:0-190:1
+    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 178:0-193:1
     Visibility: public -/
 def parser.terminator.parse_terminator
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235639,11 +235679,11 @@ def parser.terminator.parse_terminator
   Result ((core.result.Result parser.terminator.Terminator error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.terminator.read_terminator { src, entry := none, ahead := none } state
-    request
+  parser.terminator.read_terminator
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::terminator::parse_do_while_terminator]:
-    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 192:0-206:1
+    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 195:0-210:1
     Visibility: public -/
 def parser.terminator.parse_do_while_terminator
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235652,10 +235692,10 @@ def parser.terminator.parse_do_while_terminator
     parser.full.Parser)
   := do
   parser.terminator.read_do_while_terminator
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::terminator::parse_type_member_terminator]:
-    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 208:0-222:1
+    Source: 'crates/seedbed_typescript/src/parser/terminator.rs', lines 212:0-227:1
     Visibility: public -/
 def parser.terminator.parse_type_member_terminator
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235664,10 +235704,10 @@ def parser.terminator.parse_type_member_terminator
     parser.full.Parser)
   := do
   parser.terminator.read_type_member_terminator
-    { src, entry := none, ahead := none } state request
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::type_word::parse_this_type]:
-    Source: 'crates/seedbed_typescript/src/parser/type_word.rs', lines 114:0-128:1
+    Source: 'crates/seedbed_typescript/src/parser/type_word.rs', lines 114:0-129:1
     Visibility: public -/
 def parser.type_word.parse_this_type
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235675,11 +235715,11 @@ def parser.type_word.parse_this_type
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.type_word.read_this_type { src, entry := none, ahead := none } state
-    request
+  parser.type_word.read_this_type
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::type_word::parse_async_arrow_head]:
-    Source: 'crates/seedbed_typescript/src/parser/type_word.rs', lines 130:0-144:1
+    Source: 'crates/seedbed_typescript/src/parser/type_word.rs', lines 131:0-146:1
     Visibility: public -/
 def parser.type_word.parse_async_arrow_head
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235687,11 +235727,11 @@ def parser.type_word.parse_async_arrow_head
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.type_word.read_async_arrow_head { src, entry := none, ahead := none }
-    state request
+  parser.type_word.read_async_arrow_head
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::type_word::parse_keyword_type]:
-    Source: 'crates/seedbed_typescript/src/parser/type_word.rs', lines 146:0-160:1
+    Source: 'crates/seedbed_typescript/src/parser/type_word.rs', lines 148:0-163:1
     Visibility: public -/
 def parser.type_word.parse_keyword_type
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -235699,8 +235739,8 @@ def parser.type_word.parse_keyword_type
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
   := do
-  parser.type_word.read_keyword_type { src, entry := none, ahead := none }
-    state request
+  parser.type_word.read_keyword_type
+    { src, entry := none, ahead := none, javascript := none } state request
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:9-54:14
