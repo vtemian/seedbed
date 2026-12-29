@@ -557,6 +557,16 @@ parser-types-parse_doc_value-returns-clause-derivation known =
             ((λ equal. (known.borrow-eat.new, grind, grind with_elements)), grind))
         ret.1
 
+pub parser-types-parse_doc_value-returns-in_err-parsed-clause-grammar :
+    needs.parser-types-parse_doc_value-returns-in_err-parsed-clause-grammar-goal
+parser-types-parse_doc_value-returns-in_err-parsed-clause-grammar known =
+    checked-phrase.doc-value-result (parser-types-parse_doc_value-returns-in_err-parsed-clause-derivation known).1
+
+pub parser-types-parse_doc_value-returns-clause-grammar :
+    needs.parser-types-parse_doc_value-returns-clause-grammar-goal
+parser-types-parse_doc_value-returns-clause-grammar known =
+    checked-phrase.doc-value-result (parser-types-parse_doc_value-returns-clause-derivation known).1
+
 pub parser-types-parse_doc_path-returns-then-matches-clause-transition :
     needs.parser-types-parse_doc_path-returns-then-matches-clause-transition-goal
 parser-types-parse_doc_path-returns-then-matches-clause-transition known =
@@ -573,6 +583,21 @@ pub parser-types-parse_doc_path-returns-clause-transition :
 parser-types-parse_doc_path-returns-clause-transition known =
     rule.path-ok {x = known.borrow-bump-2.new} (grind) (record known.borrow-bump.new { doc = known.args.p.old.doc }, known.doc_path_end-end.result,
           grind, grind, grind, grind) (grind with_elements) (grind)
+
+pub parser-types-parse_doc_path-returns-then-matches-clause-grammar :
+    needs.parser-types-parse_doc_path-returns-then-matches-clause-grammar-goal
+parser-types-parse_doc_path-returns-then-matches-clause-grammar known =
+    checked-phrase.namepath (parser-types-parse_doc_path-returns-then-matches-clause-transition known)
+
+pub parser-types-parse_doc_path-returns-then-not-matches-clause-grammar :
+    needs.parser-types-parse_doc_path-returns-then-not-matches-clause-grammar-goal
+parser-types-parse_doc_path-returns-then-not-matches-clause-grammar known =
+    checked-phrase.namepath (parser-types-parse_doc_path-returns-then-not-matches-clause-transition known)
+
+pub parser-types-parse_doc_path-returns-clause-grammar :
+    needs.parser-types-parse_doc_path-returns-clause-grammar-goal
+parser-types-parse_doc_path-returns-clause-grammar known =
+    checked-phrase.namepath (parser-types-parse_doc_path-returns-clause-transition known)
 
 pub parser-types-parse_doc_parameter-prove :
     needs.parser-types-parse_doc_parameter-prove-goal
@@ -617,6 +642,31 @@ parser-types-parse_doc_parameter-returns-clause-derivation known =
     links.checked-doc-parameter
         (rule.doc-item {x = known.if-at-2.p} known.prove (grind) (grind))
         (λ other. grind)
+
+pub parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-grammar :
+    needs.parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-grammar-goal
+parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-grammar known =
+    checked-phrase.doc-parameter-result (parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation known).1
+
+pub parser-types-parse_doc_parameter-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_doc_parameter-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_doc_parameter-returns-in_err-expect-clause-grammar known =
+    checked-phrase.doc-parameter-result (parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation known).1
+
+pub parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-grammar :
+    needs.parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-grammar-goal
+parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-grammar known =
+    checked-phrase.doc-parameter-result (parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation known).1
+
+pub parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-grammar :
+    needs.parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-grammar-goal
+parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-grammar known =
+    checked-phrase.doc-parameter-result (parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation known).1
+
+pub parser-types-parse_doc_parameter-returns-clause-grammar :
+    needs.parser-types-parse_doc_parameter-returns-clause-grammar-goal
+parser-types-parse_doc_parameter-returns-clause-grammar known =
+    checked-phrase.doc-parameter-result (parser-types-parse_doc_parameter-returns-clause-derivation known).1
 
 pub parser-types-parse_jsdoc_function-loop-p-init :
     needs.parser-types-parse_jsdoc_function-loop-p-init-goal

@@ -1,9 +1,10 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
-    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters
+    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
+    doc-value, doc-parameter
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
@@ -23,7 +24,51 @@ from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
 use Rattle.seedbed_typescript.specs.TypeBudget as budget
 from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.TerminalProof use doc-path
+from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
+use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
+use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub DocValue : ℕ → Parser → Parser → Step → Type 0
+DocValue cap a b r = Checked doc-value cap a b r (Ready cap 3 a)
+
+pub doc-value-result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (doc-value a b r) → DocValue cap a b r
+doc-value-result {cap} {a} {b} {r} d =
+    conclude doc-value a
+        (λ limit c s proof. agreement limit {g = doc-value a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 3 a} d
+        (budget.value cap a)
+
+abbrev pub DocParameter : ℕ → Parser → Parser → Step → Type 0
+DocParameter cap a b r = Checked doc-parameter cap a b r (Ready cap 3 a)
+
+pub doc-parameter-result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (doc-parameter a b r) → DocParameter cap a b r
+doc-parameter-result {cap} {a} {b} {r} d =
+    conclude doc-parameter a
+        (λ limit c s proof. agreement limit {g = doc-parameter a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 3 a} d
+        (budget.doc cap a)
+
+abbrev pub DocPath : Parser → Parser → Step → Type 0
+DocPath a b r = a.token.kind ≡ 144 × Clear r ×
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Module a c s))
+
+path-status : {cap : ℕ} {a b : Parser} {r : Step} →
+    docs.DocPath cap a b r → a.token.kind ≡ 144 × Clear r
+path-status (docs.path-empty k _ _ _) = (k, tt)
+path-status (docs.path-space k _ _ eq) = (k, grind only (eq))
+path-status (docs.path-ok k _ _ _) = (k, tt)
+
+pub namepath : {cap : ℕ} {a b : Parser} {r : Step} → docs.DocPath cap a b r → DocPath a b r
+namepath {cap} {a} {b} {r} d =
+    let status = path-status d in
+    (status.0, status.1, λ c s.
+        (λ eq. rw (← eq.0, ← eq.1) (doc-path-proof.module-path cap d),
+         λ h. doc-path {cap = cap} a b c r s d (doc-path-proof.restore cap status.0 h)))
 
 abbrev pub Parameter : ℕ → Bool → Parser → Parser → Step → Type 0
 Parameter cap mode a b r = Checked (parameter mode) cap a b r (Ready cap 1 a)

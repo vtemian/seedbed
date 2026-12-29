@@ -1196,6 +1196,20 @@ path produces TS1005 at the end of the path.
 preserves the recursive value request in both directions. Excluding
 token 143 instead of 144 (`module`) from that request broke both proofs.
 
+The [JSDoc parser contracts](src/parser/types.rt) require the
+[grammar result](specs/PhraseResult.antt) on both returns of
+`parse_doc_value` and all five returns of `parse_doc_parameter`.
+At limit 256 the recursive grammar derives exactly the returned state
+and result, including failures. Ordinary answers persist at larger limits.
+A valid, fresh cursor with `Ready 256 3` rules out depth exhaustion.
+The type child still uses the pending type production.
+All three returns of `parse_doc_path` require exact agreement with
+`Module` and exclude depth exhaustion without a cursor or budget
+assumption. The only possible error is TS1005 at the returned end byte.
+Setting that offset to zero broke the diagnostic proof. Replacing the
+output state with the input state in the three grammar contracts broke
+all ten return proofs.
+
 The 56 cases in `node oracle.mjs tree doc-optional ../bazel-bin/typescript/tree`
 cover a line-leading star before the optional parameter marker. In the
 Spark smoke comparison with TypeScript 5.9.3 the original parser matched
