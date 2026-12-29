@@ -22,6 +22,8 @@ use statement::*;
 use types::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.FastLook as fast };
+ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.LookProof as look };
 ghost { use Rattle.seedbed_typescript.specs.DocScan as doc_scan };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -536,6 +538,7 @@ impl<'a> Parser<'a> {
         token.kind
     }
 
+    #[inline(always)]
     #[total]
     fn reset(&mut self, i: usize)
         ensures trace { doc_scan.Ahead self.old i self.new.token self.new.line }
@@ -553,11 +556,55 @@ impl<'a> Parser<'a> {
             self.new.error ≡ self.old.error
         }
     {
-        let seen = self.scan_at(i);
         if i != self.end {
             self.doc_token = self.doc;
         }
         self.end = i;
+        let s = self.source;
+        let mut j = i;
+        let mut line = false;
+        if j < s.len() && s[j] <= b' ' {
+            if s[j] == b'\n' {
+                j += 1;
+                line = true;
+                j = crate::ascii::scan_space(s, j);
+            } else if s[j] == b' ' {
+                j += 1;
+            }
+        }
+        prove! { fast.Gap s.now i j line };
+        if j < s.len() {
+            let k = usize::from(crate::ascii::lead(s[j]));
+            if k == IDENTIFIER {
+                let end = crate::ascii::scan_part(s, j + 1);
+                if end == s.len() || (s[end] < 128 && s[end] != b'\\') {
+                    prove! { identifier.NameRun s.now j end 0 0 false };
+                    let token = Token::new(crate::lexer::lookup(&s[j..], end - j), j, end);
+                    prove! { fast.Visible s.now j token };
+                    prove! { fast.Direct s.now i self.old.doc_token token line };
+                    self.line = line;
+                    self.token = token;
+                    return;
+                }
+            } else if (k > NON_TEXT_FILE_MARKER_TRIVIA) & (k < IDENTIFIER)
+                && (k != DOT || (j + 1 < s.len() && crate::ascii::lead(s[j + 1]) == 80))
+            {
+                let token = Token::new(k, j, j + 1);
+                prove! { fast.Visible s.now j token };
+                prove! { fast.Direct s.now i self.old.doc_token token line };
+                self.line = line;
+                self.token = token;
+                return;
+            } else if s[j] == b'=' && j + 1 < s.len() && (s[j + 1] != b'=') & (s[j + 1] != b'>') {
+                let token = Token::new(EQUALS, j, j + 1);
+                prove! { fast.Visible s.now j token };
+                prove! { fast.Direct s.now i self.old.doc_token token line };
+                self.line = line;
+                self.token = token;
+                return;
+            }
+        }
+        let seen = significant_in(self.source, i, self.doc_token);
         self.token = seen.0;
         self.line = seen.1;
     }
@@ -1212,6 +1259,28 @@ mod tests {
         check(b"f<A<,> B>();", 1109, 4);
         check(b"f<,>>();", 1109, 2);
         check(b"f<keyof ,>>();", 1109, 9);
+    }
+
+    #[test]
+    fn reset_keeps_the_scanner_token_and_line_flag() {
+        fn check(s: &[u8], doc: bool) {
+            let (mut p, _) = pass(s, false, false, &[], false);
+            p.doc = doc;
+            p.doc_token = !doc;
+            for i in 0..s.len() + 2 {
+                let (t, line, _) = p.scan_at(i);
+                p.reset(i);
+                assert_eq!(p.token.kind, t.kind);
+                assert_eq!(p.token.start, t.start);
+                assert_eq!(p.token.end, t.end);
+                assert_eq!(p.token.code, t.code);
+                assert_eq!(p.token.offset, t.offset);
+                assert_eq!(p.line, line);
+                assert_eq!(p.end, i);
+            }
+        }
+        check(b" name = x.y;\n \t   return (a => b === .2) ...", false);
+        check(b"\n * x\n foo\\u0061\r\n  ab\xC2\xA0x\xFF /*\n*/\n \t", true);
     }
 
     #[test]

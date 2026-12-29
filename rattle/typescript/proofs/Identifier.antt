@@ -27,6 +27,9 @@ use Rattle.seedbed_typescript.specs.KeywordRows as table
 from native.List use take, get_or-take, length-take_of_le, drop-take
 from Prim.Native.Nat use ◌-◌
 
+use Rattle.seedbed_typescript.specs.Ascii as letters
+use Rattle.seedbed_typescript.specs.FastLook as fast
+use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.EscapeBlock as escapes-block
 
 pub parser-context-plain_name-returns-in-Some :
@@ -350,6 +353,95 @@ lexer-lookup-returns-clause-spelling known =
             (grind) (grind) (grind) known.prove-2.1 (grind with_elements)
             (grind only (known.prove-3, known.first_set.ensures.first, known.after-match-first_set)) in
     grind (found, with_elements)
+
+pub parser-impl-Parser-a-reset-prove-then-s-ne92 : needs.parser-impl-Parser-a-reset-prove-then-s-ne92-goal
+parser-impl-Parser-a-reset-prove-then-s-ne92 known =
+    (grind, grind with_elements,
+     rule.letter {i = known.after-if-j-len.j} {c = get_or known.args.self.old.source.now known.after-if-j-len.j 0}
+        {w = 1} {issue = 0} rule.empty-name (grind with_elements)
+        (inr (grind with_elements, rule.ascii (grind) (grind with_elements), grind))
+        (grind) (grind with_elements) (grind with_elements) (grind) (grind) (grind with_elements),
+     λ lt. inl (grind with_elements))
+
+pub parser-impl-Parser-a-reset-prove-then-s-ne92-2 :
+    needs.parser-impl-Parser-a-reset-prove-then-s-ne92-2-goal
+parser-impl-Parser-a-reset-prove-then-s-ne92-2 known =
+    (grind with_elements, grind with_elements, grind with_elements, grind, grind,
+     (grind, grind, λ lt.
+        (grind, grind, grind, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements,
+         λ _ _ _. (grind, λ _. (grind with_elements, λ _. (grind, inr (false,
+            grind with_elements, grind with_elements, grind with_elements,
+            grind (drop-take known.after-if-j-len.j known.scan_part-end.result known.args.self.old.source.now, with_elements))))),
+         grind with_elements, grind with_elements)))
+
+pub parser-impl-Parser-a-reset-prove-then-lead-eq80 :
+    needs.parser-impl-Parser-a-reset-prove-then-lead-eq80-goal
+parser-impl-Parser-a-reset-prove-then-lead-eq80 known =
+    let b = get_or known.args.self.old.source.now (known.after-if-j-len.j + 1) 0 in
+    let dot : known.from-k.result ≡ 25 → ¬ (b ≡ 46) × letters.digit b ≡ false =
+        grind only (known.after-if-k-ne25.branch, with_elements) in
+    grind only (known.check_bound-then-j-len.ensures, known.element-s.is, known.lead.ensures,
+        known.from-k.ensures, known.if-k-k.is, dot,
+        known.new-token-then-lead-eq80.ensures, with_elements)
+
+pub parser-impl-Parser-a-reset-prove-then-s-ne92-3 :
+    needs.parser-impl-Parser-a-reset-prove-then-s-ne92-3-goal
+parser-impl-Parser-a-reset-prove-then-s-ne92-3 known =
+    fast.direct known.prove known.prove-then-s-ne92-2
+
+pub parser-impl-Parser-a-reset-returns-then-s-ne92-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-then-s-ne92-clause-trace-goal
+parser-impl-Parser-a-reset-returns-then-s-ne92-clause-trace known =
+    (known.prove-then-s-ne92-3.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-ne92-3.0.1))
+
+pub parser-impl-Parser-a-reset-returns-then-s-ne92-clause-restart :
+    needs.parser-impl-Parser-a-reset-returns-then-s-ne92-clause-restart-goal
+parser-impl-Parser-a-reset-returns-then-s-ne92-clause-restart known =
+    doc.restart ((known.prove-then-s-ne92-3.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-ne92-3.0.1)))
+
+pub parser-impl-Parser-a-reset-prove-then-lead-eq80-2 :
+    needs.parser-impl-Parser-a-reset-prove-then-lead-eq80-2-goal
+parser-impl-Parser-a-reset-prove-then-lead-eq80-2 known =
+    fast.direct known.prove known.prove-then-lead-eq80
+
+pub parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-trace-goal
+parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-trace known =
+    (known.prove-then-lead-eq80-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-lead-eq80-2.0.1))
+
+pub parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-restart :
+    needs.parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-restart-goal
+parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-restart known =
+    doc.restart ((known.prove-then-lead-eq80-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-lead-eq80-2.0.1)))
+
+pub parser-impl-Parser-a-reset-prove-then-s-s-2 :
+    needs.parser-impl-Parser-a-reset-prove-then-s-s-2-goal
+parser-impl-Parser-a-reset-prove-then-s-s-2 known =
+    fast.direct known.prove known.prove-then-s-s
+
+pub parser-impl-Parser-a-reset-returns-then-s-s-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-then-s-s-clause-trace-goal
+parser-impl-Parser-a-reset-returns-then-s-s-clause-trace known =
+    (known.prove-then-s-s-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-s-2.0.1))
+
+pub parser-impl-Parser-a-reset-returns-then-s-s-clause-restart :
+    needs.parser-impl-Parser-a-reset-returns-then-s-s-clause-restart-goal
+parser-impl-Parser-a-reset-returns-then-s-s-clause-restart known =
+    doc.restart ((known.prove-then-s-s-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-s-2.0.1)))
+
+pub parser-impl-Parser-a-reset-returns-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-clause-trace-goal
+parser-impl-Parser-a-reset-returns-clause-trace known =
+    (known.significant_in-seen.ensures.scan.4.0,
+        grind only (known.end-self, known.if-i-end.branch, known.significant_in-seen.ensures.scan.4.1))
 
 pub lexer-scan-prove : needs.lexer-scan-prove-goal
 lexer-scan-prove known =

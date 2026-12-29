@@ -176,7 +176,7 @@ fn conflict(s: &[u8], start: usize) -> Token
 // the identifier. Short tails retain the scalar spelling check.
 #[inline(always)]
 #[total]
-fn lookup(s: &[u8], len: usize) -> usize
+pub(crate) fn lookup(s: &[u8], len: usize) -> usize
     requires { len ≤ length s.now }
     ensures spelling { keywords.Classify (take len s.now) result }
     ensures { 80 ≤ result × result ≤ 166 }

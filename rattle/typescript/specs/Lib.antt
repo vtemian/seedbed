@@ -7,6 +7,7 @@ pub mod CompilerLists
 pub mod CompilerLookahead
 pub mod CompilerTokens
 pub mod DocScan
+pub mod FastLook
 pub mod CompilerTypeSeries
 pub mod CompilerStatements
 pub mod VariableLookahead

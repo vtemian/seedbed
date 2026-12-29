@@ -347,7 +347,8 @@ parser-impl-Parser-a-leaf-returns-clause-decision known =
 pub parser-impl-Parser-a-reset-returns-clause-restart {𝓁} :
     parser-impl-Parser-a-reset-returns-clause-restart-goal {𝓁}
 parser-impl-Parser-a-reset-returns-clause-restart known =
-    doc-scan.restart (grind)
+    doc-scan.restart ((known.significant_in-seen.ensures.scan.4.0,
+        grind only (known.end-self, known.if-i-end.branch, known.significant_in-seen.ensures.scan.4.1)))
 
 pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition {𝓁} :
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal {𝓁}
