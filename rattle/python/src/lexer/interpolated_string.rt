@@ -7,6 +7,7 @@ use crate::token::TokenKind;
 ghost { from native.List use get_elem?, get_or, set };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
+ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
 
 const MAX_NESTED_STRINGS: usize = 149;
 const MAX_NESTED_FIELDS: usize = 3;
@@ -234,7 +235,9 @@ fn outside_field(context: Context) -> Option<Context>
 }
 
 #[total]
-fn field_context(state: &Lexer) -> Option<Context> {
+fn field_context(state: &Lexer) -> Option<Context>
+    ensures exact { result ≡ delimiters.field state.now }
+{
     match top(state) {
         Some(context) => at_field_level(context, state.depth),
         None => None,
@@ -427,6 +430,7 @@ fn close_field(state: &mut Lexer, context: Context) -> Result<(), LexError>
     }
     ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+    ensures exact { (state.new, result) ≡ delimiters.leave state.old context }
 {
     close(state, TokenKind::Rbrace, b'}')?;
     let depth = state.depth;
@@ -546,6 +550,7 @@ pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer)
     }
     ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { state.old.pos < state.new.pos }
+    ensures exact { state.new ≡ delimiters.colon source.now state.old }
 {
     let start = state.pos;
     let Some(context) = field_context(state) else {
@@ -573,6 +578,7 @@ pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), Le
     }
     ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+    ensures exact { (state.new, result) ≡ delimiters.exclamation source.now state.old }
 {
     let start = state.pos;
     if byte_at(source, start + 1) == b'=' {
@@ -595,6 +601,7 @@ pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError>
     }
     ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+    ensures exact { (state.new, result) ≡ delimiters.brace state.old }
 {
     match field_context(state) {
         Some(context) => close_field(state, context),
@@ -615,6 +622,7 @@ pub(crate) fn lex_closing_bracket(
     }
     ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+    ensures exact { (state.new, result) ≡ delimiters.bracket state.old kind closing }
 {
     match field_context(state) {
         Some(_) => Err(LexError::UnmatchedBracket { offset: state.pos }),
