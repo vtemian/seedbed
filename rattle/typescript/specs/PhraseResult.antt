@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ⊤, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
-    namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers
+    namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
+    arrow-signature, arrow
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
 from Rattle.seedbed_typescript.specs.ModifierCorrespondence use project-list
@@ -13,6 +14,7 @@ from Rattle.seedbed_typescript.specs.BlockDriver use project
 use Rattle.seedbed_typescript.specs.NamespaceDriver as namespaces
 use Rattle.seedbed_typescript.specs.NamespaceFields as fields
 use Rattle.seedbed_typescript.specs.MemberBudget as members
+use Rattle.seedbed_typescript.specs.ExpressionBudget as expressions
 use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
@@ -115,6 +117,28 @@ decorated {cap} {a} {b} {r} d head =
         (λ limit c s proof. agreement limit {g = decorated-class a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 2 a} d
         (members.decorated cap a head)
+
+abbrev pub ArrowSignature : ℕ → Bool → Parser → Parser → Step → Type 0
+ArrowSignature cap async a b r = Checked (arrow-signature async) cap a b r (Ready cap 1 a)
+
+pub signature : {cap : ℕ} {async : Bool} {a b : Parser} {r : Step} →
+    Run cap (arrow-signature async a b r) → ArrowSignature cap async a b r
+signature {cap} {async} {a} {b} {r} d =
+    conclude (arrow-signature async) a
+        (λ limit c s proof. agreement limit {g = arrow-signature async a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (expressions.signature cap async a)
+
+abbrev pub ArrowBody : ℕ → Mark → Bool → Bool → Parser → Parser → Step → Type 0
+ArrowBody cap m async allow a b r = Checked (arrow m async allow) cap a b r (Ready cap 6 a)
+
+pub body : {cap : ℕ} {m : Mark} {async allow : Bool} {a b : Parser} {r : Step} →
+    Run cap (arrow m async allow a b r) → ArrowBody cap m async allow a b r
+body {cap} {m} {async} {allow} {a} {b} {r} d =
+    conclude (arrow m async allow) a
+        (λ limit c s proof. agreement limit {g = arrow m async allow a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d
+        (expressions.arrow-body cap m async allow a)
 
 abbrev pub Member : ℕ → Parser → Parser → Step → Type 0
 Member cap a b r = Checked class-member cap a b r (Ready cap 1 a)

@@ -1005,6 +1005,14 @@ sends every non-brace start to assignment parsing before the enclosing
 arrow applies recovery. Here the grammar selects some diagnostics before
 that call. Equivalence of the two recovery strategies remains open.
 
+All three `arrow_signature` exits and all four `parse_arrow` exits
+require [exact results](specs/PhraseResult.antt) for those productions.
+The full state and result match a proposed answer exactly when the
+grammar derives it at limit 256. Ordinary answers persist at larger
+limits. The [depth proofs](specs/ExpressionBudget.antt) exclude
+exhaustion under `Ready cap 1` for signatures and `Ready cap 6` for
+bodies. The speculative decision to use an arrow remains separate.
+
 The `arrow-statement` group checks 280 arrow bodies across TS and TSX.
 Eighteen statement starters require an opening brace, including `throw`,
 `while`, `enum` and a decorator. For `x => @d class {}`, the compiler

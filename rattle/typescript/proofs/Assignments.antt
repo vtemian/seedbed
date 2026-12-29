@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Assignments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.Assignments as rule
 from Rattle.seedbed_typescript.specs.YieldAgreement use decide
 use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
@@ -76,6 +77,26 @@ parser-expression-parse_arrow-returns-clause-run known =
       | inr short ↦ links.node (rule.expression {x = short.borrow-parse_expr.new} (grind) (grind) (grind) (grind))
           (λ g eq. rw eq (grind))
     ]
+
+pub parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-grammar :
+    needs.parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-grammar-goal
+parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-grammar known =
+    checked-phrase.body (parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run known)
+
+pub parser-expression-parse_arrow-returns-in_err-parse_block-clause-grammar :
+    needs.parser-expression-parse_arrow-returns-in_err-parse_block-clause-grammar-goal
+parser-expression-parse_arrow-returns-in_err-parse_block-clause-grammar known =
+    checked-phrase.body (parser-expression-parse_arrow-returns-in_err-parse_block-clause-run known)
+
+pub parser-expression-parse_arrow-returns-in_err-parse_expr-clause-grammar :
+    needs.parser-expression-parse_arrow-returns-in_err-parse_expr-clause-grammar-goal
+parser-expression-parse_arrow-returns-in_err-parse_expr-clause-grammar known =
+    checked-phrase.body (parser-expression-parse_arrow-returns-in_err-parse_expr-clause-run known)
+
+pub parser-expression-parse_arrow-returns-clause-grammar :
+    needs.parser-expression-parse_arrow-returns-clause-grammar-goal
+parser-expression-parse_arrow-returns-clause-grammar known =
+    checked-phrase.body (parser-expression-parse_arrow-returns-clause-run known)
 
 pub parser-expression-parse_arrow-returns-clause-derivation :
     needs.parser-expression-parse_arrow-returns-clause-derivation-goal
