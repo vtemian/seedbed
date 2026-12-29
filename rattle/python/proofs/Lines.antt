@@ -1,10 +1,17 @@
 from Prim.Native.Nat use suc, zero
+from Rattle.seedbed_python.specs.EndOfInput use marker, inside, terminated, endmarker
+from Rattle.seedbed_python.specs use Dedents
+from Rattle.seedbed_python.crate.proofs.EndOfInput use suffix
 from Rattle.seedbed_python.specs.Lines use
-    Blank, BlankPrefix, GapByte, ReadsBlanks, between_tokens, skip_blank, starts_gap
-from Rattle.seedbed_python.types use error-LexError as LexError
+    Blank, BlankPrefix, GapByte, ReadsBlanks, between_tokens, skip_blank, starts_gap,
+    fallback, previous, Span, Prefix, Emitted
+from Rattle.seedbed_python.types use error-LexError as LexError, token-Token as Token, lexer-Lexer as Lexer,
+    Dedent, EndOfFile, Newline, NonLogicalNewline
 from RattleGenerated.Prelude use
-    Err, List, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
-from native.List use get_or
+    Bool, Err, List, Ok, Result, cond, false, inl, inr, length, refl, true, ℕ, ⊤, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-append, get_or-append_right, length-append, replicate
+from std.List use [], ◌++◌, ◌∷◌, append_assoc, append-nil
+from std.Path use subst, sym
 
 mod _ (s : List ℕ) where
   pub gap_byte_mono : (lo hi start stop j : ℕ) → start ≤ lo → hi ≤ stop →
@@ -29,6 +36,84 @@ mod _ (s : List ℕ) where
         | inl slash ↦ inr (i, j, grind, lower, upper, grind, grind only (slash, ok))
         | inr other ↦ inl (grind only (gap, ok, lower, upper, other))
       ]
+
+  pub skip : (xs : List Token) (i j : ℕ) → Prefix s xs i → i ≤ j → j ≤ length s →
+      Blank s i j → Prefix s xs j
+  skip xs i j h lo hi blank =
+      (hi, grind only (h.1, lo), blank_trans _ _ _ h.1 lo h.2 blank, h.3)
+
+  pub scanned : (start line i next j : ℕ) → start ≤ i → i < j →
+      Blank s start line → Blank s start i → starts_gap (get_or s i 0) ≡ true →
+      (skip_blank s i ≡ Ok j) × ((next ≡ line) ⊎ (next ≡ j)) →
+      Blank s start next × Blank s start j
+  scanned start line i next j lo moved left prior gap step =
+      let joined = blank_trans start i j lo (grind only moved) prior (blank_step i j gap step.0) in
+      (grind only (step.1, left, joined), joined)
+
+  pub push : (xs : List Token) (t : Token) → Prefix s xs t.range.start →
+      t.range.start ≤ t.range.end → t.range.end ≤ length s →
+      Prefix s (xs ++ [ t ]) t.range.end
+  push xs t h lo hi =
+      let n = length xs in
+      let size = length-append xs [ t ] in
+      let last : get_or (xs ++ [ t ]) n fallback ≡ t =
+          grind only (get_or-append_right xs [ t ] fallback n (grind)) in
+      let prev : (i : ℕ) → i ≤ n → previous (xs ++ [ t ]) i ≡ previous xs i =
+          λ i below. grind only (below, get_or-append xs [ t ] fallback (i - 1)) in
+      let end : previous (xs ++ [ t ]) (length (xs ++ [ t ])) ≡ t.range.end = grind only (size, last) in
+      (hi, grind only end, grind only end, λ i inside.
+        let cases : (i < n) ⊎ (i ≡ n) = grind only (size, inside) in
+        elim cases [
+          | inl old ↦ grind only (h.3 i old, prev i (grind only old), get_or-append xs [ t ] fallback i old)
+          | inr same ↦ grind only (same, last, prev n (grind), h.1, h.2, lo, hi)
+        ])
+
+  pub emit : (x y : Lexer) → Prefix s x.tokens x.pos → Emitted x y →
+      x.pos < y.pos → y.pos ≤ length s → Prefix s y.tokens y.pos
+  emit x y h appended moved hi =
+      let t : Token = record {
+          kind = (get_or y.tokens (length x.tokens) fallback).kind;
+          range = record { start = x.pos; end = y.pos }
+      } in
+      subst (λ xs. Prefix s xs y.pos) (sym appended) (push x.tokens t h (grind only moved) hi)
+
+  pub marks : (i n : ℕ) (xs : List Token) → Prefix s xs i →
+      Prefix s (xs ++ replicate n (marker Dedent i)) i
+  unfolding replicate
+  marks i zero xs h = grind only (h, append-nil)
+  marks i (suc n) xs h =
+      let t = marker Dedent i in
+      let head = push xs t h (grind) h.0 in
+      subst (λ ys. Prefix s ys i) (append_assoc xs [ t ] (replicate n t)) (marks i n (xs ++ [ t ]) head)
+
+  pub dedents : (i : ℕ) (xs ys : List Token) → Prefix s xs i → Dedents xs ys i → Prefix s ys i
+  dedents i xs ys h tokens =
+      let n = length ys - length xs in
+      let same = suffix xs ys i n tokens (grind only tokens.0.0) in
+      subst (λ zs. Prefix s zs i) (sym same) (marks i n xs h)
+
+  choose : (b : Bool) (xs ys : List Token) → Prefix s xs (length s) → Prefix s ys (length s) →
+      Prefix s (cond b xs ys) (length s)
+  choose true xs ys h _ = h
+  choose false xs ys _ h = h
+
+  finish : (x : Lexer) → Prefix s x.tokens (length s) → (xs : List Token) →
+      Ok xs ≡ endmarker s x → Prefix s xs (length s)
+  finish x h xs ok =
+      let n = length s in
+      let before = choose x.line_has_token _ _ (push x.tokens (marker Newline n) h (grind) h.0)
+          (choose (inside s) _ _ (push x.tokens (marker NonLogicalNewline n) h (grind) h.0) h) in
+      let tail = marks n x.levels (terminated s x) before in
+      let done = push (terminated s x ++ replicate x.levels (marker Dedent n)) (marker EndOfFile n)
+            tail (grind) h.0 in
+      subst (λ ys. Prefix s ys n) (grind only ok) done
+
+  pub ordered : (x : Lexer) → Prefix s x.tokens x.pos → length s ≤ x.pos →
+      (out : Result (List Token) LexError) → out ≡ endmarker s x →
+      elim out [ | Ok xs ↦ Prefix s xs (length s) | Err _ ↦ ⊤ ]
+  ordered x h end (Err _) _ = tt
+  ordered x h end (Ok xs) ok =
+      finish x (subst (Prefix s x.tokens) (grind only (h.0, end)) h) xs ok
 
 mod _ (s : List ℕ) (start i : ℕ) (prefix : BlankPrefix s start i) where
   pub blanks_stop : starts_gap (get_or s i 0) ≡ false → ReadsBlanks s start (Ok i)

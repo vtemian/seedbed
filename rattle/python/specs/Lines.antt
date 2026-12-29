@@ -116,6 +116,28 @@ InCode state =
       | Some context ↦ context.part ≡ rt.lexer-interpolated_string-Part.Field
     ]
 
+abbrev pub fallback : rt.token-Token
+fallback = record { kind = Comment; range = record { start = 0; end = 0 } }
+
+abbrev pub previous : List rt.token-Token → ℕ → ℕ
+previous xs i = cond (eqb i 0) 0 (get_or xs (i - 1) fallback).range.end
+
+abbrev pub Span : List ℕ → ℕ → rt.token-Token → Type 0
+Span s lo t = lo ≤ t.range.start × t.range.start ≤ t.range.end × t.range.end ≤ length s ×
+    Blank s lo t.range.start
+
+abbrev pub Prefix : List ℕ → List rt.token-Token → ℕ → Type 0
+Prefix s xs pos =
+    pos ≤ length s × previous xs (length xs) ≤ pos × Blank s (previous xs (length xs)) pos ×
+    ((i : ℕ) → i < length xs → Span s (previous xs i) (get_or xs i fallback))
+
+abbrev pub Emitted : Lexer → Lexer → Type 0
+Emitted x y =
+    let last = get_or y.tokens (length x.tokens) fallback in
+    y.tokens ≡ x.tokens ++ [
+        record { kind = last.kind; range = record { start = x.pos; end = y.pos } }
+    ]
+
 abbrev pub AtToken : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
 AtToken s start new result =
     (get_or s start.pos 0 ≡ 35 → (result ≡ Ok tt) × CommentStep s start new) ×
