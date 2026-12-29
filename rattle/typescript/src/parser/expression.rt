@@ -826,6 +826,36 @@ fn chain_name(p: &mut Parser, lo: usize, optional: bool) -> Step
     p.ident()
 }
 
+#[inline(always)]
+#[total]
+fn take_property(p: &mut Parser, m: Mark) -> bool
+    ensures step {
+        result ≡ true → (ctor heritage deco : Bool) → links.Suffix m ctor heritage deco p.old p.new (Ok tt)
+    }
+    ensures rollback { result ≡ false → p.new ≡ p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+    ensures form {
+        result ≡ true → forms.Root m 212 p.new × length p.old.nodes < length p.new.nodes
+    }
+{
+    let start = p.token.end;
+    if p.at(DOT) && p.token.code == 0 && start < p.source.len() && crate::ascii::is_start(p.source[start]) {
+        let end = crate::ascii::scan_part(p.source, start + 1);
+        if end == p.source.len() || (p.source[end] < 128 && p.source[end] != b'\\') {
+            // IdentifierName accepts every keyword here. Keep the end of
+            // the dot as the previous position for the document scanner.
+            let first = p.nodes.len();
+            p.nodes.push(Node { kind: IDENTIFIER, start, end, first });
+            p.end = start;
+            p.reset(end);
+            p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+            return true;
+        }
+    }
+    false
+}
+
 #[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
@@ -844,6 +874,14 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
         let before = p.token.start;
         if constructor && p.at(QUESTION_DOT) {
             return Err(p.fail(1209));
+        }
+        if !constructor && !heritage && matches!(p.kind(), CLOSE_PAREN | COMMA | SEMICOLON | CLOSE_BRACKET | CLOSE_BRACE) {
+            return Ok(());
+        }
+        if take_property(p, m) {
+            prove! { links.Extend constructor heritage decorated args.p.old before p.old };
+            p.progress(before)?;
+            continue;
         }
         let optional = p.take(QUESTION_DOT);
         if (!optional && p.eat(DOT)) || (optional && (is_name(p.kind()) || p.at(PRIVATE_IDENTIFIER))) {
@@ -1215,6 +1253,23 @@ mod tests {
         let mut p = initial(b"yield!x;");
         p.reparsing = true;
         assert!(!super::contextual_operand(&mut p));
+    }
+
+    #[test]
+    fn plain_properties_keep_names_and_stop_before_delimiters() {
+        let mut p = initial(b"x.default.then);");
+        assert!(super::parse_chain(&mut p, false, false, false).is_ok());
+        assert_eq!(p.nodes.len(), 5);
+        assert_eq!(p.nodes[1].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[1].start, 2);
+        assert_eq!(p.nodes[1].end, 9);
+        assert_eq!(p.nodes[2].kind, super::PROPERTY_ACCESS_EXPRESSION);
+        assert_eq!(p.nodes[3].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[4].first, 0);
+        assert_eq!(p.nodes[4].end, 14);
+        assert!(p.at(super::CLOSE_PAREN));
+        assert!(parse(b"x.a\\u0062; x.a\xCF\x80; new a.default();", false).is_ok());
+        assert!(parse(b"class C extends a.default {}", false).is_ok());
     }
 
     #[test]

@@ -310,6 +310,7 @@ pub mod GenericProof
 pub mod MethodProof
 pub mod ArrowLook
 pub mod FastArrow
+pub mod FastChain
 pub mod ArrowProbeProof
 pub mod ArrowChoiceProof
 pub mod AssignmentProof

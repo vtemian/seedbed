@@ -106,6 +106,7 @@ from Rattle.seedbed_typescript.specs.Tokens use Run, at
 from RattleGenerated.Prelude use
     List, [], ◌∷◌, length, true, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
 
+from Rattle.seedbed_typescript.crate.needs use parser-expression-take_property-returns-then-source-ne92-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-emit-returns-clause-frame-goal,
     parser-impl-Parser-a-emit-returns-clause-transition-goal
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
@@ -388,6 +389,11 @@ pub parser-impl-Parser-a-nth-returns-clause-prediction {𝓁} :
     parser-impl-Parser-a-nth-returns-clause-prediction-goal {𝓁}
 parser-impl-Parser-a-nth-returns-clause-prediction known =
     movement.prediction {p = known.args.self.now} (grind default_tactic)
+
+pub parser-expression-take_property-returns-then-source-ne92-clause-frame {𝓁} :
+    parser-expression-take_property-returns-then-source-ne92-clause-frame-goal {𝓁}
+parser-expression-take_property-returns-then-source-ne92-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
 
 pub parser-impl-Parser-a-emit-returns-clause-frame {𝓁} : parser-impl-Parser-a-emit-returns-clause-frame-goal {𝓁}
 parser-impl-Parser-a-emit-returns-clause-frame known =
