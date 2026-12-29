@@ -2207,7 +2207,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-six of the 54 goal constructors have separate bodies
+statement series. Forty-seven of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2216,8 +2216,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template`, `unary-in` and `property`.
-The other eight use
+`doc-parameter`, `template`, `unary-in`, `property` and `probe`.
+The other seven use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2239,7 +2239,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same eight pending child bodies remain.
+structural check rules. The same seven pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4033,6 +4033,21 @@ and commits to it if the next token allows a type argument list. For
 byte 5. The parser rereads the list from the comma and keeps the first error.
 The verified binary with this change (tree SHA-256 `9d49f93aa5c1…`)
 matches all 74. The group now runs in the main suite with 20 further cases.
+
+[InstantiationGrammar](specs/InstantiationGrammar.antt) distinguishes
+an absent probe, a failed list, a rejected follower, a clean acceptance,
+a recovered list and depth exhaustion. The first three restore the
+entire entry state. [InstantiationCorrespondence](specs/InstantiationCorrespondence.antt)
+preserves every attempted list in both directions. The retry uses the
+token scanned at the diagnostic offset in the original state.
+
+The `outcome` theorem identifies the child that produced an error.
+TS2321 belongs to the failing list at the returned state. For a recovered
+list, the first attempt after the opening rescan supplied TS1110, and a
+later successful list supplied the returned state. This precedes any
+diagnostic changes made by the caller. Dropping failed attempts or
+keeping the last error broke both translations. Requiring a recovered
+list to end at the entry state broke the outcome proof.
 
 [Restart](specs/Restart.antt) states when the list may resume. Error 1110
 must point to a comma after the previous start. One level inside the list,
