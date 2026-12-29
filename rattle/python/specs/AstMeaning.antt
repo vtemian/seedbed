@@ -1,0 +1,189 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.ArenaRead as reader
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span,
+    tree-NodeList as NodeList, tree-OptionalNodeList as OptionalList
+from Rattle.seedbed_python.specs.Ast use Node, children, pack, optionalChildren, cons, nil
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends
+from Rattle.seedbed_python.specs.ArenaRead use
+    Read, child, many, slots, optional, operators, identifiers, pure, fail, bind, map
+from RattleGenerated.Prelude use Option, Some, None, length, ℕ, ◌≡◌, ◌<◌
+
+abbrev literal : rt.tree-LiteralKind → ast.Constant
+literal rt.tree-LiteralKind.Int = ast.number
+literal rt.tree-LiteralKind.Float = ast.number
+literal rt.tree-LiteralKind.Complex = ast.number
+literal rt.tree-LiteralKind.Str = ast.string
+literal rt.tree-LiteralKind.Bytes = ast.bytes
+literal rt.tree-LiteralKind.True = ast.truth
+literal rt.tree-LiteralKind.False = ast.falsity
+literal rt.tree-LiteralKind.None = ast.noneLiteral
+literal rt.tree-LiteralKind.Ellipsis = ast.ellipsis
+
+abbrev opt : Option Id → Read (ast.Ast ast.optional)
+opt id = map pack (optional child id)
+
+abbrev list : NodeList → Read (ast.Ast ast.many)
+list l = map children (many l)
+
+abbrev fields : OptionalList → Read (ast.Ast ast.slots)
+fields l = map optionalChildren (slots l)
+
+abbrev two : {A B : Type 0} → Read A → Read B → (A → B → Node) → Read Node
+two x y f = bind x (λ a. map (f a) y)
+
+abbrev three : {A B C : Type 0} → Read A → Read B → Read C → (A → B → C → Node) → Read Node
+three x y z f = bind x (λ a. two y z (f a))
+
+abbrev four : {A B C D : Type 0} → Read A → Read B → Read C → Read D →
+    (A → B → C → D → Node) → Read Node
+four x y z w f = bind x (λ a. three y z w (f a))
+
+mod _ (s : Span) where
+  abbrev statement : rt.tree-Stmt → Read Node
+  statement (rt.tree-Stmt.FunctionDef id args body decs ret _ types) =
+      bind (child args) (λ a. four (list body) (list decs) (opt ret) (list types)
+        (λ b d r ts. ast.functionDef id a b d r ts s))
+  statement (rt.tree-Stmt.AsyncFunctionDef id args body decs ret _ types) =
+      bind (child args) (λ a. four (list body) (list decs) (opt ret) (list types)
+        (λ b d r ts. ast.asyncFunctionDef id a b d r ts s))
+  statement (rt.tree-Stmt.ClassDef id bases kws body decs types) =
+      bind (list bases) (λ bs. four (list kws) (list body) (list decs) (list types)
+        (λ k b d ts. ast.classDef id bs k b d ts s))
+  statement (rt.tree-Stmt.Return x) = map (λ a. ast.returnStmt a s) (opt x)
+  statement (rt.tree-Stmt.Delete xs) = map (λ a. ast.deleteStmt a s) (list xs)
+  statement (rt.tree-Stmt.Assign xs y _) = two (list xs) (child y) (λ a b. ast.assign a b s)
+  statement (rt.tree-Stmt.TypeAlias name types x) =
+      three (child name) (list types) (child x) (λ n ts a. ast.typeAlias n ts a s)
+  statement (rt.tree-Stmt.AugAssign x op y) = two (child x) (child y) (λ a b. ast.augAssign a op b s)
+  statement (rt.tree-Stmt.AnnAssign x ty y simple) =
+      three (child x) (child ty) (opt y) (λ a t b. ast.annAssign a t b simple s)
+  statement (rt.tree-Stmt.For x i body rest _) =
+      four (child x) (child i) (list body) (list rest) (λ a b c d. ast.forStmt a b c d s)
+  statement (rt.tree-Stmt.AsyncFor x i body rest _) =
+      four (child x) (child i) (list body) (list rest) (λ a b c d. ast.asyncForStmt a b c d s)
+  statement (rt.tree-Stmt.While x body rest) =
+      three (child x) (list body) (list rest) (λ a b c. ast.whileStmt a b c s)
+  statement (rt.tree-Stmt.If x body rest) =
+      three (child x) (list body) (list rest) (λ a b c. ast.ifStmt a b c s)
+  statement (rt.tree-Stmt.With xs body _) = two (list xs) (list body) (λ a b. ast.withStmt a b s)
+  statement (rt.tree-Stmt.AsyncWith xs body _) = two (list xs) (list body) (λ a b. ast.asyncWithStmt a b s)
+  statement (rt.tree-Stmt.Match x cases) = two (child x) (list cases) (λ a b. ast.matchStmt a b s)
+  statement (rt.tree-Stmt.Raise x y) = two (opt x) (opt y) (λ a b. ast.raise a b s)
+  statement (rt.tree-Stmt.Try body handlers rest final) =
+      four (list body) (list handlers) (list rest) (list final) (λ a b c d. ast.tryStmt a b c d s)
+  statement (rt.tree-Stmt.TryStar body handlers rest final) =
+      four (list body) (list handlers) (list rest) (list final) (λ a b c d. ast.tryStarStmt a b c d s)
+  statement (rt.tree-Stmt.Assert x y) = two (child x) (opt y) (λ a b. ast.assertStmt a b s)
+  statement (rt.tree-Stmt.Import names) = map (λ a. ast.importStmt a s) (list names)
+  statement (rt.tree-Stmt.ImportFrom m names (Some level)) =
+      map (λ a. ast.importFrom m a level s) (list names)
+  statement (rt.tree-Stmt.ImportFrom _ _ None) = fail
+  statement (rt.tree-Stmt.Global ids) = map (λ xs. ast.globalStmt (length xs) s) (identifiers ids)
+  statement (rt.tree-Stmt.Nonlocal ids) = map (λ xs. ast.nonlocalStmt (length xs) s) (identifiers ids)
+  statement (rt.tree-Stmt.Expr x) = map (λ a. ast.expr a s) (child x)
+  statement rt.tree-Stmt.Pass = pure (ast.pass s)
+  statement rt.tree-Stmt.Break = pure (ast.breakStmt s)
+  statement rt.tree-Stmt.Continue = pure (ast.continueStmt s)
+
+  abbrev expression : rt.tree-Expr → Read Node
+  expression (rt.tree-Expr.BoolOp op xs) = map (λ a. ast.boolOp op a s) (list xs)
+  expression (rt.tree-Expr.NamedExpr x y) = two (child x) (child y) (λ a b. ast.namedExpr a b s)
+  expression (rt.tree-Expr.BinOp x op y) = two (child x) (child y) (λ a b. ast.binOp a op b s)
+  expression (rt.tree-Expr.UnaryOp op x) = map (λ a. ast.unaryOp op a s) (child x)
+  expression (rt.tree-Expr.Lambda x y) = two (child x) (child y) (λ a b. ast.lambda a b s)
+  expression (rt.tree-Expr.IfExp x y z) =
+      three (child x) (child y) (child z) (λ a b c. ast.ifExp a b c s)
+  expression (rt.tree-Expr.Dict keys vals) = two (fields keys) (list vals) (λ a b. ast.dict a b s)
+  expression (rt.tree-Expr.Set xs) = map (λ a. ast.set a s) (list xs)
+  expression (rt.tree-Expr.ListComp e gs) =
+      two (child e) (list gs) (λ a bs. ast.ext ast.listComp (cons a bs) s)
+  expression (rt.tree-Expr.SetComp e gs) =
+      two (child e) (list gs) (λ a bs. ast.ext ast.setComp (cons a bs) s)
+  expression (rt.tree-Expr.DictComp k v gs) =
+      three (child k) (child v) (list gs) (λ a b cs. ast.ext ast.dictComp (cons a (cons b cs)) s)
+  expression (rt.tree-Expr.GeneratorExp e gs) =
+      two (child e) (list gs) (λ a bs. ast.ext ast.generatorExp (cons a bs) s)
+  expression (rt.tree-Expr.Await x) = map (λ a. ast.await a s) (child x)
+  expression (rt.tree-Expr.Yield None) = pure (ast.ext ast.yieldExpr nil s)
+  expression (rt.tree-Expr.Yield (Some x)) = map (λ a. ast.ext ast.yieldExpr (cons a nil) s) (child x)
+  expression (rt.tree-Expr.YieldFrom x) = map (λ a. ast.ext ast.yieldFrom (cons a nil) s) (child x)
+  expression (rt.tree-Expr.Compare x ops ys) =
+      three (child x) (operators ops) (list ys) (λ a b c. ast.compare a b c s)
+  expression (rt.tree-Expr.Call x args kws) = three (child x) (list args) (list kws) (λ a b c. ast.call a b c s)
+  expression (rt.tree-Expr.FormattedValue x conv fmt) =
+      two (child x) (opt fmt) (λ a b. ast.formatted a conv b s)
+  expression (rt.tree-Expr.Interpolation x _ conv fmt) =
+      two (child x) (opt fmt) (λ a b. ast.interpolation a conv b s)
+  expression (rt.tree-Expr.JoinedStr xs) = map (λ a. ast.ext ast.joinedStr a s) (list xs)
+  expression (rt.tree-Expr.TemplateStr xs) = map (λ a. ast.ext ast.templateStr a s) (list xs)
+  expression (rt.tree-Expr.Constant c _) = pure (ast.constant (literal c.kind) s)
+  expression (rt.tree-Expr.Attribute x attr ctx) = map (λ a. ast.attribute a attr ctx s) (child x)
+  expression (rt.tree-Expr.Subscript x y ctx) = two (child x) (child y) (λ a b. ast.subscript a b ctx s)
+  expression (rt.tree-Expr.Starred x ctx) = map (λ a. ast.starred a ctx s) (child x)
+  expression (rt.tree-Expr.Name _ ctx) = pure (ast.name ctx s)
+  expression (rt.tree-Expr.List xs ctx) = map (λ a. ast.list a ctx s) (list xs)
+  expression (rt.tree-Expr.Tuple xs ctx) = map (λ a. ast.tuple a ctx s) (list xs)
+  expression (rt.tree-Expr.Slice x y z) = three (opt x) (opt y) (opt z) (λ a b c. ast.slice a b c s)
+
+  abbrev pattern : rt.tree-Pattern → Read Node
+  pattern (rt.tree-Pattern.MatchValue x) = map (λ a. ast.matchValue a s) (child x)
+  pattern (rt.tree-Pattern.MatchSingleton c) = pure (ast.matchSingleton (literal c.kind) s)
+  pattern (rt.tree-Pattern.MatchSequence ps) = map (λ a. ast.matchSequence a s) (list ps)
+  pattern (rt.tree-Pattern.MatchMapping ks ps rest) =
+      two (list ks) (list ps) (λ a b. ast.matchMapping a b rest s)
+  pattern (rt.tree-Pattern.MatchClass cls ps attrs kps) =
+      four (child cls) (list ps) (identifiers attrs) (list kps) (λ a b c d. ast.matchClass a b c d s)
+  pattern (rt.tree-Pattern.MatchStar name) = pure (ast.matchStar name s)
+  pattern (rt.tree-Pattern.MatchAs x name) = map (λ a. ast.matchAs a name s) (opt x)
+  pattern (rt.tree-Pattern.MatchOr ps) = map (λ a. ast.matchOr a s) (list ps)
+
+  abbrev read : rt.tree-NodeKind → Read Node
+  read (rt.Mod (rt.tree-Mod.Module body _)) = map (λ a. ast.moduleNode a) (list body)
+  read (rt.Mod (rt.tree-Mod.Interactive _)) = fail
+  read (rt.Mod (rt.tree-Mod.Expression _)) = fail
+  read (rt.Mod (rt.tree-Mod.FunctionType _ _)) = fail
+  read (rt.tree-NodeKind.Stmt x) = statement x
+  read (rt.tree-NodeKind.Expr x) = expression x
+  read (rt.tree-NodeKind.Comprehension c) =
+      three (child c.target) (child c.iter) (list c.ifs) (λ a b fs. ast.comprehension a b fs c.is_async s)
+  read (rt.tree-NodeKind.ExceptHandler (rt.tree-ExceptHandler.ExceptHandler ty name body)) =
+      two (opt ty) (list body) (λ a b. ast.exceptHandler a name b s)
+  read (rt.tree-NodeKind.Arguments a) =
+      bind (list a.posonlyargs) (λ po. bind (list a.args) (λ args. bind (opt a.vararg) (λ va.
+        four (list a.kwonlyargs) (fields a.kw_defaults) (opt a.kwarg) (list a.defaults)
+          (λ ko kd kw df. ast.arguments po args va ko kd kw df s))))
+  read (rt.tree-NodeKind.Arg a) = map (λ x. ast.arg x s) (opt a.annotation)
+  read (rt.tree-NodeKind.Keyword k) = map (λ x. ast.keyword k.arg x s) (child k.value)
+  read (rt.tree-NodeKind.Alias a) = pure (ast.importAlias a.name a.asname s)
+  read (rt.tree-NodeKind.WithItem w) =
+      two (child w.context_expr) (opt w.optional_vars) (λ a b. ast.withItem a b s)
+  read (rt.tree-NodeKind.MatchCase c) =
+      three (child c.pattern) (opt c.guard) (list c.body) (λ a b d. ast.matchCase a b d s)
+  read (rt.tree-NodeKind.Pattern x) = pattern x
+  read (rt.tree-NodeKind.TypeIgnore _) = fail
+  read (rt.tree-NodeKind.TypeParam (rt.tree-TypeParam.TypeVar name b d)) =
+      two (opt b) (opt d) (λ x y. ast.typeVar name x y s)
+  read (rt.tree-NodeKind.TypeParam (rt.tree-TypeParam.ParamSpec name d)) =
+      map (λ x. ast.paramSpec name x s) (opt d)
+  read (rt.tree-NodeKind.TypeParam (rt.tree-TypeParam.TypeVarTuple name d)) =
+      map (λ x. ast.typeVarTuple name x s) (opt d)
+
+abbrev pub decode : Raw → Read Node
+decode n = read n.range n.kind
+
+abbrev pub meaning : Tree → ℕ → Id → Option Node
+meaning = reader.meaning decode
+
+abbrev pub Means : Tree → Id → Node → Type 0
+Means = reader.Means decode
+
+pub grow : (a b : Tree) → Extends a b → (id : Id) (n : Node) → Means a id n → Means b id n
+grow = reader.grow decode
+
+pub unique : (a : Tree) (id : Id) (x y : Node) → Means a id x → Means a id y → x ≡ y
+unique = reader.unique decode
+
+pub in_bounds : (a : Tree) (id : Id) (n : Node) → Means a id n → id.field-0 < length a.nodes
+in_bounds = reader.in_bounds decode
