@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace seedbed_rust
 
 /-- [seedbed_rust::input::read_byte]:
-    Source: 'crates/seedbed_rust/src/input.rs', lines 6:0-15:1 -/
+    Source: 'crates/seedbed_rust/src/input.rs', lines 8:0-17:1 -/
 def input.read_byte
   (src : Slice Std.U8) (pos : Std.Usize) : Result (Option input.ByteStep) := do
   let i := Slice.len src
@@ -33,8 +33,160 @@ def input.read_byte
     ok (some { value := i1, next := i2 })
   else ok none
 
+/-- [seedbed_rust::input::utf8::tail_byte]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 3:0-8:1 -/
+def input.utf8.tail_byte
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
+  let o ← input.read_byte src pos
+  match o with
+  | none => ok 0#u8
+  | some step => ok step.value
+
+/-- [seedbed_rust::input::utf8::continuation]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 10:0-12:1 -/
+def input.utf8.continuation (byte : Std.U8) : Result Bool := do
+  if 128#u8 <= byte
+  then if byte <= 191#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_rust::input::utf8::second_allowed]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 14:0-22:1 -/
+def input.utf8.second_allowed
+  (first : Std.U8) (byte : Std.U8) : Result Bool := do
+  match first with
+  | 224#uscalar =>
+    if 160#u8 <= byte
+    then if byte <= 191#u8
+         then ok true
+         else ok false
+    else ok false
+  | 237#uscalar =>
+    if 128#u8 <= byte
+    then if byte <= 159#u8
+         then ok true
+         else ok false
+    else ok false
+  | 240#uscalar =>
+    if 144#u8 <= byte
+    then if byte <= 191#u8
+         then ok true
+         else ok false
+    else ok false
+  | 244#uscalar =>
+    if 128#u8 <= byte
+    then if byte <= 143#u8
+         then ok true
+         else ok false
+    else ok false
+  | _ => input.utf8.continuation byte
+
+/-- [seedbed_rust::input::utf8::decode_at]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 26:0-60:1
+    Visibility: public -/
+def input.utf8.decode_at
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let o ← input.read_byte src pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value < 128#u8
+    then
+      let i ← lift (core.convert.num.FromU32U8.from first.value)
+      ok (some (i, 1#usize))
+    else
+      let b ←
+        if 194#u8 <= first.value
+        then if first.value <= 244#u8
+             then ok true
+             else ok false
+        else ok false
+      if b
+      then
+        let second ← input.utf8.tail_byte src first.next
+        let b1 ← input.utf8.second_allowed first.value second
+        if b1
+        then
+          let x ← lift (core.convert.num.FromU32U8.from first.value)
+          let i ← lift (core.convert.num.FromU32U8.from second)
+          let y ← i - 128#u32
+          if first.value < 224#u8
+          then
+            let i1 ← x - 192#u32
+            let i2 ← i1 * 64#u32
+            let i3 ← i2 + y
+            ok (some (i3, 2#usize))
+          else
+            let i1 ← pos + 2#usize
+            let third ← input.utf8.tail_byte src i1
+            let b2 ← input.utf8.continuation third
+            if b2
+            then
+              let i2 ← lift (core.convert.num.FromU32U8.from third)
+              let z ← i2 - 128#u32
+              if first.value < 240#u8
+              then
+                let i3 ← x - 224#u32
+                let i4 ← i3 * 4096#u32
+                let i5 ← y * 64#u32
+                let i6 ← i4 + i5
+                let i7 ← i6 + z
+                ok (some (i7, 3#usize))
+              else
+                let i3 ← pos + 3#usize
+                let fourth ← input.utf8.tail_byte src i3
+                let b3 ← input.utf8.continuation fourth
+                if b3
+                then
+                  let i4 ← lift (core.convert.num.FromU32U8.from fourth)
+                  let w ← i4 - 128#u32
+                  let i5 ← x - 240#u32
+                  let i6 ← i5 * 262144#u32
+                  let i7 ← y * 4096#u32
+                  let i8 ← i6 + i7
+                  let i9 ← z * 64#u32
+                  let i10 ← i8 + i9
+                  let i11 ← i10 + w
+                  ok (some (i11, 4#usize))
+                else ok none
+            else ok none
+        else ok none
+      else ok none
+
+/-- [seedbed_rust::input::utf8::validate_utf8]: loop 0:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 64:4-71:1
+    Visibility: public -/
+@[rust_loop]
+def input.utf8.validate_utf8_loop
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Unit Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let o ← input.utf8.decode_at src pos
+    match o with
+    | none => ok (core.result.Result.Err pos)
+    | some p =>
+      let (_, width) := p
+      let pos1 ← pos + width
+      input.utf8.validate_utf8_loop src pos1
+  else ok (core.result.Result.Ok ())
+partial_fixpoint
+
+/-- [seedbed_rust::input::utf8::validate_utf8]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 62:0-71:1
+    Visibility: public -/
+@[reducible]
+def input.utf8.validate_utf8
+  (src : Slice Std.U8) : Result (core.result.Result Unit Std.Usize) := do
+  input.utf8.validate_utf8_loop src 0#usize
+
 /-- [seedbed_rust::input::normalized_byte]:
-    Source: 'crates/seedbed_rust/src/input.rs', lines 18:0-31:1
+    Source: 'crates/seedbed_rust/src/input.rs', lines 20:0-33:1
     Visibility: public -/
 def input.normalized_byte
   (src : Slice Std.U8) (pos : Std.Usize) : Result (Option input.ByteStep) := do

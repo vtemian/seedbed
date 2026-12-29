@@ -1,3 +1,5 @@
+pub(crate) mod utf8;
+
 pub struct ByteStep {
     pub value: u8,
     pub next: usize,
