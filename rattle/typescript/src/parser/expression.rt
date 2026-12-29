@@ -37,6 +37,7 @@ ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
 ghost { use Rattle.seedbed_typescript.specs.UnaryFields as unary_fields };
 ghost { use Rattle.seedbed_typescript.specs.UnaryAgreement as unary_schema };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
+ghost { use Rattle.seedbed_typescript.specs.InfixTokens as infix_tokens };
 ghost { use Rattle.seedbed_typescript.specs.BinaryFields as infix_fields };
 ghost { use Rattle.seedbed_typescript.specs.BinaryAgreement as binary_schema };
 ghost { use Rattle.seedbed_typescript.specs.OperandAgreement as operand_schema };
@@ -406,6 +407,7 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: b
 #[total]
 fn rescan_greater(p: &mut Parser)
     ensures scan { binary.Scan p.old p.new }
+    ensures spelling { infix_tokens.Exact p.old p.new }
     ensures form { p.new.nodes ≡ p.old.nodes × p.new.end ≡ p.old.end }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -430,6 +432,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
     ensures fields { result ≡ Ok tt → infix_fields.Meaning 256 min p.old p.new }
     ensures compiler { result ≡ Ok tt → binary_schema.Meaning 256 p.old p.new }
     ensures failure { elim result [ | Ok _ ↦ ⊤ | Err e ↦ links.Failure min p.old p.new e ] }
+    ensures grammar { checked_phrase.Infix 256 min p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Binary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

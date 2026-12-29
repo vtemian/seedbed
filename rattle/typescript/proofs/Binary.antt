@@ -1,10 +1,22 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Binary {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.Binary as rule
+use Rattle.seedbed_typescript.specs.InfixTokens as tokens
 use Rattle.seedbed_typescript.specs.Links as links
 from RattleGenerated.Prelude use inl, inr, ◌≡◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-expression-rescan_greater-returns-then-not-at-clause-spelling :
+    needs.parser-expression-rescan_greater-returns-then-not-at-clause-spelling-goal
+parser-expression-rescan_greater-returns-then-not-at-clause-spelling known =
+    tokens.exact {cap = 256} {a = known.args.p.old} {b = known.args.p.new} (grind)
+
+pub parser-expression-rescan_greater-returns-clause-spelling :
+    needs.parser-expression-rescan_greater-returns-clause-spelling-goal
+parser-expression-rescan_greater-returns-clause-spelling known =
+    tokens.exact {cap = 256} {a = known.args.p.old} {b = known.args.p.new} (grind with_elements)
 
 pub parser-expression-parse_binary-returns-in_err-enter-clause-failure :
     needs.parser-expression-parse_binary-returns-in_err-enter-clause-failure-goal
@@ -47,3 +59,33 @@ parser-expression-parse_binary-returns-in_err-progress-clause-failure known =
           let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
           links.failure (rule.pair-stalled prefix.0 (op, grind) right.0 (grind) (grind)) (prefix.1, right.1)
     ]
+
+pub parser-expression-parse_binary-returns-in_err-enter-clause-grammar :
+    needs.parser-expression-parse_binary-returns-in_err-enter-clause-grammar-goal
+parser-expression-parse_binary-returns-in_err-enter-clause-grammar known =
+    checked-phrase.failed-infix (parser-expression-parse_binary-returns-in_err-enter-clause-failure known).1
+
+pub parser-expression-parse_binary-returns-in_err-parse_unary-clause-grammar :
+    needs.parser-expression-parse_binary-returns-in_err-parse_unary-clause-grammar-goal
+parser-expression-parse_binary-returns-in_err-parse_unary-clause-grammar known =
+    checked-phrase.failed-infix (parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure known).1
+
+pub parser-expression-parse_binary-returns-then-not-closing_slash-clause-grammar :
+    needs.parser-expression-parse_binary-returns-then-not-closing_slash-clause-grammar-goal
+parser-expression-parse_binary-returns-then-not-closing_slash-clause-grammar known =
+    checked-phrase.failed-infix (parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure known).1
+
+pub parser-expression-parse_binary-returns-in_err-parse_type-clause-grammar :
+    needs.parser-expression-parse_binary-returns-in_err-parse_type-clause-grammar-goal
+parser-expression-parse_binary-returns-in_err-parse_type-clause-grammar known =
+    checked-phrase.failed-infix (parser-expression-parse_binary-returns-in_err-parse_type-clause-failure known).1
+
+pub parser-expression-parse_binary-returns-in_err-parse_binary-clause-grammar :
+    needs.parser-expression-parse_binary-returns-in_err-parse_binary-clause-grammar-goal
+parser-expression-parse_binary-returns-in_err-parse_binary-clause-grammar known =
+    checked-phrase.failed-infix (parser-expression-parse_binary-returns-in_err-parse_binary-clause-failure known).1
+
+pub parser-expression-parse_binary-returns-in_err-progress-clause-grammar :
+    needs.parser-expression-parse_binary-returns-in_err-progress-clause-grammar-goal
+parser-expression-parse_binary-returns-in_err-progress-clause-grammar known =
+    checked-phrase.failed-infix (parser-expression-parse_binary-returns-in_err-progress-clause-failure known).1

@@ -8,6 +8,7 @@ ghost { use Rattle.core.specs.Numbers.Simd as lanes };
 ghost { use Rattle.seedbed_typescript.specs.EscapeBlock as escape_block };
 ghost { use Rattle.seedbed_typescript.specs.JsxOpeningError as opening };
 ghost { use Rattle.seedbed_typescript.specs.ClosingTag as closing_tag };
+ghost { use Rattle.seedbed_typescript.specs.InfixDecision as infix_decision };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -42,6 +43,7 @@ fn suffix(s: &[u8], start: usize, jsx: bool) -> usize
 #[total]
 pub(super) fn closing_slash(p: &Parser) -> bool
     ensures prediction { (result ≡ true) ↔ predict.ClosingSlash p.now }
+    ensures lookahead { (result ≡ true) ↔ infix_decision.Closing p.now }
 {
     let i = p.token.end;
     p.tsx && p.at(LESS_THAN) && i < p.source.len()

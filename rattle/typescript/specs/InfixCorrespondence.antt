@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ℕ, false, true, Ok, Err, inl, inr, refl, ◌≡◌
+mod InfixCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Goals use precedence, rejected-infix
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.InfixGrammar cap use Cast, Prefix, atom, cast, pair, requests, Match, done,
+    depth, bad-unary, adjacent, bad-type, bad-operand, stuck-cast, stuck-pair, calls
+use Rattle.seedbed_typescript.specs.BinaryRules cap as local
+use Rattle.seedbed_typescript.specs.InfixDecisionProof cap as test
+
+abbrev read : {min : ℕ} {a p b : Parser} → local.Cast min a p b → Cast min a p b
+read {min} {p} d =
+    (d.0, d.1, d.2, (test.cast min p d.0 d.1).0 (d.3.0, d.3.1, d.3.2, d.3.3), d.3.4, d.3.5)
+
+abbrev write : {min : ℕ} {a p b : Parser} → Cast min a p b → local.Cast min a p b
+write {min} {p} h =
+    let d = (test.cast min p h.0 h.1).1 h.3 in
+    (h.0, h.1, h.2, (d.0, d.1, d.2, d.3, h.4, h.5))
+
+pub prefix : {min : ℕ} {a b : Parser} → (d : local.Chain false min a b) →
+    (h : Prefix min a b) × requests h ≡ local.InfixCalls d
+prefix {a} {b} (local.first d) =
+    (atom (d.0.0, d.0.1, d.0.2, d.0.3) (λ h. d.1 ((test.adjacent a b).1 h)), refl)
+prefix {min} {a} {b} (local.cast {b = p} pre d lt) =
+    let h = prefix pre in
+    (cast h.0 (read {min = min} {a = a} {p = p} {b = b} d) lt, rw h.1 refl)
+prefix {min} (local.pair {next} {b} {rhs} {stop} pre op _ eq lt) =
+    let h = prefix pre in
+    (pair {rhs = rhs} {x = stop} {n = next} h.0 ((test.binary min b next rhs).0 op) eq lt, rw h.1 refl)
+
+pub restore : {min : ℕ} {a b : Parser} → (h : Prefix min a b) → Children (requests h) →
+    (d : local.Chain false min a b) × local.InfixCalls d ≡ requests h
+restore {a} {b} (atom d miss) kids =
+    (local.first ((d.0, d.1, d.2, d.3, project (kids _ refl)), λ h. miss ((test.adjacent a b).0 h)), refl)
+restore {min} {a} {b} (cast {p} pre h lt) kids =
+    let d = restore pre (λ g j. kids g (inl j)) in
+    (local.cast d.0 (write {min = min} {a = a} {p = p} {b = b} h) lt, rw d.1 refl)
+restore {min} (pair {p} {rhs} {x} {n} pre op eq lt) kids =
+    let d = restore pre (λ g j. kids g (inl j)) in
+    (local.pair {next = n} {rhs = rhs} {stop = x} d.0 ((test.binary min p n rhs).1 op)
+        (project (kids _ (inr refl))) eq lt, rw d.1 refl)
+
+pub success : {min : ℕ} {a b : Parser} → (d : local.Chain true min a b) →
+    (h : Match min a b (Ok tt)) × calls h ≡ local.InfixCalls d
+success {min} {b} (local.done {b = p} pre end) =
+    let h = prefix pre in (done h.0 ((test.stop min p b).0 end), h.1)
+
+pub accept : {min : ℕ} {a b : Parser} → (h : Match min a b (Ok tt)) → Children (calls h) → Run (precedence min a b)
+accept {min} {b} (done {p} pre end) kids =
+    let d = restore pre kids in node (local.done d.0 ((test.stop min p b).1 end)) (rw d.1 kids)
+
+pub failure : {min : ℕ} {a b : Parser} {e : Diagnostic} → (d : local.Failure min a b e) →
+    (h : Match min a b (Err e)) × calls h ≡ local.FailureCalls d
+failure (local.depth le same eq) = (depth le same eq, refl)
+failure (local.unary lt _) = (bad-unary lt, refl)
+failure {a} {b} (local.adjacent d h) =
+    (adjacent (d.0, d.1, d.2, d.3) ((test.adjacent a b).0 h), refl)
+failure {min} (local.type-error {b = p} {op} {rhs} pre scan go kind skip bad) =
+    let h = prefix pre in
+    (bad-type {op = op} {rhs = rhs} h.0 ((test.cast min p op rhs).0 (scan, go, kind, skip)) bad, rw h.1 refl)
+failure {min} (local.operand {next} {b = p} {rhs} pre op _) =
+    let h = prefix pre in
+    (bad-operand {rhs = rhs} {n = next} h.0 ((test.binary min p next rhs).0 op), rw h.1 refl)
+failure {min} {a} {b} (local.cast-stalled {b = p} pre d stop) =
+    let h = prefix pre in
+    (stuck-cast h.0 (read {min = min} {a = a} {p = p} {b = b} d) stop, rw h.1 refl)
+failure {min} (local.pair-stalled {next} {b = p} {rhs} {stop} pre op _ eq stuck) =
+    let h = prefix pre in
+    (stuck-pair {rhs = rhs} {x = stop} {n = next} h.0 ((test.binary min p next rhs).0 op) eq stuck, rw h.1 refl)
+
+pub reject : {min : ℕ} {a b : Parser} {e : Diagnostic} → (h : Match min a b (Err e)) → Children (calls h) →
+    Run (rejected-infix min a b e)
+reject (depth le same eq) kids = node (local.depth le same eq) kids
+reject (bad-unary lt) kids = node (local.unary lt (project (kids _ refl))) kids
+reject {a} {b} (adjacent d h) kids =
+    node (local.adjacent (d.0, d.1, d.2, d.3, project (kids _ refl)) ((test.adjacent a b).1 h)) kids
+reject {min} (bad-type {p} {op} {rhs} pre head bad) kids =
+    let d = restore pre (λ g j. kids g (inl j)) in
+    let h = (test.cast min p op rhs).1 head in
+    node (local.type-error {op = op} {rhs = rhs} d.0 h.0 h.1 h.2 h.3 bad) (rw d.1 kids)
+reject {min} (bad-operand {p} {rhs} {n} pre op) kids =
+    let d = restore pre (λ g j. kids g (inl j)) in
+    node (local.operand {next = n} {rhs = rhs} d.0 ((test.binary min p n rhs).1 op)
+        (project (kids _ (inr refl)))) (rw d.1 kids)
+reject {min} {a} {b} (stuck-cast {p} pre h stop) kids =
+    let d = restore pre (λ g j. kids g (inl j)) in
+    node (local.cast-stalled d.0 (write {min = min} {a = a} {p = p} {b = b} h) stop) (rw d.1 kids)
+reject {min} (stuck-pair {p} {rhs} {x} {n} pre op eq stuck) kids =
+    let d = restore pre (λ g j. kids g (inl j)) in
+    node (local.pair-stalled {next = n} {rhs = rhs} {stop = x} d.0 ((test.binary min p n rhs).1 op)
+        (project (kids _ (inr refl))) eq stuck) (rw d.1 kids)

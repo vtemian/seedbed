@@ -2,6 +2,7 @@ use crate::kind::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Operators as operators };
 ghost { use Rattle.seedbed_typescript.specs.CompilerOperators as compiler };
+ghost { use Rattle.seedbed_typescript.specs.InfixDecision as infix_decision };
 
 #[total]
 pub(crate) fn precedence(k: usize) -> usize
@@ -31,6 +32,7 @@ pub(super) fn next_min(k: usize, rank: usize) -> usize
     requires { rank ≤ 11 }
     ensures oracle { (other : ℕ) → (result ≤ other) ↔ compiler.Operand k rank other }
     ensures threshold { result ≡ cond (eqb k 43) rank (rank + 1) }
+    ensures binding { rank ≡ compiler.rank k → infix_decision.Binding k result }
     ensures { (other : ℕ) → (result ≤ other) ↔ operators.RightOperand k rank other }
 {
     if k == ASTERISK_ASTERISK { rank } else { rank + 1 }
@@ -39,6 +41,7 @@ pub(super) fn next_min(k: usize, rank: usize) -> usize
 #[total]
 pub(super) fn continues(k: usize, rank: usize, min: usize, no_in: bool, line: bool) -> bool
     ensures { (result ≡ true) ↔ operators.Continues k rank min no_in line }
+    ensures lookahead { rank ≡ compiler.rank k → ((result ≡ true) ↔ infix_decision.Allowed min k no_in line) }
 {
     rank > 0 && rank >= min && !(no_in && k == IN_KW)
         && !(line && (k == AS_KW || k == SATISFIES_KW))

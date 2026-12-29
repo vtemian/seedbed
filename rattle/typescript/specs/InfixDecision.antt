@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, length, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌, ◌+◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Emit
+from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
+from Rattle.seedbed_typescript.specs.CompilerTokens use IsBinaryOperator2
+from Rattle.seedbed_typescript.specs.CompilerOperators use rank, Operand
+from Rattle.seedbed_typescript.specs.InfixTokens use Rescan
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+
+abbrev pub Closing : Parser → Type 0
+Closing p =
+    let i = p.token.end in
+    JsxStart p × i < length p.source.now × get_or p.source.now i 0 ≡ 47 ×
+        ¬ (get_or p.source.now (i + 1) 0 ≡ 42)
+
+abbrev pub Adjacent : Parser → Parser → Type 0
+Adjacent a p = JsxStart a × p.token.kind ≡ 30 × ¬ Closing p
+
+abbrev pub Cast : ℕ → Type 0
+Cast k = (k ≡ 130) ⊎ (k ≡ 152)
+
+abbrev pub Allowed : ℕ → ℕ → Bool → Bool → Type 0
+Allowed min k no-in line = IsBinaryOperator2 no-in k × min ≤ rank k × ¬ (line ≡ true × Cast k)
+
+abbrev pub Continues : ℕ → Parser → Type 0
+Continues min op = Allowed min op.token.kind op.no_in op.line × ¬ Closing op
+
+abbrev pub Binding : ℕ → ℕ → Type 0
+Binding k n = (level : ℕ) → (n ≤ level) ↔ Operand k (rank k) level
+
+abbrev pub TypeHead : ℕ → Parser → Parser → Parser → Type 0
+TypeHead min p op rhs = Rescan p op × Continues min op × Cast op.token.kind × rhs ≡ next op
+
+abbrev pub Binary : ℕ → Parser → ℕ → Parser → Type 0
+Binary min p n rhs =
+    (op : Parser) × Rescan p op × Continues min op × ¬ Cast op.token.kind ×
+        Emit op.token.kind op rhs × Binding op.token.kind n
+
+abbrev pub Stop : ℕ → Parser → Parser → Type 0
+Stop min p b = (op : Parser) × Rescan p op × ¬ Continues min op × b ≡ record op { depth = op.depth - 1 }
