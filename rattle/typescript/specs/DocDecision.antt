@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use Parentheses, Argument
+from Rattle.seedbed_typescript.specs.TypeLookahead use Base, TypeStart
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+from Rattle.seedbed_typescript.specs.SuffixDecision use test
+from Rattle.seedbed_typescript.specs.DocRules use DocStart
+
+abbrev pub Extra : ℕ → Type 0
+Extra k = (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103)
+
+abbrev Ordinary : Parser → Bool → Type 0
+Ordinary a answer =
+    (t : Token) × Parentheses a t × ¬ (t.kind ≡ 21) × ((answer ≡ true) ↔ (t.kind ≤ 166 × Base a t))
+
+abbrev pub Start : Parser → Bool → Type 0
+Start a answer =
+    (Extra a.token.kind → answer ≡ true) ×
+    (¬ (Extra a.token.kind) → (a.token.kind ≡ 28 → answer ≡ false) ×
+        (¬ (a.token.kind ≡ 28) → Ordinary a answer))
+
+read : (a : Parser) (answer : Bool) → ¬ (a.token.kind ≡ 28) → Argument a answer → Ordinary a answer
+read a answer n d =
+    let cases : (d.0.kind ≡ 41) ⊎ ¬ (d.0.kind ≡ 41) = grind in
+    (d.0, d.1, d.2.0, elim cases [
+      | inl k ↦
+          let u = d.2.1 k in
+          let same = (ahead a d.0.end).3 u.0 u.1 u.2 in
+          grind only (k, same.0, u.3)
+      | inr other ↦ grind only (n, d.2.0, other, d.2.2 other)
+    ])
+
+write : (a : Parser) (answer : Bool) → ¬ (a.token.kind ≡ 28) → Ordinary a answer → Argument a answer
+write a answer n d =
+    (d.0, d.1, (d.2,
+        λ k. let u = ahead a d.0.end in (u.0, u.1, u.2, grind only (d.3, k)),
+        λ other. grind only (d.3, d.2, other, n)))
+
+pub exact : (cap : ℕ) (a : Parser) (answer : Bool) → DocStart cap a answer ↔ Start a answer
+exact _ a answer =
+    (λ d. (d.0, λ h. ((d.1 h).0, λ n. read a answer n ((d.1 h).1 n))),
+     λ d. (d.0, λ h. ((d.1 h).0, λ n. write a answer n ((d.1 h).1 n))))
+
+abbrev pub Decision : Parser → Bool → Type 0
+Decision a answer = Start a answer × (Kind a.token.kind → ((answer ≡ true) ↔ (Extra a.token.kind ⊎ TypeStart a)))
+
+pub decide : {cap : ℕ} {a : Parser} {answer : Bool} → DocStart cap a answer → Decision a answer
+decide {cap} {a} {answer} d =
+    ((exact cap a answer).0 d, λ domain.
+        let cases : Extra a.token.kind ⊎ ¬ (Extra a.token.kind) = grind in
+        elim cases [
+          | inl h ↦ (λ _. inl h, λ _. d.0 h)
+          | inr n ↦
+              let normal = test {p = a} {answer = answer} (d.1 n) domain in
+              (λ yes. inr (normal.0 yes), λ h. elim h [ | inl k ↦ absurd (n k) | inr x ↦ normal.1 x ])
+        ])
