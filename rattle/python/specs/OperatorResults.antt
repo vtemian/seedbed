@@ -1,0 +1,74 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, tree-Operator as Binary, tree-UnaryOperator as Unary,
+    tree-CmpOperator as Comparison, token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.OperatorActions use
+    actions, build, binary, unary, comparison, signed, twoWords
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, true, false, ℕ, refl, ◌≡◌
+from native.List use get_elem?
+
+abbrev pub operands : Node → ℕ → Node → Tree Value
+operands a i b = seq (snoc (snoc (snoc nil (val (node a))) (tok i)) (val (node b)))
+
+abbrev pub operand : ℕ → Node → Tree Value
+operand i n = seq (snoc (snoc nil (tok i)) (val (node n)))
+
+abbrev pub words : ℕ → ℕ → Node → Tree Value
+words i j n = seq (snoc (snoc (snoc nil (tok i)) (tok j)) (val (node n)))
+
+mod _ (s : Span) (k : ℕ) (l r : Rule) where
+  pub infix_node : (ops : List Binary) (f : Option Rule) (op : Binary) → get_elem? ops k ≡ Some op →
+      (i : ℕ) (a b : Node) → build (binary ops l r f) s (alt k (operands a i b)) ≡ node (ast.binOp a op b s)
+  infix_node ops f op at_k i a b = grind only at_k
+
+  pub prefix_node : (ops : List Unary) (op : Unary) → get_elem? ops k ≡ Some op →
+      (i : ℕ) (a : Node) → build (unary ops l r) s (alt k (operand i a)) ≡ node (ast.unaryOp op a s)
+  prefix_node ops op at_k i a = grind only at_k
+
+  pub infix_fallback : (ops : List Binary) (f : Option Rule) → get_elem? ops k ≡ None →
+      (t : Tree Value) → build (binary ops l r f) s (alt k t) ≡ passOn t
+  infix_fallback ops f beyond t = grind only beyond
+
+  pub prefix_fallback : (ops : List Unary) → get_elem? ops k ≡ None →
+      (t : Tree Value) → build (unary ops l r) s (alt k t) ≡ passOn t
+  prefix_fallback ops beyond t = grind only beyond
+
+pub short : (op : Comparison) → twoWords op ≡ false → (s : Span) (i j : ℕ) (n : Node) →
+    build (comparison op) s (alt 0 (operand i n)) ≡ ast.cmp op n ×
+    build (comparison op) s (alt 0 (words i j n)) ≡ ast.none
+short op h s i j n = (grind only h, grind only h)
+
+pub long : (op : Comparison) → twoWords op ≡ true → (s : Span) (i j : ℕ) (n : Node) →
+    build (comparison op) s (alt 0 (words i j n)) ≡ ast.cmp op n ×
+    build (comparison op) s (alt 0 (operand i n)) ≡ ast.none
+long op h s i j n = (grind only h, grind only h)
+
+pub real : (s : Span) (i : ℕ) (n : Node) (t : Tree Value) →
+    build signed s (alt 0 t) ≡ passOn t ×
+    build signed s (alt 1 (operand i n)) ≡ node (ast.unaryOp rt.tree-UnaryOperator.USub n s) ×
+    build signed s (alt 2 t) ≡ ast.none
+real _ _ _ _ = (refl, refl, refl)
+
+pub spans : (xs : List Token) (next : Action Value) (p q i : ℕ) (a b : Node) →
+    actions xs next py.r_shift_expr p q (alt 1 (operands a i b)) ≡
+        node (ast.binOp a rt.tree-Operator.RShift b (extra xs p q)) ×
+    actions xs next py.r_term p q (alt 2 (operands a i b)) ≡
+        node (ast.binOp a rt.tree-Operator.FloorDiv b (extra xs p q)) ×
+    actions xs next py.r_factor p q (alt 2 (operand i a)) ≡
+        node (ast.unaryOp rt.tree-UnaryOperator.Invert a (extra xs p q))
+spans _ _ _ _ _ _ _ = (refl, refl, refl)
+
+pub malformed : (xs : List Token) (next : Action Value) (p q i : ℕ) (n : Node) (v : Value) →
+    actions xs next py.r_sum p q (alt 0 (operand i n)) ≡ ast.none ×
+    actions xs next py.r_factor p q (alt 1 (operands n i n)) ≡ ast.none ×
+    actions xs next py.r_isnot_bitwise_or p q (alt 0 (operand i n)) ≡ ast.none ×
+    actions xs next py.r_noteq_bitwise_or p q (alt 0 (words p i n)) ≡ ast.none ×
+    actions xs next py.r_complex_number p q (alt 2 (seq (snoc nil (val v)))) ≡ v
+malformed _ _ _ _ _ _ _ = (refl, refl, refl, refl, refl)
