@@ -59,7 +59,7 @@ tree and proves that a successful decoding stays unique as the arena grows.
 It distinguishes a miss, a syntax error, depth exhaustion and storage overflow.
 
 The [separate caller](obligations/src/lib.rt) connects `parse_rule` to
-the semantic grammar for five rules. Given tokens satisfying
+the semantic grammar for six rules. Given tokens satisfying
 `ParserInput.Ready`, it proves that a proposed reply matches the returned
 result [if and only if](specs/OneToken.antt) it is the rule's eventual
 answer. A hit consumes one significant token. The public end position is
@@ -71,9 +71,13 @@ the byte offset just past that token. A miss gives `Ok(None)`.
 * [Target lookahead](specs/LeafRules.antt) consumes `(`, `[` or `.` and
   returns a lookahead marker with an empty arena. The same module proves
   that `func_type_comment` always misses in this grammar.
+* [Augmented assignment](specs/AugmentedAssignment.antt) returns the
+  corresponding operator for each of the 13 spellings. The
+  [examples](specs/AugmentedExamples.antt) include `//=` after a comment
+  and show why the public end offset still counts the skipped bytes.
 
 Agreement between the executable parser and the grammar for the remaining
-194 rules and the complete set of AST actions is still open.
+193 rules and the complete set of AST actions is still open.
 
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use

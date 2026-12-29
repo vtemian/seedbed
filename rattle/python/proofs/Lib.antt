@@ -21,7 +21,11 @@ use Rattle.seedbed_python.specs.Interpolation as interpolated
 use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
 use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
 use Rattle.seedbed_python.specs.OneToken as one_token
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
 from Rattle.seedbed_python.crate.needs use
+    parser-parse_rule-returns-in_err-state-clause-augassign-goal,
+    parser-parse_rule-returns-in_err-found-clause-augassign-goal,
+    parser-parse_rule-returns-clause-augassign-goal,
     parser-parse_rule-returns-in_err-state-clause-leaves-goal,
     parser-parse_rule-returns-in_err-found-clause-leaves-goal,
     parser-parse_rule-returns-clause-leaves-goal,
@@ -181,6 +185,27 @@ from std.Path use subst, sym, ◌≡◌, ◌∙◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-parse_rule-returns-in_err-state-clause-augassign {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-augassign-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-augassign known which ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-augassign {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-augassign-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-augassign known =
+    aug.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.augassign
+
+pub parser-parse_rule-returns-clause-augassign {𝓁} : parser-parse_rule-returns-clause-augassign-goal {𝓁}
+parser-parse_rule-returns-clause-augassign known =
+    aug.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.augassign
 
 pub parser-parse_rule-returns-in_err-state-clause-leaves {𝓁} :
     parser-parse_rule-returns-in_err-state-clause-leaves-goal {𝓁}
