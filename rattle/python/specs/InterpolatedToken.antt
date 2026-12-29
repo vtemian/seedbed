@@ -1,0 +1,97 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-TokenKind as Kind,
+    lexer-interpolated_string-Context as Context, lexer-interpolated_string-Interpolation as Interpolation,
+    Format, Template, FstringMiddle, FstringEnd, TstringMiddle, TstringEnd, Lbrace,
+    UnexpectedByte, TooManyNestedFields
+from Rattle.seedbed_python.specs.StringToken use emit
+from Rattle.seedbed_python.specs.Interpolation use closes, opens, ends_spec, Scan, scan_once
+from Rattle.seedbed_python.specs.Delimiters use enter, leave, replace
+from RattleGenerated.Prelude use
+    Err, List, Ok, Option, Some, None, Result, cond, eqb, false, ltb, ℕ,
+    ◌+◌, ◌-◌, ◌≡◌
+from native.List use get_elem?
+
+abbrev Status : Type 0
+Status = Result (Unit {0}) LexError
+
+abbrev Outcome : Type 0
+Outcome = Lexer × Status
+
+abbrev outside : Context → Option Context
+outside c = elim c.part [
+  | rt.lexer-interpolated_string-Part.Field ↦ None
+  | rt.lexer-interpolated_string-Part.Text ↦ Some c
+  | rt.lexer-interpolated_string-Part.Spec ↦ Some c
+  | rt.lexer-interpolated_string-Part.ResumedSpec ↦ Some c
+]
+
+abbrev pub active : Lexer → Option Context
+active x = elim (cond (eqb x.context_levels 0) None (get_elem? x.contexts (x.context_levels - 1))) [
+  | None ↦ None
+  | Some c ↦ outside c
+]
+
+abbrev last : Interpolation → Kind
+last Format = FstringEnd
+last Template = TstringEnd
+
+abbrev middle : Interpolation → Kind
+middle Format = FstringMiddle
+middle Template = TstringMiddle
+
+abbrev invalid : Lexer → Outcome
+invalid x = (x, Err (UnexpectedByte x.pos))
+
+abbrev pub finish : Lexer → Context → Outcome
+finish x c =
+    let stop = x.pos + cond c.triple 3 1 in
+    let y = emit x (last c.interpolation) stop in
+    elim c.part [
+      | rt.lexer-interpolated_string-Part.Text ↦ (record y { context_levels = x.context_levels - 1 }, Ok tt)
+      | rt.lexer-interpolated_string-Part.Field ↦ invalid x
+      | rt.lexer-interpolated_string-Part.Spec ↦ invalid x
+      | rt.lexer-interpolated_string-Part.ResumedSpec ↦ invalid x
+    ]
+
+abbrev pub field : Lexer → Context → Outcome
+field x c =
+    let opened = enter x Lbrace 125 in
+    let next = record c {
+        part = rt.lexer-interpolated_string-Part.Field; fields = c.fields + 1; depth = opened.0.depth
+    } in
+    cond (ltb c.fields 3)
+      (elim opened.1 [
+        | Err _ ↦ opened
+        | Ok _ ↦ (replace opened.0 next, Ok tt)
+      ]) (x, Err (TooManyNestedFields x.pos))
+
+abbrev scanned : Lexer → Context → Result ℕ LexError → Outcome
+scanned x c (Err e) = (x, Err e)
+scanned x c (Ok j) =
+    cond (ltb x.pos j) (emit x (middle c.interpolation) j, Ok tt) (invalid x)
+
+abbrev boundary : List ℕ → Lexer → Context → Option Outcome
+boundary s x c =
+    cond (closes s x.pos c) (Some (finish x c))
+      (cond (opens s x.pos c) (Some (field x c))
+        (cond (ends_spec s x.pos c) (Some (leave x c)) None))
+
+abbrev Select : List ℕ → Lexer → Context → Option Outcome → Lexer → Status → Type 0
+Select s x c (Some pair) y r = (y, r) ≡ pair
+Select s x c None y r = (out : Result ℕ LexError) × Scan s c x.pos false out × (y, r) ≡ scanned x c out
+
+abbrev pub Step : List ℕ → Lexer → Context → Lexer → Status → Type 0
+Step s x c = Select s x c (boundary s x c)
+
+abbrev pub Dispatch : List ℕ → Lexer → Lexer → Status → Type 0
+Dispatch s x y r = (c : Context) → active x ≡ Some c → Step s x c y r
+
+select_once : (s : List ℕ) (x : Lexer) (c : Context) (choice : Option Outcome) (y z : Lexer) (r t : Status) →
+    Select s x c choice y r → Select s x c choice z t → y ≡ z × r ≡ t
+select_once s x c (Some pair) y z r t a b = grind only (a, b)
+select_once s x c None y z r t a b = grind only (a.2, b.2, scan_once a.1 b.1)
+
+pub unique : (s : List ℕ) (x : Lexer) (c : Context) (y z : Lexer) (r t : Status) →
+    Step s x c y r → Step s x c z t → y ≡ z × r ≡ t
+unique s x c = select_once s x c (boundary s x c)

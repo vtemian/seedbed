@@ -10,6 +10,7 @@ ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
 ghost { use Rattle.seedbed_python.specs.StringToken as literals };
 ghost { use Rattle.seedbed_python.specs.Interpolation as interpolated };
+ghost { use Rattle.seedbed_python.specs.InterpolatedToken as fragment };
 
 const MAX_NESTED_STRINGS: usize = 149;
 const MAX_NESTED_FIELDS: usize = 3;
@@ -215,6 +216,7 @@ fn drop_context(state: &mut Lexer)
 #[total]
 pub(crate) fn text_context(state: &Lexer) -> Option<Context>
     ensures code { (result ≡ None) ↔ lines.InCode state.now }
+    ensures exact { result ≡ fragment.active state.now }
 {
     match top(state) {
         Some(context) => outside_field(context),
@@ -317,6 +319,7 @@ pub(crate) fn lex_string_start(
 pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { length source.now ≤ state.old.pos }
+    ensures exact { fragment.Step source.now state.old context state.new result }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
@@ -386,6 +389,7 @@ fn closes_spec(source: &[u8], pos: usize, context: Context) -> bool
 fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { 18446744073709551616 ≤ state.old.pos + 3 }
+    ensures exact { (state.new, result) ≡ fragment.finish state.old context }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
@@ -410,6 +414,7 @@ fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError>
 fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures exact { (state.new, result) ≡ fragment.field state.old context }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
