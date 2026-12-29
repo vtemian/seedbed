@@ -31,6 +31,19 @@ reference generation from native checking, run `python3 oracle.py --reference`
 on the compiler host and pipe its JSON to
 `python3 oracle.py --stdin /path/to/tokens /path/to/tree` on x86-64.
 
+The package check also runs `make -C rattle/rust boundaries` against the built
+tree driver. [These comparisons](grammar.py) pair grammar examples with
+near misses and exercise both sides of nine nesting limits. The labels refer
+to the [Reference inventory](../../crates/seedbed_rust/grammar/sources.tsv).
+They identify the rule under test, without certifying a derivation.
+
+The comparison reports each disagreement and fails if a compiler decision,
+known difference or limit changes. When fixing a case, remove its expected
+difference and keep the input. To require agreement on every case, run
+`python3 rattle/rust/grammar.py --strict rattle/bazel-bin/rust/tree`.
+Depth exhaustion is recorded separately and cannot satisfy an expected
+syntax rejection.
+
 ## Interface
 
 * `scan(source, offset)` reads one token. `tokenize(source)` keeps all bytes,
