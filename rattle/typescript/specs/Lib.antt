@@ -539,6 +539,9 @@ pub mod MemberStart
 pub mod MemberStartProof
 pub mod MemberChoice
 pub mod MemberChoiceProof
+pub mod IndexSignatureGrammar
+pub mod IndexCorrespondence
+pub mod IndexResult
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
 pub mod HeritageResult
