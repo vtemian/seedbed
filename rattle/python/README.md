@@ -13,16 +13,21 @@ against the published contracts. With Rattle already bootstrapped this target
 needs only the Bazel workspace under `rattle/` and the Rattle toolchain. It
 does not read Seedbed's Rust crates, Lean files or translated proof libraries.
 
-The caller supplies arbitrary inputs to all eight entry points. The
-[tokenizer proofs](obligations/proofs/Lib.antt) show that the two tokenizers
-agree on the first invalid UTF-8 sequence or NUL, and on an unsupported
-encoding after text validation. They also give the exact tokens and byte
-ranges for an empty file and a file containing only a UTF-8 byte order mark.
-Both tokenizers now expose a history of individual steps. The
-[token stream proof](specs/TokenStream.antt) shows that a derivation fixing
-each step also fixes the result of either tokenizer on validated text with
-a supported encoding. The caller checks single identifiers and keywords,
-including their byte ranges and the implicit newline.
+The caller supplies arbitrary inputs to all eight entry points. Its
+[tokenizer proofs](obligations/proofs/Lib.antt) establish that `tokenize`
+and `tokenize_batched` return equal results for every input. For each
+function and any proposed result, the caller proves that the function
+returns that result if and only if it satisfies
+[`TokenStream.Tokens`](specs/TokenStream.antt).
+
+The specification selects the first invalid UTF-8 sequence or NUL before
+checking the encoding declaration. For valid text with a supported encoding,
+it emits a token for a leading byte order mark if present, then records
+each lexer step starting after the mark or at byte zero.
+Every successful step consumes at least one byte, so the byte length suffices
+as a step budget. A run ends with the first lexical error or the endmarker
+rules. The caller also checks exact tokens, ranges and implicit newlines
+for examples including single identifiers and keywords.
 
 The [operator proof](specs/OperatorToken.antt) uses three bytes of lookahead
 to select the longest matching spelling. The [delimiter rules](specs/Delimiters.antt)
@@ -38,8 +43,9 @@ and an unclosed bracket at byte 5 for `if x(`.
 The parser checks cover token entry requirements, module roots and file spans.
 The checked paths also enforce the integer digit limit.
 
-Full tokenizer agreement, grammar and tree semantics, and all seven post-parse
-checks still rely on the linked comparison in `make -C rattle/python verify`.
+The comparison with the Lean lexical specification, grammar and tree
+semantics, and the complete set of seven post-parse checks still use
+the linked proofs in `make -C rattle/python verify`.
 
 From `rattle/python/`, build the examples and run the unit and grammar tests.
 
@@ -74,10 +80,11 @@ directory containing `bootstrap.sh`.
 `tokenize_batched` accepts one source file and returns the full token stream.
 It reads runs of ordinary names, spaces, brackets and punctuation in a loop.
 A newline ends the run. Interpolation and ambiguous spellings use the existing
-lexer routines. Both tokenizer entry points have the linked `Whole.Public`
-contract. When twice the input length plus two fits in `usize`,
-`Whole.tokenize_agree` proves that they return identical token kinds and byte
-ranges or the same error variant and offset. The `token_batches` tests cover
+lexer routines. The native agreement proof covers the complete token list
+with byte ranges or the exact error variant and offset. It requires no
+extra size assumption. The separate linked `Whole.tokenize_agree` proof
+uses the `Whole.Public` contracts and requires twice the input length plus
+two to fit in `usize`. The `token_batches` tests cover
 transitions into the ordinary lexer, including errors after runs of spaces.
 
 ## Reusing parser buffers

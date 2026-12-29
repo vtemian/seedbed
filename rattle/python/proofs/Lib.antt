@@ -49,6 +49,14 @@ from Rattle.seedbed_python.crate.needs use
     lexer-batch_step-loop-state-preserved-7-goal,
     lexer-batch_step-loop-state-preserved-8-goal,
     lexer-tokenize-loop-state-init-goal,
+    lexer-tokenize-returns-in_err-check_text-clause-tokens-goal,
+    lexer-tokenize-returns-in_err-state-clause-tokens-goal,
+    lexer-tokenize-returns-in_err-lex_step-clause-tokens-goal,
+    lexer-tokenize-returns-clause-tokens-goal,
+    lexer-tokenize_batched-returns-in_err-checked-clause-tokens-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-tokens-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens-goal,
+    lexer-tokenize_batched-returns-clause-tokens-goal,
     lexer-tokenize-loop-state-preserved-goal,
     lexer-tokenize-returns-in_err-state-clause-run-goal,
     lexer-tokenize-returns-in_err-lex_step-clause-run-goal,
@@ -118,6 +126,7 @@ from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, bla
 from Rattle.seedbed_python.crate.proofs.EndOfInput use suffix as dedent_suffix
 use Rattle.seedbed_python.specs.Indentation as indentation
 use Rattle.seedbed_python.specs.Tokenization as walk
+use Rattle.seedbed_python.specs.TokenStream as stream
 use Rattle.seedbed_python.specs.BatchCursor as cursor
 use Rattle.seedbed_python.specs.NameToken as native_word
 use Rattle.seedbed_python.specs.OperatorToken as punct
@@ -714,6 +723,56 @@ pub lexer-tokenize_batched-returns-clause-run {𝓁} :
 lexer-tokenize_batched-returns-clause-run known =
     walk.done batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
       (grind) _ known.finish.ensures.suffix
+
+pub lexer-tokenize-returns-in_err-check_text-clause-tokens {𝓁} :
+    lexer-tokenize-returns-in_err-check_text-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-in_err-check_text-clause-tokens known =
+    inl (known.in_err-check_text.field-0, refl, inl
+      (grind only (known.check_text.ensures.value, known.in_err-check_text.is)))
+
+pub lexer-tokenize-returns-in_err-state-clause-tokens {𝓁} :
+    lexer-tokenize-returns-in_err-state-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-in_err-state-clause-tokens known =
+    inl (known.in_err-state.field-0, refl, inr
+      (grind only (known.check_text.ensures.value.0, known.in_ok-check_text.is),
+       grind only (known.start_state-state.ensures.value, known.in_err-state.is)))
+
+pub lexer-tokenize-returns-in_err-lex_step-clause-tokens {𝓁} :
+    lexer-tokenize-returns-in_err-lex_step-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-in_err-lex_step-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize-returns-in_err-lex_step-clause-run known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
+pub lexer-tokenize-returns-clause-tokens {𝓁} :
+    lexer-tokenize-returns-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize-returns-clause-run known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
+pub lexer-tokenize_batched-returns-in_err-checked-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-in_err-checked-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-checked-clause-tokens known =
+    inl (known.in_err-checked.field-0, refl, inl
+      (grind only (known.check_text-checked.ensures.value, known.in_err-checked.is)))
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-tokens known =
+    inl (known.in_err-state.field-0, refl, inr
+      (grind only (known.check_text-checked.ensures.value.0, known.in_ok-checked.is),
+       grind only (known.start_state-state.ensures.value, known.in_err-state.is)))
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize_batched-returns-in_err-batch_step-clause-steps known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
+pub lexer-tokenize_batched-returns-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize_batched-returns-clause-steps known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
 
 pub lexer-tokenize-returns-in_err-state-clause-declaration {𝓁} :
     lexer-tokenize-returns-in_err-state-clause-declaration-goal {𝓁}

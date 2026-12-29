@@ -41,6 +41,7 @@ ghost { use Rattle.seedbed_python.specs.LexerStep as lexer_step };
 ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Tokenization as tokenization };
+ghost { use Rattle.seedbed_python.specs.TokenStream as stream };
 ghost { use Rattle.seedbed_python.specs.BatchCursor as batch_cursor };
 ghost { from native.List use get_or };
 
@@ -63,6 +64,7 @@ struct Lexer {
 #[total]
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
     ensures run { tokenization.Run false source.now result }
+    ensures tokens { stream.Tokens source.now result }
     ensures eof {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now)
@@ -625,6 +627,7 @@ fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
 pub fn tokenize_batched(source: &[u8]) -> Result<Vec<Token>, LexError>
     ensures run { tokenization.Run true source.now result }
     ensures steps { tokenization.Run false source.now result }
+    ensures tokens { stream.Tokens source.now result }
     ensures eof {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now)
