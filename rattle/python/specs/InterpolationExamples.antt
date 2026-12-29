@@ -1,0 +1,74 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    lexer-Lexer as Lexer, lexer-interpolated_string-Context as Context, Format, Template,
+    Lbrace, Rbrace, FstringMiddle, FstringEnd, TstringMiddle, TstringEnd, TooManyNestedFields,
+    TooManyNestedBrackets, UnexpectedByte
+use Rattle.seedbed_python.specs.Interpolation as scan
+from Rattle.seedbed_python.specs.LexerStep use Step, text
+from Rattle.seedbed_python.specs.StringToken use emit
+from RattleGenerated.Prelude use Ok, Err, false, true, refl, ℕ
+from native.List use replicate
+from std.List use [], ◌∷◌
+
+abbrev format : Context
+format = record {
+    interpolation = Format; quote = 34; triple = false; raw = false; opening = 1;
+    depth = 0; fields = 0; part = rt.lexer-interpolated_string-Part.Text
+}
+
+abbrev template : Context
+template = record format { interpolation = Template; triple = true }
+
+abbrev spec : ℕ → Context
+spec n = record format { fields = n; depth = n; part = rt.lexer-interpolated_string-Part.Spec }
+
+mod _ (base : Lexer) where
+  abbrev entry : Context → ℕ → Lexer
+  entry c pos = record base { pos = pos; context_levels = 1; contexts = [ c ]; depth = 0; brackets = [] }
+
+  pub format_text : Step [ 102, 34, 120, 34 ] (entry format 2) (emit (entry format 2) FstringMiddle 3) (Ok tt)
+  format_text = text _ _ format _ _ refl
+      (Ok 3, scan.more {j = 3} {m = false} refl (Ok 3, grind, refl) (scan.done refl), refl)
+
+  pub template_text : Step [ 116, 34, 34, 34, 10, 34, 34, 34 ] (entry template 4)
+      (emit (entry template 4) TstringMiddle 5) (Ok tt)
+  template_text = text _ _ template _ _ refl
+      (Ok 5, scan.more {j = 5} {m = false} refl (Ok 5, grind, refl) (scan.done refl), refl)
+
+  pub format_end : Step [ 102, 34, 34 ] (entry format 2)
+      (record (emit (entry format 2) FstringEnd 3) { context_levels = 0 }) (Ok tt)
+  format_end = text _ _ format _ _ refl refl
+
+  pub template_end : Step [ 116, 34, 34, 34, 34, 34, 34 ] (entry template 4)
+      (record (emit (entry template 4) TstringEnd 7) { context_levels = 0 }) (Ok tt)
+  template_end = text _ _ template _ _ refl refl
+
+  pub enter_field : Step [ 102, 34, 123 ] (entry format 2)
+      (record (emit (entry format 2) Lbrace 3) {
+          depth = 1; brackets = [ 125 ];
+          contexts = [ record (spec 1) { part = rt.lexer-interpolated_string-Part.Field } ]
+      }) (Ok tt)
+  enter_field = text _ _ format _ _ refl refl
+
+  abbrev inner : Lexer
+  inner = record (entry (spec 2) 0) { depth = 2; brackets = [ 125, 125 ] }
+
+  pub resume : Step [ 125 ] inner (record (emit inner Rbrace 1) {
+      depth = 1; contexts = [ record (spec 1) { part = rt.lexer-interpolated_string-Part.ResumedSpec } ]
+  }) (Ok tt)
+  resume = text _ _ (spec 2) _ _ refl refl
+
+  pub incomplete_field : Step [ 34 ] inner inner (Err (UnexpectedByte 0))
+  incomplete_field = text _ _ (spec 2) _ _ refl refl
+
+  abbrev nested : ℕ → Context
+  nested n = record (spec n) { depth = 200 }
+
+  abbrev deep : ℕ → Lexer
+  deep n = record (entry (nested n) 0) { depth = 200; brackets = replicate 200 125 }
+
+  pub bracket_limit : Step [ 123 ] (deep 2) (deep 2) (Err (TooManyNestedBrackets 0))
+  bracket_limit = text _ _ (nested 2) _ _ refl refl
+
+  pub field_limit_first : Step [ 123 ] (deep 3) (deep 3) (Err (TooManyNestedFields 0))
+  field_limit_first = text _ _ (nested 3) _ _ refl refl

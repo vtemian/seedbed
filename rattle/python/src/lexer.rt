@@ -37,6 +37,7 @@ ghost { use Rattle.seedbed_python.specs.OperatorToken as punctuation };
 ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
 ghost { use Rattle.seedbed_python.specs.Numerals as numerals };
 ghost { use Rattle.seedbed_python.specs.StringToken as literals };
+ghost { use Rattle.seedbed_python.specs.LexerStep as lexer_step };
 ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Tokenization as tokenization };
@@ -182,6 +183,7 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     ensures line {
         lines.InCode state.old → indentation.Code source.now state.old state.new result
     }
+    ensures exact { lexer_step.Step source.now state.old state.new result }
     ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }

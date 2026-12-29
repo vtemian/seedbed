@@ -25,7 +25,7 @@ field x =
         ]
     ]
 
-abbrev replace : Lexer → Context → Lexer
+abbrev pub replace : Lexer → Context → Lexer
 replace x c =
     let i = x.context_levels - 1 in
     record x { contexts = cond (ltb 0 x.context_levels && ltb i (length x.contexts))

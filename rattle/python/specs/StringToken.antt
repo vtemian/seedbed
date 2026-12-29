@@ -18,7 +18,7 @@ from std.List use [], ◌∷◌, ◌++◌
 abbrev Status : Type 0
 Status = Result (Unit {0}) LexError
 
-abbrev emit : Lexer → Kind → ℕ → Lexer
+abbrev pub emit : Lexer → Kind → ℕ → Lexer
 emit x tag j = record x {
     pos = j; line_has_token = true;
     tokens = x.tokens ++ [
