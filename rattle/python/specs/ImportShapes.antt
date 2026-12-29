@@ -1,0 +1,68 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ImportActions use
+    Form, form, direct, relative, targets, plainAlias, dottedAlias, dotted
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, loop, opt, ahead
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kImport : Syntax Rule expr
+kImport = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwImport ↦ true | _ ↦ false ]) false
+abbrev kFrom : Syntax Rule expr
+kFrom = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFrom ↦ true | _ ↦ false ]) false
+abbrev kAs : Syntax Rule expr
+kAs = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAs ↦ true | _ ↦ false ]) false
+abbrev kDot : Syntax Rule expr
+kDot = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dot ↦ true | _ ↦ false ]) false
+abbrev kEllipsis : Syntax Rule expr
+kEllipsis = atom (λ t. elim t.kind [ | rt.token-TokenKind.Ellipsis ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+
+abbrev dots : Syntax Rule expr
+dots = choose (alternative kDot (alternative kEllipsis none))
+
+abbrev imported : Syntax Rule items
+imported = next kImport (next (ref py.r_import_from_targets) end)
+
+abbrev rename : Syntax Rule items
+rename = next (opt (group (next kAs (next kName end)))) end
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax direct = only (next kImport (next (ref py.r_dotted_as_names) end))
+syntax relative = choose
+    (alternative (group (next kFrom (next (loop false dots) (next (ref py.r_dotted_name) imported))))
+    (alternative (group (next kFrom (next (loop true dots) imported))) none))
+syntax targets = choose
+    (alternative (group (next kLpar (next (ref py.r_import_from_as_names) (next (opt kComma) (next kRpar end)))))
+    (alternative (group (next (ref py.r_import_from_as_names) (next (ahead false kComma) end)))
+    (alternative (group (next kStar end)) none)))
+syntax plainAlias = only (next kName rename)
+syntax dottedAlias = only (next (ref py.r_dotted_name) rename)
+syntax dotted = choose
+    (alternative (group (next (ref py.r_dotted_name) (next kDot (next kName end))))
+    (alternative (group (next kName end)) none))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub imports :
+    Checked py.r_import_name direct × Checked py.r_import_from relative × Checked py.r_import_from_targets targets
+imports = ((refl, refl), (refl, refl), (refl, refl))
+
+pub aliases :
+    Checked py.r_import_from_as_name plainAlias × Checked py.r_dotted_as_name dottedAlias ×
+    Checked py.r_dotted_name dotted
+aliases = ((refl, refl), (refl, refl), (refl, refl))
