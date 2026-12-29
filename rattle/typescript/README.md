@@ -1541,6 +1541,16 @@ Of 220 tagged templates, 108 differed at `024e70e5`. Ignoring escape
 errors could mask an unterminated template or a trailing backslash.
 The parser now rescans an erroneous tagged token with escape checks off
 and keeps the resulting diagnostic.
+
+[TemplatePiece](specs/TemplatePiece.antt) computes the parser after one
+fragment. Only an erroneous tagged token is rescanned. The new code and
+diagnostic offset replace the old ones while the original kind and token
+range determine the emitted row. A continuation starts with an ordinary
+rescan from the closing brace. Tagged mode applies to that result.
+The token and span equivalences give uniqueness for expression and type
+templates. [The implementation](src/parser/context.rt) must return the
+computed state. Turning off tagged mode in the retry broke this proof.
+
 The 121 literal-type cases distinguish plain backticks from template
 spans. At `cf9d776a` the local smoke build disagreed with the compiler
 on 72. Plain backticks in a type accept invalid escapes and retain
@@ -4041,7 +4051,15 @@ template that covers the statement, or for an open template with a single
 operand before it. Depth exhaustion keeps its code in both directions.
 In `throw x y;` the parser now reports 1434 at the name. `throw declare y;`
 is accepted as in TypeScript. The builds before this change rejected it.
-With 164 further cases the group has 182.
+The first 182 cases cover these recovery paths. Twenty more cases compare
+open and closed fragments, tagged and ordinary escape errors, a missing
+brace after spaces and an unfinished comment in TS and TSX. For the three
+bytes <code>&#96;\8</code> the
+[Lean rule](../../lean/Spec/TypeScript/Full/TemplateExamples.lean)
+reports an unterminated template at byte 3. TypeScript 5.9.3 and 6.0.3
+also list TS1160 first in `parseDiagnostics`. Their file-level
+`getSyntacticDiagnostics` lists TS1488 at byte 1 first, as does Rattle.
+For <code>&#96;${x}\8</code> all three agree on the escape at byte 5.
 
 For malformed JSX, TypeScript often reports 17008 at a tag it could not
 close, before the error inside it. The build at `d76267a98` matched 23 of the

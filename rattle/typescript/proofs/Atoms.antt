@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.HeritageAgreement 256 as checked-bases
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
+use Rattle.seedbed_typescript.specs.TemplatePiece as template-piece
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.FastChain as quick
 from RattleGenerated.Prelude use ◌≡◌
@@ -750,6 +751,11 @@ pub parser-context-parse_regex-returns-clause-derivation :
     needs.parser-context-parse_regex-returns-clause-derivation-goal
 parser-context-parse_regex-returns-clause-derivation known =
     rule.unterminated known.loop-i.invariant.1 (grind) (grind) (grind)
+
+pub parser-context-template_token-returns-clause-computed :
+    needs.parser-context-template_token-returns-clause-computed-goal
+parser-context-template_token-returns-clause-computed known =
+    (template-piece.exact known.args.tagged known.args.p.old known.args.p.new).0 (grind with_elements)
 
 pub parser-context-template_token-returns-clause-direct :
     needs.parser-context-template_token-returns-clause-direct-goal

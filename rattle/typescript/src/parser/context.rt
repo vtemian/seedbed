@@ -15,6 +15,7 @@ ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
+ghost { use Rattle.seedbed_typescript.specs.TemplatePiece as template_piece };
 ghost { use Rattle.seedbed_typescript.specs.TemplateAgreement as template_schema };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
 ghost { use Rattle.seedbed_typescript.specs.JsxTree as jsx_tree };
@@ -130,6 +131,7 @@ pub(super) fn parse_regex(p: &mut Parser) -> Step
 #[total]
 pub(super) fn template_token(p: &mut Parser, tagged: bool)
     ensures trace { grammar.TemplateToken tagged p.old p.new }
+    ensures computed { p.new ≡ template_piece.piece tagged p.old }
     ensures direct { grammar.TemplateEmission tagged p.old p.new }
     ensures form { forms.Root (grammar.mark p.old) p.old.token.kind p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
