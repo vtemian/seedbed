@@ -1,3 +1,4 @@
+import Proofs.Rust.Character
 import Proofs.Rust.Input
 import Proofs.Rust.Source
 import Proofs.Rust.Utf8
@@ -47,6 +48,11 @@ theorem coverage.source_start : ∀ (src : Slice U8),
     input.source_start src ⦃ r => input.specStart r = Spec.Rust.sourceStart (specSource src) ⦄ :=
   @input.source_start_spec
 
+theorem coverage.read_character : ∀ (src : Slice U8) (pos : Usize),
+    input.read_character src pos ⦃ r =>
+      input.specCharacter r = Spec.Rust.readCharacter (specSource src) pos.val ⦄ :=
+  @input.read_character_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -89,7 +95,10 @@ def evidence : List Evidence := [
   ⟨"input.crlf", ``Spec.Rust.normalizedByte,
     some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
     ["input::tests::only_a_crlf_pair_changes_the_first_byte",
-     "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩
+     "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩,
+  ⟨"CHAR.1", ``Spec.Rust.readCharacter,
+    some ⟨``input.read_character, `Proofs.Rust.Character, ``coverage.read_character⟩,
+    ["input::tests::normalized_scalars_keep_original_offsets"]⟩
 ]
 
 open Lean in
