@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Option, Some, None, Result, Ok, Err, inl, inr, refl, ⊤, ◌≡◌, ◌⊎◌
+mod InstantiationGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, Calls, both, one, empty, type-arguments
+from Rattle.seedbed_typescript.specs.Restart use Gap, extent, angle-at, keep
+from Rattle.seedbed_typescript.specs.MovementDriver use reset
+from Rattle.seedbed_typescript.specs.ArgumentDecision use Angle, Rescan
+from Rattle.seedbed_typescript.specs.TokenEvidence use Accept
+use Rattle.seedbed_typescript.specs.ArgumentGrammar cap as lists
+
+abbrev pub Output : Type 0
+Output = Result Bool Diagnostic
+
+abbrev pub Begin : Parser → Type 0
+Begin a = a.javascript ≡ false × Angle a
+
+abbrev pub Retry : Parser → Parser → Parser → Diagnostic → Type 0
+Retry a p x e = Gap p.token.start p.depth x e × (reset a e.offset).0.token.kind ≡ 28
+
+abbrev pub resume : Parser → Parser → Parser → Diagnostic → Parser
+resume a p x e = angle-at (extent p.token.start p.depth x) (reset a e.offset).0
+
+pub data Attempts (a : Parser) : Parser → Option Diagnostic → Type 0 where
+    first : {q : Parser} → Rescan a q → Attempts a q None
+    again : {p x q : Parser} {saved : Option Diagnostic} {e : Diagnostic} →
+        Attempts a p saved → lists.Match p x (Err e) → Retry a p x e → q ≡ resume a p x e →
+        Attempts a q (Some (keep saved e))
+
+abbrev pub previous : {a q : Parser} {saved : Option Diagnostic} → Attempts a q saved → Calls
+previous (first _) = empty
+previous (again {p} {x} {e} pre _ _ _) = both (previous pre) (one (type-arguments p x (Err e)))
+
+pub data Match (heritage : Bool) (a : Parser) : Parser → Output → Type 0 where
+    absent : {b : Parser} → ¬ Begin a → b ≡ a → Match heritage a b (Ok false)
+    exhausted : {q b : Parser} {saved : Option Diagnostic} {e : Diagnostic} →
+        Begin a → Attempts a q saved → lists.Match q b (Err e) → e.code ≡ 2321 → Match heritage a b (Err e)
+    failed : {q x b : Parser} {saved : Option Diagnostic} {e : Diagnostic} →
+        Begin a → Attempts a q saved → lists.Match q x (Err e) → ¬ (e.code ≡ 2321) →
+        ¬ Retry a q x e → b ≡ a → Match heritage a b (Ok false)
+    rejected : {q x b : Parser} {saved : Option Diagnostic} →
+        Begin a → Attempts a q saved → lists.Match q x (Ok tt) → ¬ Accept heritage x →
+        b ≡ a → Match heritage a b (Ok false)
+    accepted : {q x b : Parser} {saved : Option Diagnostic} →
+        Begin a → Attempts a q saved → lists.Match q x (Ok tt) → Accept heritage x →
+        saved ≡ None → b ≡ x → Match heritage a b (Ok true)
+    recovered : {q b : Parser} {e : Diagnostic} →
+        Begin a → Attempts a q (Some e) → lists.Match q b (Ok tt) → Accept heritage b → Match heritage a b (Err e)
+
+abbrev pub calls : {heritage : Bool} {a b : Parser} {r : Output} → Match heritage a b r → Calls
+calls (absent _ _) = empty
+calls (exhausted {q} {b} {e} _ pre _ _) = both (previous pre) (one (type-arguments q b (Err e)))
+calls (failed {q} {x} {e} _ pre _ _ _ _) = both (previous pre) (one (type-arguments q x (Err e)))
+calls (rejected {q} {x} _ pre _ _ _) = both (previous pre) (one (type-arguments q x (Ok tt)))
+calls (accepted {q} {x} _ pre _ _ _ _) = both (previous pre) (one (type-arguments q x (Ok tt)))
+calls (recovered {q} {b} _ pre _ _) = both (previous pre) (one (type-arguments q b (Ok tt)))
+
+abbrev pub Initial : Parser → Diagnostic → (Goal → Type 0) → Type 0
+Initial a e child = (p x : Parser) × Rescan a p × Retry a p x e × child (type-arguments p x (Err e))
+
+abbrev Saved : Parser → Option Diagnostic → (Goal → Type 0) → Type 0
+Saved _ None _ = ⊤
+Saved a (Some e) child = Initial a e child
+
+begin : {a p : Parser} → Attempts a p None → Rescan a p
+begin (first d) = d
+
+saved : {a q : Parser} {prior : Option Diagnostic} → (h : Attempts a q prior) → (child : Goal → Type 0) →
+    ((g : Goal) → Need (previous h) g → child g) → Saved a prior child
+saved (first _) _ _ = tt
+saved (again {p} {x} {saved = None} pre _ gap _) _ kids =
+    (p, x, begin pre, gap, kids _ (inr refl))
+saved (again {saved = Some _} pre _ _ _) child kids = saved pre child (λ g i. kids g (inl i))
+
+abbrev pub Outcome : Bool → Parser → Parser → Output → (Goal → Type 0) → Type 0
+Outcome _ a b (Ok false) _ = b ≡ a
+Outcome heritage a b (Ok true) child =
+    Accept heritage b × (p : Parser) × Rescan a p × child (type-arguments p b (Ok tt))
+Outcome heritage a b (Err e) child =
+    (e.code ≡ 2321 × (p : Parser) × child (type-arguments p b (Err e))) ⊎
+    (Initial a e child × Accept heritage b × (p : Parser) × child (type-arguments p b (Ok tt)))
+
+pub outcome : {heritage : Bool} {a b : Parser} {r : Output} → (h : Match heritage a b r) →
+    (child : Goal → Type 0) → ((g : Goal) → Need (calls h) g → child g) → Outcome heritage a b r child
+outcome (absent _ eq) _ _ = eq
+outcome (failed _ _ _ _ _ eq) _ _ = eq
+outcome (rejected _ _ _ _ eq) _ _ = eq
+outcome (accepted {q} _ pre _ hit none eq) _ kids =
+    rw eq (hit, q, begin (rw (← none) pre), kids _ (inr refl))
+outcome (exhausted {q} _ _ _ code) _ kids = inl (code, q, kids _ (inr refl))
+outcome (recovered {q} _ pre _ hit) child kids =
+    inr (saved pre child (λ g i. kids g (inl i)), hit, q, kids _ (inr refl))

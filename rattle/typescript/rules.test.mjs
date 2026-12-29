@@ -217,6 +217,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Template', '')), /Unlisted grammar clause parse_template grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Unary', '')), /Unlisted grammar clause parse_unary grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.ObjectProperty', '')), /Unlisted grammar clause parse_property grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Instantiation', '')), /Unlisted grammar clause type_args grammar/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -1485,6 +1486,8 @@ test('terminal projections require the matching methods, compiler helpers and lo
   assert.throws(change('(BaseEnd k ↔ ((k ≡ 1) ⊎ (k ≡ 19) ⊎ ts.IsHeritageClause2 k))', 'BaseEnd k'),
     /Missing terminal proof isHeritageClause2/)
   assert.throws(change('abbrev pub IsBinaryOperator2 :', ''), /Missing token decision isBinaryOperator2/)
+  assert.throws(change('token_evidence.Decision p.now result', 'token_evidence.Decision p.now false'),
+    /Changed decision contract follows_instantiation/)
   assert.throws(change('predict.Instantiation p.now result', 'predict.Instantiation p.now true'),
     /Changed decision contract follows_instantiation/)
   assert.throws(change('pub mod SiteEvidence', ''), /Missing site evidence/)

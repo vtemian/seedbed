@@ -692,6 +692,8 @@ pub mod TemplateDriver
 pub mod ObjectDriver
 pub mod ItemsDriver
 pub mod ProbeDriver
+pub mod InstantiationGrammar
+pub mod InstantiationCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver

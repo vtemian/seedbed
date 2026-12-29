@@ -2207,7 +2207,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-six of the 54 goal constructors have separate bodies
+statement series. Forty-seven of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2216,8 +2216,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template`, `unary-in` and `property`.
-The other eight use
+`doc-parameter`, `template`, `unary-in`, `property` and `probe`.
+The other seven use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2239,7 +2239,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same eight pending child bodies remain.
+structural check rules. The same seven pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4032,7 +4032,32 @@ and commits to it if the next token allows a type argument list. For
 `f<,>.x;` it then reports 1477 at byte 1 and for `super<,>();` 2754 at
 byte 5. The parser rereads the list from the comma and keeps the first error.
 The verified binary with this change (tree SHA-256 `9d49f93aa5c1…`)
-matches all 74. The group now runs in the main suite with 20 further cases.
+matches all 74. The group now runs in the main suite with 20 further cases
+and 22 additional TS and TSX probes covering repeated omissions, adjacent
+equals signs and the lookahead after `import`.
+
+[InstantiationGrammar](specs/InstantiationGrammar.antt) distinguishes
+an absent probe, a failed list, a rejected follower, a clean acceptance,
+a recovered list and depth exhaustion. The first three restore the
+entire entry state. [InstantiationCorrespondence](specs/InstantiationCorrespondence.antt)
+preserves every attempted list in both directions. The retry uses the
+token scanned at the diagnostic offset in the original state.
+
+The `outcome` theorem identifies the child that produced an error.
+TS2321 belongs to the failing list at the returned state. For a recovered
+list, the first attempt after the opening rescan supplied TS1110, and a
+later successful list supplied the returned state. This precedes any
+diagnostic changes made by the caller. Dropping failed attempts or
+keeping the last error broke both translations. Requiring a recovered
+list to end at the entry state broke the outcome proof.
+
+All five exits of [`type_args`](src/parser/expression.rt) require
+[Instantiation](specs/PhraseResult.antt). The result includes grammar
+trees for the children identified by `outcome`. At limit 256 the
+grammar derives a state and result if and only if the parser returns
+them. Ordinary answers persist at larger limits. A valid, fresh cursor
+with the phase-zero budget excludes exhaustion. Forcing the heritage
+flag to false broke all five proofs.
 
 [Restart](specs/Restart.antt) states when the list may resume. Error 1110
 must point to a comma after the previous start. One level inside the list,
@@ -4067,10 +4092,21 @@ Every transition consumes at least one byte, so a token budget equal to
 the byte length suffices. The grammar for the scan has no budget.
 
 The retry token starts at the comma and ends after the matched close.
-The next token must close the outer list. The outer parser still consumes
-its own close and applies the ordinary follower test. The loop measure
-uses the strictly increasing start. The cursor proof bounds the extended
-end by the source length.
+The next token must close the outer list or separate its arguments.
+A separating comma permits another retry at that later byte. The outer
+parser still consumes its own close and applies the ordinary follower
+test. The loop measure uses the strictly increasing start. The cursor
+proof bounds the extended end by the source length.
+
+For `f<,A<,>,,B>();` the first error is TS1110 at byte 2. At `b496bf559`
+the comma after the nested list prevented recovery and the parser
+reported TS1109 at that byte. With a property access instead of a call,
+the enclosing rule can now give TS1477 at the opening angle. The
+`angle-nested-next` group covers 540 TS and TSX cases with earlier,
+nested and later omissions, including rollback with a missing outer
+close, a plus or an adjacent equality operator. The previous binary
+matched 306. The updated binary matched all 540. Restoring the previous
+test in `nested_close` broke its AnTT proof.
 
 For `f<A<,>>();` this gives 1110 at byte 4. With `+ x` after the angles the
 parser rolls back and reports 1109. The `angle-nested` group exercises 74
@@ -4083,8 +4119,8 @@ delimiters. The `angle-nested-unclosed` group includes the eight former
 differences with missing brackets and braces. Its 198 comparisons also
 test the diagnostic at the preceding angle for a following property access,
 rollback on a following plus, and the distinction between empty brackets
-and an empty parenthesis without a close. All four groups run in the main
-suite.
+and an empty parenthesis without a close. All five nested groups run in
+the main suite.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give
@@ -4268,9 +4304,18 @@ any test it does not recognize. [TokenEvidence](specs/TokenEvidence.antt)
 compares each with the contracts of the functions that make the same
 decision here. For example, `modifier` accepts a keyword exactly when
 `nextTokenCanFollowModifier` does. Some results carry a side condition.
-`follows_instantiation` agrees with `canFollowTypeArgumentsInExpression`
-unless the closing angle was split from a longer operator, which the
-compiler rejects before that call.
+The [`follows_instantiation` contract](src/parser/expression.rt)
+combines `canFollowTypeArgumentsInExpression` with the compiler's
+earlier rejection of a longer operator. An adjacent `=`, `==`, `===`
+or `=>` after the closing angle prevents an instantiation. With trivia
+in between, the compiler's follower predicate alone decides. For
+same-line `import` the decision also depends on the next token.
+[ProbeDriver.choice](specs/ProbeDriver.antt) obtains the token domain
+from the closing angle of every successful list and proves both
+directions of this test. Heritage accepts a completed list without
+testing its follower. Moving the adjacency test by one byte or fixing
+the helper's result to false broke verification.
+
 `nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine` agrees outside an
 await reparse. The [report](CONTRACTS.md#terminal-helper-proofs)
 gives each scope. Seven changes to the extracted tests each failed the
