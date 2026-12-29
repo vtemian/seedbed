@@ -40,82 +40,137 @@ struct Parser<'a> {
     nodes: Vec<Node>,
 }
 
+#[total]
 fn name(k: usize) -> bool {
     matches!(k, IDENT | RAW_IDENT)
 }
 
+#[total]
 fn segment(k: usize) -> bool {
     name(k) || matches!(k, SELF_KW | SELF_TYPE_KW | SUPER_KW | CRATE_KW)
 }
 
 impl<'a> Parser<'a> {
-    fn token(&self) -> Token { self.tokens[self.pos] }
+    #[total]
+    fn token(&self) -> Token {
+        if self.pos < self.tokens.len() { self.tokens[self.pos] }
+        else { Token::new(END_OF_FILE, self.source.len(), self.source.len()) }
+    }
 
+    #[total]
     fn kind(&self) -> usize { self.token().kind }
 
+    #[total]
     fn look(&self, n: usize) -> usize {
-        if self.pos + n < self.tokens.len() { self.tokens[self.pos + n].kind } else { END_OF_FILE }
+        if self.pos < self.tokens.len() && n < self.tokens.len() - self.pos {
+            self.tokens[self.pos + n].kind
+        } else { END_OF_FILE }
     }
 
+    #[total]
     fn word(&self, s: &[u8]) -> bool {
         let t = self.token();
-        t.kind == IDENT && &self.source[t.start..t.end] == s
+        t.kind == IDENT && t.start <= t.end && t.end <= self.source.len()
+            && &self.source[t.start..t.end] == s
     }
 
+    #[total]
     fn error(&self, code: usize) -> Diagnostic {
         Diagnostic { code, offset: self.token().start }
     }
 
-    fn enter(&mut self) -> Step {
+    #[total]
+    fn enter(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1 }
+    {
         if self.depth >= 256 { return Err(self.error(6)); }
         self.depth += 1;
         Ok(())
     }
 
+    #[total]
+    fn leave(&mut self)
+        ensures { self.new.depth ≡ self.old.depth - 1 }
+    {
+        if self.depth > 0 { self.depth -= 1; }
+    }
+
+    #[total]
+    fn progress(&self, before: usize) -> Step
+        ensures { result ≡ Ok tt → before < self.now.end }
+    {
+        if self.end > before { Ok(()) } else { Err(self.error(0)) }
+    }
+
+    #[total]
     fn mark(&self) -> Mark {
         Mark { start: self.token().start, first: self.nodes.len() }
     }
 
-    fn finish(&mut self, mark: Mark, kind: usize) {
+    #[total]
+    fn finish(&mut self, mark: Mark, kind: usize)
+        ensures { self.new.depth ≡ self.old.depth }
+    {
         self.nodes.push(Node { kind, start: mark.start, end: self.end, first: mark.first });
     }
 
-    fn bump(&mut self) {
+    #[total]
+    fn bump(&mut self)
+        ensures { self.new.depth ≡ self.old.depth }
+    {
         let t = self.token();
         let mark = self.mark();
         self.end = t.end;
         self.finish(mark, t.kind);
-        if t.kind != END_OF_FILE { self.pos += 1; }
+        if t.kind != END_OF_FILE && self.pos < self.tokens.len() { self.pos += 1; }
     }
 
-    fn eat(&mut self, kind: usize) -> bool {
+    #[total]
+    fn eat(&mut self, kind: usize) -> bool
+        ensures { self.new.depth ≡ self.old.depth }
+        ensures miss { result ≡ false → self.new ≡ self.old }
+    {
         if self.kind() != kind { return false; }
         self.bump();
         true
     }
 
-    fn need(&mut self, kind: usize) -> Step {
+    #[total]
+    fn need(&mut self, kind: usize) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.eat(kind) { Ok(()) } else { Err(self.error(7)) }
     }
 
-    fn ident(&mut self) -> Step {
+    #[total]
+    fn ident(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if !name(self.kind()) { return Err(self.error(8)); }
         self.bump();
         Ok(())
     }
 
-    fn path(&mut self) -> Step {
+    #[total]
+    fn path(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.eat(PATH);
         if !segment(self.kind()) { return Err(self.error(8)); }
         self.bump();
         while self.kind() == PATH && segment(self.look(1)) {
+            let before = self.end;
             self.bump();
             self.bump();
+            self.progress(before)?;
         }
         Ok(())
     }
 
-    fn group(&mut self) -> Step {
+    #[total]
+    fn group(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.enter()?;
         let m = self.mark();
         let close = match self.kind() {
@@ -126,14 +181,16 @@ impl<'a> Parser<'a> {
         };
         self.bump();
         while !self.eat(close) {
+            let before = self.end;
             match self.kind() {
                 LPAREN | LBRACE | LBRACKET => self.group()?,
                 RPAREN | RBRACE | RBRACKET | END_OF_FILE => return Err(self.error(9)),
                 _ => self.bump(),
             }
+            self.progress(before)?;
         }
         self.finish(m, TOKEN_TREE);
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 
@@ -158,7 +215,10 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn visibility(&mut self) -> Step {
+    #[total]
+    fn visibility(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         if self.eat(PUB_KW) {
             if self.kind() == LPAREN && matches!(self.look(1), IN_KW | SUPER_KW | SELF_KW | CRATE_KW) {
@@ -171,34 +231,47 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn alias(&mut self) -> Step {
+    #[total]
+    fn alias(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.eat(AS_KW) && !self.eat(UNDERSCORE) { self.ident()?; }
         Ok(())
     }
 
-    fn use_tree(&mut self) -> Step {
+    #[total]
+    fn use_tree(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.enter()?;
         let m = self.mark();
         self.eat(PATH);
         let mut tail = true;
         while segment(self.kind()) {
+            let before = self.end;
             self.bump();
             if !self.eat(PATH) { tail = false; break; }
+            self.progress(before)?;
         }
         if !tail { self.alias()?; }
         else if self.eat(LBRACE) {
             while self.kind() != RBRACE {
+                let before = self.end;
                 self.use_tree()?;
                 if !self.eat(COMMA) { break; }
+                self.progress(before)?;
             }
             self.need(RBRACE)?;
         } else { self.need(STAR)?; }
         self.finish(m, USE_TREE);
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 
-    fn invocation(&mut self) -> Step {
+    #[total]
+    fn invocation(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let rules = self.word(b"macro_rules");
         self.path()?;
         self.need(NOT)?;
@@ -280,6 +353,41 @@ pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cursor_boundary() {
+        let mut p = Parser {
+            source: b"x", tokens: tokenize(b"x"), pos: 0, end: 0, depth: 255, nodes: Vec::new(),
+        };
+        assert!(p.enter().is_ok());
+        assert!(matches!(p.enter(), Err(Diagnostic { code: 6, .. })));
+        p.leave();
+        assert_eq!(p.depth, 255);
+        assert!(p.progress(0).is_err());
+        p.bump();
+        assert!(p.progress(0).is_ok());
+        assert_eq!(p.look(usize::MAX), END_OF_FILE);
+        p.pos = usize::MAX;
+        assert_eq!(p.token().start, 1);
+        assert_eq!(p.look(1), END_OF_FILE);
+    }
+
+    #[test]
+    fn nested_trees() {
+        let mut input = b"m!".to_vec();
+        let mut i = 0;
+        while i < 255 { input.push(b'{'); i += 1; }
+        while i > 0 { input.push(b'}'); i -= 1; }
+        assert!(parse(&input).is_ok());
+        input[256] = b'(';
+        assert!(matches!(parse(&input), Err(Diagnostic { code: 9, .. })));
+        input[256] = b'{';
+        input[257] = b'{';
+        input.push(b'}');
+        input.push(b'}');
+        assert!(matches!(parse(&input), Err(Diagnostic { code: 6, .. })));
+        assert!(parse(b"use ::a::{b::{c::d as e, f::*}, g};").is_ok());
+    }
 
     #[test]
     fn modules_and_macro_trees() {

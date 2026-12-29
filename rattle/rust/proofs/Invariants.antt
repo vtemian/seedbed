@@ -1,7 +1,11 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
+from RattleGenerated.Prelude use ◌≡◌
+from RattleOwnership.References use MutValue
+from Rattle.seedbed_rust.types use parser-Parser as Parser
+use Rattle.seedbed_rust.crate.given as given
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌, ◌+◌
 from Rattle.seedbed_rust.crate.given use
     name-decode-given, name-contains-given, name-word-given,
     literal-digits-given, literal-number-given, literal-escape-given,
@@ -130,4 +134,30 @@ abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
   loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i;
   loop-i-measure = λ now. length now.source - now.i;
+}
+
+abbrev pub parser-impl-Parser-a-path {𝓁} : given.parser-impl-Parser-a-path-given {𝓁, _}
+parser-impl-Parser-a-path = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-impl-Parser-a-group-size : MutValue Parser → ℕ
+parser-impl-Parser-a-group-size p = 256 - p.old.depth
+
+abbrev pub parser-impl-Parser-a-group {𝓁} : given.parser-impl-Parser-a-group-given {𝓁, _}
+parser-impl-Parser-a-group = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-impl-Parser-a-use_tree-size : MutValue Parser → ℕ
+parser-impl-Parser-a-use_tree-size p = 256 - p.old.depth
+
+abbrev pub parser-impl-Parser-a-use_tree {𝓁} : given.parser-impl-Parser-a-use_tree-given {𝓁, _}
+parser-impl-Parser-a-use_tree = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+  loop-self-then-eat = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-then-eat-measure = λ now. 18446744073709551616 - now.self.end;
 }
