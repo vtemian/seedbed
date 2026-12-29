@@ -24,7 +24,6 @@ import port_specialize
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
-TYPESCRIPT = (("lean", "Spec", "TypeScript"), ("lean", "Proofs", "TypeScript"))
 PREFIXES = ("Proofs", "Spec")
 NATIVE = [
     "NativeAscii",
@@ -128,16 +127,15 @@ def proof_sources(root):
         "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/seedbed_python/Cargo.toml",
         "crates/seedbed_python/src/**/*.rs", "crates/seedbed_python/grammar/*",
         "lean/lean-toolchain", "lean/lakefile.lean", "lean/lake-manifest.json",
-        "lean/SeedbedPython/*.lean", "lean/Spec/**/*.lean", "lean/Proofs/**/*.lean",
+        "lean/SeedbedPython/*.lean",
         "rattle/python/reference/*.lean", "rattle/python/reference/*.lean.in", "rattle/python/reference/*.antt",
         "tools/port_*.py", "tools/compare_*.py", "tools/link_rattle.py", "tools/check_grammar.py",
         "tools/aeneas.sha256",
     )
-    return {
-        path.relative_to(root).as_posix(): digest(path)
-        for pattern in patterns for path in sorted(root.glob(pattern))
-        if path.is_file() and path.relative_to(root).parts[:3] not in TYPESCRIPT
-    }
+    paths = [path for pattern in patterns for path in sorted(root.glob(pattern))]
+    for prefix in PREFIXES:
+        paths.extend(sorted(check_grammar.python_lean_files(root / "lean" / prefix)))
+    return {path.relative_to(root).as_posix(): digest(path) for path in paths if path.is_file()}
 
 
 def check_sources(expected):

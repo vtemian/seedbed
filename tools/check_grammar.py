@@ -102,11 +102,15 @@ def required(rules: list[Rule]) -> list[Rule]:
     return [rule for rule in rules if rule.name in seen]
 
 
+def python_lean_files(folder: Path):
+    for path in folder.rglob("*.lean"):
+        if path.relative_to(folder).parts[0].removesuffix(".lean") not in {"CSS", "TypeScript"}:
+            yield path
+
+
 def python_theorems(folder: Path) -> set[str]:
     names = set()
-    for path in folder.rglob("*.lean"):
-        if path.relative_to(folder).parts[0] in {"TypeScript", "TypeScript.lean"}:
-            continue
+    for path in python_lean_files(folder):
         names.update(re.findall(r"\btheorem (\w+)", path.read_text()))
     return names
 

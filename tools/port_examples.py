@@ -1,6 +1,11 @@
 import re
 from pathlib import Path
 
+if __package__:
+    from .check_grammar import python_lean_files
+else:
+    from check_grammar import python_lean_files
+
 
 EXAMPLE = re.compile(r"^example\b", re.MULTILINE)
 REPEATED = {
@@ -10,10 +15,9 @@ REPEATED = {
 
 
 def python_modules(lean, prefix):
-    for path in sorted((lean / prefix).rglob("*.lean")):
+    for path in sorted(python_lean_files(lean / prefix)):
         parts = path.relative_to(lean).with_suffix("").parts
-        if parts[1:2] != ("TypeScript",):
-            yield ".".join(parts), path
+        yield ".".join(parts), path
 
 
 def pairs():
