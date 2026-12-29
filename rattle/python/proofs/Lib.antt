@@ -512,7 +512,9 @@ lexer-batch_step-loop-state-preserved-8 known =
            punct.fast s x y k fast (grind only (plain, emitted, known.after-match-byte.branch,
                known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)),
          λ special. grind only (special, known.loop-state.invariant.2.1, emitted, known.after-match-byte.branch,
-             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements))
+             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements),
+         λ numeric. absurd (grind only (numeric, known.after-match-byte.branch,
+             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)))
         (grind only emitted) (grind only (emitted, known.after-match-byte.branch)) (grind only emitted))
 
 pub lexer-tokenize_batched-loop-state-init {𝓁} :
