@@ -1,13 +1,15 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.core.specs.Text.Char use is_ascii_digit, is_ascii_alphanumeric
 from Rattle.seedbed_python.types use
-    error-LexError as LexError, UnexpectedByte, lexer-number-Radix as Radix, Decimal
-from Rattle.seedbed_python.specs.Numbers use base, digit, Groups, GroupPrefix, Keyword, Matches, Word, Zeros
+    error-LexError as LexError, UnexpectedByte, lexer-number-Radix as Radix, Decimal,
+    lexer-Lexer as Lexer, Number
+from Rattle.seedbed_python.specs.Numbers use starts, base, digit, Groups, GroupPrefix, Keyword, Matches, Word, Zeros
 from Rattle.seedbed_python.specs.Keywords use codes, matches, matches_iff
 from RattleGenerated.Prelude use
     Bool, List, Err, Ok, None, Some, Result, cond, eqb, false, length, ltb, true, ℕ,
     ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
 from native.List use get_or, get_or-eq_default
+from std.List use [], ◌∷◌, ◌++◌
 
 abbrev Offset : Type 0
 Offset = Result ℕ LexError
@@ -161,3 +163,35 @@ read s i =
         | Some r ↦ prefixed s (i + 2) r
         | None ↦ decimal s i
       ])
+
+abbrev pub Candidate : List ℕ → ℕ → Type 0
+Candidate s i = starts s i ≡ true
+
+abbrev pub emitted : Lexer → ℕ → Lexer
+emitted x j = record x {
+    pos = j; line_has_token = true;
+    tokens = x.tokens ++ [ record { kind = Number; range = record { start = x.pos; end = j } } ]
+}
+
+abbrev Action : Type 0
+Action = Result (Unit {0}) LexError
+
+abbrev outcome : Lexer → Offset → Lexer × Action
+outcome x (Ok j) = (emitted x j, Ok tt)
+outcome x (Err e) = (x, Err e)
+
+unfoldable pub Step : List ℕ → Lexer → Lexer → Action → Type 0
+Step s x y r = (y, r) ≡ outcome x (read s x.pos)
+
+mod _ (s : List ℕ) (x y : Lexer) (r : Action) where
+  pub token : (j : ℕ) → read s x.pos ≡ Ok j → y ≡ emitted x j → r ≡ Ok tt → Step s x y r
+  unfolding Step
+  token j hit write ok = grind only (hit, write, ok)
+
+  pub error : (e : LexError) → read s x.pos ≡ Err e → y ≡ x → r ≡ Err e → Step s x y r
+  unfolding Step
+  error e miss same bad = grind only (miss, same, bad)
+
+  pub unique : (z : Lexer) (t : Action) → Step s x y r → Step s x z t → y ≡ z × r ≡ t
+  unfolding Step
+  unique z t a b = grind only (a, b)

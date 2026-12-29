@@ -1,16 +1,20 @@
+from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
     error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token,
-    token-TokenKind as Kind, UnexpectedByte
+    token-TokenKind as Kind, UnexpectedByte, Number, Newline, EndOfFile
 from Rattle.seedbed_python.specs.Declaration use Initial, Ready
-from Rattle.seedbed_python.specs.EndOfInput use endmarker
-from Rattle.seedbed_python.specs.Lines use AtRead, between_tokens
+from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
+from Rattle.seedbed_python.specs.Lines use AfterBlanks, AtRead, AtToken, between_tokens, starts_gap
+from Rattle.seedbed_python.specs.Indentation use drain, prepare, run, spaces
 use Rattle.seedbed_python.specs.Delimiters as d
+use Rattle.seedbed_python.specs.Numerals as num
 use Rattle.seedbed_python.specs.OperatorToken as op
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run
 from RattleGenerated.Prelude use
     List, Result, Ok, Err, None, Some, false, inl, inr, length, refl, ℕ, ◌<◌, ◌≤◌, ◌≡◌
-from std.List use [], ◌∷◌
+from std.List use [], ◌∷◌, ◌++◌
+from native.List use get_or, replicate
 from std.Path use subst, sym
 
 abbrev Output : Type 0
@@ -64,12 +68,78 @@ mod _ (s : List ℕ) (out : Output) where
           | inr err ↦ grind only (err.2, failed trace.0 err.3 err.1 tail err.0 err.5)
         ]
 
+mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
+    (direct : starts_gap (get_or s x.pos 0) ≡ false) where
+  leading : (n : ℕ) → run s n (spaces x.pos 0) ≡ Ok (spaces x.pos 0)
+  unfolding run
+  leading zero = refl
+  leading (suc n) = grind only direct
+
+  blanks : (n : ℕ) → between_tokens s n x.pos ≡ Ok x.pos
+  unfolding between_tokens
+  blanks zero = refl
+  blanks (suc n) = grind only direct
+
+  pub initial : (y : Lexer) (r : Step) → Dispatch false s x y r →
+      AtToken s (record x { at_line_start = false }) y r
+  unfolding drain
+  initial y r h =
+      let same : prepare s x ≡ (x, Ok tt) = grind only (init.2, leading (length s)) in
+      let code = h (grind only init.2) in
+      let first = code.1 (grind only init.2) (grind only init.2) in
+      let after : AfterBlanks s (record x { at_line_start = false }) y r = grind only (first, same) in
+      let read : AtRead s (record x { at_line_start = false }) y r (Ok x.pos) =
+          grind only (after (grind), blanks (length s)) in
+      read.1 room
+
+mod _ (s : List ℕ) (x : Lexer) (room : x.pos < length s) (start : Lexer)
+    (numeric : num.Candidate s start.pos)
+    (dispatch : (y : Lexer) (r : Step) → Dispatch false s x y r → AtToken s start y r) where
+  pub number : (j : ℕ) → num.read s start.pos ≡ Ok j → (out : Output) →
+      Derives s out (num.emitted start j) → Derives s out x
+  number j hit out tail =
+      let y = num.emitted start j in
+      let ok = num.token s start y (Ok tt) j hit refl refl in
+      advance y room (λ z r h. num.unique s start z r y (Ok tt) ((dispatch z r h).5 numeric) ok) tail
+
+  pub number_error : (e : LexError) → num.read s start.pos ≡ Err e → Derives s (Err e) x
+  number_error e miss =
+      let bad = num.error s start start (Err e) e miss refl refl in
+      reject e room refl (λ z r h.
+        (num.unique s start z r start (Err e) ((dispatch z r h).5 numeric) bad).1)
+
+mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
+    (numeric : num.Candidate s x.pos) (out : Output) (checked : Run false s out)
+    (valid : Valid s 0 (length s)) (ready : Ready s) where
+  pub single_number : num.read s x.pos ≡ Ok (length s) →
+      out ≡ Ok (x.tokens ++ [
+        record { kind = Number; range = record { start = x.pos; end = length s } },
+        marker Newline (length s), marker EndOfFile (length s) ])
+  unfolding replicate
+  single_number hit =
+      let start = record x { at_line_start = false } in
+      let y = num.emitted start (length s) in
+      let head = initial s x init room (grind only numeric) in
+      let path = number s x room start numeric head (length s) hit (endmarker s y) (finish (grind) refl) in
+      let same = exact s (endmarker s y) x init path out checked valid ready in
+      grind only (same, init.2, init.1)
+
+  pub rejected_number : (e : LexError) → num.read s x.pos ≡ Err e → out ≡ Err e
+  rejected_number e miss =
+      let start = record x { at_line_start = false } in
+      let head = initial s x init room (grind only numeric) in
+      exact s (Err e) x init (number_error s x room start numeric head e miss) out checked valid ready
+
 mod _ (s : List ℕ) (x : Lexer) (off : x.at_line_start ≡ false) (plain : x.context_levels ≡ 0) where
   pub resume : (scan : Result ℕ LexError) → between_tokens s (length s) x.pos ≡ scan →
       (z : Lexer) (r : Step) → Dispatch false s x z r → AtRead s x z r scan
   resume scan same z r step =
       let after = (step (grind only plain)).0 (grind only off) in
       grind only (after, off, same)
+
+  pub at_offset : (i : ℕ) → i < length s → between_tokens s (length s) x.pos ≡ Ok i →
+      (z : Lexer) (r : Step) → Dispatch false s x z r → AtToken s (record x { pos = i }) z r
+  at_offset i room same z r step = (resume (Ok i) same z r step).1 room
 
   pub gap_error : x.pos < length s → (e : LexError) →
       between_tokens s (length s) x.pos ≡ Err e → Derives s (Err e) x
@@ -79,7 +149,7 @@ mod _ (s : List ℕ) (x : Lexer) (off : x.at_line_start ≡ false) (plain : x.co
       (scan : between_tokens s (length s) x.pos ≡ Ok i) (candidate : op.Candidate s i) where
     dispatch : (z : Lexer) (r : Step) → Dispatch false s x z r →
         op.Step s (record x { pos = i }) z r
-    dispatch z r step = ((resume (Ok i) scan z r step).1 room).3 candidate
+    dispatch z r step = (at_offset i room scan z r step).3 candidate
 
     pub operator : (k : Kind) (n : ℕ) → op.read s i ≡ Some (k, n) →
         (out : Output) → Derives s out (op.emit (record x { pos = i }) k n) → Derives s out x
@@ -98,7 +168,7 @@ mod _ (s : List ℕ) (x : Lexer) (off : x.at_line_start ≡ false) (plain : x.co
       (scan : between_tokens s (length s) x.pos ≡ Ok i) (special : d.Special s i) where
     selected : (z : Lexer) (r : Step) → Dispatch false s x z r →
         d.Step s (record x { pos = i }) z r
-    selected z r step = ((resume (Ok i) scan z r step).1 room).4 special
+    selected z r step = (at_offset i room scan z r step).4 special
 
     pub delimiter : (y : Lexer) → d.Step s (record x { pos = i }) y (Ok tt) →
         (out : Output) → Derives s out y → Derives s out x

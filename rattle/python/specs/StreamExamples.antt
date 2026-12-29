@@ -2,7 +2,7 @@ from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
     error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token,
     EndOfFile, Newline, KwIf, Name, UnexpectedByte, Ellipsis, Equal, EqEqual, Comma, Dot,
-    Lpar, Rpar, Colon, UnclosedBracket, UnmatchedBracket
+    Lpar, Rpar, Colon, UnclosedBracket, UnmatchedBracket, Number
 from Rattle.seedbed_python.specs.Declaration use Initial, Ready
 from Rattle.seedbed_python.specs.EndOfInput use marker
 from Rattle.seedbed_python.specs.Identifier use Lex, eof, more, stop
@@ -12,10 +12,12 @@ from Rattle.seedbed_python.specs.NameFile use first, following, entered
 from Rattle.seedbed_python.specs.NameToken use Candidate, emitted, Quote
 from Rattle.seedbed_python.specs.OperatorToken use read, emit, Candidate as Operator
 from Rattle.seedbed_python.specs.Operators use opened, closed
+from Rattle.seedbed_python.specs.Numerals use emitted as digits, scan, zeros, keyword
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Tokenization use Run
 from Rattle.seedbed_python.specs.TokenStream use
-    Derives, exact, finish, gap_error, operator, unknown, delimiter, delimiter_error
+    Derives, exact, finish, gap_error, operator, unknown, delimiter, delimiter_error,
+    number, number_error, at_offset, single_number, rejected_number
 from RattleGenerated.Prelude use
     Err, List, None, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ⊤
 from native.List use get_or, get_or-eq_default, replicate
@@ -201,3 +203,61 @@ unclosed out checked =
     let clean : Plain s = grind in
     paren [] out checked clean (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
       _ (finish (grind) refl)
+
+pub fractional_argument : (out : Result (List Token) LexError) → Run false (call [ 32, 46, 53, 41 ]) out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      record { kind = Lpar; range = record { start = 4; end = 5 } },
+      record { kind = Number; range = record { start = 6; end = 8 } },
+      record { kind = Rpar; range = record { start = 8; end = 9 } },
+      marker Newline 9, marker EndOfFile 9 ]
+unfolding kind_of replicate between_tokens scan zeros keyword
+fractional_argument out checked =
+    let tail = [ 32, 46, 53, 41 ] in
+    let s = call tail in
+    let x = inside tail in
+    let at_digit = record x { pos = 6 } in
+    let y = digits at_digit 8 in
+    let clean : Plain s = grind in
+    paren tail out checked clean (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0) _
+      (number s x (grind) at_digit refl (at_offset s x refl refl 6 (grind) refl) 8 refl _
+        (delimiter s y refl refl 8 (grind) (grind) refl (grind) (closed y Rpar) refl _
+          (finish (grind) refl)))
+
+pub incomplete_exponent : (out : Result (List Token) LexError) → Run false (call [ 49, 101, 43, 41 ]) out →
+    out ≡ Err (UnexpectedByte 8)
+unfolding between_tokens scan zeros keyword
+incomplete_exponent out checked =
+    let tail = [ 49, 101, 43, 41 ] in
+    let s = call tail in
+    let x = inside tail in
+    let clean : Plain s = grind in
+    paren tail out checked clean (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0) _
+      (number_error s x (grind) x refl (at_offset s x refl refl 5 (grind) refl) (UnexpectedByte 8) refl)
+
+numeric_ready : (s : List ℕ) → get_or s 0 0 ≡ 48 → Plain s → Ready s
+numeric_ready s zero_byte clean =
+    (false, grind, (None, (length s, ((grind, grind, λ i _ h. grind only (at s clean i h).0), grind),
+      inr ((0, grind, inl (inr (grind), refl)),
+        (false, (0, grind, grind), inl (inl refl, refl)))), refl))
+
+pub hexadecimal : (out : Result (List Token) LexError) → Run false [ 48, 120, 95, 49, 102 ] out →
+    out ≡ Ok [ record { kind = Number; range = record { start = 0; end = 5 } },
+      marker Newline 5, marker EndOfFile 5 ]
+unfolding scan keyword
+hexadecimal out checked =
+    let s = [ 48, 120, 95, 49, 102 ] in
+    let clean : Plain s = grind in
+    single_number s start (false, grind, refl) (grind) refl out checked
+      (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0) (numeric_ready s refl clean) refl
+
+pub bad_binary : (out : Result (List Token) LexError) → Run false [ 48, 98, 49, 50 ] out →
+    out ≡ Err (UnexpectedByte 3)
+unfolding scan
+bad_binary out checked =
+    let s = [ 48, 98, 49, 50 ] in
+    let clean : Plain s = grind in
+    rejected_number s start (false, grind, refl) (grind) refl out checked
+      (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0) (numeric_ready s refl clean)
+      (UnexpectedByte 3) refl

@@ -29,7 +29,8 @@ lexer-batch_step-returns-in_10-clause-steps known active =
     let facts = known.lex_newline.ensures in
     cursor.token known.args.source.now known.loop-state.state known.args.state.new (Ok tt)
       (known.loop-state.invariant.3 active) (grind) (grind with_elements)
-      (grind with_elements, λ _. (refl, facts.step), grind with_elements, grind with_elements, grind with_elements)
+      (grind with_elements, λ _. (refl, facts.step), grind with_elements,
+       grind with_elements, grind with_elements, grind with_elements)
       (grind only (facts.frame, facts.column)) (λ _. facts.progress.0)
 
 pub lexer-batch_step-returns-then-is_quote-clause-steps :
@@ -38,7 +39,8 @@ lexer-batch_step-returns-then-is_quote-clause-steps known active =
     let call = known.lex_token in
     cursor.token known.args.source.now known.loop-state.state known.args.state.new call.result
       (known.loop-state.invariant.3 active) (grind) (grind with_elements)
-      (call.ensures.comment, call.ensures.newline, call.ensures.name, call.ensures.punctuation, call.ensures.special)
+      (call.ensures.comment, call.ensures.newline, call.ensures.name,
+       call.ensures.punctuation, call.ensures.special, call.ensures.number)
       (grind only (call.ensures.frame, call.ensures.column)) call.ensures.progress
 
 pub lexer-batch_step-returns-else-byte-eq58-clause-steps :
@@ -47,7 +49,8 @@ lexer-batch_step-returns-else-byte-eq58-clause-steps known active =
     let call = known.lex_token-else-byte-eq58 in
     cursor.token known.args.source.now known.loop-state.state known.args.state.new call.result
       (known.loop-state.invariant.3 active) (grind) (grind with_elements)
-      (call.ensures.comment, call.ensures.newline, call.ensures.name, call.ensures.punctuation, call.ensures.special)
+      (call.ensures.comment, call.ensures.newline, call.ensures.name,
+       call.ensures.punctuation, call.ensures.special, call.ensures.number)
       (grind only (call.ensures.frame, call.ensures.column)) call.ensures.progress
 
 pub lexer-batch_step-returns-in_9-clause-steps :
