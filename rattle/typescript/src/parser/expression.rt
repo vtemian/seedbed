@@ -325,6 +325,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool, Option<usize>
 #[total]
 fn arrow_signature(p: &mut Parser, asynchronous: bool) -> Step
     ensures derivation { links.ArrowSignature asynchronous p.old p.new result }
+    ensures grammar { checked_phrase.ArrowSignature 256 asynchronous p.old p.new result }
     ensures fields { result ≡ Ok tt → signature.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -342,9 +343,25 @@ fn arrow_signature(p: &mut Parser, asynchronous: bool) -> Step
 }
 
 #[total]
+fn needs_arrow_block(p: &Parser) -> bool
+    ensures lookahead { (result ≡ true) ↔ assign.Forbidden p.now }
+{
+    if matches!(p.kind(), IMPORT_KW | EXPORT_KW) {
+        return starts_declaration(p);
+    }
+    matches!(
+        p.kind(),
+        CONST_KW | VAR_KW | RETURN_KW | IF_KW | WHILE_KW | DO_KW | FOR_KW | WITH_KW
+            | SWITCH_KW | TRY_KW | DEBUGGER_KW | BREAK_KW | CONTINUE_KW | THROW_KW
+            | CATCH_KW | FINALLY_KW | AT | ENUM_KW
+    )
+}
+
+#[total]
 fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: bool) -> Step
     ensures derivation { assign.Derive (assign.arrow m asynchronous allow_return_type) p.old p.new result }
     ensures run { links.Run (links.arrow m asynchronous allow_return_type p.old p.new result) }
+    ensures grammar { checked_phrase.ArrowBody 256 m asynchronous allow_return_type p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root m 220 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -352,7 +369,7 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: b
     let outer = (p.in_async, p.generator, p.no_in);
     p.in_async = asynchronous;
     p.generator = false;
-    if matches!(p.kind(), CONST_KW | VAR_KW | RETURN_KW | IF_KW) {
+    if needs_arrow_block(p) {
         return Err(p.fail(1005));
     }
     if p.at(OPEN_BRACE) {
