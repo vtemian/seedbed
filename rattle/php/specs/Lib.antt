@@ -26,26 +26,14 @@ pub mod Reduction
 pub mod Machine
 pub mod Program
 pub mod Forest
+pub mod Checked
+pub from Rattle.seedbed_php.specs.Checked use Prefix, File
 
 from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use List, ℕ, Option, Some, None, ◌⊎◌, ◌↔◌, length, ◌<◌, ◌≤◌, ◌≡◌
-from Rattle.seedbed_php.types use parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_php.types use lexer-Token as Token
 from native.List use get_elem?, get_or
 from std.Option use some
-
-abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
-Prefix nodes size stop =
-    (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
-        n.first ≤ i × n.start ≤ n.end × n.end ≤ size × Forest.Forest nodes n.first i
-
-abbrev pub File : List Node → ℕ → Type 0
-File nodes size =
-    2 ≤ length nodes × Prefix nodes size (length nodes) ×
-    ((root eof : Node) →
-        get_elem? nodes (length nodes - 1) ≡ some root →
-        get_elem? nodes (length nodes - 2) ≡ some eof →
-        root.kind ≡ 513 × root.first ≡ 0 × root.start ≡ 0 × root.end ≡ size ×
-        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
 
 abbrev pub TokenPrefix : List Token → ℕ → ℕ → Type 0
 TokenPrefix tokens size stop =

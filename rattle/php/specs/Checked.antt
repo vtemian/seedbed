@@ -1,0 +1,107 @@
+from std.Path use subst, sym
+from Prim.Native.Nat use ◌-◌, suc
+from RattleGenerated.Prelude use List, ℕ, Ok, Err, length, inl, refl, ◌⊎◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_php.types use parser-Node as Node
+from native.List use get_elem?, get_elem?-eq-get_or
+from std.Option use some
+from Rattle.seedbed_php.specs.Encoding use malformed
+from Rattle.seedbed_php.specs.Machine use root
+from Rattle.seedbed_php.specs.Program use Parse, Output
+from Rattle.seedbed_php.specs.Forest use Means, View, nil, add, snoc, empty
+use Rattle.seedbed_php.specs.Forest as Forest
+use Rattle.seedbed_php.specs.Program as program
+
+abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
+Prefix nodes size stop =
+    (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
+        n.first ≤ i × n.start ≤ n.end × n.end ≤ size × Forest.Forest nodes n.first i
+
+abbrev pub File : List Node → ℕ → Type 0
+File nodes size =
+    2 ≤ length nodes × Prefix nodes size (length nodes) ×
+    ((root eof : Node) →
+        get_elem? nodes (length nodes - 1) ≡ some root →
+        get_elem? nodes (length nodes - 2) ≡ some eof →
+        root.kind ≡ 513 × root.first ≡ 0 × root.start ≡ 0 × root.end ≡ size ×
+        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
+
+abbrev pub Decide : List ℕ → Output → Output → Type 0
+Decide s raw out =
+    elim raw [
+      | Err e ↦ out ≡ Err e
+      | Ok ns ↦ (File ns (length s) × out ≡ Ok ns) ⊎ (¬ (File ns (length s)) × out ≡ Err (malformed s))
+    ]
+
+abbrev pub Read : List ℕ → Output → Type 0
+Read s out = (raw : Output) × Parse s raw × Decide s raw out
+
+decide : {s : List ℕ} {a b : Output} → (raw : Output) → Decide s raw a → Decide s raw b → a ≡ b
+decide (Ok _) x y = grind only (x, y)
+decide (Err _) x y = grind only (x, y)
+
+pub same : {s : List ℕ} {a b : Output} → Read s a → Read s b → a ≡ b
+same {s} x y = decide {s = s} x.0 x.2 (rw (program.same x.1 y.1) y.2)
+
+pub exact : {s : List ℕ} {a : Output} → Read s a → (b : Output) → (a ≡ b) ↔ Read s b
+exact p b = (λ h. rw (← h) p, λ q. same p q)
+
+abbrev pub tree : ℕ → View → View
+tree size body = add nil 513 0 size (add body 0 size size nil)
+
+abbrev pub Encodes : List Node → ℕ → View → Type 0
+Encodes ns size body = Means ns 0 (length ns) (tree size body)
+
+pub encode : {ns : List Node} {size : ℕ} → File ns size → (body : View) × Encodes ns size body
+encode {ns} {size} f =
+    let i = length ns - 1 in
+    let j = length ns - 2 in
+    let r = root size in
+    let e : Node = record { kind = 0; start = size; end = size; first = j } in
+    let a = get_elem?-eq-get_or ns r {n = i} (grind only (f.0)) in
+    let b = get_elem?-eq-get_or ns e {n = j} (grind only (f.0)) in
+    let marks = f.2 _ _ a b in
+    let file : get_elem? ns i ≡ some r = grind only (marks, a) in
+    let eof : get_elem? ns j ≡ some e = grind only (marks, b) in
+    let inner = (f.1 i r (grind only (f.0)) file).3 in
+    let one : i ≡ suc j = grind only (f.0) in
+    let two : length ns ≡ suc i = grind only (f.0) in
+    let body = (Forest.peel {nodes = ns} {lo = 0} {i = j} {n = e} eof (grind) (rw (← one) inner)).1 in
+    let children : Means ns 0 i (add body.0 0 size size nil) =
+        subst (λ k. Means ns 0 k (add body.0 0 size size nil)) (sym one)
+            (snoc {lo = 0} {i = j} {n = e} eof (grind only (f.0)) (grind) (grind) body.1 empty) in
+    (body.0, subst (λ k. Means ns 0 k (tree size body.0)) (sym two)
+        (snoc {lo = 0} {i = i} {n = r} file (grind only (f.0)) (grind) (grind) empty children))
+
+abbrev pub Accept : List ℕ → View → Type 0
+Accept s body =
+    (ns : List Node) × Parse s (Ok ns) × File ns (length s) × Encodes ns (length s) body
+
+pub success : {s : List ℕ} {ns : List Node} → Read s (Ok ns) → Parse s (Ok ns) × File ns (length s)
+success {s} {ns} (Ok rows, p, d) =
+    let eq : ns ≡ rows = grind only (d) in
+    (rw eq p, rw eq (grind only (d)))
+success (Err _, _, d) = absurd (grind only (d))
+
+pub unique : {s : List ℕ} {x y : View} → Accept s x → Accept s y → x ≡ y
+unique {s} {x} {y} a b =
+    let eq : a.0 ≡ b.0 = grind only (program.same a.1 b.1) in
+    let other : Encodes a.0 (length s) y = rw eq b.3 in
+    grind only (Forest.unique a.3 other)
+
+abbrev pub Language : List ℕ → Output → Type 0
+Language s out =
+    elim out [
+      | Ok ns ↦ (body : View) × Encodes ns (length s) body × Accept s body ×
+          ((other : View) → Accept s other → body ≡ other)
+      | Err _ ↦ (body : View) → ¬ (Accept s body)
+    ]
+
+pub language : {s : List ℕ} → (out : Output) → Read s out → Language s out
+language {s} (Ok ns) run =
+    let ok = success run in
+    let body = encode ok.1 in
+    let accepted : Accept s body.0 = (ns, ok.0, ok.1, body.1) in
+    (body.0, body.1, accepted, λ _ other. unique accepted other)
+language {s} (Err _) run = λ _ other.
+    let ok : Read s (Ok other.0) = (Ok other.0, other.1, inl (other.2, refl)) in
+    grind only (same run ok)

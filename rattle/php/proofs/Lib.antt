@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, None, refl, ℕ, inl, inr, ◌≡◌
+from RattleGenerated.Prelude use ThisTarget, Err, None, refl, ℕ, inl, inr, ◌≡◌
 from Prim.Native.Nat use ◌-◌, suc
 mod proofs ⦃this_target : ThisTarget⦄ where
 
@@ -62,6 +62,12 @@ use Rattle.seedbed_php.specs.Program as program
 from Rattle.seedbed_php.crate.needs use parser-parse-loop-source-preserved-goal, parser-parse-loop-source-smaller-goal,
     parser-parse-returns-in-Accepted-goal, parser-parse-returns-in-Accepted-clause-grammar-goal,
     parser-parse-returns-in-Rejected-goal, parser-parse-returns-in-Rejected-clause-grammar-goal
+
+use Rattle.seedbed_php.specs.Checked as checked
+from Rattle.seedbed_php.crate.needs use check-parse_checked-returns-in_err-nodes-clause-grammar-goal,
+    check-parse_checked-returns-in_err-nodes-clause-language-goal,
+    check-parse_checked-returns-clause-grammar-goal,
+    check-parse_checked-returns-clause-language-goal
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
@@ -298,3 +304,25 @@ parser-parse-returns-in-Rejected known =
 
 pub parser-parse-returns-in-Rejected-clause-grammar {𝓁} : parser-parse-returns-in-Rejected-clause-grammar-goal {𝓁}
 parser-parse-returns-in-Rejected-clause-grammar known = program.exact (parser-parse-returns-in-Rejected known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-grammar {𝓁} : check-parse_checked-returns-in_err-nodes-clause-grammar-goal {𝓁}
+check-parse_checked-returns-in_err-nodes-clause-grammar known =
+    let p = known.parse-nodes in
+    checked.exact {s = known.args.source.now} (p.result, p.ensures.value, grind default_tactic)
+
+pub check-parse_checked-returns-in_err-nodes-clause-language {𝓁} : check-parse_checked-returns-in_err-nodes-clause-language-goal {𝓁}
+check-parse_checked-returns-in_err-nodes-clause-language known =
+    let p = known.parse-nodes in
+    checked.language {s = known.args.source.now} (Err known.in_err-nodes.field-0)
+        (p.result, p.ensures.value, grind default_tactic)
+
+pub check-parse_checked-returns-clause-grammar {𝓁} : check-parse_checked-returns-clause-grammar-goal {𝓁}
+check-parse_checked-returns-clause-grammar known =
+    let p = known.parse-nodes in
+    checked.exact {s = known.args.source.now} (p.result, p.ensures.value, grind default_tactic)
+
+pub check-parse_checked-returns-clause-language {𝓁} : check-parse_checked-returns-clause-language-goal {𝓁}
+check-parse_checked-returns-clause-language known =
+    let p = known.parse-nodes in
+    checked.language {s = known.args.source.now} known.if-check.value
+        (p.result, p.ensures.value, grind default_tactic)

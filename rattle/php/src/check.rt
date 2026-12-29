@@ -1,3 +1,5 @@
+ghost { use Rattle.seedbed_php.specs.Checked as checked };
+ghost { use Rattle.seedbed_php.specs.Program as program };
 use crate::kind::EOF;
 use crate::{Diagnostic, Node, SOURCE_FILE, Token, parse, tokenize};
 
@@ -79,8 +81,12 @@ pub fn check(nodes: &[Node], size: usize) -> bool
         && eof.kind == EOF && eof.start == size && eof.end == size && eof.first == count - 2
 }
 
+#[total]
 pub fn parse_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
     ensures { (ns : List types.parser-Node) → result ≡ Ok ns → specs.File ns (length source.now) }
+    ensures run { checked.Read source.now result }
+    ensures grammar { (out : program.Output) → (result ≡ out) ↔ checked.Read source.now out }
+    ensures language { checked.Language source.now result }
 {
     let nodes = parse(source)?;
     if check(&nodes, source.len()) {
