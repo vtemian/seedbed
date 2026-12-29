@@ -9,6 +9,8 @@ from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
 from Rattle.seedbed_php.crate.given use lexer-string-limit-given, lexer-string-equal-given, lexer-string-uniform-given
 use Rattle.seedbed_php.specs.Closing as close
+from Rattle.seedbed_php.crate.given use lexer-string-segment-given
+use Rattle.seedbed_php.specs.Segment as segment
 from Rattle.seedbed_php.crate.given use lexer-string-valid_escape-given, lexer-string-quoted_end-given
 use Rattle.seedbed_php.specs.Quoted as quoted
 from Rattle.seedbed_php.crate.given use lexer-qualified_end-given
@@ -146,4 +148,11 @@ abbrev pub lexer-string-uniform {𝓁} : lexer-string-uniform-given {𝓁, _}
 lexer-string-uniform = record {
   loop-k = λ now. now.i ≤ now.k × close.Uniform now.s.now now.i now.k;
   loop-k-measure = λ now. now.j - now.k;
+}
+
+abbrev pub lexer-string-segment {𝓁} : lexer-string-segment-given {𝓁, _}
+lexer-string-segment = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      segment.Prefix now.s.now now.args.start now.args.initial now.args.raw (now.i, now.invalid, now.mode);
+  loop-i-measure = λ now. length now.s - now.i;
 }

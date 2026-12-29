@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Segment as segment };
 ghost { use Rattle.seedbed_php.specs.Interpolation as interp };
 ghost { use Rattle.seedbed_php.specs.Closing as close };
 ghost { use Rattle.seedbed_php.specs.Opening as opening };
@@ -281,10 +282,63 @@ fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
     Token::new(T_VARIABLE, i, end)
 }
 
+#[total]
+fn boundary(s: &[u8], start: usize, raw: bool, i: usize, mode: Mode) -> bool
+    requires { i < length s.now }
+    ensures { segment.Boundary s.now start raw i mode result }
+    ensures after { result ≡ true → ¬ (i ≡ start) }
+{
+    if i == start { return false; }
+    closing(s, i, mode).is_some() || (!raw && variable(s, i))
+}
+
+#[total]
+fn consume(s: &[u8], raw: bool, i: usize, invalid: bool) -> (usize, bool)
+    requires { i < length s.now }
+    ensures { segment.Advance s.now raw (i, invalid) result }
+    ensures span { i < result.0 × result.0 ≤ length s.now }
+{
+    if raw { (i + 1, invalid) } else { advance(s, false, i, invalid) }
+}
+
+#[total]
+fn segment(s: &[u8], start: usize, initial: Mode, raw: bool) -> (usize, bool, Mode)
+    requires { start < length s.now }
+    ensures { segment.Scan s.now start initial raw result }
+    ensures span { start < result.0 × result.0 ≤ length s.now }
+{
+    let mut i = start;
+    let mut invalid = false;
+    let mut mode = initial;
+    while i < s.len() {
+        if boundary(s, start, raw, i, mode) { break; }
+        mode = adjust(s, i, mode);
+        (i, invalid) = consume(s, raw, i, invalid);
+    }
+    (i, invalid, mode)
+}
+
+#[total]
+fn text(s: &[u8], i: usize, mode: Mode, raw: bool, modes: &mut Vec<Mode>) -> Token
+    requires { i < length s.now }
+    ensures { segment.Read s.now i mode raw modes.old result modes.new }
+    ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old + 2 }
+{
+    if let Some(t) = closing(s, i, mode) { return t; }
+    if !raw && variable(s, i) {
+        modes.push(adjust(s, i, mode));
+        return interpolation(s, i, modes);
+    }
+    let (end, invalid, updated) = segment(s, i, mode, raw);
+    modes.push(updated);
+    Token { kind: T_ENCAPSED_AND_WHITESPACE, start: i, end, invalid }
+}
+
 pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
     requires { i < length s.now }
 {
-    let mut mode = *modes.last()?;
+    let mode = *modes.last()?;
     match mode {
         Mode::Expression => return None,
         Mode::Offset => return Some(offset(s, i, modes)),
@@ -306,28 +360,8 @@ pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
         _ => {}
     }
     let raw = matches!(mode, Mode::Document(_, _, true, _, _));
-    let mut end = i;
-    let mut invalid = false;
-    while end < s.len() {
-        if let Some(t) = closing(s, end, mode) {
-            if end > i { break; }
-            modes.pop();
-            return Some(t);
-        }
-        if end > 0 && matches!(s[end - 1], b'\r' | b'\n') && matches!(mode, Mode::Document(..)) {
-            mode = adjust(s, end, mode);
-            modes.pop();
-            modes.push(mode);
-        }
-        if !raw && variable(s, end) {
-            if end != i { break; }
-            return Some(interpolation(s, i, modes));
-        }
-        if raw { end += 1; } else { (end, invalid) = advance(s, false, end, invalid); }
-    }
-    let mut token = Token::new(T_ENCAPSED_AND_WHITESPACE, i, end);
-    token.invalid = invalid;
-    Some(token)
+    modes.pop();
+    Some(text(s, i, mode, raw, modes))
 }
 
 #[cfg(test)]
@@ -351,6 +385,24 @@ mod tests {
         assert_eq!(quoted_end(b"\\u{}$x", 0, b'"'), (4, true));
         assert_eq!(quoted_end(b"\\u{}$x", 0, b'\''), (6, false));
         assert_eq!(quoted_end(b"\\$x\\", 0, b'"'), (4, false));
+    }
+
+    #[test]
+    fn text_boundaries() {
+        let quoted = Mode::Quoted(34);
+        let mut stack = Vec::new();
+        let escaped = text(b"a\\$x\\u{}$x", 0, quoted, false, &mut stack);
+        assert_eq!(escaped.end, 8);
+        assert!(escaped.invalid);
+        assert!(matches!(stack.pop(), Some(Mode::Quoted(34))));
+        let t = text(b"\"$a", 0, quoted, false, &mut stack);
+        assert_eq!(t.kind, 34);
+        assert!(stack.is_empty());
+        let doc = Mode::Document(0, 1, true, 10, 10);
+        let literal = text(b"X\n$x\\u{}\nX;", 2, doc, true, &mut stack);
+        assert_eq!(literal.end, 9);
+        assert!(!literal.invalid);
+        assert!(matches!(stack.pop(), Some(Mode::Document(0, 1, true, 0, 0))));
     }
 
     #[test]

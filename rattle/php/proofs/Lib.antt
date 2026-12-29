@@ -27,6 +27,8 @@ from Rattle.seedbed_php.crate.needs use lexer-string-document-returns-goal
 
 from Rattle.seedbed_php.crate.needs use lexer-string-equal-returns-then-s-s-goal
 
+from Rattle.seedbed_php.crate.needs use lexer-string-segment-loop-i-preserved-goal, lexer-string-segment-returns-goal
+
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
@@ -109,3 +111,17 @@ lexer-string-document-returns known =
 pub lexer-string-equal-returns-then-s-s {𝓁} : lexer-string-equal-returns-then-s-s-goal {𝓁}
 lexer-string-equal-returns-then-s-s known =
     (grind, λ all. let at-k = all known.loop-k.k known.loop-k-test.is in grind with_elements)
+
+pub lexer-string-segment-loop-i-preserved {𝓁} : lexer-string-segment-loop-i-preserved-goal {𝓁}
+lexer-string-segment-loop-i-preserved known =
+    (grind, grind, λ last rest. known.loop-i.invariant.2 last
+        (path.more (grind, rw known.if-boundary.is at known.boundary.ensures.value,
+            known.adjust-mode.ensures.value, known.consume-i.ensures.value) rest))
+
+pub lexer-string-segment-returns {𝓁} : lexer-string-segment-returns-goal {𝓁}
+lexer-string-segment-returns known =
+    known.loop-i.invariant.2 (known.loop-i.i, known.loop-i.invalid, known.loop-i.mode)
+        (path.done (λ lt. elim known.after-loop-i.branch [
+          | inl way ↦ rw way.if-boundary.is at way.boundary.ensures.value
+          | inr way ↦ absurd (grind only (lt, known.len.ensures.value, way.loop-i-test.is))
+        ]))
