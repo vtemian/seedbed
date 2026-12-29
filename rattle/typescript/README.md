@@ -2514,6 +2514,24 @@ a property name after `const`. The [Lean rule](../../lean/Spec/TypeScript/Full/R
 requires a name. The diagnostic on malformed input can still differ from
 the compiler, for example on `let f = <const {},>(x) => x;`.
 
+[ArrowStart](specs/ArrowStart.antt) states the four decisions in terms of
+token kinds at fixed positions. [ArrowStartProof](specs/ArrowStartProof.antt)
+proves both directions for each decision. A name followed by `=>` is a
+candidate. In `async => x` the async token is the parameter. Otherwise
+an async prefix emits the modifier and leaves the line check to its
+caller. A parenthesized head can commit on a typed or optional parameter,
+a modifier followed by a name other than `as`, an ellipsis, or a closing
+parenthesis followed by `=>`, `:` or `{`. Exclusion applies only after the
+definite test fails. Moving the TSX separator test from position three
+to two after `const` broke the generic case of the proof.
+
+Head selection alone does not determine the compiler's error recovery.
+With `let f = <const #k,>(x) => x;` the compiler recovers the private
+name, completes the arrow and reports TS18016. Replacing `#k` with
+`extends` or omitting it gives TS1359. Rattle rolls back the speculative
+signature and reports the fallback error. Both prefixes, with and without
+`async`, agree with the compiler when the `=> x` suffix is removed.
+
 [ArrowProbeProof](specs/ArrowProbeProof.antt) combines these results with the signature step.
 It compares the restored state on a newline, JSX choice or failed speculation, and the
 consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature
