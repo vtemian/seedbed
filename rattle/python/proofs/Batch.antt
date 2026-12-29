@@ -12,14 +12,14 @@ pub lexer-batch_step-returns-then-context_levels-ne0-clause-steps :
 lexer-batch_step-returns-then-context_levels-ne0-clause-steps known =
     let call = known.lex_step in
     cursor.ordinary known.args.source.now known.args.state.old known.args.state.new call.result
-      known.requires.0 call.ensures.line call.ensures.stack call.ensures.progress
+      known.requires.0 call.ensures.exact call.ensures.stack call.ensures.progress
 
 pub lexer-batch_step-returns-in_err-lex_line_start-clause-steps :
     needs.lexer-batch_step-returns-in_err-lex_line_start-clause-steps-goal
 lexer-batch_step-returns-in_err-lex_line_start-clause-steps known =
     let call = known.lex_line_start.ensures in
     cursor.line_error known.args.source.now known.args.state.old known.args.state.new known.in_err-lex_line_start.field-0
-      known.requires.0 (grind) (grind) (grind only (call.stack, known.end-state))
+      known.requires.0 (grind) (grind) (grind) (grind only (call.stack, known.end-state))
       (grind only (call.exact, known.in_err-lex_line_start.is, known.end-state))
       (grind only (call.line, known.in_err-lex_line_start.is, known.end-state))
 

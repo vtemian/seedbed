@@ -4,6 +4,7 @@ from Rattle.seedbed_python.specs.Declaration use Encoding, Initial, Marked, Read
 from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
 from Rattle.seedbed_python.specs.Indentation use Code, Valid
 from Rattle.seedbed_python.specs.Lines use InCode
+from Rattle.seedbed_python.specs.LexerStep use Step
 from Rattle.seedbed_python.specs.SourceText use FirstError, Valid as Text, first_unique
 from RattleGenerated.Prelude use
     Bool, List, Result, None, Ok, Err, cond, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
@@ -39,7 +40,7 @@ mod _ (s : List ℕ) (bad : Rejected s) where
       ]
 
 abbrev pub Dispatch : Bool → List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
-Dispatch false s a b r = InCode a → Code s a b r
+Dispatch false s a b r = Step s a b r
 Dispatch true s a b r = 0 < a.context_levels → InCode a → Code s a b r
 
 unfoldable pub History : Bool → List ℕ → List Lexer → Lexer → Type 0

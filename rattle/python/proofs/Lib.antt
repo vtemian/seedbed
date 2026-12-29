@@ -453,7 +453,7 @@ lexer-tokenize-loop-state-preserved known =
       (grind) known.borrow-lex_step.new (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
       (known.lex_step.ensures.progress known.in_ok-lex_step.is)
       (subst (walk.Dispatch single_step known.args.source.now known.loop-state.state known.borrow-lex_step.new)
-        known.in_ok-lex_step.is known.lex_step.ensures.line))
+        known.in_ok-lex_step.is known.lex_step.ensures.exact))
 
 pub lexer-tokenize-returns-in_err-state-clause-run {𝓁} :
     lexer-tokenize-returns-in_err-state-clause-run-goal {𝓁}
@@ -468,7 +468,7 @@ lexer-tokenize-returns-in_err-lex_step-clause-run known =
       (grind) known.in_err-lex_step.field-0 known.borrow-lex_step.new
       (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
       (subst (walk.Dispatch single_step known.args.source.now known.loop-state.state known.borrow-lex_step.new)
-        known.in_err-lex_step.is known.lex_step.ensures.line)
+        known.in_err-lex_step.is known.lex_step.ensures.exact)
 
 pub lexer-tokenize-returns-clause-run {𝓁} :
     lexer-tokenize-returns-clause-run-goal {𝓁}
@@ -523,13 +523,13 @@ lexer-batch_step-loop-state-init known =
       grind (default_tactic, indentation.prepare_context known.args.source.now known.args.state.old), λ active.
       elim known.after-if-at_line_start.branch [
         | inl line ↦ cursor.line known.args.source.now known.args.state.old known.after-if-at_line_start.state
-            active known.requires.0 line.if-at_line_start.is line.if-depth-eq0.is
+            active known.requires.0 (grind) line.if-at_line_start.is line.if-depth-eq0.is
             (grind only (line.lex_line_start.ensures.progress, line.in_ok-lex_line_start.is, line.state-is))
             (grind only (line.lex_line_start.ensures.stack, line.state-is, active.0))
             (grind only (line.lex_line_start.ensures.exact, line.in_ok-lex_line_start.is, line.state-is))
             (grind only (line.lex_line_start.ensures.line, line.in_ok-lex_line_start.is, line.state-is))
         | inr skip ↦ subst (λ u. cursor.Cursor known.args.source.now (cursor.cleared u))
-            (sym skip.state-is) (cursor.clear known.args.source.now known.args.state.old active known.requires.0
+            (sym skip.state-is) (cursor.clear known.args.source.now known.args.state.old active known.requires.0 (grind)
                 (grind only skip.not-then-at_line_start.branch))
       ])
 
@@ -546,7 +546,8 @@ lexer-batch_step-loop-state-preserved-2 known =
       cursor.onward known.args.source.now known.loop-state.state known.borrow-open.new
         (known.loop-state.invariant.3 active) (grind) (grind with_elements)
         (grind with_elements) (grind only (facts.frame, facts.column))
-        (grind only (facts.position known.in_ok-open.is)) (grind only (facts.effect, known.in_ok-open.is)))
+        (grind only (facts.position known.in_ok-open.is)) (grind only (facts.effect, known.in_ok-open.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-open.is)))
 
 pub lexer-batch_step-loop-state-preserved-3 {𝓁} : lexer-batch_step-loop-state-preserved-3-goal {𝓁}
 lexer-batch_step-loop-state-preserved-3 known =
@@ -555,7 +556,8 @@ lexer-batch_step-loop-state-preserved-3 known =
       cursor.onward known.args.source.now known.loop-state.state known.borrow-open-in_91.new
         (known.loop-state.invariant.3 active) (grind) (grind with_elements)
         (grind with_elements) (grind only (facts.frame, facts.column))
-        (grind only (facts.position known.in_ok-open-2.is)) (grind only (facts.effect, known.in_ok-open-2.is)))
+        (grind only (facts.position known.in_ok-open-2.is)) (grind only (facts.effect, known.in_ok-open-2.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-open-2.is)))
 
 pub lexer-batch_step-loop-state-preserved-4 {𝓁} : lexer-batch_step-loop-state-preserved-4-goal {𝓁}
 lexer-batch_step-loop-state-preserved-4 known =
@@ -564,7 +566,8 @@ lexer-batch_step-loop-state-preserved-4 known =
       cursor.onward known.args.source.now known.loop-state.state known.borrow-open-in_123.new
         (known.loop-state.invariant.3 active) (grind) (grind with_elements)
         (grind with_elements) (grind only (facts.frame, facts.column))
-        (grind only (facts.position known.in_ok-open-3.is)) (grind only (facts.effect, known.in_ok-open-3.is)))
+        (grind only (facts.position known.in_ok-open-3.is)) (grind only (facts.effect, known.in_ok-open-3.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-open-3.is)))
 
 pub lexer-batch_step-loop-state-preserved-5 {𝓁} : lexer-batch_step-loop-state-preserved-5-goal {𝓁}
 lexer-batch_step-loop-state-preserved-5 known =
@@ -573,7 +576,8 @@ lexer-batch_step-loop-state-preserved-5 known =
       cursor.onward known.args.source.now known.loop-state.state known.borrow-close.new
         (known.loop-state.invariant.3 active) (grind) (grind with_elements)
         (grind with_elements) (grind only (facts.frame, facts.column))
-        (grind only (facts.position known.in_ok-close.is)) (grind only (facts.effect, known.in_ok-close.is)))
+        (grind only (facts.position known.in_ok-close.is)) (grind only (facts.effect, known.in_ok-close.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-close.is)))
 
 pub lexer-batch_step-loop-state-preserved-6 {𝓁} : lexer-batch_step-loop-state-preserved-6-goal {𝓁}
 lexer-batch_step-loop-state-preserved-6 known =
@@ -582,7 +586,8 @@ lexer-batch_step-loop-state-preserved-6 known =
       cursor.onward known.args.source.now known.loop-state.state known.borrow-close-in_93.new
         (known.loop-state.invariant.3 active) (grind) (grind with_elements)
         (grind with_elements) (grind only (facts.frame, facts.column))
-        (grind only (facts.position known.in_ok-close-2.is)) (grind only (facts.effect, known.in_ok-close-2.is)))
+        (grind only (facts.position known.in_ok-close-2.is)) (grind only (facts.effect, known.in_ok-close-2.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-close-2.is)))
 
 pub lexer-batch_step-loop-state-preserved-7 {𝓁} : lexer-batch_step-loop-state-preserved-7-goal {𝓁}
 lexer-batch_step-loop-state-preserved-7 known =
@@ -591,7 +596,8 @@ lexer-batch_step-loop-state-preserved-7 known =
       cursor.onward known.args.source.now known.loop-state.state known.borrow-close-in_125.new
         (known.loop-state.invariant.3 active) (grind) (grind with_elements)
         (grind with_elements) (grind only (facts.frame, facts.column))
-        (grind only (facts.position known.in_ok-close-3.is)) (grind only (facts.effect, known.in_ok-close-3.is)))
+        (grind only (facts.position known.in_ok-close-3.is)) (grind only (facts.effect, known.in_ok-close-3.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-close-3.is)))
 
 pub lexer-batch_step-loop-state-preserved-8 {𝓁} : lexer-batch_step-loop-state-preserved-8-goal {𝓁}
 lexer-batch_step-loop-state-preserved-8 known =
@@ -646,7 +652,8 @@ lexer-batch_step-loop-state-preserved-8 known =
                      known.loop-state-test.is, known.len.ensures.value, with_elements))
                ]
            ]))
-        (grind only emitted) (grind only (emitted, known.after-match-byte.branch)) (grind only emitted))
+        (grind only emitted) (grind only (emitted, known.after-match-byte.branch)) (grind only emitted)
+        (grind only (emitted, known.loop-state.invariant.2.1)))
 
 pub lexer-tokenize_batched-loop-state-init {𝓁} :
     lexer-tokenize_batched-loop-state-init-goal {𝓁}
