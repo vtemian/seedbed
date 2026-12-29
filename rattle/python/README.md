@@ -47,19 +47,33 @@ The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
 tokens, tree actions and a fuel budget. For every rule and choice of actions,
-once a run finishes, increasing the budget preserves the result. The
+the grammar finishes from any position through EOF within
+`(tokens.length + 1) * 199` fuel. Increasing the budget preserves every
+completed answer. The
 [recursive examples](specs/PegRuleExamples.antt) use this grammar to collect
 name positions for `dotted_name`, `attr` and `name_or_attr`.
 
-For `pass_stmt`, `break_stmt` and `continue_stmt`, the separate caller
-connects the executable `parse_rule` to this grammar. Given tokens satisfying
-`ParserInput.Ready`, it proves agreement at every positive fuel budget and
-exhibits a completed answer. A proposed grammar reply matches the parser
-result if and only if it is that rule's eventual answer. A match fixes
-the singleton tree, node kind, byte range and end offset. A miss gives
-`Ok(None)`. These three rules
-use [keyword actions](specs/KeywordGrammar.antt). Agreement with the
-executable parser for the remaining rules and full AST actions is still open.
+[RuleAgreement](specs/RuleAgreement.antt) relates all eleven parser result
+shapes to grammar values. It decodes node references against the returned
+tree and proves that a successful decoding stays unique as the arena grows.
+It distinguishes a miss, a syntax error, depth exhaustion and storage overflow.
+
+The [separate caller](obligations/src/lib.rt) connects `parse_rule` to
+the semantic grammar for five rules. Given tokens satisfying
+`ParserInput.Ready`, it proves that a proposed reply matches the returned
+result [if and only if](specs/OneToken.antt) it is the rule's eventual
+answer. A hit consumes one significant token. The public end position is
+the byte offset just past that token. A miss gives `Ok(None)`.
+
+* [Keyword statements](specs/KeywordAgreement.antt) produce a singleton
+  tree for `pass_stmt`, `break_stmt` and `continue_stmt`, with the exact
+  node kind and byte range.
+* [Target lookahead](specs/LeafRules.antt) consumes `(`, `[` or `.` and
+  returns a lookahead marker with an empty arena. The same module proves
+  that `func_type_comment` always misses in this grammar.
+
+Agreement between the executable parser and the grammar for the remaining
+194 rules and the complete set of AST actions is still open.
 
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use
