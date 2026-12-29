@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Option, Some, None, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ArrowTrialProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ArrowTrial use Answer, Verdict, Match, calls, absent, rejected, rollback, committed
+use Rattle.seedbed_typescript.specs.ArrowChoice cap as local
+
+verdict : (pos : Option ℕ) (r : Step) (s : Answer) → s ≡ local.keep r pos ↔ Verdict pos r s
+verdict None (Ok _) _ = (λ h. h, λ h. h)
+verdict None (Err e) s = (λ h. grind only (h), λ h. grind only (h))
+verdict (Some _) (Ok _) _ = (λ h. h, λ h. h)
+verdict (Some i) (Err e) s =
+    let split : (e.code ≡ 2321) ⊎ ¬ (e.code ≡ 2321) = grind in
+    (λ h. (λ hit. grind only (h, hit), λ missed. grind only (h, missed)),
+        λ h. elim split [
+            | inl hit ↦ grind only (h.0 hit, hit)
+            | inr missed ↦ grind only (h.1 missed, missed)
+        ])
+
+pub extract : {allow : Bool} {a b : Parser} {s : Answer} → (d : local.Choice allow a b s) →
+    (h : Match allow a b s) × calls h ≡ local.Required d
+extract (local.miss _) = (absent, refl)
+extract (local.failure _) = (rejected, refl)
+extract {allow} {a} {b} {s} (local.attempt {q} {x} {h} {r} _ out) =
+    elim out [
+        | inl back ↦ rw (back.1, back.2) (rollback {q = q} {x = x} {h = h} {r = r} back.0, refl)
+        | inr keep ↦ rw keep.1 (committed {q = q} {h = h} {r = r} keep.0 ((verdict h.3 r s).0 keep.2), refl)
+    ]
+
+pub replay : {allow : Bool} {a b : Parser} {s : Answer} → (h : Match allow a b s) → Children (calls h) →
+    (d : local.Choice allow a b s) × local.Required d ≡ calls h
+replay absent kids = (local.miss (project (kids _ refl)), refl)
+replay rejected kids = (local.failure (project (kids _ refl)), refl)
+replay (rollback {q} {x} {h} {r} back) kids =
+    (local.attempt {x = x} {h = h} {r = r} (project (kids _ (inl refl))) (inl (back, refl, refl)), refl)
+replay {s = s} (committed {q} {b} {h} {r} keep hit) kids =
+    (local.attempt {x = b} {h = h} {r = r} (project (kids _ (inl refl)))
+        (inr (keep, refl, (verdict h.3 r s).1 hit)), refl)

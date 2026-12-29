@@ -6,6 +6,8 @@ from Rattle.seedbed_typescript.specs.Goals use ArrowHead, arrow-probe
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.ArrowChoice cap use ResultOfChoice, Restore, keep, miss, failure, attempt
 from Rattle.seedbed_typescript.specs.ArrowChoiceProof cap use Plan
+from Rattle.seedbed_typescript.specs.ArrowRecovery use split, Colon
+from Rattle.seedbed_typescript.specs.Replay use Clear
 from Rattle.seedbed_typescript.specs.ArrowBodyDriver cap use total as body, Answer as Body
 from Rattle.seedbed_typescript.specs.ArrowProbeDriver cap use Answer as Probe
 from Rattle.seedbed_typescript.specs.BlockDriver use project
@@ -30,8 +32,12 @@ finish : (allow : Bool) (a q : Parser) (h : ArrowHead) → State a →
     Run (arrow-probe a q (Ok (Some h))) → Done cap a q (Ok tt) →
     Body (mark a) h.0 (allow || h.1) q → Answer allow a
 finish allow a q h cur probe pre (x, r, child, done, root) =
-    let cases : Restore allow h x r ⊎ ¬ (Restore allow h x r) =
-        elim r [ | Ok _ ↦ grind only (cur.1) | Err _ ↦ grind only (cur.1) ] in
+    let cases : Restore allow h q x r ⊎ ¬ (Restore allow h q x r) =
+        let decide : (stop : Type 0) → stop ⊎ ¬ stop →
+            let retry = allow ≡ false × h.1 ≡ false × h.2 ≡ true × ¬ stop × Clear r in
+            retry ⊎ ¬ retry =
+            λ _ known. grind only (known, done.2) in
+        decide (Colon h.0 q.token x r) (split h.0 q.token x r) in
     elim cases [
       | inl reset ↦
           (a, Ok false, (attempt {x = x} {r = r} (project probe) (inl (reset, refl, refl)),
