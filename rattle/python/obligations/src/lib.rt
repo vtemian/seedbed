@@ -25,6 +25,12 @@ pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
     ensures startup { scan.Startup source.now result.0 × scan.Startup source.now result.1 }
     ensures run { scan.Run false source.now result.0 × scan.Run true source.now result.1 }
     ensures steps { scan.Run false source.now result.1 }
+    ensures agreement { result.0 ≡ result.1 }
+    ensures exact {
+        (out : Result (List python.token-Token) python.error-LexError) →
+        ((result.0 ≡ out) ↔ stream.Tokens source.now out) ×
+        ((result.1 ≡ out) ↔ stream.Tokens source.now out)
+    }
     ensures rejected { scan.Rejected source.now → result.0 ≡ result.1 }
     ensures derived {
         source_text.Valid source.now 0 (length source.now) → encoding.Ready source.now →

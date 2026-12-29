@@ -2,7 +2,7 @@ from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
     error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token,
     token-TokenKind as Kind, UnexpectedByte, Number, Newline, EndOfFile
-from Rattle.seedbed_python.specs.Declaration use Initial, Ready
+from Rattle.seedbed_python.specs.Declaration use Encoding, Initial, Ready, encoding_unique
 from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
 from Rattle.seedbed_python.specs.Lines use AfterBlanks, AtRead, AtToken, between_tokens, starts_gap
 from Rattle.seedbed_python.specs.Indentation use drain, prepare, run, spaces
@@ -10,10 +10,10 @@ use Rattle.seedbed_python.specs.LexerStep as lexer
 use Rattle.seedbed_python.specs.Delimiters as d
 use Rattle.seedbed_python.specs.Numerals as num
 use Rattle.seedbed_python.specs.OperatorToken as op
-from Rattle.seedbed_python.specs.SourceText use Valid
-from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run
+from Rattle.seedbed_python.specs.SourceText use FirstError, Valid, error_bound
+from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run, Startup, startup_agree
 from RattleGenerated.Prelude use
-    List, Result, Ok, Err, None, Some, false, inl, inr, length, refl, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+    List, Result, Ok, Err, None, Some, false, inl, inr, length, refl, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from std.List use [], ◌∷◌, ◌++◌
 from native.List use get_or, replicate
 from std.Path use subst, sym
@@ -34,6 +34,12 @@ Scan s (suc n) x out =
 
 abbrev pub Complete : List ℕ → Lexer → Output → Type 0
 Complete s x out = (n : ℕ) → length s ≤ x.pos + n → Scan s n x out
+
+abbrev pub Tokens : List ℕ → Output → Type 0
+Tokens s out =
+    ((e : LexError) × (out ≡ Err e) ×
+      (FirstError s 0 e ⊎ (Valid s 0 (length s) × Encoding s (Err e)))) ⊎
+    (Valid s 0 (length s) × Ready s × (x : Lexer) × Initial s x × Scan s (length s) x out)
 
 pub data Derives (s : List ℕ) (out : Output) : Lexer → Type 0 where
     finish : {x : Lexer} → length s ≤ x.pos → out ≡ endmarker s x → Derives s out x
@@ -136,6 +142,30 @@ mod _ (s : List ℕ) (out : Output) where
   agree other first second valid ready =
       let path = complete first valid ready in
       sym (matches path.0 path.1 (path.2 (length s) (grind)) other second valid ready)
+
+  pub scanned : Run false s out → Valid s 0 (length s) → Ready s → Tokens s out
+  scanned checked valid ready =
+      let trace = complete checked valid ready in
+      inr (valid, ready, trace.0, trace.1, trace.2 (length s) (grind))
+
+  pub determines : (actual : Output) → Startup s actual → Run false s actual → Tokens s out → actual ≡ out
+  determines actual startup checked (inr path) =
+      matches path.2 path.3 path.4 actual checked path.0 path.1
+  determines actual startup checked (inl (e, same, inl bad)) =
+      let invalid : ¬ Valid s 0 (length s) =
+          λ valid. grind only (bad.2.0, error_bound s e bad (length s) valid) in
+      grind only (same, startup_agree s (inl invalid) actual (Err e) startup
+        (λ _. bad, λ valid _. absurd (invalid valid)))
+  determines actual startup checked (inl (e, same, inr declaration)) =
+      let unsupported : ¬ Ready s =
+          λ ready. grind only (encoding_unique s (Ok tt) (Err e) ready declaration.1) in
+      grind only (same, startup_agree s (inr (declaration.0, unsupported)) actual (Err e) startup
+        (λ invalid. absurd (invalid declaration.0), λ _ _. declaration.1))
+
+  pub result_iff : (actual : Output) → Startup s actual → Run false s actual → Tokens s actual →
+      ((actual ≡ out) ↔ Tokens s out)
+  result_iff actual startup checked tokens =
+      (λ same. subst (Tokens s) same tokens, determines actual startup checked)
 
 mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
     (direct : starts_gap (get_or s x.pos 0) ≡ false) where

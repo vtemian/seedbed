@@ -3,6 +3,8 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
+    tokenizers-returns-clause-agreement-goal,
+    tokenizers-returns-clause-exact-goal,
     tokenizers-returns-clause-rejected-goal,
     tokenizers-returns-clause-derived-goal,
     tokenizers-returns-clause-spaced-goal,
@@ -14,10 +16,26 @@ from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
 from Rattle.seedbed_python.specs.StreamExamples use if_name, bad_join
-from Rattle.seedbed_python.specs.TokenStream use exact
+from Rattle.seedbed_python.specs.TokenStream use exact, determines, result_iff
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
 from RattleGenerated.Prelude use false, true
 from std.Path use subst
+
+pub tokenizers-returns-clause-agreement {𝓁} : tokenizers-returns-clause-agreement-goal {𝓁}
+tokenizers-returns-clause-agreement known =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    determines known.args.source.now b.result a.result
+      (grind only (a.ensures.text, a.ensures.encoding)) a.ensures.run b.ensures.tokens
+
+pub tokenizers-returns-clause-exact {𝓁} : tokenizers-returns-clause-exact-goal {𝓁}
+tokenizers-returns-clause-exact known out =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    (result_iff known.args.source.now out a.result
+       (grind only (a.ensures.text, a.ensures.encoding)) a.ensures.run a.ensures.tokens,
+     result_iff known.args.source.now out b.result
+       (grind only (b.ensures.text, b.ensures.encoding)) b.ensures.steps b.ensures.tokens)
 
 pub tokenizers-returns-clause-rejected {𝓁} : tokenizers-returns-clause-rejected-goal {𝓁}
 tokenizers-returns-clause-rejected known bad =
