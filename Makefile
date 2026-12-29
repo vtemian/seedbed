@@ -29,7 +29,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 .PHONY: translate-rust verify-rust verify-rust-translation
-.PHONY: translate-php verify-php verify-php-translation
+.PHONY: php-grammar translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -58,8 +58,11 @@ test:
 core:
 	$(PYTHON) tools/check_core.py
 
-grammar: ts-grammar
+grammar: ts-grammar php-grammar
 	$(PYTHON) tools/check_grammar.py
+
+php-grammar:
+	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
 generate: ts-generate
 	$(PYTHON) tools/gen_xid.py
@@ -290,16 +293,17 @@ translate-php: tools
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_php.llbc -dest lean -subdir SeedbedPHP -split-files -loops-to-rec -max-heartbeats 3000000
 
 define check_php_translation
-	git ls-files --error-unmatch -- lean/SeedbedPHP/Funs.lean
+	git ls-files --error-unmatch -- lean/SeedbedPHP/Types.lean lean/SeedbedPHP/Funs.lean
 	git diff --exit-code -- lean/SeedbedPHP
-	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPHP)"
+	test -z "$$(git ls-files --others -- lean/SeedbedPHP)"
 endef
 
-verify-php-translation:
+verify-php-translation: php-grammar
 	$(check_php_translation)
 	$(MAKE) translate-php
 	$(check_php_translation)
 	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/SeedbedPHP
+	test -s lean/Proofs/PHP/Coverage.lean
 
 verify-php: verify-php-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/PHP lean/Spec/PHP

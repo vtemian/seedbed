@@ -1,0 +1,31 @@
+import Proofs.PHP.Source
+import Spec.PHP.Examples
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_php
+
+theorem coverage.read_byte : ∀ (source : Slice U8) (pos : Usize),
+    read_byte source pos ⦃ r => r.map (·.val) = Spec.PHP.readByte (specSource source) pos.val ⦄ :=
+  @read_byte_spec
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let checkModule (decl expected : Name) : Elab.Command.CommandElabM Unit := do
+    let some i := env.getModuleIdxFor? decl | throwError "Missing import for {decl}"
+    unless env.header.moduleNames[i]! == expected do
+      throwError "Expected {decl} in {expected}"
+  for (fn, witness, origin) in [(``read_byte, ``coverage.read_byte, `Proofs.PHP.Source)] do
+    let proof := fn.appendAfter "_spec"
+    checkModule fn `SeedbedPHP.Funs
+    checkModule proof origin
+    let .defnInfo _ ← getConstInfo fn | throwError "Expected a definition for {fn}"
+    let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
+    let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
+    unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
+      throwError "Incorrect witness for {proof}"
+    for dep in ← collectAxioms witness do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
+        throwError "Unexpected assumption {dep} in {witness}"
+
+end seedbed_php

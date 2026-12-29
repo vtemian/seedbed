@@ -29,6 +29,21 @@ class ImportTests(unittest.TestCase):
         self.write("Spec/TypeScript/Source.lean", "def size := 1")
         self.assertEqual(check_imports(self.root), [])
 
+    def test_php_imports_are_independent(self) -> None:
+        self.write(self.shared, "import Init")
+        self.write("Spec/TypeScript/File.lean", "import Init")
+        self.assertTrue(check_imports(self.root, "PHP"))
+        self.write("Spec/PHP.lean", "import Spec.PHP.Tags")
+        self.write("Spec/PHP/Tags.lean", "import Std")
+        self.assertEqual(check_imports(self.root, "PHP"), [])
+        for module in ("SeedbedPHP.Funs", "Proofs.PHP.Source", "Spec.Lexical.SourceCharacter",
+                       "Spec.TypeScript.File", "Aeneas", "Spec.PHP.Missing"):
+            self.write("Spec/PHP/Tags.lean", f"import {module}")
+            self.assertEqual(check_imports(self.root, "PHP"), [
+                f"Spec/PHP/Tags.lean: forbidden PHP spec import {module}",
+            ])
+        self.assertEqual(check_imports(self.root), [])
+
     def test_only_shared_character_spec_is_allowed_and_must_exist(self) -> None:
         self.write("Spec/TypeScript/Source.lean", "import Spec.Lexical.SourceCharacter")
         self.assertIn("Spec.Lexical.SourceCharacter", check_imports(self.root)[0])
