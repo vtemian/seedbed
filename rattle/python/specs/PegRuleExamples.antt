@@ -1,11 +1,14 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use token-Token as Token, token-TokenKind as Kind, Name, Dot, EndOfFile
 from Rattle.seedbed_python.specs.Peg use
-    Tree, Reader, Reply, hit, miss, timeout, val, seq, nil, snoc, alt, tok,
-    sequence, choice, branch, read, terminal, drive
+    Tree, Reply, hit, miss, timeout, val, seq, nil, snoc, alt, tok,
+    sequence, choice, drive, fatal, many, empty, absent
+from Rattle.seedbed_python.specs.Keywords use codes
 from Rattle.seedbed_python.specs.PegRules use
-    Bodies, StableBodies, Seeds, lookup, keep, reference, run, parse, Answer, of_fuel
-from Rattle.seedbed_python.specs.PegStability use same, branch_ext, read_cons, alt_cons
+    Bodies, Seeds, lookup, keep, reference, run, parse, Answer, of_fuel
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, atom, soft, ref, group, choose, next, end, alternative, none, bodies, stable, eval,
+    ahead, opt, loop, separated, commit
 from RattleGenerated.Prelude use Bool, List, Option, Some, true, false, refl, ℕ, ◌+◌, ◌≡◌
 from std.List use [], ◌∷◌, ◌++◌
 
@@ -34,23 +37,23 @@ t k i = record { kind = k; range = record { start = i; end = i + 1 } }
 abbrev xs : List Token
 xs = [ t Name 0, t Dot 1, t Name 2, t Dot 3, t Name 4, t Dot 5, t EndOfFile 6 ]
 
-abbrev name : Reader (List ℕ)
-name = terminal xs (λ token. elim token.kind [ | Name ↦ true | _ ↦ false ]) false
+abbrev name : Syntax Rule expr
+name = atom (λ token. elim token.kind [ | Name ↦ true | _ ↦ false ]) false
 
-abbrev dot : Reader (List ℕ)
-dot = terminal xs (λ token. elim token.kind [ | Dot ↦ true | _ ↦ false ]) false
+abbrev dot : Syntax Rule expr
+dot = atom (λ token. elim token.kind [ | Dot ↦ true | _ ↦ false ]) false
+
+abbrev suffix : Rule → Syntax Rule expr
+suffix r = group (next (ref r) (next dot (next name end)))
+
+abbrev grammar : Rule → Syntax Rule expr
+grammar dotted = choose (alternative (suffix dotted) (alternative (group (next name end)) none))
+grammar attr = choose (alternative (suffix name_or_attr) none)
+grammar name_or_attr = choose (alternative (group (next (ref attr) end))
+    (alternative (group (next name end)) none))
 
 abbrev body : Bodies Rule (List ℕ)
-body call dotted = choice [
-    branch [ read (call dotted), read dot, read name ], branch [ read name ]
-] 0
-body call attr = choice [ branch [ read (call name_or_attr), read dot, read name ] ] 0
-body call name_or_attr = choice [ branch [ read (call attr) ], branch [ read name ] ] 0
-
-stable : StableBodies body
-stable f g h dotted = alt_cons (branch_ext (read_cons (h dotted) (λ _ _ _. same))) (λ _ _. same) 0
-stable f g h attr = alt_cons (branch_ext (read_cons (h name_or_attr) (λ _ _ _. same))) (λ _ _. same) 0
-stable f g h name_or_attr = alt_cons (branch_ext (read_cons (h attr) (λ _ _ _. same))) (λ _ _. same) 0
+body = bodies [] xs grammar
 
 abbrev build : Rule → ℕ → ℕ → Tree (List ℕ) → List ℕ
 build _ _ _ (alt (suc zero) (seq (snoc nil (tok i)))) = [ i ]
@@ -63,20 +66,20 @@ abbrev parse_name : ℕ → Rule → ℕ → Reply (List ℕ)
 parse_name = parse equal xs left leader body build
 
 pub direct : parse_name 1 dotted 0 ≡ hit [ 0, 2, 4 ] 5
-unfolding run lookup keep sequence choice drive
+unfolding run lookup keep sequence choice drive eval
 direct = refl
 
 pub indirect : parse_name 2 attr 0 ≡ hit [ 0, 2, 4 ] 5
-unfolding run lookup keep sequence choice drive
+unfolding run lookup keep sequence choice drive eval
 indirect = refl
 
 pub eventual : Answer equal xs left leader body build attr 0 (hit [ 0, 2, 4 ] 5)
-eventual = of_fuel equal xs left leader body build stable 2 attr 0 _ (grind) indirect
+eventual = of_fuel equal xs left leader body build (stable [] xs grammar) 2 attr 0 _ (grind) indirect
 
 pub depth_and_miss :
     (parse_name 0 dotted 0 ≡ timeout) × (parse_name 1 attr 0 ≡ timeout) ×
     (parse_name 2 attr 4 ≡ miss) × (parse_name 3 name_or_attr 4 ≡ hit [ 4 ] 5)
-unfolding run lookup keep sequence choice drive
+unfolding run lookup keep sequence choice drive eval
 depth_and_miss = (refl, refl, refl, refl)
 
 pub shadow :
@@ -86,3 +89,27 @@ pub shadow :
     (reference equal (λ _ _ _. timeout) seeds dotted 0 ≡ timeout)
 unfolding lookup
 shadow = (refl, refl, refl)
+
+abbrev test : Syntax Rule expr → ℕ → Reply (Tree ℕ)
+test e = eval (codes "_.x.y.") xs (λ _ _. timeout) e
+
+pub lookahead :
+    (test (soft (codes "_")) 0 ≡ hit (tok 0) 1) ×
+    (test (soft (codes "_")) 2 ≡ miss) ×
+    (test (ahead true name) 0 ≡ hit empty 0) ×
+    (test (ahead false name) 1 ≡ hit empty 1) ×
+    (test (opt dot) 0 ≡ hit absent 0)
+unfolding eval
+lookahead = (refl, refl, refl, refl, refl)
+
+pub repetition :
+    (test (separated dot name) 0 ≡ hit (many (snoc (snoc (snoc nil (tok 0)) (tok 2)) (tok 4))) 5) ×
+    (test (loop true dot) 0 ≡ miss) × (test (loop false dot) 0 ≡ hit (many nil) 0)
+unfolding eval drive
+repetition = (refl, refl, refl)
+
+pub committed :
+    (test (choose (alternative (group (commit (next dot end))) (alternative name none))) 0 ≡ miss) ×
+    (test (atom (λ _. false) true) 0 ≡ fatal) × (test (choose none) 0 ≡ miss)
+unfolding eval sequence choice
+committed = (refl, refl, refl)

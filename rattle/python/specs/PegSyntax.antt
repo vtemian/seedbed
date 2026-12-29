@@ -1,0 +1,110 @@
+from Rattle.seedbed_python.types use token-Token as Token, Name
+from Rattle.seedbed_python.specs.Keywords use matches, matches_iff
+from Rattle.seedbed_python.specs.ParserInput use SameText, SoftKeyword
+from Rattle.seedbed_python.specs.Peg use
+    Reader, Item, read, cut, terminal, choice, branch, optional, repeat, gather, look, hit, tok
+from Rattle.seedbed_python.specs.PegRules use Calls, Bodies, StableBodies
+from Rattle.seedbed_python.specs.PegStability use
+    Stable, Seq, Alts, same, read_cons, cut_cons, alt_cons, branch_ext,
+    optional_ext, repeat_ext, gather_ext, look_ext
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, false, true, leb, length, ℕ, ◌+◌, ◌&&◌, ◌≡◌, ◌↔◌, refl
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+
+pub data Part : Type 0 where
+    expr : Part
+    items : Part
+    alternatives : Part
+
+pub data Syntax (R : Type 0) : Part → Type 0 where
+    atom : (Token → Bool) → Bool → Syntax R expr
+    soft : List ℕ → Syntax R expr
+    ref : R → Syntax R expr
+    opt : Syntax R expr → Syntax R expr
+    loop : Bool → Syntax R expr → Syntax R expr
+    separated : Syntax R expr → Syntax R expr → Syntax R expr
+    ahead : Bool → Syntax R expr → Syntax R expr
+    group : Syntax R items → Syntax R expr
+    choose : Syntax R alternatives → Syntax R expr
+    end : Syntax R items
+    next : Syntax R expr → Syntax R items → Syntax R items
+    commit : Syntax R items → Syntax R items
+    none : Syntax R alternatives
+    alternative : Syntax R expr → Syntax R alternatives → Syntax R alternatives
+
+abbrev pub Code : Type 0 → Part → Type 0
+Code V expr = Reader V
+Code V items = List (Item V)
+Code V alternatives = List (Reader V)
+
+abbrev pub accepts : List ℕ → List ℕ → Token → Bool
+accepts s word t = elim t.kind [
+  | Name ↦ leb t.range.start t.range.end && leb t.range.end (length s) &&
+      matches s t.range.start t.range.end word
+  | _ ↦ false
+]
+
+pub accepts_iff : (s word : List ℕ) (t : Token) →
+    (accepts s word t ≡ true) ↔ ((t.kind ≡ Name) × SameText s t.range word)
+accepts_iff s word t =
+    let meaning = matches_iff s t.range.start t.range.end word in
+    (λ h. (grind only h, (meaning (grind only h) (grind only h)).0 (grind only h)),
+     λ h. grind only (h.0, h.1.0, h.1.1, (meaning h.1.0 h.1.1).1 h.1))
+
+abbrev Extends : {V : Type 0} (k : Part) → Code V k → Code V k → Type 0
+Extends expr = Stable
+Extends items = Seq
+Extends alternatives = Alts
+
+mod _ {R V : Type 0} (s : List ℕ) (xs : List Token) where
+  mod _ (call : Calls R V) where
+    unfoldable pub eval : {k : Part} → Syntax R k → Code V k
+    eval (atom test force) = terminal xs test force
+    eval (soft word) = terminal xs (accepts s word) false
+    eval (ref r) = call r
+    eval (opt e) = optional (eval e)
+    eval (loop required e) = repeat xs required (eval e)
+    eval (separated sep e) = gather xs (eval sep) (eval e)
+    eval (ahead positive e) = look positive (eval e)
+    eval (group es) = branch (eval es)
+    eval (choose es) = choice (eval es) 0
+    eval end = []
+    eval (next e es) = read (eval e) ∷ eval es
+    eval (commit es) = cut ∷ eval es
+    eval none = []
+    eval (alternative e es) = eval e ∷ eval es
+
+    pub soft_iff : (word : List ℕ) (p : ℕ) →
+        (eval (soft word) p ≡ hit (tok p) (p + 1)) ↔ SoftKeyword s xs p word
+    unfolding eval
+    soft_iff word p = at_token (get_elem? xs p) refl
+      where
+        at_token : (t : Option Token) → get_elem? xs p ≡ t →
+            (eval (soft word) p ≡ hit (tok p) (p + 1)) ↔ SoftKeyword s xs p word
+        at_token None seen = grind only seen
+        at_token (Some t) seen = grind only (seen, accepts_iff s word t)
+
+  mod _ (f g : Calls R V) (h : (r : R) → Stable (f r) (g r)) where
+    extend : {k : Part} (e : Syntax R k) → Extends {V = V} k (eval f e) (eval g e)
+    unfolding eval
+    extend (atom _ _) = λ _. same
+    extend (soft _) = λ _. same
+    extend (ref r) = h r
+    extend (opt e) = optional_ext (extend e)
+    extend (loop required e) = repeat_ext xs required (extend e)
+    extend (separated sep e) = gather_ext xs (extend sep) (extend e)
+    extend (ahead positive e) = look_ext positive (extend e)
+    extend (group es) = branch_ext (extend es)
+    extend (choose es) = extend es 0
+    extend end = λ _ _ _. same
+    extend (next e es) = read_cons (extend e) (extend es)
+    extend (commit es) = cut_cons (extend es)
+    extend none = λ _ _. same
+    extend (alternative e es) = alt_cons (extend e) (extend es)
+
+  abbrev pub bodies : (R → Syntax R expr) → Bodies R V
+  bodies grammar call r = eval call (grammar r)
+
+  pub stable : (grammar : R → Syntax R expr) → StableBodies (bodies grammar)
+  stable grammar f g h r = extend f g h (grammar r)
