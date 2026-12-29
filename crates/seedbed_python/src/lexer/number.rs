@@ -198,3 +198,66 @@ fn starts_with(source: &[u8], pos: usize, word: &[u8]) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{LexError, end_of_number, lex_number};
+
+    #[test]
+    fn number_boundary_checks_every_following_byte() {
+        assert!(matches!(end_of_number(b"7", 1), Ok(1)));
+        for byte in u8::MIN..=u8::MAX {
+            let result = end_of_number(&[b'7', byte], 1);
+            if byte.is_ascii_alphanumeric() || byte == b'_' {
+                assert!(matches!(
+                    result,
+                    Err(LexError::UnexpectedByte { offset: 1 })
+                ));
+            } else {
+                assert!(matches!(result, Ok(1)));
+            }
+        }
+    }
+
+    #[test]
+    fn decimal_integers_keep_zero_errors_and_float_suffixes() {
+        for value in ["0", "00", "0_0", "7", "12_345"] {
+            let source = alloc::format!("x={value},");
+            let end = source.len() - 1;
+            assert!(matches!(lex_number(source.as_bytes(), 2), Ok(n) if n == end));
+        }
+        for suffix in [".", "e3", "E+3", "j", "J"] {
+            let source = alloc::format!("x=01{suffix}");
+            assert!(matches!(lex_number(source.as_bytes(), 2), Ok(n) if n == source.len()));
+        }
+        for source in ["x=01", "x=0_1,", "x=01if", "x=01bad"] {
+            assert!(matches!(
+                lex_number(source.as_bytes(), 2),
+                Err(LexError::UnexpectedByte { offset: 2 })
+            ));
+        }
+    }
+
+    #[test]
+    fn keyword_exceptions_distinguish_words_from_prefixes() {
+        for suffix in ["and", "else", "for", "not", "or", "if", "in", "is"] {
+            let source = alloc::format!("0.5{suffix}+");
+            assert!(matches!(lex_number(source.as_bytes(), 0), Ok(3)));
+        }
+        for suffix in ["if", "in", "is"] {
+            for next in ["x", "_", "1", "π"] {
+                let source = alloc::format!("0.5{suffix}{next}");
+                assert!(matches!(lex_number(source.as_bytes(), 0), Ok(3)));
+            }
+        }
+        for suffix in ["and", "else", "for", "not", "or"] {
+            for next in ["x", "_", "1", "π"] {
+                let source = alloc::format!("0.5{suffix}{next}");
+                assert!(matches!(
+                    lex_number(source.as_bytes(), 0),
+                    Err(LexError::UnexpectedByte { offset: 3 })
+                ));
+            }
+        }
+    }
+}

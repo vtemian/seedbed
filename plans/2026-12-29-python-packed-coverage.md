@@ -31,7 +31,7 @@ table is a requirement until the proof column identifies its witness.
 
 | Area | Required result | Rust | Lean proof | Tests and measurements |
 | --- | --- | --- | --- | --- |
-| Number boundaries | Same end or lexical error for every suffix | Open | Open | Open |
+| Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
 | Memo | Eight bytes per common row, lossless promotion and sharing | Open | Open | Open |
 | Token storage | Twelve bytes per common token, exact filter and wide spans | Open | Open | Open |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
@@ -99,3 +99,135 @@ the node reservation account for substantial space even before any
 memo or list allocation. Count wide exceptions in any layout comparison.
 The pinned Charon and Aeneas run reproduced both tracked Python Lean
 files exactly. Translation alone does not check the proofs.
+
+The reference commit with this report, `a46ffce9`, passed the full
+pre-commit hook on Spark. The CPython oracle matched 67 sets of token
+spans and 1,915 trees. Both implementations refused 74 token fixtures
+and 884 tree fixtures. The final Lake build completed 9,812 jobs with
+warnings treated as errors. With dependencies cached and no prior local
+proof build, the whole hook took 3 h 7 min 39 s on two CPUs. That time
+includes both languages, regeneration, comparisons and tests.
+
+### Streaming qualification
+
+The project drivers use ordinary release builds from
+`tools/perf/projects/Cargo.toml` with its lockfile and no training.
+Seedbed occupies 740,512 bytes and Ruff 0.0.15 occupies 1,921,808 bytes.
+The SHA-256 digests in that order are
+`c52fb9df86a34125efc508fa43d961e762b63139b3220ff941b5f1ec5cda618e`
+and `be33e7cbe378a6d44e16653c2de1b2721a6757dc936d47b5a52425627f75d9cd`.
+
+All five project inventories matched the digests in `projects.py`.
+Both parsers rejected the intentional syntax error in Django. Both
+rejected the ISO-8859-1 and KOI8-R modules and the two bad syntax files
+in the standard library. Seedbed also rejected `bad_coding.py`,
+`bad_coding2.py` and `coding20731.py`. The table uses only the common
+files. Adding one EOF token per file to Ruff's counts gave the same
+token totals in every corpus.
+
+On Spark CPU 19, `projects.compare` warmed up both drivers and rotated
+their order in two fresh-process rounds in path order. Times include
+destruction and exclude reading the source. RSS is the median process
+high-water mark. Two rounds establish the workloads for later comparisons.
+
+| Corpus | Files | Bytes | Rust ms | Ruff ms | Rust KiB | Ruff KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPython Lib | 1,866 | 36,995,931 | 206.98–209.00 | 256.86–257.04 | 15,564 | 8,094 |
+| Django | 2,817 | 17,949,189 | 105.02–105.31 | 120.97–122.29 | 10,460 | 5,948 |
+| pandas | 1,416 | 20,540,030 | 132.34–134.42 | 158.71–158.81 | 8,700 | 5,004 |
+| SymPy | 1,572 | 26,377,673 | 186.36–191.38 | 239.44–239.64 | 23,418 | 11,736 |
+| PyTorch | 3,985 | 75,526,658 | 434.25–438.88 | 523.84–524.32 | 31,680 | 13,752 |
+| Home Assistant | 15,078 | 90,592,125 | 452.89–463.37 | 591.65–599.44 | 10,476 | 5,260 |
+
+With Valgrind 3.22, `tools/perf/compare.py` measured 9,352 allocations
+and 12,562,052 bytes for one repetition of all four stages after
+subtracting startup. Its sample is `ast.py`, `tokenize.py`,
+`collections/__init__.py` and `json/decoder.py`. On those four source
+files the streaming Rust driver used 9,888,473 Callgrind instructions.
+Among individually visible functions, name scanning took 6.68%, operator
+scanning 4.09% and node insertion 3.20%. Inlining left 24.17% attributed
+to `main`. These shares describe this sample and build only.
+
+## Number boundaries
+
+The ordinary end of a number is EOF or a byte outside the ASCII name
+continuation set. Only a possible continuation needs the eight keyword
+probes. `Spec.Lexical.keyword_after_number` distinguishes complete words
+(`and`, `else`, `for`, `not`, `or`) from prefixes (`if`, `in`, `is`).
+The reference model in `NumberModel.lean` checks the keyword first.
+The first trial reversed the order of those tests. The second also
+returned directly from `lex_decimal` through `end_of_number` after
+checking leading zeros when the next byte was outside `.eEjJ`. The
+third added `#[cold]` and `#[inline(never)]` to `keyword_follows`.
+
+The first two trials passed `lake build --wfail Proofs.Lexical.NumberScan`
+after Charon and Aeneas translation. The revised `end_of_number_eq`
+proved equality through `specEnd`, which is injective on the returned
+end or lexical error. The second trial also proved the direct exit in
+`lex_decimal_eq` and the bounds in `lex_decimal_spec`. With imports
+cached, the two changed proof modules took 8.4 and 5.6 seconds on Spark.
+The third trial measured compiler hints only. It had no separate proof.
+The committed implementation and proofs stay at the reference version.
+
+The unit cases exercise the boundary helper on EOF and all 256 bytes,
+then exercise the whole number scanner on the eight keywords followed
+by punctuation, letters, digits, underscores and a non-ASCII letter.
+They distinguish a leading zero error from a valid float or imaginary
+number and check that an error points to the first zero.
+The tokenizer fixture `numbers_keyword_after.py` checks how scanning
+continues after these numbers, including the byte ranges of longer names.
+
+An isolated probe compared `lex_number` with the reference at byte 3
+after `π=`. Append every byte string of length zero, one or two to each
+of these prefixes, including bytes that would fail UTF-8 validation.
+
+```text
+0 00 1 1_000 0x_a 0o7 0b1 0b2 0X 0__ 02 3.4 .5 2j 2e 2.e- 3E+4 1.2e0J
+1and 1else 1for 1not 1or 1if 1in 1is
+```
+
+In both proved trials all 1,710,618 calls agreed on the end byte or on
+`UnexpectedByte` and its offset. This exercises the scanner below the
+UTF-8 check.
+
+### Measuring the number scanner
+
+The first candidate changed just the order of the two boundary tests.
+With the same untrained release profile on CPU 19, the four-file DHAT
+sample used 30,529,184 instructions, down from 30,551,236. Allocation
+counts, allocated bytes and executable sizes stayed the same.
+
+The first stage run had a reference outlier of 1,751 ms on the
+standard library. For the repeat, warm each stage executable once,
+then run three repetitions per fresh process in order ABBA BAAB.
+A is the reference and B the candidate. The numeric input is 4,096
+copies of the following line, each with a final LF.
+
+```python
+x = [0, 7, 42, 0x7, 1_000, 2.75, .5j, 1e5, 65_536, 18, 1234567]
+```
+
+Median tokenization on that input fell from 0.546 to 0.535 ms.
+On the standard library it went from 73.94 to 74.16 ms. For the
+streaming comparison run `projects.compare` for six rounds in path
+order on the same common files as above. Sum the six corpora in each
+round and compare each sum with the reference from that round. The
+median elapsed time change was +0.44%, ranging from −1.23% to +1.47%.
+The isolated branch reorder gave no clear overall gain.
+
+Each trial below used a fresh matched reference run. Negative values
+mean less time. The last column is the range of paired changes over the
+six rounds of the streaming comparison.
+
+| Trial | Lib tokenize | Numeric tokenize | Six corpora median | Six corpora range |
+| --- | ---: | ---: | ---: | ---: |
+| Byte first | +0.29% | −2.02% | +0.44% | −1.23% to +1.47% |
+| Also skip float probes | +1.04% | +1.85% | −0.67% | −1.27% to +0.47% |
+| Also isolate keyword probes | +1.05% | −6.54% | +0.03% | −1.02% to +0.81% |
+
+Neither later trial changed the DHAT allocation count or total. In both,
+even the fastest standard library tokenization took longer than the
+slowest reference tokenization. For example, with the compiler hints
+the ranges were 74.21–74.63 ms and 73.34–74.07 ms respectively. None
+of these trials justifies replacing the standard path. A separate packed
+batch scanner can test direct digit dispatch before the number parser.
