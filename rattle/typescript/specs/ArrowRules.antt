@@ -5,6 +5,7 @@ from RattleGenerated.Prelude use ◌+◌, Option, None, Some, length
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, last
 from Rattle.seedbed_typescript.specs.ArrowReturn use Doc
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, ModifierKind, ContextName
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, SameLine
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
@@ -91,8 +92,13 @@ Ambiguous p head tail =
     (head ≡ 19) ⊎ (head ≡ 23) ⊎
     (((head ≡ 110) ⊎ ContextName p head) × ((tail ≡ 28) ⊎ (tail ≡ 64) ⊎ (tail ≡ 22)))
 
+abbrev pub ExcludedAngle : Parser → Type 0
+ExcludedAngle p =
+    let k = (nth p 1).0 in
+    p.token.kind ≡ 30 × (p.tsx ≡ true ⊎ ¬ ((k ≡ 87) ⊎ ContextName p k))
+
 abbrev pub Excluded : Parser → Type 0
-Excluded p = Angle p ⊎ (p.token.kind ≡ 21 × (head tail : ℕ) ×
+Excluded p = ExcludedAngle p ⊎ (p.token.kind ≡ 21 × (head tail : ℕ) ×
     Nth p 1 head × Nth p 2 tail × ¬ (Ambiguous p head tail))
 
 abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0

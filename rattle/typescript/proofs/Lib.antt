@@ -115,9 +115,11 @@ from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-emit-returns
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
 use Rattle.seedbed_typescript.specs.Arrows as arrow
-from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal,
+    parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
-from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal,
+    parser-expression-arrow_start-returns-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
 use Rattle.seedbed_typescript.specs.Modules as modules
@@ -599,6 +601,11 @@ parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation known
     rw (parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known (grind))
         (links.checked-arrow-probe (arrow.excluded known.prove (grind) (grind) (grind)) tt)
 
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar {𝓁} :
+    parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar known =
+    checked-phrase.look (parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation known).1
+
 pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-clause-rollback known = λ _.
     let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-clause-frame known) (grind with_elements) in
@@ -609,6 +616,11 @@ pub parser-expression-arrow_start-returns-clause-derivation {𝓁} :
 parser-expression-arrow_start-returns-clause-derivation known =
     rw (parser-expression-arrow_start-returns-clause-rollback known (grind))
         (links.checked-arrow-probe (arrow.rollback known.prove-2.0 (grind) (grind)) known.prove-2.1)
+
+pub parser-expression-arrow_start-returns-clause-grammar {𝓁} :
+    parser-expression-arrow_start-returns-clause-grammar-goal {𝓁}
+parser-expression-arrow_start-returns-clause-grammar known =
+    checked-phrase.look (parser-expression-arrow_start-returns-clause-derivation known).1
 
 pub parser-types-function_type-returns-then-matches-2-clause-rollback {𝓁} : parser-types-function_type-returns-then-matches-2-clause-rollback-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-rollback known =

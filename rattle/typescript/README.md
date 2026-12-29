@@ -2052,15 +2052,15 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-six of the 54 goal constructors have separate bodies
+statement series. Thirty-seven of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`
-`field`, `arrow-signature`, `arrow`, `precedence` and `rejected-infix`.
-The other 18 use
+`modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
+`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence` and `rejected-infix`.
+The other 17 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2082,7 +2082,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 18 pending child bodies remain.
+structural check rules. The same 17 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -2502,10 +2502,63 @@ the node.
 
 [ArrowLook](specs/ArrowLook.antt) proves that candidate detection, the async prefix, TSX
 generic lookahead, typed parameter lookahead and a single unparenthesized parameter agree.
+In TS a less-than token starts a speculative signature only before `const` or
+a name allowed in the current await and yield context. The `arrow-angle`
+cases include empty lists and `<in T>`. Both used to reach a successful
+signature and consume the arrow. A declined probe restores the original
+state even after an `async` prefix.
+
+In TSX the separator after `const` is read at offset three in the token
+sequence. TypeScript 5.9.3 also takes this branch without first requiring
+a property name after `const`. The [Lean rule](../../lean/Spec/TypeScript/Full/Rules/ArrowProbe.lean)
+requires a name. The diagnostic on malformed input can still differ from
+the compiler, for example on `let f = <const {},>(x) => x;`.
+
+[ArrowStart](specs/ArrowStart.antt) states the four decisions in terms of
+token kinds at fixed positions. [ArrowStartProof](specs/ArrowStartProof.antt)
+proves both directions for each decision. A name followed by `=>` is a
+candidate. In `async => x` the async token is the parameter. Otherwise
+an async prefix emits the modifier and leaves the line check to its
+caller. A parenthesized head can commit on a typed or optional parameter,
+a modifier followed by a name other than `as`, an ellipsis, or a closing
+parenthesis followed by `=>`, `:` or `{`. Exclusion applies only after the
+definite test fails. Moving the TSX separator test from position three
+to two after `const` broke the generic case of the proof.
+
+Head selection alone does not determine the compiler's error recovery.
+With `let f = <const #k,>(x) => x;` the compiler recovers the private
+name, completes the arrow and reports TS18016. Replacing `#k` with
+`extends` or omitting it gives TS1359. Rattle rolls back the speculative
+signature and reports the fallback error. Both prefixes, with and without
+`async`, agree with the compiler when the `=> x` suffix is removed.
+
 [ArrowProbeProof](specs/ArrowProbeProof.antt) combines these results with the signature step.
 It compares the restored state on a newline, JSX choice or failed speculation, and the
 consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature
 to roll back diagnostic 2321 broke agreement between rejection and rollback.
+
+[ArrowProbeGrammar](specs/ArrowProbeGrammar.antt) gives the probe a
+separate body in the recursive grammar. A simple parameter emits an
+identifier and closes a parameter node. After an async modifier its
+arrow must follow on the same line. Compound heads request a signature,
+including on a failed tentative parse. A definite head propagates any
+signature failure. An ambiguous head propagates exhaustion and can roll
+back an ordinary failure.
+
+The final decision can restore the original state, report a missing
+arrow, defer the diagnostic at an opening brace or consume the arrow.
+The return annotation flag depends on the final row and the number of
+rows added. [Correspondence](specs/ArrowProbeCorrespondence.antt)
+preserves every requested signature in both directions, including the
+state reached before a rollback.
+
+All nine returns of `arrow_start` require
+[PhraseResult.ArrowProbe](specs/PhraseResult.antt). A proposed state
+and probe result have a derivation at depth cap 256 if and only if
+they equal the returned pair. This includes the flags and deferred
+byte offset on a successful probe. An ordinary result persists at
+larger caps. [Ready](specs/DepthRoom.antt) at phase 1 rules out a
+depth error.
 
 [ArrowChoice](specs/ArrowChoice.antt) distinguishes an absent head, a failed
 probe and a provisional body. In the middle arm of a conditional, an

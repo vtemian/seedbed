@@ -1,0 +1,133 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌+◌, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Name, Nth, ContextName, ModifierKind
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+from Rattle.seedbed_typescript.specs.ArrowPrediction 0 use definite
+from Rattle.seedbed_typescript.specs.ArrowStart use kind, Word, Lead, Prefix, Possible, Excluded,
+    Separator, Generic, Typed, Modified, Parenthesized, Certain
+use Rattle.seedbed_typescript.specs.ArrowRules 0 as rule
+
+seen : (p : Parser) (i : ℕ) {k : ℕ} → Nth p i k → kind p i ≡ k
+seen p i d = (nth p i).2.0 _ d
+
+word : (p : Parser) (k : ℕ) → ContextName p k ↔ Word p k
+word p k = grind
+
+pub lead : (a : Parser) (b : Bool) → rule.Candidate a b ↔ ((b ≡ true) ↔ Lead a)
+lead a b =
+    let k = a.token.kind in
+    let any = rule.Compound k ⊎ (k ≡ 134) in
+    let cases : any ⊎ (¬ any × ¬ (Name k)) ⊎ (¬ any × Name k) = grind in
+    (λ d. elim cases [
+      | inl hit ↦ grind only (hit, d.0 hit)
+      | inr (inl other) ↦ grind only (other, d.1 other.0 other.1)
+      | inr (inr name) ↦
+          let n = d.2 name.0 name.1 in
+          grind only (name, n.2, seen a 1 n.1)
+    ], λ h. (λ hit. grind only (hit, h), λ other miss. grind only (other, miss, h),
+        λ other name. (kind a 1, (nth a 1).1, grind only (other, name, h))))
+
+pub prefix : (a p : Parser) (async : Bool) → rule.Prefix a p async ↔ Prefix a p async
+prefix a p async =
+    (λ d.
+        let cases : (a.token.kind ≡ 134) ⊎ ¬ (a.token.kind ≡ 134) = grind in
+        let kw : (async ≡ true) ↔ (a.token.kind ≡ 134 × ¬ (kind a 1 ≡ 39)) = elim cases [
+          | inl hit ↦ let n = d.1 hit in grind only (hit, n.2, seen a 1 n.1)
+          | inr other ↦ grind only (other, d.2 other)
+        ] in
+        (((lead a true).0 d.0).0 refl, kw, d.3, d.4),
+     λ h. ((lead a true).1 (λ _. h.0, λ _. refl),
+        λ hit. (kind a 1, (nth a 1).1, grind only (hit, h.1)),
+        λ other. grind only (other, h.1), h.2, h.3))
+
+possible : (p : Parser) (h t : ℕ) → rule.Ambiguous p h t ↔ Possible p h t
+possible p h t = grind only (word p h)
+
+pub exclusion : (p : Parser) → rule.Excluded p ↔ Excluded p
+exclusion p =
+    let first = nth p 1 in
+    let second = nth p 2 in
+    (λ d. elim d [
+      | inl tag ↦ inl (grind only (tag, word p first.0))
+      | inr paren ↦ inr (paren.0, λ h.
+          paren.5 ((possible p paren.1 paren.2).1 (rw (← seen p 1 paren.3, ← seen p 2 paren.4) h)))
+    ], λ d. elim d [
+      | inl tag ↦ inl (grind only (tag, word p first.0))
+      | inr paren ↦ inr (paren.0, first.0, second.0, first.1, second.1,
+          λ h. paren.1 ((possible p first.0 second.0).0 h))
+    ])
+
+separator : (p : Parser) (i : ℕ) {b : Bool} → rule.Separator p i b → ((b ≡ true) ↔ Separator p i)
+separator p i d =
+    let eq = seen p i d.1 in
+    let cases : (d.0 ≡ 96) ⊎ ¬ (d.0 ≡ 96) = grind in
+    elim cases [
+      | inl ext ↦ let k = d.2 ext in grind only (eq, ext, k.2, seen p (i + 1) k.1)
+      | inr other ↦ grind only (eq, other, d.3 other)
+    ]
+
+generic : (p : Parser) {b : Bool} → rule.Generic p b → ((b ≡ true) ↔ Generic p)
+generic p d =
+    let eq = seen p 1 d.1 in
+    let cases : (d.0 ≡ 87) ⊎ (¬ (d.0 ≡ 87) × ContextName p d.0) ⊎
+        (¬ (d.0 ≡ 87) × ¬ (ContextName p d.0)) = grind in
+    elim cases [
+      | inl kw ↦ grind only (eq, kw, separator p 3 (d.2 kw))
+      | inr (inl id) ↦ grind only (eq, id, word p d.0, separator p 2 (d.3 id.0 id.1))
+      | inr (inr bad) ↦ grind only (eq, bad, word p d.0, d.4 bad.0 bad.1)
+    ]
+
+modified : (p : Parser) (h t : ℕ) →
+    (ModifierKind h × ¬ (h ≡ 134) × ContextName p t) ↔ Modified p h t
+modified p h t = grind only (word p t)
+
+typed : (p : Parser) (h t : ℕ) {b : Bool} → rule.Typed p h t b → ((b ≡ true) ↔ Typed p h t)
+typed p h t d =
+    let modifier = ModifierKind h × ¬ (h ≡ 134) × ContextName p t in
+    let name = (h ≡ 110) ⊎ ContextName p h in
+    let cases : modifier ⊎ ¬ modifier = grind in
+    elim cases [
+      | inl hit ↦ grind only (hit, modified p h t, d.0 hit)
+      | inr plain ↦
+          let more : (¬ name) ⊎ (name × ¬ (t ≡ 58)) ⊎ (name × t ≡ 58) = grind only (plain) in
+          elim more [
+            | inl miss ↦ grind only (plain, miss, word p h, modified p h t, d.1 plain miss)
+            | inr (inl id) ↦ grind only (plain, id, word p h, modified p h t, d.2 plain id.0 id.1)
+            | inr (inr opt) ↦
+                let k = d.3 plain opt.0 opt.1 in
+                grind only (plain, opt, word p h, modified p h t, k.2, seen p 3 k.1)
+          ]
+    ]
+
+paren : (p : Parser) {b : Bool} → rule.Definite p b → p.token.kind ≡ 21 →
+    ((b ≡ true) ↔ Parenthesized p)
+paren p d left =
+    let h = d.2 left in
+    let first = seen p 1 h.1 in
+    let cases : (h.0 ≡ 26) ⊎ ¬ (h.0 ≡ 26) = grind in
+    elim cases [
+      | inl rest ↦ grind only (first, rest, h.2 rest)
+      | inr plain ↦
+          let t = h.3 plain in
+          let second = seen p 2 t.1 in
+          let more : (h.0 ≡ 22) ⊎ ¬ (h.0 ≡ 22) = grind in
+          elim more [
+            | inl end ↦ grind only (first, second, end, t.2 end)
+            | inr other ↦ grind only (first, second, plain, other, typed p h.0 t.0 (t.3 other))
+          ]
+    ]
+
+read : (p : Parser) {b : Bool} → rule.Definite p b → ((b ≡ true) ↔ Certain p)
+read p d =
+    let cases : rule.Angle p ⊎ (p.token.kind ≡ 21) ⊎ (¬ (rule.Angle p) × ¬ (p.token.kind ≡ 21)) = grind in
+    elim cases [
+      | inl tag ↦ grind only (tag, generic p (d.0 tag))
+      | inr (inl left) ↦ grind only (left, paren p d left)
+      | inr (inr miss) ↦ grind only (miss, d.1 miss.0 miss.1)
+    ]
+
+pub certain : (p : Parser) (b : Bool) → rule.Definite p b ↔ ((b ≡ true) ↔ Certain p)
+certain p b =
+    let d = definite p in
+    (read p, λ h. rw (bit h (read p d.1)) d.1)

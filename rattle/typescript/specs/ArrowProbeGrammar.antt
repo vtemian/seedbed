@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Option, Some, None, Result, Ok, Err, length, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, close, issue, mark, last
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Calls, empty, one, provided, arrow-signature
+from Rattle.seedbed_typescript.specs.ArrowStart use kind, Word, Lead, Prefix, Certain, Excluded
+from Rattle.seedbed_typescript.specs.ArrowReturn use Doc
+from Rattle.seedbed_typescript.specs.ReturnDriver 0 use same-line
+
+abbrev pub Output : Type 0
+Output = Result (Option ArrowHead) Diagnostic
+
+abbrev pub next : Bool → Parser → ℕ
+next true p = (same-line p).0
+next false p = kind p 1
+
+abbrev pub Single : Bool → Parser → Parser → Bool → Type 0
+Single async p x ok =
+    ((ok ≡ true) ↔ (Word p p.token.kind × next async p ≡ 39)) ×
+    (ok ≡ true → (q : Parser) × Emit 80 p q × x ≡ close (mark p) 170 q) ×
+    (ok ≡ false → x ≡ p)
+
+abbrev pub Compound : Parser → Type 0
+Compound p = (p.token.kind ≡ 21) ⊎ (p.token.kind ≡ 30)
+
+abbrev pub Start : Parser → Parser → Bool → Type 0
+Start a p async = Prefix a p async × (async ≡ true → p.line ≡ false)
+
+abbrev pub Trial : Parser → Parser → Bool → Bool → Bool → Type 0
+Trial a x async sure ok =
+    (p : Parser) × Start a p async × ((sure ≡ true) ↔ Certain p) × (Excluded p → Certain p) ×
+    (Compound p → (r : Step) × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
+        ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
+    (¬ (Compound p) → Single async p x ok)
+
+abbrev pub requests : {a x : Parser} {async sure ok : Bool} → Trial a x async sure ok → Calls
+requests {x = x} {async = async} d =
+    provided (Compound d.0) (λ h. one (arrow-signature async d.0 x (d.4 h).0))
+
+abbrev pub Annotated : Parser → Parser → Type 0
+Annotated a x =
+    let k = (last x).kind in
+    length a.nodes < length x.nodes × ¬ ((k ≡ 134) ⊎ (k ≡ 169) ⊎ (k ≡ 170))
+
+abbrev pub Brace : Parser → Parser → Type 0
+Brace a x = x.token.kind ≡ 19 × ¬ (Doc x.nodes (length a.nodes))
+
+pub data Finish (a : Parser) (async sure : Bool) (x : Parser) : Bool → Parser → Output → Type 0 where
+    decline : {ok : Bool} → sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (Brace a x)) →
+        Finish a async sure x ok a (Ok None)
+    missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) →
+        ((sure ≡ true) ⊎ (Brace a x × ¬ (Annotated a x))) → e ≡ issue x.token 1005 →
+        Finish a async sure x true x (Err e)
+    provisional : sure ≡ false → Brace a x → Annotated a x →
+        Finish a async sure x true x (Ok (Some (async, false, true, Some x.token.start)))
+    accept : {b : Parser} {flag : Bool} → x.token.kind ≡ 39 → Emit 39 x b → ((flag ≡ true) ↔ Annotated a x) →
+        Finish a async sure x true b (Ok (Some (async, sure, flag, None)))
+
+pub data Match (a : Parser) : Parser → Output → Type 0 where
+    absent : ¬ (Lead a) → Match a a (Ok None)
+    newline : {p : Parser} → Prefix a p true → p.line ≡ true → Match a a (Ok None)
+    excluded : {p : Parser} {async : Bool} → Start a p async → ¬ (Certain p) → Excluded p → Match a a (Ok None)
+    rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
+        Start a p async → Certain p → Match a b (Err e)
+    exhausted : {p b : Parser} {async : Bool} {e : Diagnostic} →
+        Start a p async → ¬ (Certain p) → ¬ (Excluded p) → Compound p → e.code ≡ 2321 → Match a b (Err e)
+    tried : {x b : Parser} {async sure ok : Bool} {r : Output} →
+        Trial a x async sure ok → Finish a async sure x ok b r → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Output} → Match a b r → Calls
+calls (absent _) = empty
+calls (newline _ _) = empty
+calls (excluded _ _ _) = empty
+calls (rejected {p} {b} {async} {e} _ _) = one (arrow-signature async p b (Err e))
+calls (exhausted {p} {b} {async} {e} _ _ _ _ _) = one (arrow-signature async p b (Err e))
+calls (tried d _) = requests d
