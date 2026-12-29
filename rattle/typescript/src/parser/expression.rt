@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.ArrowTrialResult as trial_result };
+ghost { use Rattle.seedbed_typescript.specs.ArrowRecovery as recovery };
 ghost { use Rattle.seedbed_typescript.specs.SequenceFields as sequence_fields };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.CallFields as call_fields };
@@ -218,6 +219,65 @@ fn exclude_arrow(p: &Parser) -> bool
     !matches!(head, OPEN_BRACE | OPEN_BRACKET)
         && (!(head == THIS_KW || context_name(p, head))
             || !matches!(tail, COMMA | EQUALS | CLOSE_PAREN))
+}
+
+#[total]
+fn arrow_next(p: &Parser, t: Token) -> Token
+    ensures token { result ≡ recovery.next p.now t }
+{
+    p.scan_at(t.end).0
+}
+
+#[total]
+fn member_colon(p: &Parser) -> bool
+    ensures boundary { (result ≡ true) ↔ recovery.Member p.now }
+{
+    if !matches!(p.kind(), DOT | QUESTION_DOT) {
+        return false;
+    }
+    let name = arrow_next(p, p.token);
+    if !is_name(name.kind) {
+        return false;
+    }
+    let tail = arrow_next(p, name);
+    if tail.kind == OPEN_PAREN {
+        let close = arrow_next(p, tail);
+        return close.kind == CLOSE_PAREN && arrow_next(p, close).kind == COLON;
+    }
+    tail.kind == COLON
+}
+
+// Only cross a closing delimiter if the attempted body owns its opener.
+#[total]
+fn await_colon(p: &Parser, body: Token) -> bool
+    ensures recovered { (result ≡ true) ↔ recovery.Recovered body p.now }
+{
+    if body.kind == AWAIT_KW {
+        let second = arrow_next(p, body);
+        if p.at(CLOSE_PAREN) {
+            return second.kind == OPEN_PAREN && second.end == p.end && arrow_next(p, p.token).kind == COLON;
+        }
+        let prefix = matches!(second.kind, PLUS_PLUS | MINUS_MINUS) && second.end == p.end;
+        return (body.end == p.end || prefix) && member_colon(p);
+    }
+    if body.kind == OPEN_BRACE && p.at(CLOSE_BRACE) {
+        let second = arrow_next(p, body);
+        let third = arrow_next(p, second);
+        return second.kind == RETURN_KW && third.kind == AWAIT_KW && third.end == p.end
+            && arrow_next(p, p.token).kind == COLON;
+    }
+    false
+}
+
+#[total]
+fn arrow_colon(p: &Parser, body: Token, asynchronous: bool, attempt: Step) -> bool
+    ensures boundary { (result ≡ true) ↔ recovery.Colon asynchronous body p.now attempt }
+{
+    if let Err(error) = attempt {
+        return p.at(COLON) || (asynchronous && p.in_async && error.code == 1109
+            && error.offset == p.token.start && await_colon(p, body));
+    }
+    p.at(COLON)
 }
 
 #[total]
@@ -1273,7 +1333,7 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
 #[cfg(test)]
 mod tests {
     use super::{
-        doc_return, optional_receiver, parse, parse_primary, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
+        arrow_colon, Diagnostic, doc_return, optional_receiver, parse, parse_primary, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
     };
 
     fn initial(source: &[u8]) -> Parser<'_> {
@@ -1388,6 +1448,36 @@ mod tests {
             assert_eq!(p.token.start, 0);
             assert_eq!(p.end, 0);
         }
+    }
+
+    #[test]
+    fn ambiguous_async_boundary() {
+        fn check(source: &[u8], consumed: usize, recovered: bool) {
+            let mut p = initial(source);
+            p.in_async = true;
+            let body = p.token;
+            for _ in 0..consumed {
+                p.bump();
+            }
+            let error = Diagnostic { code: 1109, offset: p.token.start };
+            assert_eq!(arrow_colon(&p, body, true, Err(error)), recovered);
+            assert!(!arrow_colon(&p, body, true, Ok(())));
+            assert!(!arrow_colon(&p, body, false, Err(error)));
+            let depth = Diagnostic { code: 2321, offset: p.token.start };
+            assert!(!arrow_colon(&p, body, true, Err(depth)));
+        }
+        check(b"await.foo : z", 1, true);
+        check(b"await?.f /*gap*/ () : z", 1, true);
+        check(b"await++.x : z", 2, true);
+        check(b"await() : z", 2, true);
+        check(b"{ return await } : z", 3, true);
+        check(b"await.foo;", 1, false);
+        check(b"await = n : z", 1, false);
+        check(b"await) : z", 1, false);
+        check(b"await} : z", 1, false);
+        check(b"{ return (await) } : z", 4, false);
+        check(b"await.foo(x) : z", 1, false);
+        check(b"await.foo( : z", 1, false);
     }
 
     #[test]

@@ -695,6 +695,7 @@ pub mod ProbeDriver
 pub mod InstantiationGrammar
 pub mod InstantiationCorrespondence
 pub mod ArrowTrial
+pub mod ArrowRecovery
 pub mod ArrowTrialProof
 pub mod ArrowTrialResult
 pub mod TailDriver
