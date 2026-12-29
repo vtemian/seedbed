@@ -3,13 +3,14 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, ArrowHead, arrow, arrow-probe
 from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ArrowRecovery use Colon
 
 abbrev pub Answer : Type 0
 Answer = Result Bool Diagnostic
 
-abbrev pub Backtrack : Bool → ArrowHead → Parser → Step → Type 0
-Backtrack allow h x r =
-    allow ≡ false × h.1 ≡ false × h.2 ≡ true × ¬ (x.token.kind ≡ 59) × Clear r
+abbrev pub Backtrack : Bool → ArrowHead → Parser → Parser → Step → Type 0
+Backtrack allow h q x r =
+    allow ≡ false × h.1 ≡ false × h.2 ≡ true × ¬ Colon h.0 q.token x r × Clear r
 
 abbrev pub Verdict : Option ℕ → Step → Answer → Type 0
 Verdict None (Ok _) s = s ≡ Ok true
@@ -22,9 +23,9 @@ pub data Match (allow : Bool) (a : Parser) : Parser → Answer → Type 0 where
     absent : Match allow a a (Ok false)
     rejected : {b : Parser} {e : Diagnostic} → Match allow a b (Err e)
     rollback : {q x : Parser} {h : ArrowHead} {r : Step} →
-        Backtrack allow h x r → Match allow a a (Ok false)
+        Backtrack allow h q x r → Match allow a a (Ok false)
     committed : {q b : Parser} {h : ArrowHead} {r : Step} {s : Answer} →
-        ¬ Backtrack allow h b r → Verdict h.3 r s → Match allow a b s
+        ¬ Backtrack allow h q b r → Verdict h.3 r s → Match allow a b s
 
 abbrev pub body : Bool → Parser → Parser → ArrowHead → Parser → Step → Calls
 body allow a q h x r =

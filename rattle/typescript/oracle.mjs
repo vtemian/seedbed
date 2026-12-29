@@ -155,6 +155,29 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'arrow-colon') {
+      const heads = ['c ? async(x): y => ', 'p ? c ? async(x): y => ']
+      const bodies = [
+        'await()', 'await.foo', 'await?.x', 'await.x()', '{return await}', 'await /*gap*/ ( )',
+        'await /*gap*/ .return', 'await?.f /*gap*/ ()', '{ return /*gap*/ await /*end*/ }'
+      ]
+      const controls = [
+        'p ? (c ? async(x): y => await) : z;', 'p ? { a:c ? async(x): y => await } : z;',
+        'p ? c ? async(x): y => await = n : z;', 'c ? async(x): y => await(p) : z;',
+        'p ? c ? async(x): y => await(p) : z : q;', 'c ? async(x): y => await;',
+        'c ? async(x): y => await[p];', 'c ? async(x): y => await + 1 : z;'
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        controls.forEach((s, i) => example(`colon-control-${i}`, s, 0, ext))
+        bodies.forEach((s, i) => example(`colon-rollback-${i}`, heads[0] + s + ';', 0, ext))
+        heads.forEach((head, i) => {
+          for (const [j, s] of [...bodies, 'await', 'await++.x', 'await--.x'].entries()) {
+            example(`colon-commit-${i}-${j}`, head + s + ' : z;', 1, ext)
+          }
+        })
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'arrow-statement') {
       const heads = ['x => ', 'async x =>\n', '(x) => ', '(x: T): T => ', '<T,>(x: T) => /*c*/ ']
       const statements = [
@@ -3326,7 +3349,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['arrow-angle', 'arrow-module', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

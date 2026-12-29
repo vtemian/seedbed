@@ -300,13 +300,14 @@ fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic
     let point = p.save();
     let m = p.mark();
     if let Some(head) = arrow_start(p)? {
+        let body = p.token;
         let result = parse_arrow(p, m, head.0, allow_return_type || head.1);
         if let Err(error) = result {
             if error.code == 2321 {
                 return Err(error);
             }
         }
-        if !allow_return_type && !head.1 && head.2 && !p.at(COLON) {
+        if !allow_return_type && !head.1 && head.2 && !arrow_colon(p, body, head.0, result) {
             p.restore(point);
             return Ok(false);
         }

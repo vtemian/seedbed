@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, ◌≡◌, ◌≤◌, ◌⊎◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.DocScan use ahead
 
@@ -15,17 +15,39 @@ Member p =
     ((name.kind ≡ 80) ⊎ (83 ≤ name.kind × name.kind ≤ 166)) ×
     ((tail.kind ≡ 59) ⊎ (tail.kind ≡ 21 × close.kind ≡ 22 × (next p close).kind ≡ 59))
 
-abbrev pub Recovered : Token → Parser → Type 0
-Recovered body p =
+abbrev Recovery : Token → Parser → Type 0 → Type 0
+Recovery body p suffix =
     let second = next p body in
     let third = next p second in
     let colon = (next p p.token).kind ≡ 59 in
     (body.kind ≡ 135 ×
-        ((((body.end ≡ p.end) ⊎ (((second.kind ≡ 46) ⊎ (second.kind ≡ 47)) × second.end ≡ p.end)) × Member p) ⊎
+        ((((body.end ≡ p.end) ⊎ (((second.kind ≡ 46) ⊎ (second.kind ≡ 47)) × second.end ≡ p.end)) × suffix) ⊎
         (second.kind ≡ 21 × second.end ≡ p.end × p.token.kind ≡ 22 × colon))) ⊎
     (body.kind ≡ 19 × second.kind ≡ 107 × third.kind ≡ 135 × third.end ≡ p.end × p.token.kind ≡ 20 × colon)
 
+abbrev pub Recovered : Token → Parser → Type 0
+Recovered body p = Recovery body p (Member p)
+
+abbrev AtError : Bool → Parser → Diagnostic → Type 0 → Type 0
+AtError async p e found = (p.token.kind ≡ 59) ⊎
+    (async ≡ true × p.in_async ≡ true × e.code ≡ 1109 × e.offset ≡ p.token.start × found)
+
 abbrev pub Colon : Bool → Token → Parser → Step → Type 0
 Colon _ _ p (Ok _) = p.token.kind ≡ 59
-Colon async body p (Err e) = (p.token.kind ≡ 59) ⊎
-    (async ≡ true × p.in_async ≡ true × e.code ≡ 1109 × e.offset ≡ p.token.start × Recovered body p)
+Colon async body p (Err e) = AtError async p e (Recovered body p)
+
+abbrev Either : Type 0 → Type 0
+Either P = P ⊎ ¬ P
+
+resume : (body : Token) (p : Parser) → Either (Recovered body p)
+resume body p =
+    let decide : (suffix : Type 0) → Either suffix → Either (Recovery body p suffix) =
+        λ _ known. grind only (known) in
+    decide (Member p) (grind)
+
+pub split : (async : Bool) (body : Token) (p : Parser) (r : Step) → Either (Colon async body p r)
+split _ _ _ (Ok _) = grind
+split async body p (Err e) =
+    let decide : (found : Type 0) → Either found → Either (AtError async p e found) =
+        λ _ known. grind only (known) in
+    decide (Recovered body p) (resume body p)
