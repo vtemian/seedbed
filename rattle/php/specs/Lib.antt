@@ -11,6 +11,7 @@ pub mod Code
 pub mod Quoted
 pub mod Opening
 pub mod Closing
+pub mod Interpolation
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌

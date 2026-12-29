@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Interpolation as interp };
 ghost { use Rattle.seedbed_php.specs.Closing as close };
 ghost { use Rattle.seedbed_php.specs.Opening as opening };
 ghost { use Rattle.seedbed_php.specs.Quoted as quoted };
@@ -16,7 +17,11 @@ pub(super) enum Mode {
     Expression,
 }
 
-pub(super) fn brace(b: u8, modes: &mut Vec<Mode>) {
+#[total]
+pub(super) fn brace(b: u8, modes: &mut Vec<Mode>)
+    ensures { modes.new ≡ interp.brace b modes.old }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+{
     if !modes.is_empty() {
         if b == b'{' { modes.push(Mode::Expression); }
         if b == b'}' { modes.pop(); }
@@ -219,7 +224,14 @@ fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token>
     }
 }
 
-fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
+#[total]
+fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
+    requires { i < length s.now }
+    ensures { interp.Index s.now i modes.old result modes.new }
+    ensures span { result.start ≡ i × i ≤ result.end × result.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old }
+    ensures release { result.end ≡ i → 0 < length modes.old → length modes.new < length modes.old }
+{
     let b = s[i];
     if b == b']' { modes.pop(); }
     if space(b) || matches!(b, b'\\' | b'\'' | b'#') {
@@ -237,7 +249,21 @@ fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
     Token::new(kind, i, i + 1)
 }
 
-fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
+#[total]
+fn arrow(s: &[u8], j: usize) -> bool
+    requires { j ≤ length s.now }
+    ensures { result ≡ interp.arrow s.now j }
+{
+    at(s, j) == b'-' && at(s, j + 1) == b'>' && first(at(s, j + 2))
+}
+
+#[total]
+fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
+    requires { i < length s.now × bytes.variable s.now i ≡ true }
+    ensures { interp.Read s.now i modes.old result modes.new }
+    ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+{
     if s[i] == b'{' {
         modes.push(Mode::Expression);
         return Token::new(T_CURLY_OPEN, i, i + 1);
@@ -249,14 +275,15 @@ fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
     let end = label(s, i + 1);
     if at(s, end) == b'[' {
         modes.push(Mode::Offset);
-    } else if (s[end..].starts_with(b"->") && first(at(s, end + 2))) ||
-        (s[end..].starts_with(b"?->") && first(at(s, end + 3))) {
+    } else if arrow(s, end) || (at(s, end) == b'?' && arrow(s, end + 1)) {
         modes.push(Mode::Member);
     }
     Token::new(T_VARIABLE, i, end)
 }
 
-pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token> {
+pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { i < length s.now }
+{
     let mut mode = *modes.last()?;
     match mode {
         Mode::Expression => return None,
@@ -293,7 +320,7 @@ pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
             modes.push(mode);
         }
         if !raw && variable(s, end) {
-            if end > i { break; }
+            if end != i { break; }
             return Some(interpolation(s, i, modes));
         }
         if raw { end += 1; } else { (end, invalid) = advance(s, false, end, invalid); }
@@ -389,6 +416,24 @@ mod tests {
         assert!(t[5].invalid);
         let valid = tokenize(b"<?php <<<'X'\n  a\n\n  X;");
         assert!(!valid[3].invalid);
+    }
+
+    #[test]
+    fn interpolation_modes() {
+        let mut stack = Vec::new();
+        assert_eq!(interpolation(b"$a?->name", 0, &mut stack).end, 2);
+        assert!(matches!(stack.pop(), Some(Mode::Member)));
+        assert_eq!(interpolation(b"$a->2", 0, &mut stack).end, 2);
+        assert!(stack.is_empty());
+        assert_eq!(interpolation(b"$abc[", 0, &mut stack).end, 4);
+        assert!(matches!(stack.pop(), Some(Mode::Offset)));
+        assert_eq!(interpolation(b"${name}", 0, &mut stack).kind, T_DOLLAR_OPEN_CURLY_BRACES);
+        assert!(matches!(stack.pop(), Some(Mode::VariableName)));
+        assert_eq!(interpolation(b"{$a}", 0, &mut stack).kind, T_CURLY_OPEN);
+        brace(b'{', &mut stack);
+        brace(b'}', &mut stack);
+        assert!(matches!(stack.pop(), Some(Mode::Expression)));
+        assert!(stack.is_empty());
     }
 
     #[test]
