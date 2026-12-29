@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod ExpressionTemplateCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Template, TemplatePrefix,
+    template-head, template-more, template-simple, template-error, template-brace, template-stalled, template-tail
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, template, seq,
+    Substituted, SpanCalls, TemplateCalls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore,
+    Walk, head, more, past, Match, simple, failed, missing, stalled, final, calls
+from Rattle.seedbed_typescript.specs.TemplatePiece use exact, span
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+
+abbrev Prefix : Bool → Parser → Parser → Type 0
+Prefix = TemplatePrefix Substituted 240
+
+walk : {tagged : Bool} {a p : Parser} → (d : Prefix tagged a p) →
+    (w : Walk tagged a p) × past w ≡ SpanCalls d
+walk {tagged} {a} {p} (template-head k token) = (head k ((exact tagged a p).0 token), refl)
+walk {tagged} {p = b} (template-more {p} {x} pre sub d lt) =
+    let w = walk pre in
+    let h = (span {kind = 240} {tagged = tagged} {p = p} {x = x} {tail = false} {b = b}).0 d in
+    (more {q = sub.0} w.0 (rw sub.2 at h) lt, rw w.1 refl)
+
+pub extract : {tagged : Bool} {a b : Parser} {r : Step} →
+    (d : Template Substituted 240 tagged 229 (mark a) a b r) →
+    (h : Match tagged a b r) × calls h ≡ TemplateCalls d
+extract {tagged} {a} {b} (template-simple _ k token) = (simple k ((exact tagged a b).0 token), refl)
+extract (template-error pre sub) =
+    let w = walk pre in rw sub.2 (failed {q = sub.0} w.0, rw w.1 refl)
+extract (template-brace pre sub n e) =
+    let w = walk pre in rw sub.2 (missing {q = sub.0} w.0 (rw sub.2 at n) (rw sub.2 at e), rw w.1 refl)
+extract {tagged} {b = b} (template-stalled {p} {x} pre sub d le eq) =
+    let w = walk pre in
+    let h = (span {kind = 240} {tagged = tagged} {p = p} {x = x} {tail = false} {b = b}).0 d in
+    rw eq (stalled {q = sub.0} w.0 (rw sub.2 at h) le, rw w.1 refl)
+extract {tagged} (template-tail {p} {x} {y} pre sub d eq) =
+    let w = walk pre in
+    let h = (span {kind = 240} {tagged = tagged} {p = p} {x = x} {tail = true} {b = y}).0 d in
+    rw eq (final {q = sub.0} {y = y} w.0 (rw sub.2 at h), rw w.1 refl)
+
+abbrev child : (p q : Parser) (r : Step) → Run (seq true (start p) q r) → Substituted p (restore p q) r
+child p q r d = (q, project d, refl)
+
+prefix : {tagged : Bool} {a b : Parser} → (w : Walk tagged a b) → Children (past w) →
+    (d : Prefix tagged a b) × SpanCalls d ≡ past w
+prefix {tagged} {a} {b} (head k token) _ = (template-head k ((exact tagged a b).1 token), refl)
+prefix {tagged} {b = b} (more {p} {q} w h lt) kids =
+    let pre = prefix w (λ g n. kids g (inl n)) in
+    let d = (span {kind = 240} {tagged = tagged} {p = p} {x = restore p q} {tail = false} {b = b}).1 h in
+    (template-more pre.0 (child p q (Ok tt) (kids _ (inr refl))) d lt, rw pre.1 refl)
+
+pub replay : {tagged : Bool} {a b : Parser} {r : Step} →
+    (h : Match tagged a b r) → Children (calls h) → Run (template tagged a b r)
+replay {tagged} {a} {b} (simple k token) kids =
+    node (template-simple refl k ((exact tagged a b).1 token)) kids
+replay (failed {p} {q} {e} w) kids =
+    let pre = prefix w (λ g n. kids g (inl n)) in
+    node (template-error pre.0 (child p q (Err e) (kids _ (inr refl)))) (rw pre.1 kids)
+replay (missing {p} {q} w n e) kids =
+    let pre = prefix w (λ g h. kids g (inl h)) in
+    node (template-brace pre.0 (child p q (Ok tt) (kids _ (inr refl))) n e) (rw pre.1 kids)
+replay {tagged} {b = b} (stalled {p} {q} w h le) kids =
+    let pre = prefix w (λ g n. kids g (inl n)) in
+    let d = (span {kind = 240} {tagged = tagged} {p = p} {x = restore p q} {tail = false} {b = b}).1 h in
+    node (template-stalled pre.0 (child p q (Ok tt) (kids _ (inr refl))) d le refl) (rw pre.1 kids)
+replay {tagged} (final {p} {q} {y} w h) kids =
+    let pre = prefix w (λ g n. kids g (inl n)) in
+    let d = (span {kind = 240} {tagged = tagged} {p = p} {x = restore p q} {tail = true} {b = y}).1 h in
+    node (template-tail {y = y} pre.0 (child p q (Ok tt) (kids _ (inr refl))) d refl) (rw pre.1 kids)

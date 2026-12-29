@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, arrow-signature, arrow-probe, arrow, type-arguments, type-parameters, parameter, parameters, doc-value, doc-parameter, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, arrow-signature, arrow-probe, arrow, type-arguments, type-parameters, parameter, parameters, doc-value, doc-parameter, template, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
     initialize, binding-variable, variables, variable-statement, precedence, rejected-infix,
     selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
     block, statement, prefix as block-prefix
@@ -91,6 +91,8 @@ use Rattle.seedbed_typescript.specs.DocValueGrammar cap as doc-value-spec
 use Rattle.seedbed_typescript.specs.DocValueCorrespondence cap as doc-value-proof
 use Rattle.seedbed_typescript.specs.DocParameterGrammar as doc-param-spec
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence cap as doc-param-proof
+use Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar as template-spec
+use Rattle.seedbed_typescript.specs.ExpressionTemplateCorrespondence cap as template-proof
 use Rattle.seedbed_typescript.specs.InfixGrammar cap as infix-spec
 use Rattle.seedbed_typescript.specs.InfixCorrespondence cap as infix-proof
 from Rattle.seedbed_typescript.specs.Grammar use Take
@@ -252,6 +254,7 @@ pub data Rule : Goal → Type 0 where
     rejected-rule : {min : ℕ} {a b : Parser} {e : Diagnostic} → Rule (rejected-infix min a b e)
     signature-rule : {async : Bool} {a b : Parser} {r : Step} → Rule (arrow-signature async a b r)
     arrow-probe-rule : {a b : Parser} {r : probe-spec.Output} → Rule (arrow-probe a b r)
+    template-rule : {tagged : Bool} {a b : Parser} {r : Step} → Rule (template tagged a b r)
     doc-param-rule : {a b : Parser} {r : Step} → Rule (doc-parameter a b r)
     doc-value-rule : {a b : Parser} {r : Step} → Rule (doc-value a b r)
     formals-rule : {bracket mode : Bool} {a b : Parser} {r : Step} → Rule (parameters bracket mode a b r)
@@ -303,6 +306,7 @@ select (precedence _ _ _) = infix-rule
 select (rejected-infix _ _ _ _) = rejected-rule
 select (arrow-signature _ _ _ _) = signature-rule
 select (arrow-probe _ _ _) = arrow-probe-rule
+select (template _ _ _ _) = template-rule
 select (doc-parameter _ _ _) = doc-param-rule
 select (doc-value _ _ _) = doc-value-rule
 select (parameters _ _ _ _ _) = formals-rule
@@ -348,6 +352,7 @@ Body (infix-rule {min} {a} {b}) = infix-spec.Match min a b (Ok tt)
 Body (rejected-rule {min} {a} {b} {e}) = infix-spec.Match min a b (Err e)
 Body (signature-rule {async} {a} {b} {r}) = arrow-spec.Signature async a b r
 Body (arrow-probe-rule {a} {b} {r}) = probe-spec.Match a b r
+Body (template-rule {tagged} {a} {b} {r}) = template-spec.Match tagged a b r
 Body (doc-param-rule {a} {b} {r}) = doc-param-spec.Match a b r
 Body (doc-value-rule {a} {b} {r}) = doc-value-spec.Match a b r
 Body (formals-rule {bracket} {a = a} {b} {r}) = formals-spec.Match bracket a b r
@@ -393,6 +398,7 @@ Child infix-rule d = Need (infix-spec.calls d)
 Child rejected-rule d = Need (infix-spec.calls d)
 Child signature-rule d = Need (arrow-spec.requests d)
 Child arrow-probe-rule d = Need (probe-spec.calls d)
+Child template-rule d = Need (template-spec.calls d)
 Child doc-param-rule d = Need (doc-param-spec.calls d)
 Child doc-value-rule d = Need (doc-value-spec.calls d)
 Child (formals-rule {mode = mode}) d = Need (formals-spec.calls mode d)
@@ -491,6 +497,9 @@ expand signature-rule eq d kids =
 expand arrow-probe-rule eq d kids =
     let h = probe-proof.extract d in
     branch arrow-probe-rule eq h.0 (rw h.1 kids)
+expand template-rule eq d kids =
+    let h = template-proof.extract d in
+    branch template-rule eq h.0 (rw h.1 kids)
 expand doc-param-rule eq d kids =
     let h = doc-param-proof.extract d in
     branch doc-param-rule eq h.0 (rw h.1 kids)
@@ -815,6 +824,7 @@ collapse infix-rule d kids = infix-proof.accept d kids
 collapse rejected-rule d kids = infix-proof.reject d kids
 collapse signature-rule d kids = arrow-proof.restore d kids
 collapse arrow-probe-rule d kids = probe-proof.replay d kids
+collapse template-rule d kids = template-proof.replay d kids
 collapse doc-param-rule d kids = doc-param-proof.replay d kids
 collapse doc-value-rule d kids = doc-value-proof.replay d kids
 collapse (formals-rule {mode = mode}) d kids = formals-proof.replay mode d kids

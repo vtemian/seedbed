@@ -1551,6 +1551,15 @@ The token and span equivalences give uniqueness for expression and type
 templates. [The implementation](src/parser/context.rt) must return the
 computed state. Turning off tagged mode in the retry broke this proof.
 
+[ExpressionTemplateGrammar](specs/ExpressionTemplateGrammar.antt) separates
+a single literal from a head followed by substitutions. Each substitution
+requests a full sequence with `in` enabled, then restores the outer flag
+even on failure. A successful child needs a closing brace. Each middle
+span must advance the token start. The tail closes the last span and the
+expression. [ExpressionTemplateCorrespondence](specs/ExpressionTemplateCorrespondence.antt)
+preserves every sequence request in both translations. Disabling `in`
+or dropping the last failed request broke both proofs.
+
 The 121 literal-type cases distinguish plain backticks from template
 spans. At `cf9d776a` the local smoke build disagreed with the compiler
 on 72. Plain backticks in a type accept invalid escapes and retain
@@ -2126,7 +2135,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-three of the 54 goal constructors have separate bodies
+statement series. Forty-four of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2134,9 +2143,9 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
-`type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`
-and `doc-parameter`.
-The other 11 use
+`type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
+`doc-parameter` and `template`.
+The other 10 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2158,7 +2167,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 11 pending child bodies remain.
+structural check rules. The same 10 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
