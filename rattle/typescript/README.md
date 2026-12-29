@@ -2052,16 +2052,16 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-eight of the 54 goal constructors have separate bodies
+statement series. Thirty-nine of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
-`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`
-and `type-arguments`.
-The other 16 use
+`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
+`type-arguments` and `type-parameters`.
+The other 15 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2083,7 +2083,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 16 pending child bodies remain.
+structural check rules. The same 15 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4699,6 +4699,15 @@ pinned compiler and the tree dumper. Offsets count bytes from zero.
 | `type T<T U> = T;` | 1005 at 9 | `,` |
 | `type T<extends> = T;` | 1005 at 7 | `>` |
 | `type T<?> = T;` | 1139 at 7 | Type parameter declaration |
+
+[GenericGrammar](specs/GenericGrammar.antt) supplies the recursive grammar
+body for `type-parameters`. It distinguishes an absent list, an empty list
+and a trailing comma. Each item takes its modifiers and name from the head
+grammar and its optional constraint and default from the tail grammar.
+[GenericCorrespondence](specs/GenericCorrespondence.antt) proves that each
+prefix starts the next head on a scanner token and that both translations
+preserve the recursive calls. Keeping the calls from earlier items while
+dropping those of a failing tail broke both directions.
 
 [GenericItemResult](specs/GenericItemResult.antt) and [GenericResult](specs/GenericResult.antt)
 prove a unique final state and step at a fixed depth limit. From a valid

@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+mod GenericGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty
+from Rattle.seedbed_typescript.specs.ParameterHeadGrammar use Meaning as Head
+from Rattle.seedbed_typescript.specs.ParameterTailGrammar cap use Tail, requests
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.CompilerLists use StopTypeParameters
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Item : Bool → Parser → Parser → Type 0
+Item mode p x =
+    (q y : Parser) × ¬ (p.token.kind ≡ ts.genericClose) × Head p q (Ok tt) ×
+    Tail mode q y (Ok tt) × x ≡ close (mark p) ts.typeParameter y
+
+abbrev pub End : Parser → Parser → Step → Type 0
+End x b r =
+    (StopTypeParameters x.token.kind → Expected ts.genericClose x b r) ×
+    (¬ (StopTypeParameters x.token.kind) → Expected ts.genericComma x b r)
+
+pub data Prefix (mode : Bool) (a : Parser) : Parser → Type 0 where
+    begin : {p : Parser} → Expected ts.genericOpen a p (Ok tt) → Prefix mode a p
+    more : {p x q : Parser} → Prefix mode a p → Item mode p x →
+        Expected ts.genericComma x q (Ok tt) → p.token.start < q.token.start → Prefix mode a q
+
+abbrev pub earlier : {mode : Bool} {a p : Parser} → Prefix mode a p → Calls
+earlier (begin _) = empty
+earlier (more w d _ _) = both (earlier w) (requests d.4)
+
+pub data Match (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    absent : ¬ (a.token.kind ≡ ts.genericOpen) → Match mode a a (Ok tt)
+    bad-head : {p b : Parser} {e : Diagnostic} → Prefix mode a p → ¬ (p.token.kind ≡ ts.genericClose) →
+        Head p b (Err e) → Match mode a b (Err e)
+    bad-tail : {p q b : Parser} {e : Diagnostic} → Prefix mode a p → ¬ (p.token.kind ≡ ts.genericClose) →
+        Head p q (Ok tt) → Tail mode q b (Err e) → Match mode a b (Err e)
+    stalled : {p x b : Parser} → Prefix mode a p → Item mode p x → Expected ts.genericComma x b (Ok tt) →
+        b.token.start ≤ p.token.start → Match mode a b (Err (issue b.token 1128))
+    closed : {p b : Parser} {r : Step} → Prefix mode a p → p.token.kind ≡ ts.genericClose →
+        Expected ts.genericClose p b r → Match mode a b r
+    final : {p x b : Parser} {r : Step} → Prefix mode a p → Item mode p x →
+        ¬ (x.token.kind ≡ ts.genericComma) → End x b r → Match mode a b r
+
+abbrev pub calls : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → Calls
+calls (absent _) = empty
+calls (bad-head w _ _) = earlier w
+calls (bad-tail w _ _ tail) = both (earlier w) (requests tail)
+calls (stalled w d _ _) = both (earlier w) (requests d.4)
+calls (closed w _ _) = earlier w
+calls (final w d _ _) = both (earlier w) (requests d.4)
