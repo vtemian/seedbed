@@ -4,6 +4,7 @@
 
 | Area | Specified | Rust | Proved | Tested |
 | --- | --- | --- | --- | --- |
+| Byte access | Optional byte at a zero-based offset | `read_byte` | [Exact result for every slice and offset](../lean/Proofs/PHP/Source.lean) | All 256 bytes, empty input, EOF and maximum offset |
 | HTML and tags | Long and echo openings, short tags off, closing newline | Open | HTML stops at the first opener or EOF, within bounds | Lean boundary examples |
 | Initial scanner | Whitespace, echo, single digits, plus, star, semicolon, EOF | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
 | Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
@@ -27,8 +28,11 @@ A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned gramm
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each
 resulting tree against `Initial.derives`. These examples leave the general LR proof open.
 
-Production coverage, exact diagnostics, PHPT and project comparisons, translated Rust
-proofs and measurements remain open.
+`make translate-php` extracts [the Rust crate](../crates/seedbed_php) with Charon and
+generates [its Lean model](../lean/SeedbedPHP) with Aeneas. `make verify-php` checks
+translation drift and builds the model, specification and proofs. Production coverage,
+exact diagnostics, PHPT and project comparisons, scanner and parser proofs and measurements
+remain open.
 
 ## Reference inputs
 
