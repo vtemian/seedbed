@@ -14,7 +14,22 @@ from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
+use Rattle.seedbed_python.specs.StringBody as body
 from Rattle.seedbed_python.crate.needs use
+    lexer-string-scan_single-loop-pos-init-goal,
+    lexer-string-scan_single-loop-pos-preserved-goal,
+    lexer-string-scan_single-returns-then-byte-quote-clause-exact-goal,
+    lexer-string-scan_single-returns-then-is_line_end-clause-exact-goal,
+    lexer-string-scan_single-returns-clause-exact-goal,
+    lexer-string-scan_single-returns-in_err-pos-clause-exact-goal,
+    lexer-string-scan_triple-loop-pos-init-goal,
+    lexer-string-scan_triple-loop-pos-preserved-goal,
+    lexer-string-scan_triple-loop-pos-preserved-2-goal,
+    lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact-goal,
+    lexer-string-scan_triple-returns-clause-exact-goal,
+    lexer-string-scan_triple-returns-in_err-pos-clause-exact-goal,
+    lexer-string-plain_block-loop-i-init-goal,
+    lexer-string-plain_block-loop-i-preserved-goal,
     lexer-lex_operator-returns-clause-exact-goal,
     lexer-batch_step-loop-state-init-goal,
     lexer-batch_step-loop-state-preserved-goal,
@@ -110,7 +125,7 @@ from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_ma
 from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_none, write_row, initial_valid, no_panic, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use
     completed_end, completed_ready, start, kept, skipped, loopIdx, copy_kept, omit_skipped, shrink
-from RattleGenerated.Prelude use inl, inr, Ok, Err, refl
+from RattleGenerated.Prelude use inl, inr, Ok, Err, refl, ◌+◌
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or, get_or-set_same, take_of_length-le, replicate
 from std.List use append-nil, append_assoc
 from std.Path use subst, sym, ◌≡◌
@@ -301,6 +316,72 @@ lexer-string-scan_prefix-loop-pos-init known = grind
 pub lexer-string-scan_prefix-loop-pos-preserved {𝓁} : lexer-string-scan_prefix-loop-pos-preserved-goal {𝓁}
 unfolding mask
 lexer-string-scan_prefix-loop-pos-preserved known = grind with_elements
+
+pub lexer-string-scan_single-loop-pos-init {𝓁} : lexer-string-scan_single-loop-pos-init-goal {𝓁}
+lexer-string-scan_single-loop-pos-init known =
+    (grind default_tactic, λ _ h. grind only (known.pos.is, h))
+
+pub lexer-string-scan_single-loop-pos-preserved {𝓁} : lexer-string-scan_single-loop-pos-preserved-goal {𝓁}
+lexer-string-scan_single-loop-pos-preserved known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (body.more (grind default_tactic)
+        (grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.exact)) h))
+
+pub lexer-string-scan_single-returns-then-byte-quote-clause-exact {𝓁} : lexer-string-scan_single-returns-then-byte-quote-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-then-byte-quote-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_single-returns-then-is_line_end-clause-exact {𝓁} : lexer-string-scan_single-returns-then-is_line_end-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-then-is_line_end-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_single-returns-clause-exact {𝓁} : lexer-string-scan_single-returns-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_single-returns-in_err-pos-clause-exact {𝓁} : lexer-string-scan_single-returns-in_err-pos-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-in_err-pos-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.error (grind default_tactic)
+      (grind only (known.in_err-pos.is, known.skip_character-pos.ensures.exact)))
+
+pub lexer-string-scan_triple-loop-pos-init {𝓁} : lexer-string-scan_triple-loop-pos-init-goal {𝓁}
+lexer-string-scan_triple-loop-pos-init known =
+    (grind default_tactic, λ _ h. grind only (known.pos.is, h))
+
+pub lexer-string-scan_triple-loop-pos-preserved {𝓁} : lexer-string-scan_triple-loop-pos-preserved-goal {𝓁}
+lexer-string-scan_triple-loop-pos-preserved known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (known.triple_block-next.ensures.exact (grind) known.args.quote_at known.args.kind
+        (grind default_tactic) r h))
+
+pub lexer-string-scan_triple-loop-pos-preserved-2 {𝓁} : lexer-string-scan_triple-loop-pos-preserved-2-goal {𝓁}
+lexer-string-scan_triple-loop-pos-preserved-2 known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (body.more (grind default_tactic)
+        (grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.exact)) h))
+
+pub lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact {𝓁} : lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact-goal {𝓁}
+lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_triple-returns-clause-exact {𝓁} : lexer-string-scan_triple-returns-clause-exact-goal {𝓁}
+lexer-string-scan_triple-returns-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_triple-returns-in_err-pos-clause-exact {𝓁} : lexer-string-scan_triple-returns-in_err-pos-clause-exact-goal {𝓁}
+lexer-string-scan_triple-returns-in_err-pos-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.error (grind default_tactic)
+      (grind only (known.in_err-pos.is, known.skip_character-pos.ensures.exact)))
+
+pub lexer-string-plain_block-loop-i-init {𝓁} : lexer-string-plain_block-loop-i-init-goal {𝓁}
+lexer-string-plain_block-loop-i-init known =
+    (grind default_tactic, λ _ _ _ _ _ h. grind)
+
+pub lexer-string-plain_block-loop-i-preserved {𝓁} : lexer-string-plain_block-loop-i-preserved-goal {𝓁}
+lexer-string-plain_block-loop-i-preserved known =
+    (grind default_tactic, λ ok q k quote r h. known.loop-i.invariant.1 (grind default_tactic)
+      q k quote r (body.more {j = known.args.pos + known.loop-i.i + 1}
+        (grind default_tactic) (grind default_tactic) (grind)))
 
 pub lexer-cursor-scan_blanks-loop-pos-preserved {𝓁} : lexer-cursor-scan_blanks-loop-pos-preserved-goal {𝓁}
 lexer-cursor-scan_blanks-loop-pos-preserved known =

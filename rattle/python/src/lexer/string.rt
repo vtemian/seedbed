@@ -4,6 +4,7 @@ use crate::lexer::interpolated_string::Interpolation;
 use crate::lexer::name::decode;
 
 ghost { use Rattle.seedbed_python.specs.Strings as strings };
+ghost { use Rattle.seedbed_python.specs.StringBody as body };
 ghost { from native.List use get_or };
 
 const BYTES: u8 = 1;
@@ -98,6 +99,7 @@ pub(crate) fn lex_string(
 ) -> Result<usize, LexError>
     total_if { ⊤ }
     panics_only_if { length source.now ≤ quote_at }
+    ensures exact { body.Read source.now start quote_at prefix result }
     ensures progress {
         (end : ℕ) → result ≡ Ok end → quote_at < end ×
           (0 < get_or source.now quote_at 0 → end ≤ length source.now)
@@ -132,6 +134,7 @@ fn unterminated(quote_at: usize) -> LexError
 fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>
     requires { quote_at < length source.now }
     ensures { (end : ℕ) → result ≡ Ok end → strings.Closing source.now quote_at 1 end }
+    ensures exact { body.Body source.now quote_at 1 kind (quote_at + 1) result }
 {
     let quote = source[quote_at];
     let mut pos = quote_at + 1;
@@ -153,6 +156,7 @@ const TRIPLE_BLOCK: usize = 16;
 #[total]
 fn plain_block(source: &[u8], pos: usize, quote: u8) -> bool
     requires { pos + 16 ≤ length source.now }
+    ensures exact { body.Plain source.now quote pos (pos + 16) result }
 {
     let mut plain = true;
     let mut i = 0;
@@ -172,6 +176,7 @@ fn triple_block(source: &[u8], pos: usize, quote: u8, window: usize) -> (usize, 
     ensures {
         result.1 ≡ true → (result.0 ≡ pos + 16) × pos + 16 ≤ length source.now
     }
+    ensures exact { body.Plain source.now quote pos result.0 result.1 }
 {
     if pos < window || source.len() - pos < TRIPLE_BLOCK {
         return (window, false);
@@ -183,6 +188,7 @@ fn triple_block(source: &[u8], pos: usize, quote: u8, window: usize) -> (usize, 
 fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>
     requires { quote_at < length source.now }
     ensures { (end : ℕ) → result ≡ Ok end → strings.Closing source.now quote_at 3 end }
+    ensures exact { body.Body source.now quote_at 3 kind (quote_at + 3) result }
 {
     let quote = source[quote_at];
     let mut pos = quote_at + 3;
@@ -218,6 +224,7 @@ fn skip_character(
         get_or source.now pos 0 ≡ 92 → length source.now ≡ pos + 1 →
             result ≡ Err (types.UnexpectedByte quote_at)
     }
+    ensures exact { body.Skip source.now quote_at kind pos result }
 {
     if source[pos] != b'\\' {
         return character_end(source, pos, kind);

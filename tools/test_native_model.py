@@ -5506,6 +5506,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/string", original).split(),
                          port_runtime.erase("lexer/string", source.read_text()).split())
 
+    def check_string_loop(self, native, proof, goal):
+        header = f"{goal} known ="
+        self.assertEqual(proof.count(header), 1)
+        tail = native.split(header + "\n    (grind default_tactic,", 1)[1].split("\npub ", 1)[0].rstrip()
+        body = proof.split(header, 1)[1].split("\npub ", 1)[0].rstrip()
+        self.assertTrue(body.startswith("\n    ((grind default_tactic, "))
+        self.assertTrue(body.endswith(")," + tail))
+
     def test_quoted_string_loops_track_reads_and_all_returns(self):
         source = self.root / "src/lexer/string.rt"
         source.parent.mkdir()
@@ -5513,20 +5521,26 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        self.lib.write_text(native)
         native_model.scan_single(self.root)
         native_model.scan_triple(self.root)
         self.assertIn("singlequote.Single source.now quote_at kind result", source.read_text())
         self.assertIn("triplequote.Triple source.now quote_at kind result", source.read_text())
-        self.assertIn("WalkSingle now.source.now now.quote_at now.kind now.quote now.pos", invariant.read_text())
-        self.assertIn("WalkTriple now.source.now now.quote_at now.kind now.quote now.pos", invariant.read_text())
+        self.assertIn("WalkSingle now.source.now now.quote_at now.kind now.quote now.pos) ×\n      body.Prefix",
+                      invariant.read_text())
+        self.assertIn("WalkTriple now.source.now now.quote_at now.kind now.quote now.pos now.window) ×\n      body.Prefix",
+                      invariant.read_text())
         proof = self.lib.read_text()
         for suffix in ("", "-then-byte-quote", "-then-is_line_end", "-in_err-pos"):
             self.assertIn(f"scan_single-returns{suffix}-clause-model known = end_single", proof)
         for suffix in ("", "-then-byte_at-quote", "-in_err-pos"):
             self.assertIn(f"scan_triple-returns{suffix}-clause-model known = end_triple", proof)
         for suffix in ("init", "preserved"):
-            self.assertIn(f"scan_single-loop-pos-{suffix} known =", proof)
-            self.assertIn(f"scan_triple-loop-pos-{suffix} known =", proof)
+            self.check_string_loop(native, proof, f"scan_single-loop-pos-{suffix}")
+            self.check_string_loop(native, proof, f"scan_triple-loop-pos-{suffix}")
+        self.check_string_loop(native, proof, "scan_triple-loop-pos-preserved-2")
+        self.assertIn("known.loop-pos.invariant.0.1", proof)
         jump = proof.split("scan_triple-loop-pos-preserved known =", 1)[1].split("\n\n", 1)[0]
         self.assertIn("jump_triple", jump)
         self.assertIn("settled known.args.source.now known.loop-pos.pos known.element-source.value "
@@ -5545,15 +5559,19 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        self.lib.write_text(native)
         native_model.plain_block(self.root)
         native_model.triple_block(self.root)
         self.assertIn("plainblock.Plain source.now pos quote result", source.read_text())
         self.assertIn("tripleblock.Blocked source.now pos quote window result", source.read_text())
-        self.assertIn("now.i ≤ 16 × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i;",
-                      invariant.read_text())
+        self.assertIn("(now.i ≤ 16 × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i) ×"
+                      "\n      body.Plain", invariant.read_text())
         proof = self.lib.read_text()
         self.assertIn("plain_block-returns-clause-model known = end_plain", proof)
+        self.assertIn("known.loop-i.invariant.0.1", proof)
         for suffix, lemma in (("init", "begin_plain"), ("preserved", "more_plain")):
+            self.check_string_loop(native, proof, f"plain_block-loop-i-{suffix}")
             body = proof.split(f"plain_block-loop-i-{suffix} known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn(lemma, body)
         short = proof.split("triple_block-returns-then-sub-lt16-clause-model known =", 1)[1].split("\n\n", 1)[0]

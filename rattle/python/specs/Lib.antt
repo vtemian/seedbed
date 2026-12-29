@@ -23,6 +23,7 @@ pub mod ParserInput
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples
+pub mod StringBody
 pub mod Strings
 pub mod Tokenization
 pub mod TokenStream

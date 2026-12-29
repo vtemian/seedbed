@@ -53,7 +53,7 @@ Lex s start r = (w : ℕ) × Initial s start w × elim r [
   | Ok j ↦ 0 < w × Tail s (start + w) j
 ]
 
-decoded_once : (s : List ℕ) (i : ℕ) (a b : Option (ℕ × ℕ)) →
+pub decoded_once : (s : List ℕ) (i : ℕ) (a b : Option (ℕ × ℕ)) →
     Decodes s i a → Decodes s i b → a ≡ b
 decoded_once s i None None _ _ = refl
 decoded_once s i None (Some p) bad ok = absurd (bad p.0 ok.0)
