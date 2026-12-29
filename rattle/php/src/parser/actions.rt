@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Encoding as enc };
 // Syntax checks in Zend's reduction actions, indexed by productions.tsv.
 use super::{Diagnostic, Node, PRODUCTION};
 use crate::kind::*;
@@ -69,29 +70,63 @@ fn modifiers(nodes: &[Node], target: usize) -> Result<(), Diagnostic>
     Ok(())
 }
 
-fn literal(nodes: &[Node], mut expr: usize) -> bool {
-    // Parentheses preserve a literal. Unary signs and concatenation do not.
-    while nodes[expr].kind == PRODUCTION + 472 { expr -= 2; }
-    if nodes[expr].kind != PRODUCTION + 488 { return false; }
-    match nodes[expr - 1].kind - PRODUCTION {
-        536..=539 => true, // numbers and uninterpolated heredocs
-        541 => nodes[expr - 2].kind == PRODUCTION + 534, // quoted string
-        _ => false,
-    }
+#[total]
+fn scalar(nodes: &[Node], i: usize) -> bool
+    ensures { result ≡ enc.scalar nodes.now i }
+{
+    if i == 0 || i >= nodes.len() || nodes[i].kind != PRODUCTION + 488 { return false; }
+    let kind = nodes[i - 1].kind;
+    if kind >= PRODUCTION + 536 && kind <= PRODUCTION + 539 { return true; }
+    kind == PRODUCTION + 541 && i >= 2 && nodes[i - 2].kind == PRODUCTION + 534
 }
 
-fn encoding(source: &[u8], nodes: &[Node]) -> Result<(), Diagnostic> {
-    // At $@3 the last two roots are const_list and ')'. Each const_decl
-    // ends in expr and the empty backup_doc_comment.
-    let mut list = nodes.len() - 2;
+#[total]
+fn literal(nodes: &[Node], expr: usize) -> bool
+    ensures { enc.Literal nodes.now expr result }
+{
+    let mut i = expr;
+    while i >= 2 && i < nodes.len() && nodes[i].kind == PRODUCTION + 472 { i -= 2; }
+    scalar(nodes, i)
+}
+
+#[total]
+fn encoding_name(source: &[u8], name: Node) -> bool
+    ensures { (result ≡ true) ↔ enc.Name source.now name }
+{
+    name.start <= name.end && name.end - name.start == 8 &&
+        crate::lexer::prefix(source, name.start, b"encoding")
+}
+
+#[total]
+fn declaration(source: &[u8], nodes: &[Node], list: usize) -> (Option<usize>, Result<(), Diagnostic>)
+    ensures { enc.Decl source.now nodes.now list result }
+    ensures progress { (j : ℕ) → result.0 ≡ Some j → j < list × result.1 ≡ Ok tt }
+{
+    let bad = Diagnostic { kind: super::SOURCE_FILE, offset: source.len() };
+    if list < 3 || list >= nodes.len() { return (None, Err(bad)); }
+    let first = nodes[list - 1].first;
+    if first >= list { return (None, Err(bad)); }
+    // A const_decl ends in expr and the empty backup_doc_comment.
+    if encoding_name(source, nodes[first]) && !literal(nodes, list - 3) {
+        let start = nodes[list - 3].first;
+        if start >= nodes.len() { return (None, Err(bad)); }
+        return (None, Err(error(nodes[start])));
+    }
+    if nodes[list].kind == PRODUCTION + 144 { return (None, Ok(())); }
+    if first < 2 { return (None, Err(bad)); }
+    (Some(first - 2), Ok(()))
+}
+
+#[total]
+fn encoding(source: &[u8], nodes: &[Node]) -> Result<(), Diagnostic>
+    ensures { enc.Check source.now nodes.now result }
+{
+    // At $@3 the last two roots are const_list and ')'.
+    let mut list = if nodes.len() >= 2 { nodes.len() - 2 } else { 0 };
     loop {
-        let decl = list - 1;
-        let name = nodes[nodes[decl].first];
-        if source[name.start..name.end].eq_ignore_ascii_case(b"encoding") && !literal(nodes, decl - 2) {
-            return Err(error(nodes[nodes[decl - 2].first]));
-        }
-        if nodes[list].kind == PRODUCTION + 144 { return Ok(()); }
-        list = nodes[decl].first - 2;
+        let (previous, verdict) = declaration(source, nodes, list);
+        let Some(i) = previous else { return verdict; };
+        list = i;
     }
 }
 
@@ -157,6 +192,18 @@ mod tests {
         assert!(parse(b"<?php class C { use T { a as protected; b as final c; } }").is_ok());
         assert!(parse(b"<?php class C { use T { a as readonly; } }").is_err());
         assert!(parse(b"<?php class C { use T { a as public(set) c; } }").is_err());
+    }
+
+    #[test]
+    fn encoding_literal_and_first_byte() {
+        assert!(parse(b"<?php declare(ENCODING=((123)), ticks=1);").is_ok());
+        let Err(d) = parse(b"<?php declare(encoding=-1, ticks=1);")
+            else { panic!("expected nonliteral encoding"); };
+        assert_eq!(d.kind, b'-' as usize);
+        assert_eq!(d.offset, 23);
+        assert!(parse(b"<?php declare(encoding='a'.'b');").is_err());
+        assert!(super::encoding(b"", &[]).is_err());
+        assert!(!super::literal(&[], 0));
     }
 
     #[test]

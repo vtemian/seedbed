@@ -44,7 +44,7 @@ pub(crate) fn at(s: &[u8], i: usize) -> u8
 }
 
 #[total]
-fn prefix(s: &[u8], i: usize, text: &[u8]) -> bool
+pub(crate) fn prefix(s: &[u8], i: usize, text: &[u8]) -> bool
     ensures { (result ≡ true) ↔ bytes.Matches s.now i text.now }
 {
     if i > s.len() || text.len() > s.len() - i { return false; }

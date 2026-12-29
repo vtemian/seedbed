@@ -29,6 +29,8 @@ from Rattle.seedbed_php.crate.given use lexer-tokenize-given
 use Rattle.seedbed_php.specs.Tokens as stream
 from Rattle.seedbed_php.crate.given use parser-actions-modifiers-given
 use Rattle.seedbed_php.specs.Modifiers as mods
+from Rattle.seedbed_php.crate.given use parser-actions-literal-given, parser-actions-encoding-given
+use Rattle.seedbed_php.specs.Encoding as enc
 from Rattle.seedbed_php.crate.given use lexer-whitespace-given, lexer-line_end-given, lexer-block_end-given
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
@@ -172,4 +174,16 @@ abbrev pub parser-actions-modifiers {𝓁} : parser-actions-modifiers-given {�
 parser-actions-modifiers = record {
   loop-i = λ now. mods.Seen now.nodes.now now.args.target now.i now.seen;
   loop-i-measure = λ now. length now.nodes - now.i;
+}
+
+abbrev pub parser-actions-literal {𝓁} : parser-actions-literal-given {𝓁, _}
+parser-actions-literal = record {
+  loop-i = λ now. enc.Unwrap now.nodes.now now.args.expr now.i;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub parser-actions-encoding {𝓁} : parser-actions-encoding-given {𝓁, _}
+parser-actions-encoding = record {
+  loop-previous = λ now. enc.Prefix now.source.now now.nodes.now now.list;
+  loop-previous-measure = λ now. now.list;
 }

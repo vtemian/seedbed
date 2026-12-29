@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, ℕ, inl, inr, ◌≡◌
+from RattleGenerated.Prelude use ThisTarget, None, refl, ℕ, inl, inr, ◌≡◌
 from Prim.Native.Nat use ◌-◌, suc
 mod proofs ⦃this_target : ThisTarget⦄ where
 
@@ -42,6 +42,13 @@ from Rattle.seedbed_php.specs use checked-tokens
 use Rattle.seedbed_php.specs.Modifiers as mods
 from Rattle.seedbed_php.crate.needs use parser-actions-modifiers-returns-then-seen-goal,
     parser-actions-modifiers-loop-i-preserved-goal
+
+from Rattle.seedbed_php.crate.needs use parser-actions-literal-loop-i-preserved-goal,
+    parser-actions-literal-returns-goal
+
+use Rattle.seedbed_php.specs.Encoding as enc
+from Rattle.seedbed_php.crate.needs use parser-actions-encoding-returns-else-previous-goal,
+    parser-actions-encoding-loop-previous-preserved-goal
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
@@ -190,3 +197,27 @@ parser-actions-modifiers-loop-i-preserved known =
               grind with_elements
           | inr way ↦ grind with_elements
         ]) (λ c bound. grind (with_elements, get_or-set-ne, get_or-set_same))
+
+pub parser-actions-literal-loop-i-preserved {𝓁} : parser-actions-literal-loop-i-preserved-goal {𝓁}
+parser-actions-literal-loop-i-preserved known =
+    λ last rest. known.loop-i.invariant last (path.more (grind with_elements, known.i.is) rest)
+
+pub parser-actions-literal-returns {𝓁} : parser-actions-literal-returns-goal {𝓁}
+parser-actions-literal-returns known =
+    (known.loop-i.i, known.loop-i.invariant known.loop-i.i (path.done (grind with_elements)),
+        known.scalar.ensures.value)
+
+pub parser-actions-encoding-returns-else-previous {𝓁} : parser-actions-encoding-returns-else-previous-goal {𝓁}
+parser-actions-encoding-returns-else-previous known =
+    let l = known.loop-previous in
+    let d = known.declaration-previous in
+    let end : enc.Decl known.args.source.now known.args.nodes.now l.list (None, d.result.1) =
+        enc.project d.ensures.value known.in-None.is refl in
+    (l.list, l.invariant l.list (path.done (d.result.1, end)), end)
+
+pub parser-actions-encoding-loop-previous-preserved {𝓁} : parser-actions-encoding-loop-previous-preserved-goal {𝓁}
+parser-actions-encoding-loop-previous-preserved known =
+    let d = known.declaration-previous in
+    let eq = (d.ensures.progress known.in-Some.field-0 known.in-Some.is).1 in
+    λ last rest. known.loop-previous.invariant last
+        (path.more (enc.project d.ensures.value known.in-Some.is eq) rest)
