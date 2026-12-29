@@ -77,7 +77,7 @@ Replay xs old new r = (src : Bytes) (s : model.Parser) →
     xs ≡ raw src → old ≡ project.parser-Parser s → Agrees ec project.error-ParseError (refusal src s) r new
 
 pub replay : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parser) (v : Out) →
-    Model vector values parse-statements xs old mid 0 800 v → new ≡ mid → Cases mid mid r (At mid r) v →
+    Model vector values parse-statements xs old mid 0 1200 v → new ≡ mid → Cases mid mid r (At mid r) v →
     Replay xs old new r
 unfolding max_depth
 replay xs old new r mid v child eq h src s bytes same =

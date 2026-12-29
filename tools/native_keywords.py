@@ -121,7 +121,7 @@ def install(target):
     replace_range(proof, "    lexer-keywords-keyword-returns-clause-classification-goal,",
                   "    parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal,", "")
     replace_range(proof, "pub lexer-keywords-keyword-returns-clause-classification {",
-                  "pub lexer-encoding-declared_name-loop-pos-preserved {", proofs)
+                  "pub lexer-encoding-names_utf8-loop-pos-init {", proofs)
 
 
 def install_sign(target):

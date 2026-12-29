@@ -963,7 +963,9 @@ The encoding declaration checker terminates without panicking for every
 start within the source. `specs/Declaration.antt` defines the four runs
 of bytes it scans, the lowercase `coding:` and `coding=` markers, and
 the case-insensitive UTF-8 spellings. Each scan consumes a maximal run.
-The short spelling `utf8` requires the absence of a byte order mark.
+Codec aliases such as `utf8`, `u8`, `cp65001` and `utf8_ucs2` require
+the absence of a byte order mark. The alias scan handles repeated
+hyphens and underscores without copying the name.
 An error is `UnsupportedEncoding` at the start of a nonempty encoding
 name that fails the spelling test. `Checked` requires the first nonempty
 match after the leading `#`, even when that name is unsupported. The
@@ -1117,8 +1119,9 @@ properties do not specify which escapes must be accepted.
 The future-import and complex-key scans are also total. The contracts
 give the exact kind, source range, starting offset and list element
 lookups, including their results outside the tree. `specs/Future.antt`
-follows `Spec.Check` for the ten feature names, the non-ASCII exception
-and the spelling of `__future__` at level zero. The imaginary-number
+fixes the ten feature spellings and the level-zero module name
+`__future__`. The direct contracts cover ASCII decisions and bound the
+buffer for normalized names. The imaginary-number
 test checks the bounds and the final `j` or `J`. These proofs cover the
 predicates used by the scans. They leave the choice of which statements
 and patterns to visit open.
@@ -2597,8 +2600,8 @@ It preserves both offsets of the selected name or the absence of one.
 `linked/EncodingNames.antt` compares `check_declaration` with the
 extracted encoding check when the caller supplies the source's actual
 BOM flag and corresponding start offset. The proof compares the bytes
-of the selected name with both UTF-8 regular expressions. The bare
-`utf8` alias is valid only without a BOM. Rejection returns
+of the selected name with the UTF-8 prefix rule and the alias state
+after the final byte. Only the prefix rule applies with a BOM. Rejection returns
 `UnsupportedEncoding` at the first byte of the name.
 
 `linked/LexerStart.antt` follows `start_state` through the capacity
@@ -4137,8 +4140,8 @@ budget as the index.
 
 `linked/StreamFile.antt` applies the same EOF and allocation proofs
 to the wider statement loop. Public `parse` needs the loop condition
-at depth 798 for each initial parser built from the tokens. Only a
-file miss requires a second loop at depth 799, from token zero in the
+at depth 1198 for each initial parser built from the tokens. Only a
+file miss requires a second loop at depth 1199, from token zero in the
 parser left by the file attempt. This retry determines the diagnostic
 offset or propagates a parser error. The comparison covers the entire
 returned tree or error. `CompoundReady.total_input` proves both loop
@@ -4236,6 +4239,15 @@ a shorter span or invalid bounds send the span through the original
 escape decoder. `Proofs.CheckEscapeScan` proves that every span the
 decoder skips is free of escape errors.
 
+After finding the closing brace of a nonempty `\N{...}` escape, the
+decoder checks the name against the single-character names and aliases
+of Unicode 16.0.0. ASCII case is ignored. Spacing and hyphens must match.
+`linked/UnicodeMove.antt` connects the packed transition table to the
+extracted lookup. `linked/UnicodeName.antt` follows the state through
+the name, including an early return on an unknown transition.
+`linked/EscapeStep.antt` uses that answer when deciding whether to
+advance past the brace or report the original backslash.
+
 `linked/ConstantWord.antt` follows each decoded letter of an identifier
 that could normalize to `None`, `True` or `False`. The lexer preserves
 the raw name. The check rejects aliases of those three constants and
@@ -4258,7 +4270,10 @@ compares the two implementations with the shared specification.
 `check_future_imports` matches on every source and tree, including
 trees with list items or a root outside the arena. `linked/TreeViews.antt`
 states what each tree lookup reads, and `linked/TreeReads.antt` proves
-that the extracted lookups read the same. `linked/FutureScan.antt`
+that the extracted lookups read the same. `linked/FutureName.antt` follows
+the normalized bytes for a non-ASCII span, including two-letter expansions.
+`linked/FutureWords.antt` compares the module and imported names on both
+the ASCII and normalized paths. `linked/FutureScan.antt`
 follows the statements after the docstring up to the first one that is
 no future import.
 
@@ -4387,8 +4402,8 @@ requires every theorem in `theorems.txt`, the specification of every
 reachable parser rule and `tokenize_then_parse_checked_correct`.
 The checker looks for these theorems again in the generated AnTT terms.
 Both full exports also give the anonymous Lean examples names in the
-temporary sources. The checker requires proof terms for each of the 472
-examples. For lexical examples involving UTF-8 literals, Lean rewrites
+temporary sources. The checker requires a proof term for every example
+in the inventory. For lexical examples involving UTF-8 literals, Lean rewrites
 the round trip through a string with `String.toList_ofList` before
 evaluating the original proposition. The column limit example uses
 definitional equality to avoid deciding equality on two large numbers.

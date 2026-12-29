@@ -47,13 +47,13 @@ stream_file xs old new i d r h ready =
         (a.0, a.1, a.2, a.3, a.4 b.0 b.1, a.5))
 
 abbrev Retry : List ℕ → Parser → Type 0
-Retry xs mid = Rest xs mid 0 799
+Retry xs mid = Rest xs mid 0 1199
 
 abbrev pub Refuse : List ℕ → Parser → Parser → Report → Type 0
 Refuse xs old new r = Retry xs old → Replay xs old new r
 
 pub stream_refusal : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parser) (v : Out) →
-    Statements xs old mid 0 800 v → new ≡ mid → Outcome mid mid r (At mid r) v → Refuse xs old new r
+    Statements xs old mid 0 1200 v → new ≡ mid → Outcome mid mid r (At mid r) v → Refuse xs old new r
 stream_refusal xs old new r mid v child eq h ready =
     replay xs old new r mid v (child ready.0
         (λ n left. subst (Remaining (compound ready.0) xs old 0) (grind only left) ready.1)) eq h
@@ -62,8 +62,8 @@ abbrev Stream : Type 0
 Stream = List rt.token-Token
 
 abbrev pub Input : List ℕ → Stream → Type 0
-Input xs ts = (old : Parser) → Started ts old → Rest xs old 0 798 ×
-    ((mid : Parser) → mid.tokens ≡ old.tokens → Exact parse-file xs old mid 0 800 (Ok None) → Retry xs mid)
+Input xs ts = (old : Parser) → Started ts old → Rest xs old 0 1198 ×
+    ((mid : Parser) → mid.tokens ≡ old.tokens → Exact parse-file xs old mid 0 1200 (Ok None) → Retry xs mid)
 
 abbrev pub Parse : List ℕ → Stream → Marked → Type 0
 Parse xs ts out = Input xs ts → (src : Bytes) (input : Tokens) →
@@ -75,7 +75,7 @@ Error = rt.error-ParseError
 pub parse_stream : (xs : List ℕ) (ts : Stream) (out : Marked) (r : Result Parser Error) → Start ts r →
     (((e : Error) × (r ≡ Err e) × (out ≡ Err e)) ⊎
         ((old : Parser) × (mid : Parser) × (v : NativeStep) × (r ≡ Ok old) × Started ts old ×
-          File xs old mid 0 800 v × (mid.tokens ≡ old.tokens) × Finish (Retry xs) xs mid v out)) → Parse xs ts out
+          File xs old mid 0 1200 v × (mid.tokens ≡ old.tokens) × Finish (Retry xs) xs mid v out)) → Parse xs ts out
 unfolding Start max_depth
 parse_stream xs ts out r start (inl h) ready src input bytes same =
     let u = start input same in
@@ -90,6 +90,6 @@ parse_stream xs ts out r start (inr h) ready src input bytes same =
     let run = h.5 (λ n left. (ok.0.0, λ k next.
         subst (Remaining (compound ok.0.0) xs h.0 0) (grind only (left, next)) ok.0.1)) in
     let q = run src x.0 first max_depth bytes x.2 refl refl in
-    let retry = λ (miss : h.2 ≡ Ok None). ok.1 h.1 h.6 (subst (Exact parse-file xs h.0 h.1 0 800) miss run) in
+    let retry = λ (miss : h.2 ≡ Ok None). ok.1 h.1 h.6 (subst (Exact parse-file xs h.0 h.1 0 1200) miss run) in
     let done = subst (λ z. (z.0 ≡ Ok None → Retry xs z.1) × Finish (Retry xs) xs z.1 z.0 out) q.2 (retry, h.7) in
     complete src input x.0 q.0.1 out path xs bytes (Retry xs) q.0.0 q.1 done.0 done.1

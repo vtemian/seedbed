@@ -10,6 +10,18 @@ import port_runtime
 
 
 class NativeLexer(unittest.TestCase):
+    def test_large_proof_build_only_changes_the_parser_library(self):
+        with tempfile.TemporaryDirectory() as work:
+            target = Path(work)
+            build = target / "BUILD.bazel"
+            link.build_file(target)
+            ordinary = build.read_text()
+            link.build_file(target, large=True)
+            full = build.read_text()
+        setting = "    large = True,\n"
+        self.assertIn('    name = "seedbed_python",\n' + setting, full)
+        self.assertEqual(full.replace(setting, "", 1), ordinary)
+
     def test_only_ghost_changes(self):
         self.check_module("NativeAscii", "ascii", link.ASCII, 5)
         self.check_module("NativeLines", "cursor", link.LINES, 4)

@@ -115,13 +115,13 @@ mod _ (xs : List Token) (old new : Parser) (out : Out) (answer : Answer)
       (pos.0, grind only (ok.1, start.3, pos.1, done.2))
   agree _ _ _ _ _ _ impossible = absurd impossible
 
-  pub dispatch : (rule : Rule) → Routed (key rule) old new 0 800 out → Public xs rule answer
+  pub dispatch : (rule : Rule) → Routed (key rule) old new 0 1200 out → Public xs rule answer
   dispatch rule routed k which ready fuel =
-      let checked = subst (λ u. Routed u old new 0 800 out) which routed in
+      let checked = subst (λ u. Routed u old new 0 1200 out) which routed in
       subst (λ ts. Matches answer (run k ts (suc fuel) 0)) start.1 (go (project out) refl checked)
     where
       go : (s : Option Step) → project out ≡ s → elim s [
-        | Some step ↦ Checked k old new 0 800 step
+        | Some step ↦ Checked k old new 0 1200 step
         | None ↦ ⊥
       ] → Matches answer (run k old.tokens (suc fuel) 0)
       go None _ bad = absurd bad

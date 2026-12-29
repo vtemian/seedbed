@@ -1,0 +1,248 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-deref, Vec-len, Vec-new, Vec-push, Vec-val, Vec-property
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Base.Data use true, false
+from ml.Base.Explicit use Eqᵖ, Ω, El
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Decidable, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-f74cc5d2d856 as nul
+from ml.SeedbedPython.FunsPart022 use future_name, future_name-loop as loop, future_letter
+from ml.SeedbedPython.FunsPart023 use future_name-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use append_room, max64, vector, vector_size
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckTests use decided, equal_count
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionLetter use future_code, future_view, FutureLetter
+from Rattle.seedbed_python.specs.ConversionName use at_most, below
+from Rattle.seedbed_python.specs.DigitScan use unequal, unequal_eq
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, ◌++◌, ◌⊎◌, inl, inr
+from native.List use length-append
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Buffer : Type 0
+Buffer = Vec Byte
+
+abbrev pub buffer : Coded Buffer
+buffer = Vec-coded ⦃cα = byte_code⦄
+
+abbrev content : Buffer → List ℕ
+content = vector byte_code byte
+
+abbrev pub read : Buffer → Bytes
+read = Vec-deref ⦃cT = byte_code⦄
+
+abbrev size : Buffer → Count
+size = Vec-len ⦃cα = byte_code⦄
+
+abbrev pub whole : Buffer → model.TextRange
+whole v = record { start = first; end = size v }
+
+pub measured : (v : Buffer) → length (content v) ≡ count (size v)
+measured = vector_size byte_code byte
+
+pub borrowed : (v : Buffer) → content v ≡ source (read v)
+borrowed v = sym (raw (read v) ∙ ap (project.many byte) (Slice-from_val Byte byte_code
+    (Vec-val ⦃cα = byte_code⦄ v) (Vec-property Byte byte_code v)))
+
+abbrev Op : Type 0
+Op = Run buffer
+
+abbrev done : Buffer → Op
+done = returned ⦃cα = buffer⦄
+
+abbrev empty : Buffer
+empty = Vec-new Byte ⦃cα = byte_code⦄
+
+abbrev push : Buffer → Byte → Op
+push = Vec-push ⦃cα = byte_code⦄
+
+abbrev Letter : Type 0
+Letter = Byte × (Count × Byte)
+
+abbrev pub Normalized : List ℕ → rt.text-TextRange → List ℕ → Type 0
+Normalized xs name ys = (s : Bytes) (n : model.TextRange) → xs ≡ source s → name ≡ project.text-TextRange n →
+    Returns buffer content (future_name s n) ys
+
+abbrev pub Walk : List ℕ → rt.text-TextRange → ℕ → List ℕ → Type 0
+Walk xs name pos ys = (s : Bytes) (n : model.TextRange) → xs ≡ source s → name ≡ project.text-TextRange n →
+    (p : Count) × (v : Buffer) × (pos ≡ count p) × (ys ≡ content v) ×
+    (future_name s n ≡ loop s n.end v p)
+
+pub begin_name : (xs : List ℕ) (name : rt.text-TextRange) (ys : List ℕ) → ys ≡ [] → Walk xs name name.start ys
+begin_name xs name ys h s n src same = (n.start, empty, (λ i. (same i).start), h, refl)
+
+abbrev Fits : ℕ → ℕ → ℕ → ℕ → Type 0
+Fits pos end len width = (¬ (width ≡ 0)) × (width ≤ end - pos) × (len < 16)
+
+abbrev Wrote : List ℕ → ℕ → ℕ → List ℕ → Type 0
+Wrote ys a b zs = ((b ≡ 0) × (zs ≡ ys ++ [ a ])) ⊎ ((¬ (b ≡ 0)) × (zs ≡ (ys ++ [ a ]) ++ [ b ]))
+
+mod _ (P : Ω) (d : Decidable P) {A : Type 0} (link : El P ↔ A) (x y : Op) where
+  yes : A → ite P ⦃h = d⦄ x y ≡ x
+  yes h = ite-eq_left P d (link.1 h) Op (Aeneas-Std-Result-coded ⦃cα = buffer⦄) x y
+
+  no : ¬ A → ite P ⦃h = d⦄ x y ≡ y
+  no h = ite-eq_right P d (λ p. h (link.0 p)) Op (Aeneas-Std-Result-coded ⦃cα = buffer⦄) x y
+
+abbrev second : Buffer → Byte → Op
+second v x = when buffer (unequal x nul) (push v x) (done v)
+
+second_ok : (v : Buffer) (x : Byte) (ys : List ℕ) → count (size v) ≤ 16 →
+    (((byte x ≡ 0) × (ys ≡ content v)) ⊎ ((¬ (byte x ≡ 0)) × (ys ≡ content v ++ [ byte x ]))) →
+    Returns buffer content (second v x) ys
+second_ok v x ys bound (inl h) =
+    let eq = unequal_eq x nul false (λ e. absurd (true≢false (sym e))) (λ ne. absurd (ne h.0)) in
+    (v, ap (λ b. when buffer b (push v x) (done v)) eq, h.1)
+second_ok v x ys bound (inr h) =
+    let eq = unequal_eq x nul true (λ _. h.0) (λ _. refl) in
+    let r = append_room byte_code byte v x (grind only (bound, max64)) in
+    (r.0, ap (λ b. when buffer b (push v x) (done v)) eq ∙ r.1, h.1 ∙ r.2)
+
+mod _ (s : Bytes) (e : Count) (v : Buffer) (p : Count) where
+  abbrev position : Count → Buffer → Op
+  position w u = bind ⦃cα = index_code⦄ ⦃cβ = buffer⦄ (UScalar-add {ty = UScalarTy-Usize-con} p w) (loop s e u)
+
+  abbrev extra : Letter → Buffer → Op
+  extra z u = bind ⦃cα = buffer⦄ ⦃cβ = buffer⦄ (second u z.1.1) (position z.1.0)
+
+  abbrev write : Letter → Op
+  write z = bind ⦃cα = buffer⦄ ⦃cβ = buffer⦄ (push v z.0) (extra z)
+
+  abbrev capacity : Letter → Op
+  capacity z = ite (Nat-Leᵖ 16 (count (size v))) ⦃h = Nat-dec_le 16 (count (size v))⦄ (done empty) (write z)
+
+  abbrev width : Letter → Count → Op
+  width z d = ite (Nat-Ltᵖ (count d) (count z.1.0)) ⦃h = Nat-dec_lt (count d) (count z.1.0)⦄ (done empty) (capacity z)
+
+  abbrev room : Letter → Op
+  room z = bind ⦃cα = index_code⦄ ⦃cβ = buffer⦄ (UScalar-sub {ty = UScalarTy-Usize-con} e p) (width z)
+
+  abbrev test : Letter → Op
+  test z = ite (Eqᵖ Count z.1.0 first) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con z.1.0 first⦄
+      (done empty) (room z)
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = future_code⦄ ⦃cβ = buffer⦄ (future_letter s p) test
+
+  enter : count p < count e → loop s e v p ≡ inspect
+  enter h = future_name-loop-eq_def s e v p ∙
+      yes (Nat-Ltᵖ (count p) (count e)) (Nat-dec_lt (count p) (count e)) (below p e) inspect (done v) h
+
+  leave : ¬ (count p < count e) → loop s e v p ≡ done v
+  leave h = future_name-loop-eq_def s e v p ∙
+      no (Nat-Ltᵖ (count p) (count e)) (Nat-dec_lt (count p) (count e)) (below p e) inspect (done v) h
+
+  accept : (z : Letter) → count p < count e → Fits (count p) (count e) (count (size v)) (count z.1.0) →
+      test z ≡ write z
+  accept z lt h =
+      let d = difference e p (grind only lt) in
+      no (Eqᵖ Count z.1.0 first) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con z.1.0 first)
+        (equal_count z.1.0 first) (done empty) (room z) h.0 ∙
+      advance index_code buffer _ d.0 (width z) d.1 ∙
+      no (Nat-Ltᵖ (count d.0) (count z.1.0)) (Nat-dec_lt (count d.0) (count z.1.0))
+        (below d.0 z.1.0) (done empty) (capacity z) (grind only (d.2, h.1)) ∙
+      no (Nat-Leᵖ 16 (count (size v))) (Nat-dec_le 16 (count (size v))) (at_most 16 (count (size v)))
+        (done empty) (write z) (grind only h.2)
+
+  reject : (z : Letter) → count p < count e → ¬ Fits (count p) (count e) (count (size v)) (count z.1.0) →
+      test z ≡ done empty
+  unfolding Fits
+  reject z lt h =
+      let P = Eqᵖ Count z.1.0 first in
+      let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con z.1.0 first in
+      let eq = equal_count z.1.0 first in
+      elim (decided P d eq) [
+        | inl bad ↦ yes P d eq (done empty) (room z) bad
+        | inr ne ↦
+            let r = difference e p (grind only lt) in
+            let Q = Nat-Ltᵖ (count r.0) (count z.1.0) in
+            let t = Nat-dec_lt (count r.0) (count z.1.0) in
+            let wide = below r.0 z.1.0 in
+            no P d eq (done empty) (room z) ne ∙ advance index_code buffer _ r.0 (width z) r.1 ∙
+            elim (decided Q t wide) [
+              | inl bad ↦ yes Q t wide (done empty) (capacity z) bad
+              | inr fits ↦ no Q t wide (done empty) (capacity z) fits ∙
+                  yes (Nat-Leᵖ 16 (count (size v))) (Nat-dec_le 16 (count (size v))) (at_most 16 (count (size v)))
+                    (done empty) (write z) (grind only (h, ne, fits, r.2))
+            ]
+      ]
+
+  wrote : (z : Letter) (ys : List ℕ) → count (size v) < 16 →
+      Wrote (content v) (byte z.0) (byte z.1.1) ys →
+      (u : Buffer) × (ys ≡ content u) × (write z ≡ position z.1.0 u)
+  wrote z ys h w =
+      let a = append_room byte_code byte v z.0 (grind only (h, max64)) in
+      let len = length-append (content v) [ byte z.0 ] in
+      let small : count (size a.0) ≤ 16 = grind only (measured a.0, measured v, a.2, len, h) in
+      let b = second_ok a.0 z.1.1 ys small (elim w [
+          | inl t ↦ inl (t.0, t.1 ∙ a.2)
+          | inr t ↦ inr (t.0, t.1 ∙ ap (λ xs. xs ++ [ byte z.1.1 ]) a.2)
+        ]) in
+      (b.0, b.2, advance buffer buffer _ a.0 (extra z) a.1 ∙ advance buffer buffer _ b.0 (position z.1.0) b.1)
+
+mod _ (xs : List ℕ) (name : rt.text-TextRange) (pos : ℕ) (ys : List ℕ)
+    (walk : Walk xs name pos ys) (lt : pos < name.end) (z : ℕ × ℕ × ℕ) (h : FutureLetter xs pos z) where
+  current : (s : Bytes) (n : model.TextRange) → xs ≡ source s → name ≡ project.text-TextRange n →
+      (p : Count) × (v : Buffer) × (a : Letter) × (pos ≡ count p) × (ys ≡ content v) ×
+      (z ≡ future_view a) × (future_name s n ≡ test s n.end v p a)
+  current s n text same =
+      let w = walk s n text same in
+      let a = h s w.0 text w.2 in
+      let inside : count w.0 < count n.end = subst (λ P. P) (λ i. w.2 i < (same i).end) lt in
+      (w.0, w.1, a.0, w.2, w.3, a.2, w.4 ∙ enter s n.end w.1 w.0 inside ∙
+          advance future_code buffer _ a.0 (test s n.end w.1 w.0) a.1)
+
+  pub more_name : (next : ℕ) (zs : List ℕ) → Fits pos name.end (length ys) z.1 →
+      name.end < 18446744073709551616 → Wrote ys z.0 z.2 zs → next ≡ pos + z.1 → Walk xs name next zs
+  unfolding Fits
+  more_name next zs good bound updated moved s n text same =
+      let w = current s n text same in
+      let last : name.end ≡ count n.end = λ i. (same i).end in
+      let inside : count w.0 < count n.end = grind only (lt, last, w.3) in
+      let fits : Fits (count w.0) (count n.end) (count (size w.1)) (count w.2.1.0) =
+          subst (λ P. P) (λ i. Fits (w.3 i) (last i) ((ap length w.4 ∙ measured w.1) i) (w.5 i).1) good in
+      let u = wrote s n.end w.1 w.0 w.2 zs fits.2
+          (subst (λ P. P) (λ i. Wrote (w.4 i) (w.5 i).0 (w.5 i).2 zs) updated) in
+      let step = shift w.0 w.2.1.0 (grind only (inside, fits.1, last, bound)) in
+      (step.0, u.0, moved ∙ (λ i. w.3 i + (w.5 i).1) ∙ step.2, u.1, w.6 ∙
+          accept s n.end w.1 w.0 w.2 inside fits ∙ u.2 ∙ advance index_code buffer _ step.0 (loop s n.end u.0) step.1)
+
+  stopped : ¬ Fits pos name.end (length ys) z.1 → Normalized xs name []
+  stopped bad s n text same =
+      let w = current s n text same in
+      let last : name.end ≡ count n.end = λ i. (same i).end in
+      (empty, w.6 ∙ reject s n.end w.1 w.0 w.2 (grind only (lt, w.3, last))
+          (subst (λ P. P) (λ i. ¬ Fits (w.3 i) (last i) ((ap length w.4 ∙ measured w.1) i) (w.5 i).1) bad), refl)
+
+abbrev End : List ℕ → rt.text-TextRange → ℕ → List ℕ → List ℕ → Type 0
+End xs name pos ys out = ((¬ (pos < name.end)) × (out ≡ ys)) ⊎
+    ((pos < name.end) × (z : ℕ × ℕ × ℕ) × FutureLetter xs pos z ×
+      (¬ Fits pos name.end (length ys) z.1) × (out ≡ []))
+
+pub end_name : (xs : List ℕ) (name : rt.text-TextRange) (out : List ℕ) (pos : ℕ) (ys : List ℕ) →
+    Walk xs name pos ys → End xs name pos ys out → Normalized xs name out
+end_name xs name out pos ys walk (inl h) s n text same =
+    let w = walk s n text same in
+    let over = subst (λ P. P) (λ i. ¬ (w.2 i < (same i).end)) h.0 in
+    (w.1, w.4 ∙ leave s n.end w.1 w.0 over, h.1 ∙ w.3)
+end_name xs name out pos ys walk (inr h) s n text same =
+    subst (Normalized xs name) (sym h.4) (stopped xs name pos ys walk h.0 h.1 h.2 h.3) s n text same

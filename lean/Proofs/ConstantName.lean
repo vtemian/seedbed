@@ -16,21 +16,23 @@ private theorem constant_guard (code : U32) (xs : List Nat) (test : Result Bool)
   · simp [hit]
   · simpa only [hit, decide_false, Bool.false_eq_true, ↓reduceIte] using tail
 
+macro "scalar_arm " code:ident : tactic => `(tactic|
+  (apply constant_guard $code
+   · split
+     all_goals try rfl
+     have eq (a b : U32) : a = b ↔ a.val = b.val :=
+       ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
+     simp only [eq] at *
+     congr 1
+     rw [eq_comm, decide_eq_false_iff_not]
+     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
+     repeat' constructor
+     all_goals assumption))
+
 theorem constant_scalar_eq (code : U32) (first : U8) :
     constant_scalar code first ⦃ r => r.val = Spec.constantScalar code.val first.val ⦄ := by
   unfold constant_scalar Spec.constantScalar
-  have eq (a b : U32) : a = b ↔ a.val = b.val :=
-    ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
-  iterate 8
-    apply constant_guard code
-    · split
-      all_goals try rfl
-      simp only [eq] at *
-      congr 1
-      rw [eq_comm, decide_eq_false_iff_not]
-      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
-      repeat' constructor
-      all_goals assumption
+  iterate 8 scalar_arm code
   exact conversion_scalar_eq code first
 
 theorem constant_letter_eq (source : Slice U8) (start : Usize) :

@@ -44,7 +44,8 @@ class ProofWitnesses(unittest.TestCase):
     def test_continuation_table_uses_the_usize_bound_after_proof_sharing(self):
         self.source["old-helper", self.module] = "seedbed_python.parser.action.widen._proof_1"
         self.target["seedbed_python.lexer.name.CONTINUATION_CLASS._proof_1"] = ("two-u8", chunks.HOME)
-        self.target["seedbed_python.check.no_alias_loop._proof_1"] = ("width-usize", self.module)
+        self.target["seedbed_python.check.no_alias_loop._proof_1"] = ("loop", self.module)
+        self.target["seedbed_python.check.unicode_move._proof_3"] = ("width-usize", self.module)
         result = self.witness(dict(self.row, lean="seedbed_python.lexer.name.continuation_table"))
         self.assertEqual(result["sig"], "pub parity-1 : width-usize x")
         self.assertEqual(result["uses"], [["width-usize", self.module]])

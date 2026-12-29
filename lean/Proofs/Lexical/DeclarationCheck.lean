@@ -151,7 +151,7 @@ theorem declaration_at_le (s : List Nat) (k : Nat) (h : declaration_at s = some 
 
 def nameCheck (s : List Nat) (marked : Bool) : Option Nat → Option LexError
   | some p =>
-    if normal_utf_8.accepts (declared s p) || !marked && utf8_alias.accepts (declared s p) then none
+    if normal_utf_8.accepts (declared s p) || !marked && utf8_alias (declared s p) then none
     else some (.UnsupportedEncoding p)
   | none => none
 

@@ -20,6 +20,16 @@ example : verdict "f'{x}\\x'\n" = some (some .escape) := by decide +kernel
 example : verdict "t'\\x'\n" = some (some .escape) := by decide +kernel
 example : verdict "f'\\N{DIGIT ONE'\n" = some (some .escape) := by decide +kernel
 example : verdict "f'\\N{}'\n" = some (some .escape) := by decide +kernel
+example : verdict "'\\N{foo}'\n" = some (some .escape) := by decide +kernel
+example : verdict "'\\N{KEYCAP DIGIT ONE}'\n" = some (some .escape) := by decide +kernel
+example : verdict "f'\\N{DIGIT ON}{x}'\n" = some (some .escape) := by
+  unfold verdict
+  rw [Lexical.utf8_text, String.toList_ofList]
+  decide +kernel
+example : verdict "t'\\N{DIGIT ONE }'\n" = some (some .escape) := by
+  unfold verdict
+  rw [Lexical.utf8_text, String.toList_ofList]
+  decide +kernel
 example : verdict "'\\x4\\n'\n" = some (some .escape) := by decide +kernel
 example : verdict "f'''{x}\\x'''\n" = some (some .escape) := by decide +kernel
 example : verdict "'\\x41'\n" = some none := by decide +kernel
@@ -30,8 +40,19 @@ example : verdict "rb'\\x'\n" = some none := by decide +kernel
 example : verdict "br'\\x'\n" = some none := by decide +kernel
 example : verdict "'\\\\x'\n" = some none := by decide +kernel
 example : verdict "'\\d'\n" = some none := by decide +kernel
-example : verdict "f'\\N{DIGIT ONE}'\n" = some none := by decide +kernel
-example : verdict "f'\\N{DIGIT ONE}{x}\\x41'\n" = some none := by decide +kernel
+example : verdict "f'\\N{DIGIT ONE}'\n" = some none := by
+  unfold verdict
+  rw [Lexical.utf8_text, String.toList_ofList]
+  decide +kernel
+example : verdict "f'\\N{DIGIT ONE}{x}\\x41'\n" = some none := by
+  unfold verdict
+  rw [Lexical.utf8_text, String.toList_ofList]
+  decide +kernel
+example : verdict "'\\N{lATin sMaLL LEtTER a}'\n" = some none := by decide +kernel
+example : verdict "'\\N{LF}'\n" = some none := by decide +kernel
+example : verdict "t'\\N{CJK UNIFIED IDEOGRAPH-4E00}'\n" = some none := by decide +kernel
+example : verdict "r'\\N{foo}'\n" = some none := by decide +kernel
+example : verdict "b'\\N{foo}'\n" = some none := by decide +kernel
 example : verdict "b'\\u12'\n" = some none := by decide +kernel
 example : verdict "b'\\U12'\n" = some none := by decide +kernel
 example : verdict "'\\777'\n" = some none := by decide +kernel

@@ -262,4 +262,4 @@ mod _ (xs : List ℕ) where
   lines_ready d s i = enabled (suc d) (nesting.compound (suc d)) (compound_ready (suc d)) s i d (grind only)
 
   pub total_input : (ts : List rt.token-Token) → file.Input xs ts
-  total_input ts old _ = ((798, remaining_ready 798 old 0), λ mid _ _. (799, remaining_ready 799 mid 0))
+  total_input ts old _ = ((1198, remaining_ready 1198 old 0), λ mid _ _. (1199, remaining_ready 1199 mid 0))

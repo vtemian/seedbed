@@ -16,6 +16,15 @@ def renames(src):
 
 
 def adapt(name, src):
+    if name == "CheckUnicodeValue":
+        i = src.index("  unfold check.unicode_value")
+        j = src.index("\n\n", i)
+        return src[:i] + """  unfold check.unicode_value
+  step as ⟨low, hl⟩
+  have fits : low.val ≤ UScalar.max .Usize := by scalar_tac
+  have cast := UScalar.cast_inBounds_spec .Usize low fits
+  simp only [lift, WP.spec_ok] at cast
+  exact cast.trans hl""" + src[j:]
     if name == "CheckInt":
         i = src.index("theorem int_digits_step_eq")
         j = src.index("  unfold check.int_digits_step", i)

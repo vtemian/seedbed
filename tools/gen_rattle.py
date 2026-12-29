@@ -8,6 +8,7 @@ import gen_dispatch
 import gen_parser_frames
 import gen_python_peg
 import gen_tree
+import gen_unicode_names
 import gen_xid
 
 ROOT = Path(__file__).resolve().parent.parent / "rattle/python"
@@ -162,6 +163,7 @@ def outputs() -> dict[Path, str]:
     dispatch = ROOT / "src/parser/dispatch.rt"
     routes = dispatch_contracts(dispatch)
     return {
+        ROOT / "src/check/unicode.rt": gen_unicode_names.render(rattle=True),
         ROOT / "src/lexer/xid.rt": xid,
         ROOT / "specs/XidData.antt": xid_data,
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),

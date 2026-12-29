@@ -1,0 +1,116 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, of_decide-eq_true, decide-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as zero, byte_at
+from ml.SeedbedPython.FunsPart025 use unicode-name as unicode_name, unicode-name-loop as loop, unicode_move,
+    seedbed_python-check-unicode-root as root, first_nonfinal
+from ml.SeedbedPython.FunsPart026 use unicode-name-loop-eq_def as unicode_name-loop-eq_def
+from Rattle.seedbed_python.specs.ByteTests use Byte, source, ByteAt
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped, equal_count
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use below
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Lookahead use Run, done, settle
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.UnicodeMove use Move
+from RattleGenerated.Prelude use List
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub check_name : Bytes → Count → Count → Run
+check_name = unicode_name
+
+abbrev pub Name : List ℕ → ℕ → ℕ → Bool → Type 0
+Name xs start e out = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    Returns Bool-coded (λ x. x) (check_name src p q) out
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Walk xs start e i k = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    (j t : Count) × (i ≡ count j) × (k ≡ count t) × (check_name src p q ≡ loop src q t j)
+
+abbrev Read : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Read xs i e k n = (i < e) × (b : ℕ) × ByteAt xs i b × Move k b n
+
+abbrev last : Count → Run
+last t = done (Nat-dec_lt (count t) (count first_nonfinal)).decide
+
+mod _ (src : Bytes) (q p : Count) where
+  abbrev next : Count → Run
+  next v = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (loop src q v)
+
+  abbrev test : Count → Run
+  test v = ite (Eqᵖ Count v zero) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con v zero⦄ (done false) (next v)
+
+  abbrev sample : Count → Byte → Run
+  sample t x = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (unicode_move t x) test
+
+  abbrev inspect : Count → Run
+  inspect t = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (byte_at src p) (sample t)
+
+  step : (t : Count) (xs : List ℕ) (i e k n : ℕ) → xs ≡ source src → i ≡ count p → e ≡ count q →
+      k ≡ count t → Read xs i e k n → (v : Count) × (n ≡ count v) × (loop src q t p ≡ test v)
+  unfolding ByteAt
+  step t xs i e k n same pos stop state read =
+      let x = read.2 src p same pos in
+      let v = read.3 t x.0 state x.2 in
+      (v.0, v.2, unicode_name-loop-eq_def src q t p ∙
+          chosen (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q)) (below p q)
+              (inspect t) (last t) (grind only (read.0, pos, stop)) ∙
+          advance byte_code Bool-coded (byte_at src p) x.0 (sample t) x.1 ∙
+          advance index_code Bool-coded (unicode_move t x.0) v.0 test v.1)
+
+  finish : (t : Count) (out : Bool) → ¬ (count p < count q) → ((out ≡ true) ↔ (count t < count first_nonfinal)) →
+      Returns Bool-coded (λ x. x) (loop src q t p) out
+  finish t out past link =
+      let P = Nat-Ltᵖ (count t) (count first_nonfinal) in
+      let d = Nat-dec_lt (count t) (count first_nonfinal) in
+      let h = below t first_nonfinal in
+      let r = settle {op = last t} {P = count t < count first_nonfinal} (d.decide, refl,
+          (λ e. h.0 (of_decide-eq_true P d e), λ e. decide-eq_true P d (h.1 e))) out link in
+      (r.0, unicode_name-loop-eq_def src q t p ∙
+          skipped (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q)) (below p q)
+              (inspect t) (last t) past ∙ r.1, r.2)
+
+pub unicode_begin : (xs : List ℕ) (start e i k : ℕ) → i ≡ start → k ≡ 3311 → Walk xs start e i k
+unfolding root
+unicode_begin xs start e i k at state src p q same begin stop = (p, root, at ∙ begin, state, refl)
+
+pub unicode_more : (xs : List ℕ) (start e i k j n : ℕ) → Walk xs start e i k → Read xs i e k n →
+    ¬ (n ≡ 0) → e < 18446744073709551616 → j ≡ i + 1 → Walk xs start e j n
+unicode_more xs start e i k j n walk read live bound at src p q same begin stop =
+    let a = walk src p q same begin stop in
+    let v = step src q a.0 a.1 xs i e k n same a.2 stop a.3 read in
+    let z = shift a.0 one (grind only (read.0, a.2, bound)) in
+    (z.0, v.0, at ∙ ap (λ t. t + 1) a.2 ∙ z.2, v.1, a.4 ∙ v.2 ∙
+        skipped (Eqᵖ Count v.0 zero) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con v.0 zero)
+            (equal_count v.0 zero) (done false) (next src q a.0 v.0) (λ h. live (v.1 ∙ h)) ∙
+        advance index_code Bool-coded _ z.0 (loop src q v.0) z.1)
+
+abbrev End : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+End xs i e k out = ((¬ (i < e)) × ((out ≡ true) ↔ (k < 2947))) ⊎
+    ((n : ℕ) × Read xs i e k n × (n ≡ 0) × (out ≡ false))
+
+pub unicode_end : (xs : List ℕ) (start e : ℕ) (out : Bool) (i k : ℕ) → Walk xs start e i k → End xs i e k out →
+    Name xs start e out
+unfolding first_nonfinal
+unicode_end xs start e out i k walk ending src p q same begin stop =
+    let a = walk src p q same begin stop in
+    elim ending [
+      | inl h ↦
+          let r = finish src q a.0 a.1 out (λ lt. h.0 (grind only (lt, a.2, stop)))
+              (subst (λ t. (out ≡ true) ↔ (t < 2947)) a.3 h.1) in
+          (r.0, a.4 ∙ r.1, r.2)
+      | inr h ↦
+          let v = step src q a.0 a.1 xs i e k h.0 same a.2 stop a.3 h.1 in
+          (false, a.4 ∙ v.2 ∙
+              chosen (Eqᵖ Count v.0 zero) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con v.0 zero)
+                  (equal_count v.0 zero) (done false) (next src q a.0 v.0) (sym v.1 ∙ h.2), h.3)
+    ]
