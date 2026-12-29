@@ -109,6 +109,13 @@ fallback mode {flag} {a} (sigs.with-value {x} {p} {ok = ok} d tail added eq l u)
     (x, Ok tt, project mode d (λ g req. child g (inl req)),
         next (default mode flag (resume a x) p (Ok tt) tail (λ g req. child g (inr req))) (ok, added, eq, l, u))
 
+pub agree-expression : (flag : Bool) (a b c : Parser) (r s : Step) →
+    (d : ExpressionConstraint flag a b r) → ((g : Goal) → Need (ExpressionConstraintCalls d) g → Evidence true g) →
+    (h : ExpressionConstraint flag a c s) → ((g : Goal) → Need (ExpressionConstraintCalls h) g → Evidence false g) →
+    b ≡ c × r ≡ s
+agree-expression flag a b c r s d kids h other =
+    expression flag a b c r s (fallback true d kids) (fallback false h other)
+
 abbrev Fallback : Parser → Type 0
 Fallback a = a.token.kind ≡ 96 × (q : Parser) × Skip a q × ExpressionBound q true
 

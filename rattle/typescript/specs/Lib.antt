@@ -567,6 +567,9 @@ pub mod InfixGrammar
 pub mod ConstraintGrammar
 pub mod ConstraintCorrespondence
 pub mod ConstraintValueResult
+pub mod ParameterTailGrammar
+pub mod ParameterTailCorrespondence
+pub mod ParameterTailResult
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion

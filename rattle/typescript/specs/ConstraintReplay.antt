@@ -23,7 +23,7 @@ value {a = a} h clear (power-error {p} d test emit rhs) =
 value {a = a} h _ (power-value {p} d test emit rhs end) =
     (power-value {p = p} (begin {a = a} {b = p} h d) test emit (chain h rhs).0 end, join (same tt) (same tt))
 
-expression : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+pub expression : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : ExpressionConstraint lo mode a b r) →
     (u : ExpressionConstraint hi mode a b r) × Carries (ExpressionConstraintCalls lo d) (ExpressionConstraintCalls hi u)
 expression h clear (expression-error d end) =

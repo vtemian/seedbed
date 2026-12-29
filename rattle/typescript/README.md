@@ -2498,6 +2498,17 @@ with recursive grammar trees determines the entire parser state and result.
 An ordinary result persists at every larger depth limit. A valid, fresh cursor
 with the phase-six depth budget guarantees an ordinary result.
 
+[ParameterTailGrammar](specs/ParameterTailGrammar.antt) separates an optional
+type constraint and default from the expression case. Lookahead after `extends`
+selects the branch. For an expression the parser restores the outer node list
+before reading the default and appends the saved expression last.
+[ParameterTailCorrespondence](specs/ParameterTailCorrespondence.antt) preserves
+the exact recursive calls for both branches, including failed operands and
+defaults. Forcing conditional types on in each type request broke the proofs
+in both directions. [ParameterTailResult](specs/ParameterTailResult.antt)
+proves uniqueness, stability at larger depth limits and sufficiency of the
+phase-six budget for the expression branch and the complete tail.
+
 [GenericProof](specs/GenericProof.antt) discharges the type-parameter list step for both
 conditional type modes. It compares modifier sequences including the repeated static guard,
 the contextual name or its diagnostic, the constraint and default, and every separator
