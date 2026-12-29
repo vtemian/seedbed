@@ -13,6 +13,9 @@ ACCEPT = [
     "",
     "/* /* nested */ */ // comment\n",
     "#![no_std]\nmod inner { pub(super) use a::{self, b as c, d::*}; }",
+    "pub(crate) unsafe /* gap */ mod r#match { unsafe mod inner; }",
+    "unsafe mod external; fn f(){ unsafe mod here {} unsafe { work() } }",
+    "unsafe fn f() {} unsafe trait T {} unsafe impl T for X {}",
     "/// docs\npub struct Δ<'a,T: ?Sized> { item: &'a T }",
     "pub(crate) struct S<T>(pub Vec<Vec<T>>); struct Empty;",
     "enum E { A, B(i32), C { a: bool }, D = 1 << 2 } union U { x: u8, y: i8 }",
@@ -41,6 +44,7 @@ REJECT = [
     "fn f(){ match x { x =>, } }", "fn f(){ f() g() }", "fn f(){ for i 0..2 {} }",
     "fn f(){ a < b < c }", "fn f(){ |a:| a }", "fn f(){ let r#self = 3; }",
     "async trait T {}", "async static X: u8 = 1;", "/* unfinished", "const N: u8 = 0b12;",
+    "unsafe pub mod m {}", "unsafe mod {}", "unsafe mod m", "unsafe mod m();",
 ]
 LITERALS = [
     r'"\u{1_f980}"', r"'\u{D800}'", r"'\u{}'", r'"\x80"', r"b'\xff'", r"b'\u{0}'",

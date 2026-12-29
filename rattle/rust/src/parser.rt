@@ -4,6 +4,8 @@ use crate::kind::*;
 use crate::syntax::*;
 use crate::{Token, tokenize};
 
+ghost { use Rattle.seedbed_rust.specs.Tokens as stream };
+
 mod block;
 mod expr;
 mod items;
@@ -48,6 +50,13 @@ fn name(k: usize) -> bool {
 #[total]
 fn segment(k: usize) -> bool {
     name(k) || matches!(k, SELF_KW | SELF_TYPE_KW | SUPER_KW | CRATE_KW)
+}
+
+#[total]
+fn module_start(scope: usize, first: usize, next: usize) -> bool
+    ensures { (result ≡ true) ↔ stream.ModuleStart scope first next }
+{
+    scope == 0 && (first == MOD_KW || first == UNSAFE_KW && next == MOD_KW)
 }
 
 impl<'a> Parser<'a> {
@@ -302,8 +311,9 @@ impl<'a> Parser<'a> {
         let kind = match self.kind() {
             STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item(scope)?,
             IDENT if self.word(b"union") && name(self.look(1)) => self.data_item(scope)?,
-            MOD_KW => {
-                self.bump();
+            _ if module_start(scope, self.kind(), self.look(1)) => {
+                self.eat(UNSAFE_KW);
+                self.need(MOD_KW)?;
                 self.ident()?;
                 if !self.eat(SEMI) {
                     self.need(LBRACE)?;
@@ -416,6 +426,21 @@ mod tests {
         input.push(b'}');
         assert!(matches!(parse(&input), Err(Diagnostic { code: 6, .. })));
         assert!(parse(b"use ::a::{b::{c::d as e, f::*}, g};").is_ok());
+    }
+
+    #[test]
+    fn module_contexts() {
+        let s = b"pub(crate) unsafe /* gap */ mod r#match { unsafe mod inner; }";
+        let Ok(ns) = crate::parse_checked(s) else { assert!(false); return; };
+        let m = ns[ns.len() - 3];
+        assert_eq!((m.kind, m.start, m.end), (MODULE, 0, s.len()));
+        assert!(parse(b"fn f(){ unsafe mod here {} unsafe { work() } }").is_ok());
+        assert!(parse(b"unsafe fn f() {} unsafe trait T {} unsafe impl T for X {}").is_ok());
+        assert!(parse(b"unsafe mod {}").is_err());
+        assert!(parse(b"unsafe unsafe mod m {}").is_err());
+        assert!(parse(b"trait T { mod m; }").is_err());
+        assert!(parse(b"impl X { unsafe mod m {} }").is_err());
+        assert!(parse(b"unsafe extern \"C\" { mod m {} }").is_err());
     }
 
     #[test]

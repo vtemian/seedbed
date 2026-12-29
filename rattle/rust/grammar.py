@@ -24,8 +24,14 @@ def syntax():
     for rule, body in [("Module.1", ";"), ("Module.2", " {}")]:
         for visibility in ("", "pub ", "pub(crate) "):
             yield Case(rule, visibility + "mod foo" + body, True)
-            yield Case(rule, visibility + "unsafe mod foo" + body, True, (7, len(visibility) + 7))
+            yield Case(rule, visibility + "unsafe mod foo" + body, True)
             yield Case(rule, visibility + "unsafe unsafe mod foo" + body, False)
+        for safety in ("", "unsafe "):
+            item = safety + "mod m" + body
+            for template in ("fn f(){%s}", "mod outer {%s}"):
+                yield Case(rule, template % item, True)
+            for template in ("trait X {%s}", "impl X {%s}", 'unsafe extern "C" {%s}'):
+                yield Case(rule, template % item, False)
 
     for rule, template, offset in [
         ("TypeParam.1", "trait X<T: %s> {}", 11),
