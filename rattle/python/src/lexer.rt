@@ -35,6 +35,7 @@ ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
 ghost { use Rattle.seedbed_python.specs.OperatorToken as punctuation };
 ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
+ghost { use Rattle.seedbed_python.specs.Numerals as numerals };
 ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Tokenization as tokenization };
@@ -217,6 +218,9 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
 #[total]
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures number {
+        numerals.Candidate source.now state.old.pos → numerals.Step source.now state.old state.new result
+    }
     ensures special {
         delimiters.Special source.now state.old.pos → delimiters.Step source.now state.old state.new result
     }

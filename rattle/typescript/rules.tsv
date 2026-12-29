@@ -43,8 +43,8 @@ parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
 arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
 try_arrow	composition	derivation=Links.ArrowDecision	ArrowChoiceDriver.total
-arrow_signature	composition	derivation=Links.ArrowSignature	ArrowProbeDriver.signature
-parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	ArrowBodyDriver.total
+arrow_signature	composition	derivation=Links.ArrowSignature,grammar=PhraseResult.ArrowSignature	ArrowProbeDriver.signature
+parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run,grammar=PhraseResult.ArrowBody	ArrowBodyDriver.total
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=BinaryAgreement.Meaning	BinaryDriver.total
 parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning	UnaryDriver.total
 parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left

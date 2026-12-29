@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Arrows {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.Arrows as rule
 use Rattle.seedbed_typescript.specs.FastArrow as fast
 use Rattle.seedbed_typescript.specs.ArrowReturn as returned
@@ -40,6 +41,21 @@ parser-expression-arrow_signature-returns-clause-derivation known =
     links.checked-arrow-signature
         (rule.returned {p = known.borrow-parse_type_parameters.new} {q = known.borrow-parse_parameters.new}
             (grind with_elements) (grind) (grind)) (grind with_elements, (grind, grind))
+
+pub parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-grammar known =
+    checked-phrase.signature (parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation known).1
+
+pub parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-grammar-goal
+parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-grammar known =
+    checked-phrase.signature (parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation known).1
+
+pub parser-expression-arrow_signature-returns-clause-grammar :
+    needs.parser-expression-arrow_signature-returns-clause-grammar-goal
+parser-expression-arrow_signature-returns-clause-grammar known =
+    checked-phrase.signature (parser-expression-arrow_signature-returns-clause-derivation known).1
 
 pub parser-expression-arrow_signature-returns-clause-fields :
     needs.parser-expression-arrow_signature-returns-clause-fields-goal

@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 mod ArrowBodyDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue
@@ -10,6 +10,9 @@ from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use BelowAt
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Prediction use Declaration
+from Rattle.seedbed_typescript.specs.PredictionDriver use declaration
+from Rattle.seedbed_typescript.specs.PredictionProof use declaration as unique
 use Rattle.seedbed_typescript.specs.BlockDriver as blocks
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 use Rattle.seedbed_typescript.specs.TerminalDriver as token
@@ -32,8 +35,10 @@ pub total : (m : Mark) (async allow : Bool) (a : Parser) → Ready cap 6 a →
     Statements (cost cap 2 a) → BelowAt allow (cost cap 2 a) → Answer m async allow a
 total m async allow a cur statements below =
     let p = context async a in
-    let cases : Forbidden a ⊎ (a.token.kind ≡ 19) ⊎ (¬ (Forbidden a) × ¬ (a.token.kind ≡ 19)) =
-        grind only (cur.1) in
+    let d = declaration p in
+    let test : d.0 ≡ true ↔ Declaration p true = (λ h. rw h at d.1, λ h. unique d.1 h) in
+    let cases : Forbidden p ⊎ (a.token.kind ≡ 19) ⊎ (¬ (Forbidden p) × ¬ (a.token.kind ≡ 19)) =
+        grind only (test) in
     elim cases [
       | inl bad ↦
           (p, Err (issue p.token 1005), node (forbidden bad (refl, refl)) (λ _ h. absurd h),

@@ -5,6 +5,7 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.NameToken as word
 use Rattle.seedbed_python.specs.OperatorToken as punctuation
 use Rattle.seedbed_python.specs.Delimiters as delimiters
+use Rattle.seedbed_python.specs.Numerals as numerals
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Result, Some, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌,
     ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
@@ -118,7 +119,8 @@ AtToken s start new result =
     (BreakAt s start.pos → (result ≡ Ok tt) × (new ≡ newline_step s start)) ×
     (word.Candidate s start.pos → word.Step s start new result) ×
     (punctuation.Candidate s start.pos → punctuation.Step s start new result) ×
-    (delimiters.Special s start.pos → delimiters.Step s start new result)
+    (delimiters.Special s start.pos → delimiters.Step s start new result) ×
+    (numerals.Candidate s start.pos → numerals.Step s start new result)
 
 abbrev pub AtRead : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Result ℕ LexError → Type 0
 AtRead s ready new result scan =
