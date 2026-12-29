@@ -7,6 +7,7 @@ pub mod Identifier
 pub mod Lines
 pub mod Numerals
 pub mod SourceText
+pub mod StringToken
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
@@ -15,6 +16,7 @@ from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
+use Rattle.seedbed_python.specs.StringToken as literals
 from Rattle.seedbed_python.crate.needs use
     lexer-string-scan_single-loop-pos-init-goal,
     lexer-string-scan_single-loop-pos-preserved-goal,
@@ -595,7 +597,21 @@ lexer-batch_step-loop-state-preserved-8 known =
          λ special. grind only (special, known.loop-state.invariant.2.1, emitted, known.after-match-byte.branch,
              known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements),
          λ numeric. absurd (grind only (numeric, known.after-match-byte.branch,
-             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)))
+             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)),
+         λ lead. literals.plain s x y _
+           (elim known.after-match-byte.branch [
+             | inl comma ↦ absurd (grind only (lead, comma, known.element-source.is,
+                 known.loop-state-test.is, known.len.ensures.value, with_elements))
+             | inr rest ↦ elim rest [
+                 | inl name ↦ literals.fast_name s x.pos name.scan_name-end.result
+                     (grind only (name.after-if-byte-ge97.branch, known.element-source.is,
+                       known.loop-state-test.is, known.len.ensures.value, with_elements))
+                     name.scan_name-end.ensures.exact
+                     (grind only (name.is_quote.ensures.value, name.byte_at.ensures.value, name.if-is_quote.is))
+                 | inr marks ↦ absurd (grind only (lead, marks, known.element-source.is,
+                     known.loop-state-test.is, known.len.ensures.value, with_elements))
+               ]
+           ]))
         (grind only emitted) (grind only (emitted, known.after-match-byte.branch)) (grind only emitted))
 
 pub lexer-tokenize_batched-loop-state-init {𝓁} :

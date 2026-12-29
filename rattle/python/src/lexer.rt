@@ -36,6 +36,7 @@ ghost { use Rattle.seedbed_python.specs.NameToken as word };
 ghost { use Rattle.seedbed_python.specs.OperatorToken as punctuation };
 ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
 ghost { use Rattle.seedbed_python.specs.Numerals as numerals };
+ghost { use Rattle.seedbed_python.specs.StringToken as literals };
 ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Tokenization as tokenization };
@@ -218,6 +219,9 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
 #[total]
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures quoted {
+        literals.Lead (get_or source.now state.old.pos 0) → literals.Step source.now state.old state.new result
+    }
     ensures number {
         numerals.Candidate source.now state.old.pos → numerals.Step source.now state.old state.new result
     }
@@ -284,6 +288,7 @@ fn lex_quoted(
     prefix: u8,
 ) -> Result<(), LexError>
     requires { state.old.pos ≤ quote_at × quote_at < length source.now }
+    ensures exact { literals.Quoted source.now state.old quote_at prefix state.new result }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }

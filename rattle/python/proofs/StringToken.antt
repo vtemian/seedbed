@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ThisTarget
+mod StringToken {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_python.crate.needs {𝓁} as needs
+use Rattle.seedbed_python.specs.StringToken as literal
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr
+
+pub lexer-lex_token-returns-in_34-clause-quoted :
+    needs.lexer-lex_token-returns-in_34-clause-quoted-goal
+lexer-lex_token-returns-in_34-clause-quoted known _ =
+    literal.direct known.args.source.now known.args.state.old known.args.state.new _
+      (grind with_elements) known.lex_quoted.ensures.exact
+
+pub lexer-lex_token-returns-then-is_quote-clause-quoted :
+    needs.lexer-lex_token-returns-then-is_quote-clause-quoted-goal
+lexer-lex_token-returns-then-is_quote-clause-quoted known _ =
+    let scan = known.scan_prefix-quote_at in
+    literal.prefixed known.args.source.now known.args.state.old known.args.state.new _
+      scan.result.0 scan.result.1 scan.ensures.value
+      (grind only (known.byte_at.ensures.value, known.is_quote.ensures.value, known.if-is_quote.is))
+      known.lex_quoted-then-is_quote.ensures.exact
+
+pub lexer-lex_token-returns-clause-quoted :
+    needs.lexer-lex_token-returns-clause-quoted-goal
+lexer-lex_token-returns-clause-quoted known lead =
+    let s = known.args.source.now in
+    let x = known.args.state.old in
+    literal.plain s x known.args.state.new _
+      (elim known.after-if-byte-ge48.branch [
+        | inl num ↦ absurd (grind only (lead, num, known.element-source.is, known.requires, with_elements))
+        | inr rest ↦ elim rest [
+            | inl hash ↦ absurd (grind only (lead, hash, known.element-source.is, known.requires, with_elements))
+            | inr other ↦ elim other [
+                | inl line ↦ absurd (grind only (lead, line, known.element-source.is, known.requires, with_elements))
+                | inr names ↦ elim names [
+                    | inl word ↦ elim word.if-prefix_letter-ne0.branch [
+                        | inl call ↦
+                            let scan = call.scan_prefix-quote_at in
+                            literal.no_quote s x.pos scan.result.0 scan.result.1
+                              (grind only (word.after-if-byte-ge97.branch, known.element-source.is,
+                                  known.requires, with_elements)) scan.ensures.value scan.ensures.stop
+                              (grind only (call.byte_at.ensures.value, call.is_quote.ensures.value,
+                                  call.if-is_quote.is))
+                        | inr skip ↦ literal.not_letter s x.pos (grind with_elements) (grind with_elements)
+                      ]
+                    | inr unicode ↦ absurd (grind only (lead, unicode, known.element-source.is,
+                        known.requires, with_elements))
+                  ]
+              ]
+          ]
+      ])

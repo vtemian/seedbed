@@ -25,6 +25,7 @@ pub mod Statements
 pub mod StreamExamples
 pub mod StringBody
 pub mod Strings
+pub mod StringToken
 pub mod Tokenization
 pub mod TokenStream
 pub mod Utf8
