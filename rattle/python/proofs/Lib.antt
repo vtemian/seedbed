@@ -18,7 +18,20 @@ from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.StringToken as literals
 use Rattle.seedbed_python.specs.Interpolation as interpolated
+use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
 from Rattle.seedbed_python.crate.needs use
+    parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal,
+    parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar-goal,
+    parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar-goal,
+    parser-statement-parse_pass_stmt-returns-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-clause-grammar-goal,
     lexer-lex_step-returns-clause-prefix-goal,
     lexer-lex_code-returns-clause-prefix-goal,
     lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix-goal,
@@ -159,6 +172,54 @@ from std.Path use subst, sym, ◌≡◌, ◌∙◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind_qf)
+
+pub parser-statement-parse_pass_stmt-returns-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind_qf)
+
+pub parser-statement-parse_break_stmt-returns-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind_qf)
+
+pub parser-statement-parse_continue_stmt-returns-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind default_tactic)
 
 pub parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed {𝓁} :
     parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal {𝓁}

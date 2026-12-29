@@ -1,0 +1,47 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, tree-Node as Node,
+    KwPass, KwBreak, KwContinue, Comment, Name, Newline, EndOfFile
+from Rattle.seedbed_python.specs.KeywordGrammar use run, pass, brk, cont
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.Peg use
+    hit, miss, fatal, timeout, seq, nil, alt, tok, snoc, Reader, choice, branch, read, cut, sequence, terminal
+from RattleGenerated.Prelude use List, Some, false, true, refl, ℕ, ◌≡◌
+from std.List use [], ◌∷◌, filter_map
+
+abbrev t : Kind → ℕ → ℕ → Token
+t k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev line : List Token
+line = filtered [ t Comment 0 1, t KwPass 2 6, t Newline 6 7, t EndOfFile 7 7 ]
+
+pub statements :
+    (run pass line 1 0 ≡ hit (Some record {
+        kind = rt.Stmt rt.tree-Stmt.Pass; range = record { start = 2; end = 6 } }) 1) ×
+    (run brk [ t KwBreak 0 5 ] 2 0 ≡ hit (Some record {
+        kind = rt.Stmt rt.tree-Stmt.Break; range = record { start = 0; end = 5 } }) 1) ×
+    (run cont [ t Name 0 1, t KwContinue 3 11 ] 1 1 ≡ hit (Some record {
+        kind = rt.Stmt rt.tree-Stmt.Continue; range = record { start = 3; end = 11 } }) 2)
+unfolding sequence choice filter_map
+statements = (refl, refl, refl)
+
+pub failures :
+    (run pass line 0 0 ≡ timeout) × (run brk line 1 0 ≡ miss) ×
+    (run pass [ t Name 0 4 ] 1 0 ≡ miss) × (run cont line 1 2 ≡ miss) × (run pass line 1 3 ≡ miss)
+unfolding sequence choice filter_map
+failures = (refl, refl, refl, refl, refl)
+
+abbrev any : Reader Node
+any = terminal line (λ _. true) false
+
+abbrev fallback : Reader Node
+fallback = branch [ read any ]
+
+pub alternatives :
+    (choice [ branch [ read any, read any ], fallback ] 0 2 ≡
+        hit (alt 1 (seq (snoc nil (tok 2)))) 3) ×
+    (choice [ branch [ read any, cut, read any ], fallback ] 0 2 ≡ miss) ×
+    (choice [ branch [ read any, read (terminal line (λ _. true) true) ], fallback ] 0 2 ≡ fatal) ×
+    (choice [ branch [ read (λ _. timeout) ], fallback ] 0 2 ≡ timeout)
+unfolding sequence choice filter_map
+alternatives = (refl, refl, refl, refl)

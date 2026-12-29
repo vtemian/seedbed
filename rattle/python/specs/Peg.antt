@@ -1,0 +1,75 @@
+from Rattle.seedbed_python.types use token-Token as Token
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, false, true, ℕ, ◌+◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+
+pub data Reply (A : Type 0) : Type 0 where
+    hit : A → ℕ → Reply A
+    miss : Reply A
+    cutMiss : Reply A
+    fatal : Reply A
+    timeout : Reply A
+
+pub data Capture (V : Type 0) : Bool → Type 0 where
+    tok : ℕ → Capture V false
+    val : V → Capture V false
+    empty : Capture V false
+    seq : Capture V true → Capture V false
+    alt : ℕ → Capture V false → Capture V false
+    absent : Capture V false
+    present : Capture V false → Capture V false
+    many : Capture V true → Capture V false
+    nil : Capture V true
+    snoc : Capture V true → Capture V false → Capture V true
+
+abbrev pub Tree : Type 0 → Type 0
+Tree V = Capture V false
+
+abbrev pub Reader : Type 0 → Type 0
+Reader V = ℕ → Reply (Tree V)
+
+abbrev pub terminal : {V : Type 0} → List Token → (Token → Bool) → Bool → Reader V
+terminal xs accept forced p =
+    let bad = cond forced fatal miss in
+    elim (get_elem? xs p) [
+      | None ↦ bad
+      | Some t ↦ cond (accept t) (hit (tok p) (p + 1)) bad
+    ]
+
+pub data Item (V : Type 0) : Type 0 where
+    read : Reader V → Item V
+    cut : Item V
+
+unfoldable pub sequence : {V : Type 0} → List (Item V) → Bool → Capture V true → Reader V
+sequence [] _ acc p = hit (seq acc) p
+sequence (cut ∷ rest) _ acc p = sequence rest true (snoc acc empty) p
+sequence (read step ∷ rest) committed acc p = elim (step p) [
+  | hit t q ↦ sequence rest committed (snoc acc t) q
+  | miss ↦ cond committed cutMiss miss
+  | cutMiss ↦ cond committed cutMiss miss
+  | fatal ↦ fatal
+  | timeout ↦ timeout
+]
+
+unfoldable pub choice : {V : Type 0} → List (Reader V) → ℕ → Reader V
+choice [] _ _ = miss
+choice (step ∷ rest) i p = elim (step p) [
+  | hit t q ↦ hit (alt i t) q
+  | miss ↦ choice rest (i + 1) p
+  | cutMiss ↦ miss
+  | fatal ↦ fatal
+  | timeout ↦ timeout
+]
+
+abbrev pub branch : {V : Type 0} → List (Item V) → Reader V
+branch items = sequence items false nil
+
+abbrev pub action : {V A : Type 0} → (ℕ → ℕ → Tree V → A) → Reader V → ℕ → Reply A
+action build body p = elim (body p) [
+  | hit t q ↦ hit (build p q t) q
+  | miss ↦ miss
+  | cutMiss ↦ miss
+  | fatal ↦ fatal
+  | timeout ↦ timeout
+]
