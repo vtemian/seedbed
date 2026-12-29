@@ -66,7 +66,7 @@ label {s} {i} {a} {b} {x = x} {y} u v =
 
 abbrev pub Read : List ℕ → ℕ → Mode → Option Token → Type 0
 Read s i m out =
-    ((q : ℕ) → m ≡ Quoted q → out ≡ cond (eqb (byte s i) q) (Some (token q i (i + 1))) None) ×
+    ((q : ℕ) → m ≡ Quoted q → out ≡ cond (ltb 0 q && eqb (byte s i) q) (Some (token q i (i + 1))) None) ×
     ((a b : ℕ) (raw : Bool) (l r : ℕ) → m ≡ Document a b raw l r → Label s i a b l r out) ×
     (m ≡ Offset → out ≡ None) × (m ≡ Member → out ≡ None) ×
     (m ≡ VariableName → out ≡ None) × (m ≡ Expression → out ≡ None)

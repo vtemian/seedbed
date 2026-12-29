@@ -81,6 +81,7 @@ fn opening(s: &[u8], i: usize) -> Option<Token>
     ensures { result ≡ tags.opening s.now i }
     ensures text { (result ≡ None) ↔ (tags.text s.now i ≡ true) }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     if s[i] != b'<' || at(s, i + 1) != b'?' { return None; }
     if at(s, i + 2) == b'=' { return Some(Token::new(T_OPEN_TAG_WITH_ECHO, i, i + 3)); }
@@ -98,6 +99,7 @@ fn html(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
     ensures { tags.Html s.now start result }
     ensures progress { result.start ≡ start × start < result.end × result.end ≤ length s.now }
+    ensures terminal { bytes.Terminal result }
 {
     if let Some(t) = opening(s, start) { return t; }
     let mut i = start + 1;
@@ -147,6 +149,7 @@ fn trivia(s: &[u8], i: usize) -> Option<Token>
     requires { i < length s.now }
     ensures { comments.Read s.now i result }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     let b = s[i];
     let c = at(s, i + 1);
@@ -217,6 +220,7 @@ fn contextual(s: &[u8], i: usize, end: usize, kind: usize) -> Token
     requires { i < end × end ≤ length s.now }
     ensures { names.Context s.now i end kind result }
     ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures terminal { 0 < kind → kind < 512 → bytes.Terminal result }
 {
     if kind == T_YIELD {
         let j = skip(s, end);
@@ -241,6 +245,7 @@ fn name(s: &[u8], i: usize, property: bool) -> Token
     requires { i < length s.now }
     ensures { names.Read s.now i property result }
     ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures terminal { bytes.Terminal result }
 {
     let end = label(s, i);
     if property && end > i { return Token::new(T_STRING, i, end); }
@@ -259,6 +264,7 @@ fn name(s: &[u8], i: usize, property: bool) -> Token
 #[total]
 fn cast_short(word: &[u8]) -> (usize, bool)
     ensures { result ≡ words.short word.now }
+    ensures terminal { result.0 < 512 }
 {
     match word {
         b"int" => (T_INT_CAST, false),
@@ -275,6 +281,7 @@ fn cast_short(word: &[u8]) -> (usize, bool)
 #[total]
 fn cast_long(word: &[u8]) -> (usize, bool)
     ensures { result ≡ words.long word.now }
+    ensures terminal { result.0 < 512 }
 {
     match word {
         b"integer" => (T_INT_CAST, false),
@@ -290,6 +297,7 @@ fn cast_long(word: &[u8]) -> (usize, bool)
 fn classify(s: &[u8], start: usize, end: usize, cast: bool) -> (usize, bool)
     requires { start ≤ end × end ≤ length s.now }
     ensures { words.Classify s.now start end cast result }
+    ensures terminal { (cast ≡ false → 0 < result.0) × result.0 < 512 }
 {
     let mut lower = [0u8; 16];
     let n = end - start;
@@ -309,6 +317,7 @@ fn cast(s: &[u8], i: usize) -> Option<Token>
     requires { i < length s.now }
     ensures { words.Cast s.now i result }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     let start = string::horizontal(s, i + 1);
     let end = label(s, start);
@@ -324,6 +333,7 @@ fn ampersand(s: &[u8], i: usize) -> Token
     requires { i < length s.now }
     ensures { script.Ampersand s.now i result }
     ensures span { result.start ≡ i × result.end ≡ i + 1 }
+    ensures terminal { bytes.Terminal result }
 {
     let j = skip(s, i + 1);
     let followed = at(s, j) == b'$' ||
@@ -337,6 +347,7 @@ fn punctuation(s: &[u8], i: usize) -> Token
     requires { i < length s.now }
     ensures { result ≡ script.punct s.now i }
     ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures terminal { bytes.Terminal result }
 {
     let b = s[i];
     if b < 32 || b == 127 {
@@ -351,6 +362,7 @@ fn code(s: &[u8], i: usize, property: bool) -> Token
     requires { i < length s.now }
     ensures { script.Read s.now i property result }
     ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+    ensures terminal { bytes.Terminal result }
 {
     let b = s[i];
     let c = at(s, i + 1);
@@ -373,6 +385,7 @@ fn next(s: &[u8], i: usize, php: bool, property: bool, modes: &mut Vec<string::M
     ensures span { result.start ≡ i × i ≤ result.end × result.end ≤ length s.now }
     ensures growth { length modes.new ≤ length modes.old + 1 }
     ensures release { result.end ≡ i → length modes.new < length modes.old }
+    ensures terminal { bytes.Terminal result }
 {
     if !php { return html(s, i); }
     if let Some(t) = string::resume(s, i, modes) { return t; }

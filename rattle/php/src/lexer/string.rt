@@ -101,6 +101,7 @@ fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<T
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ start × start < t.end × t.end ≤ length s.now }
     ensures miss { result ≡ None → modes.new ≡ modes.old }
     ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     let mut i = horizontal(s, q + 3);
     let quote = at(s, i);
@@ -125,6 +126,7 @@ pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) ->
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
     ensures miss { result ≡ None → modes.new ≡ modes.old }
     ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     let mut q = i;
     if matches!(s[i], b'b' | b'B') && !property { q += 1; }
@@ -203,6 +205,7 @@ fn end_label(s: &[u8], i: usize, a: usize, b: usize, spaces: usize, tabs: usize)
     requires { i < length s.now }
     ensures { close.Label s.now i a b spaces tabs result }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     if i == 0 || !matches!(s[i - 1], b'\r' | b'\n') || a >= b || b > s.len() { return None; }
     let j = horizontal(s, i);
@@ -220,9 +223,10 @@ fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token>
     requires { i < length s.now }
     ensures { close.Read s.now i mode result }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     match mode {
-        Mode::Quoted(q) if s[i] == q => Some(Token::new(q as usize, i, i + 1)),
+        Mode::Quoted(q) if q != 0 && s[i] == q => Some(Token::new(q as usize, i, i + 1)),
         Mode::Document(a, b, _, spaces, tabs) => end_label(s, i, a, b, spaces, tabs),
         _ => None,
     }
@@ -235,6 +239,7 @@ fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
     ensures span { result.start ≡ i × i ≤ result.end × result.end ≤ length s.now }
     ensures growth { length modes.new ≤ length modes.old }
     ensures release { result.end ≡ i → 0 < length modes.old → length modes.new < length modes.old }
+    ensures terminal { bytes.Terminal result }
 {
     let b = s[i];
     if b == b']' { modes.pop(); }
@@ -267,6 +272,7 @@ fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token
     ensures { interp.Read s.now i modes.old result modes.new }
     ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
     ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures terminal { bytes.Terminal result }
 {
     if s[i] == b'{' {
         modes.push(Mode::Expression);
@@ -327,6 +333,7 @@ fn text(s: &[u8], i: usize, mode: Mode, raw: bool, modes: &mut Vec<Mode>) -> Tok
     ensures { segment.Read s.now i mode raw modes.old result modes.new }
     ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
     ensures growth { length modes.new ≤ length modes.old + 2 }
+    ensures terminal { bytes.Terminal result }
 {
     if let Some(t) = closing(s, i, mode) { return t; }
     if !raw && variable(s, i) {
@@ -343,6 +350,7 @@ fn varname(s: &[u8], i: usize) -> Option<Token>
     requires { i < length s.now }
     ensures { resume.Variable s.now i result }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     let end = label(s, i);
     if first(s[i]) && matches!(at(s, end), b'[' | b'}') {
@@ -357,6 +365,7 @@ fn member(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
     ensures { resume.Property s.now i modes.old (result, modes.new) }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
     ensures growth { length modes.new ≤ length modes.old }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     if s[i] == b'?' && arrow(s, i + 1) {
         return Some(Token::new(T_NULLSAFE_OBJECT_OPERATOR, i, i + 3));
@@ -380,6 +389,7 @@ pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
     }
     ensures growth { length modes.new ≤ length modes.old + 1 }
     ensures miss { result ≡ None → length modes.new ≤ length modes.old }
+    ensures terminal { (t : types.lexer-Token) → result ≡ Some t → bytes.Terminal t }
 {
     let mode = *modes.last()?;
     match mode {
@@ -420,6 +430,15 @@ mod tests {
         assert_eq!(quoted_end(b"\\u{}$x", 0, b'"'), (4, true));
         assert_eq!(quoted_end(b"\\u{}$x", 0, b'\''), (6, false));
         assert_eq!(quoted_end(b"\\$x\\", 0, b'"'), (4, false));
+    }
+
+    #[test]
+    fn nul_is_not_a_closing_quote() {
+        assert!(closing(b"\0", 0, Mode::Quoted(0)).is_none());
+        let mut stack = Vec::new();
+        let token = text(b"\0\"", 0, Mode::Quoted(34), false, &mut stack);
+        assert_eq!(token.kind, T_ENCAPSED_AND_WHITESPACE);
+        assert_eq!(token.end, 1);
     }
 
     #[test]

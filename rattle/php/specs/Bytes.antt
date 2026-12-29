@@ -10,6 +10,9 @@ byte s i = get_or s i 0
 abbrev pub token : ℕ → ℕ → ℕ → Token
 token k i j = record { kind = k; start = i; end = j; invalid = false }
 
+abbrev pub Terminal : Token → Type 0
+Terminal t = 0 < t.kind × t.kind < 512
+
 abbrev pub trivia : ℕ → Bool
 trivia k = eqb k 394 || eqb k 397 || eqb k 392 || eqb k 393
 

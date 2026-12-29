@@ -71,7 +71,8 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
         for offset in reversed(range(0, len(spellings), 4)):
             name = f"word{width}" + (f"_{offset}" if offset else "")
             text += (f"\n#[total]\nfn {name}(word: &[u8]) -> usize\n"
-                     f"    ensures {{ result ≡ vocabulary.{name} word.now }}\n{{\n    match word {{\n")
+                     f"    ensures {{ result ≡ vocabulary.{name} word.now }}\n"
+                     "    ensures terminal { 0 < result × result < 512 }\n{\n    match word {\n")
             choices = []
             for spelling in spellings[offset:offset + 4]:
                 kind = words[spelling]
@@ -87,6 +88,7 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 #[total]
 pub(crate) fn keyword(lower: &[u8]) -> usize
     ensures { result ≡ vocabulary.keyword lower.now }
+    ensures terminal { 0 < result × result < 512 }
 {
     match lower.len() {
 """
@@ -99,6 +101,7 @@ pub(crate) fn keyword(lower: &[u8]) -> usize
 #[total]
 pub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize)
     ensures { result ≡ vocabulary.operator a b c }
+    ensures terminal { 0 < a → 0 < result.0 × result.0 < 512 }
     ensures width { 1 ≤ result.1 × result.1 ≤ 3 × (1 < result.1 → ¬ (b ≡ 0)) × (2 < result.1 → ¬ (c ≡ 0)) }
 {
     match (a, b, c) {

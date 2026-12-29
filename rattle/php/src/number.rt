@@ -111,6 +111,7 @@ fn integer(s: &[u8], start: usize, first: usize, end: usize, base: usize) -> Tok
     }
     ensures { int.Integer s.now start end result }
     ensures span { result.start ≡ start × result.end ≡ end }
+    ensures terminal { bytes.Terminal result }
 {
     let mut i = first;
     let mut value = 0usize;
@@ -142,6 +143,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
     requires { start < length s.now × ((num.digit (bytes.byte s.now start) < 10) ⊎ (bytes.byte s.now start ≡ 46)) }
     ensures { int.Read s.now start result }
     ensures span { result.start ≡ start × start < result.end × result.end ≤ length s.now }
+    ensures terminal { bytes.Terminal result }
 {
     let mut base = radix(s, start);
     let i = if base == 10 { start } else { start + 2 };
