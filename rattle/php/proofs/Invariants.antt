@@ -7,6 +7,8 @@ from Rattle.seedbed_php.crate.given use lexer-html-given, lexer-skip-given
 from Rattle.seedbed_php.specs.Tags use text
 from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
+from Rattle.seedbed_php.crate.given use lexer-string-limit-given, lexer-string-equal-given, lexer-string-uniform-given
+use Rattle.seedbed_php.specs.Closing as close
 from Rattle.seedbed_php.crate.given use lexer-string-valid_escape-given, lexer-string-quoted_end-given
 use Rattle.seedbed_php.specs.Quoted as quoted
 from Rattle.seedbed_php.crate.given use lexer-qualified_end-given
@@ -125,4 +127,23 @@ lexer-string-quoted_end = record {
   loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
       quoted.Prefix now.s.now now.args.quote now.args.start (now.i, now.invalid);
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-string-limit {𝓁} : lexer-string-limit-given {𝓁, _}
+lexer-string-limit = record {
+  loop-j = λ now. now.j - now.i ≤ now.previous ×
+      bytes.Prefix (close.indent now.i now.whitespace now.previous) now.s.now now.i now.j;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-string-equal {𝓁} : lexer-string-equal-given {𝓁, _}
+lexer-string-equal = record {
+  loop-k = λ now. close.Equal now.s.now now.i now.j now.k;
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub lexer-string-uniform {𝓁} : lexer-string-uniform-given {𝓁, _}
+lexer-string-uniform = record {
+  loop-k = λ now. now.i ≤ now.k × close.Uniform now.s.now now.i now.k;
+  loop-k-measure = λ now. now.j - now.k;
 }

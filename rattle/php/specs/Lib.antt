@@ -10,6 +10,7 @@ pub mod Name
 pub mod Code
 pub mod Quoted
 pub mod Opening
+pub mod Closing
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌

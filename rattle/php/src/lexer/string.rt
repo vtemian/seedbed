@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Closing as close };
 ghost { use Rattle.seedbed_php.specs.Opening as opening };
 ghost { use Rattle.seedbed_php.specs.Quoted as quoted };
 ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
@@ -136,28 +137,84 @@ pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) ->
     Some(Token::new(quote as usize, i, q + 1))
 }
 
-fn limit(s: &[u8], i: usize, whitespace: u8, previous: usize) -> usize {
+#[total]
+fn limit(s: &[u8], i: usize, whitespace: u8, previous: usize) -> usize
+    requires { i ≤ length s.now }
+    ensures { close.Limit s.now i whitespace previous result }
+    ensures bound { result ≤ previous }
+{
     let mut j = i;
-    while j - i < previous && at(s, j) == whitespace { j += 1; }
+    while j < s.len() && j - i < previous && s[j] == whitespace { j += 1; }
     if matches!(at(s, j), b'\r' | b'\n') { previous } else { j - i }
 }
 
-fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token> {
+#[total]
+fn adjust(s: &[u8], i: usize, mode: Mode) -> Mode
+    requires { i < length s.now }
+    ensures { close.Adjust s.now i mode result }
+{
+    if let Mode::Document(a, b, literal, spaces, tabs) = mode {
+        if i > 0 && matches!(s[i - 1], b'\r' | b'\n') {
+            let left = limit(s, i, b' ', spaces);
+            let right = limit(s, i, b'\t', tabs);
+            return Mode::Document(a, b, literal, left, right);
+        }
+    }
+    mode
+}
+
+#[total]
+fn equal(s: &[u8], i: usize, j: usize, n: usize) -> bool
+    requires { i + n ≤ length s.now × j + n ≤ length s.now }
+    ensures { (result ≡ true) ↔ close.Equal s.now i j n }
+{
+    let mut k = 0;
+    while k < n {
+        if s[i + k] != s[j + k] { return false; }
+        k += 1;
+    }
+    true
+}
+
+#[total]
+fn uniform(s: &[u8], i: usize, j: usize) -> bool
+    requires { i ≤ j × j ≤ length s.now }
+    ensures { (result ≡ true) ↔ close.Uniform s.now i j }
+{
+    let mut k = i;
+    while k < j {
+        if s[k] != s[i] { return false; }
+        k += 1;
+    }
+    true
+}
+
+#[total]
+fn end_label(s: &[u8], i: usize, a: usize, b: usize, spaces: usize, tabs: usize) -> Option<Token>
+    requires { i < length s.now }
+    ensures { close.Label s.now i a b spaces tabs result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+{
+    if i == 0 || !matches!(s[i - 1], b'\r' | b'\n') || a >= b || b > s.len() { return None; }
+    let j = horizontal(s, i);
+    let end = j + (b - a);
+    if end >= s.len() || !equal(s, a, j, b - a) || first(s[end]) || s[end].is_ascii_digit() {
+        return None;
+    }
+    let bound = if s[i] == b' ' { spaces } else { tabs };
+    let invalid = j - i > bound || !uniform(s, i, j);
+    Some(Token { kind: T_END_HEREDOC, start: i, end, invalid })
+}
+
+#[total]
+fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token>
+    requires { i < length s.now }
+    ensures { close.Read s.now i mode result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+{
     match mode {
         Mode::Quoted(q) if s[i] == q => Some(Token::new(q as usize, i, i + 1)),
-        Mode::Document(a, b, _, spaces, tabs) if i > 0 && matches!(s[i - 1], b'\r' | b'\n') => {
-            let j = horizontal(s, i);
-            let end = j + (b - a);
-            if end >= s.len() || !s[j..].starts_with(&s[a..b]) ||
-                first(s[end]) || s[end].is_ascii_digit() { return None; }
-            let mut token = Token::new(T_END_HEREDOC, i, end);
-            let limit = if s[i] == b' ' { spaces } else { tabs };
-            token.invalid = j - i > limit;
-            for k in i..j {
-                if s[k] != s[i] { token.invalid = true; }
-            }
-            Some(token)
-        }
+        Mode::Document(a, b, _, spaces, tabs) => end_label(s, i, a, b, spaces, tabs),
         _ => None,
     }
 }
@@ -230,14 +287,10 @@ pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
             modes.pop();
             return Some(t);
         }
-        if let Mode::Document(a, b, literal, spaces, tabs) = mode {
-            if end > 0 && matches!(s[end - 1], b'\r' | b'\n') {
-                let left = limit(s, end, b' ', spaces);
-                let right = limit(s, end, b'\t', tabs);
-                mode = Mode::Document(a, b, literal, left, right);
-                modes.pop();
-                modes.push(mode);
-            }
+        if end > 0 && matches!(s[end - 1], b'\r' | b'\n') && matches!(mode, Mode::Document(..)) {
+            mode = adjust(s, end, mode);
+            modes.pop();
+            modes.push(mode);
         }
         if !raw && variable(s, end) {
             if end > i { break; }
@@ -310,6 +363,23 @@ mod tests {
         assert_eq!(t[3].end - t[3].start, 3);
         assert_eq!(t[7].kind, T_VARIABLE);
         assert_eq!(t[9].kind, T_END_HEREDOC);
+    }
+
+    #[test]
+    fn closing_label_and_indentation() {
+        let mode = Mode::Document(0, 3, false, 2, 1);
+        assert!(closing(b"END\n  End;", 4, mode).is_none());
+        assert!(closing(b"END\n  END2", 4, mode).is_none());
+        assert!(closing(b"END\n  EN", 4, mode).is_none());
+        let Some(t) = closing(b"END\n  END;", 4, mode) else { panic!("missing label"); };
+        assert_eq!(t.end, 9);
+        assert!(!t.invalid);
+        let Some(t) = closing(b"END\n \tEND;", 4, mode) else { panic!("missing mixed label"); };
+        assert!(t.invalid);
+        assert!(matches!(adjust(b"END\n x", 4, mode), Mode::Document(0, 3, false, 1, 0)));
+        assert_eq!(limit(b"   x", 0, b' ', 2), 2);
+        assert_eq!(limit(b" \nx", 0, b' ', 3), 3);
+        assert_eq!(limit(b"\tx", 0, b'\t', 2), 1);
     }
 
     #[test]
