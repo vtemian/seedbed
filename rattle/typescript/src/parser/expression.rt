@@ -204,6 +204,12 @@ fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {
+    if !matches!(p.kind(), OPEN_PAREN | LESS_THAN | ASYNC_KW) {
+        let i = p.token.end;
+        if !is_name(p.kind()) || (i < p.source.len() && matches!(crate::ascii::lead(p.source[i]), 9..=79)) {
+            return Ok(false);
+        }
+    }
     let point = p.save();
     let m = p.mark();
     if let Some(head) = arrow_start(p)? {
@@ -1244,6 +1250,18 @@ mod tests {
             assert_eq!(p.token.start, 0);
             assert_eq!(p.end, 0);
         }
+    }
+
+    #[test]
+    fn immediate_punctuation_preserves_arrow_rollback() {
+        choice(b"name.property", true, false);
+        choice(b"name(1)", true, false);
+        choice(b"name.5", true, false);
+        choice(b"name...", true, false);
+        choice(b"name;", true, false);
+        choice(b"name=>1", true, true);
+        choice(b"name/* gap */=>1", true, true);
+        choice(b"async(x)=>x", true, true);
     }
 
     #[test]

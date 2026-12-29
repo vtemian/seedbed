@@ -309,6 +309,7 @@ pub mod ConstraintProof
 pub mod GenericProof
 pub mod MethodProof
 pub mod ArrowLook
+pub mod FastArrow
 pub mod ArrowProbeProof
 pub mod ArrowChoiceProof
 pub mod AssignmentProof
