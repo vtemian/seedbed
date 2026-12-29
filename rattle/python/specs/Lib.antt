@@ -10,6 +10,7 @@ pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
 pub mod InterpolationExamples
+pub mod KeywordGrammar
 pub mod Keywords
 pub mod LexerStep
 pub mod Lines
@@ -24,6 +25,8 @@ pub mod Numerals
 pub mod Operators
 pub mod OperatorToken
 pub mod ParserInput
+pub mod Peg
+pub mod PegExamples
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples
