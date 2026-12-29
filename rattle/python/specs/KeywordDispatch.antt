@@ -68,6 +68,16 @@ Matches answer miss = answer ≡ Ok None
 Matches answer (hit (Some node) q) = (q ≡ 1) × (answer ≡ single node)
 Matches _ _ = ⊥
 
+pub matches_unique : (answer : Answer) (x y : Reply (Option Node)) →
+    Matches answer x → Matches answer y → x ≡ y
+matches_unique answer miss miss _ _ = refl
+matches_unique answer miss (hit (Some _) _) a b = absurd (grind only (a, b.1))
+matches_unique answer (hit (Some _) _) miss a b = absurd (grind only (a.1, b))
+matches_unique answer (hit (Some _) _) (hit (Some _) _) a b = grind only (a.0, a.1, b.0, b.1)
+matches_unique answer miss _ _ bad = absurd bad
+matches_unique answer (hit (Some _) _) _ _ bad = absurd bad
+matches_unique answer _ _ bad _ = absurd bad
+
 abbrev pub Public : List Token → Rule → Answer → Type 0
 Public xs rule answer = (k : Key) → key rule ≡ Some k → input.Ready xs →
     (fuel : ℕ) → Matches answer (run k (input.filtered xs) (suc fuel) 0)
