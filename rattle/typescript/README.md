@@ -2048,6 +2048,22 @@ before testing for a colon. The other arm inherits the caller's mode.
 the exact child requests in both directions. Even a plain operand retains
 the unsuccessful arrow trial followed by the precedence parse.
 
+All twelve returns of [parse_expr](src/parser/expression.rt) require
+[PhraseResult.Assignment](specs/PhraseResult.antt). This includes the fast
+name path and failure of the second depth check on that path. At the actual
+limit of 256 the proposed state and result equal the returned pair exactly
+when the grammar derives them. Ordinary answers persist at larger limits.
+`Ready cap 6 a` suffices to exclude exhaustion. Fixing the return annotation
+mode to false in the contract failed all twelve proofs.
+
+The `assignment-context` group has 66 TS and TSX cases. In a generator,
+`c ? yield*(a): b => b;` needs another colon after the arrow body.
+Replacing `yield*` with `k=` lets the parser reconsider the arrow and use
+the existing colon. In `for (x = c ? y in p : z in q);`, the first `in`
+belongs to the middle arm and the second introduces the loop's expression.
+The compiler comparisons include first diagnostics for malformed arms,
+missing operands, invalid targets and bare yields across line breaks.
+
 [ArrowTrialResult](specs/ArrowTrialResult.antt) checks all eight exits
 from `try_arrow`. Its grammar determines the final state and answer,
 including rollback and errors. A clear answer is stable at larger limits.

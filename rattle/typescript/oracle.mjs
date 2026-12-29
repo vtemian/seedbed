@@ -676,6 +676,47 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'assignment-context') {
+      const cases = [
+        ['function* f(){for (x = c ? yield a in b : yield in z);}', 0],
+        ['function* f(){for (x = c ? yield in b : yield in z);}', 1],
+        ['function* f(){c ? yield*(a): b => b;}', 1],
+        ['function* f(){c ? yield*(a): b => b : z;}', 0],
+        ['function* f(){c ? k=(a): b => b;}', 0],
+        ['for (x = c ? y : v => v in obj);', 0],
+        ['for (x = c ? y : v => { return v in obj; };;);', 0],
+        ['function* f(){c ? yield (a): b => b;}', 1],
+        ['function* f(){c ? yield (a): b => b : z;}', 0],
+        ['function* f(){c ? (yield (a)): b => b;}', 0],
+        ['function* f(){c ? k=(a): b => b : z;}', 0],
+        ['function* f(){for (x = c ? yield* a in b : yield* z in q);}', 0],
+        ['function* f(){for (x = c ? yield : yield in q);}', 0],
+        ['function* f(){for (x = c ? yield : yield* in q);}', 1],
+        ['function* f(){yield\n(a) => b;}', 0],
+        ['function* f(){yield\n* (a) => b;}', 1],
+        ['function* f(){yield => b;}', 1],
+        ['for (x = c ? y in p : z in q);', 0],
+        ['for (x = c ? k = y in p : z in q);', 0],
+        ['for (x = c ? k = y in p : z = n in q);', 0],
+        ['for (x = c ? y in p : z in q;;);', 1],
+        ['for (x = c ? y : (z in q);;);', 0],
+        ['for (x = c ? y : v => v in obj;;);', 1],
+        ['for (x = c ? y : v => (v in obj);;);', 0],
+        ['for (x = c ? in p : z in q);', 1],
+        ['for (x = c ? y in p : in q);', 1],
+        ['for (x = c ? y in p in q);', 1],
+        ['x = a + b = c;', 1],
+        ['a + b = c;', 1],
+        ['c ? x = (a) : b => b;', 0],
+        ['c ? x = (a) : b => b : z;', 0],
+        ['c ? x += (a) : b => b;', 0],
+        ['c ? x ||= (a) : b => b : z;', 0]
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        cases.forEach(([s, status], i) => example(`assignment-context-${i}`, s, status, ext))
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'assignment-operators') {
       const operators = '= += -= *= **= /= %= <<= >>= >>>= &= |= ^= &&= ||= ??='.split(' ')
       const near = ['a == b;', 'a === b;', 'a => b;', 'a >= b;', 'a >> b;', 'a >>> b;', 'a >>= b >>>= c;']
@@ -3349,7 +3390,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-context', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

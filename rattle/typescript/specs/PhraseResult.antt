@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, property, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
-    doc-value, doc-parameter, template, seq, unary-in, probe as attempt
+    doc-value, doc-parameter, template, seq, unary-in, operand-in, probe as attempt
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
 from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
@@ -34,6 +34,17 @@ from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
 use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Assignment : ℕ → Bool → Parser → Parser → Step → Type 0
+Assignment cap allow a b r = Checked (operand-in allow) cap a b r (Ready cap 6 a)
+
+pub assignment : {cap : ℕ} {allow : Bool} {a b : Parser} {r : Step} →
+    Run cap (operand-in allow a b r) → Assignment cap allow a b r
+assignment {cap} {allow} {a} {b} {r} d =
+    conclude (operand-in allow) a
+        (λ limit c s proof. agreement limit {g = operand-in allow a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d
+        (expressions.assignment cap allow a)
 
 abbrev pub Instantiation : ℕ → Bool → Parser → Parser → Result Bool Diagnostic → Type 0
 Instantiation cap heritage a b r =
