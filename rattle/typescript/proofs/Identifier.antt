@@ -12,12 +12,14 @@ use Rattle.seedbed_typescript.specs.Escapes as escapes
 use Rattle.seedbed_typescript.specs.Spelling as spelling
 from Rattle.seedbed_typescript.specs.Spelling use text
 use Rattle.seedbed_typescript.specs.Quoted as quoted
+from Rattle.core.specs.Lemmas.Numbers.Integers.Bits use one_shifted
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
 
 from RattleGenerated.Prelude use Bool, List, false, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
+from native.Bits use two-pow-pos
 from native.Bool use leb
 from native.List use get_elem?, get_or
 from std.Option use some
@@ -334,25 +336,17 @@ lexer-lookup-returns-then-len-gt11-clause-spelling known =
     compare.small (take known.args.len known.args.s.now)
         (grind (length-take_of_le known.args.len known.args.s.now known.requires))
 
-pub lexer-lookup-returns-then-from-len-clause-spelling :
-    needs.lexer-lookup-returns-then-from-len-clause-spelling-goal
-lexer-lookup-returns-then-from-len-clause-spelling known =
-    compare.wrong (take known.args.len known.args.s.now) known.element-value-2.value known.prove-2.0
-        (grind (length-take_of_le known.args.len known.args.s.now known.requires, with_elements))
-
-pub lexer-lookup-returns-then-i-len-clause-spelling :
-    needs.lexer-lookup-returns-then-i-len-clause-spelling-goal
-lexer-lookup-returns-then-i-len-clause-spelling known =
-    compare.different known.args.s.now known.element-value-2.value known.args.len known.in-Some.field-0
-        (grind) (grind) known.prove-2.1.0 known.prove-2.0 (grind)
-        (grind only (known.prove-3, known.first_set.ensures.first, known.in-Some.is))
+pub lexer-lookup-sub-2-allowed : needs.lexer-lookup-sub-2-allowed-goal
+lexer-lookup-sub-2-allowed known =
+    let n = known.args.len in
+    grind (one_shifted n 64 (grind), two-pow-pos n)
 
 pub lexer-lookup-returns-clause-spelling : needs.lexer-lookup-returns-clause-spelling-goal
 lexer-lookup-returns-clause-spelling known =
-    let found = compare.matched known.args.s.now known.element-value-2.value known.args.len
-            (grind) (grind) (grind) known.prove-2.1 (grind with_elements)
-            (grind only (known.prove-3, known.first_set.ensures.first, known.after-match-first_set)) in
-    grind (found, with_elements)
+    let n = known.args.len in
+    let found = compare.word known.args.s.now known.element-value-2.value n
+        (grind) (grind) (grind) known.prove-2.1 known.prove-2.0 in
+    grind (found, one_shifted n 64 (grind), with_elements)
 
 pub parser-impl-Parser-a-reset-prove-then-s-ne92 : needs.parser-impl-Parser-a-reset-prove-then-s-ne92-goal
 parser-impl-Parser-a-reset-prove-then-s-ne92 known =

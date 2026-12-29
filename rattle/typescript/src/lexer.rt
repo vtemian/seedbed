@@ -193,18 +193,17 @@ pub(crate) fn lookup(s: &[u8], len: usize) -> usize
     prove! { slot ≡ get_or table.slots (table.hash (take len s.now)) 0 × slot < 85 };
     let row = ROWS[slot];
     prove! { row ≡ table.pick (take len s.now) × table.Valid row };
-    if usize::from(row[14]) != len {
-        return IDENTIFIER;
-    }
     let actual = u8x16::from_slice(s);
     let mismatch = actual.simd_ne(u8x16::from_array(row));
     prove! { lanes.bools mismatch ≡ compare.mask s.now row };
-    if let Some(i) = mismatch.first_set() {
-        if i < len {
-            return IDENTIFIER;
-        }
+    // Only the first len lanes belong to the word. Compare the length
+    // alongside the spelling so an unused slot or a longer word still misses.
+    let bits = mismatch.to_bitmask() & ((1u64 << len) - 1);
+    if (bits == 0) & (usize::from(row[14]) == len) {
+        usize::from(row[15])
+    } else {
+        IDENTIFIER
     }
-    usize::from(row[15])
 }
 
 #[inline(always)]
@@ -348,6 +347,11 @@ mod tests {
             let mut word = ROWS[slot];
             let n = usize::from(word[14]);
             let kind = usize::from(word[15]);
+            assert_eq!(lookup(&word, n), kind);
+            for j in n..16 {
+                word[j] = 0xff;
+            }
+            assert_eq!(lookup(&word, n), kind);
             word[n] = b'!';
             assert_eq!(lookup(&word, n), kind);
             assert_eq!(lookup(&word[..n], n), kind);
