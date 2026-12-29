@@ -25,7 +25,7 @@ StableBodies {R} {V} body = (f g : Calls R V) → ((s : R) → Stable (f s) (g s
 abbrev Runner : Type 0 → Type 0 → Type 0
 Runner R V = Seeds R V → R → ℕ → Reply V
 
-abbrev seeded : {V : Type 0} → Option (Reply V) → Reply V → Reply V
+abbrev pub seeded : {V : Type 0} → Option (Reply V) → Reply V → Reply V
 seeded None fallback = fallback
 seeded (Some best) _ = best
 

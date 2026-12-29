@@ -19,6 +19,8 @@ class RattleGrammarTests(unittest.TestCase):
         routes = dispatch(self.source, self.names)
         bodies = re.findall(r"^body (.*?) = ", self.result, re.M)
         self.assertEqual(bodies, [routes[name] for name in names])
+        witnesses = re.findall(r"^advancing (.*?) = refl$", self.result, re.M)
+        self.assertEqual(witnesses, bodies)
         self.assertEqual(self.result.count("\n    (alternative "), 410)
         self.assertNotIn("invalid_", self.result)
         self.assertIn(f"leader {routes['name_or_attr']} = Some r_attr\n", self.result)
