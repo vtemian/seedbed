@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Tables as lr };
 use crate::kind::*;
 use crate::tables::*;
 use crate::{Token, tokenize};
@@ -27,29 +28,50 @@ struct Frame {
     first: usize,
 }
 
-fn terminal(kind: usize) -> usize {
+#[total]
+fn terminal(kind: usize) -> usize
+    ensures { result ≡ lr.terminal kind }
+{
     let token = match kind {
         T_OPEN_TAG_WITH_ECHO => T_ECHO,
         T_CLOSE_TAG => b';' as usize,
         _ => kind,
     };
-    TRANSLATE[token] as usize
+    if token >= TRANSLATE.len() { return 2; }
+    let entry = TRANSLATE[token];
+    if entry < 0 { 0 } else { entry as usize }
+}
+
+#[total]
+fn cell(i: usize) -> (i16, i16)
+    ensures { result ≡ lr.cell i }
+{
+    if i < CHECK.len() { return (CHECK[i], TABLE[i]); }
+    let j = i - CHECK.len();
+    if j < CHECK_8192.len() { return (CHECK_8192[j], TABLE_8192[j]); }
+    (-1, 0)
 }
 
 // A displaced row owns a cell only if its check entry matches the column.
-fn lookup(base: i32, column: usize) -> Option<i32> {
-    let index = base + column as i32;
-    if index >= 0 && (index as usize) < CHECK.len() && CHECK[index as usize] as i32 == column as i32 {
-        Some(TABLE[index as usize] as i32)
-    } else {
-        None
-    }
+#[total]
+fn lookup(base: i16, column: usize) -> Option<i32>
+    ensures { result ≡ lr.lookup base column }
+{
+    if column > 32767 { return None; }
+    let index = base as i32 + column as i32;
+    if index < 0 { return None; }
+    let (check, entry) = cell(index as usize);
+    if check as i32 == column as i32 { Some(entry as i32) } else { None }
 }
 
-fn action(state: usize, kind: usize) -> i32 {
-    let base = PACT[state] as i32;
+#[total]
+fn action(state: usize, kind: usize) -> i32
+    ensures { result ≡ lr.action state kind }
+{
+    if state >= PACT.len() { return 0; }
+    let base = PACT[state];
     let default = -(DEFACT[state] as i32);
-    if base == PACT_NINF { return default; }
+    if base as i32 == PACT_NINF { return default; }
     // Only explicit table entries use the error sentinel. A default may reduce rule 607.
     match lookup(base, terminal(kind)) {
         Some(entry) if entry == TABLE_NINF => 0,
@@ -58,16 +80,46 @@ fn action(state: usize, kind: usize) -> i32 {
     }
 }
 
-fn transition(state: usize, rule: usize) -> usize {
-    let lhs = R1[rule] as usize - NTOKENS;
-    match lookup(PGOTO[lhs] as i32, state) {
-        Some(entry) => entry as usize,
-        None => DEFGOTO[lhs] as usize,
+#[total]
+fn arity(rule: usize) -> usize
+    ensures { result ≡ lr.arity rule }
+{
+    if rule >= R2.len() { return 0; }
+    let size = R2[rule];
+    if size < 0 { 0 } else { size as usize }
+}
+
+#[total]
+fn destination(entry: i32) -> usize
+    ensures { result ≡ lr.destination entry }
+{
+    if entry < 0 { 0 } else { entry as usize }
+}
+
+#[total]
+fn row(rule: usize) -> usize
+    ensures { result ≡ lr.row rule }
+{
+    if rule >= R1.len() { return PGOTO.len(); }
+    let symbol = R1[rule];
+    if symbol < NTOKENS as i16 { return PGOTO.len(); }
+    symbol as usize - NTOKENS
+}
+
+#[total]
+fn transition(state: usize, rule: usize) -> usize
+    ensures { result ≡ lr.transition state rule }
+{
+    let lhs = row(rule);
+    if lhs >= PGOTO.len() { return 0; }
+    match lookup(PGOTO[lhs], state) {
+        Some(entry) => destination(entry),
+        None => destination(DEFGOTO[lhs] as i32),
     }
 }
 
 fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: usize) -> Result<(), Diagnostic> {
-    let top = stack.len() - R2[rule] as usize;
+    let top = stack.len() - arity(rule);
     let first = if top == stack.len() { nodes.len() } else { stack[top].first };
     let end = if nodes.is_empty() { 0 } else { nodes[nodes.len() - 1].end };
     let start = if first == nodes.len() { end } else { nodes[first].start };
@@ -116,6 +168,24 @@ pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn displaced_rows() {
+        assert_eq!(terminal(T_OPEN_TAG_WITH_ECHO), terminal(T_ECHO));
+        assert_eq!(terminal(T_CLOSE_TAG), terminal(b';' as usize));
+        assert_eq!(lookup(-2, 2), Some(94));
+        assert_eq!(lookup(-3, 2), None);
+        assert_eq!(lookup(8126, 67), Some(37));
+        assert_eq!(lookup(8126, 66), None);
+        assert_eq!(lookup(11202, 115), Some(297));
+        assert_eq!(lookup(11203, 115), None);
+        assert_eq!(lookup(0, usize::MAX), None);
+        assert_eq!(action(550, EOF), -607);
+        assert_eq!(action(569, b'<' as usize), 0);
+        assert_eq!(transition(0, 2), 1);
+        assert_eq!(arity(87), 0);
+        assert_eq!(arity(451), 3);
+    }
 
     #[test]
     fn precedence_and_postorder() {

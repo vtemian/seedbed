@@ -19,6 +19,7 @@ pub mod Tokens
 pub mod Modifiers
 pub mod Encoding
 pub mod Actions
+pub mod Tables
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌

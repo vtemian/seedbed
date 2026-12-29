@@ -129,10 +129,14 @@ def tables(c, grammar):
         body = re.search(rf"yy{key}\[\]\s*=\s*\{{([^}}]+)\}};", c)[1]
         values = [int(n) for n in re.findall(r"-?\d+", body)]
         arrays[key] = values
-        text += f"\npub(crate) static {key.upper()}: [i16; {len(values)}] = [\n"
-        for i in range(0, len(values), 16):
-            text += "    " + ", ".join(map(str, values[i:i + 16])) + ",\n"
-        text += "];\n"
+        # Rattle exposes at most 10,000 elements per static to AnTT.
+        for start in range(0, len(values), 8192):
+            name = key.upper() if start == 0 else f"{key.upper()}_{start}"
+            chunk = values[start:start + 8192]
+            text += f"\npub(crate) static {name}: [i16; {len(chunk)}] = [\n"
+            for i in range(0, len(chunk), 16):
+                text += "    " + ", ".join(map(str, chunk[i:i + 16])) + ",\n"
+            text += "];\n"
 
     symbols = {n.get("name"): int(n.get("symbol-number"))
                for n in grammar.findall("nonterminals/nonterminal")}
