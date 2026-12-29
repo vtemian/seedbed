@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Resume as resume };
 ghost { use Rattle.seedbed_php.specs.Segment as segment };
 ghost { use Rattle.seedbed_php.specs.Interpolation as interp };
 ghost { use Rattle.seedbed_php.specs.Closing as close };
@@ -335,33 +336,65 @@ fn text(s: &[u8], i: usize, mode: Mode, raw: bool, modes: &mut Vec<Mode>) -> Tok
     Token { kind: T_ENCAPSED_AND_WHITESPACE, start: i, end, invalid }
 }
 
+#[total]
+fn varname(s: &[u8], i: usize) -> Option<Token>
+    requires { i < length s.now }
+    ensures { resume.Variable s.now i result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+{
+    let end = label(s, i);
+    if first(s[i]) && matches!(at(s, end), b'[' | b'}') {
+        return Some(Token::new(T_STRING_VARNAME, i, end));
+    }
+    None
+}
+
+#[total]
+fn member(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { i < length s.now }
+    ensures { resume.Property s.now i modes.old (result, modes.new) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures growth { length modes.new ≤ length modes.old }
+{
+    if s[i] == b'?' && arrow(s, i + 1) {
+        return Some(Token::new(T_NULLSAFE_OBJECT_OPERATOR, i, i + 3));
+    }
+    if arrow(s, i) {
+        return Some(Token::new(T_OBJECT_OPERATOR, i, i + 2));
+    }
+    modes.pop();
+    if !first(s[i]) { return None; }
+    Some(Token::new(T_STRING, i, label(s, i)))
+}
+
+#[total]
 pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
     requires { i < length s.now }
+    ensures { resume.Read s.now i modes.old (result, modes.new) }
+    ensures span {
+        (t : types.lexer-Token) → result ≡ Some t →
+            t.start ≡ i × i ≤ t.end × t.end ≤ length s.now ×
+            (t.end ≡ i → length modes.new < length modes.old)
+    }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
+    ensures miss { result ≡ None → length modes.new ≤ length modes.old }
 {
     let mode = *modes.last()?;
     match mode {
-        Mode::Expression => return None,
-        Mode::Offset => return Some(offset(s, i, modes)),
-        Mode::Member => {
-            if s[i] == b'?' { return Some(Token::new(T_NULLSAFE_OBJECT_OPERATOR, i, i + 3)); }
-            if s[i] == b'-' { return Some(Token::new(T_OBJECT_OPERATOR, i, i + 2)); }
-            modes.pop();
-            return Some(Token::new(T_STRING, i, label(s, i)));
-        }
+        Mode::Expression => None,
+        Mode::Offset => Some(offset(s, i, modes)),
+        Mode::Member => member(s, i, modes),
         Mode::VariableName => {
             modes.pop();
             modes.push(Mode::Expression);
-            let end = label(s, i);
-            if first(s[i]) && matches!(at(s, end), b'[' | b'}') {
-                return Some(Token::new(T_STRING_VARNAME, i, end));
-            }
-            return None;
+            varname(s, i)
         }
-        _ => {}
+        Mode::Quoted(_) | Mode::Document(..) => {
+            let raw = matches!(mode, Mode::Document(_, _, true, _, _));
+            modes.pop();
+            Some(text(s, i, mode, raw, modes))
+        }
     }
-    let raw = matches!(mode, Mode::Document(_, _, true, _, _));
-    modes.pop();
-    Some(text(s, i, mode, raw, modes))
 }
 
 #[cfg(test)]
@@ -486,6 +519,30 @@ mod tests {
         brace(b'}', &mut stack);
         assert!(matches!(stack.pop(), Some(Mode::Expression)));
         assert!(stack.is_empty());
+    }
+
+    #[test]
+    fn resume_member_and_varname() {
+        let mut stack = Vec::new();
+        assert!(resume(b"x", 0, &mut stack).is_none());
+        stack.push(Mode::Member);
+        assert!(resume(b"?-", 0, &mut stack).is_none());
+        assert!(stack.is_empty());
+        stack.push(Mode::Member);
+        let Some(op) = resume(b"->if", 0, &mut stack) else { panic!("missing arrow"); };
+        assert_eq!(op.kind, T_OBJECT_OPERATOR);
+        assert_eq!(op.end, 2);
+        let Some(id) = resume(b"->if", 2, &mut stack) else { panic!("missing member"); };
+        assert_eq!(id.kind, T_STRING);
+        assert_eq!(id.end, 4);
+        assert!(stack.is_empty());
+        stack.push(Mode::VariableName);
+        let Some(t) = resume(b"x[0]}", 0, &mut stack) else { panic!("missing variable name"); };
+        assert_eq!(t.kind, T_STRING_VARNAME);
+        assert!(matches!(stack.pop(), Some(Mode::Expression)));
+        stack.push(Mode::VariableName);
+        assert!(resume(b"x+1}", 0, &mut stack).is_none());
+        assert!(matches!(stack.pop(), Some(Mode::Expression)));
     }
 
     #[test]
