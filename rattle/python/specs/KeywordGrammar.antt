@@ -33,13 +33,13 @@ meaning pass = rt.Stmt rt.tree-Stmt.Pass
 meaning brk = rt.Stmt rt.tree-Stmt.Break
 meaning cont = rt.Stmt rt.tree-Stmt.Continue
 
-abbrev accept : Key → Kind → Bool
+abbrev pub accept : Key → Kind → Bool
 accept pass KwPass = true
 accept brk KwBreak = true
 accept cont KwContinue = true
 accept _ _ = false
 
-accept_iff : (k : Key) (c : Kind) → (accept k c ≡ true) ↔ (c ≡ expected k)
+pub accept_iff : (k : Key) (c : Kind) → (accept k c ≡ true) ↔ (c ≡ expected k)
 accept_iff pass KwPass = grind
 accept_iff pass _ = grind
 accept_iff brk KwBreak = grind
