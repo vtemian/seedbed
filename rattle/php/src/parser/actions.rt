@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Actions as actions };
 ghost { use Rattle.seedbed_php.specs.Encoding as enc };
 // Syntax checks in Zend's reduction actions, indexed by productions.tsv.
 use super::{Diagnostic, Node, PRODUCTION};
@@ -130,19 +131,36 @@ fn encoding(source: &[u8], nodes: &[Node]) -> Result<(), Diagnostic>
     }
 }
 
-pub(super) fn check(source: &[u8], nodes: &[Node], rule: usize, first: usize) -> Result<(), Diagnostic> {
+#[total]
+fn alias(source: &[u8], nodes: &[Node], named: bool) -> Result<(), Diagnostic>
+    ensures { actions.Alias source.now nodes.now named result }
+{
+    // trait_method_reference 'as' member_modifier [identifier]
+    let bad = Diagnostic { kind: super::SOURCE_FILE, offset: source.len() };
+    if nodes.is_empty() { return Err(bad); }
+    let end = if named { nodes[nodes.len() - 1].first } else { nodes.len() };
+    if end == 0 || end > nodes.len() { return Err(bad); }
+    let first = nodes[end - 1].first;
+    if first >= end { return Err(bad); }
+    modifiers(&nodes[first..end], METHOD)
+}
+
+#[total]
+pub(super) fn check(source: &[u8], nodes: &[Node], rule: usize, first: usize) -> Result<(), Diagnostic>
+    ensures { actions.Check source.now nodes.now rule first result }
+{
+    let bad = Diagnostic { kind: super::SOURCE_FILE, offset: source.len() };
+    if first > nodes.len() { return Err(bad); }
     match rule {
-        19 if nodes[first].kind == T_OPEN_TAG_WITH_ECHO => Err(error(nodes[first])),
-        150 => Err(error(nodes[first])), // nested __halt_compiler
+        19 | 150 => {
+            if first == nodes.len() { return Err(bad); }
+            let node = nodes[first];
+            if rule == 150 || node.kind == T_OPEN_TAG_WITH_ECHO { Err(error(node)) } else { Ok(()) }
+        }
         169 => encoding(source, nodes),
         ANONYMOUS | 201 => modifiers(&nodes[first..], ANONYMOUS),
         CLASS | PARAMETER | PROPERTY | METHOD | CONSTANT | HOOK => modifiers(&nodes[first..], rule),
-        347 | 348 => {
-            // trait_method_reference 'as' member_modifier [identifier]
-            let last = nodes.len() - 1;
-            let modifier = if rule == 347 { nodes[last].first - 1 } else { last };
-            modifiers(&nodes[nodes[modifier].first..=modifier], METHOD)
-        }
+        347 | 348 => alias(source, nodes, rule == 347),
         _ => Ok(()),
     }
 }
@@ -185,6 +203,20 @@ mod tests {
             else { panic!("expected duplicate static"); };
         assert_eq!(d.kind, T_STATIC);
         assert_eq!(d.offset, 43);
+    }
+
+    #[test]
+    fn special_reductions() {
+        let mut node = super::Node { kind: T_OPEN_TAG_WITH_ECHO, start: 0, end: 3, first: 0 };
+        assert!(super::check(b"<?=", &[node], 19, 0).is_err());
+        node.kind = T_ECHO;
+        assert!(super::check(b"echo", &[node], 19, 0).is_ok());
+        assert!(super::check(b"", &[], 347, 0).is_err());
+        assert!(super::check(b"", &[], 348, 0).is_err());
+        let Err(d) = parse(b"<?php function f(){ __halt_compiler(); }")
+            else { panic!("expected nested halt error"); };
+        assert_eq!(d.kind, T_HALT_COMPILER);
+        assert_eq!(d.offset, 20);
     }
 
     #[test]
