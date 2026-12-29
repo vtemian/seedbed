@@ -98,3 +98,23 @@ diagnostic returns such as depth exhaustion. They assume adequate machine
 stack and heap. The comparison with rustc 1.96.0 tests Rust 2024 examples.
 Full grammar equivalence remains open. For example, rustc accepts
 `pub unsafe mod foo {}` and this parser currently rejects it.
+
+## Let expressions in conditions
+
+[Conditions.antt](specs/Conditions.antt) models the Rust 2024 placement of
+`let` in a subset of [rustc's condition visitor](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/expr.rs#L4238-L4446).
+An `&&` passes permission to both operands. Parentheses, calls, `||` and the
+right side of a binding forbid a direct `let`. A nested `if` starts a new
+condition. The model omits recovery, patterns and diagnostic selection.
+
+`run-emit` proves that a subtree leaves exactly one summary on top of the
+incoming stack before processing the rest of the events. `postorder` proves
+that this stack algorithm agrees with the top-down visitor for every modeled
+expression, both inside and outside a condition.
+
+With the tree driver built, put the pinned `antt` and `antt-core` binaries on
+`PATH` and run `make -C rattle/rust conditions`. Set `ANTT_STD` to the checkout's
+`antt/lib` for a separate installation. [The test](conditions.py) projects
+tree rows into the model, checks the decisions against rustc and rechecks the
+proofs with both kernels. The projection and its connection to rustc are
+tested on examples. The Rattle parser still accepts invalid let chains.

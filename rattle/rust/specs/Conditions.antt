@@ -1,0 +1,137 @@
+from std.Bool use Bool, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use ap, ap₂, refl, ◌≡◌, ◌∙◌
+
+pub data Unary : Type 0 where
+    binding grouped condition : Unary
+
+pub data Binary : Type 0 where
+    conjunction other : Binary
+
+pub data Expr : Type 0 where
+    value : Expr
+    unary : Unary → Expr → Expr
+    binary : Binary → Expr → Expr → Expr
+
+abbrev pub visit : Expr → Bool → Bool
+visit value _ = true
+visit (unary binding e) allow = allow && visit e false
+visit (unary grouped e) _ = visit e false
+visit (unary condition e) _ = visit e true
+visit (binary conjunction l r) allow = visit l allow && visit r allow
+visit (binary other l r) _ = visit l false && visit r false
+
+pub data Summary : Type 0 where
+    plain needs-condition invalid : Summary
+
+abbrev pub decide : Bool → Summary → Bool
+decide _ plain = true
+decide allow needs-condition = allow
+decide _ invalid = false
+
+abbrev pub restrict : Summary → Summary
+restrict plain = plain
+restrict needs-condition = invalid
+restrict invalid = invalid
+
+abbrev pub close : Unary → Summary → Summary
+close binding plain = needs-condition
+close binding needs-condition = invalid
+close binding invalid = invalid
+close grouped s = restrict s
+close condition plain = plain
+close condition needs-condition = plain
+close condition invalid = invalid
+
+abbrev pub combine : Summary → Summary → Summary
+combine plain y = y
+combine needs-condition plain = needs-condition
+combine needs-condition needs-condition = needs-condition
+combine needs-condition invalid = invalid
+combine invalid _ = invalid
+
+abbrev pub join : Binary → Summary → Summary → Summary
+join conjunction x y = combine x y
+join other x y = restrict (combine x y)
+
+abbrev pub summarize : Expr → Summary
+summarize value = plain
+summarize (unary u e) = close u (summarize e)
+summarize (binary b l r) = join b (summarize l) (summarize r)
+
+binding-ok : (k : Bool) (x : Summary) → decide k (close binding x) ≡ (k && decide false x)
+binding-ok false plain = refl
+binding-ok false needs-condition = refl
+binding-ok false invalid = refl
+binding-ok true plain = refl
+binding-ok true needs-condition = refl
+binding-ok true invalid = refl
+
+restrict-ok : (k : Bool) (x : Summary) → decide k (restrict x) ≡ decide false x
+restrict-ok _ plain = refl
+restrict-ok _ needs-condition = refl
+restrict-ok _ invalid = refl
+
+condition-ok : (k : Bool) (x : Summary) → decide k (close condition x) ≡ decide true x
+condition-ok _ plain = refl
+condition-ok _ needs-condition = refl
+condition-ok _ invalid = refl
+
+combine-ok : (k : Bool) (x y : Summary) →
+    decide k (combine x y) ≡ (decide k x && decide k y)
+combine-ok _ plain _ = refl
+combine-ok false needs-condition plain = refl
+combine-ok false needs-condition needs-condition = refl
+combine-ok false needs-condition invalid = refl
+combine-ok true needs-condition plain = refl
+combine-ok true needs-condition needs-condition = refl
+combine-ok true needs-condition invalid = refl
+combine-ok _ invalid _ = refl
+
+pub summarize-ok : (e : Expr) (k : Bool) → decide k (summarize e) ≡ visit e k
+summarize-ok value _ = refl
+summarize-ok (unary binding e) k =
+    binding-ok k (summarize e) ∙ ap (λ b. k && b) (summarize-ok e false)
+summarize-ok (unary grouped e) k = restrict-ok k (summarize e) ∙ summarize-ok e false
+summarize-ok (unary condition e) k = condition-ok k (summarize e) ∙ summarize-ok e true
+summarize-ok (binary conjunction l r) k =
+    combine-ok k (summarize l) (summarize r) ∙ ap₂ ◌&&◌ (summarize-ok l k) (summarize-ok r k)
+summarize-ok (binary other l r) k =
+    restrict-ok k (combine (summarize l) (summarize r)) ∙
+    combine-ok false (summarize l) (summarize r) ∙
+    ap₂ ◌&&◌ (summarize-ok l false) (summarize-ok r false)
+
+pub data Event : Type 0 where
+    push : Event
+    finish : Unary → Event
+    reduce : Binary → Event
+
+abbrev pub emit : Expr → List Event → List Event
+emit value rest = push ∷ rest
+emit (unary u e) rest = emit e (finish u ∷ rest)
+emit (binary b l r) rest = emit l (emit r (reduce b ∷ rest))
+
+abbrev pub run : List Event → List Summary → List Summary
+run [] stack = stack
+run (push ∷ rest) stack = run rest (plain ∷ stack)
+run (finish u ∷ rest) (x ∷ stack) = run rest (close u x ∷ stack)
+run (finish _ ∷ _) [] = []
+run (reduce b ∷ rest) (y ∷ x ∷ stack) = run rest (join b x y ∷ stack)
+run (reduce _ ∷ _) (_ ∷ []) = []
+run (reduce _ ∷ _) [] = []
+
+pub run-emit : (e : Expr) (rest : List Event) (stack : List Summary) →
+    run (emit e rest) stack ≡ run rest (summarize e ∷ stack)
+run-emit value _ _ = refl
+run-emit (unary u e) rest stack = run-emit e (finish u ∷ rest) stack
+run-emit (binary b l r) rest stack =
+    run-emit l (emit r (reduce b ∷ rest)) stack ∙
+    run-emit r (reduce b ∷ rest) (summarize l ∷ stack)
+
+abbrev pub result : Bool → List Summary → Bool
+result k (x ∷ []) = decide k x
+result _ [] = false
+result _ (_ ∷ _ ∷ _) = false
+
+pub postorder : (e : Expr) (allow : Bool) → result allow (run (emit e []) []) ≡ visit e allow
+postorder e allow = ap (result allow) (run-emit e [] []) ∙ summarize-ok e allow
