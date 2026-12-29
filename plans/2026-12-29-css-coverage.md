@@ -12,6 +12,7 @@ byte policy, recovery decisions and later grammar layers.
 | Name, digit and whitespace runs | `Spec.CSS.RunPrefix`, `runEnd` | `run_end` | `runPoint_progress`, `runEnd_complete`, `runEnd_bounds`, `run_end_spec`, `run_end_longest` | Maximal runs, invalid escapes, Unicode, EOF |
 | Punctuation, whitespace and delimiter fallback | `Spec.CSS.fallbackToken` | `fallback_token` | `punctuation_spec`, `fallback_token_spec`, `fallbackToken_advances`, `fallbackToken_eof` | All nine punctuation kinds, CRLF, nonbreaking space, NUL, malformed bytes and EOF |
 | Block comments and EOF recovery | `Spec.CSS.commentToken` | `comment_token` | `commentEnd_first`, `commentToken_advances`, `comment_end_loop_spec`, `comment_token_spec` | Adjacent and unfinished comments, embedded openers, escapes, malformed bytes and EOF |
+| Quoted strings and bad strings | `Spec.CSS.stringToken` | `string_token` | `stringTail_eof`, `stringTail_newline`, `stringToken_advances`, `string_tail_loop_spec`, `string_token_spec` | Both quotes, hex escapes, continuations, unescaped newlines, malformed bytes and trailing backslashes |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -51,6 +52,11 @@ Block comments keep both delimiters when closed. The first `*/` after
 the opener ends the token, even after a backslash or another opener.
 If there is no such pair, the token ends at EOF. Both delimiters are
 ASCII byte pairs and cannot split a multibyte scalar.
+
+An unescaped newline ends a bad string just before the newline. A
+backslash followed by a newline consumes the full line break, including
+both bytes of CRLF. EOF before a matching quote still yields a string
+token through the last input byte. The token retains raw spelling only.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

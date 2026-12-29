@@ -618,6 +618,68 @@ def marker.marker_token
         else ok none
       else ok none
 
+/-- [seedbed_css::quoted::is_quote]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
+def quoted.is_quote (c : Std.U32) : Result Bool := do
+  match c with
+  | 34#uscalar => ok true
+  | 39#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_css::quoted::string_next]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 8:0-14:1 -/
+def quoted.string_next
+  (source : Slice Std.U8) (s : input.Scalar) : Result Std.Usize := do
+  if s.value = 92#u32
+  then let s1 ← escape.read_escaped source s.next
+       ok s1.next
+  else ok s.next
+
+/-- [seedbed_css::quoted::string_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 17:4-30:1 -/
+@[rust_loop]
+def quoted.string_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U32) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  let s ← identifier.peek source pos
+  if s.value = 0#u32
+  then ok (token.CssKind.String, pos)
+  else
+    if s.value = quote
+    then ok (token.CssKind.String, s.next)
+    else
+      if s.value = 10#u32
+      then ok (token.CssKind.BadString, pos)
+      else
+        let pos1 ← quoted.string_next source s
+        quoted.string_tail_loop source pos1 quote
+partial_fixpoint
+
+/-- [seedbed_css::quoted::string_tail]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 16:0-30:1 -/
+@[reducible]
+def quoted.string_tail
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U32) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  quoted.string_tail_loop source pos quote
+
+/-- [seedbed_css::quoted::string_token]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 33:0-40:1
+    Visibility: public -/
+def quoted.string_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let s ← identifier.peek source start
+  let b ← quoted.is_quote s.value
+  if b
+  then
+    let (kind, stop) ← quoted.string_tail source s.next s.value
+    ok (some { kind, start, stop })
+  else ok none
+
 /-- [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}::clone]:
     Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14
     Visibility: public -/
