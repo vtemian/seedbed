@@ -1,0 +1,67 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    lexer-Lexer as Lexer, lexer-interpolated_string-Context as Context,
+    Colon, ColonEqual, Exclamation, NotEqual, Rbrace, Lsqb, TooManyNestedBrackets, UnmatchedBracket,
+    UnexpectedByte
+from Rattle.seedbed_python.specs.Delimiters use Step
+from Rattle.seedbed_python.specs.OperatorToken use emit
+from RattleGenerated.Prelude use Err, Ok, refl, ℕ
+from native.List use replicate
+from std.List use [], ◌∷◌, ◌++◌
+
+mod _ (x : Lexer) where
+  abbrev start : Lexer
+  start = record x { pos = 0; context_levels = 0 }
+
+  abbrev stack : ℕ → Lexer
+  stack n = record start { depth = n; brackets = replicate n 41 }
+
+  pub last_open : Step [ 91 ] (stack 199) (record (emit (stack 199) Lsqb 1) {
+      depth = 200; brackets = replicate 199 41 ++ [ 93 ] }) (Ok tt)
+  unfolding replicate
+  last_open = refl
+
+  pub over_limit : Step [ 91 ] (stack 200) (stack 200) (Err (TooManyNestedBrackets 0))
+  over_limit = refl
+
+  pub outside : Step [ 33 ] start start (Err (UnexpectedByte 0))
+  outside = refl
+
+  mod _ (c : Context) where
+    abbrev field : ℕ → Context
+    field n = record c { fields = n; depth = n; part = rt.lexer-interpolated_string-Part.Field }
+
+    abbrev one : Lexer
+    one = record start { depth = 1; brackets = [ 125 ]; context_levels = 1; contexts = [ field 1 ] }
+
+    abbrev inner : Lexer
+    inner = record one { depth = 2; brackets = [ 125, 41 ] }
+
+    abbrev two : Lexer
+    two = record one { depth = 2; brackets = [ 125, 125 ]; contexts = [ field 2 ] }
+
+    pub format_spec : Step [ 58, 61 ] one (record (emit one Colon 1) {
+        contexts = [ record (field 1) { part = rt.lexer-interpolated_string-Part.Spec } ] }) (Ok tt)
+    format_spec = refl
+
+    pub assignment : Step [ 58, 61 ] inner (emit inner ColonEqual 2) (Ok tt)
+    assignment = refl
+
+    pub conversion : Step [ 33, 114 ] one (emit one Exclamation 1) (Ok tt)
+    conversion = refl
+
+    pub unequal : Step [ 33, 61 ] one (emit one NotEqual 2) (Ok tt)
+    unequal = refl
+
+    pub wrong_closer : Step [ 41 ] one one (Err (UnmatchedBracket 0))
+    wrong_closer = refl
+
+    pub resume_spec : Step [ 125 ] two (record (emit two Rbrace 1) {
+        depth = 1; contexts = [ record (field 1) { part = rt.lexer-interpolated_string-Part.ResumedSpec } ]
+    }) (Ok tt)
+    resume_spec = refl
+
+    pub resume_text : Step [ 125 ] one (record (emit one Rbrace 1) {
+        depth = 0; contexts = [ record (field 0) { part = rt.lexer-interpolated_string-Part.Text } ]
+    }) (Ok tt)
+    resume_text = refl

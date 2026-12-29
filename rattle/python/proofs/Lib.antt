@@ -14,7 +14,7 @@ from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 from Rattle.seedbed_python.crate.needs use
-    lexer-lex_operator-returns-clause-punctuation-goal,
+    lexer-lex_operator-returns-clause-exact-goal,
     lexer-batch_step-loop-state-init-goal,
     lexer-batch_step-loop-state-preserved-goal,
     lexer-batch_step-loop-state-preserved-2-goal,
@@ -110,7 +110,7 @@ from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_
 from Rattle.seedbed_python.specs.ParserInput use
     completed_end, completed_ready, start, kept, skipped, loopIdx, copy_kept, omit_skipped, shrink
 from RattleGenerated.Prelude use inl, inr, Ok, Err, refl
-from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le, replicate
+from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or, get_or-set_same, take_of_length-le, replicate
 from std.List use append-nil, append_assoc
 from std.Path use subst, sym, ◌≡◌
 
@@ -358,36 +358,36 @@ lexer-tokenize-returns-clause-run known =
     walk.done single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
       (grind) _ known.finish.ensures.suffix
 
-pub lexer-lex_operator-returns-clause-punctuation {𝓁} :
-    lexer-lex_operator-returns-clause-punctuation-goal {𝓁}
-lexer-lex_operator-returns-clause-punctuation known plain =
-    let byte : punct.Plain known.element-source.value =
-          grind only (plain, known.requires, known.element-source.is, with_elements) in
+pub lexer-lex_operator-returns-clause-exact {𝓁} :
+    lexer-lex_operator-returns-clause-exact-goal {𝓁}
+lexer-lex_operator-returns-clause-exact known =
+    let byte : get_or known.args.source.now known.args.state.old.pos 0 ≡ known.element-source.value =
+          grind only (known.requires, known.element-source.is, with_elements) in
     elim known.match-source.branch [
-      | inl way ↦ absurd (byte.0 way.in_40.is)
+      | inl way ↦ grind only (byte, way.in_40.is, way.open.ensures.exact, way.value-is)
       | inr rest1 ↦ elim rest1 [
-        | inl way ↦ absurd (byte.1 way.in_91.is)
+        | inl way ↦ grind only (byte, way.in_91.is, way.open-in_91.ensures.exact, way.value-is)
         | inr rest2 ↦ elim rest2 [
-          | inl way ↦ absurd (byte.2 way.in_123.is)
+          | inl way ↦ grind only (byte, way.in_123.is, way.open-in_123.ensures.exact, way.value-is)
           | inr rest3 ↦ elim rest3 [
-            | inl way ↦ absurd (byte.3 way.in_41.is)
+            | inl way ↦ grind only (byte, way.in_41.is, way.lex_closing_bracket.ensures.exact, way.value-is)
             | inr rest4 ↦ elim rest4 [
-              | inl way ↦ absurd (byte.4 way.in_93.is)
+              | inl way ↦ grind only (byte, way.in_93.is, way.lex_closing_bracket-in_93.ensures.exact, way.value-is)
               | inr rest5 ↦ elim rest5 [
-                | inl way ↦ absurd (byte.5 way.in_125.is)
+                | inl way ↦ grind only (byte, way.in_125.is, way.lex_closing_brace.ensures.exact, way.value-is)
                 | inr rest6 ↦ elim rest6 [
-                  | inl way ↦ absurd (byte.6 way.in_58.is)
+                  | inl way ↦ grind only (byte, way.in_58.is, way.lex_colon.ensures.exact, way.value-is)
                   | inr rest7 ↦ elim rest7 [
-                    | inl way ↦ absurd (byte.7 way.in_33.is)
+                    | inl way ↦ grind only (byte, way.in_33.is, way.lex_exclamation.ensures.exact, way.value-is)
                     | inr other ↦
                       let read = punct.lookup known.args.source.now known.args.state.old.pos
                             known.element-source.value other.byte_at-second.result other.byte_at-third.result
                             other.operator.result (grind with_elements) other.byte_at-second.ensures.value
                             other.byte_at-third.ensures.value other.operator.ensures.value in
                       elim other.match-operator.branch [
-                        | inl hit ↦ grind only (read, hit.in-Some.is, hit.emit.ensures.value,
+                        | inl hit ↦ grind only (byte, other.in_default.is, read, hit.in-Some.is, hit.emit.ensures.value,
                             hit.value-is, other.value-is)
-                        | inr miss ↦ grind only (read, miss.in-None.is, miss.end-state,
+                        | inr miss ↦ grind only (byte, other.in_default.is, read, miss.in-None.is, miss.end-state,
                             miss.value-is, other.value-is)
                       ]
                   ]
