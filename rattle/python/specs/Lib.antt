@@ -7,6 +7,7 @@ pub mod Future
 pub mod Identifier
 pub mod Indentation
 pub mod IntDigits
+pub mod Interpolation
 pub mod Keywords
 pub mod Lines
 pub mod Marks

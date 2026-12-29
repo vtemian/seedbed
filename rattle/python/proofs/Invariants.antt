@@ -26,6 +26,7 @@ from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 use Rattle.seedbed_python.specs.StringBody as body
+use Rattle.seedbed_python.specs.Interpolation as interpolated
 from Rattle.seedbed_python.specs.ParserInput use Compacted, SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves, SpacesAt
 from native.List use length, take, get_elem?
@@ -357,7 +358,8 @@ lexer-string-scan_triple = record {
 
 abbrev pub lexer-interpolated_string-scan_text {𝓁} : parser_frames.lexer-interpolated_string-scan_text-given {𝓁, _}
 lexer-interpolated_string-scan_text = record {
-  loop-pos = λ now. now.args.start ≤ now.pos;
+  loop-pos = λ now. now.args.start ≤ now.pos ×
+      interpolated.Prefix now.source.now now.context now.start now.pos now.named;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 

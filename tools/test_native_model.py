@@ -5388,14 +5388,19 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        self.lib.write_text(native)
         native_model.scan_text(self.root)
-        self.assertIn("WalkText now.source.now now.start now.context now.pos now.named", invariant.read_text())
+        self.assertIn("(now.args.start ≤ now.pos ×\n      WalkText now.source.now now.start now.context now.pos now.named)"
+                      " ×\n      interpolated.Prefix", invariant.read_text())
         self.assertIn("textscan.Scan source.now start context result", source.read_text())
         proof = self.lib.read_text()
         for path in ("", "-then-text_stops", "-in_err-pos"):
             self.assertIn(f"scan_text-returns{path}-clause-model known = end_text", proof)
         for suffix in ("init", "preserved"):
-            self.assertIn(f"scan_text-loop-pos-{suffix} known =", proof)
+            self.check_string_loop(native, proof, f"scan_text-loop-pos-{suffix}")
+        self.assertIn("known.loop-pos.named known.loop-pos.invariant.0.1", proof)
+        self.assertIn("known.in_ok-pos.field-0 known.loop-pos.invariant.0.1", proof)
         self.assertEqual(proof.count("known.skip_text_character-pos.ensures.model"), 2)
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
