@@ -14,12 +14,13 @@ private theorem extraAt_push (l : List ExtraRow) (n : Nat) (hn : n ≤ l.length)
 private theorem allocate_empty (m : MemoTable) (hv : m.Valid) (i : Nat)
     (hi : i < m.rows.val.length) (hz : m.rows.val[i].extra.val = 0)
     (next : U32) (hn : next.val = m.extra.val.length + 1) :
-    (m.rows.val.set i { m.rows.val[i] with extra := next }).map
+    (m.rows.val.set i { m.rows.val[i] with extra := next }).mapIdx
       (logicalRow (m.extra.val ++ [emptyExtra])) = m.val := by
   unfold MemoTable.val
   apply List.ext_getElem (by simp)
   intro j hj hj'
-  simp only [List.getElem_map, List.getElem_set]
+  simp only [List.getElem_mapIdx, List.getElem_set]
+  funext rule
   split
   · rename_i h
     subst j

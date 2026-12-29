@@ -16,7 +16,7 @@ private theorem update_inline (m : MemoTable) (pos index : Usize) (rule : Memoiz
   dsimp only
   refine ⟨by simp [MemoTable.val], ?_⟩
   intro i h r
-  simp only [MemoTable.val, List.getElem_map, alloc.vec.Vec.set_val_eq, List.getElem_set]
+  simp only [MemoTable.val, List.getElem_mapIdx, alloc.vec.Vec.set_val_eq, List.getElem_set]
   by_cases hip : pos.val = i
   · subst i
     simp only [↓reduceIte, true_and, memoAt, logicalRow]
@@ -50,12 +50,13 @@ private theorem update_extra (m : MemoTable) (pos j k : Usize) (rule : Memoized)
   refine ⟨by simp [MemoTable.val], ?_⟩
   intro i h r
   have hi : i < m.rows.val.length := by simpa [MemoTable.val] using h
-  simp only [MemoTable.val, List.getElem_map, alloc.vec.Vec.set_val_eq, logicalRow, extraAt_set _ _ _ _ hj]
+  simp only [MemoTable.val, List.getElem_mapIdx]
+  simp only [memoAt, logicalRow, alloc.vec.Vec.set_val_eq, extraAt_set _ _ _ _ hj]
   by_cases hip : i = pos.val
   · subst i
     have old : extraAt m.extra.val (j.val + 1) = m.extra.val[j.val] := by
       simp [extraAt, List.getElem?_eq_getElem hj]
-    simp only [he, ↓reduceIte, true_and, old, memoAt]
+    simp only [he, ↓reduceIte, true_and, old]
     split
     · have hne : r ≠ rule := by intro h; subst r; scalar_tac
       rw [ite_eq_right hne]

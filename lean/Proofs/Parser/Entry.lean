@@ -60,8 +60,8 @@ theorem empty_memo_spec (count : Usize) :
   step as ⟨capacity, hc⟩
   refine ⟨(memo_length _).trans hl, ?_, ?_⟩
   · intro i hi r
-    simp only [MemoTable.val, hv, List.getElem_map, List.getElem_replicate]
-    exact hrow r
+    simp only [MemoTable.val, hv, List.getElem_mapIdx, List.getElem_replicate]
+    exact hrow i r
   · intro h
     refine MemoTable.Valid.init _ (hl.trans_le h) ?_ rfl
     intro i hi

@@ -9,10 +9,10 @@ theorem memo_get_exact (s : Parser) (pos : Usize) (rule : Memoized) :
   unfold memo_get
   dsimp only
   split
-  · simp only [WP.spec_ok, MemoTable.val, List.length_map]
+  · simp only [WP.spec_ok, MemoTable.val, List.length_mapIdx]
     exact ⟨fun h => by scalar_tac, fun _ => trivial⟩
   have hp : pos.val < s.memo.rows.val.length := by scalar_tac
-  simp only [MemoTable.val, List.length_map, List.getElem_map, Nat.not_le.mpr hp,
+  simp only [MemoTable.val, List.length_mapIdx, List.getElem_mapIdx, Nat.not_le.mpr hp,
     IsEmpty.forall_iff, and_true]
   step as ⟨row, hrow⟩
   step with memo_index_spec rule as ⟨index, hi⟩

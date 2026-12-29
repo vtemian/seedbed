@@ -32,7 +32,7 @@ table is a requirement until the proof column identifies its witness.
 | Area | Required result | Rust | Lean proof | Tests and measurements |
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
-| Memo | Eight bytes per common row, lossless promotion and sharing | Open | Open | Open |
+| Memo | Eight bytes per common row, lossless promotion and sharing | Original layout | Logical reads and writes proved for the original layout | Packed cases open |
 | Token storage | Twelve bytes per common token, exact filter and wide spans | Open | Open | Open |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
@@ -231,3 +231,17 @@ slowest reference tokenization. For example, with the compiler hints
 the ranges were 74.21–74.63 ms and 73.34–74.07 ms respectively. None
 of these trials justifies replacing the standard path. A separate packed
 batch scanner can test direct digit dispatch before the number parser.
+
+## Memo table
+
+`LogicalRow` gives the result for each of the 14 memoized rules.
+`MemoTable.val` supplies the token position when decoding each row so
+that a future compact entry can store a relative length. The original
+layout ignores this argument and keeps the absolute end.
+
+`memo_get_exact` still characterizes reads at any position, including
+out-of-bounds reads, without assuming valid storage. On a valid table
+`extra_index_spec` proves that allocating an extra row preserves all
+logical entries. `memo_put_stored` changes only the requested position
+and rule. These results cover the original 20-byte rows. Packing also
+requires proving that promotion copies the existing entries exactly.

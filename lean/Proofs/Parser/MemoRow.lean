@@ -113,35 +113,32 @@ def emptyExtra : ExtraRow := ⟨Array.repeat 12#usize EMPTY_SLOT⟩
 def extraAt (extra : List ExtraRow) (n : Nat) : ExtraRow :=
   if n = 0 then emptyExtra else extra[n - 1]?.getD emptyExtra
 
-structure LogicalRow where
-  slots : Array MemoSlot 2#usize
-  extra : ExtraRow
+abbrev LogicalRow := Memoized → Memo
 
-def logicalRow (extra : List ExtraRow) (row : MemoRow) : LogicalRow :=
-  ⟨row.slots, extraAt extra row.extra.val⟩
+def memoAt (row : LogicalRow) (rule : Memoized) : Memo := row rule
 
-def MemoTable.val (m : MemoTable) : List LogicalRow :=
-  m.rows.val.map (logicalRow m.extra.val)
-
-theorem memo_length (m : MemoTable) : m.val.length = m.rows.val.length := by
-  simp only [MemoTable.val, List.length_map]
-
-def memoAt (row : LogicalRow) (rule : Memoized) : Memo :=
+def logicalRow (extra : List ExtraRow) (_pos : Nat) (row : MemoRow) : LogicalRow := fun rule =>
   if h : rule.ctorIdx < 2 then
     decodeSlot (row.slots.val[rule.ctorIdx]'(by rw [Array.length_eq]; exact h))
   else
-    decodeSlot (row.extra.slots.val[rule.ctorIdx - 2]'(by
+    decodeSlot ((extraAt extra row.extra.val).slots.val[rule.ctorIdx - 2]'(by
       have := memo_index_lt rule
       rw [Array.length_eq]
       scalar_tac))
 
+def MemoTable.val (m : MemoTable) : List LogicalRow :=
+  m.rows.val.mapIdx (logicalRow m.extra.val)
+
+theorem memo_length (m : MemoTable) : m.val.length = m.rows.val.length := by
+  simp only [MemoTable.val, List.length_mapIdx]
+
 @[step]
 theorem empty_row_spec : empty_row ⦃ row => row.extra.val = 0 ∧
-    ∀ rule, memoAt (logicalRow [] row) rule = .Unknown ⦄ := by
+    ∀ pos rule, memoAt (logicalRow [] pos row) rule = .Unknown ⦄ := by
   unfold empty_row
   simp only [WP.spec_ok]
   refine ⟨rfl, ?_⟩
-  intro rule
+  intro pos rule
   simp only [memoAt, logicalRow, extraAt, show (0#u32).val = 0 from rfl, ↓reduceIte, emptyExtra]
   split <;> simp only [Array.repeat_val, List.getElem_replicate, decode_empty]
 
