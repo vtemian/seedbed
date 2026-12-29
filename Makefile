@@ -31,6 +31,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage
 .PHONY: translate-css verify-css verify-css-translation
+.PHONY: php-grammar translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -60,8 +61,11 @@ test:
 core:
 	$(PYTHON) tools/check_core.py
 
-grammar: ts-grammar rust-grammar
+grammar: ts-grammar rust-grammar php-grammar
 	$(PYTHON) tools/check_grammar.py
+
+php-grammar:
+	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
 generate: ts-generate
 	$(PYTHON) tools/gen_xid.py
@@ -283,7 +287,30 @@ ts-line: ts-lexical ts-scan-driver
 ts-utf8: ts-lexical ts-projection ts-scan-driver
 	$(PYTHON) tools/typescript/compare_utf8.py
 
-translate: translate-python translate-ts translate-rust translate-css
+translate: translate-python translate-ts translate-rust translate-css translate-php
+
+translate-php: tools
+	mkdir -p lean/llbc
+	cd crates/seedbed_php && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_php.llbc
+	rm -rf lean/SeedbedPHP
+	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_php.llbc -dest lean -subdir SeedbedPHP -split-files -loops-to-rec -max-heartbeats 3000000
+
+define check_php_translation
+	git ls-files --error-unmatch -- lean/SeedbedPHP/Types.lean lean/SeedbedPHP/Funs.lean
+	git diff --exit-code -- lean/SeedbedPHP
+	test -z "$$(git ls-files --others -- lean/SeedbedPHP)"
+endef
+
+verify-php-translation: php-grammar
+	$(check_php_translation)
+	$(MAKE) translate-php
+	$(check_php_translation)
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/SeedbedPHP
+	test -s lean/Proofs/PHP/Coverage.lean
+
+verify-php: verify-php-translation
+	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/PHP lean/Spec/PHP
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedPHP $$(find Spec/PHP Proofs/PHP -name '*.lean')
 
 translate-css: tools
 	mkdir -p lean/llbc
@@ -378,7 +405,7 @@ verify-ts: ts-grammar verify-ts-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/TypeScript lean/Spec/TypeScript
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedTypeScript $$(find Spec/TypeScript Proofs/TypeScript -name '*.lean')
 
-verify: ts-grammar rust-grammar translate-python verify-ts-translation verify-rust-translation verify-css-translation
+verify: ts-grammar rust-grammar translate-python verify-ts-translation verify-rust-translation verify-css-translation verify-php-translation
 	git diff --exit-code -- lean/SeedbedPython
 	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
 	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/Spec lean/SeedbedPython

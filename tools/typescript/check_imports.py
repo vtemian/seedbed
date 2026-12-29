@@ -28,7 +28,7 @@ def check_imports(root: Path, language: str = "TypeScript") -> list[str]:
         return [f"No Lean modules found for Spec.{language}"]
 
     shared = root / "Spec" / "Lexical" / "SourceCharacter.lean"
-    if shared.is_file():
+    if language != "PHP" and shared.is_file():
         files.append(shared)
     modules = {".".join(path.relative_to(root).with_suffix("").parts) for path in files}
     lib = Path(subprocess.check_output(["lean", "--print-libdir"], cwd=LEAN, text=True).strip())
@@ -49,7 +49,7 @@ def check_imports(root: Path, language: str = "TypeScript") -> list[str]:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--language", choices=("TypeScript", "Rust", "CSS"), default="TypeScript")
+    parser.add_argument("--language", choices=("TypeScript", "Rust", "CSS", "PHP"), default="TypeScript")
     errors = check_imports(LEAN, parser.parse_args().language)
     for error in errors:
         print(error, file=sys.stderr)
