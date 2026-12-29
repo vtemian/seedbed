@@ -738,6 +738,19 @@ identify the emitted rows when preserved. Restricting spread operands
 to identifiers or swapping the type and initializer of a property
 signature broke verification.
 
+[PropertyGrammar](specs/PropertyGrammar.antt) distinguishes nine outcomes
+for object literal properties. A spread requests an assignment in the
+incoming context. A colon value or shorthand default enables `in`.
+The accessor request clears both async and generator flags. Ordinary
+methods keep the flags selected by the modifiers and star. The grammar
+records the key attempt even if the name fails or a required colon is
+missing. [PropertyCorrespondence](specs/PropertyCorrespondence.antt)
+proves that the same child calls are required in both directions,
+including the initializer exactly when a shorthand key is followed by
+`=`. Disabling `in` in that initializer or transferring the async flag to
+an accessor broke both translations. The recursive assignment body is
+still pending.
+
 The compiler visits fields missing from the public declarations.
 The schema allows modifiers on static blocks and object assignments,
 optional question and exclamation tokens on assignments, and an
@@ -2179,7 +2192,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-five of the 54 goal constructors have separate bodies
+statement series. Forty-six of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2188,8 +2201,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template` and `unary-in`.
-The other nine use
+`doc-parameter`, `template`, `unary-in` and `property`.
+The other eight use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2211,7 +2224,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same nine pending child bodies remain.
+structural check rules. The same eight pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
