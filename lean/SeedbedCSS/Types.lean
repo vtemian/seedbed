@@ -27,15 +27,6 @@ structure input.Scalar where
   value : Std.U32
   next : Std.Usize
 
-/-- [seedbed_css::run::CssRun]
-    Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive run.CssRun where
-| Name : run.CssRun
-| Digits : run.CssRun
-| Spaces : run.CssRun
-
 /-- [seedbed_css::token::CssKind]
     Source: 'crates/seedbed_css/src/token.rs', lines 6:0-35:1
     Visibility: public -/
@@ -77,5 +68,14 @@ structure token.Token where
   kind : token.CssKind
   start : Std.Usize
   stop : Std.Usize
+
+/-- [seedbed_css::run::CssRun]
+    Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive run.CssRun where
+| Name : run.CssRun
+| Digits : run.CssRun
+| Spaces : run.CssRun
 
 end seedbed_css

@@ -6,7 +6,7 @@ byte policy, recovery decisions and later grammar layers.
 | Operation | Lean specification | Rust | Proof | Tests |
 | --- | --- | --- | --- | --- |
 | Raw bytes and preprocessing | `Spec.CSS.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
-| Leading BOM as trivia | `Spec.CSS.initialBOM` | Open | Open | Lean examples |
+| Leading BOM as trivia, CDO and CDC | `Spec.CSS.initialBOM`, `markerToken` | `marker_token` | `markerToken_bom`, `markerToken_advances`, `marker_token_spec` | Every truncated prefix, second BOM, malformed bytes and near misses |
 | Identifier lookahead | `Spec.CSS.Identifier` | `starts_identifier` | `peek_zero`, `peek_progress`, `startsIdentifier_live`, `starts_identifier_spec` | Hyphens, Unicode range boundaries, malformed sequences, escapes and EOF |
 | Escaped code points | `Spec.CSS.readEscaped` | `read_escaped` | `hexTail_bounds`, `readEscaped_progress`, `hex_tail_loop_spec`, `read_escaped_spec` | Hex classification for every byte, limits, CRLF, surrogates, malformed input, EOF |
 | Name, digit and whitespace runs | `Spec.CSS.RunPrefix`, `runEnd` | `run_end` | `runPoint_progress`, `runEnd_complete`, `runEnd_bounds`, `run_end_spec`, `run_end_longest` | Maximal runs, invalid escapes, Unicode, EOF |
@@ -33,6 +33,8 @@ source NUL, so this sentinel cannot match a live scalar. A backslash at EOF
 starts a valid escape. A backslash before a normalized newline does not.
 The lookahead result precedes token selection. For example, `-->` passes
 the identifier test but the tokenizer must give the CDC token priority.
+`marker_token` recognizes both HTML comment markers at any byte boundary.
+Only the exact bytes EF BB BF at offset zero yield a BOM token.
 
 `read_escaped` starts immediately after a valid backslash. It consumes
 one scalar or up to six hex digits with one optional CSS whitespace scalar.

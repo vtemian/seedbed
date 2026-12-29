@@ -516,6 +516,47 @@ def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
   cloneInst := input.Scalar.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::marker::marker_token]:
+    Source: 'crates/seedbed_css/src/marker.rs', lines 5:0-38:1
+    Visibility: public -/
+def marker.marker_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let a ← identifier.peek source start
+  if a.value = 65279#u32
+  then
+    if start = 0#usize
+    then ok (some { kind := token.CssKind.Bom, start, stop := a.next })
+    else ok none
+  else
+    if a.value = 60#u32
+    then
+      let b ← identifier.peek source a.next
+      let c ← identifier.peek source b.next
+      let d ← identifier.peek source c.next
+      if b.value = 33#u32
+      then
+        if c.value = 45#u32
+        then
+          if d.value = 45#u32
+          then ok (some { kind := token.CssKind.Cdo, start, stop := d.next })
+          else ok none
+        else ok none
+      else ok none
+    else
+      if a.value = 45#u32
+      then
+        let b ← identifier.peek source a.next
+        let c ← identifier.peek source b.next
+        if b.value = 45#u32
+        then
+          if c.value = 62#u32
+          then ok (some { kind := token.CssKind.Cdc, start, stop := c.next })
+          else ok none
+        else ok none
+      else ok none
+
 /-- [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}::clone]:
     Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14
     Visibility: public -/
