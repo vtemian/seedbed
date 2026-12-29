@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Opening as opening };
 ghost { use Rattle.seedbed_php.specs.Quoted as quoted };
 ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
 
@@ -85,7 +86,13 @@ pub(super) fn horizontal(s: &[u8], start: usize) -> usize
     i
 }
 
-fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<Token> {
+#[total]
+fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { start ≤ q × q + 3 ≤ length s.now }
+    ensures { opening.DocumentStart s.now start q modes.old (result, modes.new) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ start × start < t.end × t.end ≤ length s.now }
+    ensures miss { result ≡ None → modes.new ≡ modes.old }
+{
     let mut i = horizontal(s, q + 3);
     let quote = at(s, i);
     let quoted = matches!(quote, b'\'' | b'"');
@@ -102,10 +109,18 @@ fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<T
     Some(Token::new(T_START_HEREDOC, start, newline(s, j)))
 }
 
-pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) -> Option<Token> {
+#[total]
+pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) -> Option<Token>
+    requires { i < length s.now }
+    ensures { opening.Read s.now i property modes.old (result, modes.new) }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+    ensures miss { result ≡ None → modes.new ≡ modes.old }
+{
     let mut q = i;
     if matches!(s[i], b'b' | b'B') && !property { q += 1; }
-    if s[q..].starts_with(b"<<<") { return document(s, i, q, modes); }
+    if at(s, q) == b'<' && at(s, q + 1) == b'<' && at(s, q + 2) == b'<' {
+        return document(s, i, q, modes);
+    }
     let quote = at(s, q);
     if quote == 96 && q == i {
         modes.push(Mode::Quoted(quote));
@@ -267,6 +282,23 @@ mod tests {
         assert_eq!(t[13].kind, T_NULLSAFE_OBJECT_OPERATOR);
         assert_eq!(t[14].kind, T_STRING);
         assert_eq!(t[15].kind, 34);
+    }
+
+    #[test]
+    fn opening_delimiters() {
+        let mut stack = Vec::new();
+        assert!(open(b"<<<'A\"\n", 0, false, &mut stack).is_none());
+        assert!(open(b"<<<9X\n", 0, false, &mut stack).is_none());
+        assert!(open(b"<<<X", 0, false, &mut stack).is_none());
+        assert!(open(b"B\"x\"", 0, true, &mut stack).is_none());
+        assert!(stack.is_empty());
+        let Some(t) = open(b"B<<< 'Doc'\r\n", 0, false, &mut stack) else { panic!("missing nowdoc"); };
+        assert_eq!(t.kind, T_START_HEREDOC);
+        assert_eq!(t.end, 12);
+        assert!(matches!(stack.pop(), Some(Mode::Document(6, 9, true, 12, 12))));
+        let Some(t) = open(b"b\"$x\"", 0, false, &mut stack) else { panic!("missing quote"); };
+        assert_eq!(t.end, 2);
+        assert!(matches!(stack.pop(), Some(Mode::Quoted(34))));
     }
 
     #[test]

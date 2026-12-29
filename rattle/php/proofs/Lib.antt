@@ -23,6 +23,8 @@ from Rattle.seedbed_php.crate.needs use lexer-string-valid_escape-loop-j-preserv
     lexer-string-valid_escape-returns-goal, lexer-string-quoted_end-loop-i-preserved-goal,
     lexer-string-quoted_end-returns-goal
 
+from Rattle.seedbed_php.crate.needs use lexer-string-document-returns-goal
+
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
@@ -96,3 +98,8 @@ lexer-string-quoted_end-loop-i-preserved known =
 pub lexer-string-quoted_end-returns {𝓁} : lexer-string-quoted_end-returns-goal {𝓁}
 lexer-string-quoted_end-returns known =
     known.loop-i.invariant.2 (known.loop-i.i, known.loop-i.invalid) (path.done (grind default_tactic))
+
+pub lexer-string-document-returns {𝓁} : lexer-string-document-returns-goal {𝓁}
+lexer-string-document-returns known =
+    (known.horizontal-i.result, known.horizontal-i.ensures.value, grind default_tactic,
+        λ _. (known.label-end.result, grind default_tactic, grind default_tactic))

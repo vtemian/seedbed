@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, true, ℕ, [], ◌∷◌, ◌++◌,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from std.Path use subst, sym
+from Rattle.seedbed_php.types use lexer-Token as Token, lexer-string-Mode as Mode, Quoted, Document
+from Rattle.seedbed_php.specs.Bytes use byte, first, token, horizontal, newline, part, End, unique
+use Rattle.seedbed_php.specs.Quoted as quoted
+
+abbrev pub Output : Type 0
+Output = Option Token × List Mode
+
+abbrev quoted-label : ℕ → Bool
+quoted-label c = eqb c 39 || eqb c 34
+
+abbrev label : List ℕ → ℕ → ℕ
+label s j = cond (quoted-label (byte s j)) (j + 1) j
+
+abbrev header : List ℕ → ℕ → ℕ → ℕ → List Mode → Output
+header s i j k stack =
+    let c = byte s j in
+    let pos = cond (quoted-label c) (k + 1) k in
+    let end = newline s pos in
+    let bad = quoted-label c && cond (eqb (byte s k) c) false true in
+    let mode = Document (label s j) k (eqb c 39) (length s) (length s) in
+    cond (bad || eqb pos end) (None, stack) (Some (token 398 i end), stack ++ [ mode ])
+
+abbrev pub DocumentStart : List ℕ → ℕ → ℕ → List Mode → Output → Type 0
+DocumentStart s i q stack out =
+    (j : ℕ) × End horizontal s (q + 3) j ×
+    (first (byte s (label s j)) ≡ false → out ≡ (None, stack)) ×
+    (first (byte s (label s j)) ≡ true →
+        (k : ℕ) × End part s (label s j) k × out ≡ header s i j k stack)
+
+document : {s : List ℕ} {i q : ℕ} {stack : List Mode} {a b : Output} →
+    DocumentStart s i q stack a → DocumentStart s i q stack b → a ≡ b
+document {s} {a = a} {b} x y =
+    let j = unique {test = horizontal} x.1 y.1 in
+    let good : first (byte s (label s x.0)) ≡ true → a ≡ b = λ h.
+        let u = x.3 h in let v = y.3 (grind only (h, j)) in
+        let k = unique {test = part} u.1 (subst (λ z. End part s (label s z) v.0) (sym j) v.1) in
+        grind only (u.2, v.2, j, k) in
+    grind only (good, j, x.2, y.2)
+
+abbrev marker : List ℕ → ℕ → Bool
+marker s q = eqb (byte s q) 60 && eqb (byte s (q + 1)) 60 && eqb (byte s (q + 2)) 60
+
+abbrev lead : List ℕ → ℕ → Bool → ℕ
+lead s i prop =
+    cond prop i (cond (eqb (byte s i) 98 || eqb (byte s i) 66) (i + 1) i)
+
+abbrev literal : List ℕ → ℕ → ℕ → List Mode → ℕ × Bool → Output
+literal s i q stack p =
+    let c = byte s q in
+    let t : Token = record { kind = 269; start = i; end = p.0 + 1; invalid = p.1 } in
+    cond (eqb (byte s p.0) c) (Some t, stack)
+        (cond (eqb c 39) (Some (token 268 i p.0), stack) (Some (token c i (q + 1)), stack ++ [ Quoted c ]))
+
+abbrev pub Read : List ℕ → ℕ → Bool → List Mode → Output → Type 0
+Read s i prop stack out =
+    let q = lead s i prop in
+    let c = byte s q in
+    (marker s q ≡ true → DocumentStart s i q stack out) ×
+    (quoted-label c ≡ true → (p : ℕ × Bool) × quoted.Scan s c (q + 1) p × out ≡ literal s i q stack p) ×
+    (marker s q ≡ false → quoted-label c ≡ false →
+        out ≡ cond (eqb c 96 && eqb q i) (Some (token 96 i (i + 1)), stack ++ [ Quoted 96 ]) (None, stack))
+
+pub same : {s : List ℕ} {i : ℕ} {prop : Bool} {stack : List Mode} {a b : Output} →
+    Read s i prop stack a → Read s i prop stack b → a ≡ b
+same {s} {i} {prop} {a = a} {b} x y =
+    let q = lead s i prop in
+    let d : marker s q ≡ true → a ≡ b = λ h. document (x.0 h) (y.0 h) in
+    let t : quoted-label (byte s q) ≡ true → a ≡ b = λ h.
+        grind only ((x.1 h).2, (y.1 h).2, quoted.same (x.1 h).1 (y.1 h).1) in
+    grind only (d, t, x.2, y.2)
