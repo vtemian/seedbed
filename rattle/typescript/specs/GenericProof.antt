@@ -56,7 +56,7 @@ rewind (sigs.add-modifier pre d h lt) tail = rewind pre (more d h lt tail)
 abbrev Head : Clause
 Head _ = TypeParameterHead
 
-head : Agrees Head
+pub head : Agrees Head
 head _ _ _ _ _ (sigs.invalid-generic _ x y) (sigs.invalid-generic _ p q) = grind only (x, y, p, q)
 head _ _ _ _ _ (sigs.invalid-generic h _ _) (sigs.stalled-generic pre d le e) =
     absurd (h (rewind pre (stuck d le e)).0)

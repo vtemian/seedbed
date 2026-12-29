@@ -570,6 +570,7 @@ pub mod ConstraintValueResult
 pub mod ParameterTailGrammar
 pub mod ParameterTailCorrespondence
 pub mod ParameterTailResult
+pub mod ParameterHeadGrammar
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion

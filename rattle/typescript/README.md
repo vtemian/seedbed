@@ -4672,9 +4672,14 @@ both the width condition on opening parentheses and the token domain.
 
 [GenericParameter](specs/GenericParameter.antt) composes the two private
 Rattle functions with the caller's final node action. The entry condition
-is a scanner token other than `>`. [GenericHead](specs/GenericHead.antt)
-checks the start decision and contextual name after modifiers. Dropping
-the domain bound admitted token 167 in the proof search. [GenericClause](specs/GenericClause.antt)
+is a scanner token other than `>`. [ParameterHeadGrammar](specs/ParameterHeadGrammar.antt)
+uses the modifier lookahead including `const`, stops before a second `static`
+and selects a contextual name or a diagnostic. [GenericHead](specs/GenericHead.antt)
+proves both directions under that entry condition. Dropping the token domain
+admitted kind 167 in proof search. Changing the repeated `static` test from
+126 to 125 broke both directions. All three returns of `type_parameter_head`
+prove that the grammar determines the exact state and result, with no depth
+error on a valid, fresh cursor. [GenericClause](specs/GenericClause.antt)
 uses the conditional mode for each type constraint and default.
 [GenericFallback](specs/GenericFallback.antt) proves the copy succeeds
 after a successful expression and optional default. For

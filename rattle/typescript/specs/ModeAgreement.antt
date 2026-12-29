@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.ModifierStart use Keyword, Plain, Member, Block, Verdict
 from Rattle.seedbed_typescript.specs.ModifierRules cap use InMode, ModifierWithConst
 from Rattle.seedbed_typescript.specs.Prediction use Modifier, ModifierKind
-from Rattle.seedbed_typescript.specs.ModifierPrediction use mode
+from Rattle.seedbed_typescript.specs.ModifierPrediction use mode, with-const
 from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
 from Rattle.seedbed_typescript.specs.AtomDecision use same
 from Rattle.seedbed_typescript.specs.TokenEvidence use first, nextTokenCanFollowModifier
@@ -26,7 +26,7 @@ plain {p} d =
           (λ ok. absurd (grind only (stop, ok)), λ input. absurd (absent ((keyword k).0 input.0)))
     ]
 
-member : {p : Parser} {b : Bool} → ModifierWithConst p b → (b ≡ true ↔ Member p)
+pub member : {p : Parser} {b : Bool} → ModifierWithConst p b → (b ≡ true ↔ Member p)
 member {p} d =
     let cases : (p.token.kind ≡ 87) ⊎ ¬ (p.token.kind ≡ 87) = grind in
     elim cases [
@@ -35,6 +35,11 @@ member {p} d =
           grind only (kw, h.2, (same {p = p}).0 h.1)
       | inr other ↦ grind only (other, plain (d.1 other))
     ]
+
+pub rebuild-member : {p : Parser} {b : Bool} → (b ≡ true ↔ Member p) → ModifierWithConst p b
+rebuild-member {p} h =
+    let d = with-const p in
+    rw (bit h (member {p = p} d.1)) d.1
 
 pub verdict : {m : Bool} {p : Parser} {b : Bool} → InMode m p b → Verdict m p b
 verdict {m = false} d = plain (d.0 refl)
