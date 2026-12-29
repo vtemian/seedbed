@@ -110,6 +110,9 @@ impl<'a> Parser<'a> {
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
         ensures { self.new.depth ≡ self.old.depth }
+        ensures cursor {
+            self.new.pos ≡ self.old.pos × self.new.tokens ≡ self.old.tokens × self.new.end ≡ self.old.end
+        }
     {
         self.nodes.push(Node { kind, start: mark.start, end: self.end, first: mark.first });
     }
@@ -194,9 +197,13 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn attrs(&mut self, inner: bool) -> Step {
+    #[total]
+    fn attrs(&mut self, inner: bool) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let doc = if inner { INNER_DOC } else { OUTER_DOC };
         loop {
+            let before = self.end;
             let m = self.mark();
             if !self.eat(doc) {
                 if self.kind() != HASH || (self.look(1) == NOT) != inner { break; }
@@ -211,6 +218,7 @@ impl<'a> Parser<'a> {
                 self.need(RBRACKET)?;
             }
             self.finish(m, ATTRIBUTE);
+            self.progress(before)?;
         }
         Ok(())
     }
@@ -282,7 +290,10 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn item(&mut self, scope: usize) -> Step {
+    #[total]
+    fn item(&mut self, scope: usize) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.enter()?;
         self.attrs(false)?;
         let m = self.mark();
@@ -326,13 +337,20 @@ impl<'a> Parser<'a> {
             _ => return Err(self.error(10)),
         };
         self.finish(m, kind);
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 
-    fn items(&mut self, close: usize, scope: usize) -> Step {
+    #[total]
+    fn items(&mut self, close: usize, scope: usize) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.attrs(true)?;
-        while self.kind() != close { self.item(scope)?; }
+        while self.kind() != close {
+            let before = self.end;
+            self.item(scope)?;
+            self.progress(before)?;
+        }
         Ok(())
     }
 }

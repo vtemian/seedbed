@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
+pub mod Termination
+pub from Rattle.seedbed_rust.crate.invariants.Termination use *
 from RattleGenerated.Prelude use ◌≡◌
 from RattleOwnership.References use MutValue
 from Rattle.seedbed_rust.types use parser-Parser as Parser

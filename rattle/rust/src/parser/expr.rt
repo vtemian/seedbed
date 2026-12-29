@@ -2,7 +2,10 @@
 
 use super::*;
 
-fn precedence(k: usize) -> usize {
+#[total]
+fn precedence(k: usize) -> usize
+    ensures { result ≤ 12 }
+{
     match k {
         EQ | PLUS_EQ | MINUS_EQ | STAR_EQ | SLASH_EQ | PERCENT_EQ | AMP_EQ |
         BAR_EQ | CARET_EQ | SHL_EQ | SHR_EQ => 1,
@@ -22,15 +25,20 @@ fn precedence(k: usize) -> usize {
 }
 
 impl<'a> Parser<'a> {
+    #[total]
     pub(super) fn ended(&self, records: bool) -> bool {
         matches!(self.kind(), RPAREN | RBRACKET | RBRACE | COMMA | SEMI | FAT_ARROW | END_OF_FILE)
             || (!records && self.kind() == LBRACE)
     }
 
-    fn sequence(&mut self, close: usize) -> Result<usize, Diagnostic> {
+    #[total]
+    fn sequence(&mut self, close: usize) -> Result<usize, Diagnostic>
+        ensures { (k : ℕ) → result ≡ Ok k → self.new.depth ≡ self.old.depth }
+    {
         self.bump();
         let mut tuple = self.kind() == close;
         while self.kind() != close {
+            let before = self.end;
             self.expr(1, true)?;
             if close == RBRACKET && !tuple && self.eat(SEMI) {
                 self.expr(1, true)?;
@@ -38,14 +46,19 @@ impl<'a> Parser<'a> {
             }
             if !self.eat(COMMA) { break; }
             tuple = true;
+            self.progress(before)?;
         }
         self.need(close)?;
         if close == RBRACKET { Ok(ARRAY) } else if tuple { Ok(TUPLE) } else { Ok(PAREN) }
     }
 
-    fn record_expr(&mut self) -> Step {
+    #[total]
+    fn record_expr(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.bump();
         while self.kind() != RBRACE {
+            let before = self.end;
             self.attrs(false)?;
             let m = self.mark();
             if self.eat(RANGE) {
@@ -59,11 +72,15 @@ impl<'a> Parser<'a> {
             } else if numbered { return Err(self.error(7)); }
             self.finish(m, FIELD);
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         self.need(RBRACE)
     }
 
-    fn atom(&mut self, records: bool) -> Step {
+    #[total]
+    fn atom(&mut self, records: bool) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         let k = self.kind();
         let kind = match k {
@@ -109,7 +126,10 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn access(&mut self, m: Mark) -> Step {
+    #[total]
+    fn access(&mut self, m: Mark) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.eat(AWAIT_KW) {
             self.finish(m, AWAIT);
             return Ok(());
@@ -117,14 +137,15 @@ impl<'a> Parser<'a> {
         if self.kind() == FLOAT {
             let t = self.token();
             let dot = crate::ascii::scan_digits(self.source, t.start);
-            if dot >= t.end || self.source[dot] != b'.' { return Err(self.error(8)); }
+            if dot >= t.end || dot >= self.source.len() || self.source[dot] != b'.' { return Err(self.error(8)); }
             let number = self.mark();
             self.end = dot;
             self.finish(number, INTEGER);
             self.finish(m, ACCESS);
             let d = Mark { start: dot, first: self.nodes.len() };
-            self.end += 1;
+            self.end = dot + 1;
             self.finish(d, DOT);
+            if self.pos >= self.tokens.len() { return Err(self.error(0)); }
             if self.end == t.end { self.pos += 1; }
             else {
                 self.tokens[self.pos].start = self.end;
@@ -142,13 +163,17 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    pub(super) fn expr(&mut self, minimum: usize, records: bool) -> Step {
+    #[total]
+    pub(super) fn expr(&mut self, minimum: usize, records: bool) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.enter()?;
         self.attrs(false)?;
         let m = self.mark();
         self.atom(records)?;
         let mut last = 0;
         loop {
+            let before = self.end;
             let k = self.kind();
             if self.eat(QUESTION) {
                 self.finish(m, TRY);
@@ -179,8 +204,9 @@ impl<'a> Parser<'a> {
                 }
                 last = rank;
             }
+            self.progress(before)?;
         }
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 }
@@ -188,6 +214,14 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_inside_compound_tokens() {
+        assert!(parse(b"fn f(){ ;; let _ = t.0.1.2; let _ = v.0.name(); }").is_ok());
+        assert!(parse(b"fn f(){ let x: A<B<C>>=value; let y: &&T = &&x; }").is_ok());
+        assert!(parse(b"fn f(){ let _: A<B<C>=value; }").is_err());
+        assert!(parse(b"fn f(){ let _ = x.0.; }").is_err());
+    }
 
     #[test]
     fn precedence_and_postfix() {
