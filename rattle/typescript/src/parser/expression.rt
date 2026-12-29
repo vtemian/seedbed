@@ -78,6 +78,18 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
+    if p.at(IDENTIFIER) && p.token.code == 0 && p.token.end < p.source.len() {
+        let j = p.token.end;
+        let k = usize::from(crate::ascii::lead(p.source[j]));
+        if matches!(k, CLOSE_PAREN | COMMA | SEMICOLON | CLOSE_BRACE | CLOSE_BRACKET | COLON) {
+            // Reserve the same depth as parse_binary before consuming the name.
+            p.enter()?;
+            p.quick_name(k);
+            p.leave();
+            p.leave();
+            return Ok(());
+        }
+    }
     let m = p.mark();
     if p.at(YIELD_KW) && (p.generator || contextual_operand(p)) {
         p.bump();
@@ -1107,6 +1119,16 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    if p.at(IDENTIFIER) && p.token.code == 0 && p.token.end < p.source.len() {
+        let j = p.token.end;
+        let k = usize::from(crate::ascii::lead(p.source[j]));
+        if (k > NON_TEXT_FILE_MARKER_TRIVIA) & (k < IDENTIFIER)
+            && (k != DOT || (j + 1 < p.source.len() && crate::ascii::lead(p.source[j + 1]) == 80))
+        {
+            p.quick_name(k);
+            return Ok(());
+        }
+    }
     let m = p.mark();
     let next = if matches!(p.kind(), IMPORT_KW | NEW_KW) {
         p.nth(1)
@@ -1253,6 +1275,26 @@ mod tests {
         let mut p = initial(b"yield!x;");
         p.reparsing = true;
         assert!(!super::contextual_operand(&mut p));
+    }
+
+    #[test]
+    fn delimited_names_keep_expression_depth_and_offsets() {
+        let mut p = initial(b"arg, next");
+        p.depth = 254;
+        assert!(super::parse_expr(&mut p, true).is_ok());
+        assert_eq!(p.depth, 254);
+        assert_eq!(p.nodes.len(), 1);
+        assert_eq!(p.nodes[0].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[0].end, 3);
+        assert_eq!(p.token.start, 3);
+        assert!(p.at(super::COMMA));
+        let mut deep = initial(b"arg;");
+        deep.depth = 255;
+        assert!(matches!(super::parse_expr(&mut deep, true), Err(e) if e.code == 2321 && e.offset == 0));
+        assert!(deep.nodes.is_empty());
+        assert_eq!(deep.depth, 256);
+        assert!(parse(b"f(x, cond ? x : y, z); obj.field; [one]; ({a});", false).is_ok());
+        assert!(parse(b"f(x => x); let a = one + two;", false).is_ok());
     }
 
     #[test]

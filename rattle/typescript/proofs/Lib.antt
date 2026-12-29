@@ -62,6 +62,9 @@ use Rattle.seedbed_typescript.specs.RawDriver as reference
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-computed-goal
 use Rattle.seedbed_typescript.specs.SelectDriver as selection
 use Rattle.seedbed_typescript.specs.LookProof as look
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-quick_name-returns-clause-frame-goal,
+    parser-impl-Parser-a-quick_name-returns-clause-transition-goal
+use Rattle.seedbed_typescript.specs.FastName as fast-name
 use Rattle.seedbed_typescript.specs.DocScan as doc-scan
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal, lexer-tokenize-returns-clause-first-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-then-matches-clause-spelling-goal
@@ -389,6 +392,20 @@ pub parser-impl-Parser-a-nth-returns-clause-prediction {𝓁} :
     parser-impl-Parser-a-nth-returns-clause-prediction-goal {𝓁}
 parser-impl-Parser-a-nth-returns-clause-prediction known =
     movement.prediction {p = known.args.self.now} (grind default_tactic)
+
+pub parser-impl-Parser-a-quick_name-returns-clause-frame {𝓁} :
+    parser-impl-Parser-a-quick_name-returns-clause-frame-goal {𝓁}
+parser-impl-Parser-a-quick_name-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-impl-Parser-a-quick_name-returns-clause-transition {𝓁} :
+    parser-impl-Parser-a-quick_name-returns-clause-transition-goal {𝓁}
+parser-impl-Parser-a-quick_name-returns-clause-transition known =
+    let a = known.args.self.old in
+    let d = fast-name.delimiter {s = a.source.now} {i = a.token.end} {t = known.new-token.result}
+        (grind) (grind) (grind) (grind) (grind) (grind) (grind) (grind) (grind)
+        (doc-scan.mode a a.token.end) in
+    ((grind, scanned (grind) (grind)), grind)
 
 pub parser-expression-take_property-returns-then-source-ne92-clause-frame {𝓁} :
     parser-expression-take_property-returns-then-source-ne92-clause-frame-goal {𝓁}

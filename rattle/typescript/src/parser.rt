@@ -21,6 +21,8 @@ pub(crate) use operators::precedence;
 use statement::*;
 use types::*;
 
+ghost { from native.List use get_or };
+ghost { use Rattle.seedbed_typescript.specs.Ascii as letters };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.FastLook as fast };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
@@ -231,6 +233,35 @@ fn insert_semicolon(kind: usize, line: bool) -> bool
 }
 
 impl<'a> Parser<'a> {
+    #[inline(always)]
+    #[total]
+    fn quick_name(&mut self, k: usize)
+        requires {
+            let s = self.old.source.now in
+            let i = self.old.token.end in
+            self.old.token.kind ≡ 80 × self.old.token.code ≡ 0 × i < length s ×
+            k ≡ letters.lead (get_or s i 0) × 8 < k × k < 80 ×
+            (k ≡ 25 → i + 1 < length s × letters.lead (get_or s (i + 1) 0) ≡ 80)
+        }
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Emit 80 self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures root {
+            forms.Root (grammar.mark self.old) 80 self.new × length self.old.nodes < length self.new.nodes ×
+            self.new.token.kind ≡ k
+        }
+    {
+        let j = self.token.end;
+        let first = self.nodes.len();
+        self.nodes.push(Node { kind: IDENTIFIER, start: self.token.start, end: j, first });
+        if j != self.end {
+            self.doc_token = self.doc;
+        }
+        self.end = j;
+        self.line = false;
+        self.token = Token::new(k, j, j + 1);
+    }
+
     #[total]
     fn save(&self) -> Checkpoint
         ensures {

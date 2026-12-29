@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, Ok, Err, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Ascii use lead, digit
+from Rattle.seedbed_typescript.specs.FastLook use Visible, Direct, direct
+from Rattle.seedbed_typescript.specs.FastChain use Stop, done
+from Rattle.seedbed_typescript.specs.FastArrow use absent
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, depth-limit, Frame, Root, Emit
+use Rattle.seedbed_typescript.specs.Arrows as arrow
+use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
+use Rattle.seedbed_typescript.specs.Atoms as atoms
+use Rattle.seedbed_typescript.specs.Unary as unary
+use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Assignments as assign
+use Rattle.seedbed_typescript.specs.Links as links
+
+pub delimiter : {s : List ℕ} {i : ℕ} {t : Token} →
+    i < length s → t.kind ≡ lead (get_or s i 0) → 8 < t.kind → t.kind < 80 →
+    (t.kind ≡ 25 → i + 1 < length s × lead (get_or s (i + 1) 0) ≡ 80) →
+    t.start ≡ i → t.end ≡ i + 1 → t.code ≡ 0 → t.offset ≡ 0 →
+    (mode : Bool) → Direct s i mode t false
+delimiter {s} {i} {t} lt k lo hi dot start end code offset mode =
+    let b = get_or s (i + 1) 0 in
+    let next : t.kind ≡ 25 → ¬ (b ≡ 46) × digit b ≡ false = grind only (dot) in
+    let visible : Visible s i t = grind only (lt, k, lo, hi, next, start, end, code, offset) in
+    direct (grind) visible
+
+abbrev Boundary : Parser → Type 0
+Boundary a = a.token.end < length a.source.now × Stop (lead (get_or a.source.now a.token.end 0))
+
+decision : {a : Parser} {allow : Bool} → a.token.kind ≡ 80 → Boundary a →
+    links.ArrowDecision allow a a (Ok false)
+decision {a} name d =
+    let miss = arrow.absent (absent a (grind) (grind) (grind only (d))) in
+    (trial.miss miss, (links.checked-arrow-probe miss tt).1)
+
+pub exhausted : {a b : Parser} {allow : Bool} {e : Diagnostic} →
+    a.token.kind ≡ 80 → Boundary a → a.depth < 256 → 256 ≤ (enter a).depth →
+    b ≡ enter a → e ≡ depth-limit (enter a) → links.Run (links.operand-in allow a b (Err e))
+exhausted {a} {b} {allow} {e} name d room full eq error =
+    let probe = decision {a = enter a} {allow = allow} name d in
+    let bad : links.Failure 1 (enter a) b e = links.failure (binary.depth full eq error) tt in
+    links.assigned (assign.infix-error ((room, grind only (name)), probe.0) bad.0) (probe.1, bad.1)
+
+operand : {a x : Parser} → a.token.kind ≡ 80 → a.depth < 256 →
+    Frame (enter a) x → x.depth ≡ (enter a).depth → Emit 80 (enter a) x →
+    Root (mark (enter a)) 80 x → length a.nodes < length x.nodes → Stop x.token.kind →
+    links.Binary 1 a (record x { depth = a.depth })
+operand {a} {x} name room frame depth emitted root grew stop =
+    let primary : links.Primary false false (enter a) x (Ok tt) =
+        (atoms.name {n = 0} (grind only (name)) (grind only (name, emitted)), tt) in
+    let chain : links.Chain false false false (enter a) x (Ok tt) =
+        done (links.begin primary frame (grind only (grew, root)) (grind only (name, root)) depth) stop in
+    let u : links.Unary true (enter a) x (Ok tt) =
+        links.checked-unary (unary.bare
+            (grind only (name), (chain.0, (frame, λ _. depth), grind only (grew, root)))
+            (grind only (stop)) (grind only (name))) chain.1 in
+    let start : binary.Chain false 1 a x =
+        binary.first ((room, depth, frame, grind only (grew, root), u.0), grind only (name)) in
+    links.finished (binary.done start (x, grind only (stop), grind only (stop), grind only (depth))) u.1
+
+pub expression : {a x b : Parser} {allow : Bool} → a.token.kind ≡ 80 → Boundary a →
+    a.depth < 256 → (enter a).depth < 256 → Frame (enter (enter a)) x →
+    x.depth ≡ (enter (enter a)).depth → Emit 80 (enter (enter a)) x →
+    Root (mark a) 80 x → length a.nodes < length x.nodes → Stop x.token.kind →
+    b ≡ record x { depth = a.depth } → links.Run (links.operand-in allow a b (Ok tt))
+expression {a} {x} {b} {allow} name d room more frame depth emitted root grew stop eq =
+    let probe = decision {a = enter a} {allow = allow} name d in
+    let binary-run = operand {a = enter a} {x = x} name more frame depth emitted root grew stop in
+    links.assigned (assign.plain (((room, grind only (name)), probe.0), binary-run.0)
+        (grind only (stop)) (grind only (stop)) (grind only (eq))) (probe.1, binary-run.1)

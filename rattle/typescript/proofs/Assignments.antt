@@ -4,6 +4,8 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Assignments as rule
 from Rattle.seedbed_typescript.specs.YieldAgreement use decide
 use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
+use Rattle.seedbed_typescript.specs.OperandAgreement 256 as schema
+use Rattle.seedbed_typescript.specs.FastName as quick
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, Ok, Err, true, false
@@ -167,16 +169,49 @@ pub parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation :
 parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation known =
     links.project (parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-run known)
 
+pub parser-expression-parse_expr-returns-in_err-enter-2-clause-run :
+    needs.parser-expression-parse_expr-returns-in_err-enter-2-clause-run-goal
+parser-expression-parse_expr-returns-in_err-enter-2-clause-run known =
+    quick.exhausted (grind) (grind with_elements) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-enter-2-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-enter-2-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-enter-2-clause-derivation known =
+    links.project (parser-expression-parse_expr-returns-in_err-enter-2-clause-run known)
+
 pub parser-expression-parse_expr-returns-then-matches-clause-run :
     needs.parser-expression-parse_expr-returns-then-matches-clause-run-goal
 parser-expression-parse_expr-returns-then-matches-clause-run known =
-    links.assigned (rule.invalid known.prove-then-not-try_arrow.0 (grind) (grind with_elements) (grind))
-        (known.prove-then-not-try_arrow.1, grind)
+    quick.expression {x = known.borrow-quick_name.new} (grind) (grind with_elements)
+        (grind) (grind) (grind) (grind) (grind) (grind) (grind) (grind with_elements) (grind)
 
 pub parser-expression-parse_expr-returns-then-matches-clause-derivation :
     needs.parser-expression-parse_expr-returns-then-matches-clause-derivation-goal
 parser-expression-parse_expr-returns-then-matches-clause-derivation known =
     links.project (parser-expression-parse_expr-returns-then-matches-clause-run known)
+
+pub parser-expression-parse_expr-returns-then-matches-clause-fields :
+    needs.parser-expression-parse_expr-returns-then-matches-clause-fields-goal
+parser-expression-parse_expr-returns-then-matches-clause-fields known =
+    λ _. fields.derive (parser-expression-parse_expr-returns-then-matches-clause-run known)
+
+pub parser-expression-parse_expr-returns-then-matches-clause-compiler :
+    needs.parser-expression-parse_expr-returns-then-matches-clause-compiler-goal
+parser-expression-parse_expr-returns-then-matches-clause-compiler known =
+    λ ok ready.
+    let d = parser-expression-parse_expr-returns-then-matches-clause-fields known ok ready in
+    (d.0, schema.assignment d.1, d.2)
+
+pub parser-expression-parse_expr-returns-then-matches-2-clause-run :
+    needs.parser-expression-parse_expr-returns-then-matches-2-clause-run-goal
+parser-expression-parse_expr-returns-then-matches-2-clause-run known =
+    links.assigned (rule.invalid known.prove-then-not-try_arrow.0 (grind) (grind with_elements) (grind))
+        (known.prove-then-not-try_arrow.1, grind)
+
+pub parser-expression-parse_expr-returns-then-matches-2-clause-derivation :
+    needs.parser-expression-parse_expr-returns-then-matches-2-clause-derivation-goal
+parser-expression-parse_expr-returns-then-matches-2-clause-derivation known =
+    links.project (parser-expression-parse_expr-returns-then-matches-2-clause-run known)
 
 pub parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-run-goal
@@ -193,7 +228,7 @@ parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-derivation known
 pub parser-expression-parse_expr-returns-clause-run :
     needs.parser-expression-parse_expr-returns-clause-run-goal
 parser-expression-parse_expr-returns-clause-run known =
-    elim known.after-if-at.branch [
+    elim known.after-if-at-2.branch [
       | inl gen ↦ elim gen.after-if-not-line.branch [
           | inl value ↦ links.assigned (rule.yielded {q = value.borrow-take.new} {x = value.borrow-parse_expr.new}
               gen.prove (grind) (grind) (grind) (grind))
@@ -212,7 +247,7 @@ parser-expression-parse_expr-returns-clause-run known =
                   (grind) (grind only (test.take-then-take.ensures.unnamed-4.0, test.if-not-take.is))
                   (test.take-then-take.ensures.transition test.if-not-take.is) (grind) (grind))
                   (op.prove-then-not-try_arrow.1, (grind, (grind, grind)))
-              | inr rest ↦ elim rest.if-matches.branch [
+              | inr rest ↦ elim rest.if-matches-else-take.branch [
                   | inl rhs ↦ links.assigned (rule.assign {q = rhs.borrow-leaf.new} {x = rhs.borrow-parse_expr-then-matches.new}
                       op.prove-then-not-try_arrow.0
                       ((operator {p = op.borrow-parse_binary.new}).0 (grind))
@@ -242,8 +277,6 @@ pub parser-expression-parse_expr-returns-clause-fields :
     needs.parser-expression-parse_expr-returns-clause-fields-goal
 parser-expression-parse_expr-returns-clause-fields known = λ _.
     fields.derive (parser-expression-parse_expr-returns-clause-run known)
-
-use Rattle.seedbed_typescript.specs.OperandAgreement 256 as schema
 
 pub parser-expression-parse_expr-returns-clause-compiler :
     needs.parser-expression-parse_expr-returns-clause-compiler-goal

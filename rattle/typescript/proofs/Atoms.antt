@@ -19,6 +19,11 @@ use Rattle.seedbed_typescript.specs.Methods as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, None, Some, Ok, Err, true, false
 
+pub parser-expression-parse_primary-returns-then-lead-eq80-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-lead-eq80-clause-derivation-goal
+parser-expression-parse_primary-returns-then-lead-eq80-clause-derivation known =
+    (rule.name {n = 0} (grind) (grind), tt)
+
 pub parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation-goal
 parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation known =
