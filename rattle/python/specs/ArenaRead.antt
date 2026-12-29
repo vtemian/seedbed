@@ -1,0 +1,129 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw,
+    tree-NodeList as NodeList, tree-OptionalNodeList as OptionalList,
+    tree-IdentifierList as Identifiers, tree-CmpOperatorList as Operators,
+    tree-CmpOperator as Comparison, text-TextRange as Span
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends, Preserved, lookup, slice, slice_grows, unchanged
+from Rattle.seedbed_python.specs.Ast use Node
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, refl, length, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌
+from native.List use get_elem?, get_elem?-eq-none
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+abbrev pub Child : Type 0
+Child = Id → Option Node
+
+abbrev pub Later : Child → Child → Type 0
+Later f g = (id : Id) → Preserved (f id) (g id)
+
+pub record Read (A : Type 0) : Type 0 where
+    pub run : Tree → Child → Option A
+    pub keep : (a b : Tree) (f g : Child) → Extends a b → Later f g → Preserved (run a f) (run b g)
+
+abbrev pub pure : {A : Type 0} → A → Read A
+pure x = record { run = λ _ _. Some x; keep = λ _ _ _ _ _ _ _ h. h }
+
+abbrev pub fail : {A : Type 0} → Read A
+fail = record { run = λ _ _. None; keep = λ _ _ _ _ _ _ _ h. h }
+
+mod _ {A B : Type 0} where
+  abbrev apply : Option A → (A → Option B) → Option B
+  apply None _ = None
+  apply (Some x) k = k x
+
+  pub next : (x y : Option A) (f g : A → Option B) → Preserved x y →
+      ((v : A) → Preserved (f v) (g v)) → Preserved (apply x f) (apply y g)
+  next None _ _ _ _ _ _ h = absurd (grind only h)
+  next (Some x) y f g before after v h =
+      subst (λ u. apply u g ≡ Some v) (sym (before x refl)) (after x v h)
+
+  abbrev pub bind : Read A → (A → Read B) → Read B
+  bind r k = record {
+    run = λ a f. apply (r.run a f) (λ x. (k x).run a f);
+    keep = λ a b f g h later.
+      next (r.run a f) (r.run b g) (λ x. (k x).run a f) (λ x. (k x).run b g)
+        (r.keep a b f g h later) (λ x. (k x).keep a b f g h later)
+  }
+
+  abbrev pub map : (A → B) → Read A → Read B
+  map f r = bind r (λ x. pure (f x))
+
+mod _ {A B : Type 0} where
+  abbrev pub optional : (A → Read B) → Option A → Read (Option B)
+  optional _ None = pure None
+  optional f (Some x) = map (λ n. Some n) (f x)
+
+  unfoldable pub each : (A → Read B) → List A → Read (List B)
+  each _ [] = pure []
+  each f (x ∷ xs) = bind (f x) (λ v. map (λ vs. v ∷ vs) (each f xs))
+
+abbrev pub child : Id → Read Node
+child id = record { run = λ _ f. f id; keep = λ _ _ _ _ _ later. later id }
+
+abbrev pub raw : Id → Read Raw
+raw id = record {
+    run = λ a _. get_elem? a.nodes id.field-0;
+    keep = λ a b _ _ h _. lookup a.nodes b.nodes h.0 id.field-0
+}
+
+abbrev pub many : NodeList → Read (List Node)
+many l =
+    let ids : Read (List Id) = record {
+      run = λ a _. slice a.lists l.start l.len;
+      keep = λ a b _ _ h _. slice_grows a.lists b.lists h.1 l.start l.len
+    } in
+    bind ids (each child)
+
+abbrev pub operators : Operators → Read (List Comparison)
+operators l = record {
+    run = λ a _. slice a.cmp_operators l.start l.len;
+    keep = λ a b _ _ h _. slice_grows a.cmp_operators b.cmp_operators h.2 l.start l.len
+}
+
+abbrev pub slots : OptionalList → Read (List (Option Node))
+slots l =
+    let ids : Read (List (Option Id)) = record {
+      run = λ a _. slice a.optional_lists l.start l.len;
+      keep = λ a b _ _ h _. slice_grows a.optional_lists b.optional_lists h.3 l.start l.len
+    } in
+    bind ids (each (optional child))
+
+abbrev pub identifiers : Identifiers → Read (List Span)
+identifiers l = record {
+    run = λ a _. slice a.identifiers l.start l.len;
+    keep = λ a b _ _ h _. slice_grows a.identifiers b.identifiers h.4 l.start l.len
+}
+
+mod _ (decode : Raw → Read Node) where
+  unfoldable pub meaning : Tree → ℕ → Child
+  meaning _ zero _ = None
+  meaning a (suc n) id = (bind (raw id) decode).run a (meaning a n)
+
+  abbrev pub Means : Tree → Id → Node → Type 0
+  Means a id node = (n : ℕ) × meaning a n id ≡ Some node
+
+  pub meaning_le : (a b : Tree) → Extends a b → (n m : ℕ) → n ≤ m →
+      Later (meaning a n) (meaning b m)
+  unfolding meaning
+  meaning_le _ _ _ zero _ _ _ _ seen = absurd (grind only seen)
+  meaning_le _ _ _ (suc n) zero le _ _ _ = absurd (grind only le)
+  meaning_le a b grows (suc n) (suc m) le id node seen =
+      (bind (raw id) decode).keep a b (meaning a n) (meaning b m) grows
+        (meaning_le a b grows n m (grind only le)) node seen
+
+  pub grow : (a b : Tree) → Extends a b → (id : Id) (node : Node) → Means a id node → Means b id node
+  grow a b grows id node h = (h.0, meaning_le a b grows h.0 h.0 grind id node h.1)
+
+  pub unique : (a : Tree) (id : Id) (x y : Node) → Means a id x → Means a id y → x ≡ y
+  unique a id x y left right =
+      let n = left.0 + right.0 in
+      let longer = meaning_le a a (unchanged a) in
+      grind only (longer left.0 n grind id x left.1, longer right.0 n grind id y right.1)
+
+  pub in_bounds : (a : Tree) (id : Id) (node : Node) →
+      Means a id node → id.field-0 < length a.nodes
+  unfolding meaning
+  in_bounds a id node (zero, seen) = absurd (grind only seen)
+  in_bounds a id node (suc n, seen) =
+      grind only (seen, get_elem?-eq-none a.nodes {n = id.field-0})

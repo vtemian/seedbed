@@ -1,3 +1,6 @@
+pub mod ArenaExamples
+pub mod ArenaGrowth
+pub mod ArenaRead
 pub mod Ast
 pub mod AstExamples
 pub mod AstSpans
@@ -66,6 +69,7 @@ from Rattle.core.specs.Sequences.Slice use between
 from Rattle.core.specs.Text.Str use IsAscii
 from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
 from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token, Dedent
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends
 from Rattle.seedbed_python.specs.Memo use Valid, empty_row, no_panic, row
 from Rattle.seedbed_python.specs.ParserInput use Started, started_valid
 from native.List use
@@ -117,6 +121,9 @@ Grow old new =
     IsPrefix old.arena.cmp_operators new.arena.cmp_operators ×
     IsPrefix old.arena.optional_lists new.arena.optional_lists ×
     IsPrefix old.arena.identifiers new.arena.identifiers
+
+pub arena_grows : (old new : Parser) → Grow old new → Extends old.arena new.arena
+arena_grows old new h = (h.1, h.2, h.3, h.4, h.5)
 
 pub grows : (old new : Parser) → Preserves old new → Grow old new
 grows old new h =
