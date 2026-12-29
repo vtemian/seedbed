@@ -8,6 +8,9 @@ from Rattle.seedbed_python.specs.Peg use
     sequence, choice, action
 from Rattle.seedbed_python.specs.Statements use Append, Keyword, Step
 from Rattle.seedbed_python.specs.ParserInput use EndOffset
+use Rattle.seedbed_python.specs.PegRules as rules
+from Rattle.seedbed_python.specs.PegRules use run as run_rules
+from Rattle.seedbed_python.specs.PegStability use same as unchanged
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Some, false, true, inl, inr, refl, ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from native.List use get_elem?
@@ -49,7 +52,7 @@ body k xs = choice [ branch [ read (terminal xs (λ t. accept k t.kind) false) ]
 abbrev pub leaf : Key → Token → Node
 leaf k t = record { kind = meaning k; range = t.range }
 
-abbrev build : Key → List Token → ℕ → ℕ → Tree Node → Option Node
+abbrev build : Key → List Token → ℕ → ℕ → Tree (Option Node) → Option Node
 build k xs _ _ (alt zero (seq (snoc nil (tok p)))) = elim (get_elem? xs p) [
   | None ↦ None
   | Some t ↦ Some (leaf k t)
@@ -59,6 +62,30 @@ build _ _ _ _ _ = None
 abbrev pub run : Key → List Token → ℕ → ℕ → Reply (Option Node)
 run _ _ zero _ = timeout
 run k xs (suc _) p = action (build k xs) (body k xs) p
+
+abbrev equal : Key → Key → Bool
+equal pass pass = true
+equal brk brk = true
+equal cont cont = true
+equal _ _ = false
+
+abbrev syntax : List Token → rules.Bodies Key (Option Node)
+syntax xs _ k = body k xs
+
+abbrev pub parse : List Token → ℕ → Key → ℕ → Reply (Option Node)
+parse xs = rules.parse equal xs (λ _. false) (λ _. None) (syntax xs) (λ k. build k xs)
+
+pub specialization : (xs : List Token) (n : ℕ) (k : Key) (p : ℕ) → parse xs n k p ≡ run k xs n p
+unfolding run_rules
+specialization xs zero k p = refl
+specialization xs (suc n) k p = refl
+
+pub answer : (xs : List Token) (k : Key) (p : ℕ) (out : Reply (Option Node)) →
+    ¬ (out ≡ timeout) → run k xs 1 p ≡ out →
+    rules.Answer equal xs (λ _. false) (λ _. None) (syntax xs) (λ k. build k xs) k p out
+answer xs k p out done found =
+    rules.of_fuel equal xs (λ _. false) (λ _. None) (syntax xs) (λ k. build k xs)
+      (λ _ _ _ _ _. unchanged) 1 k p out done (grind only (specialization xs 1 k p, found))
 
 pub extent : (k : Key) (xs : List Token) (fuel : ℕ) (node : Node) (q n : ℕ) →
     run k xs (suc fuel) 0 ≡ hit (Some node) q → EndOffset xs 0 q n → (q ≡ 1) × (n ≡ node.range.end)
