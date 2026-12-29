@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.BinaryReplay use begin, chain, failure
 from Rattle.seedbed_typescript.specs.UnaryReplay use derive
 from Rattle.seedbed_typescript.specs.EntryReplay use entry
 
-value : {lo hi : ℕ} {a b : Parser} {r : Step} →
+pub value : {lo hi : ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : ConstraintValue lo a b r) →
     (u : ConstraintValue hi a b r) × Carries (ConstraintValueCalls lo d) (ConstraintValueCalls hi u)
 value _ clear (too-deep _ (_, limit)) = absurd (clear (grind only (limit)))

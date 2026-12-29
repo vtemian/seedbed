@@ -564,6 +564,9 @@ pub mod InfixTokens
 pub mod InfixDecision
 pub mod InfixDecisionProof
 pub mod InfixGrammar
+pub mod ConstraintGrammar
+pub mod ConstraintCorrespondence
+pub mod ConstraintValueResult
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion

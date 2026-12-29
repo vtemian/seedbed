@@ -2487,6 +2487,17 @@ the default type, then copies the saved nodes. Agreement includes the entire res
 the diagnostic when a child or the copy fails. Weakening state preservation after the copy to
 token equality alone prevented AnTT from proving agreement.
 
+[ConstraintGrammar](specs/ConstraintGrammar.antt) defines the expression used when
+a type parameter's `extends` clause falls back to a value. A unary operand can stand
+alone or begin a power. In the latter case the grammar requires the right operand
+at exponentiation precedence, even when it fails. Changing only that failure's
+precedence from 11 to 0 broke both directions of
+[ConstraintCorrespondence](specs/ConstraintCorrespondence.antt).
+[ConstraintValueResult](specs/ConstraintValueResult.antt) proves that a derivation
+with recursive grammar trees determines the entire parser state and result.
+An ordinary result persists at every larger depth limit. A valid, fresh cursor
+with the phase-six depth budget guarantees an ordinary result.
+
 [GenericProof](specs/GenericProof.antt) discharges the type-parameter list step for both
 conditional type modes. It compares modifier sequences including the repeated static guard,
 the contextual name or its diagnostic, the constraint and default, and every separator
