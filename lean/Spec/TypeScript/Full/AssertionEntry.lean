@@ -106,8 +106,11 @@ theorem eval_assertionEntry :
 
 theorem run_incremental_type_assertion (d : Nat) (on : extra .type_assertion = true) :
     Read.run (incremental extra) src (d + 1) .type_assertion ctx pos =
-      assertionEntry src ctx pos (Read.run (incremental extra) src d) := by
-  rw [Read.incremental_step (body := typeAssertion) on rfl (by decide), Read.eval]
+      if src.language.typed then assertionEntry src ctx pos (Read.run (incremental extra) src d)
+      else .fail .miss := by
+  rw [Read.incremental_angle (body := typeAssertion) on rfl rfl]
+  split
+  case isFalse => rfl
   exact eval_assertionEntry (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full

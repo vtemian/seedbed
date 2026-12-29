@@ -107,7 +107,7 @@ theorem assertion_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : f
     assertion src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
       (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_assertion ctx q.pos.val)) next u ⦄ := by
-  rw [Full.run_incremental_type_assertion _ rfl, Full.assertionEntry]
+  rw [Full.run_incremental_type_assertion _ rfl, ite_eq_left (by rfl), Full.assertionEntry]
   obtain ⟨mode, l, nodes⟩ := s
   cases mode with
   | Tsx =>

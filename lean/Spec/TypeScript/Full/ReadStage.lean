@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.ReadGrowth
 namespace Spec.TypeScript.Full.Read
 
 open Initial
+open JavaScript (specialize)
 
 variable {Out : Rule → Type} {g : Grammar Out} {src : Input} {depth : Nat}
   {ctx : Context} {pos : Nat} {r : Rule} {extra : Rule → Bool}
@@ -12,7 +13,12 @@ theorem incremental_available (ha : available r = true) :
   funext c p
   rcases run_stable (incremental_unrestrict extra) src depth r c p with ⟨s, hs⟩ | he
   · have failure := (run_fail_iff (src := src)).mpr hs
-    rw [Full.incremental_available ha] at failure
+    have closed := (JavaScript.closed_specialize src.language grammar available).trans stage_closed
+    have same : ∀ s, available s = true →
+        specialize src.language grammar s = specialize src.language (incremental extra) s := by
+      intro s hs
+      simp [specialize, incremental, Graph.restrict, hs]
+    rw [← Graph.runFrom_congr closed same depth src.entry ha] at failure
     exact hs.trans ((run_fail_iff (src := src)).mp failure).symm
   · exact he
 
@@ -31,7 +37,7 @@ theorem run_missing (off : g r = none) :
   | zero => rfl
   | succ depth =>
     rw [ite_eq_right (Nat.succ_ne_zero depth), ← run_fail_iff]
-    simp only [runFrom, off]
+    simp [runFrom, specialize, off]
 
 theorem run_stage (src : Input) (depth : Nat) (r : Rule) (ctx : Context) (pos : Nat) :
     run stage src depth r ctx pos =

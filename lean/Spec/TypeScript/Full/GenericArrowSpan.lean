@@ -39,8 +39,10 @@ theorem generic_head_start (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.b
       cases d with
       | zero => cases child
       | succ d =>
-        rw [Read.incremental_step (extra := driverRules) (r := .type_parameters)
-          (body := typeParameters) rfl rfl (by decide), Read.eval] at child
+        rw [Read.incremental_angle (extra := driverRules) (r := .type_parameters)
+          (body := typeParameters) rfl rfl rfl, Read.eval] at child
+        split at child
+        case isFalse => contradiction
         exact typeParameters_start (src := src) (call := Read.run (incremental driverRules) src d) hs child
 
 end Spec.TypeScript.Full

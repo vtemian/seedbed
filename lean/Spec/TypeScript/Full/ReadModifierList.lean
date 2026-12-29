@@ -185,7 +185,7 @@ theorem modifierChunk_static
 
 theorem modifierRest_none (bytes : Source) (ctx : Context) (p depth start : Nat)
     (values : List Node) (fuel : Nat) :
-    modifierRest ⟨bytes, none⟩ ctx p depth start values fuel =
+    modifierRest ⟨bytes, none, .typescript⟩ ctx p depth start values fuel =
       Full.modifierRest bytes ctx p depth start values fuel := by
   simp only [modifierRest, Full.modifierRest, nonStaticModifierReply, Full.nonStaticModifierReply,
     Doc.scan_plain, run_none]

@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadEntry
 import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.PowerEval
@@ -34,7 +35,9 @@ theorem typeAssertion_hit
         (.child ty (.child operand .nil)) ∧
       tr = ⟨left :: (first.tokens ++ right :: last.tokens),
         ⟨.type_assertion, "angle", pos, stop⟩ :: (first.marks ++ last.marks)⟩ := by
-  change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos typeAssertion = _ at hit
+  rw [Read.run_angle (body := typeAssertion) rfl rfl, Read.eval] at hit
+  split at hit
+  case isFalse => contradiction
   obtain ⟨hen, _, h, rfl⟩ := Doc.eval_tag_hit.mp hit
   refine ⟨by simpa [enabled, Rule.alts, group] using hen, ?_⟩
   obtain ⟨⟨left, ty, right, operand⟩, hp, rfl⟩ := Doc.eval_mapWithContext_hit.mp h

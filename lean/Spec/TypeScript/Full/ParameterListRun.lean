@@ -40,8 +40,12 @@ theorem eval_typeParameters :
 
 theorem run_incremental_type_parameters (d : Nat) (on : extra .type_parameters = true) :
     Read.run (incremental extra) src (d + 1) .type_parameters ctx pos =
-      typeParameterListReply src ctx pos (Read.run (incremental extra) src d .type_parameter ctx) := by
-  rw [Read.incremental_step (body := typeParameters) on rfl (by decide), Read.eval]
+      if src.language.typed then
+        typeParameterListReply src ctx pos (Read.run (incremental extra) src d .type_parameter ctx)
+      else .fail .miss := by
+  rw [Read.incremental_angle (body := typeParameters) on rfl rfl]
+  split
+  case isFalse => rfl
   exact eval_typeParameters (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full

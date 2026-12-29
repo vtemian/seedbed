@@ -11,6 +11,7 @@ TypeScript coverage alone does not close it.
 | Script or Module | `FileKind.sourceType` | `FileKind::source_type` | `javascript_source_type_spec` | Both defaults for all four kinds in Lean and Rust |
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Open | Open | Lean expression trees, byte spans, lexical goals and relational marks |
+| Incremental reader | `Full.Read.run`, `driver_run` | Open | Open | `driver_comparisons` for both source types and scanner modes |
 | Annotations and type-only imports | Open | Open | Open | Open |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
@@ -60,10 +61,18 @@ scanner modes. The inner comparison ends at byte 3 and the outer one at 7.
 the type delimiter goal. The examples also cover shifts, optional calls,
 assertions, generic arrows and JSX opening tags.
 
-These are Lean expression results. The Rust driver still uses the original
-TypeScript grammar. Its language selection, rollback, caches and preservation
-proofs remain open. Other typed syntax and the interaction between JSX
-attributes and generic arrow lookahead still need separate treatment.
+The [incremental reader](../lean/Spec/TypeScript/Full/ReadRun.lean) keeps the
+language on its input across recursive calls, including entry into JSDoc.
+[Driver.lean](../lean/Spec/TypeScript/JavaScript/Driver.lean) proves that the
+complete incremental rule set agrees with the specialized grammar for every
+source and depth. The equality covers every rule, starting context and byte.
+`driver_typescript` recovers the original evaluator on TS and TSX.
+`driver_comparisons` checks the same tree and tokens through the reader.
+
+These are Lean results. The Rust driver still uses the original TypeScript
+grammar. Its language selection, rollback, caches and preservation proofs
+remain open. Other typed syntax and the interaction between JSX attributes
+and generic arrow lookahead still need separate treatment.
 
 ## External evidence still needed
 

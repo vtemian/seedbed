@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.AssignmentRun
 import Spec.TypeScript.Full.ReadEntry
 import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ReadProgress
@@ -330,9 +331,15 @@ theorem run_incremental_initializer {src : Read.Input} (d : Nat)
         (Read.run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment)) := by
   have committed : ∀ p, Read.run (incremental extra) src d .assignment_expression
       (ctx.enter .freshAssignment) p ≠ .fail .miss := by
-    intro p miss
-    exact incremental_assignment_committed (src := src.bytes) (entry := src.entry) ha off
-      ((Read.run_fail_iff (src := src)).mpr miss)
+    intro p
+    cases d with
+    | zero => intro miss; cases miss
+    | succ d =>
+      rw [run_incremental_assignment_expression d ha,
+        Read.incremental_pending (r := .arrow_function) rfl off]
+      have h := afterYieldReply_committed (pos := p) (d := d)
+        (Read.run (incremental extra) src d .yield_expression (ctx.enter .freshAssignment) p)
+      cases d <;> exact h
   rw [Read.incremental_step (body := initializer) hi rfl (by decide), Read.eval, initializer,
     Doc.eval_tag, ite_eq_left (by rfl), eval_second_read,
     ← plain_initializer (src := src) (ctx := ctx)

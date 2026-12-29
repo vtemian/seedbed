@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.JsxElementEval
 import Spec.TypeScript.Full.JsxOpeningEval
 import Spec.TypeScript.Full.PrimaryOmission
+import Spec.TypeScript.Full.TypeAssertionEval
 
 namespace Spec.TypeScript.Full
 
@@ -69,16 +70,21 @@ theorem unary_nonElision : Produces unaryExpression NonElision := by
     (Produces.choice ?_ (Produces.choice ?_ (Produces.choice ?_ ?rest))))))
   case rest =>
     refine Produces.choice (Produces.tag (Produces.ofRule awaitExpression (by intros; rfl) ?_))
-      (Produces.choice (Produces.tag (Produces.ofRule typeAssertion (by intros; rfl) ?_))
+      (Produces.choice (Produces.tag ?_)
         (Produces.choice (Produces.tag (Produces.snd (Produces.cut jsxRoot_nonElision)))
           (Produces.tag (Produces.within
             (Produces.ofRule updateExpression (by intros; rfl) update_nonElision)))))
     · refine Produces.tag (Produces.build ?_)
       rintro _ ⟨_, _⟩ bad
       cases bad
-    · refine Produces.tag (Produces.build ?_)
-      rintro _ ⟨_, _, _, _⟩ bad
-      cases bad
+    · intro src d ctx pos stop tr value hit
+      rw [Doc.eval_ref] at hit
+      cases d with
+      | zero => cases hit
+      | succ d =>
+        obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := typeAssertion_hit hit
+        intro bad
+        cases bad
   all_goals
     refine Produces.tag (Produces.build ?_)
     rintro _ ⟨_, _⟩ bad

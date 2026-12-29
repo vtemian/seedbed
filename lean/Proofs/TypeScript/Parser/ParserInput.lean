@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.reader
 open Spec.TypeScript
 
 def Input.spec (src : Input) : Full.Read.Input :=
-  ⟨specSource src.src, src.entry.map (·.val)⟩
+  ⟨specSource src.src, src.entry.map (·.val), .typescript⟩
 
 theorem Input.length_bound (src : Input) : src.spec.length ≤ Usize.max := by
   simp [Input.spec, Full.Read.Input.length, specSource]
