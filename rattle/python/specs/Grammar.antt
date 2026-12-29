@@ -1,11 +1,22 @@
+from Prim.Native.Nat use suc, ◌*◌
 from Rattle.seedbed_python.types use token-Token as Token, parser-dispatch-Rule as Rule
 from Rattle.seedbed_python.specs.Peg use Reply, Tree, hit, timeout
 from Rattle.seedbed_python.specs.PegBounds use on_hit
+from Rattle.seedbed_python.specs.PegFuel use sufficient
+from Rattle.seedbed_python.specs.PegRank use check
 from Rattle.seedbed_python.specs.PegRunBounds use parse_safe
 use Rattle.seedbed_python.specs.PegRules as rules
 from Rattle.seedbed_python.specs.PegSyntax use bodies, stable
-from Rattle.seedbed_python.specs.PythonGrammar use body, equal, left, leader, advancing
-from RattleGenerated.Prelude use List, false, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_python.specs.PythonGrammar use
+    body, equal, index, left, leader, advancing, rank, count, ranked
+from RattleGenerated.Prelude use Bool, List, false, true, length, ℕ, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+
+checked : (r : Rule) (b : Bool) → check index left leader rank count body r b ≡ true
+checked r false = (ranked r).0
+checked r true = (ranked r).1
+
+abbrev pub fuel : List Token → ℕ
+fuel xs = suc (length xs) * count
 
 abbrev pub Action : Type 0 → Type 0
 Action V = Rule → ℕ → ℕ → Tree V → V
@@ -40,3 +51,18 @@ mod _ {V : Type 0} (s : List ℕ) (xs : List Token) (build : Action V) where
 
   pub unique : (r : Rule) (p : ℕ) (x y : Reply V) → Answer r p x → Answer r p y → x ≡ y
   unique = rules.unique equal xs left leader (bodies s xs body) build
+
+  pub enough : (r : Rule) (p : ℕ) → p ≤ length xs → ¬ (parse (fuel xs) r p ≡ timeout)
+  enough = sufficient index left leader rank count body checked s xs build
+
+  pub stable_at_bound : (n : ℕ) (r : Rule) (p : ℕ) → p ≤ length xs → fuel xs ≤ n →
+      parse n r p ≡ parse (fuel xs) r p
+  stable_at_bound n r p bound room = parse_mono (fuel xs) n room r p (enough r p bound)
+
+  pub answer_at_bound : (r : Rule) (p : ℕ) (out : Reply V) → p ≤ length xs →
+      Answer r p out ↔ parse (fuel xs) r p ≡ out
+  answer_at_bound r p out bound =
+      let result = parse (fuel xs) r p in
+      let settled = of_fuel (fuel xs) r p result (enough r p bound) refl in
+      (unique r p result out settled,
+        λ same. of_fuel (fuel xs) r p out (grind only (same, enough r p bound)) same)
