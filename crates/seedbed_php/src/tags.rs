@@ -22,9 +22,90 @@ pub fn closing_width(source: &[u8], pos: usize) -> Option<usize> {
     }
 }
 
+pub enum Opening {
+    Php,
+    Echo,
+}
+
+fn php_word(source: &[u8], pos: usize) -> bool {
+    (byte_is(source, pos, 2, b'P') | byte_is(source, pos, 2, b'p'))
+        & (byte_is(source, pos, 3, b'H') | byte_is(source, pos, 3, b'h'))
+        & (byte_is(source, pos, 4, b'P') | byte_is(source, pos, 4, b'p'))
+}
+
+fn tag_gap(source: &[u8], pos: usize) -> Option<usize> {
+    if pos >= source.len() {
+        return Some(0);
+    }
+    if byte_is(source, pos, 0, b' ') | byte_is(source, pos, 0, b'\t') {
+        return Some(1);
+    }
+    let width = newline_width(source, pos);
+    if width == 0 { None } else { Some(width) }
+}
+
+#[must_use]
+#[expect(clippy::manual_map, reason = "The verified subset excludes closures")]
+pub fn opening(source: &[u8], pos: usize) -> Option<(Opening, usize)> {
+    if !byte_is(source, pos, 0, b'<') || !byte_is(source, pos, 1, b'?') {
+        return None;
+    }
+    if byte_is(source, pos, 2, b'=') {
+        return Some((Opening::Echo, 3));
+    }
+    if !php_word(source, pos) {
+        return None;
+    }
+    match tag_gap(source, pos + 5) {
+        Some(width) => Some((Opening::Php, 5 + width)),
+        None => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{byte_is, closing_width};
+    use super::{Opening, byte_is, closing_width, opening};
+
+    #[test]
+    fn long_tag_requires_a_separator_or_eof() {
+        for word in [
+            b"php", b"phP", b"pHp", b"pHP", b"Php", b"PhP", b"PHp", b"PHP",
+        ] {
+            let [p, h, q] = *word;
+            let mut source = [0, b'<', b'?', p, h, q, 0, b'\n'];
+            assert!(matches!(opening(&source[..6], 1), Some((Opening::Php, 5))));
+            for byte in u8::MIN..=u8::MAX {
+                source[6] = byte;
+                let expected = match byte {
+                    b'\r' => Some(7),
+                    b' ' | b'\t' | b'\n' => Some(6),
+                    _ => None,
+                };
+                let result = opening(&source, 1);
+                assert!(!matches!(result, Some((Opening::Echo, _))));
+                assert_eq!(result.map(|(_, n)| n), expected);
+            }
+        }
+        assert!(matches!(opening(b"<?php\r", 0), Some((Opening::Php, 6))));
+    }
+
+    #[test]
+    fn echo_has_no_gap_and_short_tags_are_off() {
+        assert!(matches!(opening(b"x<?= ", 1), Some((Opening::Echo, 3))));
+        for input in [
+            b"".as_slice(),
+            b"<",
+            b"<?",
+            b"<?p",
+            b"<?ph",
+            b"<?xml",
+            b"<php",
+            b"<? php",
+        ] {
+            assert!(opening(input, 0).is_none());
+        }
+        assert!(opening(b"<?=", usize::MAX).is_none());
+    }
 
     #[test]
     fn consumes_only_the_first_line_ending() {

@@ -1,4 +1,4 @@
-import Proofs.PHP.Boundaries
+import Proofs.PHP.Opening
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -22,6 +22,19 @@ theorem coverage.closing_width : ∀ (src : Slice U8) (pos : Usize),
       r.map (·.val) = Spec.PHP.closing ((specSource src).drop pos.val) ⦄ :=
   @tags.closing_width_spec
 
+theorem coverage.php_word : ∀ (src : Slice U8) (pos : Usize),
+    tags.php_word src pos ⦃ r => r = Spec.PHP.phpWord ((specSource src).drop pos.val) ⦄ :=
+  @tags.php_word_spec
+
+theorem coverage.tag_gap : ∀ (src : Slice U8) (pos : Usize),
+    tags.tag_gap src pos ⦃ r => r.map (·.val) = Spec.PHP.tagGap ((specSource src).drop pos.val) ⦄ :=
+  @tags.tag_gap_spec
+
+theorem coverage.opening : ∀ (src : Slice U8) (pos : Usize),
+    tags.opening src pos ⦃ r => r.map (fun p => (tags.specOpening p.1, p.2.val)) =
+      Spec.PHP.opening ((specSource src).drop pos.val) ⦄ :=
+  @tags.opening_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -33,7 +46,10 @@ run_cmd do
       (``read_byte, ``coverage.read_byte, `Proofs.PHP.Source),
       (``tags.byte_is, ``coverage.byte_is, `Proofs.PHP.Boundaries),
       (``tags.newline_width, ``coverage.newline_width, `Proofs.PHP.Boundaries),
-      (``tags.closing_width, ``coverage.closing_width, `Proofs.PHP.Boundaries)] do
+      (``tags.closing_width, ``coverage.closing_width, `Proofs.PHP.Boundaries),
+      (``tags.php_word, ``coverage.php_word, `Proofs.PHP.Opening),
+      (``tags.tag_gap, ``coverage.tag_gap, `Proofs.PHP.Opening),
+      (``tags.opening, ``coverage.opening, `Proofs.PHP.Opening)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin

@@ -6,7 +6,8 @@
 | --- | --- | --- | --- | --- |
 | Byte access | Optional byte at a zero-based offset | `read_byte` | [Exact result for every slice and offset](../lean/Proofs/PHP/Source.lean) | All 256 bytes, empty input, EOF and maximum offset |
 | Closing tags | `?>` followed by at most one CRLF, CR or LF | `closing_width` | [Exact lookahead, newline width, tag width and progress](../lean/Proofs/PHP/Boundaries.lean) | All two-byte inputs and all two-byte suffixes, truncated input and maximum offset |
-| HTML and opening tags | Long and echo openings, short tags off | Open | HTML stops at the first opener or EOF, within bounds | Lean boundary examples |
+| Opening tags | Long and echo openings, short tags off | `opening` | [Exact kind, width, separator and progress](../lean/Proofs/PHP/Opening.lean) | All eight capitalizations, all separator bytes, truncations, echo and short tags |
+| HTML | Longest prefix without an opening | Open | HTML stops at the first opener or EOF, within bounds | Lean boundary examples |
 | Initial scanner | Whitespace, echo, single digits, plus, star, semicolon, EOF | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
 | Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
@@ -29,6 +30,11 @@ The Rust closing-tag test checks each possible byte pair both as the entire inpu
 and after a closing tag at a nonzero offset. A separate PHP 8.5.3 probe checked the
 same expected closing width after `<?=1?>` with all 65,536 suffixes in both modes.
 The progress theorem gives a lower bound of two and an end within the original slice.
+
+With a leading zero byte in HTML, a PHP 8.5.3 probe checked 2,064 long tag cases
+in both modes. Each capitalization was followed by EOF, a final CR or one of all
+256 bytes followed by LF. The echo tag in `x<?= 0?>` left the space for the next
+token. The Rust tests check these boundaries at an offset and include near misses.
 
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each
