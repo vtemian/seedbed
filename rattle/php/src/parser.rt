@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Reduction as reduction };
 ghost { use Rattle.seedbed_php.specs.Tables as lr };
 use crate::kind::*;
 use crate::tables::*;
@@ -118,9 +119,16 @@ fn transition(state: usize, rule: usize) -> usize
     }
 }
 
-fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: usize) -> Result<(), Diagnostic> {
-    let top = stack.len() - arity(rule);
+#[total]
+fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: usize) -> Result<(), Diagnostic>
+    ensures { reduction.Read source.now stack.old nodes.old rule (stack.new, nodes.new, result) }
+{
+    let bad = Diagnostic { kind: SOURCE_FILE, offset: source.len() };
+    let count = arity(rule);
+    if rule == 0 || rule >= R2.len() || count >= stack.len() { return Err(bad); }
+    let top = stack.len() - count;
     let first = if top == stack.len() { nodes.len() } else { stack[top].first };
+    if first > nodes.len() { return Err(bad); }
     let end = if nodes.is_empty() { 0 } else { nodes[nodes.len() - 1].end };
     let start = if first == nodes.len() { end } else { nodes[first].start };
     actions::check(source, nodes, rule, first)?;
@@ -185,6 +193,27 @@ mod tests {
         assert_eq!(transition(0, 2), 1);
         assert_eq!(arity(87), 0);
         assert_eq!(arity(451), 3);
+    }
+
+    #[test]
+    fn reduction_stack_and_rows() {
+        let mut stack = Vec::new();
+        let mut nodes = Vec::new();
+        assert!(reduce(b"", &mut stack, &mut nodes, 87).is_err());
+        stack.push(Frame { state: 0, first: 0 });
+        assert!(reduce(b"", &mut stack, &mut nodes, 87).is_ok());
+        assert_eq!(nodes[0].kind, PRODUCTION + 87);
+        assert_eq!(nodes[0].end, 0);
+        assert_eq!(stack[1].first, 0);
+        assert_eq!(stack[1].state, transition(0, 87));
+        stack.push(Frame { state: 0, first: 1 });
+        nodes.push(Node { kind: T_OPEN_TAG_WITH_ECHO, start: 0, end: 3, first: 1 });
+        let Err(d) = reduce(b"<?=", &mut stack, &mut nodes, 19)
+            else { panic!("expected invalid reserved word"); };
+        assert_eq!(d.kind, T_OPEN_TAG_WITH_ECHO);
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(stack.len(), 3);
+        assert!(reduce(b"<?=", &mut stack, &mut nodes, 451).is_err());
     }
 
     #[test]

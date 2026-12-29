@@ -22,6 +22,7 @@ pub mod Actions
 pub mod Tables
 pub mod Ranks
 pub mod Rank
+pub mod Reduction
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌
