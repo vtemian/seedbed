@@ -2039,6 +2039,39 @@ switches, cases and individual clauses to their child goals. These proofs use
 the same transported statement derivation. Dropping the final block from the
 `finally` path failed verification.
 
+[ChainGrammar](specs/ChainGrammar.antt) starts with a
+[primary expression](specs/PrimaryGrammar.antt). Each successful suffix must
+advance the token start to extend the prefix. The grammar records failed
+suffixes and the TS1128 progress check separately. A normal stop retains the
+last type argument decision, even at a delimiter where the parser can return
+immediately. A heritage clause wraps the result in an expression with type
+arguments. [ChainCorrespondence](specs/ChainCorrespondence.antt) translates
+both ways, including errors and depth exhaustion.
+
+[Grouped expressions and lists](specs/CollectionGrammar.antt) distinguish
+argument lists from arrays. An omitted element is a zero-width row at
+the previous end. A comma in that position in a call gives TS1135.
+Parentheses and argument lists allow `in` and restore the enclosing mode
+before checking the closing token. Passing the outer mode to a grouped
+sequence broke both proofs.
+
+[TailGrammar](specs/TailGrammar.antt) requires a type argument list after
+`<` in a heritage clause and uses a speculative parse otherwise. A constructor
+requests argument children only at `(` and then stops. Ordinary calls continue.
+[RequestAgreement](specs/RequestAgreement.antt) proves equivalence of the
+child requirements under this guard. Dropping the constructor's arguments,
+forcing the type list outside heritage clauses, treating a `super` probe as
+heritage or clearing decorator mode in a nested constructor failed verification.
+
+The compiler's first syntactic diagnostic can differ from the first raw
+parse diagnostic. For `f<T>?.#x;` TypeScript reports TS18030 at byte 6 first
+in the raw list. The syntactic list starts with TS1477 at byte 1.
+For `super<,>();` the corresponding pair is TS1110 at 6 and TS2754 at 5.
+The Rattle file oracle uses the syntactic order for TypeScript. Lean's
+`followingProperty` excludes an optional private name and requires a complete
+property after a dot. The Rattle grammar uses the token after `?.` and
+the dot itself. The two predicates differ on both `f<T>?.#x;` and `f<T>.`.
+
 [AssignmentGrammar](specs/AssignmentGrammar.antt) covers all twelve
 outcomes of `operand-in`. A yield operand enables return annotations.
 The middle arm of a conditional disables them for an uncertain arrow
@@ -2258,7 +2291,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-eight of the 54 goal constructors have separate bodies
+statement series. Forty-nine of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2267,10 +2300,10 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template`, `unary-in`, `property`, `probe` and `operand-in`.
-The other six use
-`pending`, which keeps their local derivation and checks their children
-recursively.
+`doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in` and `chain`.
+The five remaining goals are `typed`, `constraint-body`, `jsx-element`,
+`import-statement` and `export-statement`. Each uses `pending`, which keeps
+its local derivation and checks its children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
@@ -2290,7 +2323,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same six pending child bodies remain.
+structural check rules. The same five pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
