@@ -55,6 +55,7 @@ pub fn check(nodes: &[Node], size: usize) -> bool
         && eof.kind == END_OF_FILE && eof.start == size && eof.end == size && eof.first == count - 2
 }
 
+#[total]
 pub fn parse_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
     ensures { (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.File nodes (length source.now) }
 {
@@ -88,6 +89,26 @@ mod tests {
         ns[i] = plus;
         ns[i + 1].end = s.len() + 1;
         assert!(!check(&ns, s.len()));
+    }
+
+    #[test]
+    fn public_entry_points() {
+        let mut nested = b"fn f(){".to_vec();
+        let mut i = 0;
+        while i < 253 { nested.push(b'!'); i += 1; }
+        let mut within = nested.clone();
+        within.extend_from_slice(b"true;}");
+        assert!(parse(&within).is_ok());
+        assert!(parse_checked(&within).is_ok());
+        nested.extend_from_slice(b"!true;}");
+        assert!(matches!(parse(&nested), Err(Diagnostic { code: 6, offset: 261 })));
+        assert!(matches!(parse_checked(&nested), Err(Diagnostic { code: 6, offset: 261 })));
+
+        let bad = b"fn ( /*";
+        assert!(matches!(parse(bad), Err(Diagnostic { code: 2, offset: 5 })));
+        assert!(matches!(parse_checked(bad), Err(Diagnostic { code: 2, offset: 5 })));
+        let Ok(ns) = parse_checked(b" /* */ ") else { assert!(false); return; };
+        assert_eq!((ns.len(), ns[0].kind, ns[0].start, ns[1].end), (2, END_OF_FILE, 7, 7));
     }
 
     #[test]

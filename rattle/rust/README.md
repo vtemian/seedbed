@@ -51,7 +51,7 @@ on the compiler host and pipe its JSON to
 Codes 1–5 cover unknown tokens, unterminated comments, numbers, quoted literals
 and reserved spellings. Code 6 indicates exhaustion of the 256-level nesting
 budget. Codes 7–13 cover expected tokens, identifiers, delimiters, items, types,
-patterns and expressions. Code 0 indicates an internal tree check failure.
+patterns and expressions. Code 0 indicates a failed internal cursor or tree check.
 Lexical errors are reported before parsing begins.
 
 ## Coverage and limits
@@ -63,8 +63,25 @@ macro bodies unexpanded and does no name resolution or type checking. It
 targets common stable syntax. Edition switching, recovery, all context-specific
 restrictions and exact rustc diagnostic parity are outside the current coverage.
 
-AnTT checks [ASCII runs](specs/Ascii.antt), bounds on Unicode decoding and
-table search, keyword and punctuation contracts, and the equivalence of
-`check` with [the structural tree predicate](specs/Tree.antt). Every successful
-`parse_checked` result satisfies that predicate. These proofs do not establish
-full grammar equivalence with rustc or termination of the whole parser.
+## Termination and correctness
+
+AnTT checks the Rattle totality contracts on `scan`, `tokenize`, `parse` and
+`parse_checked` for arbitrary byte slices. The [token stream](specs/Tokens.antt)
+covers the input with contiguous nonempty spans followed by one empty EOF.
+The parser checks lexical errors as it filters trivia. Each continuing grammar
+loop advances the end byte, even when splitting a compound token leaves the
+token index unchanged.
+
+The [recursive measures](proofs/Invariants/Termination.antt) order calls by
+remaining depth, then by the longest chain of calls possible before the next
+depth increase. Run `python3 termination.py` here to regenerate them after
+changing the call graph. AnTT checks each decrease against the actual code.
+The [other measures](proofs/Invariants.antt) cover tokenization, filtering,
+paths, macro groups, use trees and the final arena check.
+
+Every successful `parse_checked` result satisfies the
+[structural tree predicate](specs/Tree.antt). The totality contracts include
+diagnostic returns such as depth exhaustion. They assume adequate machine
+stack and heap. The comparison with rustc 1.96.0 tests Rust 2024 examples.
+Full grammar equivalence remains open. For example, rustc accepts
+`pub unsafe mod foo {}` and this parser currently rejects it.

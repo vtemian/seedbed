@@ -355,12 +355,23 @@ impl<'a> Parser<'a> {
     }
 }
 
-pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
+#[total]
+fn significant(source: &[u8]) -> Result<Vec<Token>, Diagnostic> {
+    let raw = tokenize(source);
     let mut tokens = Vec::new();
-    for t in tokenize(source) {
+    let mut i = 0;
+    while i < raw.len() {
+        let t = raw[i];
         if t.code != 0 { return Err(Diagnostic { code: t.code, offset: t.offset }); }
         if !matches!(t.kind, SPACE..=BOM) { tokens.push(t); }
+        i += 1;
     }
+    Ok(tokens)
+}
+
+#[total]
+pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
+    let tokens = significant(source)?;
     let mut p = Parser { source, tokens, pos: 0, end: 0, depth: 0, nodes: Vec::new() };
     p.items(END_OF_FILE, 0)?;
     p.bump();

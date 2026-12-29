@@ -163,3 +163,9 @@ parser-impl-Parser-a-use_tree = record {
   loop-self-then-eat = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
   loop-self-then-eat-measure = λ now. 18446744073709551616 - now.self.end;
 }
+
+abbrev pub parser-significant {𝓁} : given.parser-significant-given {𝓁, _}
+parser-significant = record {
+  loop-i = λ now. now.i ≤ length now.raw;
+  loop-i-measure = λ now. length now.raw - now.i;
+}
