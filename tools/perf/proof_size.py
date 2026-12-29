@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 GROUPS = {
     "Rust": {
         "program": r"crates/seedbed_python/src/.*\.rs",
-        "specification": r"lean/Spec/(?!(?:Rust|TypeScript)(?:/|\.lean$)).*\.lean",
-        "proofs": r"lean/Proofs/(?!(?:Rust|TypeScript)(?:/|\.lean$)).*\.lean",
+        "specification": r"lean/Spec/(?!(?:CSS|Rust|TypeScript)(?:/|\.lean$)).*\.lean",
+        "proofs": r"lean/Proofs/(?!(?:CSS|Rust|TypeScript)(?:/|\.lean$)).*\.lean",
         "generated model": r"lean/SeedbedPython/.*\.lean",
     },
     "Rattle": {

@@ -17,7 +17,7 @@ PROOFS = ROOT / "lean" / "Proofs"
 
 
 def python_module(path: Path) -> bool:
-    return path.with_suffix("").parts[0] not in {"Rust", "TypeScript"}
+    return path.with_suffix("").parts[0] not in {"CSS", "Rust", "TypeScript"}
 
 
 def python_theorems(folder: Path) -> set[str]:

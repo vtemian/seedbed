@@ -49,7 +49,7 @@ def check_imports(root: Path, language: str = "TypeScript") -> list[str]:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--language", choices=("TypeScript", "Rust"), default="TypeScript")
+    parser.add_argument("--language", choices=("TypeScript", "Rust", "CSS"), default="TypeScript")
     errors = check_imports(LEAN, parser.parse_args().language)
     for error in errors:
         print(error, file=sys.stderr)

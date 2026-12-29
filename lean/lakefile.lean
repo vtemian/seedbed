@@ -11,6 +11,9 @@ package «seedbed» {}
 @[default_target] lean_lib SeedbedTypeScript where
   globs := #[.submodules `SeedbedTypeScript]
 
+@[default_target] lean_lib SeedbedCSS where
+  globs := #[.submodules `SeedbedCSS]
+
 @[default_target] lean_lib SeedbedRust where
   globs := #[.submodules `SeedbedRust]
 
