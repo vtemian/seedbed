@@ -995,6 +995,13 @@ reports TS1005 at the decorator. Parentheses make `x => (@d class {})`
 an expression body. The binary at `bcf82cc59` differed on 140 cases.
 TypeScript 5.9.3 and 6.0.3 gave the same trees and first errors.
 
+For `import` and `export` after the arrow, `needs_arrow_block` tests
+for a declaration in the new function context. A static import leads
+to TS1005. A dynamic import or `import.meta` remains an expression.
+A bare `import` instead gives TS1109. The `arrow-module` group covers
+224 cases. TypeScript 5.9.3 and 6.0.3 agreed on all of them. The binary
+at `1cc185a7f` differed on 136.
+
 The 188 conditional arrow cases compare ambiguous and definite heads,
 async calls, assignment and nested conditional arms in both language modes.
 The binary at `53bdd2c5` matched 116. For `x = c ? (a) : b => b;`, the

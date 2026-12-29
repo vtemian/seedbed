@@ -124,6 +124,25 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'arrow-module') {
+      const heads = ['x => ', 'async x => ', '(x: T) => ', '<T,>(x: T) =>\n']
+      const declarations = [
+        "import 'm'", "import * as ns from 'm'", "import { x } from 'm'", 'import id',
+        'import #x', 'import type', 'import from', 'import this', 'export {}', 'export = x',
+        'export default 0', "export * from 'm'", 'export const x=0', 'export type T=0',
+        'export as namespace X', 'export type {}', 'export declare function f(): void'
+      ]
+      const invalid = ['import', 'import + x', 'import =', 'import 1', 'export', 'export +', 'export /']
+      const expressions = ["import('m')", 'import.meta', "import<T>('m')", "import /*c*/ ('m')"]
+      for (const ext of ['.ts', '.tsx']) {
+        heads.forEach((head, i) => {
+          declarations.forEach((body, j) => example(`arrow-module-${i}-${j}`, head + body, 1, ext))
+          invalid.forEach((body, j) => example(`arrow-invalid-${i}-${j}`, head + body, 1, ext))
+          expressions.forEach((body, j) => example(`arrow-import-${i}-${j}`, head + body, 0, ext))
+        })
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'arrow-statement') {
       const heads = ['x => ', 'async x =>\n', '(x) => ', '(x: T): T => ', '<T,>(x: T) => /*c*/ ']
       const statements = [
@@ -3260,7 +3279,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['arrow-statement', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['arrow-module', 'arrow-statement', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

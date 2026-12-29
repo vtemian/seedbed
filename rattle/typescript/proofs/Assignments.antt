@@ -24,16 +24,26 @@ target : {p : Parser} → Binary (last p).kind →
     (¬ ((k ≡ 217) ⊎ (221 ≤ k × k ≤ 227) ⊎ (k ≡ 235) ⊎ (k ≡ 239))) ↔ Left k
 target {p} h = grind only (h)
 
-pub parser-expression-parse_arrow-returns-then-matches-clause-run :
-    needs.parser-expression-parse_arrow-returns-then-matches-clause-run-goal
-parser-expression-parse_arrow-returns-then-matches-clause-run known =
+pub parser-expression-needs_arrow_block-returns-then-matches-clause-lookahead :
+    needs.parser-expression-needs_arrow_block-returns-then-matches-clause-lookahead-goal
+parser-expression-needs_arrow_block-returns-then-matches-clause-lookahead known =
+    let d = known.starts_declaration.ensures in
+    (λ h. grind (d.prediction), λ h. grind (d.agreement true))
+
+pub parser-expression-needs_arrow_block-returns-clause-lookahead :
+    needs.parser-expression-needs_arrow_block-returns-clause-lookahead-goal
+parser-expression-needs_arrow_block-returns-clause-lookahead known = grind
+
+pub parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run :
+    needs.parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run-goal
+parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run known =
     links.node (rule.forbidden (grind) (grind))
         (λ _ impossible. elim impossible [ ])
 
-pub parser-expression-parse_arrow-returns-then-matches-clause-derivation :
-    needs.parser-expression-parse_arrow-returns-then-matches-clause-derivation-goal
-parser-expression-parse_arrow-returns-then-matches-clause-derivation known =
-    links.project (parser-expression-parse_arrow-returns-then-matches-clause-run known)
+pub parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-derivation :
+    needs.parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-derivation-goal
+parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-derivation known =
+    links.project (parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run known)
 
 pub parser-expression-parse_arrow-returns-in_err-parse_block-clause-run :
     needs.parser-expression-parse_arrow-returns-in_err-parse_block-clause-run-goal
