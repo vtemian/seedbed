@@ -703,6 +703,9 @@ pub mod AssignmentCorrespondence
 pub mod CollectionDecision
 pub mod CollectionGrammar
 pub mod CollectionCorrespondence
+pub mod PrimaryDecision
+pub mod PrimaryGrammar
+pub mod PrimaryCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver
