@@ -288,6 +288,7 @@ pub fn parse(source: &[u8]) -> Vec<Node>
     ensures exact { grammar.Exact source.now result }
     ensures computed { result ≡ grammar.parse source.now }
     ensures recursive { shape.Exact source.now result }
+    ensures valid { tree.File result (length source.now) }
 {
     let tokens = tokenize(source);
     let mut rows = build(source, &tokens);
