@@ -3,6 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
+    rule-returns-clause-keywords-goal,
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
     tokenizers-returns-clause-well_formed-goal,
@@ -17,11 +18,16 @@ from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
+from Rattle.seedbed_python.specs.KeywordDispatch use selects
 from Rattle.seedbed_python.specs.StreamExamples use if_name, bad_join
 from Rattle.seedbed_python.specs.TokenStream use exact, determines, result_iff
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
 from RattleGenerated.Prelude use false, true
 from std.Path use subst
+
+pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
+rule-returns-clause-keywords known k which ready fuel =
+    known.parse_rule.ensures.keywords k (grind only (which, selects k)) ready fuel
 
 pub tokenizers-returns-clause-agreement {𝓁} : tokenizers-returns-clause-agreement-goal {𝓁}
 tokenizers-returns-clause-agreement known =

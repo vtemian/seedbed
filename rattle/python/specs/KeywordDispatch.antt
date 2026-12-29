@@ -1,0 +1,110 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.ParserInput as input
+from Prim.Native.Nat use suc
+from Rattle.seedbed_python.types use
+    error-ParseError as ParseError, parser-Parser as Parser, parser-Hit as Hit,
+    parser-dispatch-Rule as Rule, parser-dispatch-StatementRule as StatementRule,
+    tree-Node as Node, token-Token as Token
+from Rattle.seedbed_python.specs.KeywordGrammar use Key, pass, brk, cont, Checked, run, Agrees, extent
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use Err, Ok, Option, Some, None, Result, List, ℕ, ⊤, ◌≡◌, refl
+from std.List use [], ◌∷◌
+from std.Path use subst
+
+abbrev pub Out : Type 0
+Out = Result (Option (Hit rt.parser-RuleValue)) ParseError
+
+abbrev pub statement : StatementRule → Option Key
+statement rt.parser-dispatch-StatementRule.PassStmt = Some pass
+statement rt.parser-dispatch-StatementRule.BreakStmt = Some brk
+statement rt.parser-dispatch-StatementRule.ContinueStmt = Some cont
+statement _ = None
+
+abbrev pub key : Rule → Option Key
+key (rt.parser-dispatch-Rule.Statement s) = statement s
+key _ = None
+
+abbrev pub rule_for : Key → Rule
+rule_for pass = rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt
+rule_for brk = rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt
+rule_for cont = rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt
+
+pub selects : (k : Key) → key (rule_for k) ≡ Some k
+selects pass = refl
+selects brk = refl
+selects cont = refl
+
+abbrev pub project : Out → Option Step
+project (Err e) = Some (Err e)
+project (Ok None) = Some (Ok None)
+project (Ok (Some z)) = elim z.value [
+  | rt.parser-RuleValue.Node id ↦ Some (Ok (Some record { value = id; end = z.end }))
+  | _ ↦ None
+]
+
+abbrev pub Routed : Option Key → Parser → Parser → ℕ → ℕ → Out → Type 0
+Routed None _ _ _ _ _ = ⊤
+Routed (Some k) old new p d out = elim (project out) [
+  | Some step ↦ Checked k old new p d step
+  | None ↦ ⊥
+]
+
+abbrev pub Answer : Type 0
+Answer = Result (Option rt.parser-RuleMatch) ParseError
+
+abbrev pub single : Node → Answer
+single node =
+    let id : rt.tree-NodeId = record { field-0 = 0 } in
+    Ok (Some record {
+        tree = record {
+            nodes = [ node ]; lists = []; identifiers = []; optional_lists = []; cmp_operators = []; root = id
+        };
+        value = rt.parser-RuleValue.Node id; end = node.range.end
+    })
+
+abbrev pub Matches : Answer → Reply (Option Node) → Type 0
+Matches answer miss = answer ≡ Ok None
+Matches answer (hit (Some node) q) = (q ≡ 1) × (answer ≡ single node)
+Matches _ _ = ⊥
+
+abbrev pub Public : List Token → Rule → Answer → Type 0
+Public xs rule answer = (k : Key) → key rule ≡ Some k → input.Ready xs →
+    (fuel : ℕ) → Matches answer (run k (input.filtered xs) (suc fuel) 0)
+
+abbrev pub Finish : Parser → Out → Answer → Type 0
+Finish new (Err e) answer = answer ≡ Err e
+Finish new (Ok None) answer = answer ≡ Ok None
+Finish new (Ok (Some z)) answer =
+    (n : ℕ) × input.EndOffset new.tokens 0 z.end n ×
+      (answer ≡ Ok (Some record { tree = new.arena; value = z.value; end = n }))
+
+mod _ (xs : List Token) (old new : Parser) (out : Out) (answer : Answer)
+    (start : input.Started xs old) (finish : Finish new out answer) where
+
+  agree : (k : Key) (fuel : ℕ) (step : Step) → project out ≡ Some step →
+      (reply : Reply (Option Node)) → run k old.tokens (suc fuel) 0 ≡ reply →
+      Agrees old new step reply → Matches answer reply
+  agree k fuel step projected miss result missed =
+      grind only (projected, missed.0, finish)
+  agree k fuel step projected (hit (Some node) q) result append =
+      let ok = append.0 (grind only start.3) in
+      let id : rt.tree-NodeId = record { field-0 = 0 } in
+      let found : out ≡ Ok (Some record { value = rt.parser-RuleValue.Node id; end = q }) =
+          grind only (projected, ok.0, start.3) in
+      let done = subst (λ v. Finish new v answer) found finish in
+      let pos = extent k old.tokens fuel node q done.0 result (grind only (ok.1, done.1)) in
+      (pos.0, grind only (ok.1, start.3, pos.1, done.2))
+  agree _ _ _ _ _ _ impossible = absurd impossible
+
+  pub dispatch : (rule : Rule) → Routed (key rule) old new 0 800 out → Public xs rule answer
+  dispatch rule routed k which ready fuel =
+      let checked = subst (λ u. Routed u old new 0 800 out) which routed in
+      subst (λ ts. Matches answer (run k ts (suc fuel) 0)) start.1 (go (project out) refl checked)
+    where
+      go : (s : Option Step) → project out ≡ s → elim s [
+        | Some step ↦ Checked k old new 0 800 step
+        | None ↦ ⊥
+      ] → Matches answer (run k old.tokens (suc fuel) 0)
+      go None _ bad = absurd bad
+      go (Some step) seen h = agree k fuel step seen _ refl (h.1 grind fuel)

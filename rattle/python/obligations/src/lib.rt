@@ -5,11 +5,14 @@ use seedbed_python::{
     parse_checked_owned, parse_checked_reusing, parse_rule, tokenize, tokenize_batched,
 };
 
+ghost { from Prim.Native.Nat use suc };
 ghost { use Rattle.seedbed_python.types as python };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.KeywordDispatch as route };
+ghost { use Rattle.seedbed_python.specs.KeywordGrammar as grammar };
 ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
@@ -111,6 +114,10 @@ pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
 #[total]
 pub fn rule(source: &[u8], tokens: &[Token], which: Rule) -> Result<Option<RuleMatch>, ParseError>
     ensures entry { input.Entry tokens.now result }
+    ensures keywords {
+        (k : grammar.Key) → which ≡ route.rule_for k → input.Ready tokens.now →
+        (fuel : ℕ) → route.Matches result (grammar.run k (input.filtered tokens.now) (suc fuel) 0)
+    }
 {
     parse_rule(source, tokens, which)
 }
