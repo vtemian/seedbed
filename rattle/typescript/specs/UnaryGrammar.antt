@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, eqb, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+from Prim.Native.Nat use ◌-◌
+mod UnaryGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, enter, depth-limit, issue
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, Expected
+from Rattle.seedbed_typescript.specs.UnaryDecision use Route
+from Rattle.seedbed_typescript.specs.CompilerOperators use UpdateHead
+from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
+from Rattle.seedbed_typescript.specs.AtomDecision use following
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Roots use Builds, Left
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty, chain, typed, jsx-element, unary-in
+
+abbrev pub Start : Parser → ℕ → Type 0
+Start a k = Route a k × ¬ (k ≡ 0) × a.depth < cap
+
+pub data Head (a : Parser) : ℕ → Parser → Type 0 where
+    word : {k : ℕ} → Start a k → ¬ (k ≡ 217) → Head a k (next (enter a))
+    cast : {q x u : Parser} → Start a 217 → Expected 30 (enter a) q (Ok tt) →
+        Entry q x (Ok tt) → Expected 32 x u (Ok tt) → Head a 217 u
+
+abbrev pub initial : {a u : Parser} {k : ℕ} → Head a k u → Calls
+initial (word _ _) = empty
+initial (cast {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
+
+abbrev pub Element : Parser → Parser → Step → Type 0
+Element p x r = Frame p x × (r ≡ Ok tt → x.depth ≡ p.depth)
+
+abbrev pub Receiver : Parser → Parser → Step → Type 0
+Receiver p x r = Element p x r × (r ≡ Ok tt → Builds Left p x)
+
+abbrev pub Nested : Parser → Type 0
+Nested p = JsxStart p × ¬ (ClosingSlash p)
+
+abbrev pub argument : Parser → Parser → Step → Calls
+argument u b r =
+    both (provided (Nested u) (λ _. one (jsx-element u b r)))
+        (provided (¬ (Nested u)) (λ _. one (unary-in false u b r)))
+
+abbrev pub Tag : Parser → Type 0
+Tag a = (following a ≡ 32) ⊎ (80 ≤ following a)
+
+abbrev pub Update : Parser → Type 0
+Update p = (p.token.kind ≡ 46) ⊎ (p.token.kind ≡ 47)
+
+abbrev pub Postfix : Parser → Type 0
+Postfix p = p.line ≡ false × Update p
+
+abbrev pub Plain : Parser → Type 0
+Plain a = Route a 0 × ¬ (JsxStart a)
+
+abbrev pub Forbidden : Bool → Parser → Parser → Type 0
+Forbidden outer a b = outer ≡ true × b.token.kind ≡ 43 × ¬ (UpdateHead a.tsx a.token.kind)
+
+abbrev pub power-error : Parser → ℕ → Step
+power-error a k = Err record { code = cond (eqb k 217) 17007 17006; offset = a.token.start }
+
+abbrev pub End : Bool → Parser → Parser → Step → Type 0
+End outer a b r =
+    (Forbidden outer a b → r ≡ power-error a 0) × (¬ (Forbidden outer a b) → r ≡ Ok tt)
+
+abbrev pub finish : Parser → ℕ → Parser → Parser
+finish a k x = record (close (mark a) k x) { depth = x.depth - 1 }
+
+pub data Match (outer : Bool) (a : Parser) : Parser → Step → Type 0 where
+    jsx : {b : Parser} {r : Step} → JsxStart a → Tag a → Element a b r → Match outer a b r
+    invalid : JsxStart a → ¬ (Tag a) → Match outer a a (Err (issue a.token 1109))
+    left-error : {b : Parser} {e : Diagnostic} → Plain a → Receiver a b (Err e) → Match outer a b (Err e)
+    bare : {b : Parser} {r : Step} → Plain a → Receiver a b (Ok tt) → ¬ (Postfix b) →
+        End outer a b r → Match outer a b r
+    postfix : {x b : Parser} {r : Step} → Plain a → Receiver a x (Ok tt) → Postfix x →
+        b ≡ close (mark a) 226 (next x) → End outer a b r → Match outer a b r
+    exhausted : {k : ℕ} → Route a k → ¬ (k ≡ 0) → cap ≤ a.depth → Match outer a a (Err (depth-limit a))
+    type-error : {q b : Parser} {e : Diagnostic} → Start a 217 → Expected 30 (enter a) q (Ok tt) →
+        Entry q b (Err e) → Match outer a b (Err e)
+    greater : {q x b : Parser} {e : Diagnostic} → Start a 217 → Expected 30 (enter a) q (Ok tt) →
+        Entry q x (Ok tt) → Expected 32 x b (Err e) → Match outer a b (Err e)
+    update-error : {u b : Parser} {e : Diagnostic} {k : ℕ} → Head a k u → Update a →
+        Receiver u b (Err e) → Match outer a b (Err e)
+    update : {u x : Parser} {k : ℕ} → Head a k u → Update a → Receiver u x (Ok tt) →
+        Match outer a (finish a k x) (Ok tt)
+    operand-error : {u b : Parser} {e : Diagnostic} {k : ℕ} → Head a k u → ¬ (Update a) →
+        (Nested u → Element u b (Err e)) → Match outer a b (Err e)
+    exponent : {u b : Parser} {k : ℕ} → Head a k u → ¬ (Update a) →
+        (Nested u → Element u b (Ok tt)) → Forbidden outer a b → Match outer a b (power-error a k)
+    prefix : {u x : Parser} {k : ℕ} → Head a k u → ¬ (Update a) →
+        (Nested u → Element u x (Ok tt)) → ¬ (Forbidden outer a x) → Match outer a (finish a k x) (Ok tt)
+
+abbrev pub calls : {outer : Bool} {a b : Parser} {r : Step} → Match outer a b r → Calls
+calls {a = a} (jsx {b} {r} _ _ _) = one (jsx-element a b r)
+calls (invalid _ _) = empty
+calls {a = a} (left-error {b} {e} _ _) = one (chain false false false a b (Err e))
+calls {a = a} (bare {b} _ _ _ _) = one (chain false false false a b (Ok tt))
+calls {a = a} (postfix {x} _ _ _ _ _) = one (chain false false false a x (Ok tt))
+calls (exhausted _ _ _) = empty
+calls (type-error {q} {b} {e} _ _ _) = one (typed true q b (Err e))
+calls (greater {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
+calls (update-error {u} {b} {e} h _ _) = both (initial h) (one (chain false false false u b (Err e)))
+calls (update {u} {x} h _ _) = both (initial h) (one (chain false false false u x (Ok tt)))
+calls (operand-error {u} {b} {e} h _ _) = both (initial h) (argument u b (Err e))
+calls (exponent {u} {b} h _ _ _) = both (initial h) (argument u b (Ok tt))
+calls (prefix {u} {x} h _ _ _) = both (initial h) (argument u x (Ok tt))

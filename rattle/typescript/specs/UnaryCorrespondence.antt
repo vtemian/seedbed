@@ -1,0 +1,131 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod UnaryCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, unary-in, chain
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.UnaryGrammar cap use Start, Head, word, cast, initial, Tag, Plain, Receiver,
+    Forbidden, End, Match, jsx, invalid, left-error, bare, postfix, exhausted, type-error, greater, update-error,
+    update, operand-error, exponent, prefix, calls
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.AtomDecision use look, following
+from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
+from Rattle.seedbed_typescript.specs.UnaryDecision use exact
+from Rattle.seedbed_typescript.specs.PowerAgreement cap use suffix, unary
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ChainRules cap use LeftSide
+use Rattle.seedbed_typescript.specs.UnaryRules cap as impl
+
+start : (a : Parser) (k : ℕ) → impl.Start a k ↔ Start a k
+start a k = (λ d. ((exact cap a k).0 d.0, d.1, d.2), λ h. ((exact cap a k).1 h.0, h.1, h.2))
+
+head : {a u : Parser} {k : ℕ} → (d : impl.Head a k u) →
+    (h : Head a k u) × initial h ≡ impl.UnaryHeadCalls d
+head {a} {u} {k} (impl.operator d n skip) =
+    rw ((advance {a = enter a} {b = u}).0 skip) (word ((start a k).0 d) n, refl)
+head {a} {u} (impl.assertion {q} {x} d l t r) =
+    (cast ((start a 217).0 d) ((expect {k = 30} {a = enter a} {b = q} {r = Ok tt}).0 l) t
+        ((expect {k = 32} {a = x} {b = u} {r = Ok tt}).0 r), refl)
+
+restore : {a u : Parser} {k : ℕ} → (h : Head a k u) →
+    (d : impl.Head a k u) × impl.UnaryHeadCalls d ≡ initial h
+restore {a} {k = k} (word h n) =
+    (impl.operator ((start a k).1 h) n ((advance {a = enter a} {b = next (enter a)}).1 refl), refl)
+restore {a} {u} (cast {q} {x} h l t r) =
+    (impl.assertion ((start a 217).1 h) ((expect {k = 30} {a = enter a} {b = q} {r = Ok tt}).1 l) t
+        ((expect {k = 32} {a = x} {b = u} {r = Ok tt}).1 r), refl)
+
+power : {a u : Parser} {k : ℕ} → impl.Head a k u → (outer : Bool) (x : Parser) →
+    impl.Power outer a x ↔ Forbidden outer a x
+power {a} {k = k} (impl.operator d _ _) outer x = unary outer a x k d
+power {a} (impl.assertion d _ _ _) outer x = unary outer a x 217 d
+
+end : (outer : Bool) (a b : Parser) (r : Step) → impl.Choose a 0 → impl.End outer a b r ↔ End outer a b r
+end outer a b r d =
+    let same = suffix outer a b d in
+    let cases : impl.AwaitPower outer a b ⊎ ¬ (impl.AwaitPower outer a b) = grind in
+    (λ h. elim h [
+       | inl bad ↦ (λ _. bad.1, λ n. absurd (n (same.0 bad.0)))
+       | inr ok ↦ (λ hit. absurd (ok.0 (same.1 hit)), λ _. ok.1)
+     ], λ h. elim cases [
+       | inl pow ↦ inl (pow, h.0 (same.0 pow))
+       | inr n ↦ inr (n, h.1 (λ hit. n (same.1 hit)))
+     ])
+
+plain : (a : Parser) → impl.Plain a ↔ Plain a
+plain a = (λ d. ((exact cap a 0).0 d.0, d.1), λ h. ((exact cap a 0).1 h.0, h.1))
+
+pub extract : {outer : Bool} {a b : Parser} {r : Step} → (d : impl.DeriveIn outer a b r) →
+    (h : Match outer a b r) × calls h ≡ impl.UnaryCalls d
+extract {a = a} (impl.jsx {n = n} _ angle peek tag body) =
+    (jsx angle (grind only ((look {p = a} {k = n}).0 peek, tag)) body, refl)
+extract {a = a} (impl.invalid-tag {n = n} _ angle peek tag err) =
+    rw (err.0, err.1) (invalid angle (grind only ((look {p = a} {k = n}).0 peek, tag)), refl)
+extract {a = a} (impl.left-error d x) = (left-error ((plain a).0 d) (x.1, x.2), refl)
+extract {outer} {a} {b} {r} (impl.bare d n e) =
+    (bare ((plain a).0 d.0) (d.1.1, d.1.2) n ((end outer a b r d.0.0).0 e), refl)
+extract {outer} {a} {b} {r} (impl.postfix {x = x} {y} d post skip eq e) =
+    (postfix {x = x} ((plain a).0 d.0) (d.1.1, d.1.2) post (rw ((advance {a = x} {b = y}).0 skip) at eq)
+        ((end outer a b r d.0.0).0 e), refl)
+extract {a = a} (impl.depth {k = k} d n le eq err) =
+    rw (eq, err) (exhausted {k = k} ((exact cap a k).0 d) n le, refl)
+extract {a = a} (impl.type-error {q = q} d l t) =
+    (type-error ((start a 217).0 d) ((expect {k = 30} {a = enter a} {b = q} {r = Ok tt}).0 l) t, refl)
+extract {a = a} {b} {r} (impl.greater-error {q = q} {x} d l t rgt) =
+    (greater ((start a 217).0 d) ((expect {k = 30} {a = enter a} {b = q} {r = Ok tt}).0 l) t
+        ((expect {k = 32} {a = x} {b = b} {r = r}).0 rgt), refl)
+extract (impl.update-error d op x) = let h = head d in (update-error h.0 op (x.1, x.2), rw h.1 refl)
+extract (impl.update {x = x} d op left eq) =
+    let h = head d in rw eq (update {x = x} h.0 op (left.1, left.2), rw h.1 refl)
+extract (impl.operand-error d op body _) =
+    let h = head d in (operand-error h.0 op body, rw h.1 refl)
+extract {outer} {b = b} (impl.exponent d body _ pow eq) =
+    let h = head d in rw eq (exponent h.0 pow.1 body ((power d outer b).0 pow), rw h.1 refl)
+extract {outer} (impl.prefix {x = x} d op body _ n eq) =
+    let h = head d in
+    rw eq (prefix {x = x} h.0 op body (λ bad. n ((power d outer x).1 bad)), rw h.1 refl)
+
+angle : (a : Parser) → JsxStart a → impl.Choose a 0
+angle a h = (exact cap a 0).1 (grind only (h.0, h.1))
+
+left : {p x : Parser} {r : Step} → Receiver p x r → Run (chain false false false p x r) → LeftSide false p x r
+left h d = (project d, h.0, h.1)
+
+pub replay : {outer : Bool} {a b : Parser} {r : Step} →
+    (h : Match outer a b r) → Children (calls h) → Run (unary-in outer a b r)
+replay {a = a} (jsx lead tag body) kids =
+    node (impl.jsx {n = following a} (angle a lead) lead ((look {p = a} {k = following a}).1 refl) tag body) kids
+replay {a = a} (invalid lead n) kids =
+    node (impl.invalid-tag {n = following a} (angle a lead) lead
+        ((look {p = a} {k = following a}).1 refl) n (refl, refl)) kids
+replay {a = a} (left-error h x) kids = node (impl.left-error ((plain a).1 h) (left x (kids _ refl))) kids
+replay {outer} {a} {b} {r} (bare h x n e) kids =
+    let d = (plain a).1 h in
+    node (impl.bare (d, left x (kids _ refl)) n ((end outer a b r d.0).1 e)) kids
+replay {outer} {a} {b} {r} (postfix {x} h side post eq e) kids =
+    let d = (plain a).1 h in
+    node (impl.postfix {x = x} {y = next x} (d, left side (kids _ refl)) post
+        ((advance {a = x} {b = next x}).1 refl) eq ((end outer a b r d.0).1 e)) kids
+replay {a = a} (exhausted {k} h n le) kids = node (impl.depth {k = k} ((exact cap a k).1 h) n le refl refl) kids
+replay {a = a} (type-error {q} h l t) kids =
+    node (impl.type-error ((start a 217).1 h) ((expect {k = 30} {a = enter a} {b = q} {r = Ok tt}).1 l) t) kids
+replay {a = a} {b} {r} (greater {q} {x} h l t rgt) kids =
+    node (impl.greater-error ((start a 217).1 h) ((expect {k = 30} {a = enter a} {b = q} {r = Ok tt}).1 l) t
+        ((expect {k = 32} {a = x} {b = b} {r = r}).1 rgt)) kids
+replay (update-error h op x) kids =
+    let d = restore h in
+    node (impl.update-error d.0 op (left x (kids _ (inr refl)))) (rw d.1 kids)
+replay (update {x = x} h op side) kids =
+    let d = restore h in
+    node (impl.update {x = x} d.0 op (left side (kids _ (inr refl))) refl) (rw d.1 kids)
+replay (operand-error h op body) kids =
+    let d = restore h in
+    node (impl.operand-error d.0 op body (λ n. project (kids _ (inr (inr (n, refl)))))) (rw d.1 kids)
+replay {outer} {b = b} (exponent h _ body pow) kids =
+    let d = restore h in
+    node (impl.exponent d.0 body (λ n. project (kids _ (inr (inr (n, refl))))) ((power d.0 outer b).1 pow) refl)
+        (rw d.1 kids)
+replay {outer} (prefix {x = x} h op body n) kids =
+    let d = restore h in
+    node (impl.prefix {x = x} d.0 op body (λ miss. project (kids _ (inr (inr (miss, refl)))))
+        (λ bad. n ((power d.0 outer x).0 bad)) refl) (rw d.1 kids)

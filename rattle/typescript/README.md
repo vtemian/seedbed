@@ -1167,6 +1167,18 @@ choice proof distinguishes the three unary keywords, six prefix tokens,
 contextual `await`, a type assertion and the remaining inputs.
 Reversing the TSX test for the assertion broke that proof.
 
+[UnaryGrammar](specs/UnaryGrammar.antt) distinguishes a direct JSX
+start, a left-hand side with an optional same-line update, a prefix
+operator and a type assertion. A direct JSX start tests the following
+token. For a nested operand, a TSX opening angle requests JSX unless a
+closing slash follows. Prefix updates consume a left-hand side. Other
+prefixes request a nested operand. Only the outer level checks whether
+the left operand of `**` can start an update expression.
+[UnaryCorrespondence](specs/UnaryCorrespondence.antt) preserves these
+requests through both translations. Treating a nested operand as an
+outer one or replacing TS17007 with TS17006 for a type assertion broke
+both proofs. The type, JSX and chain children still have pending bodies.
+
 The main set includes 266 module context cases. Run them with
 `node oracle.mjs tree module-await ../bazel-bin/typescript/tree`.
 Before the module retry change, 224 of the original 228 matched. The verified build
@@ -2159,7 +2171,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-four of the 54 goal constructors have separate bodies
+statement series. Forty-five of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2168,8 +2180,8 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter` and `template`.
-The other 10 use
+`doc-parameter`, `template` and `unary-in`.
+The other nine use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2191,7 +2203,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 10 pending child bodies remain.
+structural check rules. The same nine pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
