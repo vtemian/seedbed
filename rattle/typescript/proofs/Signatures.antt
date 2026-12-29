@@ -582,6 +582,66 @@ parser-expression-parse_property-returns-clause-derivation known =
         ]
     ]
 
+pub parser-expression-parse_property-returns-in_err-parse_expr-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_expr-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_expr-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_expr-clause-derivation known)
+
+pub parser-expression-parse_property-returns-then-eat-clause-grammar :
+    needs.parser-expression-parse_property-returns-then-eat-clause-grammar-goal
+parser-expression-parse_property-returns-then-eat-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-then-eat-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-asynchronous-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-asynchronous-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-asynchronous-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-asynchronous-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-parse_property_name-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_property_name-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_property_name-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_property_name-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-parse_method-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_method-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_method-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_method-clause-derivation known)
+
+pub parser-expression-parse_property-returns-then-method-ne175-clause-grammar :
+    needs.parser-expression-parse_property-returns-then-method-ne175-clause-grammar-goal
+parser-expression-parse_property-returns-then-method-ne175-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-then-method-ne175-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-parse_method-2-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_method-2-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_method-2-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-parse_expr-2-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_expr-2-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_expr-2-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_expr-2-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-expect-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-expect-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-expect-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-expect-clause-derivation known)
+
+pub parser-expression-parse_property-returns-in_err-parse_expr-3-clause-grammar :
+    needs.parser-expression-parse_property-returns-in_err-parse_expr-3-clause-grammar-goal
+parser-expression-parse_property-returns-in_err-parse_expr-3-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-in_err-parse_expr-3-clause-derivation known)
+
+pub parser-expression-parse_property-returns-clause-grammar :
+    needs.parser-expression-parse_property-returns-clause-grammar-goal
+parser-expression-parse_property-returns-clause-grammar known =
+    checked-phrase.object-property (parser-expression-parse_property-returns-clause-derivation known)
+
 pub parser-declaration-parse_function-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_function-returns-in_err-expect-clause-derivation-goal
 parser-declaration-parse_function-returns-in_err-expect-clause-derivation known =
