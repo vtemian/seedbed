@@ -274,6 +274,7 @@ pub fn parse_rule(
     ensures entry { input.Entry tokens.now result }
     ensures keywords { keyword_route.Public tokens.now rule result }
     ensures leaves { one_token.Public tokens.now rule result }
+    ensures augassign { aug.Public tokens.now rule result }
 {
     let mut state = start_parser(tokens)?;
     let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;

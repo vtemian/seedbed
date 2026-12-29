@@ -2,11 +2,12 @@ from Prim.Native.Nat use suc, ◌/◌
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.OneToken as one
+use Rattle.seedbed_python.specs.KeywordDispatch as route
 from Rattle.seedbed_python.types use
     parser-Parser as Parser, parser-dispatch-Rule as Rule, parser-RuleValue as Raw, tree-Tree as Tree,
     tree-Operator as Op, token-Token as Token, token-TokenKind as Kind
 from Rattle.seedbed_python.specs.Grammar use Action, Answer, parse, of_fuel
-from Rattle.seedbed_python.specs.ParserInput use Has, layout
+from Rattle.seedbed_python.specs.ParserInput use Has, layout, Ready, Started, filtered, stop
 from Rattle.seedbed_python.specs.Peg use
     Reply, Tree as Capture, hit, miss, choice, sequence, alt, seq, snoc, nil, tok
 from Rattle.seedbed_python.specs.PegRules use run
@@ -16,7 +17,7 @@ from Rattle.seedbed_python.specs.RuleAgreement use Step, wrap, Agrees
 from RattleGenerated.Prelude use Bool, List, Option, Some, None, Ok, true, false, length, ℕ, refl, ⊤, ◌≡◌, ◌+◌, ◌<◌, ◌↔◌
 from native.List use get_elem?, get_elem?-eq-none
 from std.List use [], ◌∷◌
-from std.Path use subst, sym
+from std.Path use ap, subst, sym, ◌∙◌
 
 abbrev pub operator : Kind → Option Op
 operator rt.PlusEqual = Some rt.tree-Operator.Add
@@ -162,3 +163,51 @@ dispatch s next old new p budget out h =
     let build = one.actions old.tokens (actions next) in
     (h.0, subst (Agrees s old.tokens build r_augassign p (budget / 2) new.arena)
       (sym h.1) (agrees s old.tokens next new.arena p (budget / 2)))
+
+abbrev finish : List Token → Option Op → route.Answer
+finish xs None = Ok None
+finish xs (Some op) = Ok (Some record {
+    tree = one.empty; value = rt.parser-RuleValue.Operator op; end = stop xs 1
+})
+
+abbrev pub returned : List Token → route.Answer
+returned xs = finish xs (read xs 0)
+
+abbrev pub Public : List Token → Rule → route.Answer → Type 0
+Public xs r a = r ≡ r_augassign → Ready xs → a ≡ returned (filtered xs)
+
+pub publish : (xs : List Token) (old new : Parser) (out : route.Out) (a : route.Answer) →
+    Started xs old → route.Finish new out a → (r : Rule) →
+    Routed (key r) old new 0 1200 out → Public xs r a
+publish xs old new out a started final r routed which ready =
+    let ok = subst (λ u. Routed (key u) old new 0 1200 out) which routed in
+    let done = subst (λ u. route.Finish u out a) ok.0 final in
+    from_output (read old.tokens 0) refl ok.1 done ∙ ap returned started.1
+  where
+    from_output : (o : Option Op) → read old.tokens 0 ≡ o → out ≡ tag (step old.tokens 0) →
+        route.Finish old out a → a ≡ returned old.tokens
+    from_output None empty eq h =
+        let same : out ≡ Ok None = grind only (eq, empty) in
+        let miss = subst (λ x. route.Finish old x a) same h in
+        miss ∙ ap (finish old.tokens) (sym empty)
+    from_output (Some op) seen eq h =
+        let z : rt.parser-Hit Raw = record { value = rt.parser-RuleValue.Operator op; end = 1 } in
+        let same : out ≡ Ok (Some z) = grind only (eq, seen) in
+        let found = subst (λ x. route.Finish old x a) same h in
+        let end = found.1.0 (grind, bounds old.tokens 0 op seen) in
+        let correct : a ≡ finish old.tokens (Some op) = grind only (end, started.3, found.2) in
+        correct ∙ ap (finish old.tokens) (sym seen)
+
+pub exact : (s : List ℕ) (xs : List Token) (next : Action ast.Value) (a : route.Answer) →
+    a ≡ returned xs → (out : Reply ast.Value) →
+    one.Matches xs a out ↔ Answer s xs (one.actions xs (actions next)) r_augassign 0 out
+exact s xs next a same =
+    one.exact s xs (actions next) r_augassign a (reply xs 0) (answer s xs next 0)
+      (subst (λ b. one.Matches xs b (reply xs 0)) (sym same) (observe (read xs 0)))
+  where
+    observe : (o : Option Op) → one.Matches xs (finish xs o) (elim o [
+      | Some op ↦ hit (ast.op op) 1
+      | None ↦ miss
+    ])
+    observe None = tt
+    observe (Some _) = (refl, refl, (0, refl))

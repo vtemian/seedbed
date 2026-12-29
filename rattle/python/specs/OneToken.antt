@@ -44,7 +44,7 @@ exact s xs next r a x done seen out =
     (λ h. subst (Answer s xs (actions xs next) r 0) (determined xs a x out seen h) done,
      λ h. subst (Matches xs a) (unique s xs (actions xs next) r 0 x out done h) seen)
 
-abbrev empty : Tree
+abbrev pub empty : Tree
 empty = record {
     nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
     root = record { field-0 = 0 }

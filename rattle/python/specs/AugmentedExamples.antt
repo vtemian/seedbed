@@ -3,12 +3,14 @@ use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.OneToken as one
 from Rattle.seedbed_python.types use token-Token as Token, token-TokenKind as Kind, tree-Operator as Op
 from Rattle.seedbed_python.specs.AugmentedAssignment use
-    actions, construct, generated, hit_iff, reply, step, tag, token
+    actions, construct, generated, hit_iff, reply, step, tag, token, Public
 from Rattle.seedbed_python.specs.Grammar use Action, parse
+from Rattle.seedbed_python.specs.KeywordDispatch use Answer
+from Rattle.seedbed_python.specs.ParserInput use Ready
 from Rattle.seedbed_python.specs.Peg use alt, seq, snoc, nil, tok, hit, miss
 from Rattle.seedbed_python.specs.PythonGrammar use r_augassign
 from RattleGenerated.Prelude use Ok, Some, None, List, ℕ, refl, ◌≡◌
-from std.List use [], ◌∷◌
+from std.List use [], ◌∷◌, filter_map
 
 abbrev t : Kind → Token
 t k = record { kind = k; range = record { start = 7; end = 10 } }
@@ -30,3 +32,22 @@ pub rejected : (step [ t rt.Equal ] 0 ≡ Ok None) × (reply [ t rt.ColonEqual ]
     (step [ t rt.PlusEqual ] 1 ≡ Ok None) ×
     (construct (alt 13 (seq (snoc nil (tok 0)))) ≡ ast.none) × (construct (alt 0 (seq nil)) ≡ ast.none)
 rejected = (refl, refl, refl, refl, refl)
+
+abbrev sample : List Token
+sample = [
+    record { kind = rt.Comment; range = record { start = 0; end = 6 } },
+    record { kind = rt.NonLogicalNewline; range = record { start = 6; end = 7 } },
+    t rt.DoubleSlashEqual,
+    record { kind = rt.Name; range = record { start = 10; end = 11 } },
+    record { kind = rt.Newline; range = record { start = 11; end = 12 } },
+    record { kind = rt.EndOfFile; range = record { start = 12; end = 12 } }
+]
+
+pub after_comment : (a : Answer) → Public sample r_augassign a →
+    a ≡ Ok (Some record {
+        tree = one.empty; value = rt.parser-RuleValue.Operator rt.tree-Operator.FloorDiv; end = 10
+    })
+unfolding filter_map
+after_comment a h =
+    let ready : Ready sample = (grind, refl) in
+    h refl ready
