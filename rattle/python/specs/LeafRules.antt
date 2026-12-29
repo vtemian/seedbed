@@ -1,0 +1,144 @@
+from Prim.Native.Nat use zero, suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.KeywordAgreement as keyword
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, parser-RuleValue as Raw, tree-NodeId as Id,
+    tree-Tree as Tree, token-Token as Token, token-TokenKind as Kind, TooDeep, Lpar, Lsqb, Dot
+from Rattle.seedbed_python.specs.Grammar use Action, Answer, parse, of_fuel
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.Peg use Reply, Tree as Capture, hit, miss, choice, sequence
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_t_lookahead, r_func_type_comment
+from Rattle.seedbed_python.specs.RuleAgreement use Step, wrap, Agrees
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, Err, Ok, cond, eqb, true, false, ℕ, refl, ⊤,
+    ◌≡◌, ◌+◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use subst, sym
+
+abbrev pub accepts : Kind → Bool
+accepts Lpar = true
+accepts Lsqb = true
+accepts Dot = true
+accepts _ = false
+
+abbrev pub starts : List Token → ℕ → Bool
+starts xs p = elim (get_elem? xs p) [
+  | None ↦ false
+  | Some t ↦ accepts t.kind
+]
+
+abbrev pub look : List Token → ℕ → ℕ → Step (Unit {0})
+look xs p budget = cond (eqb budget 0) (Err (TooDeep (begin xs p)))
+    (cond (starts xs p) (Ok (Some record { value = tt; end = p + 1 })) (Ok None))
+
+abbrev pub comment : List Token → ℕ → ℕ → Step Id
+comment xs p budget = cond (eqb budget 0) (Err (TooDeep (begin xs p))) (Ok None)
+
+abbrev pub tag : Step (Unit {0}) → Step Raw
+tag = wrap (λ _. rt.parser-RuleValue.Lookahead)
+
+pub data Key : Type 0 where
+    targetEnd : Key
+    typeComment : Key
+
+abbrev pub rule : Key → Rule
+rule targetEnd = r_t_lookahead
+rule typeComment = r_func_type_comment
+
+abbrev pub target : rt.parser-dispatch-TargetRule → Option Key
+target rt.parser-dispatch-TargetRule.TLookahead = Some targetEnd
+target _ = None
+
+abbrev pub definition : rt.parser-dispatch-DefinitionRule → Option Key
+definition rt.parser-dispatch-DefinitionRule.FuncTypeComment = Some typeComment
+definition _ = None
+
+abbrev pub key : Rule → Option Key
+key (rt.parser-dispatch-Rule.Target r) = target r
+key (rt.parser-dispatch-Rule.Definition r) = definition r
+key _ = None
+
+pub selects : (k : Key) → key (rule k) ≡ Some k
+selects targetEnd = refl
+selects typeComment = refl
+
+abbrev pub actions : Action ast.Value → Action ast.Value
+actions next r p q t = elim (key r) [
+  | Some _ ↦ ast.none
+  | None ↦ next r p q t
+]
+
+pub unchanged : (next : Action ast.Value) (r : Rule) → key r ≡ None →
+    (p q : ℕ) (t : Capture ast.Value) → actions next r p q t ≡ next r p q t
+unchanged next r other p q t = grind only other
+
+abbrev pub matches : Key → List Token → ℕ → Bool
+matches targetEnd xs p = starts xs p
+matches typeComment _ _ = false
+
+abbrev pub reply : Key → List Token → ℕ → Reply ast.Value
+reply k xs p = cond (matches k xs p) (hit ast.none (p + 1)) miss
+
+abbrev pub output : Key → List Token → ℕ → ℕ → Step Raw
+output targetEnd xs p budget = tag (look xs p budget)
+output typeComment xs p budget = wrap rt.parser-RuleValue.Node (comment xs p budget)
+
+mod _ (s : List ℕ) (xs : List Token) (next : Action ast.Value) where
+  pub generated : (k : Key) (p n : ℕ) →
+      parse s xs (actions next) (suc n) (rule k) p ≡ reply k xs p
+  unfolding run eval sequence choice
+  generated typeComment p n = grind
+  generated targetEnd p n = grind
+
+  pub answer : (k : Key) (p : ℕ) → Answer s xs (actions next) (rule k) p (reply k xs p)
+  answer k p = of_fuel s xs (actions next) 1 (rule k) p (reply k xs p) grind (generated k p 0)
+
+  pub agrees : (k : Key) (p budget : ℕ) (a : Tree) →
+      Agrees s xs (actions next) (rule k) p (budget / 2) a (output k xs p budget)
+  unfolding run
+  agrees targetEnd p zero a = refl
+  agrees typeComment p zero a = refl
+  agrees typeComment p (suc n) a =
+      let same : output typeComment xs p (suc n) ≡ Ok None = grind in
+      subst (Agrees s xs (actions next) r_func_type_comment p (suc n / 2) a) (sym same) (answer typeComment p)
+  agrees targetEnd p (suc n) a =
+      let split : (starts xs p ≡ true) ⊎ (starts xs p ≡ false) = grind in
+      let out = output targetEnd xs p (suc n) in
+      let at = Agrees s xs (actions next) r_t_lookahead p (suc n / 2) a in
+      elim split [
+        | inl accepted ↦
+            let hit_out : Step Raw = Ok (Some record { value = rt.parser-RuleValue.Lookahead; end = p + 1 }) in
+            let same : out ≡ hit_out = grind only accepted in
+            let ans : reply targetEnd xs p ≡ hit ast.none (p + 1) = grind only accepted in
+            subst at (sym same) (ast.none,
+              subst (Answer s xs (actions next) r_t_lookahead p) ans (answer targetEnd p), (0, refl))
+        | inr denied ↦
+            let same : out ≡ Ok None = grind only denied in
+            let ans : reply targetEnd xs p ≡ miss = grind only denied in
+            subst at (sym same)
+              (subst (Answer s xs (actions next) r_t_lookahead p) ans (answer targetEnd p))
+      ]
+
+abbrev pub Routed : Option Key → rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → Step Raw → Type 0
+Routed None _ _ _ _ _ = ⊤
+Routed (Some k) old new p budget out = (new ≡ old) × (out ≡ output k old.tokens p budget)
+
+pub dispatch : (s : List ℕ) (next : Action ast.Value) (k : Key) (old new : rt.parser-Parser)
+    (p budget : ℕ) (out : Step Raw) → Routed (key (rule k)) old new p budget out →
+    (new ≡ old) × Agrees s old.tokens (actions next) (rule k) p (budget / 2) new.arena out
+dispatch s next k old new p budget out h =
+    let ok = subst (λ u. Routed u old new p budget out) (selects k) h in
+    let at = Agrees s old.tokens (actions next) (rule k) p (budget / 2) new.arena in
+    (ok.0, subst at (sym ok.1) (agrees s old.tokens next k p budget new.arena))
+
+pub commute : (xs : List Token) (next : Action ast.Value) →
+    actions (keyword.actions xs next) ≡ keyword.actions xs (actions next)
+commute xs next = λ i r p q t. point r p q t i
+  where
+    point : (r : Rule) (p q : ℕ) (t : Capture ast.Value) →
+        actions (keyword.actions xs next) r p q t ≡ keyword.actions xs (actions next) r p q t
+    point (rt.parser-dispatch-Rule.Statement _) p q t = refl
+    point _ p q t = grind

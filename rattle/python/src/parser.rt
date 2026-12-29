@@ -30,6 +30,7 @@ ghost { from Rattle.seedbed_python.specs.Memo use Located };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };
+ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -297,7 +298,9 @@ fn from_node(step: Step<NodeId>) -> Step<RuleValue>
 }
 
 #[total]
-fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
+fn from_lookahead(step: Step<()>) -> Step<RuleValue>
+    ensures projection { result ≡ leaves.tag step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Lookahead, hit.end),
         None => no_match(),
