@@ -131,7 +131,7 @@ def proof_sources(root):
         "lean/SeedbedPython/*.lean", "lean/Spec/**/*.lean", "lean/Proofs/**/*.lean",
         "rattle/python/reference/*.lean", "rattle/python/reference/*.lean.in", "rattle/python/reference/*.antt",
         "tools/port_*.py", "tools/compare_*.py", "tools/link_rattle.py", "tools/check_grammar.py",
-        "tools/aeneas.sha256",
+        "tools/python_peg.py", "tools/aeneas.sha256",
     )
     return {
         path.relative_to(root).as_posix(): digest(path)
