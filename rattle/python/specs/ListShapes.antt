@@ -1,0 +1,73 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, token-Token as Token
+from Rattle.seedbed_python.specs.ListActions use
+    Plan, plan, repeated, separated as series, paired, slash, statements, decorators
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, separated, opt, loop, ahead
+from RattleGenerated.Prelude use Bool, Some, true, false, refl, ◌≡◌
+
+abbrev comma : Syntax Rule expr
+comma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+
+abbrev divider : Syntax Rule expr
+divider = atom (λ t. elim t.kind [ | rt.token-TokenKind.Slash ↦ true | _ ↦ false ]) false
+
+abbrev follows : Bool → Token → Bool
+follows false t = elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]
+follows true t = elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]
+
+abbrev decorator : Syntax Rule expr
+decorator =
+    let at = atom (λ t. elim t.kind [ | rt.token-TokenKind.At ↦ true | _ ↦ false ]) false in
+    let nl = atom (λ t. elim t.kind [ | rt.token-TokenKind.Newline ↦ true | _ ↦ false ]) false in
+    group (next at (next (ref py.r_named_expression) (next nl end)))
+
+abbrev suffix : Bool → Syntax Rule items
+suffix false = end
+suffix true = next (opt comma) end
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev pub syntax : Plan → Syntax Rule expr
+syntax (repeated r) = only (next (loop true (ref r)) end)
+syntax (series r trailing) = only (next (separated comma (ref r)) (suffix trailing))
+syntax (paired r trailing) = only (next (separated comma (ref r)) (suffix trailing))
+syntax (slash r lambda) =
+    let head = loop true (ref r) in
+    let last = ahead true (atom (follows lambda) false) in
+    choose (alternative (group (next head (next divider (next comma end))))
+        (alternative (group (next head (next divider (next last end)))) none))
+syntax statements = only (next (loop true (ref py.r_statement)) end)
+syntax decorators = only (next (loop true decorator) end)
+
+abbrev pub Checked : Rule → Plan → Type 0
+Checked r a = (plan r ≡ Some a) × (py.body r ≡ syntax a)
+
+pub nodes :
+    Checked py.r_for_if_clauses (repeated py.r_for_if_clause) ×
+    Checked py.r_import_from_as_names (series py.r_import_from_as_name false) ×
+    Checked py.r_dotted_as_names (series py.r_dotted_as_name false) ×
+    Checked py.r_positional_patterns (series py.r_pattern false) ×
+    Checked py.r_star_named_expressions (series py.r_star_named_expression true) ×
+    Checked py.r_type_param_seq (series py.r_type_param true) ×
+    Checked py.r_star_targets_list_seq (series py.r_star_target true) ×
+    Checked py.r_del_targets (series py.r_del_target true) ×
+    Checked py.r_maybe_sequence_pattern (series py.r_maybe_star_pattern true)
+nodes = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl),
+    (refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub parameters :
+    Checked py.r_slash_no_default (slash py.r_param_no_default false) ×
+    Checked py.r_lambda_slash_no_default (slash py.r_lambda_param_no_default true)
+parameters = ((refl, refl), (refl, refl))
+
+pub pairs :
+    Checked py.r_items_pattern (paired py.r_key_value_pattern false) ×
+    Checked py.r_keyword_patterns (paired py.r_keyword_pattern false) ×
+    Checked py.r_double_starred_kvpairs (paired py.r_double_starred_kvpair true)
+pairs = ((refl, refl), (refl, refl), (refl, refl))
+
+pub blocks : Checked py.r_statements statements × Checked py.r_decorators decorators
+blocks = ((refl, refl), (refl, refl))

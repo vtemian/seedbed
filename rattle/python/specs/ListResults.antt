@@ -1,0 +1,94 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.specs.Ast use Node, Value
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use
+    Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.ListActions use
+    Items, actions, gather, key, value, nodesOf, pairsOf, single, group, middle
+from RattleGenerated.Prelude use List, Option, Some, None, length, ℕ, refl, ◌≡◌
+from native.List use length-append
+from std.List use [], ◌∷◌, ◌++◌, append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+mod _ {A : Type 0} (f : Tree Value → List A) where
+  pub suffix : (xs : Items) (ys zs : List A) →
+      gather f xs (ys ++ zs) ≡ gather f xs ys ++ zs
+  unfolding gather
+  suffix nil _ _ = refl
+  suffix (snoc xs t) ys zs =
+      ap (gather f xs) (sym (append_assoc (f t) ys zs)) ∙ suffix xs (f t ++ ys) zs
+
+  pub last : (xs : Items) (t : Tree Value) →
+      gather f (snoc xs t) [] ≡ gather f xs [] ++ f t
+  unfolding gather
+  last xs t = ap (gather f xs) (append-nil (f t)) ∙ suffix xs [] (f t)
+
+pub more : (xs : Items) (n : Node) →
+    nodesOf (snoc xs (val (ast.node n))) ≡ nodesOf xs ++ [ n ]
+more xs n = last single xs (val (ast.node n))
+
+pub flatten : (xs : Items) (ns : List Node) →
+    gather group (snoc xs (val (ast.nodes ns))) [] ≡ gather group xs [] ++ ns
+flatten xs ns = last group xs (val (ast.nodes ns))
+
+pub decorator : (xs : Items) (a b : Tree Value) (n : Node) →
+    gather middle (snoc xs (seq (snoc (snoc (snoc nil a) (val (ast.node n))) b))) [] ≡
+        gather middle xs [] ++ [ n ]
+decorator xs a b n = last middle xs (seq (snoc (snoc (snoc nil a) (val (ast.node n))) b))
+
+pub add_pair : (xs : Items) (k : Option Node) (n : Node) →
+    pairsOf (snoc xs (val (ast.pair k n))) ≡
+        ast.pairs (gather key xs [] ++ [ k ]) (gather value xs [] ++ [ n ])
+add_pair xs k n i = ast.pairs (last key xs (val (ast.pair k n)) i) (last value xs (val (ast.pair k n)) i)
+
+width : (t : Tree Value) → length (key t) ≡ length (value t)
+width (val (ast.pair _ _)) = refl
+width _ = refl
+
+pub aligned : (xs : Items) → length (gather key xs []) ≡ length (gather value xs [])
+unfolding gather
+aligned nil = refl
+aligned (snoc xs t) = grind only (ap length (last key xs t), ap length (last value xs t),
+    length-append (gather key xs []) (key t), length-append (gather value xs []) (value t), aligned xs, width t)
+
+abbrev mixed : Node → Node → Node → Items
+mixed k a b = snoc (snoc (snoc nil (val (ast.pair (Some k) a))) empty) (val (ast.pair None b))
+
+pub dictionary : (next : Action Value) (k a b : Node) (t : Tree Value) →
+    actions next py.r_double_starred_kvpairs 0 1
+        (alt 0 (seq (snoc (snoc nil (many (mixed k a b))) (present t)))) ≡ ast.pairs [ Some k, None ] [ a, b ] ×
+    actions next py.r_items_pattern 0 1 (alt 0 (seq (snoc nil (many (mixed k a b))))) ≡
+        ast.pairs [ Some k, None ] [ a, b ]
+unfolding gather
+dictionary _ _ _ _ _ = (refl, refl)
+
+abbrev two : Node → Node → Tree Value
+two a b = many (snoc (snoc (snoc nil (val (ast.node a))) absent) (val (ast.node b)))
+
+pub parameters : (next : Action Value) (a b : Node) →
+    actions next py.r_positional_patterns 0 1 (alt 0 (seq (snoc nil (two a b)))) ≡ ast.nodes [ a, b ] ×
+    actions next py.r_type_param_seq 0 1 (alt 0 (seq (snoc (snoc nil (two a b)) absent))) ≡ ast.nodes [ a, b ] ×
+    actions next py.r_slash_no_default 0 1
+        (alt 0 (seq (snoc (snoc (snoc nil (two a b)) (tok 0)) (tok 1)))) ≡ ast.nodes [ a, b ] ×
+    actions next py.r_lambda_slash_no_default 0 1
+        (alt 1 (seq (snoc (snoc (snoc nil (two a b)) (tok 0)) empty))) ≡ ast.nodes [ a, b ]
+unfolding gather
+parameters _ _ _ = (refl, refl, refl, refl)
+
+pub malformed : (next : Action Value) (xs : Items) →
+    actions next py.r_del_targets 0 1 (alt 0 (seq (snoc nil (many xs)))) ≡ ast.none ×
+    actions next py.r_keyword_patterns 0 1 (alt 0 (seq (snoc (snoc nil (many xs)) absent))) ≡ ast.none ×
+    actions next py.r_slash_no_default 0 1
+        (alt 0 (seq (snoc (snoc (snoc nil (many xs)) (tok 0)) empty))) ≡ ast.none
+malformed _ _ = (refl, refl, refl)
+
+pub blocks : (next : Action Value) (a b c : Node) (u v : Tree Value) →
+    actions next py.r_statements 0 1 (alt 0 (seq (snoc nil (many
+        (snoc (snoc (snoc nil (val (ast.nodes [ a, b ]))) (val (ast.node c))) (val (ast.nodes [ c ]))))))) ≡
+        ast.nodes [ a, b, c ] ×
+    actions next py.r_decorators 0 1 (alt 0 (seq (snoc nil (many
+        (snoc (snoc nil (val (ast.node a))) (seq (snoc (snoc (snoc nil u) (val (ast.node b))) v))))))) ≡
+        ast.nodes [ b ]
+unfolding gather
+blocks _ _ _ _ _ _ = (refl, refl)
