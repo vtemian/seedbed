@@ -16,10 +16,11 @@ SRC = ROOT / "rattle/python/src"
 HEADER = """use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, token-Token as Token
 from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.PegBounds use may_stay
 from Rattle.seedbed_python.specs.PegSyntax use
     Syntax, expr, atom, soft, ref, opt, loop, separated, ahead, group, choose,
     end, next, commit, none, alternative
-from RattleGenerated.Prelude use Bool, Option, Some, None, false, true, eqb, ℕ
+from RattleGenerated.Prelude use Bool, Option, Some, None, false, true, eqb, refl, ℕ, ◌≡◌
 """
 
 
@@ -152,6 +153,9 @@ def render(source: str) -> str:
             rows.extend([f"rank {cases[name]} false = {plain}", f"rank {cases[name]} true = {seeded}"])
     rows.extend(["", "abbrev pub body : Rule → Syntax Rule expr"])
     rows.extend(f"body {cases[name]} = {tree}" for name, tree in bodies.items())
+    rows.extend(["", "pub advancing : (r : Rule) → may_stay (λ _. false) (body r) ≡ false",
+                 "unfolding may_stay"])
+    rows.extend(f"advancing {cases[name]} = refl" for name in bodies)
     return "\n".join(rows) + "\n"
 
 

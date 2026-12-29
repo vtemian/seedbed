@@ -1,0 +1,104 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use token-Token as Token
+from Rattle.seedbed_python.specs.Peg use Reply, Tree, action, grow
+from Rattle.seedbed_python.specs.PegBounds use
+    Fits, Safe, map_span, selected, cases_fit, on_hit, action_safe, grow_safe, may_stay, eval_safe
+from Rattle.seedbed_python.specs.PegRules use
+    Seeds, seeded, lookup, keep, reference, run, parse
+from Rattle.seedbed_python.specs.PegSyntax use Syntax, expr, bodies
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, true, false, cond, eqb, length, refl, ℕ, ⊤, ◌&&◌, ◌≡◌, ◌≤◌
+from std.List use [], ◌∷◌
+from std.Path use subst
+
+weaken : {A : Type 0} {n p : ℕ} {a b : Bool} (x : Reply A) →
+    (a ≡ true → b ≡ true) → Fits n p a x → Fits n p b x
+weaken x h = map_span x (λ _ span. (span.0, span.1, λ eq. h (span.2 eq)))
+
+mod _ {R V : Type 0} (eq : R → R → Bool) (nullable : R → Bool) where
+  mod _ (n : ℕ) where
+    unfoldable pub SeedFits : Seeds R V → Type 0
+    SeedFits [] = ⊤
+    SeedFits (s ∷ rest) =
+        ((r : R) → eq s.0 r ≡ true → Fits n s.1 (nullable r) s.2) × SeedFits rest
+
+    pub keep_fits : (leader : Option R) (ss : Seeds R V) →
+        SeedFits ss → SeedFits (keep eq leader ss)
+    unfolding keep SeedFits
+    keep_fits None _ _ = tt
+    keep_fits (Some _) [] _ = tt
+    keep_fits (Some l) (s ∷ rest) h = choose (eq s.0 l) (keep_fits (Some l) rest h.1)
+      where
+        tail : Seeds R V
+        tail = keep eq (Some l) rest
+
+        choose : (b : Bool) → SeedFits tail → SeedFits (cond b (s ∷ tail) tail)
+        choose true next = (h.0, next)
+        choose false next = next
+
+    pub lookup_fits : (ss : Seeds R V) (r : R) (p : ℕ) (fallback : Reply V) →
+        SeedFits ss → Fits n p (nullable r) fallback →
+        Fits n p (nullable r) (seeded (lookup eq ss r p) fallback)
+    unfolding lookup SeedFits
+    lookup_fits [] _ _ _ _ h = h
+    lookup_fits (s ∷ rest) r p fallback valid h =
+        choose (eq s.0 r && eqb s.1 p) refl (lookup_fits rest r p fallback valid.1 h)
+      where
+        choose : (b : Bool) → (eq s.0 r && eqb s.1 p) ≡ b →
+            Fits n p (nullable r) (seeded (lookup eq rest r p) fallback) →
+            Fits n p (nullable r) (seeded (cond b (Some s.2) (lookup eq rest r p)) fallback)
+        choose true found _ =
+            subst (λ q. Fits n q (nullable r) s.2) (grind only found) (valid.0 r (grind only found))
+        choose false _ next = next
+
+  mod _ (source : List ℕ) (xs : List Token) (left : R → Bool) (leader : R → Option R)
+      (grammar : R → Syntax R expr) (build : R → ℕ → ℕ → Tree V → V)
+      (sound : (r : R) → left r ≡ false → may_stay nullable (grammar r) ≡ true → nullable r ≡ true) where
+    abbrev Valid : Seeds R V → Type 0
+    Valid = SeedFits (length xs)
+
+    abbrev Bounded : (Seeds R V → R → ℕ → Reply V) → Type 0
+    Bounded f = (ss : Seeds R V) → Valid ss → (r : R) → Safe (length xs) (nullable r) (f ss r)
+
+    mod _ (call : Seeds R V → R → ℕ → Reply V) (ih : Bounded call) where
+      reference_safe : (ss : Seeds R V) → Valid ss → (r : R) →
+          Safe (length xs) (nullable r) (reference eq call ss r)
+      reference_safe ss valid r p bound =
+          let reply = call ss r p in
+          let h = lookup_fits (length xs) ss r p reply valid (ih ss valid r p bound) in
+          selected (seeded (lookup eq ss r p) reply) (λ _ _ found. on_hit h found) tt tt
+
+      abbrev read : Seeds R V → R → ℕ → Reply V
+      read ss r = action (build r) (bodies source xs grammar (reference eq call ss) r)
+
+      body_safe : (ss : Seeds R V) → Valid ss → (r : R) →
+          Safe (length xs) (may_stay nullable (grammar r)) (read ss r)
+      body_safe ss valid r =
+          action_safe (build r)
+            (eval_safe nullable source xs (reference eq call ss) (reference_safe ss valid) (grammar r))
+
+      expand_safe : (ss : Seeds R V) → Valid ss → (r : R) (p : ℕ) → p ≤ length xs →
+          Fits (length xs) p (nullable r)
+            (cond (left r) (grow xs (λ best. read ((r, p, best) ∷ ss) r p) p) (read ss r p))
+      unfolding SeedFits
+      expand_safe ss valid r p bound =
+          let round : Reply V → Reply V = λ best. read ((r, p, best) ∷ ss) r p in
+          cases_fit (left r)
+            (λ _. weaken (grow xs round p) (λ bad. absurd (grind only bad))
+              (grow_safe xs p (may_stay nullable (grammar r)) round
+                (λ best h. body_safe ((r, p, best) ∷ ss)
+                  ((λ _ _. weaken best (λ bad. absurd (grind only bad)) h), valid) r p bound)))
+            (λ ordinary. weaken (read ss r p) (sound r ordinary) (body_safe ss valid r p bound))
+
+    pub run_safe : (fuel : ℕ) →
+        Bounded (run eq xs left leader (bodies source xs grammar) build fuel)
+    unfolding run
+    run_safe zero _ _ _ _ _ = tt
+    run_safe (suc fuel) ss valid r p bound =
+        expand_safe (run eq xs left leader (bodies source xs grammar) build fuel)
+          (run_safe fuel) (keep eq (leader r) ss) (keep_fits (length xs) (leader r) ss valid) r p bound
+
+    pub parse_safe : (fuel : ℕ) (r : R) → Safe (length xs) (nullable r)
+        (parse eq xs left leader (bodies source xs grammar) build fuel r)
+    unfolding SeedFits
+    parse_safe fuel r = run_safe fuel [] tt r
