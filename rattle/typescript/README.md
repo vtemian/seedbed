@@ -4694,8 +4694,13 @@ before the comma. The production proof supplies a conditional type
 derivation for each of these calls. Recovery of missing types in
 speculative expression lists belongs to the separate `probe` goal.
 
-[ArgumentResult](specs/ArgumentResult.antt) covers all four exits of
-`parse_type_arguments`.
+All four exits of `parse_type_arguments` require both
+[ArgumentResult](specs/ArgumentResult.antt) and
+[PhraseResult.TypeArguments](specs/PhraseResult.antt). The second
+postcondition equates the returned state and result with a derivation
+in the recursive grammar at cap 256. Ordinary answers persist at
+larger caps. [Ready](specs/DepthRoom.antt) at phase 0 excludes depth
+exhaustion.
 
 [ReferenceOrigin](specs/ReferenceOrigin.antt) checks the optional keywords,
 import source, attributes and qualification. [ReferenceProduction](specs/ReferenceProduction.antt)

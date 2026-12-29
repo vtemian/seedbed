@@ -75,6 +75,26 @@ parser-types-parse_type_arguments-returns-clause-run known =
             known.loop-p.invariant.2.1
     ]
 
+pub parser-types-parse_type_arguments-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_type_arguments-returns-in_err-expect-clause-grammar known =
+    checked-phrase.arguments (parser-types-parse_type_arguments-returns-in_err-expect-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_type_arguments-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_type_arguments-returns-in_err-parse_type-clause-grammar known =
+    checked-phrase.arguments (parser-types-parse_type_arguments-returns-in_err-parse_type-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_type_arguments-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_type_arguments-returns-in_err-progress-clause-grammar known =
+    checked-phrase.arguments (parser-types-parse_type_arguments-returns-in_err-progress-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-clause-grammar :
+    needs.parser-types-parse_type_arguments-returns-clause-grammar-goal
+parser-types-parse_type_arguments-returns-clause-grammar known =
+    checked-phrase.arguments (parser-types-parse_type_arguments-returns-clause-run known)
+
 pub parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation :
     needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation-goal
 parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation known =

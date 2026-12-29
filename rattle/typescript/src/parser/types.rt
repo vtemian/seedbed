@@ -310,6 +310,7 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
     ensures derivation { ty.Arguments p.old p.new result }
     ensures choice { argument_result.Result 256 p.old p.new result }
     ensures run { links.Run (links.type-arguments p.old p.new result) }
+    ensures grammar { checked_phrase.TypeArguments 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → argument_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
