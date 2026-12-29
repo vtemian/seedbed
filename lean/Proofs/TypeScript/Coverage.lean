@@ -76,6 +76,7 @@ import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.FullFileName
+import Proofs.TypeScript.JavaScript.FileKind
 import Proofs.TypeScript.Parser.FullPragma
 import Proofs.TypeScript.Parser.FullFileModule
 import Proofs.TypeScript.Parser.FullFileReadSelected
@@ -703,6 +704,26 @@ theorem coverage.of_name : ∀ (src : Slice U8) (path : String)
     parser.full.file_name.of_name src ⦃ kind =>
       kind.map parser.full.file.FileKind.spec = Spec.TypeScript.FileKind.ofName path ⦄ :=
   @parser.full.file_name.of_name_spec
+
+theorem coverage.javascript_of_name : ∀ (src : Slice U8),
+    parser.full.javascript.of_name src ⦃ kind =>
+      kind.map parser.full.javascript.FileKind.spec = Spec.TypeScript.JavaScript.FileKind.ofBytes (specSource src) ⦄ :=
+  @parser.full.javascript.javascript_of_name_spec
+
+theorem coverage.javascript_source_type : ∀ (kind : parser.full.javascript.FileKind)
+    (base : parser.full.javascript.SourceType),
+    kind.source_type base ⦃ r => r.spec = kind.spec.sourceType base.spec ⦄ :=
+  @parser.full.javascript.javascript_source_type_spec
+
+theorem coverage.javascript_scanner_mode : ∀ (kind : parser.full.javascript.FileKind),
+    kind.scanner_mode ⦃ r => specMode r = kind.spec.scannerMode ⦄ :=
+  @parser.full.javascript.javascript_scanner_mode_spec
+
+theorem coverage.javascript_disjoint : ∀ (src : Slice U8) (path : String)
+    (_ : specSource src = Spec.Lexical.utf8_text path),
+    parser.full.javascript.of_name src ⦃ js =>
+      parser.full.file_name.of_name src ⦃ ts => js ≠ none → ts = none ⦄ ⦄ :=
+  @parser.full.javascript.javascript_disjoint_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

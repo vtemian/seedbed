@@ -78,14 +78,15 @@ private theorem valid_scalar (c : Char) : Spec.Lexical.scalar_value c.toNat = tr
   · have le : c.toNat ≤ 0x10ffff := Nat.le_of_lt_succ bound
     simp [Spec.Lexical.scalar_value, le, Nat.not_le.mpr hi]
 
-private theorem codes_of_text (cs : List Char) (p : Nat) :
+theorem codes_of_text (cs : List Char) (p : Nat) :
     let data := cs.flatMap fun c => Spec.Lexical.utf8 c.toNat
     let decoded := Spec.Lexical.characters data
     (decoded.map Prod.snd).sum = data.length ∧
       ((Full.pragmaChars p decoded).map (convert true)).map Full.PragmaChar.code =
-        (cs.map fun c => if c = '\\' then '/' else c).map Char.toNat := by
+        (cs.map fun c => if c = '\\' then '/' else c).map Char.toNat ∧
+      (decoded.map fun x => Char.ofNat x.1) = cs := by
   induction cs generalizing p with
-  | nil => exact ⟨rfl, rfl⟩
+  | nil => exact ⟨rfl, rfl, rfl⟩
   | cons c cs ih =>
     let bytes := Spec.Lexical.utf8 c.toNat
     let tail := cs.flatMap fun d => Spec.Lexical.utf8 d.toNat
@@ -100,8 +101,8 @@ private theorem codes_of_text (cs : List Char) (p : Nat) :
       charEq]
     simp only [show Spec.Lexical.utf8 c.toNat = bytes from rfl, List.drop_left,
       Full.pragmaChars, List.map_cons, first, List.sum_cons, List.length_append]
-    rw [rest.1, rest.2]
-    exact ⟨rfl, rfl⟩
+    rw [rest.1, rest.2.1, rest.2.2, Char.ofNat_toNat]
+    exact ⟨rfl, rfl, rfl⟩
 
 theorem of_name_spec (src : Slice U8) (path : String) (enc : specSource src = Spec.Lexical.utf8_text path) :
     of_name src ⦃ kind => kind.map file.FileKind.spec = FileKind.ofName path ⦄ := by
@@ -125,7 +126,7 @@ theorem of_name_spec (src : Slice U8) (path : String) (enc : specSource src = Sp
         List.drop_zero, Nat.sub_zero]
       have len : (Slice.len src).val = (specSource src).length := by simp [specSource]
       rw [len, List.take_length, enc]
-      exact text.2
+      exact text.2.1
     rw [FileKind.ofName_eq]
     exact classify_spec _ rel
 

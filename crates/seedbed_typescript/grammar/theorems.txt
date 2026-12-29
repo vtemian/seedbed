@@ -95,6 +95,10 @@ jsx_text	seedbed_typescript.scanner.jsx.scan_jsx_text_spec	Proofs.TypeScript.Lex
 -	seedbed_typescript.parser.driver.probe_complete_spec	Proofs.TypeScript.Parser.DriverReady	seedbed_typescript.coverage.probe_complete
 -	seedbed_typescript.parser.full.file.first_pass_spec	Proofs.TypeScript.Parser.FullFileFirst	seedbed_typescript.coverage.first_pass
 -	seedbed_typescript.parser.full.file_name.of_name_spec	Proofs.TypeScript.Parser.FullFileName	seedbed_typescript.coverage.of_name
+-	seedbed_typescript.parser.full.javascript.javascript_of_name_spec	Proofs.TypeScript.JavaScript.FileKind	seedbed_typescript.coverage.javascript_of_name
+-	seedbed_typescript.parser.full.javascript.javascript_source_type_spec	Proofs.TypeScript.JavaScript.FileKind	seedbed_typescript.coverage.javascript_source_type
+-	seedbed_typescript.parser.full.javascript.javascript_scanner_mode_spec	Proofs.TypeScript.JavaScript.FileKind	seedbed_typescript.coverage.javascript_scanner_mode
+-	seedbed_typescript.parser.full.javascript.javascript_disjoint_spec	Proofs.TypeScript.JavaScript.FileKind	seedbed_typescript.coverage.javascript_disjoint
 -	seedbed_typescript.parser.full.pragma.issues_spec	Proofs.TypeScript.Parser.FullPragma	seedbed_typescript.coverage.issues
 -	seedbed_typescript.parser.full.pragma.first_spec	Proofs.TypeScript.Parser.FullPragma	seedbed_typescript.coverage.first
 -	seedbed_typescript.parser.full.file_module.select_spec	Proofs.TypeScript.Parser.FullFileModule	seedbed_typescript.coverage.select

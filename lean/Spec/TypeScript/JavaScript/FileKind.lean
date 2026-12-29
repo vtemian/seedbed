@@ -1,4 +1,5 @@
 import Spec.TypeScript.FileNameRun
+import Spec.TypeScript.Lexical.Utf8
 
 namespace Spec.TypeScript.JavaScript
 
@@ -22,6 +23,11 @@ def classify (path : List Char) : Option FileKind :=
 
 def ofName (name : String) : Option FileKind :=
   classify (TypeScript.FileKind.pathChars name)
+
+def ofBytes (src : Source) : Option FileKind :=
+  match validateUtf8 src 0 with
+  | some _ => none
+  | none => ofName (String.ofList ((Lexical.characters src).map fun x => Char.ofNat x.1))
 
 def sourceType (kind : FileKind) (defaultType : SourceType) : SourceType :=
   match kind with
@@ -81,6 +87,9 @@ example : ofName "view.tsx" = none := by decide +kernel
 example : ofName "dir.js/" = none := by decide +kernel
 example : ofName "app.JS" = none := by decide +kernel
 example : ofName "app.js?x" = none := by decide +kernel
+example : ofBytes (Lexical.utf8_text "𐐀.jsx") = some .jsx := by decide +kernel
+example : ofBytes [255, 46, 106, 115] = none := by decide +kernel
+example : ofBytes [46, 106, 115, 192, 128] = none := by decide +kernel
 
 end FileKind
 

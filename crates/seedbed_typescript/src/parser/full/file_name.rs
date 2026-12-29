@@ -15,11 +15,11 @@ fn boundary(path: &[Glyph]) -> usize {
     stop
 }
 
-fn basename(path: &[Glyph]) -> &[Glyph] {
+pub(super) fn basename(path: &[Glyph]) -> &[Glyph] {
     drop_units(path, boundary(path))
 }
 
-fn suffix(base: &[Glyph], key: &[u8]) -> bool {
+pub(super) fn suffix(base: &[Glyph], key: &[u8]) -> bool {
     if base.len() < key.len() {
         return false;
     }

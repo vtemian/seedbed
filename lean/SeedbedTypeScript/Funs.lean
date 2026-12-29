@@ -671,7 +671,7 @@ def parser.full.check_view.one
   ok { role := role, value := (parser.full.check_view.Value.One child) }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 610:4-616:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 611:4-617:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -19715,7 +19715,7 @@ def parser.full.source_file.SourceFile.span
   ok self.range
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 120:4-140:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 121:4-141:5
     Visibility: public -/
 def parser.full.Context.root : Result parser.full.Context := do
   ok
@@ -123189,7 +123189,7 @@ def check.overload_check.siblings
   ok { owner := (some owner), slot, list }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::NodeId}::same]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 167:4-169:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 168:4-170:5 -/
 def parser.full.NodeId.same
   (self : parser.full.NodeId) (other : parser.full.NodeId) : Result Bool := do
   ok (self = other)
@@ -162892,7 +162892,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 596:4-607:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 597:4-608:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -173539,7 +173539,7 @@ def parser.driver.array.Spread.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Request}::fresh_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 152:4-156:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 153:4-157:5 -/
 def parser.full.Request.fresh_assignment
   (self : parser.full.Request) (pos : Std.Usize) :
   Result parser.full.Request
@@ -200242,7 +200242,7 @@ def parser.driver.jsx_key.spelling
   else ok false
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::NodeId}::before]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 163:4-165:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 164:4-166:5 -/
 def parser.full.NodeId.before
   (self : parser.full.NodeId) (other : parser.full.NodeId) : Result Bool := do
   ok (self < other)
@@ -205815,7 +205815,7 @@ def parser.driver.memory.Memory.new
     }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node_count]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 583:4-585:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 584:4-586:5 -/
 def parser.full.Parser.node_count
   (self : parser.full.Parser) : Result Std.Usize := do
   ok (alloc.vec.Vec.len self.nodes)
@@ -229427,7 +229427,7 @@ def parser.full.file_hints.candidates
     false)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 588:4-594:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 589:4-595:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
@@ -232053,6 +232053,133 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.file_text.Glyph.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 7:9-7:14
+    Visibility: public -/
+def parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
+  (self : parser.full.javascript.SourceType) :
+  Result parser.full.javascript.SourceType
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 7:9-7:14 -/
+@[reducible]
+def parser.full.javascript.SourceType.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.javascript.SourceType := {
+  clone := parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::SourceType}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 7:16-7:20 -/
+@[reducible]
+def parser.full.javascript.SourceType.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.javascript.SourceType := {
+  cloneInst := parser.full.javascript.SourceType.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 13:9-13:14
+    Visibility: public -/
+def parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
+  (self : parser.full.javascript.FileKind) :
+  Result parser.full.javascript.FileKind
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 13:9-13:14 -/
+@[reducible]
+def parser.full.javascript.FileKind.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.javascript.FileKind := {
+  clone := parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::FileKind}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 13:16-13:20 -/
+@[reducible]
+def parser.full.javascript.FileKind.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.javascript.FileKind := {
+  cloneInst := parser.full.javascript.FileKind.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::source_type]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 23:4-29:5
+    Visibility: public -/
+def parser.full.javascript.FileKind.source_type
+  (self : parser.full.javascript.FileKind)
+  (default_type : parser.full.javascript.SourceType) :
+  Result parser.full.javascript.SourceType
+  := do
+  match self with
+  | parser.full.javascript.FileKind.Js => ok default_type
+  | parser.full.javascript.FileKind.Mjs =>
+    ok parser.full.javascript.SourceType.Module
+  | parser.full.javascript.FileKind.Cjs =>
+    ok parser.full.javascript.SourceType.Script
+  | parser.full.javascript.FileKind.Jsx => ok default_type
+
+/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::scanner_mode]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 32:4-37:5
+    Visibility: public -/
+def parser.full.javascript.FileKind.scanner_mode
+  (self : parser.full.javascript.FileKind) : Result token.Mode := do
+  match self with
+  | parser.full.javascript.FileKind.Js => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Mjs => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Cjs => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Jsx => ok token.Mode.Tsx
+
+/-- [seedbed_typescript::parser::full::javascript::classify]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 40:0-53:1 -/
+def parser.full.javascript.classify
+  (path : Slice parser.full.file_text.Glyph) :
+  Result (Option parser.full.javascript.FileKind)
+  := do
+  let base ← parser.full.file_name.basename path
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 46#u8, 106#u8, 115#u8 ]))
+  let b ← parser.full.file_name.suffix base s
+  if b
+  then ok (some parser.full.javascript.FileKind.Js)
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 46#u8, 109#u8, 106#u8, 115#u8 ]))
+    let b1 ← parser.full.file_name.suffix base s1
+    if b1
+    then ok (some parser.full.javascript.FileKind.Mjs)
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 46#u8, 99#u8, 106#u8, 115#u8 ]))
+      let b2 ← parser.full.file_name.suffix base s2
+      if b2
+      then ok (some parser.full.javascript.FileKind.Cjs)
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 46#u8, 106#u8, 115#u8, 120#u8 ]))
+        let b3 ← parser.full.file_name.suffix base s3
+        if b3
+        then ok (some parser.full.javascript.FileKind.Jsx)
+        else ok none
+
+/-- [seedbed_typescript::parser::full::javascript::of_name]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 56:0-65:1
+    Visibility: public -/
+def parser.full.javascript.of_name
+  (path : Slice Std.U8) : Result (Option parser.full.javascript.FileKind) := do
+  let r ← scanner.utf8.validate_utf8 path 0#usize
+  match r with
+  | core.result.Result.Ok _ =>
+    let i := Slice.len path
+    let v ←
+      parser.full.file_text.units path { start := 0#usize, stop := i } true
+    let s := alloc.vec.Vec.deref v
+    parser.full.javascript.classify s
+  | core.result.Result.Err _ => ok none
+
 /-- [seedbed_typescript::parser::full::names::{impl core::clone::Clone for seedbed_typescript::parser::full::names::Status}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 4:9-4:14
     Visibility: public -/
@@ -232370,7 +232497,7 @@ def parser.full.source_file.SourceFile.trace
   ok self.parser.log
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:9-77:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 78:9-78:14
     Visibility: public -/
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   (self : parser.full.ClassMemberFlags) :
@@ -232379,7 +232506,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:9-77:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 78:9-78:14 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ClassMemberFlags := {
@@ -232387,7 +232514,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:16-77:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 78:16-78:20 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ClassMemberFlags := {
@@ -232395,14 +232522,14 @@ def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 84:9-84:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 85:9-85:14
     Visibility: public -/
 def parser.full.JsxEntry.Insts.CoreCloneClone.clone
   (self : parser.full.JsxEntry) : Result parser.full.JsxEntry := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 84:9-84:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 85:9-85:14 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
   parser.full.JsxEntry := {
@@ -232410,7 +232537,7 @@ def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 84:16-84:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 85:16-85:20 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.JsxEntry := {
@@ -232418,14 +232545,14 @@ def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 93:9-93:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 94:9-94:14
     Visibility: public -/
 def parser.full.Context.Insts.CoreCloneClone.clone
   (self : parser.full.Context) : Result parser.full.Context := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 93:9-93:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 94:9-94:14 -/
 @[reducible]
 def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Context := {
@@ -232433,7 +232560,7 @@ def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 93:16-93:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 94:16-94:20 -/
 @[reducible]
 def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Context := {
@@ -232441,14 +232568,14 @@ def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:9-143:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 144:9-144:14
     Visibility: public -/
 def parser.full.Request.Insts.CoreCloneClone.clone
   (self : parser.full.Request) : Result parser.full.Request := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:9-143:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 144:9-144:14 -/
 @[reducible]
 def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Request := {
@@ -232456,7 +232583,7 @@ def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:16-143:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 144:16-144:20 -/
 @[reducible]
 def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Request := {
@@ -232464,14 +232591,14 @@ def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:9-159:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:9-160:14
     Visibility: public -/
 def parser.full.NodeId.Insts.CoreCloneClone.clone
   (self : parser.full.NodeId) : Result parser.full.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:9-159:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:9-160:14 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
   parser.full.NodeId := {
@@ -232479,7 +232606,7 @@ def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:16-159:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:16-160:20 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.NodeId := {
@@ -232487,14 +232614,14 @@ def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 178:9-178:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:9-179:14
     Visibility: public -/
 def parser.full.ImportPhase.Insts.CoreCloneClone.clone
   (self : parser.full.ImportPhase) : Result parser.full.ImportPhase := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 178:9-178:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:9-179:14 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ImportPhase := {
@@ -232502,7 +232629,7 @@ def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 178:16-178:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:16-179:20 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ImportPhase := {
@@ -232510,14 +232637,14 @@ def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 185:9-185:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:9-186:14
     Visibility: public -/
 def parser.full.TypeOperator.Insts.CoreCloneClone.clone
   (self : parser.full.TypeOperator) : Result parser.full.TypeOperator := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 185:9-185:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:9-186:14 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
   parser.full.TypeOperator := {
@@ -232525,7 +232652,7 @@ def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 185:16-185:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:16-186:20 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.TypeOperator := {
@@ -232533,7 +232660,7 @@ def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 212:9-212:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 213:9-213:14
     Visibility: public -/
 def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   (self : parser.full.DeclarationKind) :
@@ -232542,7 +232669,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 212:9-212:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 213:9-213:14 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
   parser.full.DeclarationKind := {
@@ -232550,7 +232677,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 212:16-212:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 213:16-213:20 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.DeclarationKind := {
@@ -232558,14 +232685,14 @@ def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 570:9-570:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 571:9-571:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 570:9-570:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 571:9-571:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -232573,7 +232700,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 570:16-570:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 571:16-571:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
