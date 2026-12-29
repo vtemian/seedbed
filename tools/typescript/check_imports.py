@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -18,13 +19,13 @@ def is_builtin(name: str, root: Path, lib: Path) -> bool:
     return (lib / module.with_suffix(".olean")).is_file()
 
 
-def check_imports(root: Path) -> list[str]:
-    spec = root / "Spec" / "TypeScript"
+def check_imports(root: Path, language: str = "TypeScript") -> list[str]:
+    spec = root / "Spec" / language
     files = sorted(spec.rglob("*.lean"))
     if spec.with_suffix(".lean").is_file():
         files.append(spec.with_suffix(".lean"))
     if not files:
-        return ["No Lean modules found for Spec.TypeScript"]
+        return [f"No Lean modules found for Spec.{language}"]
 
     shared = root / "Spec" / "Lexical" / "SourceCharacter.lean"
     if shared.is_file():
@@ -42,12 +43,14 @@ def check_imports(root: Path) -> list[str]:
         allowed = set() if path == shared else modules
         for name in sorted(names - allowed):
             if not is_builtin(name, root, lib):
-                findings.append(f"{path.relative_to(root)}: forbidden TypeScript spec import {name}")
+                findings.append(f"{path.relative_to(root)}: forbidden {language} spec import {name}")
     return findings
 
 
 if __name__ == "__main__":
-    errors = check_imports(LEAN)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--language", choices=("TypeScript", "Rust"), default="TypeScript")
+    errors = check_imports(LEAN, parser.parse_args().language)
     for error in errors:
         print(error, file=sys.stderr)
     sys.exit(1 if errors else 0)

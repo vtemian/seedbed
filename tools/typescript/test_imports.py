@@ -29,6 +29,25 @@ class ImportTests(unittest.TestCase):
         self.write("Spec/TypeScript/Source.lean", "def size := 1")
         self.assertEqual(check_imports(self.root), [])
 
+    def test_rust_requires_its_own_specification_and_allows_shared_characters(self) -> None:
+        self.write(self.shared, "import Init")
+        self.write("Spec/TypeScript/Source.lean", "import Init")
+        self.assertEqual(check_imports(self.root, "Rust"), ["No Lean modules found for Spec.Rust"])
+        self.write("Spec/Rust.lean", "import Spec.Rust.Input")
+        self.write("Spec/Rust/Input.lean", "import Spec.Lexical.SourceCharacter\nimport Std")
+        self.assertEqual(check_imports(self.root, "Rust"), [])
+
+    def test_language_specifications_are_isolated(self) -> None:
+        self.write("Spec/TypeScript/Source.lean", "import Spec.Rust.Input")
+        imports = ["Spec.TypeScript.Source", "SeedbedRust.Funs", "Proofs.Rust.Input", "Aeneas"]
+        self.write("Spec/Rust/Input.lean", "\n".join(f"import {name}" for name in imports))
+        self.assertEqual(check_imports(self.root), [
+            "Spec/TypeScript/Source.lean: forbidden TypeScript spec import Spec.Rust.Input",
+        ])
+        self.assertCountEqual(check_imports(self.root, "Rust"), [
+            f"Spec/Rust/Input.lean: forbidden Rust spec import {name}" for name in imports
+        ])
+
     def test_only_shared_character_spec_is_allowed_and_must_exist(self) -> None:
         self.write("Spec/TypeScript/Source.lean", "import Spec.Lexical.SourceCharacter")
         self.assertIn("Spec.Lexical.SourceCharacter", check_imports(self.root)[0])
