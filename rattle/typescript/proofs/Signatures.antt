@@ -652,6 +652,31 @@ parser-types-parse_type_parameters-returns-clause-derivation known =
           known.loop-p.invariant.2.1
     ]
 
+pub parser-types-parse_type_parameters-returns-then-not-eat-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-grammar-goal
+parser-types-parse_type_parameters-returns-then-not-eat-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-grammar-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-grammar-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_type_parameters-returns-in_err-progress-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-in_err-progress-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-clause-grammar-goal
+parser-types-parse_type_parameters-returns-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-clause-derivation known).1
+
 pub parser-expression-constraint_value-returns-in_err-enter-clause-derivation :
     needs.parser-expression-constraint_value-returns-in_err-enter-clause-derivation-goal
 parser-expression-constraint_value-returns-in_err-enter-clause-derivation known =

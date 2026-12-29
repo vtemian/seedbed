@@ -4718,6 +4718,14 @@ the successful field layout under the cursor premise. The proof uses
 the existing modifier, unary expression and scanner relations. The
 compiler inventory tracks the open dependencies separately.
 
+[PhraseResult.TypeParameters](specs/PhraseResult.antt) also requires every
+return to match the recursively expanded list grammar at depth limit 256.
+A candidate parser state and result match the returned pair if and only if
+the grammar derives them in the caller's conditional type mode. Hardcoding
+that mode to `true` in the postcondition broke all five proofs. An ordinary
+answer persists at larger limits. A valid, fresh cursor with the phase-zero
+budget excludes depth exhaustion.
+
 [ArgumentDecision](specs/ArgumentDecision.antt) connects `split_less`
 to the compiler's scanner rescan. On a valid cursor, a shift opens an
 angle at its first byte. [ArgumentProduction](specs/ArgumentProduction.antt)
