@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use inl, inr, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, both, provided
+
+pub data Same (x y : Calls) : Type 0 where
+    holds : ((g : Goal) → Need x g ↔ Need y g) → Same x y
+
+pub read : {x y : Calls} → Same x y → (g : Goal) → Need x g ↔ Need y g
+read (holds d) = d
+
+pub equal : {x y : Calls} → x ≡ y → Same x y
+equal eq = holds (λ _. rw eq (λ h. h, λ h. h))
+
+pub join : {a b c d : Calls} → Same a c → Same b d → Same (both a b) (both c d)
+join l r = holds (λ g.
+    (λ h. elim h [ | inl x ↦ inl ((read l g).0 x) | inr y ↦ inr ((read r g).0 y) ],
+     λ h. elim h [ | inl x ↦ inl ((read l g).1 x) | inr y ↦ inr ((read r g).1 y) ]))
+
+pub guard : {p : Type 0} {x y : p → Calls} → ((h : p) → Same (x h) (y h)) →
+    Same (provided p x) (provided p y)
+guard f = holds (λ g.
+    (λ v. (v.0, (read (f v.0) g).0 v.1), λ v. (v.0, (read (f v.0) g).1 v.1)))
