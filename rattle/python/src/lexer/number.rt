@@ -2,6 +2,7 @@ use crate::error::LexError;
 use crate::lexer::cursor::{byte_at, is_digit, is_name_continue};
 
 ghost { use Rattle.seedbed_python.specs.Numbers as numbers };
+ghost { use Rattle.seedbed_python.specs.Numerals as numerals };
 ghost { from native.List use get_or };
 
 #[derive(Clone, Copy)]
@@ -25,6 +26,7 @@ pub(crate) fn starts_number(source: &[u8], start: usize) -> bool
 pub(crate) fn lex_number(source: &[u8], start: usize) -> Result<usize, LexError>
     requires { start < length source.now }
     ensures { numbers.Span source.now start (start + 1) result }
+    ensures exact { result ≡ numerals.read source.now start }
 {
     let first = source[start];
     if first == b'.' {
@@ -97,6 +99,7 @@ fn scan_groups(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexEr
     requires { start ≤ length source.now }
     ensures { numbers.Span source.now start start result }
     ensures groups { numbers.Groups source.now radix start result }
+    ensures exact { result ≡ numerals.groups source.now radix start }
 {
     let mut pos = scan_radix(source, start, radix);
     while pos < source.len() && source[pos] == b'_' {
@@ -111,6 +114,7 @@ fn scan_groups(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexEr
 #[total]
 fn skip_byte(source: &[u8], pos: usize, lower: u8, upper: u8) -> usize
     ensures { pos ≤ result × result ≤ pos + 1 × (pos ≤ length source.now → result ≤ length source.now) }
+    ensures exact { result ≡ numerals.skip source.now pos lower upper }
     ensures skipped {
         (result ≡ pos + 1) ↔ (pos < length source.now ×
             ((get_or source.now pos 0 ≡ lower) ⊎ (get_or source.now pos 0 ≡ upper)))
@@ -127,6 +131,7 @@ fn skip_byte(source: &[u8], pos: usize, lower: u8, upper: u8) -> usize
 fn lex_prefixed(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexError>
     requires { start ≤ length source.now }
     ensures { numbers.Span source.now start start result }
+    ensures exact { result ≡ numerals.prefixed source.now start radix }
 {
     let first = skip_byte(source, start, b'_', b'_');
     if !in_radix(radix, byte_at(source, first)) {
@@ -143,6 +148,7 @@ fn lex_prefixed(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexE
 fn lex_decimal(source: &[u8], start: usize) -> Result<usize, LexError>
     requires { start < length source.now }
     ensures { numbers.Span source.now start (start + 1) result }
+    ensures exact { result ≡ numerals.decimal source.now start }
 {
     let end = scan_groups(source, start + 1, Radix::Decimal)?;
     if !is_float_tail(byte_at(source, end))
@@ -169,6 +175,7 @@ fn is_float_tail(byte: u8) -> bool
 pub(crate) fn only_zeros(source: &[u8], start: usize, end: usize) -> bool
     requires { end ≤ length source.now }
     ensures { (result ≡ true) ↔ numbers.Zeros source.now start end }
+    ensures exact { start ≤ end → result ≡ numerals.zeros source.now start (end - start) }
 {
     let mut pos = start;
     while pos < end {
@@ -184,6 +191,7 @@ pub(crate) fn only_zeros(source: &[u8], start: usize, end: usize) -> bool
 fn lex_fraction(source: &[u8], start: usize) -> Result<usize, LexError>
     requires { start ≤ length source.now }
     ensures { numbers.Span source.now start start result }
+    ensures exact { result ≡ numerals.fraction source.now start }
 {
     let end = if is_digit(byte_at(source, start)) {
         scan_groups(source, start, Radix::Decimal)?
@@ -197,6 +205,7 @@ fn lex_fraction(source: &[u8], start: usize) -> Result<usize, LexError>
 fn lex_exponent(source: &[u8], start: usize) -> Result<usize, LexError>
     requires { start ≤ length source.now }
     ensures { numbers.Span source.now start start result }
+    ensures exact { result ≡ numerals.exponent source.now start }
 {
     let after = skip_byte(source, start, b'e', b'E');
     if after == start {
@@ -217,6 +226,7 @@ fn lex_exponent(source: &[u8], start: usize) -> Result<usize, LexError>
 fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError>
     requires { start ≤ length source.now }
     ensures { numbers.Span source.now start start result }
+    ensures exact { result ≡ numerals.imaginary source.now start }
 {
     end_of_number(source, skip_byte(source, start, b'j', b'J'))
 }
@@ -224,6 +234,7 @@ fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError>
 #[total]
 fn end_of_number(source: &[u8], end: usize) -> Result<usize, LexError>
     ensures { (result ≡ Ok end) ⊎ (result ≡ Err (types.UnexpectedByte end)) }
+    ensures exact { result ≡ numerals.finish source.now end }
     ensures accepted {
         (result ≡ Ok end) ↔ (numbers.Delimiter source.now end ⊎ numbers.Keyword source.now end)
     }

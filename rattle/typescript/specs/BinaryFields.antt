@@ -8,6 +8,8 @@ from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.CompilerOperators use rank, Operand
+pub from Rattle.seedbed_typescript.specs.InfixDecision use Binding
+from Rattle.seedbed_typescript.specs.InfixDecisionProof cap use agrees, threshold
 use Rattle.seedbed_typescript.specs.UnaryFields cap as unary
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
@@ -20,14 +22,8 @@ from Rattle.seedbed_typescript.specs.AssignmentSpelling use Settled, Exact, exac
 abbrev pub Rank : ℕ → ℕ → Type 0
 Rank minimum k = 0 < rank k × minimum ≤ rank k
 
-agrees : (k : ℕ) → precedence k ≡ rank k
-agrees k = grind
-
 eligible : {limit : ℕ} {p : Parser} → Eligible limit p → Rank limit p.token.kind
 eligible {limit} {p} test = rw (← agrees p.token.kind) (test.0.0, test.0.1)
-
-abbrev pub Binding : ℕ → ℕ → Type 0
-Binding k next = (other : ℕ) → (next ≤ other) ↔ Operand k (rank k) other
 
 abbrev pub Left : ℕ → ℕ → Type 0
 Left prior k = (prior ≡ 0) ⊎ ¬ (Operand prior (rank prior) (rank k))
@@ -94,7 +90,7 @@ prefix (pair {next = min} {a} {b} {rhs} {stop} {c} pre (op, (scan, test, x, y, t
     let k = op.token.kind in
     let before = merge a op rhs out (leaf k op rhs token) in
     let v = add nil 227 a.token.start stop.end (join (add left.0 k op.token.start op.token.end nil) right.0) in
-    let bind : Binding k min = λ other. grind only (next, agrees k) in
+    let bind = (threshold k min).0 next in
     let end : c.end ≡ stop.end = grind only (eq) in
     (v, k, rw end (binary left.2 (left.4 op scan test) (eligible {p = op} test) x y bind right.1.1),
         grind only (end, finish a stop c 227 (merge a rhs stop before right.2) eq), boundary {a = a} child bind eq)

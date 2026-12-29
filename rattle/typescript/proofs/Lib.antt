@@ -62,17 +62,21 @@ use Rattle.seedbed_typescript.specs.RawDriver as reference
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-computed-goal
 use Rattle.seedbed_typescript.specs.SelectDriver as selection
 use Rattle.seedbed_typescript.specs.LookProof as look
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-quick_name-returns-clause-frame-goal,
+    parser-impl-Parser-a-quick_name-returns-clause-transition-goal
+use Rattle.seedbed_typescript.specs.FastName as fast-name
 use Rattle.seedbed_typescript.specs.DocScan as doc-scan
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal, lexer-tokenize-returns-clause-first-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-marker-clause-spelling-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-clause-spelling-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-kind-eq0-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-then-matches-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-then-b-eq35-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-then-marker-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-then-kind-eq0-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
     lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
     lexer-space-returns-clause-trace-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal,
+    lexer-tokenize-prove-goal, lexer-tokenize-prove-2-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant-returns-then-code-ne0-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant_in-returns-then-kind-eq42-clause-scan-goal,
     parser-significant_in-returns-clause-scan-goal
@@ -105,12 +109,17 @@ from Rattle.seedbed_typescript.specs.Tokens use Run, at
 from RattleGenerated.Prelude use
     List, [], ◌∷◌, length, true, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
 
+from Rattle.seedbed_typescript.crate.needs use parser-expression-take_property-returns-then-source-ne92-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-emit-returns-clause-frame-goal,
+    parser-impl-Parser-a-emit-returns-clause-transition-goal
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
 use Rattle.seedbed_typescript.specs.Arrows as arrow
-from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal,
+    parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
-from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal,
+    parser-expression-arrow_start-returns-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
 use Rattle.seedbed_typescript.specs.Modules as modules
@@ -126,10 +135,12 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-init-goal,
     parser-expression-parse_binary-loop-op-preserved-goal,
     parser-expression-parse_binary-returns-clause-derivation-goal,
+    parser-expression-parse_binary-returns-clause-grammar-goal,
     parser-expression-parse_binary-returns-clause-fields-goal,
     parser-expression-parse_binary-returns-clause-compiler-goal
 use Rattle.seedbed_typescript.specs.BinaryAgreement 256 as binary-schema
 use Rattle.seedbed_typescript.specs.BinaryFields 256 as infix-fields
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.Binary as binary
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
@@ -192,16 +203,35 @@ mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t
         ])
 
 pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
-lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.new-tokens.ensures.value scan.begin)
+lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.with_capacity-tokens.ensures.value scan.begin)
+
+pub lexer-tokenize-prove {𝓁} : lexer-tokenize-prove-goal {𝓁}
+lexer-tokenize-prove known =
+    (grind, grind, λ lt.
+        (grind, grind, grind, grind with_elements,
+         λ _. (grind, grind, grind, scan.ascii-end (scan.narrow (grind with_elements)) (grind with_elements)),
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements, grind with_elements))
+
+pub lexer-tokenize-prove-2 {𝓁} : lexer-tokenize-prove-2-goal {𝓁}
+lexer-tokenize-prove-2 known =
+    elim known.after-if-source-eq32.branch [
+      | inl gap ↦
+        let d = gap.new-gap.ensures.value in
+        let run = push _ _ known.loop-i.invariant.1 gap.new-gap.result (grind) d.1 (grind) in
+        let trail = scan.next known.loop-i.invariant.2 gap.prove (grind with_elements) in
+        (grind only (gap, run), grind only (gap, trail))
+      | inr plain ↦ grind only (plain, known.loop-i.invariant)
+    ]
 
 pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
 lexer-tokenize-loop-i-preserved known =
     let step = known.scan-token.ensures.value.1 (grind with_elements) in
-    let run = known.loop-i.invariant.1 in
-    (step.1, rw known.push.ensures.value
+    let run = known.prove-2.0 in
+    (step.1, rw known.push-2.ensures.value
       (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2),
-      rw known.push.ensures.value
-        (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling.0 (grind with_elements)))
+      rw known.push-2.ensures.value
+        (scan.next known.prove-2.1 known.scan-token.ensures.spelling.0 (grind with_elements)))
 
 pub lexer-tokenize-returns-clause-trace {𝓁} : lexer-tokenize-returns-clause-trace-goal {𝓁}
 lexer-tokenize-returns-clause-trace known = tokenProof.exact (grind default_tactic)
@@ -325,7 +355,8 @@ parser-impl-Parser-a-leaf-returns-clause-decision known =
 pub parser-impl-Parser-a-reset-returns-clause-restart {𝓁} :
     parser-impl-Parser-a-reset-returns-clause-restart-goal {𝓁}
 parser-impl-Parser-a-reset-returns-clause-restart known =
-    doc-scan.restart (grind)
+    doc-scan.restart ((known.significant_in-seen.ensures.scan.4.0,
+        grind only (known.end-self, known.if-i-end.branch, known.significant_in-seen.ensures.scan.4.1)))
 
 pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition {𝓁} :
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal {𝓁}
@@ -365,6 +396,36 @@ pub parser-impl-Parser-a-nth-returns-clause-prediction {𝓁} :
     parser-impl-Parser-a-nth-returns-clause-prediction-goal {𝓁}
 parser-impl-Parser-a-nth-returns-clause-prediction known =
     movement.prediction {p = known.args.self.now} (grind default_tactic)
+
+pub parser-impl-Parser-a-quick_name-returns-clause-frame {𝓁} :
+    parser-impl-Parser-a-quick_name-returns-clause-frame-goal {𝓁}
+parser-impl-Parser-a-quick_name-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-impl-Parser-a-quick_name-returns-clause-transition {𝓁} :
+    parser-impl-Parser-a-quick_name-returns-clause-transition-goal {𝓁}
+parser-impl-Parser-a-quick_name-returns-clause-transition known =
+    let a = known.args.self.old in
+    let d = fast-name.delimiter {s = a.source.now} {i = a.token.end} {t = known.new-token.result}
+        (grind) (grind) (grind) (grind) (grind) (grind) (grind) (grind) (grind)
+        (doc-scan.mode a a.token.end) in
+    ((grind, scanned (grind) (grind)), grind)
+
+pub parser-expression-take_property-returns-then-source-ne92-clause-frame {𝓁} :
+    parser-expression-take_property-returns-then-source-ne92-clause-frame-goal {𝓁}
+parser-expression-take_property-returns-then-source-ne92-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-impl-Parser-a-emit-returns-clause-frame {𝓁} : parser-impl-Parser-a-emit-returns-clause-frame-goal {𝓁}
+parser-impl-Parser-a-emit-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-impl-Parser-a-emit-returns-clause-transition {𝓁} : parser-impl-Parser-a-emit-returns-clause-transition-goal {𝓁}
+parser-impl-Parser-a-emit-returns-clause-transition known =
+    elim known.after-if-code-eq0.branch [
+      | inl direct ↦ ((grind, scanned (grind) (grind)), grind)
+      | inr checked ↦ (grind, grind)
+    ]
 
 pub parser-impl-Parser-a-finish-returns-clause-frame {𝓁} : parser-impl-Parser-a-finish-returns-clause-frame-goal {𝓁}
 parser-impl-Parser-a-finish-returns-clause-frame known =
@@ -417,6 +478,11 @@ parser-expression-parse_binary-returns-clause-derivation known = λ _.
     links.finished (binary.done known.loop-op.invariant.4.0
       (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition))
       known.loop-op.invariant.4.1
+
+pub parser-expression-parse_binary-returns-clause-grammar {𝓁} :
+    parser-expression-parse_binary-returns-clause-grammar-goal {𝓁}
+parser-expression-parse_binary-returns-clause-grammar known =
+    checked-phrase.accepted-infix (parser-expression-parse_binary-returns-clause-derivation known (grind)).1
 
 pub parser-expression-parse_binary-returns-clause-fields {𝓁} :
     parser-expression-parse_binary-returns-clause-fields-goal {𝓁}
@@ -535,6 +601,11 @@ parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation known
     rw (parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known (grind))
         (links.checked-arrow-probe (arrow.excluded known.prove (grind) (grind) (grind)) tt)
 
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar {𝓁} :
+    parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar known =
+    checked-phrase.look (parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation known).1
+
 pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-clause-rollback known = λ _.
     let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-clause-frame known) (grind with_elements) in
@@ -545,6 +616,11 @@ pub parser-expression-arrow_start-returns-clause-derivation {𝓁} :
 parser-expression-arrow_start-returns-clause-derivation known =
     rw (parser-expression-arrow_start-returns-clause-rollback known (grind))
         (links.checked-arrow-probe (arrow.rollback known.prove-2.0 (grind) (grind)) known.prove-2.1)
+
+pub parser-expression-arrow_start-returns-clause-grammar {𝓁} :
+    parser-expression-arrow_start-returns-clause-grammar-goal {𝓁}
+parser-expression-arrow_start-returns-clause-grammar known =
+    checked-phrase.look (parser-expression-arrow_start-returns-clause-derivation known).1
 
 pub parser-types-function_type-returns-then-matches-2-clause-rollback {𝓁} : parser-types-function_type-returns-then-matches-2-clause-rollback-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-rollback known =
@@ -646,26 +722,26 @@ pub lexer-space-returns-clause-trace {𝓁} : lexer-space-returns-clause-trace-g
 lexer-space-returns-clause-trace known =
     ws.exact (scan.ascii-end known.loop-i.invariant.4 (grind with_elements))
 
-pub lexer-scan-returns-then-kind-eq0-clause-spelling {𝓁} :
-    lexer-scan-returns-then-kind-eq0-clause-spelling-goal {𝓁}
-lexer-scan-returns-then-kind-eq0-clause-spelling known =
+pub lexer-general-returns-then-kind-eq0-clause-spelling {𝓁} :
+    lexer-general-returns-then-kind-eq0-clause-spelling-goal {𝓁}
+lexer-general-returns-then-kind-eq0-clause-spelling known =
     raw.exact (grind, grind, λ lt.
         (grind, grind, grind, grind default_tactic, grind default_tactic, grind default_tactic,
          grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic,
          λ number. absurd (grind default_tactic), grind default_tactic, grind default_tactic,
          grind default_tactic, grind default_tactic))
 
-pub lexer-scan-returns-then-matches-clause-spelling {𝓁} : lexer-scan-returns-then-matches-clause-spelling-goal {𝓁}
-lexer-scan-returns-then-matches-clause-spelling known = raw.exact (grind default_tactic)
+pub lexer-general-returns-then-matches-clause-spelling {𝓁} : lexer-general-returns-then-matches-clause-spelling-goal {𝓁}
+lexer-general-returns-then-matches-clause-spelling known = raw.exact (grind default_tactic)
 
-pub lexer-scan-returns-then-b-eq35-clause-spelling {𝓁} : lexer-scan-returns-then-b-eq35-clause-spelling-goal {𝓁}
-lexer-scan-returns-then-b-eq35-clause-spelling known = raw.exact (grind default_tactic)
+pub lexer-general-returns-then-b-eq35-clause-spelling {𝓁} : lexer-general-returns-then-b-eq35-clause-spelling-goal {𝓁}
+lexer-general-returns-then-b-eq35-clause-spelling known = raw.exact (grind default_tactic)
 
-pub lexer-scan-returns-then-marker-clause-spelling {𝓁} : lexer-scan-returns-then-marker-clause-spelling-goal {𝓁}
-lexer-scan-returns-then-marker-clause-spelling known = raw.exact (grind default_tactic)
+pub lexer-general-returns-then-marker-clause-spelling {𝓁} : lexer-general-returns-then-marker-clause-spelling-goal {𝓁}
+lexer-general-returns-then-marker-clause-spelling known = raw.exact (grind default_tactic)
 
-pub lexer-scan-returns-clause-spelling {𝓁} : lexer-scan-returns-clause-spelling-goal {𝓁}
-lexer-scan-returns-clause-spelling known = raw.exact (grind default_tactic)
+pub lexer-general-returns-clause-spelling {𝓁} : lexer-general-returns-clause-spelling-goal {𝓁}
+lexer-general-returns-clause-spelling known = raw.exact (grind default_tactic)
 
 pub check-parse_syntax-returns-in_err-nodes-clause-exact {𝓁} :
     check-parse_syntax-returns-in_err-nodes-clause-exact-goal {𝓁}

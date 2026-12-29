@@ -13,9 +13,12 @@ TRAIN_REPETITIONS ?= 0
 COUNTER_BIN ?= $(COUNTER_TREE)/build/marks/rattle
 PORT = JOBS="$(JOBS)" $(PYTHON) ../../tools/port_proofs.py --rattle "$(RATTLE)"
 
-.PHONY: check generated build test fixtures corpus whole train calls bench verify
+.PHONY: check generated build test fixtures corpus whole train calls bench verify verify-native
 
-check: generated test fixtures
+check: generated verify-native fixtures
+
+verify-native: test
+	$(BAZEL) build $(BAZEL_FLAGS) //python/obligations:python_obligations
 
 verify:
 	mkdir "$(PROOFS)"

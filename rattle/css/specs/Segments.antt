@@ -1,0 +1,231 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, refl
+from RattleGenerated.Prelude use Bool, cond, true, false, eqb, Some
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use take, take-length, take-append_of_le, get_or, get_or-eq_default
+from native.List use get_elem?, length-append, get_or-append_right, get_elem?-eq-get_or
+from std.Path use subst, sym
+from std.List use append_assoc
+from Rattle.seedbed_css.types use parser-Node as Node, parser-Frame as Frame
+from Rattle.seedbed_css.specs.Forest use Forest, extend, empty, nil
+from Rattle.seedbed_css.specs.Frames use State, root, frame, mark, emit, finish, finish-rule, leave, leave-rule
+
+abbrev pub Edge : List Node → ℕ → ℕ → Type 0
+Edge xs lo hi = lo ≤ hi × Forest xs lo hi
+
+pub blank : {xs : List Node} {i j : ℕ} → i ≡ j → Edge xs i j
+blank eq = rw eq (grind, (nil, empty))
+
+pub transport : {xs : List Node} {a b i j : ℕ} → Edge xs a b → i ≡ a → j ≡ b → Edge xs i j
+transport d start end = rw start (rw end d)
+
+abbrev pub Seen : List Node → List Node → Type 0
+Seen xs rows = (more : List Node) × xs ≡ rows ++ more
+
+abbrev pub Hit : List Node → ℕ → Node → Type 0
+Hit xs i n = i < length xs × get_elem? xs i ≡ Some n
+
+pub last : {xs rows : List Node} {n : Node} → Seen xs (rows ++ [ n ]) →
+    Seen xs rows × Hit xs (length rows) n
+last {xs} {rows} {n} (more, eq) =
+    let all : xs ≡ rows ++ (n ∷ more) = grind only (eq, append_assoc rows [ n ] more) in
+    let lt : length rows < length xs = grind only (all, length-append) in
+    ((n ∷ more, all), (lt, grind only (all, get_elem?-eq-get_or xs n lt,
+        get_or-append_right rows (n ∷ more) n (length rows) (grind))))
+
+pub join : {xs : List Node} {a b i j : ℕ} {n : Node} →
+    Edge xs a b → Edge xs b i → Hit xs i n → n.first ≡ b → j ≡ i + 1 → Edge xs a j
+join {i = i} {j} left right hit start end =
+    (grind only (left.0, right.0, end),
+     let eq : j ≡ suc i = grind only (end) in rw eq (extend hit.1 hit.0 (grind only (left.0, start))
+       (grind only (right.0, start), rw start right.1) (rw start left.1)))
+
+abbrev pub item : Frame → ℕ
+item f = cond (eqb f.item.kind 0) f.group.first f.item.first
+
+abbrev pub value : Frame → ℕ
+value f = cond (eqb f.value.kind 0) (item f) f.value.first
+
+abbrev pub Slots : List Node → Frame → ℕ → Type 0
+Slots xs f i =
+    (f.item.kind ≡ 0 → f.value.kind ≡ 0) ×
+    Edge xs f.group.first (item f) × Edge xs (item f) (value f) × Edge xs (value f) i
+
+pub data Parents (xs : List Node) : List Frame → ℕ → Type 0 where
+    bottom : Parents xs [] 0
+    above : {stack : List Frame} {f : Frame} {i : ℕ} →
+        Parents xs stack f.group.first → Slots xs f i → Parents xs (stack ++ [ f ]) i
+
+abbrev pub Good : State → Type 0
+Good p = (xs : List Node) → Seen xs p.2 →
+    Parents xs p.1 p.0.group.first × Slots xs p.0 (length p.2)
+
+pub cast : {p q : State} → p ≡ q → Good q → Good p
+cast eq d = subst Good (sym eq) d
+
+abbrev pub Clear : Frame → Type 0
+Clear f = f.item.kind ≡ 0 × f.value.kind ≡ 0
+
+pub clean : {xs : List Node} {f : Frame} {i : ℕ} →
+    Clear f → Edge xs f.group.first i → Slots xs f i
+clean c span = (λ _. c.1, blank (grind only (c)), blank (grind only (c)),
+    transport span (grind only (c)) refl)
+
+pub whole : {xs : List Node} {f : Frame} {i : ℕ} →
+    Slots xs f i → Clear f → Edge xs f.group.first i
+whole d c = transport d.3 (grind only (c)) refl
+
+pub initial : Good root
+initial _ _ = (bottom, clean {f = root.0} (refl, refl) (blank refl))
+
+abbrev pub child : State → ℕ → ℕ → ℕ → State
+child p k a close = (frame (mark k a (length p.2)) close, p.1 ++ [ p.0 ], p.2)
+
+pub descend : {p : State} → Good p → (k a close : ℕ) → Good (child p k a close)
+descend {p} d k a close xs seen =
+    let old = d xs seen in (above {f = p.0} old.0 old.1, clean {f = (child p k a close).0} (refl, refl) (blank refl))
+
+pub append : {xs : List Node} {f : Frame} {i k j : ℕ} {n : Node} →
+    Slots xs f i → Hit xs k n → Edge xs i k → n.first ≡ i → j ≡ k + 1 → Slots xs f j
+append d hit kids start end = (d.0, d.1, d.2, join d.3 kids hit start end)
+
+abbrev pub leaf : State → ℕ → ℕ → ℕ → State
+leaf p k a b = (p.0, p.1, emit p.2 (mark k a (length p.2)) b)
+
+pub token : {p : State} → Good p → (k a b : ℕ) → Good (leaf p k a b)
+token {p} d k a b xs seen =
+    let tail = last seen in
+    let old = d xs tail.0 in
+    (old.0, append {f = p.0} old.1 tail.1 (blank refl) refl (grind only (length-append)))
+
+abbrev pub startItem : State → ℕ → ℕ → State
+startItem p k a = (record p.0 { item = mark k a (length p.2) }, p.1, p.2)
+
+pub start : {p : State} → Good p → p.0.item.kind ≡ 0 → (k a : ℕ) → Good (startItem p k a)
+start {p} d idle k a xs seen =
+    let old = d xs seen in
+    let clear = old.1.0 idle in
+    let cases : (k ≡ 0) ⊎ ¬ (k ≡ 0) = grind in
+    (old.0, elim cases [
+      | inl off ↦ clean {f = (startItem p k a).0} (off, clear) (whole {f = p.0} old.1 (idle, clear))
+      | inr on ↦ (λ _. clear, transport (whole {f = p.0} old.1 (idle, clear)) refl (grind only (on)),
+          blank (grind only (clear)), blank (grind only (clear, on)))
+    ])
+
+abbrev pub startValue : State → ℕ → ℕ → State
+startValue p k a = (record p.0 { value = mark k a (length p.2) }, p.1, p.2)
+
+pub enter : {p : State} → Good p → ¬ (p.0.item.kind ≡ 0) → p.0.value.kind ≡ 0 →
+    (k a : ℕ) → ¬ (k ≡ 0) → Good (startValue p k a)
+enter d active off k a on xs seen =
+    let old = d xs seen in
+    (old.0, ((λ bad. absurd (active bad)), old.1.1,
+     transport old.1.3 (grind only (off)) (grind only (on)), blank (grind only (on))))
+
+abbrev pub endValue : State → ℕ → State
+endValue p end =
+    let rows = cond (eqb p.0.value.kind 0) p.2 (emit p.2 p.0.value end) in
+    (record p.0 { value = record p.0.value { kind = 0 } }, p.1, rows)
+
+pub seal : {p : State} → Good p → (end : ℕ) → Good (endValue p end)
+seal {p} d end =
+    let cases : (p.0.value.kind ≡ 0) ⊎ ¬ (p.0.value.kind ≡ 0) = grind in
+    elim cases [
+      | inl off ↦
+          let eq : endValue p end ≡ p = grind only (off) in cast eq d
+      | inr on ↦
+          let q : State = (record p.0 { value = record p.0.value { kind = 0 } },
+              p.1, emit p.2 p.0.value end) in
+          let eq : endValue p end ≡ q = grind only (on) in
+          cast eq (λ xs seen.
+            let tail = last seen in
+            let old = d xs tail.0 in
+            (old.0, ((λ _. refl), old.1.1, blank (grind),
+             join old.1.2 old.1.3 tail.1 (grind only (on)) (grind only (length-append)))))
+    ]
+
+abbrev pub endItem : State → ℕ → Bool → State
+endItem p end block =
+    let n = p.0.item in
+    let item = cond block n (cond (eqb n.kind 31) (record n { kind = 40 }) n) in
+    let rows = cond (eqb n.kind 0) p.2 (emit p.2 item end) in
+    (record p.0 { item = record n { kind = 0 } }, p.1, rows)
+
+complete : {p : State} → Good p → p.0.value.kind ≡ 0 → (end : ℕ) (block : Bool) →
+    Good (endItem p end block)
+complete {p} d off end block =
+    let cases : (p.0.item.kind ≡ 0) ⊎ ¬ (p.0.item.kind ≡ 0) = grind in
+    elim cases [
+      | inl idle ↦
+          let eq : endItem p end block ≡ p = grind only (idle) in cast eq d
+      | inr on ↦
+          let n = p.0.item in
+          let node = cond block n (cond (eqb n.kind 31) (record n { kind = 40 }) n) in
+          let q : State = (record p.0 { item = record n { kind = 0 } }, p.1, emit p.2 node end) in
+          let eq : endItem p end block ≡ q = grind only (on) in
+          cast eq (λ xs seen.
+            let tail = last seen in
+            let old = d xs tail.0 in
+            let kids : Edge xs (item p.0) (length p.2) =
+                transport old.1.3 (grind only (off)) refl in
+            (old.0, clean {f = q.0} (refl, off)
+              (join old.1.1 kids tail.1 (grind only (on)) (grind only (length-append)))))
+    ]
+
+abbrev pub flush : State → ℕ → Bool → State
+flush p end block =
+    let done = finish p.0 p.2 end block in (done.0, p.1, done.1)
+
+pub finished : {p : State} → Good p → (end : ℕ) (block : Bool) →
+    Good (flush p end block) × Clear (flush p end block).0
+finished {p} d end block =
+    let eq : flush p end block ≡ endItem (endValue p end) end block = grind only (finish-rule) in
+    (cast eq (complete {p = endValue p end} (seal {p = p} d end) refl end block), grind only (eq))
+
+abbrev pub parent : List Frame → Frame → Frame
+parent stack f = get_or stack (length stack - 1) f
+
+abbrev pub rest : List Frame → List Frame
+rest stack = take (length stack - 1) stack
+
+resume : {xs : List Node} {stack : List Frame} {a i j : ℕ} {n : Node} {f : Frame} →
+    Parents xs stack a → f.group.first ≡ a → Clear f → Edge xs a i →
+    Hit xs i n → n.first ≡ a → j ≡ i + 1 →
+    Parents xs (rest stack) (parent stack f).group.first × Slots xs (parent stack f) j
+resume {f = f} bottom base c kids hit start end =
+    (rw base bottom, clean {f = f} c (transport (join (blank refl) kids hit start end) base refl))
+resume {f = f} (above {stack} {f = g} ctx slots) _ _ kids hit start end =
+    let size : length (stack ++ [ g ]) - 1 ≡ length stack = grind only (length-append) in
+    let top : parent (stack ++ [ g ]) f ≡ g =
+        grind only (size, get_or-append_right stack [ g ] f (length stack) (grind)) in
+    let old : rest (stack ++ [ g ]) ≡ stack =
+        grind only (size, take-append_of_le (length stack) stack [ g ] (grind), take-length stack) in
+    rw top (rw old (ctx, append {f = g} slots hit kids start end))
+
+abbrev pub restore : State → ℕ → State
+restore p end = (parent p.1 p.0, rest p.1, emit p.2 p.0.group end)
+
+restored : {p : State} → Good p → Clear p.0 → (end : ℕ) → Good (restore p end)
+restored {p} d c end xs seen =
+    let tail = last seen in
+    let old = d xs tail.0 in
+    resume {f = p.0} old.0 refl c (whole {f = p.0} old.1 c) tail.1 refl (grind only (length-append))
+
+pub up : {p : State} → Good p → Clear p.0 → (end : ℕ) → Good (leave p end)
+up {p} d c end =
+    let q = restore p end in
+    let ok = restored {p = p} d c end in
+    let cases : (length p.1 ≡ 0) ⊎ ¬ (length p.1 ≡ 0) = grind in
+    elim cases [
+      | inl emptyStack ↦
+          let back : parent p.1 p.0 ≡ p.0 = get_or-eq_default p.1 p.0 (grind only (emptyStack)) in
+          let eq : leave p end ≡ q = grind only (emptyStack, leave-rule, back) in cast eq ok
+      | inr nonempty ↦
+          let blocks : (p.0.group.kind ≡ 32) ⊎ ¬ (p.0.group.kind ≡ 32) = grind in
+          elim blocks [
+            | inl block ↦
+                let eq : leave p end ≡ flush q end true = grind only (nonempty, block, leave-rule) in
+                cast eq (finished {p = q} ok end true).0
+            | inr other ↦
+                let eq : leave p end ≡ q = grind only (nonempty, other, leave-rule) in cast eq ok
+          ]
+    ]

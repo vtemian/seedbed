@@ -271,6 +271,18 @@ mod tests {
     use super::{constructor_letter, constructor_text, decode, word};
 
     #[test]
+    fn keyword_keys_do_not_decide_spelling() {
+        use crate::kind::{CASE_KW, IDENTIFIER, keyword};
+
+        assert_eq!(keyword(b"case"), CASE_KW);
+        assert_eq!(keyword(b"cast"), IDENTIFIER);
+        assert_eq!(keyword(b"caseX"), IDENTIFIER);
+        assert_eq!(keyword(b"gse"), IDENTIFIER);
+        assert_eq!(keyword(b""), IDENTIFIER);
+        assert_eq!(keyword(b"c"), IDENTIFIER);
+    }
+
+    #[test]
     fn bounded_meta_spelling() {
         assert_eq!(word(b".meta.", 1, 5), (80, true));
         assert_eq!(word(b"m\\u0065ta", 0, 9), (80, true));

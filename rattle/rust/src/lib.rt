@@ -1,0 +1,35 @@
+#![targets("x86_64-linux")]
+
+pub mod ascii;
+mod check;
+pub mod kind;
+mod lexer;
+pub mod literal;
+mod name;
+mod parser;
+pub mod syntax;
+mod unicode;
+
+pub use check::{check, parse_checked};
+pub use lexer::{scan, tokenize};
+pub use literal::Token;
+pub use parser::{Diagnostic, Node, parse};
+
+#[cfg(test)]
+mod tests {
+    use crate::kind::*;
+
+    #[test]
+    fn punctuation_and_words() {
+        assert_eq!(keyword(b"self"), SELF_KW);
+        assert_eq!(keyword(b"Self"), SELF_TYPE_KW);
+        assert_eq!(keyword(b"gen"), GEN_KW);
+        assert_eq!(keyword(b"union"), IDENT);
+        assert_eq!(keyword(b"_"), UNDERSCORE);
+        assert_eq!(punctuation(b"...", 0), (ELLIPSIS, 3));
+        assert_eq!(punctuation(b"..=", 0), (INCLUSIVE, 3));
+        assert_eq!(punctuation(b">>=", 0), (SHR_EQ, 3));
+        assert_eq!(punctuation(b">>=", 1), (GE, 2));
+        assert_eq!(punctuation(b".", 0), (DOT, 1));
+    }
+}

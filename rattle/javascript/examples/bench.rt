@@ -1,0 +1,36 @@
+#![dialect(Rust)]
+
+use seedbed_javascript::{parse_checked, tokenize};
+use std::fs;
+use std::hint::black_box;
+use std::io::{self, BufRead};
+use std::process::ExitCode;
+use std::time::Instant;
+
+fn main() -> ExitCode {
+    let mut sources = Vec::new();
+    for path in io::stdin().lock().lines() {
+        let Ok(path) = path else { return ExitCode::FAILURE; };
+        let Ok(bytes) = fs::read(&path) else { return ExitCode::FAILURE; };
+        let Ok(nodes) = parse_checked(&bytes, true) else { return ExitCode::FAILURE; };
+        println!("file\t{}\t{}\t{}\t{}", path, bytes.len(), tokenize(&bytes).len(), nodes.len());
+        sources.push(bytes);
+    }
+    if sources.is_empty() {
+        return ExitCode::FAILURE;
+    }
+    for _ in 0..8 {
+        let start = Instant::now();
+        for src in &sources {
+            drop(black_box(tokenize(src)));
+        }
+        let scanned = start.elapsed();
+        let start = Instant::now();
+        for src in &sources {
+            let Ok(nodes) = parse_checked(src, true) else { return ExitCode::FAILURE; };
+            drop(black_box(nodes));
+        }
+        println!("rep\t{}\t{}", scanned.as_nanos(), start.elapsed().as_nanos());
+    }
+    ExitCode::SUCCESS
+}

@@ -1,0 +1,156 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, UnexpectedByte, lexer-interpolated_string-Context as Context
+from Rattle.seedbed_python.specs.Strings use Character
+from Rattle.seedbed_python.specs.StringBody use character_once
+from Rattle.seedbed_python.specs.Keywords use codes
+from RattleGenerated.Prelude use
+    Bool, List, Err, None, Ok, Option, Result, Some, cond, eqb, false, inl, inr, length, ltb, refl, true, ℕ,
+    ◌&&◌, ◌+◌, ◌||◌, ◌≡◌, ◌⊎◌
+from std.List use [], ◌∷◌
+from native.List use get_or
+
+abbrev Offset : Type 0
+Offset = Result ℕ LexError
+
+abbrev Next : Type 0
+Next = Result (ℕ × Bool) LexError
+
+abbrev Action : Type 0
+Action = Next ⊎ (ℕ × Bool)
+
+abbrev flags : Context → Bool × Bool × Bool
+flags c = elim c.part [
+  | rt.lexer-interpolated_string-Part.Text ↦ (true, false, true)
+  | rt.lexer-interpolated_string-Part.Field ↦ (false, false, false)
+  | rt.lexer-interpolated_string-Part.Spec ↦ (false, true, false)
+  | rt.lexer-interpolated_string-Part.ResumedSpec ↦ (false, true, true)
+]
+
+abbrev pub line_error : ℕ → Context → LexError
+line_error i c = UnexpectedByte (cond (flags c).0 c.opening i)
+
+abbrev pub closes : List ℕ → ℕ → Context → Bool
+closes s i c = eqb (get_or s i 0) c.quote && cond c.triple
+    (eqb (get_or s (i + 1) 0) c.quote && eqb (get_or s (i + 2) 0) c.quote) true
+
+abbrev pub opens : List ℕ → ℕ → Context → Bool
+opens s i c = eqb (get_or s i 0) 123 && cond ((flags c).2 && eqb (get_or s (i + 1) 0) 123) false true
+
+abbrev pub ends_spec : List ℕ → ℕ → Context → Bool
+ends_spec s i c = eqb (get_or s i 0) 125 && (flags c).1
+
+abbrev pub stops : List ℕ → ℕ → Context → Bool → Bool
+stops s i c named = closes s i c || opens s i c || cond named false (ends_spec s i c)
+
+abbrev pub doubled : List ℕ → ℕ → Context → Offset
+doubled s i c = cond ((flags c).2 && eqb (get_or s (i + 1) 0) (get_or s i 0))
+    (Ok (i + 2)) (Err (UnexpectedByte i))
+
+abbrev named_result : Offset → Bool → Next
+named_result (Err e) named = Err e
+named_result (Ok j) named = Ok (j, named)
+
+abbrev pub Applies : List ℕ → Action → Next → Type 0
+Applies s (inl answer) out = out ≡ answer
+Applies s (inr p) out = (r : Offset) × Character s p.0 rt.lexer-string-Literal.Text r × out ≡ named_result r p.1
+
+abbrev pub escape : List ℕ → ℕ → Context → Bool → Action
+escape s i c named =
+    let j = i + 1 in
+    let b = get_or s j 0 in
+    cond (ltb j (length s))
+      (cond (eqb b 123 || eqb b 125) (inl (Ok (j, named)))
+        (cond (cond c.raw false (eqb b 78 && eqb (get_or s (j + 1) 0) 123))
+          (inl (Ok (j + 2, true))) (inr (j, named))))
+      (inl (Err (UnexpectedByte c.opening)))
+
+abbrev pub advance : List ℕ → ℕ → Context → Bool → Action
+advance s i c named =
+    let b = get_or s i 0 in
+    cond (eqb b 125 && named) (inl (Ok (i + 1, false)))
+      (cond (eqb b 123 || eqb b 125) (inl (named_result (doubled s i c) false))
+        (cond (eqb b 92) (escape s i c named)
+          (cond (cond c.triple false (eqb b 10 || eqb b 13))
+            (inl (Err (line_error i c))) (inr (i, named)))))
+
+abbrev stop : List ℕ → Context → ℕ → Bool → Option Offset
+stop s c i named = cond (ltb i (length s))
+    (cond (stops s i c named) (Some (Ok i)) None) (Some (Err (UnexpectedByte c.opening)))
+
+pub data Scan (s : List ℕ) (c : Context) : ℕ → Bool → Offset → Type 0 where
+    done : {i : ℕ} {n : Bool} {r : Offset} → stop s c i n ≡ Some r → Scan s c i n r
+    error : {i : ℕ} {n : Bool} {e : LexError} → stop s c i n ≡ None →
+        Applies s (advance s i c n) (Err e) → Scan s c i n (Err e)
+    more : {i j : ℕ} {n m : Bool} {r : Offset} → stop s c i n ≡ None →
+        Applies s (advance s i c n) (Ok (j, m)) → Scan s c j m r → Scan s c i n r
+
+abbrev pub Prefix : List ℕ → Context → ℕ → ℕ → Bool → Type 0
+Prefix s c start i n = (r : Offset) → Scan s c i n r → Scan s c start false r
+
+action_once : (s : List ℕ) (act : Action) (a b : Next) → Applies s act a → Applies s act b → a ≡ b
+action_once s (inl answer) a b x y = grind only (x, y)
+action_once s (inr p) a b x y =
+    grind only (x.2, y.2, character_once s p.0 rt.lexer-string-Literal.Text x.0 y.0 x.1 y.1)
+
+pub scan_once : {s : List ℕ} {c : Context} {i : ℕ} {n : Bool} {a b : Offset} →
+    Scan s c i n a → Scan s c i n b → a ≡ b
+scan_once (done a) (done b) = grind only (a, b)
+scan_once (done a) (error b _) = absurd (grind only (a, b))
+scan_once (done a) (more b _ _) = absurd (grind only (a, b))
+scan_once (error a _) (done b) = absurd (grind only (a, b))
+scan_once (more a _ _) (done b) = absurd (grind only (a, b))
+scan_once {s} {c} {i} {n} (error _ a) (error _ b) =
+    grind only (action_once s (advance s i c n) _ _ a b)
+scan_once {s} {c} {i} {n} (error _ a) (more _ b _) =
+    absurd (grind only (action_once s (advance s i c n) _ _ a b))
+scan_once {s} {c} {i} {n} (more _ a _) (error _ b) =
+    absurd (grind only (action_once s (advance s i c n) _ _ a b))
+scan_once {s} {c} {i} {n} (more {j} {m} _ a tail) (more {j = p} {m = q} _ b other) =
+    let same = action_once s (advance s i c n) _ _ a b in
+    let pos : j ≡ p = grind only same in
+    let flag : m ≡ q = grind only same in
+    scan_once tail (rw pos (rw flag other))
+
+abbrev spec : Context
+spec = record {
+    interpolation = rt.Format; raw = false; triple = false; quote = 34;
+    opening = 1; depth = 1; fields = 1; part = rt.lexer-interpolated_string-Part.Spec
+}
+
+abbrev text : Context
+text = record spec { depth = 0; fields = 0; part = rt.lexer-interpolated_string-Part.Text }
+
+pub named_close : Scan (codes "f\"{x:\\N{LF}}\"") spec 5 false (Ok 11)
+named_close = more {j = 8} {m = true} refl refl
+    (more {j = 9} {m = true} refl (Ok 9, grind, refl)
+      (more {j = 10} {m = true} refl (Ok 10, grind, refl)
+        (more {j = 11} {m = false} refl refl (done refl))))
+
+pub raw_brace : Scan (codes "rf\"{x:\\N{LF}}\"") (record spec { raw = true; opening = 2 }) 6 false (Ok 8)
+raw_brace = more {j = 8} {m = false} refl (Ok 8, grind, refl) (done refl)
+
+pub doubled_braces : Scan (codes "f\"{{}}\"") text 2 false (Ok 6)
+doubled_braces = more {j = 4} {m = false} refl refl
+    (more {j = 6} {m = false} refl refl (done refl))
+
+pub unmatched : Scan (codes "f\"}\"") text 2 false (Err (UnexpectedByte 2))
+unmatched = error refl refl
+
+pub newline_in_text : Scan [ 102, 34, 10 ] text 2 false (Err (UnexpectedByte 1))
+newline_in_text = error refl refl
+
+pub newline_in_spec : Scan [ 102, 34, 123, 120, 58, 10 ] spec 5 false (Err (UnexpectedByte 5))
+newline_in_spec = error refl refl
+
+pub escaped_line : Scan [ 102, 34, 92, 13, 10, 34 ] text 2 false (Ok 5)
+escaped_line = more {j = 5} {m = false} refl (Ok 5, grind, refl) (done refl)
+
+pub unterminated : Scan (codes "f\"x") text 2 false (Err (UnexpectedByte 1))
+unterminated = more {j = 3} {m = false} refl (Ok 3, grind, refl) (done refl)
+
+pub triple_template : Scan (codes "t\"\"\"a\nb\"\"\"")
+    (record text { triple = true; interpolation = rt.Template }) 4 false (Ok 7)
+triple_template = more {j = 5} {m = false} refl (Ok 5, grind, refl)
+    (more {j = 6} {m = false} refl (Ok 6, grind, refl)
+      (more {j = 7} {m = false} refl (Ok 7, grind, refl) (done refl)))

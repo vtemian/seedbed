@@ -1,8 +1,13 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Batch
+pub mod EndOfInput
+pub mod Identifier
 pub mod Lines
+pub mod Numerals
 pub mod SourceText
+pub mod StringToken
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
@@ -10,7 +15,91 @@ from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
+use Rattle.seedbed_python.specs.StringBody as body
+use Rattle.seedbed_python.specs.StringToken as literals
+use Rattle.seedbed_python.specs.Interpolation as interpolated
+use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
+use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
 from Rattle.seedbed_python.crate.needs use
+    parser-parse_rule-returns-in_err-state-clause-keywords-goal,
+    parser-parse_rule-returns-in_err-found-clause-keywords-goal,
+    parser-parse_rule-returns-clause-keywords-goal,
+    parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal,
+    parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar-goal,
+    parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar-goal,
+    parser-statement-parse_pass_stmt-returns-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar-goal,
+    parser-statement-parse_break_stmt-returns-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar-goal,
+    parser-statement-parse_continue_stmt-returns-clause-grammar-goal,
+    lexer-lex_step-returns-clause-prefix-goal,
+    lexer-lex_code-returns-clause-prefix-goal,
+    lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix-goal,
+    lexer-indentation-lex_line_start-returns-clause-prefix-goal,
+    lexer-interpolated_string-scan_text-loop-pos-init-goal,
+    lexer-interpolated_string-scan_text-loop-pos-preserved-goal,
+    lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact-goal,
+    lexer-interpolated_string-scan_text-returns-clause-exact-goal,
+    lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact-goal,
+    lexer-string-scan_single-loop-pos-init-goal,
+    lexer-string-scan_single-loop-pos-preserved-goal,
+    lexer-string-scan_single-returns-then-byte-quote-clause-exact-goal,
+    lexer-string-scan_single-returns-then-is_line_end-clause-exact-goal,
+    lexer-string-scan_single-returns-clause-exact-goal,
+    lexer-string-scan_single-returns-in_err-pos-clause-exact-goal,
+    lexer-string-scan_triple-loop-pos-init-goal,
+    lexer-string-scan_triple-loop-pos-preserved-goal,
+    lexer-string-scan_triple-loop-pos-preserved-2-goal,
+    lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact-goal,
+    lexer-string-scan_triple-returns-clause-exact-goal,
+    lexer-string-scan_triple-returns-in_err-pos-clause-exact-goal,
+    lexer-string-plain_block-loop-i-init-goal,
+    lexer-string-plain_block-loop-i-preserved-goal,
+    lexer-lex_operator-returns-clause-exact-goal,
+    lexer-batch_step-loop-state-init-goal,
+    lexer-batch_step-loop-state-preserved-goal,
+    lexer-batch_step-loop-state-preserved-2-goal,
+    lexer-batch_step-loop-state-preserved-3-goal,
+    lexer-batch_step-loop-state-preserved-4-goal,
+    lexer-batch_step-loop-state-preserved-5-goal,
+    lexer-batch_step-loop-state-preserved-6-goal,
+    lexer-batch_step-loop-state-preserved-7-goal,
+    lexer-batch_step-loop-state-preserved-8-goal,
+    lexer-tokenize-loop-state-init-goal,
+    lexer-tokenize-returns-in_err-check_text-clause-tokens-goal,
+    lexer-tokenize-returns-in_err-state-clause-tokens-goal,
+    lexer-tokenize-returns-in_err-lex_step-clause-tokens-goal,
+    lexer-tokenize-returns-clause-tokens-goal,
+    lexer-tokenize_batched-returns-in_err-checked-clause-tokens-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-tokens-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens-goal,
+    lexer-tokenize_batched-returns-clause-tokens-goal,
+    lexer-tokenize-loop-state-preserved-goal,
+    lexer-tokenize-returns-in_err-state-clause-run-goal,
+    lexer-tokenize-returns-in_err-lex_step-clause-run-goal,
+    lexer-tokenize-returns-clause-run-goal,
+    lexer-tokenize-returns-clause-count-goal,
+    lexer-tokenize-returns-clause-ordered-goal,
+    lexer-tokenize_batched-loop-state-init-goal,
+    lexer-tokenize_batched-loop-state-preserved-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-run-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-run-goal,
+    lexer-tokenize_batched-returns-clause-run-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-steps-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-steps-goal,
+    lexer-tokenize_batched-returns-clause-steps-goal,
+    lexer-finish-returns-clause-suffix-goal,
+    lexer-indentation-lex_dedents-loop-state-init-goal,
+    lexer-indentation-lex_dedents-loop-state-preserved-goal,
+    lexer-indentation-save_indent-returns-clause-stack-goal,
+    lexer-indentation-scan_indentation-loop-scan-init-goal,
+    lexer-indentation-scan_indentation-loop-scan-preserved-goal,
+    lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal,
+    lexer-indentation-scan_indentation-returns-clause-exact-goal,
     parser-parse-returns-clause-root-goal, parser-parse-returns-clause-span-goal,
     check-parse_checked-returns-clause-root-goal, check-parse_checked-returns-clause-span-goal,
     lexer-open-returns-clause-nesting-goal,
@@ -58,6 +147,17 @@ from Rattle.seedbed_python.crate.needs use
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
     lexer-encoding-text_character_end-returns-then-byte-lt128-goal
 from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, blanks_stop
+use Rattle.seedbed_python.crate.proofs.Lines as spans
+use Rattle.seedbed_python.specs.Lines as layout
+from Rattle.seedbed_python.types use token-Token as span_token, Indent as span_indent
+from Rattle.seedbed_python.crate.proofs.EndOfInput use suffix as dedent_suffix
+use Rattle.seedbed_python.specs.Indentation as indentation
+use Rattle.seedbed_python.specs.Tokenization as walk
+use Rattle.seedbed_python.specs.TokenStream as stream
+use Rattle.seedbed_python.specs.BatchCursor as cursor
+use Rattle.seedbed_python.specs.NameToken as native_word
+use Rattle.seedbed_python.specs.OperatorToken as punct
+from std.Bool use false as single_step, true as batched
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
@@ -69,13 +169,83 @@ from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_ma
 from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_none, write_row, initial_valid, no_panic, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use
     completed_end, completed_ready, start, kept, skipped, loopIdx, copy_kept, omit_skipped, shrink
-from RattleGenerated.Prelude use inl, inr, Ok, Err, refl
-from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le, replicate
+from RattleGenerated.Prelude use inl, inr, Ok, Err, refl, ◌+◌
+from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or, get_or-set_same, take_of_length-le, replicate
+from native.List use length-append, length-replicate
 from std.List use append-nil, append_assoc
-from std.Path use subst, ◌≡◌, ◌∙◌
+from std.Path use subst, sym, ◌≡◌, ◌∙◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-parse_rule-returns-in_err-state-clause-keywords {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-keywords known k which ready fuel =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-keywords {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-keywords known =
+    keyword_route.dispatch known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.grammar
+
+pub parser-parse_rule-returns-clause-keywords {𝓁} : parser-parse_rule-returns-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-clause-keywords known =
+    keyword_route.dispatch known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.grammar
+
+pub parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind_qf)
+
+pub parser-statement-parse_pass_stmt-returns-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-clause-grammar-goal {𝓁}
+parser-statement-parse_pass_stmt-returns-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.pass _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-in_err-descend-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-then-pos-len-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-then-not-matches-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind_qf)
+
+pub parser-statement-parse_break_stmt-returns-clause-grammar {𝓁} : parser-statement-parse_break_stmt-returns-clause-grammar-goal {𝓁}
+parser-statement-parse_break_stmt-returns-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.brk _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-in_err-descend-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-then-pos-len-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind default_tactic)
+
+pub parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-then-not-matches-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind_qf)
+
+pub parser-statement-parse_continue_stmt-returns-clause-grammar {𝓁} : parser-statement-parse_continue_stmt-returns-clause-grammar-goal {𝓁}
+parser-statement-parse_continue_stmt-returns-clause-grammar known =
+    keyword_grammar.sound keyword_grammar.cont _ _ _ _ _ (grind default_tactic)
 
 pub parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed {𝓁} :
     parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal {𝓁}
@@ -261,6 +431,100 @@ pub lexer-string-scan_prefix-loop-pos-preserved {𝓁} : lexer-string-scan_prefi
 unfolding mask
 lexer-string-scan_prefix-loop-pos-preserved known = grind with_elements
 
+pub lexer-string-scan_single-loop-pos-init {𝓁} : lexer-string-scan_single-loop-pos-init-goal {𝓁}
+lexer-string-scan_single-loop-pos-init known =
+    (grind default_tactic, λ _ h. grind only (known.pos.is, h))
+
+pub lexer-string-scan_single-loop-pos-preserved {𝓁} : lexer-string-scan_single-loop-pos-preserved-goal {𝓁}
+lexer-string-scan_single-loop-pos-preserved known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (body.more (grind default_tactic)
+        (grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.exact)) h))
+
+pub lexer-string-scan_single-returns-then-byte-quote-clause-exact {𝓁} : lexer-string-scan_single-returns-then-byte-quote-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-then-byte-quote-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_single-returns-then-is_line_end-clause-exact {𝓁} : lexer-string-scan_single-returns-then-is_line_end-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-then-is_line_end-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_single-returns-clause-exact {𝓁} : lexer-string-scan_single-returns-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_single-returns-in_err-pos-clause-exact {𝓁} : lexer-string-scan_single-returns-in_err-pos-clause-exact-goal {𝓁}
+lexer-string-scan_single-returns-in_err-pos-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.error (grind default_tactic)
+      (grind only (known.in_err-pos.is, known.skip_character-pos.ensures.exact)))
+
+pub lexer-string-scan_triple-loop-pos-init {𝓁} : lexer-string-scan_triple-loop-pos-init-goal {𝓁}
+lexer-string-scan_triple-loop-pos-init known =
+    (grind default_tactic, λ _ h. grind only (known.pos.is, h))
+
+pub lexer-string-scan_triple-loop-pos-preserved {𝓁} : lexer-string-scan_triple-loop-pos-preserved-goal {𝓁}
+lexer-string-scan_triple-loop-pos-preserved known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (known.triple_block-next.ensures.exact (grind) known.args.quote_at known.args.kind
+        (grind default_tactic) r h))
+
+pub lexer-string-scan_triple-loop-pos-preserved-2 {𝓁} : lexer-string-scan_triple-loop-pos-preserved-2-goal {𝓁}
+lexer-string-scan_triple-loop-pos-preserved-2 known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (body.more (grind default_tactic)
+        (grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.exact)) h))
+
+pub lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact {𝓁} : lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact-goal {𝓁}
+lexer-string-scan_triple-returns-then-byte_at-quote-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_triple-returns-clause-exact {𝓁} : lexer-string-scan_triple-returns-clause-exact-goal {𝓁}
+lexer-string-scan_triple-returns-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.done (grind default_tactic))
+
+pub lexer-string-scan_triple-returns-in_err-pos-clause-exact {𝓁} : lexer-string-scan_triple-returns-in_err-pos-clause-exact-goal {𝓁}
+lexer-string-scan_triple-returns-in_err-pos-clause-exact known =
+    known.loop-pos.invariant.1 _ (body.error (grind default_tactic)
+      (grind only (known.in_err-pos.is, known.skip_character-pos.ensures.exact)))
+
+pub lexer-string-plain_block-loop-i-init {𝓁} : lexer-string-plain_block-loop-i-init-goal {𝓁}
+lexer-string-plain_block-loop-i-init known =
+    (grind default_tactic, λ _ _ _ _ _ h. grind)
+
+pub lexer-string-plain_block-loop-i-preserved {𝓁} : lexer-string-plain_block-loop-i-preserved-goal {𝓁}
+lexer-string-plain_block-loop-i-preserved known =
+    (grind default_tactic, λ ok q k quote r h. known.loop-i.invariant.1 (grind default_tactic)
+      q k quote r (body.more {j = known.args.pos + known.loop-i.i + 1}
+        (grind default_tactic) (grind default_tactic) (grind)))
+
+pub lexer-interpolated_string-scan_text-loop-pos-init {𝓁} :
+    lexer-interpolated_string-scan_text-loop-pos-init-goal {𝓁}
+lexer-interpolated_string-scan_text-loop-pos-init known =
+    (grind default_tactic, λ _ h. h)
+
+pub lexer-interpolated_string-scan_text-loop-pos-preserved {𝓁} :
+    lexer-interpolated_string-scan_text-loop-pos-preserved-goal {𝓁}
+lexer-interpolated_string-scan_text-loop-pos-preserved known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (interpolated.more (grind default_tactic)
+        (grind only (known.in_ok-pos.is, known.skip_text_character-pos.ensures.exact)) h))
+
+pub lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact {𝓁} :
+    lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact-goal {𝓁}
+lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact known =
+    known.loop-pos.invariant.1 _ (interpolated.done (grind default_tactic))
+
+pub lexer-interpolated_string-scan_text-returns-clause-exact {𝓁} :
+    lexer-interpolated_string-scan_text-returns-clause-exact-goal {𝓁}
+lexer-interpolated_string-scan_text-returns-clause-exact known =
+    known.loop-pos.invariant.1 _ (interpolated.done (grind default_tactic))
+
+pub lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact {𝓁} :
+    lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact-goal {𝓁}
+lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact known =
+    known.loop-pos.invariant.1 _ (interpolated.error (grind default_tactic)
+      (grind only (known.in_err-pos.is, known.skip_text_character-pos.ensures.exact)))
+
 pub lexer-cursor-scan_blanks-loop-pos-preserved {𝓁} : lexer-cursor-scan_blanks-loop-pos-preserved-goal {𝓁}
 lexer-cursor-scan_blanks-loop-pos-preserved known =
     let ok = known.in_ok-pos.is in
@@ -281,6 +545,404 @@ lexer-encoding-check_text-returns-in_err-pos known =
           known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)) in
     ((λ eq. absurd (grind only eq), λ valid. absurd (no_error _ _ bad valid)), bad)
 
+pub lexer-lex_step-returns-clause-prefix {𝓁} :
+    lexer-lex_step-returns-clause-prefix-goal {𝓁}
+lexer-lex_step-returns-clause-prefix known ok positive h =
+    elim known.match-text_context.branch [
+      | inl text ↦
+          let call = text.lex_text.ensures in
+          let hit = sym text.value-is ∙ ok in
+          spans.emit known.args.source.now known.args.state.old known.args.state.new h
+            (call.span hit) (call.progress hit) (call.bounded hit positive)
+      | inr code ↦ code.lex_code.ensures.prefix (grind only (ok, code.value-is)) h
+    ]
+
+pub lexer-lex_code-returns-clause-prefix {𝓁} :
+    lexer-lex_code-returns-clause-prefix-goal {𝓁}
+lexer-lex_code-returns-clause-prefix known ok h =
+    let s = known.args.source.now in
+    let x = known.after-if-at_line_start.state in
+    let start : layout.Prefix s x.tokens x.pos = elim known.after-if-at_line_start.branch [
+        | inl line ↦ grind only (line.state-is, line.lex_line_start.ensures.prefix line.in_ok-lex_line_start.is h)
+        | inr skip ↦ grind only (skip.state-is, h)
+      ] in
+    let i = known.in_ok-pos.field-0 in
+    let scan = known.scan_blanks-pos.ensures in
+    let bound = scan.bounds i known.in_ok-pos.is in
+    let prior = spans.skip s x.tokens x.pos i start bound.0 (bound.1 start.0) (scan.gap i known.in_ok-pos.is) in
+    elim known.if-pos-len.branch [
+      | inl token ↦
+          let call = token.lex_token.ensures in
+          let hit = sym token.value-is ∙ ok in
+          spans.emit s (record x { at_line_start = single_step; pos = i }) known.args.state.new prior
+            (call.span hit) (call.progress hit) (call.bounded hit)
+      | inr end ↦ grind only (end.end-state, prior)
+    ]
+
+pub lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix {𝓁} :
+    lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix-goal {𝓁}
+lexer-indentation-lex_line_start-returns-then-tab_to_eight-tab_to_eight-clause-prefix known ok h =
+    let s = known.args.source.now in
+    let old = known.args.state.old in
+    let scan = known.in_ok-scan.field-0 in
+    let gap = known.scan_indentation-scan.ensures.gap scan known.in_ok-scan.is in
+    let before = spans.skip s old.tokens old.pos scan.line h (grind) (grind) gap.0 in
+    let t : span_token = record { kind = span_indent; range = record { start = scan.line; end = scan.end } } in
+    let out = spans.push s old.tokens t before (grind) (grind) in
+    grind only (out, known.lex_indent.ensures, ok)
+
+pub lexer-indentation-lex_line_start-returns-clause-prefix {𝓁} :
+    lexer-indentation-lex_line_start-returns-clause-prefix-goal {𝓁}
+lexer-indentation-lex_line_start-returns-clause-prefix known ok h =
+    let s = known.args.source.now in
+    let old = known.args.state.old in
+    let scan = known.in_ok-scan.field-0 in
+    let gap = known.scan_indentation-scan.ensures.gap scan known.in_ok-scan.is in
+    let before = spans.skip s old.tokens old.pos scan.end h (grind) (grind) gap.1 in
+    let call = known.lex_dedents.ensures in
+    let out = spans.dedents s scan.end old.tokens known.args.state.new.tokens before call.tokens in
+    grind only (out, call, ok)
+
+pub lexer-tokenize-loop-state-init {𝓁} :
+    lexer-tokenize-loop-state-init-goal {𝓁}
+lexer-tokenize-loop-state-init known =
+    (grind default_tactic, walk.start single_step known.args.source.now known.in_ok-state.field-0
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is), grind default_tactic, grind default_tactic)
+
+pub lexer-tokenize-loop-state-preserved {𝓁} :
+    lexer-tokenize-loop-state-preserved-goal {𝓁}
+lexer-tokenize-loop-state-preserved known =
+    (grind default_tactic, walk.next single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.borrow-lex_step.new (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
+      (known.lex_step.ensures.progress known.in_ok-lex_step.is)
+      (subst (walk.Dispatch single_step known.args.source.now known.loop-state.state known.borrow-lex_step.new)
+        known.in_ok-lex_step.is known.lex_step.ensures.exact),
+      known.lex_step.ensures.budget known.in_ok-lex_step.is
+        known.loop-state.invariant.1.0 known.loop-state.invariant.2,
+      known.lex_step.ensures.prefix known.in_ok-lex_step.is
+        (known.loop-state.invariant.0.0.3 known.loop-state.state.pos (grind) (grind)) known.loop-state.invariant.3)
+
+pub lexer-tokenize-returns-in_err-state-clause-run {𝓁} :
+    lexer-tokenize-returns-in_err-state-clause-run-goal {𝓁}
+lexer-tokenize-returns-in_err-state-clause-run known _ ready =
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err known.in_err-state.field-0)
+      ready (grind only (known.start_state-state.ensures.value, known.in_err-state.is))))
+
+pub lexer-tokenize-returns-in_err-lex_step-clause-run {𝓁} :
+    lexer-tokenize-returns-in_err-lex_step-clause-run-goal {𝓁}
+lexer-tokenize-returns-in_err-lex_step-clause-run known =
+    walk.failed single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.in_err-lex_step.field-0 known.borrow-lex_step.new
+      (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
+      (subst (walk.Dispatch single_step known.args.source.now known.loop-state.state known.borrow-lex_step.new)
+        known.in_err-lex_step.is known.lex_step.ensures.exact)
+
+pub lexer-tokenize-returns-clause-run {𝓁} :
+    lexer-tokenize-returns-clause-run-goal {𝓁}
+lexer-tokenize-returns-clause-run known =
+    walk.done single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) _ known.finish.ensures.suffix
+
+pub lexer-tokenize-returns-clause-count {𝓁} : lexer-tokenize-returns-clause-count-goal {𝓁}
+lexer-tokenize-returns-clause-count known =
+    grind only (known.finish.ensures.suffix known.loop-state.invariant.1.0,
+      known.loop-state.invariant.2.1, length-append, length-replicate)
+
+pub lexer-tokenize-returns-clause-ordered {𝓁} : lexer-tokenize-returns-clause-ordered-goal {𝓁}
+lexer-tokenize-returns-clause-ordered known =
+    spans.ordered known.args.source.now known.loop-state.state known.loop-state.invariant.3 (grind)
+      known.finish.result (known.finish.ensures.suffix known.loop-state.invariant.1.0)
+
+pub lexer-lex_operator-returns-clause-exact {𝓁} :
+    lexer-lex_operator-returns-clause-exact-goal {𝓁}
+lexer-lex_operator-returns-clause-exact known =
+    let byte : get_or known.args.source.now known.args.state.old.pos 0 ≡ known.element-source.value =
+          grind only (known.requires, known.element-source.is, with_elements) in
+    elim known.match-source.branch [
+      | inl way ↦ grind only (byte, way.in_40.is, way.open.ensures.exact, way.value-is)
+      | inr rest1 ↦ elim rest1 [
+        | inl way ↦ grind only (byte, way.in_91.is, way.open-in_91.ensures.exact, way.value-is)
+        | inr rest2 ↦ elim rest2 [
+          | inl way ↦ grind only (byte, way.in_123.is, way.open-in_123.ensures.exact, way.value-is)
+          | inr rest3 ↦ elim rest3 [
+            | inl way ↦ grind only (byte, way.in_41.is, way.lex_closing_bracket.ensures.exact, way.value-is)
+            | inr rest4 ↦ elim rest4 [
+              | inl way ↦ grind only (byte, way.in_93.is, way.lex_closing_bracket-in_93.ensures.exact, way.value-is)
+              | inr rest5 ↦ elim rest5 [
+                | inl way ↦ grind only (byte, way.in_125.is, way.lex_closing_brace.ensures.exact, way.value-is)
+                | inr rest6 ↦ elim rest6 [
+                  | inl way ↦ grind only (byte, way.in_58.is, way.lex_colon.ensures.exact, way.value-is)
+                  | inr rest7 ↦ elim rest7 [
+                    | inl way ↦ grind only (byte, way.in_33.is, way.lex_exclamation.ensures.exact, way.value-is)
+                    | inr other ↦
+                      let read = punct.lookup known.args.source.now known.args.state.old.pos
+                            known.element-source.value other.byte_at-second.result other.byte_at-third.result
+                            other.operator.result (grind with_elements) other.byte_at-second.ensures.value
+                            other.byte_at-third.ensures.value other.operator.ensures.value in
+                      elim other.match-operator.branch [
+                        | inl hit ↦ grind only (byte, other.in_default.is, read, hit.in-Some.is, hit.emit.ensures.value,
+                            hit.value-is, other.value-is)
+                        | inr miss ↦ grind only (byte, other.in_default.is, read, miss.in-None.is, miss.end-state,
+                            miss.value-is, other.value-is)
+                      ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    ]
+
+pub lexer-batch_step-loop-state-init {𝓁} : lexer-batch_step-loop-state-init-goal {𝓁}
+lexer-batch_step-loop-state-init known =
+    (grind default_tactic, grind default_tactic,
+      grind (default_tactic, indentation.prepare_context known.args.source.now known.args.state.old), λ active.
+      elim known.after-if-at_line_start.branch [
+        | inl line ↦ cursor.line known.args.source.now known.args.state.old known.after-if-at_line_start.state
+            active known.requires.0 (grind) line.if-at_line_start.is line.if-depth-eq0.is
+            (grind only (line.lex_line_start.ensures.progress, line.in_ok-lex_line_start.is, line.state-is))
+            (grind only (line.lex_line_start.ensures.stack, line.state-is, active.0))
+            (grind only (line.lex_line_start.ensures.exact, line.in_ok-lex_line_start.is, line.state-is))
+            (grind only (line.lex_line_start.ensures.line, line.in_ok-lex_line_start.is, line.state-is))
+        | inr skip ↦ subst (λ u. cursor.Cursor known.args.source.now (cursor.cleared u))
+            (sym skip.state-is) (cursor.clear known.args.source.now known.args.state.old active known.requires.0 (grind)
+                (grind only skip.not-then-at_line_start.branch))
+      ])
+
+pub lexer-batch_step-loop-state-preserved {𝓁} : lexer-batch_step-loop-state-preserved-goal {𝓁}
+lexer-batch_step-loop-state-preserved known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      cursor.space known.args.source.now known.loop-state.state (known.loop-state.invariant.3 active)
+        (grind) (grind with_elements))
+
+pub lexer-batch_step-loop-state-preserved-2 {𝓁} : lexer-batch_step-loop-state-preserved-2-goal {𝓁}
+lexer-batch_step-loop-state-preserved-2 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let facts = known.open.ensures in
+      cursor.onward known.args.source.now known.loop-state.state known.borrow-open.new
+        (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+        (grind with_elements) (grind only (facts.frame, facts.column))
+        (grind only (facts.position known.in_ok-open.is)) (grind only (facts.effect, known.in_ok-open.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-open.is)))
+
+pub lexer-batch_step-loop-state-preserved-3 {𝓁} : lexer-batch_step-loop-state-preserved-3-goal {𝓁}
+lexer-batch_step-loop-state-preserved-3 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let facts = known.open-in_91.ensures in
+      cursor.onward known.args.source.now known.loop-state.state known.borrow-open-in_91.new
+        (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+        (grind with_elements) (grind only (facts.frame, facts.column))
+        (grind only (facts.position known.in_ok-open-2.is)) (grind only (facts.effect, known.in_ok-open-2.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-open-2.is)))
+
+pub lexer-batch_step-loop-state-preserved-4 {𝓁} : lexer-batch_step-loop-state-preserved-4-goal {𝓁}
+lexer-batch_step-loop-state-preserved-4 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let facts = known.open-in_123.ensures in
+      cursor.onward known.args.source.now known.loop-state.state known.borrow-open-in_123.new
+        (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+        (grind with_elements) (grind only (facts.frame, facts.column))
+        (grind only (facts.position known.in_ok-open-3.is)) (grind only (facts.effect, known.in_ok-open-3.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-open-3.is)))
+
+pub lexer-batch_step-loop-state-preserved-5 {𝓁} : lexer-batch_step-loop-state-preserved-5-goal {𝓁}
+lexer-batch_step-loop-state-preserved-5 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let facts = known.close.ensures in
+      cursor.onward known.args.source.now known.loop-state.state known.borrow-close.new
+        (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+        (grind with_elements) (grind only (facts.frame, facts.column))
+        (grind only (facts.position known.in_ok-close.is)) (grind only (facts.effect, known.in_ok-close.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-close.is)))
+
+pub lexer-batch_step-loop-state-preserved-6 {𝓁} : lexer-batch_step-loop-state-preserved-6-goal {𝓁}
+lexer-batch_step-loop-state-preserved-6 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let facts = known.close-in_93.ensures in
+      cursor.onward known.args.source.now known.loop-state.state known.borrow-close-in_93.new
+        (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+        (grind with_elements) (grind only (facts.frame, facts.column))
+        (grind only (facts.position known.in_ok-close-2.is)) (grind only (facts.effect, known.in_ok-close-2.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-close-2.is)))
+
+pub lexer-batch_step-loop-state-preserved-7 {𝓁} : lexer-batch_step-loop-state-preserved-7-goal {𝓁}
+lexer-batch_step-loop-state-preserved-7 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let facts = known.close-in_125.ensures in
+      cursor.onward known.args.source.now known.loop-state.state known.borrow-close-in_125.new
+        (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+        (grind with_elements) (grind only (facts.frame, facts.column))
+        (grind only (facts.position known.in_ok-close-3.is)) (grind only (facts.effect, known.in_ok-close-3.is))
+        (grind only (known.loop-state.invariant.2.1, facts.effect, known.in_ok-close-3.is)))
+
+pub lexer-batch_step-loop-state-preserved-8 {𝓁} : lexer-batch_step-loop-state-preserved-8-goal {𝓁}
+lexer-batch_step-loop-state-preserved-8 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+      let s = known.args.source.now in
+      let x = known.loop-state.state in
+      let y = known.borrow-emit.new in
+      let emitted = known.emit.ensures.value in
+      cursor.onward s x y (known.loop-state.invariant.3 active) (grind)
+        (grind with_elements)
+        (grind with_elements, grind with_elements, λ plain.
+          elim known.after-match-byte.branch [
+            | inl comma ↦ absurd (grind only (plain.0, comma.in_44.is, known.element-source.is,
+                known.loop-state-test.is, known.len.ensures.value, with_elements))
+            | inr rest ↦ elim rest [
+                | inl name ↦
+                    let bounds = name.scan_name-end.ensures.value in
+                    let fits = bounds.1 (grind) in
+                    let tag = name.keyword.ensures.classification (grind only bounds.0) fits in
+                    native_word.token s x y name.scan_name-end.result
+                      (native_word.ascii s x.pos _ plain.0
+                        (grind only (name.after-if-byte-ge97.branch, known.element-source.is,
+                            known.loop-state-test.is, known.len.ensures.value, with_elements))
+                        name.scan_name-end.ensures.exact)
+                      (grind only bounds.0) fits
+                      (grind only (emitted, name.value-field-0-is, name.value-field-1-is, tag))
+                | inr marks ↦ absurd (grind only (plain.0, marks, known.element-source.is,
+                    known.loop-state-test.is, known.len.ensures.value, with_elements))
+              ]
+          ],
+         λ plain.
+           let k = known.after-match-byte.value-field-0 in
+           let fast : punct.Fast s x.pos k = grind only (plain, known.after-match-byte.branch,
+               known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements) in
+           punct.fast s x y k fast (grind only (plain, emitted, known.after-match-byte.branch,
+               known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)),
+         λ special. grind only (special, known.loop-state.invariant.2.1, emitted, known.after-match-byte.branch,
+             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements),
+         λ numeric. absurd (grind only (numeric, known.after-match-byte.branch,
+             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)),
+         λ lead. literals.plain s x y _
+           (elim known.after-match-byte.branch [
+             | inl comma ↦ absurd (grind only (lead, comma, known.element-source.is,
+                 known.loop-state-test.is, known.len.ensures.value, with_elements))
+             | inr rest ↦ elim rest [
+                 | inl name ↦ literals.fast_name s x.pos name.scan_name-end.result
+                     (grind only (name.after-if-byte-ge97.branch, known.element-source.is,
+                       known.loop-state-test.is, known.len.ensures.value, with_elements))
+                     name.scan_name-end.ensures.exact
+                     (grind only (name.is_quote.ensures.value, name.byte_at.ensures.value, name.if-is_quote.is))
+                 | inr marks ↦ absurd (grind only (lead, marks, known.element-source.is,
+                     known.loop-state-test.is, known.len.ensures.value, with_elements))
+               ]
+           ]))
+        (grind only emitted) (grind only (emitted, known.after-match-byte.branch)) (grind only emitted)
+        (grind only (emitted, known.loop-state.invariant.2.1)))
+
+pub lexer-tokenize_batched-loop-state-init {𝓁} :
+    lexer-tokenize_batched-loop-state-init-goal {𝓁}
+lexer-tokenize_batched-loop-state-init known =
+    (grind default_tactic, walk.start batched known.args.source.now known.in_ok-state.field-0
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is),
+     walk.start single_step known.args.source.now known.in_ok-state.field-0
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is))
+
+pub lexer-tokenize_batched-loop-state-preserved {𝓁} :
+    lexer-tokenize_batched-loop-state-preserved-goal {𝓁}
+lexer-tokenize_batched-loop-state-preserved known =
+    (grind default_tactic, walk.next batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.borrow-batch_step.new (known.batch_step.ensures.stack known.loop-state.invariant.1.0)
+      (known.batch_step.ensures.progress known.in_ok-batch_step.is)
+      (subst (walk.Dispatch batched known.args.source.now known.loop-state.state known.borrow-batch_step.new)
+        known.in_ok-batch_step.is known.batch_step.ensures.dispatch),
+     subst (cursor.After known.args.source.now known.borrow-batch_step.new) known.in_ok-batch_step.is
+       (known.batch_step.ensures.steps known.loop-state.invariant.2))
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-steps {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-steps-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-steps known _ ready =
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err known.in_err-state.field-0)
+      ready (grind only (known.start_state-state.ensures.value, known.in_err-state.is))))
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-steps {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-steps-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-steps known =
+    subst (cursor.After known.args.source.now known.borrow-batch_step.new) known.in_err-batch_step.is
+      (known.batch_step.ensures.steps known.loop-state.invariant.2)
+
+pub lexer-tokenize_batched-returns-clause-steps {𝓁} :
+    lexer-tokenize_batched-returns-clause-steps-goal {𝓁}
+lexer-tokenize_batched-returns-clause-steps known =
+    walk.done single_step known.args.source.now known.loop-state.state known.loop-state.invariant.2
+      (grind) _ known.finish.ensures.suffix
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-run {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-run-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-run known _ ready =
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err known.in_err-state.field-0)
+      ready (grind only (known.start_state-state.ensures.value, known.in_err-state.is))))
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-run {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-run-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-run known =
+    walk.failed batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.in_err-batch_step.field-0 known.borrow-batch_step.new
+      (known.batch_step.ensures.stack known.loop-state.invariant.1.0)
+      (subst (walk.Dispatch batched known.args.source.now known.loop-state.state known.borrow-batch_step.new)
+        known.in_err-batch_step.is known.batch_step.ensures.dispatch)
+
+pub lexer-tokenize_batched-returns-clause-run {𝓁} :
+    lexer-tokenize_batched-returns-clause-run-goal {𝓁}
+lexer-tokenize_batched-returns-clause-run known =
+    walk.done batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) _ known.finish.ensures.suffix
+
+pub lexer-tokenize-returns-in_err-check_text-clause-tokens {𝓁} :
+    lexer-tokenize-returns-in_err-check_text-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-in_err-check_text-clause-tokens known =
+    inl (known.in_err-check_text.field-0, refl, inl
+      (grind only (known.check_text.ensures.value, known.in_err-check_text.is)))
+
+pub lexer-tokenize-returns-in_err-state-clause-tokens {𝓁} :
+    lexer-tokenize-returns-in_err-state-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-in_err-state-clause-tokens known =
+    inl (known.in_err-state.field-0, refl, inr
+      (grind only (known.check_text.ensures.value.0, known.in_ok-check_text.is),
+       grind only (known.start_state-state.ensures.value, known.in_err-state.is)))
+
+pub lexer-tokenize-returns-in_err-lex_step-clause-tokens {𝓁} :
+    lexer-tokenize-returns-in_err-lex_step-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-in_err-lex_step-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize-returns-in_err-lex_step-clause-run known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
+pub lexer-tokenize-returns-clause-tokens {𝓁} :
+    lexer-tokenize-returns-clause-tokens-goal {𝓁}
+lexer-tokenize-returns-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize-returns-clause-run known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
+pub lexer-tokenize_batched-returns-in_err-checked-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-in_err-checked-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-checked-clause-tokens known =
+    inl (known.in_err-checked.field-0, refl, inl
+      (grind only (known.check_text-checked.ensures.value, known.in_err-checked.is)))
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-tokens known =
+    inl (known.in_err-state.field-0, refl, inr
+      (grind only (known.check_text-checked.ensures.value.0, known.in_ok-checked.is),
+       grind only (known.start_state-state.ensures.value, known.in_err-state.is)))
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize_batched-returns-in_err-batch_step-clause-steps known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
+pub lexer-tokenize_batched-returns-clause-tokens {𝓁} :
+    lexer-tokenize_batched-returns-clause-tokens-goal {𝓁}
+lexer-tokenize_batched-returns-clause-tokens known =
+    stream.scanned known.args.source.now _ (lexer-tokenize_batched-returns-clause-steps known)
+      known.loop-state.invariant.0.0 known.loop-state.invariant.0.1
+
 pub lexer-tokenize-returns-in_err-state-clause-declaration {𝓁} :
     lexer-tokenize-returns-in_err-state-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-in_err-state-clause-declaration known = λ _ e bad.
@@ -291,11 +953,11 @@ lexer-tokenize-returns-in_err-state-clause-declaration known = λ _ e bad.
 pub lexer-tokenize-returns-in_err-lex_step-clause-declaration {𝓁} :
     lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-in_err-lex_step-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-tokenize-returns-clause-declaration {𝓁} : lexer-tokenize-returns-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-tokenize_batched-returns-in_err-state-clause-declaration {𝓁} :
     lexer-tokenize_batched-returns-in_err-state-clause-declaration-goal {𝓁}
@@ -307,11 +969,11 @@ lexer-tokenize_batched-returns-in_err-state-clause-declaration known = λ _ e ba
 pub lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration {𝓁} :
     lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration-goal {𝓁}
 lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-tokenize_batched-returns-clause-declaration {𝓁} : lexer-tokenize_batched-returns-clause-declaration-goal {𝓁}
 lexer-tokenize_batched-returns-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-keywords-keyword-returns-then-not-matches-clause-classification {𝓁} :
     lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal {𝓁}
@@ -361,6 +1023,67 @@ lexer-encoding-declared_name-loop-pos-preserved known =
           grind empty
       | inr way ↦ grind
     ]
+
+pub lexer-finish-returns-clause-suffix {𝓁} : lexer-finish-returns-clause-suffix-goal {𝓁}
+lexer-finish-returns-clause-suffix known valid =
+    let before = known.if-line_has_token.state in
+    let flush = known.lex_dedents.ensures.flush (grind default_tactic) (grind) in
+    let same = dedent_suffix before.tokens known.borrow-lex_dedents.new.tokens
+          _ before.levels known.lex_dedents.ensures.tokens flush.2 in
+    grind (default_tactic, same)
+
+pub lexer-indentation-save_indent-returns-clause-stack {𝓁} :
+    lexer-indentation-save_indent-returns-clause-stack-goal {𝓁}
+lexer-indentation-save_indent-returns-clause-stack known =
+    grind (default_tactic, indentation.save_outer known.args.state.old)
+
+pub lexer-indentation-lex_dedents-loop-state-init {𝓁} :
+    lexer-indentation-lex_dedents-loop-state-init-goal {𝓁}
+lexer-indentation-lex_dedents-loop-state-init known =
+    (grind default_tactic, grind, grind, grind, indentation.pending _ _ _ _ refl, λ valid. (valid, refl))
+
+pub lexer-indentation-lex_dedents-loop-state-preserved {𝓁} :
+    lexer-indentation-lex_dedents-loop-state-preserved-goal {𝓁}
+lexer-indentation-lex_dedents-loop-state-preserved known =
+    (grind default_tactic, grind, grind, grind,
+      grind (default_tactic, indentation.popped known.args.state.old known.loop-state.state
+        known.args.column known.args.at (grind only known.loop-state.invariant) (grind)),
+      grind (default_tactic, indentation.conserve known.args.state.old known.loop-state.state
+        known.args.at (grind only known.loop-state.invariant) (grind)))
+
+pub lexer-indentation-scan_indentation-loop-scan-init {𝓁} :
+    lexer-indentation-scan_indentation-loop-scan-init-goal {𝓁}
+lexer-indentation-scan_indentation-loop-scan-init known =
+    (grind, grind, grind,
+      grind only (known.width.is, known.space_prefix-end.ensures.value.0,
+        indentation.initial known.args.source.now known.args.start known.width.result
+          (grind) (λ i lo hi. known.space_prefix-end.ensures.value.3 i lo (grind))), grind,
+      (grind, λ i lo hi. inl (grind only (known.space_prefix-end.ensures.value.3 i lo hi))))
+
+pub lexer-indentation-scan_indentation-loop-scan-preserved {𝓁} :
+    lexer-indentation-scan_indentation-loop-scan-preserved-goal {𝓁}
+lexer-indentation-scan_indentation-loop-scan-preserved known =
+    (grind, grind, grind,
+      indentation.more known.args.source.now known.args.start known.loop-scan.scan
+        (grind only known.loop-scan.invariant) (grind) (grind with_elements)
+        known.in_ok-scan.field-0 (grind) (grind only (known.scan_step-scan.ensures.exact, known.in_ok-scan.is)), grind,
+      spans.scanned known.args.source.now known.args.start known.loop-scan.scan.line known.loop-scan.scan.end
+        known.in_ok-scan.field-0.line known.in_ok-scan.field-0.end (grind) (grind)
+        (grind only known.loop-scan.invariant) (grind only known.loop-scan.invariant) (grind with_elements)
+        (known.scan_step-scan.ensures.gap _ known.in_ok-scan.is (grind with_elements)))
+
+pub lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact {𝓁} :
+    lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal {𝓁}
+lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact known =
+    sym (indentation.failed known.args.source.now known.args.start known.loop-scan.scan
+      (grind only known.loop-scan.invariant) (grind) (grind with_elements)
+      known.in_err-scan.field-0 (grind only (known.scan_step-scan.ensures.exact, known.in_err-scan.is)) _ (grind))
+
+pub lexer-indentation-scan_indentation-returns-clause-exact {𝓁} :
+    lexer-indentation-scan_indentation-returns-clause-exact-goal {𝓁}
+lexer-indentation-scan_indentation-returns-clause-exact known =
+    sym (indentation.done known.args.source.now known.args.start known.loop-scan.scan
+      (grind only known.loop-scan.invariant) (grind with_elements) _ (grind))
 
 pub lexer-encoding-check_text-loop-pos-preserved {𝓁} : lexer-encoding-check_text-loop-pos-preserved-goal {𝓁}
 lexer-encoding-check_text-loop-pos-preserved known =

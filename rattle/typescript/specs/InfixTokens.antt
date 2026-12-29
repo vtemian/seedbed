@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌+◌, ◌⊎◌, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AssignmentSpelling use Shift, Window, Pattern, bytes
+from Rattle.seedbed_typescript.specs.Greater use longest
+from Rattle.seedbed_typescript.specs.BinaryRules use Scan
+
+abbrev pub Single : Pattern
+Single w k stop = w.1 ≡ 62 ×
+    ((w.2 ≡ 61 × k ≡ 34 × stop ≡ w.0 + 2) ⊎
+     (¬ (w.2 ≡ 61) × ¬ (w.2 ≡ 62) × k ≡ 32 × stop ≡ w.0 + 1))
+
+abbrev pub Double : Pattern
+Double w k stop = w.1 ≡ 62 × w.2 ≡ 62 × ¬ (w.3 ≡ 61) × ¬ (w.3 ≡ 62) × k ≡ 49 × stop ≡ w.0 + 2
+
+abbrev pub Triple : Pattern
+Triple w k stop = w.1 ≡ 62 × w.2 ≡ 62 × w.3 ≡ 62 × ¬ (w.4 ≡ 61) × k ≡ 50 × stop ≡ w.0 + 3
+
+abbrev pub Boundary : Pattern
+Boundary w k stop = Single w k stop ⊎ Double w k stop ⊎ Triple w k stop ⊎ Shift w k stop ⊎
+    (¬ (w.1 ≡ 62) × k ≡ 0 × stop ≡ w.0)
+
+abbrev pub Rescan : Parser → Parser → Type 0
+Rescan a b =
+    let t = a.token in
+    (¬ (t.kind ≡ 32) × b ≡ a) ⊎
+    (t.kind ≡ 32 × (k stop : ℕ) × Boundary (bytes a.source.now t.start) k stop ×
+        b ≡ record a { token = record t { kind = k; end = stop } })
+
+pub spelling : (s : List ℕ) (i k stop : ℕ) → Boundary (bytes s i) k stop ↔ longest s i ≡ (k, stop)
+spelling s i k stop = grind
+
+pub decision : (cap : ℕ) (a b : Parser) → Scan cap a b ↔ Rescan a b
+decision cap a b =
+    let t = a.token in
+    let pair = longest a.source.now t.start in
+    let test : (t.kind ≡ 32) ⊎ ¬ (t.kind ≡ 32) = grind in
+    (λ d. elim test [
+      | inl hit ↦ inr (hit, pair.0, pair.1, (spelling a.source.now t.start pair.0 pair.1).1 refl, d.1 hit)
+      | inr miss ↦ inl (miss, d.0 miss)
+    ], λ h. elim h [
+      | inl miss ↦ (λ _. miss.1, λ hit. absurd (miss.0 hit))
+      | inr hit ↦
+          let eq = (spelling a.source.now t.start hit.1 hit.2).0 hit.3 in
+          (λ miss. absurd (miss hit.0), λ _. rw eq hit.4)
+    ])
+
+abbrev pub Exact : Parser → Parser → Type 0
+Exact a b = (c : Parser) → (b ≡ c ↔ Rescan a c)
+
+pub exact : {cap : ℕ} {a b : Parser} → Scan cap a b → Exact a b
+exact {cap} {a} {b} d c =
+    let law = decision cap a c in
+    (λ eq. law.0 (rw eq at d), λ h. grind only (d, law.1 h))

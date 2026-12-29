@@ -1,0 +1,98 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-TokenKind as Kind,
+    lexer-interpolated_string-Context as Context, Colon, ColonEqual, Exclamation, NotEqual, Rbrace,
+    UnexpectedByte, UnmatchedBracket, TooManyNestedBrackets, Lpar, Lsqb, Lbrace, Rpar, Rsqb
+from Rattle.seedbed_python.specs.Operators use closed, opened
+from Rattle.seedbed_python.specs.OperatorToken use Plain, emit, outcome, read
+from RattleGenerated.Prelude use
+    Bool, List, Err, None, Ok, Option, Result, Some, cond, eqb, false, length, ltb, ℕ,
+    ◌&&◌, ◌+◌, ◌-◌, ◌≡◌
+from native.List use get_elem?, get_or, set
+
+abbrev Outcome : Type 0
+Outcome = Lexer × Result (Unit {0}) LexError
+
+abbrev pub field : Lexer → Option Context
+field x =
+    elim (cond (eqb x.context_levels 0) None (get_elem? x.contexts (x.context_levels - 1))) [
+      | None ↦ None
+      | Some c ↦ elim c.part [
+          | rt.lexer-interpolated_string-Part.Field ↦ cond (eqb c.depth x.depth) (Some c) None
+          | rt.lexer-interpolated_string-Part.Text ↦ None
+          | rt.lexer-interpolated_string-Part.Spec ↦ None
+          | rt.lexer-interpolated_string-Part.ResumedSpec ↦ None
+        ]
+    ]
+
+abbrev pub replace : Lexer → Context → Lexer
+replace x c =
+    let i = x.context_levels - 1 in
+    record x { contexts = cond (ltb 0 x.context_levels && ltb i (length x.contexts))
+        (set x.contexts i c) x.contexts }
+
+abbrev equal : List ℕ → Lexer → Bool
+equal s x = eqb (get_or s (x.pos + 1) 0) 61
+
+abbrev pub colon : List ℕ → Lexer → Lexer
+colon s x = elim (field x) [
+  | None ↦ cond (equal s x) (emit x ColonEqual 2) (emit x Colon 1)
+  | Some c ↦ replace (emit x Colon 1) (record c { part = rt.lexer-interpolated_string-Part.Spec })
+]
+
+abbrev pub exclamation : List ℕ → Lexer → Outcome
+exclamation s x =
+    cond (equal s x) (emit x NotEqual 2, Ok tt)
+      (cond (ltb 0 x.context_levels) (emit x Exclamation 1, Ok tt) (x, Err (UnexpectedByte x.pos)))
+
+abbrev fits : Lexer → ℕ → Bool
+fits x b = ltb 0 x.depth && elim (get_elem? x.brackets (x.depth - 1)) [
+  | None ↦ false
+  | Some expected ↦ eqb expected b
+]
+
+abbrev mismatch : Lexer → Outcome
+mismatch x = (x, Err (UnmatchedBracket x.pos))
+
+abbrev pub enter : Lexer → Kind → ℕ → Outcome
+enter x k b = cond (ltb x.depth 200) (opened x k b, Ok tt) (x, Err (TooManyNestedBrackets x.pos))
+
+abbrev pub close : Lexer → Kind → ℕ → Outcome
+close x k b = cond (fits x b) (closed x k, Ok tt) (mismatch x)
+
+abbrev pub leave : Lexer → Context → Outcome
+leave x c =
+    let y = closed x Rbrace in
+    let part = cond (ltb 1 c.fields) rt.lexer-interpolated_string-Part.ResumedSpec
+        rt.lexer-interpolated_string-Part.Text in
+    let next = record c { depth = y.depth; fields = c.fields - 1; part = part } in
+    cond (fits x 125) (replace y next, Ok tt) (mismatch x)
+
+abbrev pub brace : Lexer → Outcome
+brace x = elim (field x) [
+  | None ↦ close x Rbrace 125
+  | Some c ↦ leave x c
+]
+
+abbrev pub bracket : Lexer → Kind → ℕ → Outcome
+bracket x k b = elim (field x) [
+  | None ↦ close x k b
+  | Some _ ↦ mismatch x
+]
+
+abbrev pub select : List ℕ → Lexer → ℕ → Outcome
+select s x b =
+    cond (eqb b 40) (enter x Lpar 41)
+    (cond (eqb b 91) (enter x Lsqb 93)
+    (cond (eqb b 123) (enter x Lbrace 125)
+    (cond (eqb b 41) (bracket x Rpar 41)
+    (cond (eqb b 93) (bracket x Rsqb 93)
+    (cond (eqb b 125) (brace x)
+    (cond (eqb b 58) (colon s x, Ok tt)
+    (cond (eqb b 33) (exclamation s x) (outcome x (read s x.pos)))))))))
+
+abbrev pub Special : List ℕ → ℕ → Type 0
+Special s i = ¬ (Plain (get_or s i 0))
+
+abbrev pub Step : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+Step s x y r = (y, r) ≡ select s x (get_or s x.pos 0)

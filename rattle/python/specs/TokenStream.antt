@@ -1,0 +1,280 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token,
+    token-TokenKind as Kind, UnexpectedByte, Number, Newline, EndOfFile
+from Rattle.seedbed_python.specs.Declaration use Encoding, Initial, Ready, encoding_unique
+from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
+from Rattle.seedbed_python.specs.Lines use AfterBlanks, AtRead, AtToken, between_tokens, starts_gap
+from Rattle.seedbed_python.specs.Indentation use drain, prepare, run, spaces
+use Rattle.seedbed_python.specs.LexerStep as lexer
+use Rattle.seedbed_python.specs.Delimiters as d
+use Rattle.seedbed_python.specs.Numerals as num
+use Rattle.seedbed_python.specs.OperatorToken as op
+from Rattle.seedbed_python.specs.SourceText use FirstError, Valid, error_bound
+from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run, Startup, startup_agree
+from RattleGenerated.Prelude use
+    List, Result, Ok, Err, None, Some, false, inl, inr, length, refl, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from std.List use [], ◌∷◌, ◌++◌
+from native.List use get_or, replicate
+from std.Path use subst, sym
+
+abbrev Output : Type 0
+Output = Result (List Token) LexError
+
+abbrev Step : Type 0
+Step = Result (Unit {0}) LexError
+
+unfoldable pub Scan : List ℕ → ℕ → Lexer → Output → Type 0
+Scan s zero x out = out ≡ endmarker s x
+Scan s (suc n) x out =
+    (length s ≤ x.pos × (out ≡ endmarker s x)) ⊎
+    (x.pos < length s × (y : Lexer) ×
+      ((x.pos < y.pos × lexer.Step s x y (Ok tt) × Scan s n y out) ⊎
+       ((e : LexError) × lexer.Step s x y (Err e) × (out ≡ Err e))))
+
+abbrev pub Complete : List ℕ → Lexer → Output → Type 0
+Complete s x out = (n : ℕ) → length s ≤ x.pos + n → Scan s n x out
+
+abbrev pub Tokens : List ℕ → Output → Type 0
+Tokens s out =
+    ((e : LexError) × (out ≡ Err e) ×
+      (FirstError s 0 e ⊎ (Valid s 0 (length s) × Encoding s (Err e)))) ⊎
+    (Valid s 0 (length s) × Ready s × (x : Lexer) × Initial s x × Scan s (length s) x out)
+
+pub data Derives (s : List ℕ) (out : Output) : Lexer → Type 0 where
+    finish : {x : Lexer} → length s ≤ x.pos → out ≡ endmarker s x → Derives s out x
+    reject : {x : Lexer} → (e : LexError) → x.pos < length s → out ≡ Err e →
+        ((z : Lexer) (r : Step) → Dispatch false s x z r → r ≡ Err e) → Derives s out x
+    advance : {x : Lexer} → (y : Lexer) → x.pos < length s →
+        ((z : Lexer) (r : Step) → Dispatch false s x z r → z ≡ y × r ≡ Ok tt) →
+        Derives s out y → Derives s out x
+
+mod _ (s : List ℕ) (out : Output) where
+  progress : (x y : Lexer) → Derives s out x → x.pos < length s →
+      Dispatch false s x y (Ok tt) → Derives s out y
+  progress x y (finish end _) inside step = absurd (grind only (end, inside))
+  progress x y (reject e _ _ bad) inside step = absurd (grind only (bad y (Ok tt) step))
+  progress x y (advance z _ exact tail) inside step =
+      subst (Derives s out) (sym (exact y (Ok tt) step).0) tail
+
+  ended : (x : Lexer) → Derives s out x → length s ≤ x.pos → out ≡ endmarker s x
+  ended x (finish _ same) end = same
+  ended x (reject _ inside _ _) end = absurd (grind only (inside, end))
+  ended x (advance _ inside _ _) end = absurd (grind only (inside, end))
+
+  failed : (x y : Lexer) (e : LexError) → Derives s out x → x.pos < length s →
+      Dispatch false s x y (Err e) → out ≡ Err e
+  failed x y e (finish end _) inside step = absurd (grind only (end, inside))
+  failed x y e (reject f _ same bad) inside step = grind only (same, bad y (Err e) step)
+  failed x y e (advance _ _ exact _) inside step = absurd (grind only (exact y (Err e) step))
+
+  mod _ (start : Lexer) (init : Initial s start) (path : Derives s out start) where
+    remaining : (past : List Lexer) (x : Lexer) → History false s past x → Derives s out x
+    unfolding History
+    remaining [] x h =
+        let same : init.0 ≡ h.0 = grind only (init.1, h.1) in
+        subst (Derives s out) (grind only (init.2, h.2, same)) path
+    remaining (y ∷ past) x h = progress y x (remaining past y h.0) h.2 h.4
+
+    pub exact : (actual : Output) → Run false s actual →
+        Valid s 0 (length s) → Ready s → actual ≡ out
+    exact actual checked valid ready =
+        let trace = checked valid ready in
+        let tail = remaining trace.1.1 trace.0 trace.1.2 in
+        elim trace.2 [
+          | inl ok ↦ grind only (ok.1, ended trace.0 tail ok.0)
+          | inr err ↦ grind only (err.2, failed trace.0 err.3 err.1 tail err.0 err.5)
+        ]
+
+  pub forces : (n : ℕ) (x : Lexer) → length s ≤ x.pos + n → Scan s n x out → Derives s out x
+  unfolding Scan
+  forces zero x room h = finish (grind only room) h
+  forces (suc n) x room h = elim h [
+      | inl ok ↦ finish ok.0 ok.1
+      | inr step ↦ elim step.2 [
+          | inl next ↦ advance step.1 step.0
+              (λ z r d. lexer.unique s x z step.1 r (Ok tt) d next.1)
+              (forces n step.1 (grind only (room, next.0)) next.2)
+          | inr err ↦ reject err.0 step.0 err.2
+              (λ z r d. (lexer.unique s x z step.1 r (Err err.0) d err.1).1)
+        ]
+    ]
+
+  at_end : (x : Lexer) → length s ≤ x.pos → out ≡ endmarker s x → Complete s x out
+  unfolding Scan
+  at_end x end same zero _ = same
+  at_end x end same (suc n) _ = inl (end, same)
+
+  at_error : (x y : Lexer) (e : LexError) → x.pos < length s → lexer.Step s x y (Err e) →
+      out ≡ Err e → Complete s x out
+  unfolding Scan
+  at_error x y e inside d same zero room = absurd (grind only (inside, room))
+  at_error x y e inside d same (suc n) _ = inr (inside, y, inr (e, d, same))
+
+  before : (x y : Lexer) → x.pos < length s → x.pos < y.pos → lexer.Step s x y (Ok tt) →
+      Complete s y out → Complete s x out
+  unfolding Scan
+  before x y inside moved d tail zero room = absurd (grind only (inside, room))
+  before x y inside moved d tail (suc n) room =
+      inr (inside, y, inl (moved, d, tail n (grind only (moved, room))))
+
+  rewind : (past : List Lexer) (x : Lexer) → History false s past x → Complete s x out →
+      (start : Lexer) × Initial s start × Complete s start out
+  unfolding History
+  rewind [] x h path = (x, h, path)
+  rewind (y ∷ past) x h path = rewind past y h.0 (before y x h.2 h.3 h.4 path)
+
+  pub complete : Run false s out → Valid s 0 (length s) → Ready s →
+      (start : Lexer) × Initial s start × Complete s start out
+  complete checked valid ready =
+      let trace = checked valid ready in
+      rewind trace.1.1 trace.0 trace.1.2 (elim trace.2 [
+        | inl ok ↦ at_end trace.0 ok.0 ok.1
+        | inr err ↦ at_error trace.0 err.3 err.1 err.0 err.5 err.2
+      ])
+
+  pub matches : (start : Lexer) → Initial s start → Scan s (length s) start out →
+      (other : Output) → Run false s other → Valid s 0 (length s) → Ready s → other ≡ out
+  matches start init scan = exact start init (forces (length s) start (grind) scan)
+
+  pub agree : (other : Output) → Run false s out → Run false s other →
+      Valid s 0 (length s) → Ready s → out ≡ other
+  agree other first second valid ready =
+      let path = complete first valid ready in
+      sym (matches path.0 path.1 (path.2 (length s) (grind)) other second valid ready)
+
+  pub scanned : Run false s out → Valid s 0 (length s) → Ready s → Tokens s out
+  scanned checked valid ready =
+      let trace = complete checked valid ready in
+      inr (valid, ready, trace.0, trace.1, trace.2 (length s) (grind))
+
+  pub determines : (actual : Output) → Startup s actual → Run false s actual → Tokens s out → actual ≡ out
+  determines actual startup checked (inr path) =
+      matches path.2 path.3 path.4 actual checked path.0 path.1
+  determines actual startup checked (inl (e, same, inl bad)) =
+      let invalid : ¬ Valid s 0 (length s) =
+          λ valid. grind only (bad.2.0, error_bound s e bad (length s) valid) in
+      grind only (same, startup_agree s (inl invalid) actual (Err e) startup
+        (λ _. bad, λ valid _. absurd (invalid valid)))
+  determines actual startup checked (inl (e, same, inr declaration)) =
+      let unsupported : ¬ Ready s =
+          λ ready. grind only (encoding_unique s (Ok tt) (Err e) ready declaration.1) in
+      grind only (same, startup_agree s (inr (declaration.0, unsupported)) actual (Err e) startup
+        (λ invalid. absurd (invalid declaration.0), λ _ _. declaration.1))
+
+  pub result_iff : (actual : Output) → Startup s actual → Run false s actual → Tokens s actual →
+      ((actual ≡ out) ↔ Tokens s out)
+  result_iff actual startup checked tokens =
+      (λ same. subst (Tokens s) same tokens, determines actual startup checked)
+
+mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
+    (direct : starts_gap (get_or s x.pos 0) ≡ false) where
+  leading : (n : ℕ) → run s n (spaces x.pos 0) ≡ Ok (spaces x.pos 0)
+  unfolding run
+  leading zero = refl
+  leading (suc n) = grind only direct
+
+  blanks : (n : ℕ) → between_tokens s n x.pos ≡ Ok x.pos
+  unfolding between_tokens
+  blanks zero = refl
+  blanks (suc n) = grind only direct
+
+  pub initial : (y : Lexer) (r : Step) → Dispatch false s x y r →
+      AtToken s (record x { at_line_start = false }) y r
+  unfolding drain
+  initial y r h =
+      let same : prepare s x ≡ (x, Ok tt) = grind only (init.2, leading (length s)) in
+      let code = h.0 (grind only init.2) in
+      let first = code.1 (grind only init.2) (grind only init.2) in
+      let after : AfterBlanks s (record x { at_line_start = false }) y r = grind only (first, same) in
+      let read : AtRead s (record x { at_line_start = false }) y r (Ok x.pos) =
+          grind only (after (grind), blanks (length s)) in
+      read.1 room
+
+mod _ (s : List ℕ) (x : Lexer) (room : x.pos < length s) (start : Lexer)
+    (numeric : num.Candidate s start.pos)
+    (dispatch : (y : Lexer) (r : Step) → Dispatch false s x y r → AtToken s start y r) where
+  pub number : (j : ℕ) → num.read s start.pos ≡ Ok j → (out : Output) →
+      Derives s out (num.emitted start j) → Derives s out x
+  number j hit out tail =
+      let y = num.emitted start j in
+      let ok = num.token s start y (Ok tt) j hit refl refl in
+      advance y room (λ z r h. num.unique s start z r y (Ok tt) ((dispatch z r h).5 numeric) ok) tail
+
+  pub number_error : (e : LexError) → num.read s start.pos ≡ Err e → Derives s (Err e) x
+  number_error e miss =
+      let bad = num.error s start start (Err e) e miss refl refl in
+      reject e room refl (λ z r h.
+        (num.unique s start z r start (Err e) ((dispatch z r h).5 numeric) bad).1)
+
+mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
+    (numeric : num.Candidate s x.pos) (out : Output) (checked : Run false s out)
+    (valid : Valid s 0 (length s)) (ready : Ready s) where
+  pub single_number : num.read s x.pos ≡ Ok (length s) →
+      out ≡ Ok (x.tokens ++ [
+        record { kind = Number; range = record { start = x.pos; end = length s } },
+        marker Newline (length s), marker EndOfFile (length s) ])
+  unfolding replicate
+  single_number hit =
+      let start = record x { at_line_start = false } in
+      let y = num.emitted start (length s) in
+      let head = initial s x init room (grind only numeric) in
+      let path = number s x room start numeric head (length s) hit (endmarker s y) (finish (grind) refl) in
+      let same = exact s (endmarker s y) x init path out checked valid ready in
+      grind only (same, init.2, init.1)
+
+  pub rejected_number : (e : LexError) → num.read s x.pos ≡ Err e → out ≡ Err e
+  rejected_number e miss =
+      let start = record x { at_line_start = false } in
+      let head = initial s x init room (grind only numeric) in
+      exact s (Err e) x init (number_error s x room start numeric head e miss) out checked valid ready
+
+mod _ (s : List ℕ) (x : Lexer) (off : x.at_line_start ≡ false) (plain : x.context_levels ≡ 0) where
+  pub resume : (scan : Result ℕ LexError) → between_tokens s (length s) x.pos ≡ scan →
+      (z : Lexer) (r : Step) → Dispatch false s x z r → AtRead s x z r scan
+  resume scan same z r step =
+      let after = (step.0 (grind only plain)).0 (grind only off) in
+      grind only (after, off, same)
+
+  pub at_offset : (i : ℕ) → i < length s → between_tokens s (length s) x.pos ≡ Ok i →
+      (z : Lexer) (r : Step) → Dispatch false s x z r → AtToken s (record x { pos = i }) z r
+  at_offset i room same z r step = (resume (Ok i) same z r step).1 room
+
+  pub gap_error : x.pos < length s → (e : LexError) →
+      between_tokens s (length s) x.pos ≡ Err e → Derives s (Err e) x
+  gap_error more e bad = reject e more refl (λ z r step. (resume (Err e) bad z r step).0)
+
+  mod _ (i : ℕ) (lo : x.pos ≤ i) (room : i < length s)
+      (scan : between_tokens s (length s) x.pos ≡ Ok i) (candidate : op.Candidate s i) where
+    dispatch : (z : Lexer) (r : Step) → Dispatch false s x z r →
+        op.Step s (record x { pos = i }) z r
+    dispatch z r step = (at_offset i room scan z r step).3 candidate
+
+    pub operator : (k : Kind) (n : ℕ) → op.read s i ≡ Some (k, n) →
+        (out : Output) → Derives s out (op.emit (record x { pos = i }) k n) → Derives s out x
+    operator k n found out tail =
+        let start = record x { pos = i } in
+        let y = op.emit start k n in
+        let emitted : op.Step s start y (Ok tt) = grind only found in
+        advance y (grind only (lo, room)) (λ z r step.
+          op.unique s start z y r (Ok tt) (dispatch z r step) emitted) tail
+
+    pub unknown : op.read s i ≡ None → Derives s (Err (UnexpectedByte i)) x
+    unknown absent = reject (UnexpectedByte i) (grind only (lo, room)) refl
+        (λ z r step. grind only (dispatch z r step, absent))
+
+  mod _ (i : ℕ) (lo : x.pos ≤ i) (room : i < length s)
+      (scan : between_tokens s (length s) x.pos ≡ Ok i) (special : d.Special s i) where
+    selected : (z : Lexer) (r : Step) → Dispatch false s x z r →
+        d.Step s (record x { pos = i }) z r
+    selected z r step = (at_offset i room scan z r step).4 special
+
+    pub delimiter : (y : Lexer) → d.Step s (record x { pos = i }) y (Ok tt) →
+        (out : Output) → Derives s out y → Derives s out x
+    delimiter y action out tail = advance y (grind only (lo, room))
+        (λ z r step. grind only (selected z r step, action)) tail
+
+    pub delimiter_error : (e : LexError) → d.Step s (record x { pos = i }) (record x { pos = i }) (Err e) →
+        Derives s (Err e) x
+    delimiter_error e action = reject e (grind only (lo, room)) refl
+        (λ z r step. grind only (selected z r step, action))

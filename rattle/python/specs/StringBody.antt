@@ -1,0 +1,120 @@
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, UnexpectedByte, lexer-string-Literal as Literal, Text, Bytes
+from Rattle.seedbed_python.specs.Identifier use decoded_once
+from Rattle.seedbed_python.specs.Strings use Character, literal, width
+from RattleGenerated.Prelude use
+    Bool, List, Err, Ok, None, Some, Option, Result, cond, eqb, inl, inr, length, ltb, refl, true, ℕ,
+    ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+from std.List use [], ◌∷◌
+
+abbrev Offset : Type 0
+Offset = Result ℕ LexError
+
+abbrev pub Skip : List ℕ → ℕ → Literal → ℕ → Offset → Type 0
+Skip s q k i r =
+    let j = cond (eqb (get_or s i 0) 92) (i + 1) i in
+    (j < length s → Character s j k r) × (length s ≤ j → r ≡ Err (UnexpectedByte q))
+
+abbrev pub stop : List ℕ → ℕ → ℕ → ℕ → Option Offset
+stop s q w i =
+    let quote = get_or s q 0 in
+    let b = get_or s i 0 in
+    let short = eqb w 1 in
+    let closes = eqb b quote &&
+        (short || (eqb (get_or s (i + 1) 0) quote && eqb (get_or s (i + 2) 0) quote)) in
+    let bad = Some (Err (UnexpectedByte q)) in
+    cond (ltb i (length s))
+      (cond closes (Some (Ok (i + w))) (cond (short && (eqb b 10 || eqb b 13)) bad None)) bad
+
+pub data Body (s : List ℕ) (q w : ℕ) (k : Literal) : ℕ → Offset → Type 0 where
+    done : {i : ℕ} {r : Offset} → stop s q w i ≡ Some r → Body s q w k i r
+    error : {i : ℕ} {e : LexError} → stop s q w i ≡ None → Skip s q k i (Err e) →
+        Body s q w k i (Err e)
+    more : {i j : ℕ} {r : Offset} → stop s q w i ≡ None → Skip s q k i (Ok j) →
+        Body s q w k j r → Body s q w k i r
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → Literal → ℕ → ℕ → Type 0
+Prefix s q w k i j = (r : Offset) → Body s q w k j r → Body s q w k i r
+
+abbrev pub Plain : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Plain s quote i j plain =
+    plain ≡ true → (q : ℕ) (k : Literal) → get_or s q 0 ≡ quote → Prefix s q 3 k i j
+
+abbrev Content : List ℕ → ℕ → ℕ → Option Literal → Offset → Type 0
+Content s start q None r = r ≡ Err (UnexpectedByte start)
+Content s start q (Some k) r = Body s q (width s q) k (q + width s q) r
+
+abbrev pub Read : List ℕ → ℕ → ℕ → ℕ → Offset → Type 0
+Read s start q p = Content s start q (literal p)
+
+pub character_once : (s : List ℕ) (i : ℕ) (k : Literal) (a b : Offset) →
+    Character s i k a → Character s i k b → a ≡ b
+character_once s i Bytes a b x y = grind only (x, y)
+character_once s i Text a b x y =
+    let split : (get_or s i 0 < 128) ⊎ (128 ≤ get_or s i 0) = grind in
+    elim split [
+      | inl small ↦ grind only (x.0 small, y.0 small)
+      | inr high ↦ elim (x.1 high) [
+          | inl bad ↦ elim (y.1 high) [
+              | inl err ↦ grind only (bad.1, err.1)
+              | inr ok ↦ absurd (bad.0 ok.0.0 ok.1.0)
+            ]
+          | inr ok ↦ elim (y.1 high) [
+              | inl err ↦ absurd (err.0 ok.0.0 ok.1.0)
+              | inr hit ↦ grind only (ok.2, hit.2,
+                  decoded_once s i (Some ok.0) (Some hit.0) ok.1 hit.1)
+            ]
+        ]
+    ]
+
+skip_once : (s : List ℕ) (q : ℕ) (k : Literal) (i : ℕ) (a b : Offset) →
+    Skip s q k i a → Skip s q k i b → a ≡ b
+skip_once s q k i a b x y =
+    let j = cond (eqb (get_or s i 0) 92) (i + 1) i in
+    let split : (j < length s) ⊎ (length s ≤ j) = grind in
+    elim split [
+      | inl valid ↦ character_once s j k a b (x.0 valid) (y.0 valid)
+      | inr end ↦ grind only (x.1 end, y.1 end)
+    ]
+
+pub body_once : {s : List ℕ} {q w : ℕ} {k : Literal} {i : ℕ} {a b : Offset} →
+    Body s q w k i a → Body s q w k i b → a ≡ b
+body_once (done a) (done b) = grind only (a, b)
+body_once (done a) (error b _) = absurd (grind only (a, b))
+body_once (done a) (more b _ _) = absurd (grind only (a, b))
+body_once (error a _) (done b) = absurd (grind only (a, b))
+body_once (more a _ _) (done b) = absurd (grind only (a, b))
+body_once {s} {q} {w} {k} {i} (error _ a) (error _ b) = skip_once s q k i _ _ a b
+body_once {s} {q} {w} {k} {i} (error _ a) (more _ b _) = absurd (grind only (skip_once s q k i _ _ a b))
+body_once {s} {q} {w} {k} {i} (more _ a _) (error _ b) = absurd (grind only (skip_once s q k i _ _ a b))
+body_once {s} {q} {w} {k} {i} (more {j} _ a tail) (more {j = m} _ b other) =
+    let same : j ≡ m = grind only (skip_once s q k i _ _ a b) in
+    body_once tail (rw same other)
+
+content_once : (s : List ℕ) (start q : ℕ) (kind : Option Literal) (a b : Offset) →
+    Content s start q kind a → Content s start q kind b → a ≡ b
+content_once s start q None a b x y = grind only (x, y)
+content_once s start q (Some k) a b x y = body_once x y
+
+pub read_once : (s : List ℕ) (start q p : ℕ) (a b : Offset) →
+    Read s start q p a → Read s start q p b → a ≡ b
+read_once s start q p = content_once s start q (literal p)
+
+pub escaped_quote : Read [ 39, 92, 39, 39, 39 ] 0 0 0 (Ok 4)
+escaped_quote = more {j = 3} refl (grind) (done refl)
+
+pub triple_newline : Read [ 34, 34, 34, 34, 13, 10, 34, 34, 34, 34 ] 0 0 0 (Ok 9)
+triple_newline = more {j = 4} refl (grind) (more {j = 6} refl (grind) (done refl))
+
+pub single_newline : Read [ 114, 39, 10, 39 ] 0 1 2 (Err (UnexpectedByte 1))
+single_newline = done refl
+
+pub dangling_escape : Read [ 98, 39, 92 ] 0 1 1 (Err (UnexpectedByte 1))
+dangling_escape = error refl (grind)
+
+pub non_ascii_bytes : Read [ 98, 39, 92, 195, 169, 39 ] 0 1 1 (Err (UnexpectedByte 3))
+non_ascii_bytes = error refl (grind)
+
+pub bad_prefix : Read [ 117, 98, 39, 39 ] 0 2 5 (Err (UnexpectedByte 0))
+bad_prefix = refl

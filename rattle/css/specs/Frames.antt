@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌, ◌++◌
+from Prim.Native.Nat use ◌-◌
+from native.List use take, get_or
+from Rattle.seedbed_css.types use parser-Node as Node, parser-Frame as Frame
+
+abbrev pub mark : ℕ → ℕ → ℕ → Node
+mark k a i = record { kind = k; start = a; end = a; first = i }
+
+abbrev pub emit : List Node → Node → ℕ → List Node
+emit rows node end = rows ++ [ record node { end = end } ]
+
+abbrev pub frame : Node → ℕ → Frame
+frame group close =
+    record { group = group; close = close; item = mark 0 0 0; value = mark 0 0 0 }
+
+abbrev pub State : Type 0
+State = Frame × List Frame × List Node
+
+abbrev pub root : State
+root = (frame (mark 29 0 0) 0, [], [])
+
+abbrev pub flush : Frame → List Node → ℕ → Bool → Frame × List Node
+flush f rows end block =
+    let value = cond (eqb f.value.kind 0) rows (emit rows f.value end) in
+    let invalid = record f.item { kind = 40 } in
+    let item = cond block f.item (cond (eqb f.item.kind 31) invalid f.item) in
+    let done = cond (eqb f.item.kind 0) value (emit value item end) in
+    (record f { value = record f.value { kind = 0 }; item = record f.item { kind = 0 } }, done)
+
+unfoldable pub finish : Frame → List Node → ℕ → Bool → Frame × List Node
+finish f rows end block = flush f rows end block
+
+pub finish-rule : (f : Frame) (rows : List Node) (end : ℕ) (block : Bool) → finish f rows end block ≡ flush f rows end block
+unfolding finish
+finish-rule f rows end block = grind
+
+abbrev pub pop : State → ℕ → State
+pop p end =
+    let f = p.0 in
+    let stack = p.1 in
+    let rows = emit p.2 f.group end in
+    let i = length stack - 1 in
+    let parent = get_or stack i f in
+    let done = cond (eqb f.group.kind 32) (finish parent rows end true) (parent, rows) in
+    cond (eqb (length stack) 0) (f, take i stack, rows) (done.0, take i stack, done.1)
+
+unfoldable pub leave : State → ℕ → State
+leave p end = pop p end
+
+pub leave-rule : (p : State) (end : ℕ) → leave p end ≡ pop p end
+unfolding leave
+leave-rule p end = grind
+
+abbrev pub unwind : ℕ → State → State
+unwind end p =
+    let done = finish p.0 p.2 end false in
+    cond (eqb (length p.1) 0) p (leave (done.0, p.1, done.1) end)

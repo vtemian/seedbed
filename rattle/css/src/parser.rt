@@ -1,0 +1,365 @@
+#![dialect(Rust)]
+
+use crate::kind::*;
+use crate::name::{at, letter, spells};
+use crate::{Token, tokenize};
+
+ghost { use Rattle.seedbed_css.specs.Lookahead as look };
+ghost { use Rattle.seedbed_css.specs.Shape as shape };
+ghost { use Rattle.seedbed_css.specs.File as grammar };
+ghost { use Rattle.seedbed_css.specs.Actions as action };
+ghost { use Rattle.seedbed_css.specs.Frames as frames };
+ghost { use Rattle.seedbed_css.specs.Tree as tree };
+
+#[derive(Clone, Copy)]
+pub struct Node {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub first: usize,
+}
+
+#[total]
+fn mark(kind: usize, start: usize, first: usize) -> Node
+    ensures exact { result ≡ frames.mark kind start first }
+{
+    Node { kind, start, end: start, first }
+}
+
+#[total]
+fn emit(rows: &mut Vec<Node>, mut node: Node, end: usize)
+    ensures exact { rows.new ≡ frames.emit rows.old node end }
+{
+    node.end = end;
+    rows.push(node);
+}
+
+#[total]
+fn close_for(kind: usize) -> usize
+    ensures exact { result ≡ look.close kind }
+{
+    match kind {
+        OPEN_PAREN | FUNCTION => CLOSE_PAREN,
+        OPEN_BRACKET => CLOSE_BRACKET,
+        OPEN_BRACE => CLOSE_BRACE,
+        _ => 0,
+    }
+}
+
+// An open component links to its parent until its closer replaces that link.
+// A link that still points backwards at EOF denotes an unterminated component.
+#[total]
+fn links(ts: &[Token]) -> Vec<usize>
+    ensures { length result ≡ length ts.now }
+    ensures exact { result ≡ look.links ts.now }
+{
+    let mut jumps = Vec::new();
+    let mut top = ts.len();
+    let mut i = 0;
+    while i < ts.len() {
+        let kind = ts[i].kind;
+        if close_for(kind) != 0 {
+            jumps.push(top);
+            top = i;
+        } else {
+            if top < i && close_for(ts[top].kind) == kind {
+                let parent = jumps[top];
+                jumps[top] = i + 1;
+                top = parent;
+            }
+            jumps.push(i + 1);
+        }
+        i += 1;
+    }
+    jumps
+}
+
+#[total]
+fn trivia(k: usize) -> bool
+    ensures exact { result ≡ look.trivia k }
+{
+    matches!(k, WHITESPACE | COMMENT | BOM)
+}
+
+#[total]
+fn skip(ts: &[Token], start: usize) -> usize
+    ensures { start ≤ result }
+    ensures exact { result ≡ look.skip ts.now start }
+{
+    let mut i = start;
+    while i < ts.len() && trivia(ts[i].kind) {
+        i += 1;
+    }
+    i
+}
+
+#[total]
+fn stop(ts: &[Token], i: usize) -> bool
+    ensures exact { result ≡ look.stop ts.now i }
+{
+    i >= ts.len() || matches!(ts[i].kind, SEMICOLON | CLOSE_BRACE | END_OF_FILE)
+}
+
+#[total]
+fn important(s: &[u8], ts: &[Token], i: usize) -> bool
+    ensures exact { result ≡ look.important s.now ts.now i }
+{
+    if i >= ts.len() || ts[i].kind != DELIM || at(s, ts[i].start) != b'!' {
+        return false;
+    }
+    let j = skip(ts, i + 1);
+    j < ts.len() && ts[j].kind == IDENT && spells(s, ts[j].start, ts[j].end, b"important")
+        && stop(ts, skip(ts, j + 1))
+}
+
+#[total]
+fn custom(s: &[u8], name: Token) -> bool
+    ensures exact { result ≡ look.custom s.now name }
+{
+    if name.start >= s.len() {
+        return false;
+    }
+    let (a, pos) = letter(s, name.start);
+    a == 45 && pos < name.end && pos < s.len() && letter(s, pos).0 == 45
+}
+
+// At block level an ident and colon could also begin a nested selector.
+// For ordinary properties a top-level brace block must be the whole value.
+#[total]
+fn classify(s: &[u8], ts: &[Token], jumps: &[usize], start: usize, nested: bool) -> usize
+    requires { start < length ts.now × length ts.now ≡ length jumps.now }
+    ensures exact { result ≡ look.classify s.now ts.now jumps.now start nested }
+{
+    let head = ts[start];
+    if head.kind == AT_KEYWORD {
+        return AT_RULE;
+    }
+    if head.kind != IDENT {
+        return QUALIFIED_RULE;
+    }
+    let colon = skip(ts, start + 1);
+    if colon >= ts.len() || ts[colon].kind != COLON {
+        return QUALIFIED_RULE;
+    }
+    if custom(s, head) {
+        return if nested { DECLARATION } else { INVALID };
+    }
+    if !nested {
+        return QUALIFIED_RULE;
+    }
+    let value = skip(ts, colon + 1);
+    let mut i = value;
+    while i < ts.len() && !stop(ts, i) {
+        let next = jumps[i];
+        if ts[i].kind == OPEN_BRACE {
+            if i != value {
+                return QUALIFIED_RULE;
+            }
+            if next > i {
+                let tail = skip(ts, next);
+                if !stop(ts, tail) && !important(s, ts, tail) {
+                    return QUALIFIED_RULE;
+                }
+            }
+            break;
+        }
+        if next <= i {
+            break;
+        }
+        i = next;
+    }
+    DECLARATION
+}
+
+#[derive(Clone, Copy)]
+struct Frame {
+    group: Node,
+    close: usize,
+    item: Node,
+    value: Node,
+}
+
+#[total]
+fn frame(group: Node, close: usize) -> Frame
+    ensures exact { result ≡ frames.frame group close }
+{
+    Frame { group, close, item: mark(0, 0, 0), value: mark(0, 0, 0) }
+}
+
+#[total]
+fn finish(f: &mut Frame, rows: &mut Vec<Node>, end: usize, block: bool)
+    ensures exact { (f.new, rows.new) ≡ frames.finish f.old rows.old end block }
+{
+    if f.value.kind != 0 {
+        emit(rows, f.value, end);
+        f.value.kind = 0;
+    }
+    if f.item.kind != 0 {
+        if !block && f.item.kind == QUALIFIED_RULE {
+            f.item.kind = INVALID;
+        }
+        emit(rows, f.item, end);
+        f.item.kind = 0;
+    }
+}
+
+#[total]
+fn leave(f: &mut Frame, stack: &mut Vec<Frame>, rows: &mut Vec<Node>, end: usize)
+    ensures { 0 < length stack.old → length stack.new < length stack.old }
+    ensures exact { (f.new, stack.new, rows.new) ≡ frames.leave (f.old, stack.old, rows.old) end }
+{
+    let block = f.group.kind == BLOCK;
+    emit(rows, f.group, end);
+    if let Some(parent) = stack.pop() {
+        *f = parent;
+        if block {
+            finish(f, rows, end, true);
+        }
+    }
+}
+
+#[total]
+fn build(s: &[u8], ts: &[Token]) -> Vec<Node>
+    ensures derived { action.Rows s.now ts.now result }
+{
+    let jumps = links(ts);
+    let mut rows = Vec::new();
+    let mut stack = Vec::new();
+    let mut f = frame(mark(STYLESHEET, 0, 0), 0);
+    let mut i = 0;
+    while i < ts.len() && ts[i].kind != END_OF_FILE {
+        let t = ts[i];
+        let k = t.kind;
+        let nested = f.group.kind == BLOCK;
+        let body = nested || f.group.kind == STYLESHEET;
+        if k == f.close {
+            finish(&mut f, &mut rows, t.start, false);
+            let close = mark(k, t.start, rows.len());
+            emit(&mut rows, close, t.end);
+            leave(&mut f, &mut stack, &mut rows, t.end);
+        } else {
+            let semi = k == SEMICOLON && (nested || f.item.kind == AT_RULE);
+            if body {
+                if f.item.kind == 0 && !trivia(k) && !semi && (nested || !matches!(k, CDO | CDC)) {
+                    let kind = classify(s, ts, &jumps, i, nested);
+                    f.item = mark(kind, t.start, rows.len());
+                }
+                if semi && f.item.kind != AT_RULE {
+                    finish(&mut f, &mut rows, t.start, false);
+                }
+                if f.value.kind == VALUE && important(s, ts, i) {
+                    emit(&mut rows, f.value, t.start);
+                    f.value = mark(IMPORTANT, t.start, rows.len());
+                }
+            }
+            let close = close_for(k);
+            if close != 0 {
+                let kind = match k {
+                    FUNCTION => FUNCTION_VALUE,
+                    OPEN_PAREN => PARENS,
+                    OPEN_BRACKET => BRACKETS,
+                    _ => if body && f.item.kind != DECLARATION { BLOCK } else { CURLY },
+                };
+                stack.push(f);
+                f = frame(mark(kind, t.start, rows.len()), close);
+            }
+            let leaf = mark(k, t.start, rows.len());
+            emit(&mut rows, leaf, t.end);
+            if k == COLON && f.item.kind == DECLARATION && f.value.kind == 0 {
+                f.value = mark(VALUE, t.end, rows.len());
+            }
+            if semi && f.item.kind == AT_RULE {
+                finish(&mut f, &mut rows, t.end, false);
+            }
+        }
+        i += 1;
+    }
+    while !stack.is_empty() {
+        finish(&mut f, &mut rows, s.len(), false);
+        leave(&mut f, &mut stack, &mut rows, s.len());
+    }
+    finish(&mut f, &mut rows, s.len(), false);
+    rows
+}
+
+#[total]
+pub fn parse(source: &[u8]) -> Vec<Node>
+    ensures { tree.Source result (length source.now) }
+    ensures exact { grammar.Exact source.now result }
+    ensures computed { result ≡ grammar.parse source.now }
+    ensures recursive { shape.Exact source.now result }
+    ensures valid { tree.File result (length source.now) }
+{
+    let tokens = tokenize(source);
+    let mut rows = build(source, &tokens);
+    let end = source.len();
+    let first = rows.len();
+    rows.push(Node { kind: END_OF_FILE, start: end, end, first });
+    rows.push(Node { kind: STYLESHEET, start: 0, end, first: 0 });
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse;
+    use crate::kind::*;
+
+    fn structure(source: &[u8], expected: &[usize]) {
+        let nodes = parse(source);
+        let mut i = 0;
+        let mut j = 0;
+        while i < nodes.len() {
+            let n = nodes[i];
+            assert!(n.first <= i && n.start <= n.end && n.end <= source.len());
+            if n.kind >= STYLESHEET {
+                assert!(j < expected.len());
+                assert_eq!(n.kind, expected[j]);
+                j += 1;
+            }
+            i += 1;
+        }
+        assert_eq!(j, expected.len());
+    }
+
+    #[test]
+    fn exact_subtrees() {
+        let nodes = parse(b"a{x:1}");
+        assert_eq!(nodes.len(), 12);
+        let value = nodes[5];
+        let decl = nodes[6];
+        let block = nodes[8];
+        assert_eq!((value.kind, value.first, value.start, value.end), (VALUE, 4, 4, 5));
+        assert_eq!((decl.kind, decl.first, decl.start, decl.end), (DECLARATION, 2, 2, 5));
+        assert_eq!((block.kind, block.first, block.start, block.end), (BLOCK, 1, 1, 6));
+        assert_eq!((nodes[9].kind, nodes[9].first), (QUALIFIED_RULE, 0));
+        assert_eq!((nodes[10].kind, nodes[10].start), (END_OF_FILE, 6));
+        assert_eq!((nodes[11].kind, nodes[11].end), (STYLESHEET, 6));
+    }
+
+    #[test]
+    fn declaration_or_nested_rule() {
+        structure(b"a{b:hover {} z:1; x:{}!/**/IMP\\4f RTANT; \\2d -v:1{}2}",
+            &[BLOCK, QUALIFIED_RULE, VALUE, DECLARATION, CURLY, VALUE, IMPORTANT,
+              DECLARATION, CURLY, VALUE, DECLARATION, BLOCK, QUALIFIED_RULE, STYLESHEET]);
+        structure(b"@media (x){a[x]{&:is(b,c){z:f([;])}}}",
+            &[PARENS, BRACKETS, FUNCTION_VALUE, BRACKETS, FUNCTION_VALUE, VALUE,
+              DECLARATION, BLOCK, QUALIFIED_RULE, BLOCK, QUALIFIED_RULE, BLOCK, AT_RULE, STYLESHEET]);
+    }
+
+    #[test]
+    fn recovery() {
+        structure(b"<!-- @import 'a'; --> a{bad; x:; @other} tail",
+            &[AT_RULE, INVALID, VALUE, DECLARATION, AT_RULE, BLOCK, QUALIFIED_RULE, INVALID, STYLESHEET]);
+        structure(b"--x:hover{} a{p:f([)]",
+            &[BLOCK, INVALID, BRACKETS, FUNCTION_VALUE, VALUE, DECLARATION, BLOCK, QUALIFIED_RULE, STYLESHEET]);
+        structure(b"", &[STYLESHEET]);
+    }
+
+    #[test]
+    fn implicit_closers_do_not_recurse() {
+        let nodes = parse(&[b'('; 4096]);
+        assert_eq!(nodes.len(), 8195);
+        assert_eq!(nodes[8191].kind, PARENS);
+        assert_eq!(nodes[8192].kind, INVALID);
+    }
+}

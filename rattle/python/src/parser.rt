@@ -29,6 +29,7 @@ ghost { use Rattle.seedbed_python.specs.Memo as memo };
 ghost { from Rattle.seedbed_python.specs.Memo use Located };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -268,6 +269,7 @@ pub fn parse_rule(
     rule: Rule,
 ) -> Result<Option<RuleMatch>, ParseError>
     ensures entry { input.Entry tokens.now result }
+    ensures keywords { keyword_route.Public tokens.now rule result }
 {
     let mut state = start_parser(tokens)?;
     let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;
@@ -285,7 +287,9 @@ pub fn parse_rule(
 }
 
 #[total]
-fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
+fn from_node(step: Step<NodeId>) -> Step<RuleValue>
+    ensures projection { keyword_route.project result ≡ Some step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Node(hit.value), hit.end),
         None => no_match(),

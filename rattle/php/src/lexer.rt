@@ -1,0 +1,256 @@
+use crate::kind::*;
+use crate::number::number;
+
+mod string;
+
+#[derive(Clone, Copy)]
+pub struct Token {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub invalid: bool,
+}
+
+impl Token {
+    pub(crate) fn new(kind: usize, start: usize, end: usize) -> Self {
+        Self { kind, start, end, invalid: false }
+    }
+
+    pub(crate) fn trivia(self) -> bool {
+        matches!(self.kind, T_OPEN_TAG | T_WHITESPACE | T_COMMENT | T_DOC_COMMENT)
+    }
+}
+
+pub(crate) fn at(s: &[u8], i: usize) -> u8 {
+    if i < s.len() { s[i] } else { 0 }
+}
+
+fn prefix(s: &[u8], i: usize, text: &[u8]) -> bool {
+    i + text.len() <= s.len() && s[i..i + text.len()].eq_ignore_ascii_case(text)
+}
+
+fn space(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\r' | b'\n')
+}
+
+fn newline(s: &[u8], i: usize) -> usize {
+    match at(s, i) {
+        b'\r' if at(s, i + 1) == b'\n' => i + 2,
+        b'\r' | b'\n' => i + 1,
+        _ => i,
+    }
+}
+
+fn html(s: &[u8], start: usize) -> Token {
+    let mut i = start;
+    while i < s.len() {
+        if s[i..].starts_with(b"<?=") {
+            if i == start { return Token::new(T_OPEN_TAG_WITH_ECHO, i, i + 3); }
+            break;
+        }
+        if prefix(s, i, b"<?php") && (i + 5 == s.len() || space(s[i + 5])) {
+            if i > start { break; }
+            let mut end = newline(s, i + 5);
+            if matches!(at(s, end), b' ' | b'\t') && end == i + 5 { end += 1; }
+            return Token::new(T_OPEN_TAG, start, end);
+        }
+        i += 1;
+    }
+    Token::new(T_INLINE_HTML, start, i)
+}
+
+fn trivia(s: &[u8], i: usize) -> Option<Token> {
+    let b = s[i];
+    let c = at(s, i + 1);
+    let mut end = i + 1;
+    let kind = if space(b) {
+        while space(at(s, end)) { end += 1; }
+        T_WHITESPACE
+    } else if (b == b'#' && c != b'[') || (b == b'/' && c == b'/') {
+        while end < s.len() && !matches!(s[end], b'\r' | b'\n') && !s[end..].starts_with(b"?>") {
+            end += 1;
+        }
+        T_COMMENT
+    } else if b == b'/' && c == b'*' {
+        let doc = at(s, i + 2) == b'*' && space(at(s, i + 3));
+        end += 1;
+        while end < s.len() && !s[end..].starts_with(b"*/") { end += 1; }
+        let mut t = Token::new(if doc { T_DOC_COMMENT } else { T_COMMENT }, i, end);
+        if end == s.len() { t.invalid = true; } else { t.end += 2; }
+        return Some(t);
+    } else {
+        return None;
+    };
+    Some(Token::new(kind, i, end))
+}
+
+fn skip(s: &[u8], mut i: usize) -> usize {
+    while i < s.len() {
+        let Some(t) = trivia(s, i) else { break; };
+        i = t.end;
+    }
+    i
+}
+
+fn first(b: u8) -> bool {
+    b.is_ascii_alphabetic() || b == b'_' || b >= 128
+}
+
+fn label(s: &[u8], mut i: usize) -> usize {
+    while i < s.len() && (first(s[i]) || s[i].is_ascii_digit()) { i += 1; }
+    i
+}
+
+fn name(s: &[u8], i: usize, property: bool) -> Token {
+    let end = label(s, i);
+    if property && end > i { return Token::new(T_STRING, i, end); }
+    let mut j = end;
+    while at(s, j) == b'\\' && first(at(s, j + 1)) { j = label(s, j + 1); }
+    if end == i {
+        if j == i { return Token::new(T_NS_SEPARATOR, i, i + 1); }
+        return Token::new(T_NAME_FULLY_QUALIFIED, i, j);
+    }
+    if j > end {
+        let relative = s[i..end].eq_ignore_ascii_case(b"namespace");
+        return Token::new(if relative { T_NAME_RELATIVE } else { T_NAME_QUALIFIED }, i, j);
+    }
+    let mut lower = [0u8; 16];
+    if end - i > lower.len() { return Token::new(T_STRING, i, end); }
+    for k in i..end { lower[k - i] = s[k].to_ascii_lowercase(); }
+    let mut kind = keyword(&lower[..end - i]);
+    if kind == T_YIELD || kind == T_ENUM {
+        let after = skip(s, end);
+        if kind == T_ENUM && (!first(at(s, after)) || prefix(s, after, b"extends") || prefix(s, after, b"implements")) {
+            kind = T_STRING;
+        }
+        if kind == T_YIELD && prefix(s, after, b"from") && label(s, after) == after + 4 {
+            return Token::new(T_YIELD_FROM, i, after + 4);
+        }
+    }
+    if matches!(kind, T_PUBLIC | T_PROTECTED | T_PRIVATE) && prefix(s, end, b"(set)") {
+        return Token::new(kind + T_PUBLIC_SET - T_PUBLIC, i, end + 5);
+    }
+    Token::new(kind, i, end)
+}
+
+fn cast(s: &[u8], i: usize) -> Option<Token> {
+    let mut start = i + 1;
+    while matches!(at(s, start), b' ' | b'\t') { start += 1; }
+    let end = label(s, start);
+    if end - start > 7 { return None; }
+    let mut j = end;
+    while matches!(at(s, j), b' ' | b'\t') { j += 1; }
+    if at(s, j) != b')' { return None; }
+    let mut word = [0u8; 7];
+    for k in start..end { word[k - start] = s[k].to_ascii_lowercase(); }
+    let kind = match &word[..end - start] {
+        b"int" | b"integer" => T_INT_CAST,
+        b"bool" | b"boolean" => T_BOOL_CAST,
+        b"float" | b"double" | b"real" => T_DOUBLE_CAST,
+        b"string" | b"binary" => T_STRING_CAST,
+        b"array" => T_ARRAY_CAST,
+        b"object" => T_OBJECT_CAST,
+        b"unset" => T_UNSET_CAST,
+        b"void" => T_VOID_CAST,
+        _ => return None,
+    };
+    let mut token = Token::new(kind, i, j + 1);
+    token.invalid = prefix(s, start, b"real");
+    Some(token)
+}
+
+fn code(s: &[u8], i: usize, property: bool) -> Token {
+    let b = s[i];
+    let c = at(s, i + 1);
+    if b == b'?' && c == b'>' { return Token::new(T_CLOSE_TAG, i, newline(s, i + 2)); }
+    if b == b'$' && first(c) { return Token::new(T_VARIABLE, i, label(s, i + 1)); }
+    if b.is_ascii_digit() || (b == b'.' && c.is_ascii_digit()) { return number(s, i); }
+    if b == b'(' {
+        if let Some(t) = cast(s, i) { return t; }
+    }
+    if first(b) || b == b'\\' { return name(s, i, property); }
+    if b == b'&' && c != b'=' && c != b'&' {
+        let next = skip(s, i + 1);
+        let followed = at(s, next) == b'$' || s[next..].starts_with(b"...");
+        let kind = if followed { T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG } else { T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG };
+        return Token::new(kind, i, i + 1);
+    }
+    if b < 32 || b == 127 {
+        return Token::new(T_BAD_CHARACTER, i, i + 1);
+    }
+    let (kind, width) = operator(b, c, at(s, i + 2));
+    Token::new(kind, i, i + width)
+}
+
+pub fn tokenize(source: &[u8]) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    let mut script = false;
+    let mut modes = Vec::new();
+    let mut property = false;
+    let mut halt = 0usize;
+    let mut i = 0;
+    while i < source.len() {
+        let token = if !script {
+            html(source, i)
+        } else if let Some(t) = string::resume(source, i, &mut modes) {
+            t
+        } else if let Some(t) = trivia(source, i) {
+            t
+        } else if let Some(t) = string::open(source, i, property, &mut modes) {
+            t
+        } else {
+            string::brace(source[i], &mut modes);
+            code(source, i, property)
+        };
+        tokens.push(token);
+        i = token.end;
+        if matches!(token.kind, T_OPEN_TAG | T_OPEN_TAG_WITH_ECHO) { script = true; }
+        if token.trivia() { continue; }
+        if token.kind == T_CLOSE_TAG { script = false; }
+        property = matches!(token.kind, T_OBJECT_OPERATOR | T_NULLSAFE_OBJECT_OPERATOR);
+        if halt > 0 {
+            halt -= 1;
+            if halt == 0 && i < source.len() {
+                tokens.push(Token::new(T_INLINE_HTML, i, source.len()));
+                i = source.len();
+            }
+        } else if token.kind == T_HALT_COMPILER {
+            halt = 3;
+        }
+    }
+    tokens.push(Token::new(EOF, i, i));
+    tokens
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tags_and_comments() {
+        let tokens = tokenize(b"x<?PHP\r\n//x?>\r\n<?=1?>");
+        assert_eq!(tokens[0].kind, T_INLINE_HTML);
+        assert_eq!(tokens[1].end, 8);
+        assert_eq!(tokens[2].kind, T_COMMENT);
+        assert_eq!(tokens[3].end, 15);
+        assert_eq!(tokens[4].kind, T_OPEN_TAG_WITH_ECHO);
+        assert_eq!(tokens[7].kind, EOF);
+    }
+
+    #[test]
+    fn context() {
+        let t = tokenize(b"<?php $x?->/* */class;yield/**/from 0;");
+        assert_eq!(t[4].kind, T_STRING);
+        assert_eq!(t[6].kind, T_YIELD_FROM);
+        assert_eq!(t[6].end, 35);
+    }
+
+    #[test]
+    fn integer_limit_and_octals() {
+        let t = tokenize(b"<?php 0x7fff_ffff_ffff_ffff 9223372036854775808 08 .2e-2");
+        assert_eq!(t[1].kind, T_LNUMBER);
+        assert_eq!(t[3].kind, T_DNUMBER);
+        assert!(t[5].invalid);
+        assert_eq!(t[7].kind, T_DNUMBER);
+    }
+}

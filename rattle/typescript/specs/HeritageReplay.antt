@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.HeritageRules use Base, base-error, base-ch
 from Rattle.seedbed_typescript.specs.ArgumentReplay use list
 from Rattle.seedbed_typescript.specs.ChainReplay use lift
 
-base : {lo hi : ℕ} {a b : Parser} {r : Step} →
+pub base : {lo hi : ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Base lo a b r) →
     (u : Base hi a b r) × Carries (BaseCalls lo d) (BaseCalls hi u)
 base h clear (base-error d) = (base-error (lift h d clear).0, same clear)

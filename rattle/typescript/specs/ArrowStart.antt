@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌, ◌⊎◌, ◌≤◌, ◌+◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Emit
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.ModifierStart use Keyword
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+
+abbrev pub kind : Parser → ℕ → ℕ
+kind p i = (nth p i).0
+
+abbrev pub Word : Parser → ℕ → Type 0
+Word p k = Name p.generator p.in_async k × k ≤ 166
+
+abbrev pub Lead : Parser → Type 0
+Lead a =
+    let k = a.token.kind in
+    (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 134) ⊎ (((k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)) × kind a 1 ≡ 39)
+
+abbrev pub Prefix : Parser → Parser → Bool → Type 0
+Prefix a p async =
+    Lead a × ((async ≡ true) ↔ (a.token.kind ≡ 134 × ¬ (kind a 1 ≡ 39))) ×
+    (async ≡ true → Emit 134 a p) × (async ≡ false → p ≡ a)
+
+abbrev pub Possible : Parser → ℕ → ℕ → Type 0
+Possible p h t = (h ≡ 19) ⊎ (h ≡ 23) ⊎
+    (((h ≡ 110) ⊎ Word p h) × ((t ≡ 28) ⊎ (t ≡ 64) ⊎ (t ≡ 22)))
+
+abbrev pub Excluded : Parser → Type 0
+Excluded p =
+    let h = kind p 1 in
+    (p.token.kind ≡ 30 × (p.tsx ≡ true ⊎ ¬ ((h ≡ 87) ⊎ Word p h))) ⊎
+    (p.token.kind ≡ 21 × ¬ (Possible p h (kind p 2)))
+
+abbrev pub Separator : Parser → ℕ → Type 0
+Separator p i =
+    let k = kind p i in
+    let next = kind p (i + 1) in
+    (k ≡ 28) ⊎ (k ≡ 64) ⊎ (k ≡ 96 × ¬ ((next ≡ 64) ⊎ (next ≡ 32) ⊎ (next ≡ 44)))
+
+abbrev pub Generic : Parser → Type 0
+Generic p =
+    let h = kind p 1 in
+    (h ≡ 87 × Separator p 3) ⊎ (Word p h × Separator p 2)
+
+abbrev pub Modified : Parser → ℕ → ℕ → Type 0
+Modified p h t = Keyword h × ¬ (h ≡ 134) × Word p t
+
+abbrev pub Typed : Parser → ℕ → ℕ → Type 0
+Typed p h t =
+    let k = kind p 3 in
+    (Modified p h t × ¬ (t ≡ 130)) ⊎
+    (¬ (Modified p h t) × ((h ≡ 110) ⊎ Word p h) ×
+        ((t ≡ 59) ⊎ (t ≡ 58 × ((k ≡ 59) ⊎ (k ≡ 28) ⊎ (k ≡ 64) ⊎ (k ≡ 22)))))
+
+abbrev pub Parenthesized : Parser → Type 0
+Parenthesized p =
+    let h = kind p 1 in
+    let t = kind p 2 in
+    (h ≡ 26) ⊎ (h ≡ 22 × ((t ≡ 39) ⊎ (t ≡ 59) ⊎ (t ≡ 19))) ⊎ Typed p h t
+
+abbrev pub Certain : Parser → Type 0
+Certain p = (p.token.kind ≡ 30 × p.tsx ≡ true × Generic p) ⊎ (p.token.kind ≡ 21 × Parenthesized p)

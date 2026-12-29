@@ -1,5 +1,8 @@
+ghost { use Rattle.seedbed_python.specs.XidData as xid };
 #[total]
-pub(super) fn xid_start(code: u32) -> &'static [(u32, u32)] {
+pub(super) fn xid_start(code: u32) -> &'static [(u32, u32)]
+    ensures selection { result.now ≡ xid.start code }
+{
     if code < 0xB83 {
         &XID_START_0
     } else if code < 0x1760 {
@@ -724,7 +727,9 @@ const XID_START_6: [(u32, u32); 85] = [
 ];
 
 #[total]
-pub(super) fn xid_continue(code: u32) -> &'static [(u32, u32)] {
+pub(super) fn xid_continue(code: u32) -> &'static [(u32, u32)]
+    ensures selection { result.now ≡ xid.continue code }
+{
     if code < 0xAE6 {
         &XID_CONTINUE_0
     } else if code < 0xF3E {

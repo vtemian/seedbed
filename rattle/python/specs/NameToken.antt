@@ -1,0 +1,58 @@
+from Rattle.seedbed_python.types use lexer-Lexer as Lexer, error-LexError as LexError
+from Rattle.seedbed_python.specs.Identifier use Lex, Tail, lex_once
+from Rattle.seedbed_python.specs.Keywords use kind_of, text
+from Rattle.seedbed_python.specs.Names use starts
+from Rattle.seedbed_python.specs.Strings use Prefix
+from RattleGenerated.Prelude use
+    List, Result, Ok, Err, inl, inr, length, true, refl, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev pub Quote : ℕ → Type 0
+Quote b = (b ≡ 39) ⊎ (b ≡ 34)
+
+abbrev pub Candidate : List ℕ → ℕ → Type 0
+Candidate s i = (starts (get_or s i 0) ≡ true) ×
+    ((q flags : ℕ) → Prefix s i q flags → ¬ (Quote (get_or s q 0)))
+
+abbrev pub emitted : List ℕ → Lexer → ℕ → Lexer
+emitted s old j =
+    let tag = kind_of (text s old.pos j) in
+    record old {
+        pos = j; line_has_token = true;
+        tokens = old.tokens ++ [
+            record { kind = tag; range = record { start = old.pos; end = j } }
+        ]
+    }
+
+unfoldable pub Step : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+Step s old new r =
+    ((j : ℕ) × Lex s old.pos (Ok j) × old.pos < j × j ≤ length s ×
+      (r ≡ Ok tt) × (new ≡ emitted s old j)) ⊎
+    ((e : LexError) × Lex s old.pos (Err e) × (r ≡ Err e) × (new ≡ old))
+
+pub ascii : (s : List ℕ) (i j : ℕ) → starts (get_or s i 0) ≡ true → get_or s i 0 < 128 →
+    Tail s (i + 1) j → Lex s i (Ok j)
+ascii s i j name small tail = (1, inl (grind only (name, small)), (grind, tail))
+
+pub token : (s : List ℕ) (old new : Lexer) (j : ℕ) → Lex s old.pos (Ok j) →
+    old.pos < j → j ≤ length s → new ≡ emitted s old j → Step s old new (Ok tt)
+unfolding Step
+token s old new j name progress bound change = inl (j, name, progress, bound, refl, change)
+
+pub error : (s : List ℕ) (old new : Lexer) (e : LexError) → Lex s old.pos (Err e) →
+    new ≡ old → Step s old new (Err e)
+unfolding Step
+error s old new e name same = inr (e, name, refl, same)
+
+pub unique : (s : List ℕ) (old a b : Lexer) (r t : Result (Unit {0}) LexError) →
+    Step s old a r → Step s old b t → a ≡ b × r ≡ t
+unfolding Step
+unique s old a b r t (inl x) (inl y) =
+    grind only (lex_once s old.pos (Ok x.0) (Ok y.0) x.1 y.1, x.4, x.5, y.4, y.5)
+unique s old a b r t (inr x) (inr y) =
+    grind only (lex_once s old.pos (Err x.0) (Err y.0) x.1 y.1, x.2, x.3, y.2, y.3)
+unique s old a b r t (inl x) (inr y) =
+    absurd (grind only (lex_once s old.pos (Ok x.0) (Err y.0) x.1 y.1))
+unique s old a b r t (inr x) (inl y) =
+    absurd (grind only (lex_once s old.pos (Err x.0) (Ok y.0) x.1 y.1))

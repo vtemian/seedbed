@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, cond, eqb, ◌↔◌, ◌≡◌, ◌+◌
+mod InfixDecisionProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.TokenEvidence use isBinaryOperator2
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.CompilerOperators use rank
+from Rattle.seedbed_typescript.specs.InfixTokens use decision
+from Rattle.seedbed_typescript.specs.InfixDecision use Allowed, Continues, Adjacent, Binding, TypeHead, Cast, Binary, Stop
+use Rattle.seedbed_typescript.specs.BinaryRules cap as local
+use Rattle.seedbed_typescript.specs.Operators as op
+use Rattle.seedbed_typescript.specs.Prediction as predict
+
+pub agrees : (k : ℕ) → precedence k ≡ rank k
+agrees k = grind
+
+pub allowed : (min k : ℕ) (no-in line : Bool) →
+    op.Continues k (precedence k) min no-in line ↔ Allowed min k no-in line
+allowed min k no-in line = grind only (isBinaryOperator2 {no_in = no-in} {k = k}, agrees k)
+
+pub eligible : (min : ℕ) (p : Parser) → local.Eligible min p ↔ Continues min p
+eligible min p = grind only (allowed min p.token.kind p.no_in p.line)
+
+pub adjacent : (a b : Parser) → predict.Adjacent a b ↔ Adjacent a b
+adjacent a b = grind
+
+pub threshold : (k n : ℕ) → n ≡ cond (eqb k 43) (precedence k) (precedence k + 1) ↔ Binding k n
+threshold k n =
+    let x = cond (eqb k 43) (precedence k) (precedence k + 1) in
+    let fixed : Binding k x = λ level. grind only (agrees k) in
+    (λ eq. rw eq fixed, λ h. grind only (h n, h x, fixed n, fixed x))
+
+pub cast : (min : ℕ) (p op rhs : Parser) →
+    (local.Scan p op × local.Eligible min op × Cast op.token.kind × Skip op rhs) ↔ TypeHead min p op rhs
+cast min p op rhs =
+    let scan = decision cap p op in
+    let go = eligible min op in
+    let token = advance {a = op} {b = rhs} in
+    (λ d. (scan.0 d.0, go.0 d.1, d.2, token.0 d.3), λ h. (scan.1 h.0, go.1 h.1, h.2, token.1 h.3))
+
+pub binary : (min : ℕ) (p : Parser) (n : ℕ) (rhs : Parser) → local.Infix min p n rhs ↔ Binary min p n rhs
+binary min p n rhs =
+    (λ d. (d.0, (decision cap p d.0).0 d.1.0, (eligible min d.0).0 d.1.1, grind only (d.1.2, d.1.3), d.1.4,
+        (threshold d.0.token.kind n).0 d.1.5),
+     λ h. (h.0, ((decision cap p h.0).1 h.1, (eligible min h.0).1 h.2, grind only (h.3), grind only (h.3), h.4,
+        (threshold h.0.token.kind n).1 h.5)))
+
+pub stop : (min : ℕ) (p b : Parser) → local.Stop min p b ↔ Stop min p b
+stop min p b =
+    (λ d. (d.0, (decision cap p d.0).0 d.1, λ h. d.2 ((eligible min d.0).1 h), d.3),
+     λ h. (h.0, (decision cap p h.0).1 h.1, λ d. h.2 ((eligible min h.0).0 d), h.3))

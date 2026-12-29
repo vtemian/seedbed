@@ -1,9 +1,10 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, eqb, inl, inr, refl, ◌||◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod FieldDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close, Semicolon
+from Rattle.seedbed_typescript.specs.StatementForms use nameIssue
 from Rattle.seedbed_typescript.specs.ClassElements cap use
-    FieldMark, FieldEnd, fieldContext, afterValue, field-type-error, field-value-error, field-result
+    FieldMark, FieldEnd, FieldSemi, fieldNameError, fieldContext, afterValue, field-type-error, field-value-error, field-result
 from Rattle.seedbed_typescript.specs.Prediction use Name
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, field
 from Rattle.seedbed_typescript.specs.BlockDriver use project
@@ -26,6 +27,16 @@ mark opt a cur =
           (d.0, (λ _. d.1, λ bad. absurd (bad hit)), d.2)
     ]
 
+missing : (n : ℕ) (a : Parser) → State a → ¬ (n ≡ 2321) → Done cap a a (Err (nameIssue a n))
+missing n a cur safe =
+    (frame.same cap a, cur.1, grind only (cur.1.0, safe), λ ok. absurd (grind only (ok)))
+
+field-semi : (a : Parser) → State a → Answer cap FieldSemi a
+field-semi a cur =
+    bind a Semicolon (semi cap a cur)
+        (λ _ _ d _. (a, Err (nameIssue a 1005), (d.0, d.1, (refl, refl)), missing 1005 a cur (grind)))
+        (λ b d done. (b, Ok tt, d, done))
+
 ending : (name start : ℕ) (typed value : Bool) (a : Parser) → State a →
     Answer cap (FieldEnd name start typed value) a
 ending name start typed value a cur =
@@ -43,18 +54,26 @@ ending name start typed value a cur =
           let choice : (absent × typed ≡ true) ⊎ (absent × typed ≡ false × Name name) ⊎
               ¬ (absent × ((typed ≡ true) ⊎ Name name)) = grind only (rest) in
           elim choice [
-            | inl bad ↦ (a, Err (issue a.token 1442), (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h),
+            | inl bad ↦ (a, Err (nameIssue a 1442), (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h),
                 λ _ _. (λ _ _. (refl, refl), λ _ h. absurd (grind only (h, bad.1)),
-                    λ h. absurd (h (bad.0, inl bad.1)))), fail cap 1442 a cur (grind only (bad.1)))
+                    λ h. absurd (h (bad.0, inl bad.1)))), missing 1442 a cur (grind))
             | inr (inl invalid) ↦
-                let variable = eqb name 87 || eqb name 121 || eqb name 115 in
-                let e : Diagnostic = record { code = cond variable 1440 (cond (eqb name 142) 1228 1434); offset = start } in
-                (a, Err e, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
+                let e = fieldNameError name start a in
+                let r : Step = cond (eqb name 138) (Ok tt) (Err e) in
+                let split : (name ≡ 138) ⊎ ¬ (name ≡ 138) = grind in
+                let done : Done cap a a r = elim split [
+                  | inl yes-name ↦
+                      let ok : r ≡ Ok tt = grind only (yes-name) in
+                      rw ok (frame.unchanged cap a cur)
+                  | inr no-name ↦
+                      let bad : r ≡ Err e = grind only (no-name) in
+                      rw bad (frame.same cap a, cur.1, grind only (cur.1.0), λ ok. absurd (grind only (ok)))
+                ] in
+                (a, r, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
                     (λ _ h. absurd (grind only (h, invalid.1)), λ _ _ _. (refl, refl),
-                     λ h. absurd (h (invalid.0, inr invalid.2)))),
-                    (frame.same cap a, cur.1, grind only (invalid.1), λ ok. absurd (grind only (ok))))
+                     λ h. absurd (h (invalid.0, inr invalid.2)))), done)
             | inr (inr normal) ↦
-                let d = semi cap a cur in
+                let d = field-semi a cur in
                 (d.0, d.1, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
                     (λ missing hit. absurd (normal (missing, inl hit)),
                      λ missing _ hit. absurd (normal (missing, inr hit)), λ _. d.2)), d.3)

@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, List, false, length, refl, ◌<◌, ◌≡◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, Name
+from Rattle.seedbed_typescript.specs.Arrows use Candidate, Compound
+from Rattle.seedbed_typescript.specs.Ascii use lead
+from Rattle.seedbed_typescript.specs.Lexeme use Raw
+from Rattle.seedbed_typescript.specs.FastLook use Visible, direct
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.ScanDriver as scanner
+
+abbrev Delimiter : List ℕ → ℕ → Type 0
+Delimiter s i = 8 < lead (get_or s i 0) × lead (get_or s i 0) < 80
+
+kind : {s : List ℕ} {i : ℕ} {t : Token} →
+    i < length s → Delimiter s i → Raw s i t → Visible s i t × ¬ (t.kind ≡ 39)
+kind {t = t} lt byte raw =
+    let d = raw.2 lt in
+    let range : 8 < t.kind × ¬ (t.kind ≡ 42) × ¬ (t.kind ≡ 39) =
+        grind only (byte, d.10, d.14) in
+    ((lt, grind only (byte), grind only (byte), range.0, range.1, raw), range.2)
+
+pub absent : (a : Parser) → ¬ (Compound a.token.kind) → ¬ (a.token.kind ≡ 134) →
+    (Name a.token.kind → a.token.end < length a.source.now × Delimiter a.source.now a.token.end) →
+    Candidate a false
+absent a simple plain guard =
+    (grind only (simple, plain), grind, λ _ name.
+        let hit = guard name in
+        let t = scanner.total a.source.now a.token.end in
+        let visible = kind hit.0 hit.1 t.1.0 in
+        let seen = direct {i = a.token.end} {line = false} {mode = doc.mode a a.token.end} (grind) visible.0 in
+        let nth : Nth a 1 t.0.kind = (t.0, next here seen.0, refl) in
+        (t.0.kind, nth, grind only (visible.1)))

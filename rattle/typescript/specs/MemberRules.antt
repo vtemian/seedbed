@@ -3,9 +3,9 @@ mod MemberRules (cap : ℕ) where
 from Rattle.seedbed_typescript.specs.ConstructorName use Constructor
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use length
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Reject, close, mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, close, mark
 from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
-from Rattle.seedbed_typescript.specs.StatementForms use block
+from Rattle.seedbed_typescript.specs.StatementForms use block, nameIssue
 from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
 from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Index, IndexSignatureCalls
@@ -51,7 +51,7 @@ abbrev pub Callable : Bool → Parser → Type 0
 Callable gen y = (gen ≡ true) ⊎ (y.token.kind ≡ 21) ⊎ (y.token.kind ≡ 30)
 
 pub data Member (a : Parser) : Parser → Step → Type 0 where
-    invalid : {b : Parser} {e : Diagnostic} → predict.ClassStart a false → Reject 1068 a b e → Member a b (Err e)
+    invalid : {b : Parser} {e : Diagnostic} → predict.ClassStart a false → b ≡ a × e ≡ nameIssue a 1068 → Member a b (Err e)
     semicolon : {p b : Parser} → predict.ClassStart a true → a.token.kind ≡ 27 → Skip a p →
         b ≡ close (mark a) 241 p → Member a b (Ok tt)
     modifier-error : {b : Parser} {e : Diagnostic} → Nonempty a → Modifiers true a b (Err e) → Member a b (Err e)

@@ -6,15 +6,24 @@ use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
 use Rattle.seedbed_typescript.specs.Atoms as rule
+use Rattle.seedbed_typescript.specs.FastChain as quick
+from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
+use Rattle.seedbed_typescript.specs.HeritageResult as ancestry
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
 use Rattle.seedbed_typescript.specs.Methods as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, None, Some, Ok, Err, true, false
+
+pub parser-expression-parse_primary-returns-then-lead-eq80-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-lead-eq80-clause-derivation-goal
+parser-expression-parse_primary-returns-then-lead-eq80-clause-derivation known =
+    (rule.name {n = 0} (grind) (grind), tt)
 
 pub parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation-goal
@@ -244,6 +253,22 @@ pub parser-expression-parse_tail-returns-clause-derivation :
 parser-expression-parse_tail-returns-clause-derivation known =
     (rule.stop {args = known.after-if-heritage.applied} (grind) (grind) (grind) (grind) (grind), grind)
 
+pub parser-expression-take_property-returns-then-source-ne92-clause-step :
+    needs.parser-expression-take_property-returns-then-source-ne92-clause-step-goal
+parser-expression-take_property-returns-then-source-ne92-clause-step known =
+    λ _. rw known.finish.ensures.transition
+        (quick.field {p = known.args.p.old} {j = known.scan_part-end.result}
+          (grind) (grind) (grind with_elements)
+          (known.reset.ensures.trace, grind) (grind))
+
+pub parser-expression-parse_chain-returns-then-matches-clause-derivation :
+    needs.parser-expression-parse_chain-returns-then-matches-clause-derivation-goal
+parser-expression-parse_chain-returns-then-matches-clause-derivation known =
+    let ctor : known.args.constructor ≡ false = grind in
+    let heritage : known.args.heritage ≡ false = grind in
+    rw (known.end-p, ctor, heritage)
+        (quick.done (rw (ctor, heritage) at known.loop-constructor.invariant.3) (grind with_elements))
+
 pub parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation :
     needs.parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation-goal
 parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation known =
@@ -294,6 +319,13 @@ pub parser-expression-parse_chain-prove :
     needs.parser-expression-parse_chain-prove-goal
 parser-expression-parse_chain-prove known =
     links.extended known.loop-constructor.invariant.3 (grind)
+        (rw known.mark-m.ensures.transition at
+            (known.take_property.ensures.step (grind) known.args.constructor known.args.heritage known.args.decorated))
+
+pub parser-expression-parse_chain-prove-2 :
+    needs.parser-expression-parse_chain-prove-2-goal
+parser-expression-parse_chain-prove-2 known =
+    links.extended known.loop-constructor.invariant.3 (grind)
      (elim known.after-if-not-optional.branch [
        | inl prop ↦ (rule.property {opt = known.take-optional.result} {q = known.borrow-take.new}
             {x = prop.after-if-not-optional-2.p} {y = prop.borrow-chain_name.new}
@@ -320,6 +352,17 @@ pub parser-expression-parse_chain-loop-constructor-preserved :
 parser-expression-parse_chain-loop-constructor-preserved known =
     (grind, grind with_elements, grind with_elements,
      (rule.more known.prove.0.1 known.prove.0.3 (grind), known.prove.1))
+
+pub parser-expression-parse_chain-returns-in_err-progress-2-clause-derivation :
+    needs.parser-expression-parse_chain-returns-in_err-progress-2-clause-derivation-goal
+parser-expression-parse_chain-returns-in_err-progress-2-clause-derivation known =
+    rw known.end-p (links.checked-chain (rule.stalled known.prove-2.0.1 known.prove-2.0.3 (grind) (grind)) known.prove-2.1)
+
+pub parser-expression-parse_chain-loop-constructor-preserved-2 :
+    needs.parser-expression-parse_chain-loop-constructor-preserved-2-goal
+parser-expression-parse_chain-loop-constructor-preserved-2 known =
+    (grind, grind with_elements, grind with_elements,
+     (rule.more known.prove-2.0.1 known.prove-2.0.3 (grind), known.prove-2.1))
 
 pub parser-expression-parse_chain-returns-clause-derivation :
     needs.parser-expression-parse_chain-returns-clause-derivation-goal
@@ -421,20 +464,50 @@ parser-expression-decorated_expression-returns-then-not-at-2-clause-derivation k
 pub parser-expression-decorated_expression-returns-in_err-enter-clause-derivation :
     needs.parser-expression-decorated_expression-returns-in_err-enter-clause-derivation-goal
 parser-expression-decorated_expression-returns-in_err-enter-clause-derivation known =
-    links.decorated (method.class-depth {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.class-depth {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation :
     needs.parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation-goal
 parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation known =
-    links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.expression-class {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-clause-derivation :
     needs.parser-expression-decorated_expression-returns-clause-derivation-goal
 parser-expression-decorated_expression-returns-clause-derivation known =
-    links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.expression-class {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
+
+pub parser-expression-decorated_expression-returns-then-not-at-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-then-not-at-clause-grammar-goal
+parser-expression-decorated_expression-returns-then-not-at-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-then-not-at-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-in-Err-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-in-Err-clause-grammar-goal
+parser-expression-decorated_expression-returns-in-Err-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-in-Err-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-then-not-at-2-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-then-not-at-2-clause-grammar-goal
+parser-expression-decorated_expression-returns-then-not-at-2-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-then-not-at-2-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-in_err-enter-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-in_err-enter-clause-grammar-goal
+parser-expression-decorated_expression-returns-in_err-enter-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-in_err-enter-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-in_err-parse_class-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-in_err-parse_class-clause-grammar-goal
+parser-expression-decorated_expression-returns-in_err-parse_class-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-clause-grammar-goal
+parser-expression-decorated_expression-returns-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-clause-derivation known) (grind)
 
 pub parser-expression-decorated_expression-returns-clause-compiler :
     needs.parser-expression-decorated_expression-returns-clause-compiler-goal
@@ -469,6 +542,30 @@ pub parser-expression-parse_heritage-returns-clause-derivation :
 parser-expression-parse_heritage-returns-clause-derivation known =
     (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements),
         (grind, λ fresh angle. grind with_elements))
+
+pub parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar-goal
+parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-in_err-parse_chain-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar-goal
+parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar-goal
+parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-clause-grammar-goal
+parser-expression-parse_heritage-returns-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
 
 pub parser-expression-parse_heritage-returns-clause-fields :
     needs.parser-expression-parse_heritage-returns-clause-fields-goal
@@ -534,6 +631,36 @@ pub parser-declaration-heritage-returns-clause-derivation :
     needs.parser-declaration-heritage-returns-clause-derivation-goal
 parser-declaration-heritage-returns-clause-derivation known =
     rw known.end-p (rule.end-clauses known.loop-p.invariant.2.0 (grind), known.loop-p.invariant.2.1)
+
+pub parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar :
+    needs.parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar-goal
+parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar known =
+    let d = parser-declaration-heritage-returns-in_err-parse_heritage-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-heritage-returns-in_err-progress-clause-grammar-goal
+parser-declaration-heritage-returns-in_err-progress-clause-grammar known =
+    let d = parser-declaration-heritage-returns-in_err-progress-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-then-not-base_end-clause-grammar :
+    needs.parser-declaration-heritage-returns-then-not-base_end-clause-grammar-goal
+parser-declaration-heritage-returns-then-not-base_end-clause-grammar known =
+    let d = parser-declaration-heritage-returns-then-not-base_end-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-in_err-progress-2-clause-grammar :
+    needs.parser-declaration-heritage-returns-in_err-progress-2-clause-grammar-goal
+parser-declaration-heritage-returns-in_err-progress-2-clause-grammar known =
+    let d = parser-declaration-heritage-returns-in_err-progress-2-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-clause-grammar :
+    needs.parser-declaration-heritage-returns-clause-grammar-goal
+parser-declaration-heritage-returns-clause-grammar known =
+    let d = parser-declaration-heritage-returns-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
 
 pub parser-declaration-heritage-returns-clause-fields :
     needs.parser-declaration-heritage-returns-clause-fields-goal

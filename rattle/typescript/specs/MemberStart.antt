@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.CompilerTokens use IsLiteralPropertyName
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ExplicitSemicolon, CanInsert
+from Rattle.seedbed_typescript.specs.ModifierStart use Keyword
+
+abbrev pub Definite : ℕ → Type 0
+Definite k = (k ≡ 123) ⊎ (k ≡ 124) ⊎ (k ≡ 125) ⊎ (k ≡ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148) ⊎ (k ≡ 164)
+
+abbrev pub Prefix : ℕ → Type 0
+Prefix k = Keyword k × ¬ Definite k
+
+pub data Walk (a : Parser) : Token → Bool → Bool → Type 0 where
+    first : Walk a a.token a.line false
+    next : {t : Token} {line seen : Bool} → Walk a t line seen → Prefix t.kind →
+        Walk a (ahead a t.end).0 (ahead a t.end).1 true
+
+abbrev pub Follower : ℕ → Bool → Type 0
+Follower k line =
+    ExplicitSemicolon k ⊎ CanInsert k line ⊎ (k ≡ 3) ⊎ (k ≡ 8) ⊎
+    (k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 64)
+
+abbrev pub Restricted : ℕ → Type 0
+Restricted k = 83 ≤ k × k ≤ 166 × ¬ (k ≡ 139) × ¬ (k ≡ 153)
+
+abbrev pub Accept : Parser → Token → Bool → Bool → Type 0
+Accept a t line seen =
+    let k = t.kind in
+    let u = ahead a t.end in
+    Definite k ⊎ (k ≡ 42) ⊎ (k ≡ 23) ⊎
+    (IsLiteralPropertyName k × (Restricted k → Follower u.0.kind u.1)) ⊎
+    (¬ IsLiteralPropertyName k × seen ≡ true × Follower k line)
+
+abbrev pub Direct : Parser → Type 0
+Direct a = (a.token.kind ≡ 60) ⊎ ExplicitSemicolon a.token.kind
+
+abbrev pub Verdict : Parser → Bool → Type 0
+Verdict a b =
+    (Direct a × b ≡ true) ⊎ (¬ Direct a × (t : Token) × (line seen : Bool) ×
+        Walk a t line seen × ¬ Prefix t.kind × (b ≡ true ↔ Accept a t line seen))

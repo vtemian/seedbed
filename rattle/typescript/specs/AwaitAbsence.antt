@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use
+    ℕ, List, length, [], Bool, true, false, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌, inl, inr, refl
+from Prim.Native.Nat use ◌-◌
+from native.List use take, drop, length-drop, length-take_of_le, get_or, get_or-drop,
+    get_or-take, get_elem?-eq-get_or
+from Rattle.core.specs.Text.Bytes use Lacks
+from Rattle.core.specs.Sequences.Slice use between, HasAt
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, empty-name, letter
+from Rattle.seedbed_typescript.specs.Keywords use Classify, hit, kw-await
+from Rattle.seedbed_typescript.specs.TokenDomain use named
+from Rattle.seedbed_typescript.specs.AwaitSource use Origin
+from Rattle.seedbed_typescript.specs.AwaitTree use Marked
+from Rattle.seedbed_typescript.specs.AwaitPlan use Answer, script
+from Rattle.seedbed_typescript.specs.Forest use View, nil, add
+
+abbrev pub Plain : List ℕ → Type 0
+Plain s = Lacks s 92 0 (length s)
+
+abbrev pub Prefix : List ℕ → ℕ → Type 0
+Prefix s stop = (i : ℕ) → i + 1 < stop → ¬ (get_or s i 0 ≡ 97 × get_or s (i + 1) 0 ≡ 119)
+
+abbrev pub Clear : List ℕ → Type 0
+Clear s = Plain s × Prefix s (length s)
+
+pub skip : {s : List ℕ} {pos count : ℕ} → Prefix s pos → count ≤ length (drop pos s) →
+    Lacks (drop pos s) 119 0 count → Prefix s (pos + count)
+skip {s} {pos} {count} pre room free i inside pair =
+    let cases : (i + 1 < pos) ⊎ (pos ≤ i + 1) = grind in
+    elim cases [
+      | inl earlier ↦ pre i earlier pair
+      | inr later ↦
+          let n = i + 1 - pos in
+          let lt : n < count = grind only (inside, later) in
+          let in-drop : n < length (drop pos s) = grind only (lt, room) in
+          free n (grind) lt (grind only (pair.1, later, get_or-drop pos s n 0,
+              get_elem?-eq-get_or (drop pos s) 0 in-drop))
+    ]
+
+pub found : {s : List ℕ} {pos n : ℕ} → Prefix s pos → HasAt (drop pos s) n 119 →
+    Lacks (drop pos s) 119 0 n → pos + n < length s × Prefix s (pos + n)
+found {s} {pos} {n} pre at free =
+    let bound = at_bound (drop pos s) n at in
+    (grind only (bound, length-drop pos s), skip pre (grind only (bound)) free)
+
+pub finish : {s : List ℕ} {pos : ℕ} → Plain s → pos ≤ length s → Prefix s pos →
+    Lacks (drop pos s) 119 0 (length (drop pos s)) → Clear s
+finish {s} {pos} plain bound pre free =
+    let size : pos + length (drop pos s) ≡ length s = grind only (bound, length-drop pos s) in
+    (plain, rw size at (skip pre (grind) free))
+
+unescaped : {s : List ℕ} {i end code offset : ℕ} {flag : Bool} →
+    Plain s → NamePrefix s i end code offset flag → flag ≡ false
+unescaped _ empty-name = refl
+unescaped {s} d (letter {i} pre lt _ _ _ _ _ _ eq) =
+    let clean : ¬ (get_or s i 0 ≡ 92) = grind only (d i (grind) lt, get_elem?-eq-get_or s 0 lt) in
+    grind only (unescaped d pre, clean, eq)
+
+literal : {s : List ℕ} {i j : ℕ} → Clear s → j ≤ length s → ¬ (Classify (between s i j) 135)
+literal {s} {i} {j} d le (hit (kw-await word)) =
+    let size : i + 1 < j = grind only (word.0, length-drop i (take j s), length-take_of_le j s le) in
+    d.1 i (grind only (size, le)) (grind only (word.1, word.2, get_or-drop i (take j s) 0 0,
+        get_or-drop i (take j s) 1 0, get_or-take j s i 0 (grind only (size)), get_or-take j s (i + 1) 0 size))
+
+absent : {s : List ℕ} {k i j : ℕ} → Clear s → ¬ (Origin s k i j)
+absent d origin =
+    let kind = origin.3 in
+    let name = named origin.2 (grind only (kind)) in
+    elim name.1 [
+      | inl invalid ↦ grind only (invalid.4, kind)
+      | inr valid ↦
+          let plain = valid.4 (grind only (valid.3, kind)) in
+          let code = plain.2 (grind only (plain.0, kind)) (unescaped d.0 valid.2.2) in
+          literal d valid.2.1 (rw kind at code)
+    ]
+
+unmarked : {s : List ℕ} → Clear s → (parent : ℕ) (last : Bool) (v : View) →
+    ¬ (Marked (s, false) parent last v)
+unfolding Marked
+unmarked _ _ _ nil bad = bad
+unmarked d parent _ (add pre _ _ _ _) (inr before) = unmarked d parent false pre before
+unmarked d _ _ (add _ k _ _ kids) (inl own) =
+    elim own.1.1 [
+      | inl source ↦ absent d source
+      | inr next ↦ elim next [
+          | inl probe ↦ grind only (probe.0)
+          | inr child ↦ unmarked d k true kids child
+        ]
+    ]
+
+pub empty : {s : List ℕ} {xs : List Node} {probe : Bool} →
+    probe ≡ false → Clear s → Answer (s, probe) xs []
+empty eq d body _ _ _ = rw eq (script (λ enabled. unmarked d 308 true body enabled.1))

@@ -1,0 +1,65 @@
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, lexer-interpolated_string-Context as Context
+from Rattle.seedbed_python.specs.Indentation use Code, prepare
+from Rattle.seedbed_python.specs.Lines use InCode, AtRead, AfterBlanks, between_tokens, token_unique
+use Rattle.seedbed_python.specs.InterpolatedToken as fragment
+from RattleGenerated.Prelude use
+    Err, List, Ok, Option, Some, None, Result, false, true, inl, inr, length, refl, ℕ,
+    ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+
+abbrev Status : Type 0
+Status = Result (Unit {0}) LexError
+
+abbrev pub Step : List ℕ → Lexer → Lexer → Status → Type 0
+Step s x y r = (InCode x → Code s x y r) × fragment.Dispatch s x y r
+
+pub ordinary : (s : List ℕ) (x y : Lexer) (r : Status) → x.context_levels ≡ 0 → Code s x y r →
+    Step s x y r
+ordinary s x y r zero code = (λ _. code, λ _ present. absurd (grind only (zero, present)))
+
+pub text : (s : List ℕ) (x : Lexer) (c : Context) (y : Lexer) (r : Status) →
+    fragment.active x ≡ Some c → fragment.Step s x c y r → Step s x y r
+text s x c y r active step = (λ code. absurd (grind only (active, code)),
+    λ ctx on. grind only (active, on, step))
+
+mod _ (s : List ℕ) (y z : Lexer) (r t : Status) where
+  read_once : (x : Lexer) (found : Result ℕ LexError) →
+      AtRead s x y r found → AtRead s x z t found → y ≡ z × r ≡ t
+  read_once x (Err e) a b = grind only (a, b)
+  read_once x (Ok i) a b =
+      let split : (i < length s) ⊎ (length s ≤ i) = grind in
+      elim split [
+        | inl more ↦ token_unique s (record x { pos = i }) y z r t (a.1 more) (b.1 more)
+        | inr end ↦ grind only (a.0 end, b.0 end)
+      ]
+
+  after_once : (x : Lexer) → (x.at_line_start ≡ true → 0 < x.depth) →
+      AfterBlanks s x y r → AfterBlanks s x z t → y ≡ z × r ≡ t
+  after_once x skip a b = read_once (record x { at_line_start = false })
+      (between_tokens s (length s) x.pos) (a skip) (b skip)
+
+  code_once : (x : Lexer) → Code s x y r → Code s x z t → y ≡ z × r ≡ t
+  code_once x a b =
+      let cases : ((x.at_line_start ≡ true) × (x.depth ≡ 0)) ⊎
+          (x.at_line_start ≡ true → 0 < x.depth) = grind in
+      elim cases [
+        | inl start ↦ prepared start.0 start.1 (prepare s x).1 refl
+        | inr skip ↦ after_once x skip a.0 b.0
+      ]
+    where
+      prepared : x.at_line_start ≡ true → x.depth ≡ 0 → (result : Status) →
+          (prepare s x).1 ≡ result → y ≡ z × r ≡ t
+      prepared start zero (Err e) bad =
+          grind only (a.1 start zero, b.1 start zero, bad)
+      prepared start zero (Ok _) ok =
+          after_once (record (prepare s x).0 { at_line_start = false }) (grind)
+            (grind only (a.1 start zero, ok)) (grind only (b.1 start zero, ok))
+
+pub unique : (s : List ℕ) (x y z : Lexer) (r t : Status) → Step s x y r → Step s x z t → y ≡ z × r ≡ t
+unique s x y z r t a b = select (fragment.active x) refl
+  where
+    select : (ctx : Option Context) → fragment.active x ≡ ctx → y ≡ z × r ≡ t
+    select None off =
+        let code : InCode x = grind only off in
+        code_once s y z r t x (a.0 code) (b.0 code)
+    select (Some c) on = fragment.unique s x c y z r t (a.1 c on) (b.1 c on)

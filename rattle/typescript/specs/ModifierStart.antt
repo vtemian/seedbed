@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Modifier
+use Rattle.seedbed_typescript.specs.CompilerTokens as ts
+
+abbrev pub Keyword : ℕ → Type 0
+Keyword k = Modifier k ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎
+    (k ≡ 126) ⊎ (k ≡ 147) ⊎ (k ≡ 164)
+
+unfoldable pub Plain : Parser → Type 0
+Plain p =
+    let a = ahead p p.token.end in
+    let b = ahead p a.0.end in
+    let c = ahead p b.0.end in
+    Keyword p.token.kind × ts.NextTokenCanFollowModifier p.token.kind a.0.kind b.0.kind c.0.kind a.1 b.1 c.1
+
+abbrev pub Member : Parser → Type 0
+Member p =
+    let a = ahead p p.token.end in
+    (p.token.kind ≡ 87 × ts.NextTokenIsOnSameLineAndCanFollowModifier a.0.kind a.1) ⊎
+    (¬ (p.token.kind ≡ 87) × Plain p)
+
+abbrev pub Block : Parser → Type 0
+Block p = p.token.kind ≡ 126 × ts.NextTokenIsOpenBrace (ahead p p.token.end).0.kind
+
+abbrev pub Allowed : Bool → Parser → Type 0
+Allowed false p = Plain p
+Allowed true p = ¬ (Block p) × Member p
+
+abbrev pub Verdict : Bool → Parser → Bool → Type 0
+Verdict member p answer = (answer ≡ true) ↔ Allowed member p

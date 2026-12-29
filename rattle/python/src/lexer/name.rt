@@ -3,6 +3,7 @@ use crate::lexer::cursor::{byte_at, is_name_continue, is_name_start};
 use crate::lexer::xid::{xid_continue, xid_start};
 
 ghost { use Rattle.seedbed_python.specs.Names as names };
+ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { from native.List use get_or };
 ghost { from Rattle.core.specs.Text.Str use lowest_after, highest_after };
 ghost { from Rattle.seedbed_python.specs.Utf8 use Decodes };
@@ -19,6 +20,7 @@ pub(crate) fn lex_name(source: &[u8], start: usize) -> Result<usize, LexError>
     requires { start < length source.now }
     ensures progress { (end : ℕ) → result ≡ Ok end → start < end × end ≤ length source.now }
     ensures error { (e : types.error-LexError) → result ≡ Err e → e ≡ types.UnexpectedByte start }
+    ensures exact { identifier.Lex source.now start result }
 {
     let width = start_width(source, start);
     if width == 0 {
@@ -49,6 +51,7 @@ fn continuation_class(byte: u8) -> u8
 #[total]
 pub(crate) fn scan_name(source: &[u8], start: usize) -> usize
     ensures { start ≤ result × (start ≤ length source.now → result ≤ length source.now) }
+    ensures exact { identifier.Tail source.now start result }
 {
     let mut pos = start;
     while pos < source.len() {
@@ -73,6 +76,7 @@ pub(crate) fn scan_name(source: &[u8], start: usize) -> usize
 fn start_width(source: &[u8], pos: usize) -> usize
     requires { pos < length source.now }
     ensures { pos + result ≤ length source.now }
+    ensures exact { identifier.Initial source.now pos result }
 {
     let byte = source[pos];
     if byte < 0x80 {
@@ -92,6 +96,7 @@ fn start_width(source: &[u8], pos: usize) -> usize
 fn continue_width(source: &[u8], pos: usize) -> usize
     requires { pos < length source.now }
     ensures { pos + result ≤ length source.now }
+    ensures exact { identifier.Subsequent source.now pos result }
 {
     let byte = source[pos];
     if byte < 0x80 {

@@ -58,7 +58,11 @@ bang a p opt d cur =
 end-field : (k start : ℕ) (ty init : Bool) (x b : Parser) → FieldEnd k start ty init x b (Ok tt) → b.nodes ≡ x.nodes
 end-field _ _ _ _ x b d =
     let h = d.2 (λ v. absurd (grind only ((d.0 v).1))) (λ v. absurd (grind only ((d.1 v).1))) in
-    ends x b (h.2 (grind only (h.0, h.1)))
+    let cases : (b ≡ x) ⊎ ¬ (b ≡ x) = grind in
+    elim cases [
+      | inl same ↦ rw same refl
+      | inr moved ↦ ends x b (h.2 (grind only (h.0, h.1, moved)))
+    ]
 
 abbrev pub Field : Mark → Bool → Parser → Parser → Type 0
 Field m opt a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →

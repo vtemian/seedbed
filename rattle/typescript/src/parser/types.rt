@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
 ghost { use Rattle.seedbed_typescript.specs.TypeTemplateResult as template_result };
 ghost { use Rattle.seedbed_typescript.specs.AssertionResult as assertion_result };
 ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
@@ -24,6 +25,7 @@ ghost { use Rattle.seedbed_typescript.specs.GenericHead as generic_head };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.AnnotationProduction as typed_annotation };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
+ghost { use Rattle.seedbed_typescript.specs.IndexResult as indexed };
 ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
@@ -223,6 +225,7 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
         nodes: Vec::new(),
         depth: p.depth,
         tsx: p.tsx,
+        javascript: p.javascript,
         no_in: p.no_in,
         generator: p.generator,
         in_async: p.in_async,
@@ -307,6 +310,7 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
     ensures derivation { ty.Arguments p.old p.new result }
     ensures choice { argument_result.Result 256 p.old p.new result }
     ensures run { links.Run (links.type-arguments p.old p.new result) }
+    ensures grammar { checked_phrase.TypeArguments 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → argument_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1436,6 +1440,7 @@ pub(super) fn context_name(p: &Parser, k: usize) -> bool
 #[total]
 pub(super) fn is_index_signature(p: &Parser) -> bool
     ensures prediction { predict.Index p.now result }
+    ensures lookahead { (result ≡ true) ↔ member_choice.Index p.now }
 {
     if !p.at(OPEN_BRACKET) {
         return false;
@@ -1459,6 +1464,7 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
 #[total]
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.IndexSignature mark p.old p.new result }
+    ensures grammar { indexed.Result 256 mark p.old p.new result }
     ensures fields { result ≡ Ok tt → properties.IndexField 256 mark p.old p.new }
     ensures compiler { result ≡ Ok tt → checked_members.Indexed 256 mark p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 182 p.new × length p.old.nodes < length p.new.nodes }
@@ -1644,7 +1650,7 @@ mod tests {
     fn parser(source: &[u8]) -> Parser<'_> {
         let (token, newline) = significant(source, 0);
         Parser {
-            source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
+            source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false, javascript: false,
             error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
             schedule: &[], left: 0, reparsing: false,
             doc: false, doc_token: false,

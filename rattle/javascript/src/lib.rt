@@ -1,0 +1,292 @@
+#![targets("x86_64-linux")]
+
+pub use seedbed_typescript::{Diagnostic, Node, Token, check, compiler_start, kind, tokenize};
+pub use seedbed_typescript::{parse_javascript as parse_raw, parse_javascript_checked as parse_raw_checked};
+use seedbed_typescript::kind::*;
+
+ghost { use Rattle.seedbed_typescript.specs.File as file };
+ghost { use Rattle.seedbed_typescript.types as shared };
+
+#[total]
+fn annotation(k: usize) -> bool {
+    (TYPE_PREDICATE <= k && k <= IMPORT_TYPE)
+        || (JSDOC_TYPE_EXPRESSION <= k && k <= JSDOC_NAMEPATH_TYPE)
+        || matches!(k, ANY_KW | UNKNOWN_KW | NUMBER_KW | BIG_INT_KW | OBJECT_KW | BOOLEAN_KW
+            | STRING_KW | SYMBOL_KW | VOID_KW | UNDEFINED_KW | NEVER_KW | INTRINSIC_KW)
+}
+
+// The tree omits the type-only marker and the equals sign of an export.
+// Rescan just the prefix before its first child, including intervening comments.
+#[total]
+fn export_marker(source: &[u8], start: usize, stop: usize) -> usize {
+    if start >= stop || stop > source.len() {
+        return END_OF_FILE;
+    }
+    let tokens = tokenize(&source[start..stop]);
+    let mut i = 1;
+    while i < tokens.len() {
+        let kind = tokens[i].kind;
+        if kind < SINGLE_LINE_COMMENT_TRIVIA || kind > NON_TEXT_FILE_MARKER_TRIVIA {
+            return kind;
+        }
+        i += 1;
+    }
+    END_OF_FILE
+}
+
+#[total]
+fn type_only(nodes: &[Node], index: usize) -> bool
+    requires { index < length nodes.now }
+{
+    let n = nodes[index];
+    let mut pos = index;
+    while pos > n.first && pos <= nodes.len() {
+        let child = nodes[pos - 1];
+        if child.first == n.first {
+            return child.start > n.start;
+        }
+        if child.first >= pos {
+            break;
+        }
+        pos = child.first;
+    }
+    false
+}
+
+#[total]
+fn inspect(source: &[u8], nodes: &[Node], index: usize) -> Option<Diagnostic>
+    requires { index < length nodes.now }
+{
+    let n = nodes[index];
+    let k = n.kind;
+    let offset = n.start;
+    match k {
+        IMPORT_EQUALS_DECLARATION => return Some(Diagnostic { code: 8002, offset }),
+        NON_NULL_EXPRESSION | TYPE_ASSERTION_EXPRESSION => return Some(Diagnostic { code: 8013, offset }),
+        IMPORT_SPECIFIER | EXPORT_SPECIFIER if type_only(nodes, index) => {
+            return Some(Diagnostic { code: 8006, offset });
+        }
+        EXPORT_DECLARATION | EXPORT_ASSIGNMENT if n.first < index => {
+            let marker = export_marker(source, offset, nodes[n.first].start);
+            if marker == TYPE_KW {
+                return Some(Diagnostic { code: 8006, offset });
+            }
+            if marker == EQUALS {
+                return Some(Diagnostic { code: 8003, offset });
+            }
+        }
+        HERITAGE_CLAUSE if offset < source.len() && source[offset] == b'i' => {
+            return Some(Diagnostic { code: 8005, offset });
+        }
+        AS_EXPRESSION | SATISFIES_EXPRESSION if n.first < index => {
+            let code = if k == AS_EXPRESSION { 8016 } else { 8037 };
+            return Some(Diagnostic { code, offset: nodes[index - 1].start });
+        }
+        _ => {}
+    }
+
+    // Children precede their parent. Skip whole subtrees so that a question
+    // mark in a conditional initializer cannot mark the parameter optional.
+    let mut pos = index;
+    let mut issue = None;
+    let mut name = offset;
+    while pos > n.first && pos <= nodes.len() {
+        let child = nodes[pos - 1];
+        if child.first >= pos {
+            break;
+        }
+        let c = child.kind;
+        if matches!(c, IDENTIFIER | PRIVATE_IDENTIFIER | STRING_LITERAL | COMPUTED_PROPERTY_NAME) {
+            name = child.start;
+        }
+        if c == IMPORT_CLAUSE && type_only(nodes, pos - 1) {
+            return Some(Diagnostic { code: 8006, offset });
+        }
+        let code = match c {
+            TYPE_PARAMETER => 8004,
+            QUESTION if matches!(k, PARAMETER | PROPERTY_DECLARATION | METHOD_DECLARATION) => 8009,
+            ABSTRACT_KW | DECLARE_KW | PRIVATE_KW | PROTECTED_KW | PUBLIC_KW | READONLY_KW | OVERRIDE_KW => {
+                if k == PARAMETER { 8012 } else { 8009 }
+            }
+            _ if annotation(c) => {
+                if k == EXPRESSION_WITH_TYPE_ARGUMENTS { 8011 } else { 8010 }
+            }
+            _ => 0,
+        };
+        if code != 0 {
+            issue = Some(Diagnostic { code, offset: child.start });
+        }
+        pos = child.first;
+    }
+    match k {
+        INTERFACE_DECLARATION | ENUM_DECLARATION | MODULE_DECLARATION => {
+            Some(Diagnostic { code: 8006, offset: name })
+        }
+        TYPE_ALIAS_DECLARATION => Some(Diagnostic { code: 8008, offset: name }),
+        FUNCTION_DECLARATION | METHOD_DECLARATION | CONSTRUCTOR
+            if index == n.first || index == 0 || nodes[index - 1].kind != BLOCK => {
+            Some(Diagnostic { code: 8017, offset: name })
+        }
+        _ => issue,
+    }
+}
+
+// A row can cause a diagnostic on its own (1) or when visited as a child (2).
+// The kind numbers come from the shared SyntaxKind inventory. Check the
+// table against the named cases below whenever a new diagnostic is added.
+const ROLE: [u8; 321] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
+    0, 0, 0, 2, 2, 2, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 2, 0, 2, 0,
+    0, 2, 0, 0, 0, 0, 2, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2, 0, 2,
+    0, 0, 0, 2, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0,
+    0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 2, 0, 0, 1, 1, 1,
+    0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2,
+];
+
+#[total]
+fn role(kind: usize) -> u8
+    ensures { result ≤ 2 }
+{
+    if kind < ROLE.len() { ROLE[kind] } else { 0 }
+}
+
+#[total]
+pub fn syntax_issue(source: &[u8], nodes: &[Node]) -> Option<Diagnostic> {
+    let mut i = 0;
+    let mut child_limit = 0;
+    let mut best: Option<Diagnostic> = None;
+    while i < nodes.len() {
+        // Each child of i lies in [first, i). Only walk that range if it
+        // contains a possible diagnostic or the node needs its own check.
+        let row = nodes[i];
+        let action = role(row.kind);
+        let visit = action == 1 || row.first < child_limit;
+        if action == 2 {
+            child_limit = i + 1;
+        }
+        if !visit {
+            i += 1;
+            continue;
+        }
+        if let Some(issue) = inspect(source, nodes, i) {
+            if let Some(old) = best {
+                if issue.offset <= old.offset {
+                    best = Some(issue);
+                }
+            } else {
+                best = Some(issue);
+            }
+        }
+        i += 1;
+    }
+    best
+}
+
+#[total]
+pub fn parse(source: &[u8], jsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures parsed { (ns : List shared.parser-Node) → result ≡ Ok ns → file.JavaScript source.now jsx (Ok ns) }
+{
+    let nodes = parse_raw(source, jsx)?;
+    if let Some(issue) = syntax_issue(source, &nodes) {
+        return Err(issue);
+    }
+    Ok(nodes)
+}
+
+#[total]
+pub fn parse_checked(source: &[u8], jsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures checked { (ns : List shared.parser-Node) → result ≡ Ok ns → file.JavaScriptChecked source.now jsx (Ok ns) }
+{
+    let nodes = parse_raw_checked(source, jsx)?;
+    if let Some(issue) = syntax_issue(source, &nodes) {
+        return Err(issue);
+    }
+    Ok(nodes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{kind::*, parse, parse_checked, parse_raw, tokenize};
+
+    #[test]
+    fn roles_cover_direct_and_child_diagnostics() {
+        for k in 0..=JSDOC_NAMEPATH_TYPE {
+            let direct = matches!(
+                k, IMPORT_EQUALS_DECLARATION | NON_NULL_EXPRESSION | TYPE_ASSERTION_EXPRESSION
+                    | IMPORT_SPECIFIER | EXPORT_SPECIFIER | EXPORT_DECLARATION | EXPORT_ASSIGNMENT
+                    | HERITAGE_CLAUSE | AS_EXPRESSION | SATISFIES_EXPRESSION | INTERFACE_DECLARATION
+                    | ENUM_DECLARATION | MODULE_DECLARATION | TYPE_ALIAS_DECLARATION
+                    | FUNCTION_DECLARATION | METHOD_DECLARATION | CONSTRUCTOR
+            );
+            let child = super::annotation(k) || matches!(
+                k, TYPE_PARAMETER | IMPORT_CLAUSE | QUESTION | ABSTRACT_KW | DECLARE_KW
+                    | PRIVATE_KW | PROTECTED_KW | PUBLIC_KW | READONLY_KW | OVERRIDE_KW
+            );
+            assert_eq!(super::role(k) == 1, direct);
+            assert_eq!(super::role(k) == 2, child);
+        }
+        assert_eq!(super::role(JSDOC_NAMEPATH_TYPE + 1), 0);
+    }
+
+    fn rejects(source: &[u8], code: usize, offset: usize) {
+        let Err(d) = parse_checked(source, true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(d.code, code);
+        assert_eq!(d.offset, offset);
+        assert!(parse(source, true).is_err());
+    }
+
+    #[test]
+    fn javascript_has_no_type_annotations_or_declarations() {
+        assert!(parse_raw(b"let x: T", false).is_ok());
+        rejects(b"let x: T", 8010, 7);
+        rejects(b"function f<T>(x) {}", 8004, 11);
+        rejects(b"function f(x?) {}", 8009, 12);
+        rejects(b"class C implements Y {}", 8005, 8);
+        rejects(b"interface X {}", 8006, 10);
+        rejects(b"type T = string", 8008, 5);
+        rejects(b"x as T", 8016, 5);
+        rejects(b"x satisfies T", 8037, 12);
+        rejects(b"x!", 8013, 0);
+        assert!(parse_checked(b"class X extends Y { #x; f(x = a ? b : c) {} }", false).is_ok());
+    }
+
+    #[test]
+    fn type_is_also_an_identifier() {
+        rejects(b"export /* a */ type { A }", 8006, 0);
+        rejects(b"import type Foo from 'a'", 8006, 0);
+        rejects(b"import {type Foo} from 'a'", 8006, 8);
+        rejects(b"export = value", 8003, 0);
+        assert!(parse_checked(b"import type from 'm'; export {type as T}", false).is_ok());
+        assert!(parse_checked(b"import * as ns from 'm'; export default ns.type", false).is_ok());
+    }
+
+    #[test]
+    fn spans_and_rescans() {
+        let src = b"/*\xc3\xa9*/ await f<T>(x); export {};";
+        let tokens = tokenize(src);
+        assert!(!tokens.is_empty());
+        assert_eq!(tokens[0].kind, MULTI_LINE_COMMENT_TRIVIA);
+        assert_eq!(tokens[0].end, 6);
+        assert_eq!(tokens[tokens.len() - 1].kind, END_OF_FILE);
+        let nodes = parse_checked(src, true).unwrap();
+        assert!(nodes.len() > 4);
+        assert_eq!(nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(nodes[4].kind, BINARY_EXPRESSION);
+        assert_eq!(nodes[nodes.len() - 1].end, src.len());
+        assert!(parse_checked(b"const el = <X>{/x/.test(s)}</X>", true).is_ok());
+    }
+}

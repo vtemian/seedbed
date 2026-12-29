@@ -39,6 +39,12 @@ angled p =
           elim left [ | inl hit ↦ inl (hit, clear) | inr miss ↦ inr (λ h. miss h.0) ]
     ]
 
+abbrev pub TagAngle : Parser → Type 0
+TagAngle p = p.javascript ≡ false × Angle p
+
+pub tag-angled : (p : Parser) → TagAngle p ⊎ ¬ (TagAngle p)
+tag-angled p = grind only (angled p)
+
 abbrev pub Adjacent : Parser → Parser → Type 0
 Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
 
@@ -302,7 +308,7 @@ ClassModifier k = (123 ≤ k × k ≤ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148) ⊎ (
 
 abbrev pub ClassFollower : ℕ → Bool → Type 0
 ClassFollower k line =
-    (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 58) ⊎
+    (k ≡ 3) ⊎ (k ≡ 8) ⊎ (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 58) ⊎
     (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (line ≡ true)
 
 pub data MemberScan (a : Parser) : Token → Bool → Bool → Type 0 where

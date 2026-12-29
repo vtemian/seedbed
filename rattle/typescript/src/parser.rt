@@ -21,7 +21,11 @@ pub(crate) use operators::precedence;
 use statement::*;
 use types::*;
 
+ghost { from native.List use get_or };
+ghost { use Rattle.seedbed_typescript.specs.Ascii as letters };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.FastLook as fast };
+ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.LookProof as look };
 ghost { use Rattle.seedbed_typescript.specs.DocScan as doc_scan };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -48,6 +52,7 @@ ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
 ghost { use Rattle.seedbed_typescript.specs.PassProduction as complete_pass };
 ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
 ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
+ghost { use Rattle.seedbed_typescript.specs.FileContract as file_contract };
 ghost { use Rattle.seedbed_typescript.specs.Language as language };
 ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
 ghost { use Rattle.seedbed_typescript.specs.ActionResult as actions };
@@ -104,6 +109,7 @@ struct Parser<'a> {
     nodes: Vec<Node>,
     depth: usize,
     tsx: bool,
+    javascript: bool,
     no_in: bool,
     generator: bool,
     in_async: bool,
@@ -228,6 +234,35 @@ fn insert_semicolon(kind: usize, line: bool) -> bool
 }
 
 impl<'a> Parser<'a> {
+    #[inline(always)]
+    #[total]
+    fn quick_name(&mut self, k: usize)
+        requires {
+            let s = self.old.source.now in
+            let i = self.old.token.end in
+            self.old.token.kind ≡ 80 × self.old.token.code ≡ 0 × i < length s ×
+            k ≡ letters.lead (get_or s i 0) × 8 < k × k < 80 ×
+            (k ≡ 25 → i + 1 < length s × letters.lead (get_or s (i + 1) 0) ≡ 80)
+        }
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Emit 80 self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures root {
+            forms.Root (grammar.mark self.old) 80 self.new × length self.old.nodes < length self.new.nodes ×
+            self.new.token.kind ≡ k
+        }
+    {
+        let j = self.token.end;
+        let first = self.nodes.len();
+        self.nodes.push(Node { kind: IDENTIFIER, start: self.token.start, end: j, first });
+        if j != self.end {
+            self.doc_token = self.doc;
+        }
+        self.end = j;
+        self.line = false;
+        self.token = Token::new(k, j, j + 1);
+    }
+
     #[total]
     fn save(&self) -> Checkpoint
         ensures {
@@ -264,6 +299,7 @@ impl<'a> Parser<'a> {
             self.new.generator ≡ saved.generator × self.new.in_async ≡ saved.in_async ×
             self.new.decorator_await ≡ saved.decorator_await ×
             self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx ×
+            self.new.javascript ≡ self.old.javascript ×
             self.new.schedule ≡ self.old.schedule × self.new.left ≡ self.old.left ×
             self.new.reparsing ≡ self.old.reparsing ×
             self.new.doc ≡ saved.doc × self.new.doc_token ≡ saved.doc_token
@@ -534,6 +570,7 @@ impl<'a> Parser<'a> {
         token.kind
     }
 
+    #[inline(always)]
     #[total]
     fn reset(&mut self, i: usize)
         ensures trace { doc_scan.Ahead self.old i self.new.token self.new.line }
@@ -551,11 +588,55 @@ impl<'a> Parser<'a> {
             self.new.error ≡ self.old.error
         }
     {
-        let seen = self.scan_at(i);
         if i != self.end {
             self.doc_token = self.doc;
         }
         self.end = i;
+        let s = self.source;
+        let mut j = i;
+        let mut line = false;
+        if j < s.len() && s[j] <= b' ' {
+            if s[j] == b'\n' {
+                j += 1;
+                line = true;
+                j = crate::ascii::scan_space(s, j);
+            } else if s[j] == b' ' {
+                j += 1;
+            }
+        }
+        prove! { fast.Gap s.now i j line };
+        if j < s.len() {
+            let k = usize::from(crate::ascii::lead(s[j]));
+            if k == IDENTIFIER {
+                let end = crate::ascii::scan_part(s, j + 1);
+                if end == s.len() || (s[end] < 128 && s[end] != b'\\') {
+                    prove! { identifier.NameRun s.now j end 0 0 false };
+                    let token = Token::new(crate::lexer::lookup(&s[j..], end - j), j, end);
+                    prove! { fast.Visible s.now j token };
+                    prove! { fast.Direct s.now i self.old.doc_token token line };
+                    self.line = line;
+                    self.token = token;
+                    return;
+                }
+            } else if (k > NON_TEXT_FILE_MARKER_TRIVIA) & (k < IDENTIFIER)
+                && (k != DOT || (j + 1 < s.len() && crate::ascii::lead(s[j + 1]) == 80))
+            {
+                let token = Token::new(k, j, j + 1);
+                prove! { fast.Visible s.now j token };
+                prove! { fast.Direct s.now i self.old.doc_token token line };
+                self.line = line;
+                self.token = token;
+                return;
+            } else if s[j] == b'=' && j + 1 < s.len() && (s[j + 1] != b'=') & (s[j + 1] != b'>') {
+                let token = Token::new(EQUALS, j, j + 1);
+                prove! { fast.Visible s.now j token };
+                prove! { fast.Direct s.now i self.old.doc_token token line };
+                self.line = line;
+                self.token = token;
+                return;
+            }
+        }
+        let seen = significant_in(self.source, i, self.doc_token);
         self.token = seen.0;
         self.line = seen.1;
     }
@@ -691,14 +772,17 @@ impl<'a> Parser<'a> {
             self.new.end ≡ self.old.token.end
         }
     {
-        let mark = self.mark();
-        let prior = self.error;
-        let identifier = kind == IDENTIFIER && self.token.code == 0;
-        self.bump();
-        if identifier {
-            self.error = prior;
+        let first = self.nodes.len();
+        self.nodes.push(Node { kind, start: self.token.start, end: self.token.end, first });
+        // An identifier accepts keyword escapes. For other leaves, only
+        // keywords, lexical errors and a minus before octal need bump.
+        if self.token.code == 0 && self.token.kind != MINUS
+            && (kind == IDENTIFIER || self.token.kind < BREAK_KW || self.token.kind > DEFER_KW)
+        {
+            self.reset(self.token.end);
+        } else {
+            self.bump();
         }
-        self.finish(mark, kind);
     }
 
     #[total]
@@ -904,8 +988,8 @@ fn file(p: &mut Parser) -> Step
 }
 
 #[total]
-fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bool) -> (Parser<'a>, Step)
-    ensures run { program.Attempt source.now tsx entries.now probe result.0 result.1 }
+fn pass<'a>(source: &'a [u8], tsx: bool, javascript: bool, entries: &'a [(usize, bool)], probe: bool) -> (Parser<'a>, Step)
+    ensures run { program.AttemptFor javascript source.now tsx entries.now probe result.0 result.1 }
     ensures depth { result.0.depth ≤ 256 }
     ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
@@ -917,9 +1001,10 @@ fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bo
         token,
         end: 0,
         line: newline,
-        nodes: Vec::new(),
+        nodes: Vec::with_capacity((source.len() / 5).min(65_536)),
         depth: 0,
         tsx,
+        javascript,
         error: None,
         generator: false,
         no_in: false,
@@ -936,26 +1021,26 @@ fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bo
 }
 
 #[total]
-fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
-    ensures run { program.Attempt source.now tsx [] false result.0 result.1 }
+fn preview(source: &[u8], tsx: bool, javascript: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
+    ensures run { program.AttemptFor javascript source.now tsx [] false result.0 result.1 }
     ensures choice { selection.Choice source.now result.0.nodes result.1 result.2 }
     ensures depth { result.0.depth ≤ 256 }
     ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
     ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
 {
-    let (p, status) = pass(source, tsx, &[], false);
+    let (p, status) = pass(source, tsx, javascript, &[], false);
     let entries = if status.is_ok() { awaits::plan(source, false, &p.nodes) } else { Vec::new() };
     (p, status, entries)
 }
 
 #[total]
-fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
-    ensures run { program.Attempt source.now tsx [] true result.0 result.1 }
+fn probe(source: &[u8], tsx: bool, javascript: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.AttemptFor javascript source.now tsx [] true result.0 result.1 }
     ensures choice { selection.Response source.now result.0 result.1 result.2 result.3 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    let (p, status) = pass(source, tsx, &[], true);
+    let (p, status) = pass(source, tsx, javascript, &[], true);
     let entries = if status.is_ok() && p.error.is_none() {
         awaits::plan(source, true, &p.nodes)
     } else {
@@ -966,17 +1051,17 @@ fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, boo
 }
 
 #[total]
-fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
-    ensures run { program.Attempt source.now tsx [] result.3 result.0 result.1 }
-    ensures choice { program.Route source.now tsx result.2 result.3 }
+fn prepare(source: &[u8], tsx: bool, javascript: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.AttemptFor javascript source.now tsx [] result.3 result.0 result.1 }
+    ensures choice { program.RouteFor javascript source.now tsx result.2 result.3 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    let (first, status, entries) = preview(source, tsx);
+    let (first, status, entries) = preview(source, tsx, javascript);
     let retry = if let Err(d) = status { d.code != 2321 && d.code != 1161 } else { false };
     if !retry {
         return (first, status, entries, false);
     }
-    let (q, u, selection, exhausted) = probe(source, tsx);
+    let (q, u, selection, exhausted) = probe(source, tsx, javascript);
     if exhausted {
         return (q, u, selection, true);
     }
@@ -985,17 +1070,17 @@ fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, b
 
 #[total]
 fn reparse<'a>(
-    source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)], exhausted: bool,
+    source: &'a [u8], tsx: bool, javascript: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)], exhausted: bool,
 ) -> (Parser<'a>, Step)
     requires {
-        program.Attempt source.now tsx [] exhausted first status ×
-        program.Route source.now tsx entries.now exhausted ×
+        program.AttemptFor javascript source.now tsx [] exhausted first status ×
+        program.RouteFor javascript source.now tsx entries.now exhausted ×
         program.Finished source.now first status
     }
-    ensures run { program.Scheduled source.now tsx result.0 result.1 }
+    ensures run { program.ScheduledFor javascript source.now tsx result.0 result.1 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries, exhausted) }
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, javascript, entries, exhausted) }
 }
 
 #[total]
@@ -1031,6 +1116,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures exact { agreement.Exact program.Parse source.now tsx result }
     ensures stable { limits.Raw source.now tsx result }
     ensures settled { computed.Raw source.now tsx result }
+    ensures grammar { file_contract.Raw 256 source.now tsx result }
     ensures language { language.Raw source.now tsx result }
     ensures actions { actions.Raw source.now tsx result }
     ensures stages { routes.Raw source.now tsx result }
@@ -1041,8 +1127,22 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }
 {
-    let (first, status, entries, exhausted) = prepare(source, tsx);
-    let (p, result) = reparse(source, tsx, first, status, &entries, exhausted);
+    let (first, status, entries, exhausted) = prepare(source, tsx, false);
+    let (p, result) = reparse(source, tsx, false, first, status, &entries, exhausted);
+    report(p, result)
+}
+
+#[total]
+pub fn parse_javascript(source: &[u8], jsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures run { program.JavaScript source.now jsx result }
+    ensures exact { agreement.Exact program.JavaScript source.now jsx result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
+    }
+{
+    let (first, status, entries, exhausted) = prepare(source, jsx, true);
+    let (p, result) = reparse(source, jsx, true, first, status, &entries, exhausted);
     report(p, result)
 }
 
@@ -1052,13 +1152,14 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
     ensures exact { agreement.Exact (ambient.Parse 256) source.now false result }
     ensures stable { limits.Stable ambient.Parse source.now false result }
     ensures settled { ambient.Raw source.now false result }
+    ensures grammar { file_contract.Declaration 256 source.now false result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes →
             tree.Source nodes (length source.now)
     }
 {
-    let (p, status) = pass(source, false, &[], false);
+    let (p, status) = pass(source, false, false, &[], false);
     report(p, status)
 }
 
@@ -1066,9 +1167,41 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
-        significant,
+        FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, parse_javascript,
+        pass, prepare, reparse, significant,
     };
+
+    #[test]
+    fn dense_statements_keep_their_postorder_indices() {
+        let nodes = parse_javascript(b";;;;;;;;", true).unwrap();
+        assert_eq!(nodes.len(), 10);
+        assert_eq!(nodes[7].first, 7);
+        assert_eq!(nodes[8].kind, END_OF_FILE);
+        assert_eq!(nodes[9].kind, SOURCE_FILE);
+        assert_eq!(nodes[9].first, 0);
+    }
+
+    #[test]
+    fn javascript_angles_are_comparisons() {
+        let source = b"f<T>(x)";
+        let js = parse_javascript(source, false).unwrap();
+        assert_eq!(js[3].kind, BINARY_EXPRESSION);
+        assert_eq!(js[js.len() - 4].kind, BINARY_EXPRESSION);
+        let ts = parse(source, false).unwrap();
+        assert_eq!(ts[ts.len() - 4].kind, CALL_EXPRESSION);
+        let tag = b"<F<T> />";
+        assert!(parse_javascript(tag, true).is_err());
+        assert!(parse(tag, true).is_ok());
+    }
+
+    #[test]
+    fn javascript_reparse_keeps_comparisons_and_jsx() {
+        let nodes = crate::parse_javascript_checked(b"await f<T>(x); export {};", false).unwrap();
+        assert_eq!(nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(nodes[4].kind, BINARY_EXPRESSION);
+        assert!(parse_javascript(b"await <X/>; export {};", true).is_ok());
+        assert!(crate::parse_javascript_checked(b"const x = ;", false).is_err());
+    }
 
     #[test]
     fn unfinished_comment_line_breaks() {
@@ -1092,7 +1225,7 @@ mod tests {
     #[test]
     fn nested_omission_matches_its_own_list() {
         fn close(s: &[u8], gap: usize) -> usize {
-            pass(s, false, &[], false).0.matching_angle(0, gap)
+            pass(s, false, false, &[], false).0.matching_angle(0, gap)
         }
         assert_eq!(close(b"A<,T>>", 2), 5);
         assert_eq!(close(b"A<B<,>>>", 4), 7);
@@ -1117,7 +1250,7 @@ mod tests {
         assert_eq!(close(b"A<,{p: T]>>", 2), 0);
         assert_eq!(close(b"A<,T=>U>>", 2), 0);
         assert_eq!(close(b"A<,T>>", 40), 0);
-        let p = pass(b"f<A<,T>>", true, &[], false).0;
+        let p = pass(b"f<A<,T>>", true, false, &[], false).0;
         assert_eq!(p.matching_angle(2, 4), 7);
         assert_eq!(p.matching_angle(2, 1), 0);
     }
@@ -1163,8 +1296,30 @@ mod tests {
     }
 
     #[test]
+    fn reset_keeps_the_scanner_token_and_line_flag() {
+        fn check(s: &[u8], doc: bool) {
+            let (mut p, _) = pass(s, false, false, &[], false);
+            p.doc = doc;
+            p.doc_token = !doc;
+            for i in 0..s.len() + 2 {
+                let (t, line, _) = p.scan_at(i);
+                p.reset(i);
+                assert_eq!(p.token.kind, t.kind);
+                assert_eq!(p.token.start, t.start);
+                assert_eq!(p.token.end, t.end);
+                assert_eq!(p.token.code, t.code);
+                assert_eq!(p.token.offset, t.offset);
+                assert_eq!(p.line, line);
+                assert_eq!(p.end, i);
+            }
+        }
+        check(b" name = x.y;\n \t   return (a => b === .2) ...", false);
+        check(b"\n * x\n foo\\u0061\r\n  ab\xC2\xA0x\xFF /*\n*/\n \t", true);
+    }
+
+    #[test]
     fn doc_modes_survive_rollback() {
-        let (mut p, _) = pass(b"", false, &[], false);
+        let (mut p, _) = pass(b"", false, false, &[], false);
         assert!(!p.doc && !p.doc_token);
         p.doc = true;
         let entering = p.save();
@@ -1196,6 +1351,27 @@ mod tests {
         check(b"\n**", true, 43, 1, 1, 3, true);
         check(b"\n**=", true, 68, 1, 1, 4, true);
         check(b"\n* T", false, 42, 1, 1, 2, true);
+    }
+
+    #[test]
+    fn emitting_a_leaf_preserves_its_span_and_diagnostic_order() {
+        let (mut p, _) = pass(b"", false, true, &[], false);
+        p.source = b"\\u0069f \\u0074rue -01";
+        p.reset(0);
+        let first = p.nodes.len();
+        p.ident().unwrap();
+        assert_eq!(p.nodes[first].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[first].first, first);
+        assert_eq!(p.nodes[first].start, 0);
+        assert_eq!(p.nodes[first].end, 7);
+        assert!(p.error.is_none());
+        p.leaf();
+        assert!(matches!(p.error, Some(e) if e.code == 1260 && e.offset == 8));
+        p.leaf();
+        assert_eq!(p.token.code, 1121);
+        assert_eq!(p.token.offset, 18);
+        p.leaf();
+        assert!(matches!(p.error, Some(e) if e.code == 1260 && e.offset == 8));
     }
 
     #[test]
@@ -1234,25 +1410,25 @@ mod tests {
 
     #[test]
     fn retry_requires_a_clean_module() {
-        let (p, script, plan, exhausted) = prepare(b"await /x/; export {};", false);
+        let (p, script, plan, exhausted) = prepare(b"await /x/; export {};", false, false);
         assert!(script.is_err() && !p.reparsing && !exhausted);
         assert_eq!(plan.len(), 2);
         assert_eq!(plan[1], (0, true));
         assert_eq!(plan[0], (10, false));
-        let (_, script, plan, exhausted) = prepare(b"await!x; /* export {}; */", true);
+        let (_, script, plan, exhausted) = prepare(b"await!x; /* export {}; */", true, false);
         assert!(script.is_err() && plan.is_empty() && !exhausted);
-        let (_, script, plan, exhausted) = prepare(b"await!x; export {}; const x = ;", false);
+        let (_, script, plan, exhausted) = prepare(b"await!x; export {}; const x = ;", false, false);
         assert!(script.is_err() && plan.is_empty() && !exhausted);
-        let (_, script, plan, exhausted) = prepare(b"await(p); export {};", true);
+        let (_, script, plan, exhausted) = prepare(b"await(p); export {};", true, false);
         assert!(script.is_ok() && plan.len() == 2 && !exhausted);
     }
 
     #[test]
     fn probe_can_reach_an_export_after_an_ambiguous_operand() {
         let source = b"await /x/; await!x; await(p); export {};";
-        let (_, script) = pass(source, false, &[], false);
+        let (_, script) = pass(source, false, false, &[], false);
         assert!(script.is_err());
-        let (p, status) = pass(source, false, &[], true);
+        let (p, status) = pass(source, false, false, &[], true);
         assert!(status.is_ok());
         assert!(p.error.is_none());
         assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
@@ -1260,7 +1436,7 @@ mod tests {
         assert_eq!(p.nodes[9].kind, CALL_EXPRESSION);
         assert!(p.reparsing && !p.in_async);
         let source = b"if (ok) await /a/.test(s); const x = await!p; export {};";
-        let (p, status) = pass(source, true, &[], true);
+        let (p, status) = pass(source, true, false, &[], true);
         assert!(status.is_ok() && p.error.is_none());
     }
 
@@ -1287,16 +1463,16 @@ mod tests {
     #[test]
     fn reparse_can_join_statements_or_reject_a_call() {
         let join = b"await\nx; export {};";
-        let (first, status, plan, exhausted) = prepare(join, false);
+        let (first, status, plan, exhausted) = prepare(join, false, false);
         assert!(status.is_ok());
-        let (p, next) = reparse(join, false, first, status, &plan, exhausted);
+        let (p, next) = reparse(join, false, false, first, status, &plan, exhausted);
         assert!(next.is_ok());
         assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
         assert_eq!(p.nodes[1].end, 7);
         let invalid = b"await(); export {};";
-        let (first, status, plan, exhausted) = prepare(invalid, true);
+        let (first, status, plan, exhausted) = prepare(invalid, true, false);
         assert!(status.is_ok());
-        let (_, second) = reparse(invalid, true, first, status, &plan, exhausted);
+        let (_, second) = reparse(invalid, true, false, first, status, &plan, exhausted);
         let Err(d) = second else {
             assert!(false);
             return;
@@ -1309,7 +1485,7 @@ mod tests {
     fn file_leaves_await_context_at_the_next_unmarked_statement() {
         let source = b"await(p); await(q);";
         let entries = [(9, false), (0, true)];
-        let (p, status) = pass(source, false, &entries, false);
+        let (p, status) = pass(source, false, false, &entries, false);
         assert!(status.is_ok());
         assert_eq!(p.nodes.len(), 10);
         assert_eq!(p.nodes[2].kind, AWAIT_EXPRESSION);

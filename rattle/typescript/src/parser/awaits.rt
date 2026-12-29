@@ -2,6 +2,7 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary };
 ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
+ghost { use Rattle.seedbed_typescript.specs.AwaitAbsence as absence };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
 ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
@@ -210,6 +211,31 @@ fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) ->
     out
 }
 
+// An escaped name may spell "await" even if none of its letters are literal.
+// Otherwise every occurrence needs an 'a' immediately before a 'w'.
+#[total]
+fn may_await(s: &[u8]) -> bool
+    ensures absent { result ≡ false → absence.Clear s.now }
+{
+    if let Some(_) = core::slice::words::find_byte(b'\\', s) {
+        return true;
+    }
+    prove! { absence.Plain s.now };
+    let mut pos = 0;
+    while pos < s.len() {
+        let Some(n) = core::slice::words::find_byte(b'w', &s[pos..]) else {
+            return false;
+        };
+        let i = pos + n;
+        prove! { i < length s.now × absence.Prefix s.now i };
+        if i > 0 && s[i - 1] == b'a' {
+            return true;
+        }
+        pos = i + 1;
+    }
+    false
+}
+
 #[total]
 pub(super) fn plan(s: &[u8], probe: bool, nodes: &[Node]) -> Vec<(usize, bool)>
     ensures plan { replay.Answer (s.now, probe) nodes.now result }
@@ -218,6 +244,9 @@ pub(super) fn plan(s: &[u8], probe: bool, nodes: &[Node]) -> Vec<(usize, bool)>
         return Vec::new();
     }
     if !external::is_external(s, nodes) {
+        return Vec::new();
+    }
+    if !probe && !may_await(s) {
         return Vec::new();
     }
     let hi = nodes.len() - 2;
@@ -280,7 +309,7 @@ pub(super) fn activate(p: &mut Parser)
 #[cfg(test)]
 mod tests {
     use super::{
-        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, pass,
+        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, may_await, mode, node_flag, pass,
         passes, plan, preview, previous, schedule, significant, split_statement,
     };
 
@@ -290,7 +319,7 @@ mod tests {
         let entries = [(9, false), (0, true)];
         let (token, line) = significant(source, 0);
         let mut p = Parser {
-            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true,
+            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true, javascript: false,
             error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
             schedule: &entries, left: 2, reparsing: false,
             doc: false, doc_token: false,
@@ -327,7 +356,7 @@ mod tests {
     #[test]
     fn probe_keeps_the_postfix_statement_boundary() {
         let s = b"await!x; import await from \"m\";";
-        let (_, status, entries, _) = super::probe(s, false);
+        let (_, status, entries, _) = super::probe(s, false, false);
         assert!(status.is_ok());
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0], (8, false));
@@ -368,13 +397,13 @@ mod tests {
 
     #[test]
     fn failed_script_has_no_statement_schedule() {
-        let (_, status, entries) = preview(b"export {}; let = ;", false);
+        let (_, status, entries) = preview(b"export {}; let = ;", false, false);
         assert!(status.is_err());
         assert!(entries.is_empty());
     }
 
     fn selection(source: &[u8], count: usize) {
-        let (_, status, entries) = preview(source, false);
+        let (_, status, entries) = preview(source, false, false);
         assert!(status.is_ok());
         assert_eq!(entries.len(), count);
     }
@@ -382,7 +411,7 @@ mod tests {
     #[test]
     fn compiler_schedule_after_multibyte_trivia() {
         let source = b"/*\xcf\x80*/export {};\n await(p); y;";
-        let (_, status, entries) = preview(source, false);
+        let (_, status, entries) = preview(source, false, false);
         assert!(status.is_ok());
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0], (27, false));
@@ -408,7 +437,7 @@ mod tests {
     #[test]
     fn only_a_probe_marks_recovered_await_expressions() {
         let source = b"await /x/; function f(){await(p);} export {};";
-        let (p, status) = pass(source, false, &[], true);
+        let (p, status) = pass(source, false, false, &[], true);
         assert!(status.is_ok());
         let hi = p.nodes.len() - 2;
         let script = await_flags(source, false, &p.nodes, hi);
@@ -432,7 +461,7 @@ mod tests {
     #[test]
     fn schedules_use_full_starts_in_reverse_statement_order() {
         let source = b" /* a */ x; /* b */ await(p);\n y;";
-        let (p, status) = pass(source, false, &[], false);
+        let (p, status) = pass(source, false, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
@@ -446,7 +475,7 @@ mod tests {
     }
 
     fn flags(source: &[u8], own: bool, file: bool) {
-        let (p, status) = pass(source, false, &[], false);
+        let (p, status) = pass(source, false, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
@@ -491,7 +520,7 @@ mod tests {
     }
 
     fn gate(source: &[u8], expected: bool) {
-        let (p, status) = pass(source, false, &[], false);
+        let (p, status) = pass(source, false, false, &[], false);
         assert!(status.is_ok());
         let xs = p.nodes;
         let i = xs.len() - 3;
@@ -541,6 +570,27 @@ mod tests {
             assert!(!child_role(b"x == await", parent, 80, true, 80, 1));
             assert!(!child_role(b"x = await", parent, 80, false, 80, 1));
             assert!(!child_role(b"await", parent, 80, true, 0, 0));
+        }
+    }
+
+    #[test]
+    fn await_filter_requires_no_escapes_and_no_literal_prefix() {
+        assert!(!may_await(b""));
+        assert!(!may_await(b"wow; what; w; a"));
+        assert!(may_await(b"await"));
+        assert!(may_await(b"waw"));
+        assert!(may_await(b"\\u0061wait"));
+        assert!(may_await(b"a\\u0077ait"));
+        assert!(may_await(b"/* unrelated */ \\"));
+        for pad in 0..65 {
+            let mut s = Vec::new();
+            for _ in 0..pad {
+                s.push(b'w');
+            }
+            s.push(b'a');
+            assert!(!may_await(&s));
+            s.push(b'w');
+            assert!(may_await(&s));
         }
     }
 

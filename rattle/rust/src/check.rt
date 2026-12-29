@@ -1,0 +1,102 @@
+#![dialect(Rust)]
+
+use crate::kind::*;
+use crate::syntax::{BINARY, SOURCE_FILE};
+use crate::{Diagnostic, Node, parse};
+
+ghost { use Rattle.seedbed_rust.specs.Tree as tree };
+
+#[total]
+fn operator(k: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.Operator k }
+{
+    matches!(k, EQEQ | NE | LT | LE | SHL | GT | GE | SHR | PLUS | MINUS | STAR |
+        SLASH | PERCENT | CARET | AMP | AND | BAR | OR)
+}
+
+#[total]
+fn binary(nodes: &[Node], i: usize, node: Node) -> bool
+    requires { i < length nodes.now }
+    ensures { (result ≡ true) ↔ tree.Binary nodes.now i node }
+{
+    if i == 0 { return false; }
+    let right = nodes[i - 1];
+    if right.first < 2 || right.first >= i { return false; }
+    let op = nodes[right.first - 1];
+    let left = nodes[right.first - 2];
+    left.first == node.first && op.first == right.first - 1
+        && left.start == node.start && left.end <= op.start && op.end <= right.start
+        && right.end == node.end && operator(op.kind)
+}
+
+#[total]
+fn spans(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.Prefix nodes.now size (length nodes.now) }
+{
+    let mut i = 0;
+    while i < nodes.len() {
+        let n = nodes[i];
+        if n.first > i || n.start > n.end || n.end > size { return false; }
+        if n.kind == BINARY && !binary(nodes, i, n) { return false; }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+pub fn check(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.File nodes.now size }
+{
+    let count = nodes.len();
+    if count < 2 || !spans(nodes, size) { return false; }
+    let root = nodes[count - 1];
+    let eof = nodes[count - 2];
+    root.kind == SOURCE_FILE && root.first == 0 && root.start == 0 && root.end == size
+        && eof.kind == END_OF_FILE && eof.start == size && eof.end == size && eof.first == count - 2
+}
+
+pub fn parse_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures { (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.File nodes (length source.now) }
+{
+    let nodes = parse(source)?;
+    if check(&nodes, source.len()) {
+        Ok(nodes)
+    } else {
+        Err(Diagnostic { code: 0, offset: source.len() })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_operands_and_ranges() {
+        let s = b"const A: T = 1 + 2 * 3;";
+        let Ok(mut ns) = parse_checked(s) else { assert!(false); return; };
+        let mut i = 0;
+        while ns[i].kind != PLUS { i += 1; }
+        let plus = ns[i];
+        ns[i].kind = IDENT;
+        assert!(!check(&ns, s.len()));
+        ns[i] = plus;
+        ns[i].first = 0;
+        assert!(!check(&ns, s.len()));
+        ns[i] = plus;
+        ns[i].start = 0;
+        assert!(!check(&ns, s.len()));
+        ns[i] = plus;
+        ns[i + 1].end = s.len() + 1;
+        assert!(!check(&ns, s.len()));
+    }
+
+    #[test]
+    fn file_boundary() {
+        let Ok(ns) = parse_checked(b"") else { assert!(false); return; };
+        assert!(check(&ns, 0));
+        assert!(!check(&ns, 1));
+        assert!(!check(&ns[..1], 0));
+        assert!(!check(&[], 0));
+        assert!(parse_checked(b"fn f(){ a + }").is_err());
+    }
+}

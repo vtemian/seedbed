@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌↔◌
+mod FileCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.PhraseGrammar cap use derive, replay, open-tree, close-tree
+from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, Output
+from Rattle.seedbed_typescript.specs.FileGrammar cap use Rule, Statement, Series, eof, refused, stalled, next,
+    Plan, first, retry
+use Rattle.seedbed_typescript.specs.FileGrammar cap as spec
+use Rattle.seedbed_typescript.specs.FileRules cap as file
+use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
+
+expand : {p q : Parser} {r : Step} → Run (statement true (activate p) q r) → Statement p q r
+expand d = open-tree (derive d)
+
+collapse : {p q : Parser} {r : Step} → Statement p q r → Run (statement true (activate p) q r)
+collapse {p} {q} {r} d = replay (close-tree {g = statement true (activate p) q r} d)
+
+rewind : {a p b : Parser} {r : Step} → Prefix a p → Series a p b r → Series a a b r
+rewind empty tail = tail
+rewind (snoc {a = p} pre item progress) tail =
+    rewind pre (next item.0 (expand {p = p} item.1) progress tail)
+
+read : {a b : Parser} {r : Step} → File a b r → Series a a b r
+read {r = Ok _} (p, pre, end) = rewind pre (eof end.0 end.1 end.2)
+read {r = Err _} (p, pre, (more, inl bad)) = rewind pre (refused more (expand {p = p} bad))
+read {r = Err _} (p, pre, (_, inr stuck)) =
+    rw stuck.2 (rewind pre (stalled stuck.0.0 (expand {p = p} stuck.0.1) stuck.1))
+
+resume : {a p b : Parser} {r : Step} → Series a p b r → Prefix a p → File a b r
+resume (eof {p} t moved end) pre = (p, pre, (t, moved, end))
+resume (refused {p} more bad) pre = (p, pre, (more, inl (collapse {p = p} bad)))
+resume (stalled {p} more d le) pre = (p, pre, (more, inr ((more, collapse {p = p} d), le, refl)))
+resume (next {p} more d lt tail) pre = resume tail (snoc pre (more, collapse {p = p} d) lt)
+
+pub series : (a b : Parser) (r : Step) → File a b r ↔ Series a a b r
+series a b r = (read, λ d. resume d empty)
+
+attempt : {s : List ℕ} {tsx probe : Bool} {p : Parser} {r : Step} →
+    file.Attempt s tsx [] probe p r → spec.Attempt s tsx probe p r
+attempt (a, start, body) = (a, start, read body)
+
+restore : {s : List ℕ} {tsx probe : Bool} {p : Parser} {r : Step} →
+    spec.Attempt s tsx probe p r → file.Attempt s tsx [] probe p r
+restore (a, start, body) = (a, start, resume body empty)
+
+schedule : {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} →
+    file.Route s tsx entries flag → Plan s tsx entries flag
+schedule (p, r, d, inl (stop, chosen, eq)) = rw eq (first {p = p} {r = r} (attempt d) stop chosen)
+schedule (p, r, d, inr (again, q, u, second, chosen)) =
+    retry {p = p} {q = q} {r = r} {u = u} (attempt d) again (attempt second) chosen
+
+route : {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} →
+    Plan s tsx entries flag → file.Route s tsx entries flag
+route (first {p} {r} d stop chosen) = (p, r, restore d, inl (stop, chosen, refl))
+route (retry {p} {q} {r} {u} d again second chosen) =
+    (p, r, restore d, inr (again, q, u, restore second, chosen))
+
+selected : {s : List ℕ} {tsx : Bool} {a : Parser} → file.Selected s tsx a ↔ spec.Selected s tsx a
+selected =
+    (λ x. (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (schedule x.12.0, x.12.1, x.12.2)),
+     λ x. (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (route x.12.0, x.12.1, x.12.2)))
+
+abbrev pub Same : Rule → Rule → Type 0
+Same left right = (s : List ℕ) (tsx : Bool) (out : Output) → left s tsx out ↔ right s tsx out
+
+pub raw : Same file.Parse spec.Parse
+raw s tsx out =
+    (λ x. (x.0, x.1, x.2, (selected {s = s} {tsx = tsx} {a = x.0}).0 x.3, read x.4, x.5),
+     λ x. (x.0, x.1, x.2, (selected {s = s} {tsx = tsx} {a = x.0}).1 x.3, resume x.4 empty, x.5))
+
+pub declaration : Same (ambient.Parse cap) spec.Declaration
+declaration s tsx out =
+    (λ x. (x.0, x.1, x.2, x.3, read x.4, x.5),
+     λ x. (x.0, x.1, x.2, x.3, resume x.4 empty, x.5))
+
+validate : {left right : Rule} → Same left right → Same (spec.Validate left) (spec.Validate right)
+validate agree s tsx out =
+    (λ x. (x.0, (agree s tsx x.0).0 x.1, x.2), λ x. (x.0, (agree s tsx x.0).1 x.1, x.2))
+
+pub checked : Same file.Checked spec.Checked
+checked = validate {left = file.Parse} {right = spec.Parse} raw
+
+pub declaration-checked : Same (ambient.Checked cap) spec.DeclarationChecked
+declaration-checked = validate {left = ambient.Parse cap} {right = spec.Declaration} declaration

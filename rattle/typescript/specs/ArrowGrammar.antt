@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+mod ArrowGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-parameters, parameters, annotation, block, operand-in
+from Rattle.seedbed_typescript.specs.MethodGrammar cap use Generic
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Imports, Exports
+from Rattle.seedbed_typescript.specs.DeclarationLookahead use Decision
+use Rattle.seedbed_typescript.specs.CompilerStatements as ts
+
+abbrev pub args : Bool → Parser → Parser → Parser
+args async a p = record p { in_async = async; generator = false; decorator_await = a.in_async }
+
+abbrev pub result : Parser → Parser → Parser
+result a q = record q { in_async = a.in_async; generator = a.generator; decorator_await = a.decorator_await }
+
+pub data Signature (async : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-types : {b : Parser} {e : Diagnostic} → Generic a b (Err e) → Signature async a b (Err e)
+    bad-list : {p b : Parser} {e : Diagnostic} → Generic a p (Ok tt) → Signature async a b (Err e)
+    annotated : {p q b : Parser} {r : Step} → Generic a p (Ok tt) → Signature async a b r
+
+abbrev pub requests : {async : Bool} {a b : Parser} {r : Step} → Signature async a b r → Calls
+requests {a} (bad-types {b} {e} _) = one (type-parameters true a b (Err e))
+requests {async} {a} (bad-list {p} {b} {e} _) =
+    both (one (type-parameters true a p (Ok tt))) (one (parameters false true (args async a p) b (Err e)))
+requests {async} {a} (annotated {p} {q} {b} {r} _) =
+    both (one (type-parameters true a p (Ok tt)))
+        (both (one (parameters false true (args async a p) q (Ok tt))) (one (annotation true true (result a q) b r)))
+
+abbrev pub MissingBrace : Parser → Type 0
+MissingBrace p =
+    let k = p.token.kind in
+    ts.VariableStatement k ⊎ (k ≡ 87) ⊎ (k ≡ 94) ⊎ ts.Declaration k ⊎
+    ts.IfStatement k ⊎ ts.DoStatement k ⊎ ts.WhileStatement k ⊎ ts.ForOrForInOrForOfStatement k ⊎
+    ts.BreakOrContinueStatement k ⊎ ts.ReturnStatement k ⊎ ts.WithStatement k ⊎ ts.SwitchStatement k ⊎
+    ts.ThrowStatement k ⊎ ts.TryStatement k ⊎ ts.Recovery k ⊎ ts.DebuggerStatement k ⊎
+    ((Imports k ⊎ Exports k) × Decision p true)
+
+abbrev pub enter : Bool → Parser → Parser
+enter async a = record a { in_async = async; generator = false }
+
+abbrev pub end : Mark → Parser → Parser → Parser → Step → Type 0
+end m a x b r =
+    let outer = record x { in_async = a.in_async; generator = a.generator; no_in = a.no_in } in
+    elim r [ | Ok _ ↦ b ≡ close m 220 outer | Err _ ↦ b ≡ x ]
+
+pub data Body (m : Mark) (async allow : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → MissingBrace (enter async a) →
+        b ≡ enter async a → e ≡ issue a.token 1005 → Body m async allow a b (Err e)
+    braced : {x b : Parser} {r : Step} → ts.Block a.token.kind → end m a x b r → Body m async allow a b r
+    concise : {x b : Parser} {r : Step} → ¬ MissingBrace (enter async a) → ¬ ts.Block a.token.kind →
+        end m a x b r → Body m async allow a b r
+
+abbrev pub calls : {m : Mark} {async allow : Bool} {a b : Parser} {r : Step} → Body m async allow a b r → Calls
+calls (missing _ _ _) = empty
+calls {async} {a} {r} (braced {x} _ _) = one (block (record (enter async a) { no_in = false }) x r)
+calls {async} {allow} {a} {r} (concise {x} _ _ _) = one (operand-in allow (enter async a) x r)

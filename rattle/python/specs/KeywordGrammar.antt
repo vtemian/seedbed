@@ -1,0 +1,115 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, tree-Node as Node, tree-NodeKind as NodeKind,
+    parser-Parser as Parser, KwPass, KwBreak, KwContinue, TooDeep
+from Rattle.seedbed_python.specs.Peg use
+    Reply, Reader, Tree, hit, miss, timeout, alt, seq, snoc, nil, tok, terminal, read, branch,
+    sequence, choice, action
+from Rattle.seedbed_python.specs.Statements use Append, Keyword, Step
+from Rattle.seedbed_python.specs.ParserInput use EndOffset
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Some, false, true, inl, inr, refl, ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+pub data Key : Type 0 where
+    pass : Key
+    brk : Key
+    cont : Key
+
+abbrev pub expected : Key → Kind
+expected pass = KwPass
+expected brk = KwBreak
+expected cont = KwContinue
+
+abbrev pub meaning : Key → NodeKind
+meaning pass = rt.Stmt rt.tree-Stmt.Pass
+meaning brk = rt.Stmt rt.tree-Stmt.Break
+meaning cont = rt.Stmt rt.tree-Stmt.Continue
+
+abbrev accept : Key → Kind → Bool
+accept pass KwPass = true
+accept brk KwBreak = true
+accept cont KwContinue = true
+accept _ _ = false
+
+accept_iff : (k : Key) (c : Kind) → (accept k c ≡ true) ↔ (c ≡ expected k)
+accept_iff pass KwPass = grind
+accept_iff pass _ = grind
+accept_iff brk KwBreak = grind
+accept_iff brk _ = grind
+accept_iff cont KwContinue = grind
+accept_iff cont _ = grind
+
+abbrev pub body : {V : Type 0} → Key → List Token → Reader V
+body k xs = choice [ branch [ read (terminal xs (λ t. accept k t.kind) false) ] ] 0
+
+abbrev pub leaf : Key → Token → Node
+leaf k t = record { kind = meaning k; range = t.range }
+
+abbrev build : Key → List Token → ℕ → ℕ → Tree Node → Option Node
+build k xs _ _ (alt zero (seq (snoc nil (tok p)))) = elim (get_elem? xs p) [
+  | None ↦ None
+  | Some t ↦ Some (leaf k t)
+]
+build _ _ _ _ _ = None
+
+abbrev pub run : Key → List Token → ℕ → ℕ → Reply (Option Node)
+run _ _ zero _ = timeout
+run k xs (suc _) p = action (build k xs) (body k xs) p
+
+pub extent : (k : Key) (xs : List Token) (fuel : ℕ) (node : Node) (q n : ℕ) →
+    run k xs (suc fuel) 0 ≡ hit (Some node) q → EndOffset xs 0 q n → (q ≡ 1) × (n ≡ node.range.end)
+unfolding choice sequence
+extent k [] fuel node q n h end = absurd (grind only h)
+extent k (t ∷ ts) fuel node q n h end =
+    let split : (accept k t.kind ≡ true) ⊎ (accept k t.kind ≡ false) = grind in
+    elim split [
+      | inl same ↦
+          let found : (node ≡ leaf k t) × (q ≡ 1) = grind only (same, h) in
+          (found.1, grind only (found, end.0))
+      | inr other ↦ absurd (grind only (other, h))
+    ]
+
+abbrev pub Agrees : Parser → Parser → Step → Reply (Option Node) → Type 0
+Agrees old new r miss = (r ≡ Ok None) × (new ≡ old)
+Agrees old new r (hit (Some node) stop) = Append old new node stop r
+Agrees _ _ _ _ = ⊥
+
+abbrev pub Checked : Key → Parser → Parser → ℕ → ℕ → Step → Type 0
+Checked k old new p budget r =
+    (budget ≡ 0 → (run k old.tokens 0 p ≡ timeout) × (new ≡ old) × elim (get_elem? old.tokens p) [
+      | None ↦ r ≡ Err (TooDeep 0)
+      | Some t ↦ r ≡ Err (TooDeep t.range.start)
+    ]) ×
+    (0 < budget → (fuel : ℕ) → Agrees old new r (run k old.tokens (suc fuel) p))
+
+pub sound : (k : Key) (old new : Parser) (p budget : ℕ) (r : Step) →
+    Keyword (expected k) (meaning k) old new p budget r → Checked k old new p budget r
+unfolding choice sequence
+sound k old new p budget r h = (λ zero_depth. (refl, (h.0 zero_depth).0, (h.0 zero_depth).1), positive)
+  where
+    positive : 0 < budget → (fuel : ℕ) → Agrees old new r (run k old.tokens (suc fuel) p)
+    positive depth fuel = decide (get_elem? old.tokens p) refl
+      where
+        outcome : Reply (Option Node)
+        outcome = run k old.tokens (suc fuel) p
+
+        decide : (found : Option Token) → get_elem? old.tokens p ≡ found → Agrees old new r outcome
+        decide None at_end =
+            let other : outcome ≡ miss = grind only at_end in
+            subst (Agrees old new r) (sym other) (grind only (at_end, h.1 depth))
+        decide (Some t) seen =
+            let split : (accept k t.kind ≡ true) ⊎ (accept k t.kind ≡ false) = grind in
+            elim split [
+              | inl same ↦
+                  let ok : outcome ≡ hit (Some (leaf k t)) (p + 1) = grind only (seen, same) in
+                  subst (Agrees old new r) (sym ok)
+                    (grind only (seen, h.1 depth, (accept_iff k t.kind).0 same))
+              | inr other ↦
+                  let bad : outcome ≡ miss = grind only (seen, other) in
+                  subst (Agrees old new r) (sym bad)
+                    (grind only (seen, h.1 depth, (accept_iff k t.kind).1, other))
+            ]

@@ -1,10 +1,14 @@
 use super::*;
+use core::simd::prelude::{SimdPartialEq, u8x16};
 use crate::ascii::{byte_at, is_part};
 use crate::lexer::{marker, wide_space};
 use crate::name::{allowed, decode, escaped};
 
+ghost { use Rattle.core.specs.Numbers.Simd as lanes };
+ghost { use Rattle.seedbed_typescript.specs.EscapeBlock as escape_block };
 ghost { use Rattle.seedbed_typescript.specs.JsxOpeningError as opening };
 ghost { use Rattle.seedbed_typescript.specs.ClosingTag as closing_tag };
+ghost { use Rattle.seedbed_typescript.specs.InfixDecision as infix_decision };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -39,6 +43,7 @@ fn suffix(s: &[u8], start: usize, jsx: bool) -> usize
 #[total]
 pub(super) fn closing_slash(p: &Parser) -> bool
     ensures prediction { (result ≡ true) ↔ predict.ClosingSlash p.now }
+    ensures lookahead { (result ≡ true) ↔ infix_decision.Closing p.now }
 {
     let i = p.token.end;
     p.tsx && p.at(LESS_THAN) && i < p.source.len()
@@ -193,6 +198,16 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
 pub(super) fn plain_name(s: &[u8], start: usize, end: usize) -> bool
     ensures { (result ≡ true) ↔ jsx.Plain s.now start end }
 {
+    // A keyword fits in one block. Ignore any escape past the name.
+    if start <= s.len() && s.len() - start >= 16 && end <= start + 16 {
+        let v = u8x16::from_slice(&s[start..]);
+        let escapes = v.simd_eq(u8x16::splat(b'\\'));
+        prove! { lanes.bools escapes ≡ escape_block.mask s.now start };
+        if let Some(i) = escapes.first_set() {
+            return start + i >= end;
+        }
+        return true;
+    }
     let mut i = start;
     while i < end {
         if byte_at(s, i) == b'\\' {
@@ -702,7 +717,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     if !fragment {
         tag_name(p, true)?;
         last = p.nodes.len();
-        if p.at(LESS_THAN) && !closing_slash(p) {
+        if p.at(LESS_THAN) && !closing_slash(p) && !p.javascript {
             if let Err(error) = parse_type_arguments(p) {
                 return Err(jsx_type_error(p, name, error));
             }
@@ -750,6 +765,20 @@ mod tests {
     use super::{Diagnostic, Mark, Parser, jsx_attribute_error, parse, significant};
 
     #[test]
+    fn only_escapes_inside_the_name_count() {
+        for lane in 0..18 {
+            let mut s = [b'a'; 18];
+            s[lane] = b'\\';
+            for start in 0..4 {
+                for end in start..19 {
+                    assert_eq!(super::plain_name(&s, start, end), lane < start || lane >= end);
+                }
+            }
+        }
+        assert!(super::plain_name(b"\\", 2, 4));
+    }
+
+    #[test]
     fn generic_opening_needs_its_own_angle() {
         fn check(s: &[u8], code: usize, offset: usize) {
             let Err(error) = parse(s, true) else {
@@ -772,7 +801,7 @@ mod tests {
         fn check(source: &[u8], code: usize, expected: usize) {
             let (token, line) = significant(source, 1);
             let p = Parser {
-                source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true,
+                source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true, javascript: false,
                 error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
                 schedule: &[], left: 0, reparsing: false,
                 doc: false, doc_token: false,

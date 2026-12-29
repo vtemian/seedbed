@@ -5440,14 +5440,19 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        self.lib.write_text(native)
         native_model.scan_text(self.root)
-        self.assertIn("WalkText now.source.now now.start now.context now.pos now.named", invariant.read_text())
+        self.assertIn("(now.args.start ≤ now.pos ×\n      WalkText now.source.now now.start now.context now.pos now.named)"
+                      " ×\n      interpolated.Prefix", invariant.read_text())
         self.assertIn("textscan.Scan source.now start context result", source.read_text())
         proof = self.lib.read_text()
         for path in ("", "-then-text_stops", "-in_err-pos"):
             self.assertIn(f"scan_text-returns{path}-clause-model known = end_text", proof)
         for suffix in ("init", "preserved"):
-            self.assertIn(f"scan_text-loop-pos-{suffix} known =", proof)
+            self.check_string_loop(native, proof, f"scan_text-loop-pos-{suffix}")
+        self.assertIn("known.loop-pos.named known.loop-pos.invariant.0.1", proof)
+        self.assertIn("known.in_ok-pos.field-0 known.loop-pos.invariant.0.1", proof)
         self.assertEqual(proof.count("known.skip_text_character-pos.ensures.model"), 2)
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
@@ -5558,6 +5563,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/string", original).split(),
                          port_runtime.erase("lexer/string", source.read_text()).split())
 
+    def check_string_loop(self, native, proof, goal):
+        header = f"{goal} known ="
+        self.assertEqual(proof.count(header), 1)
+        tail = native.split(header + "\n    (grind default_tactic,", 1)[1].split("\npub ", 1)[0].rstrip()
+        body = proof.split(header, 1)[1].split("\npub ", 1)[0].rstrip()
+        self.assertTrue(body.startswith("\n    ((grind default_tactic, "))
+        self.assertTrue(body.endswith(")," + tail))
+
     def test_quoted_string_loops_track_reads_and_all_returns(self):
         source = self.root / "src/lexer/string.rt"
         source.parent.mkdir()
@@ -5565,20 +5578,26 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        self.lib.write_text(native)
         native_model.scan_single(self.root)
         native_model.scan_triple(self.root)
         self.assertIn("singlequote.Single source.now quote_at kind result", source.read_text())
         self.assertIn("triplequote.Triple source.now quote_at kind result", source.read_text())
-        self.assertIn("WalkSingle now.source.now now.quote_at now.kind now.quote now.pos", invariant.read_text())
-        self.assertIn("WalkTriple now.source.now now.quote_at now.kind now.quote now.pos", invariant.read_text())
+        self.assertIn("WalkSingle now.source.now now.quote_at now.kind now.quote now.pos) ×\n      body.Prefix",
+                      invariant.read_text())
+        self.assertIn("WalkTriple now.source.now now.quote_at now.kind now.quote now.pos now.window) ×\n      body.Prefix",
+                      invariant.read_text())
         proof = self.lib.read_text()
         for suffix in ("", "-then-byte-quote", "-then-is_line_end", "-in_err-pos"):
             self.assertIn(f"scan_single-returns{suffix}-clause-model known = end_single", proof)
         for suffix in ("", "-then-byte_at-quote", "-in_err-pos"):
             self.assertIn(f"scan_triple-returns{suffix}-clause-model known = end_triple", proof)
         for suffix in ("init", "preserved"):
-            self.assertIn(f"scan_single-loop-pos-{suffix} known =", proof)
-            self.assertIn(f"scan_triple-loop-pos-{suffix} known =", proof)
+            self.check_string_loop(native, proof, f"scan_single-loop-pos-{suffix}")
+            self.check_string_loop(native, proof, f"scan_triple-loop-pos-{suffix}")
+        self.check_string_loop(native, proof, "scan_triple-loop-pos-preserved-2")
+        self.assertIn("known.loop-pos.invariant.0.1", proof)
         jump = proof.split("scan_triple-loop-pos-preserved known =", 1)[1].split("\n\n", 1)[0]
         self.assertIn("jump_triple", jump)
         self.assertIn("settled known.args.source.now known.loop-pos.pos known.element-source.value "
@@ -5597,15 +5616,19 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        self.lib.write_text(native)
         native_model.plain_block(self.root)
         native_model.triple_block(self.root)
         self.assertIn("plainblock.Plain source.now pos quote result", source.read_text())
         self.assertIn("tripleblock.Blocked source.now pos quote window result", source.read_text())
-        self.assertIn("now.i ≤ 16 × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i;",
-                      invariant.read_text())
+        self.assertIn("(now.i ≤ 16 × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i) ×"
+                      "\n      body.Plain", invariant.read_text())
         proof = self.lib.read_text()
         self.assertIn("plain_block-returns-clause-model known = end_plain", proof)
+        self.assertIn("known.loop-i.invariant.0.1", proof)
         for suffix, lemma in (("init", "begin_plain"), ("preserved", "more_plain")):
+            self.check_string_loop(native, proof, f"plain_block-loop-i-{suffix}")
             body = proof.split(f"plain_block-loop-i-{suffix} known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn(lemma, body)
         short = proof.split("triple_block-returns-then-sub-lt16-clause-model known =", 1)[1].split("\n\n", 1)[0]
@@ -5791,12 +5814,19 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.root / "proofs/Invariants.antt"
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        loops = self.root / "proofs/Identifier.antt"
+        loops.write_text((native_model.link.RATTLE / "proofs/Identifier.antt").read_text())
         native_model.scan_name(self.root)
         linked = source.read_text()
         self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
         self.assertIn("ensures model { scanname.Scan source.now start result }", linked)
+        self.assertIn("ensures exact { identifier.Tail source.now start result }", linked)
+        self.assertIn("NamePrefix now.source.now now.args.start now.pos ×", invariant.read_text())
         self.assertIn("TrackName now.source.now now.args.start now.pos", invariant.read_text())
-        proofs = self.lib.read_text()
+        proofs = self.lib.read_text() + loops.read_text()
+        self.assertEqual(proofs.count("known.loop-pos.invariant.3"), 5)
+        self.assertEqual(proofs.count("known.loop-pos.invariant.2"), 5)
+        self.assertEqual(proofs.count("ident.more"), 2)
         for suffix in ("-then-class-eq0", "-then-width-eq0", ""):
             self.assertIn(f"lexer-name-scan_name-returns{suffix}-clause-model known = scan_stop", proofs)
         self.assertIn("scan_begin known.args.source.now known.args.start", proofs)
@@ -5957,6 +5987,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
         proofs = self.lib.read_text()
         for role, name in (("start", "Initial"), ("continue", "Subsequent")):
+            self.assertIn(f"ensures exact {{ identifier.{name} source.now pos result }}", linked)
             self.assertIn(f"ensures model {{ namewidth.{name} source.now pos result }}", linked)
             for suffix in ("-then-byte-lt128", "-else-decode", ""):
                 goal = f"lexer-name-{role}_width-returns{suffix}-clause-model known = {name.lower()}_width"
@@ -5975,6 +6006,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/xid", original).split(), port_runtime.erase("lexer/xid", linked).split())
         self.assertEqual(linked.count("as xidselection"), 1)
         for role in ("start", "continue"):
+            self.assertIn(f"ensures selection {{ result.now ≡ xid.{role} code }}", linked)
             self.assertIn(f"ensures model {{ xidselection.{role.title()} code result.now }}", linked)
             clause = f"lexer-xid-xid_{role}-returns-clause-model known = xid_{role}_model known.args.code _"
             self.assertIn(clause, self.lib.read_text())
@@ -6060,7 +6092,7 @@ class ImplementationLinks(unittest.TestCase):
             native_xid.parameterize("ordered", "abbrev pub ordered : (a : ℕ) → Bool\nordered a = true")
 
     def public_package(self):
-        for path in ("src/lexer.rt", "src/parser.rt", "src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/lexer.rt", "src/parser.rt", "src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         native_file.parse(self.root, native_model.paths)
         native_rules.public_rule(self.root, native_model.paths)
@@ -6087,6 +6119,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", source).split())
         self.assertIn("ensures model { batchlex.Batch source.now state.old state.new result }", source)
         proof = self.lib.read_text()
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        self.assertIn("BatchInside now.source.now now.args.state.old now.state.old) ×\n"
+                      "      (Stack now.args.state.old → Stack now.state.old)", invariants)
+        self.assertIn("known.loop-state.invariant.0.2", proof)
+        self.assertIn("ensures steps { tokenization.Run false source.now result }", source)
+        self.assertIn("Active true now.source.now now.state ×\n      Active false now.source.now now.state", invariants)
+        self.assertEqual(proof.count("known.batch_step.ensures.steps known.loop-state.invariant.2"), 2)
+        for name, flag, mode in (("tokenize", "false", "single_step"), ("tokenize_batched", "true", "batched")):
+            self.assertIn(f"Track now.source.now now.state) × Active {flag} now.source.now now.state", invariants)
+            self.assertIn(f"ensures run {{ tokenization.Run {flag} source.now result }}", source)
+            for ending, lemma in (("init", "start"), ("preserved", "next")):
+                header = f"\nlexer-{name}-loop-state-{ending} known ="
+                self.assertEqual(proof.count(header), 1)
+                term = proof.split(header, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"walk.{lemma} {mode} ", term)
+                self.assertIn("(enter_loop" if ending == "init" else "known.loop-state.invariant.0", term.split())
         for branch in ("-in_err-checked", "-in_err-state", "-in_err-batch_step", ""):
             clause = f"lexer-tokenize_batched-returns{branch}-clause-startup_model known = public_tokens "
             self.assertEqual(proof.count(clause), 1)
@@ -6094,8 +6142,17 @@ class ImplementationLinks(unittest.TestCase):
                        "-in_9", "-else-byte-eq58", "-in_err-open", "-in_err-open-2", "-in_err-open-3",
                        "-in_err-close", "-in_err-close-2", "-in_err-close-3", ""):
             self.assertEqual(proof.count(f"\nlexer-batch_step-returns{branch}-clause-model known ="), 1)
-        for suffix in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8"):
-            self.assertEqual(proof.count(f"\nlexer-batch_step-loop-state-preserved{suffix} known ="), 1)
+        self.assertIn("Active false now.source.now now.args.state.old → BatchCursor now.source.now now.state.old", invariants)
+        for goal, linked, native in [
+            ("init", "batch_begin", "line"),
+            ("preserved", "batch_space", "space"),
+            *((f"preserved-{index}", "batch_more", "onward") for index in range(2, 9)),
+        ]:
+            header = f"\nlexer-batch_step-loop-state-{goal} known ="
+            self.assertEqual(proof.count(header), 1)
+            term = proof.split(header, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(term.count(f"batch_lex.{linked} "), 1)
+            self.assertEqual(term.count(f"cursor.{native} "), 1)
 
     def test_owned_file_preserves_the_pattern_flag_and_raw_input(self):
         self.public_package()
@@ -6137,6 +6194,7 @@ class ImplementationLinks(unittest.TestCase):
         lexer.write_text(source)
         invariant = self.root / "proofs/Invariants.antt"
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         native_model.token_startup(self.root)
         linked = lexer.read_text()
         self.assertIn("ensures startup_model { whole.Public source.now result }", linked)
@@ -6155,9 +6213,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new", proof)
         self.assertIn("known.lex_step.ensures.model, known.in_ok-lex_step.is", proof)
         self.assertIn("stopped known.args.source.now known.loop-state.state\n"
-                      "      known.borrow-lex_step.new known.in_err-lex_step.field-0 known.loop-state.invariant", proof)
+                      "      known.borrow-lex_step.new known.in_err-lex_step.field-0 known.loop-state.invariant.0", proof)
         self.assertIn("known.lex_step.ensures.model, known.in_err-lex_step.is", proof)
-        self.assertIn("finished known.args.source.now known.loop-state.state _ known.loop-state.invariant\n"
+        self.assertIn("finished known.args.source.now known.loop-state.state _ known.loop-state.invariant.0\n"
                       "      known.finish.ensures.model (grind default_tactic)", proof)
         self.assertEqual(proof.count("known.check_text.ensures.model known.start_state-state.ensures.model"), 2)
         self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
@@ -6344,6 +6402,7 @@ class ImplementationLinks(unittest.TestCase):
         target.write_text(original)
         inv = self.root / "proofs/Invariants.antt"
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         native_model.leading(self.root)
         linked = target.read_text()
         self.assertIn("ensures model { leading.Checked source.now start result }", linked)
@@ -6352,6 +6411,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("enter_scan known.args.source.now known.args.start known.width.result", proof)
         self.assertIn("known.space_prefix-end.ensures.value.3", proof)
         self.assertIn("known.loop-scan.invariant.0 known.scan_step-scan.ensures.model", proof)
+        for ending in ("init", "preserved"):
+            self.assertEqual(proof.count(f"lexer-indentation-scan_indentation-loop-scan-{ending} known ="), 1)
+        self.assertIn("indentation.initial", proof)
+        self.assertIn("indentation.more", proof)
         self.assertIn("elim known.not-then-end-len.branch", proof)
         for branch in ("-in_err-scan", ""):
             self.assertIn(f"scan_indentation-returns{branch}-clause-model known = leading_model", proof)
@@ -6405,6 +6468,7 @@ class ImplementationLinks(unittest.TestCase):
         invariants = self.root / "proofs/Invariants.antt"
         original = (native_model.link.RATTLE / "proofs/Invariants.antt").read_text()
         invariants.write_text(original)
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         native_model.dedent_loop(self.root)
         linked = invariants.read_text()
         self.assertIn("TrackDedents now.args.state.old now.state.old now.args.column now.args.at", linked)
@@ -6416,6 +6480,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("enter_dedents known.args.state.old known.args.column known.args.at", proof)
         self.assertIn("pop_indent known.args.state.old known.loop-state.state known.borrow-restore_indent.new", proof)
         self.assertIn("known.restore_indent.ensures.model known.push.ensures.model", proof)
+        for ending in ("init", "preserved"):
+            self.assertEqual(proof.count(f"lexer-indentation-lex_dedents-loop-state-{ending} known ="), 1)
+        self.assertIn("indentation.pending", proof)
+        self.assertIn("indentation.popped", proof)
 
     def test_dedent_exit_compares_both_tab_counts_and_the_returned_state(self):
         name = "lexer/indentation"

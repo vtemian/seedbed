@@ -1,14 +1,14 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod DecoratorProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, enter, depth-limit
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
-from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierRules cap use decorator-operand, Decorator, decorator-depth, operand-error, decorated
 from Rattle.seedbed_typescript.specs.ClassElements cap use
     Earlier, MissingClass, Decorated, modifiers-failed, absent-class, class-depth, expression-class
-from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, chain, modifiers
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, chain, summary
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
 use Rattle.seedbed_typescript.specs.Derivations cap as links
@@ -46,33 +46,33 @@ project _ (decorated {p} {x} h _ eq) run = inr (h.1, p, x, h.2, run _ refl, eq)
 pub decoration : (a b : Parser) (r : Step) → Advance (links.decoration a b r)
 decoration a b r d run _ c s (node y other) = operand a b c r s (project true d run) (project false y other)
 
-abbrev Body : Mark → Clause
-Body m mode p b r =
+abbrev Body : Mark → Bool → Clause
+Body m exported mode p b r =
     (¬ (p.token.kind ≡ 86) × b ≡ p × r ≡ Err record { code = 1109; offset = p.end }) ⊎
     (p.token.kind ≡ 86 × cap ≤ p.depth × b ≡ p × r ≡ Err (depth-limit p)) ⊎
-    (p.token.kind ≡ 86 × p.depth < cap × Evidence mode (links.class m true false (enter p) (child b r) r))
+    (p.token.kind ≡ 86 × p.depth < cap × Evidence mode (links.class m true exported (enter p) (child b r) r))
 
-class-body : (m : Mark) → Agrees (Body m)
-class-body _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
-class-body _ _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y))
-class-body _ _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x, y.0))
-class-body _ _ _ _ _ _ (inr (inl x)) (inr (inl y)) = grind only (x, y)
-class-body _ _ _ _ _ _ (inr (inl x)) (inr (inr y)) = absurd (grind only (x.1, y.1))
-class-body _ _ _ _ _ _ (inr (inr x)) (inr (inl y)) = absurd (grind only (x.1, y.1))
-class-body _ _ b c r s (inr (inr x)) (inr (inr y)) =
+class-body : (m : Mark) (exported : Bool) → Agrees (Body m exported)
+class-body _ _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+class-body _ _ _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y))
+class-body _ _ _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x, y.0))
+class-body _ _ _ _ _ _ _ (inr (inl x)) (inr (inl y)) = grind only (x, y)
+class-body _ _ _ _ _ _ _ (inr (inl x)) (inr (inr y)) = absurd (grind only (x.1, y.1))
+class-body _ _ _ _ _ _ _ (inr (inr x)) (inr (inl y)) = absurd (grind only (x.1, y.1))
+class-body _ _ _ b c r s (inr (inr x)) (inr (inr y)) =
     dispatch.restore {b = b} {c = c} {r = r} {s = s} (x.2 (child c s) s y.2)
 
-abbrev End : Mark → Continue → Clause
-End m (Ok _) = Body m
+abbrev End : Mark → Result Flags Diagnostic → Clause
+End m (Ok f) = Body m f.exported
 End _ (Err d) = λ _ p b r. b ≡ p × (e : Diagnostic) × r ≡ Err e ×
     (Earlier p d → MissingClass p e) × (¬ (Earlier p d) → e ≡ d)
 
-end : (m : Mark) (t : Continue) → Agrees (End m t)
-end m (Ok _) = class-body m
+end : (m : Mark) (t : Result Flags Diagnostic) → Agrees (End m t)
+end m (Ok f) = class-body m f.exported
 end _ (Err _) = λ _ _ _ _ _ x y. grind only (x, y)
 
 abbrev Plan : Clause
-Plan mode a b r = (p : Parser) × (t : Continue) × Evidence mode (modifiers false a p t) × End (mark a) t mode p b r
+Plan mode a b r = (p : Parser) × (t : Result Flags Diagnostic) × Evidence mode (summary false a p t) × End (mark a) t mode p b r
 
 plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Decorated a b r) →
     ((g : Goal) → Needs (links.decorated-class a b r) d g → Evidence mode g) → Plan mode a b r

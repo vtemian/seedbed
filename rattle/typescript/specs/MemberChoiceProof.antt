@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, eqb, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod MemberChoiceProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Index as IndexTest
+from Rattle.seedbed_typescript.specs.TokenEvidence use isIndexSignature
+from Rattle.seedbed_typescript.specs.TokenDomain use read
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.MemberKeyDriver cap use index as index-test
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.AtomDecision use following, look
+from Rattle.seedbed_typescript.specs.ModifierStart use Block
+from Rattle.seedbed_typescript.specs.MemberStartProof use start
+from Rattle.seedbed_typescript.specs.FunctionGrammar use Star
+from Rattle.seedbed_typescript.specs.Grammar use Take
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
+from Rattle.seedbed_typescript.specs.MemberChoice use Nonempty, Missing, Keyed, Index, Accessor, Named,
+    Ordinary, Constructor, Key, Callable
+use Rattle.seedbed_typescript.specs.ConstructorName as ctor
+use Rattle.seedbed_typescript.specs.MemberRules cap as local
+use Rattle.seedbed_typescript.specs.MethodRules cap as methods
+
+pub nonempty : (a : Parser) → local.Nonempty a ↔ Nonempty a
+nonempty a = (λ h. ((start a true).0 h.0, h.1), λ h. ((start a true).1 h.0, h.1))
+
+pub block : (p : Parser) (b : Bool) → local.Static p b ↔ (b ≡ true ↔ Block p)
+block p b =
+    let test = p.token.kind ≡ 126 in
+    let cases : test ⊎ ¬ test = grind in
+    elim cases [
+      | inl hit ↦
+          (λ d. let h = d.0 hit in grind only (hit, (look {p = p}).0 h.1, h.2),
+           λ h. (λ _. (following p, (look {p = p}).1 refl, grind only (hit, h)), λ bad. absurd (bad hit)))
+      | inr miss ↦ (λ d. grind only (miss, d.1 miss), λ h. (λ bad. absurd (miss bad), grind only (miss, h)))
+    ]
+
+pub missing : (a p : Parser) → local.Missing a p ↔ Missing a p
+missing a p = grind
+
+pub index : (p : Parser) (b : Bool) → IndexTest p b ↔ (b ≡ true ↔ Index p)
+index p b =
+    let d = index-test p in
+    (λ h. isIndexSignature {p = p} h,
+     λ h. let same = bit {x = b} {y = d.0} h (isIndexSignature {p = p} d.1) in rw same d.1)
+
+pub accessor : (p q : Parser) (k : ℕ) → methods.Accessor 175 p q k ↔ Accessor p q k
+accessor p q k =
+    let valid = read (ahead p p.token.end).2 in
+    let step = advance {a = p} {b = q} in
+    let word = (p.token.kind ≡ 139) ⊎ (p.token.kind ≡ 153) in
+    let cases : word ⊎ ¬ word = grind in
+    (λ d. elim cases [
+      | inl hit ↦
+          let r = d.1 hit in
+          grind only (valid, (look {p = p}).0 r.1, r.2, d.2, d.3, step)
+      | inr other ↦ grind only (other, d.0 other, d.2)
+    ], λ h. (grind only (h),
+        λ hit. (following p, (look {p = p}).1 refl, grind only (h, valid, hit)),
+        grind only (h), grind only (h, step)))
+
+pub ready : (a p : Parser) (async : Bool) →
+    local.Ready a async p ↔ (Keyed a p × Modifiers true a p (Ok async))
+ready a p async =
+    let stop = block p false in
+    let miss = missing a p in
+    (λ h. (((nonempty a).0 h.0.0, grind only (stop.0 h.1), λ bad. h.2 (miss.1 bad)), h.0.1),
+     λ h. (((nonempty a).1 h.0.0, h.1), stop.1 (grind only (h.0.1)), λ bad. h.0.2 (miss.0 bad)))
+
+pub named : (a p q : Parser) (async : Bool) (k : ℕ) →
+    local.Named a async p q k ↔ (Named a p q k × Modifiers true a p (Ok async))
+named a p q async k =
+    let head = ready a p async in
+    let test = index p false in
+    let acc = accessor p q k in
+    (λ h. let d = head.0 h.0 in ((d.0, grind only (test.0 h.1), acc.0 h.2), d.1),
+     λ h. (head.1 (h.0.0, h.1), test.1 (grind only (h.0.1)), acc.1 h.0.2))
+
+star : (p q : Parser) (gen : Bool) → (gen ≡ eqb p.token.kind 42 × Take 42 p q) ↔ Star gen p q
+star p q gen = grind
+
+pub ordinary : (a p q : Parser) (async gen : Bool) →
+    local.Ordinary a async p gen q ↔ (Ordinary a p gen q × Modifiers true a p (Ok async))
+ordinary a p q async gen =
+    let head = named a p p async 175 in
+    let bang = star p q gen in
+    (λ h. let d = head.0 h.0 in ((d.0, bang.0 (h.1, h.2)), d.1),
+     λ h. let d = bang.1 h.0.1 in (head.1 (h.0.0, h.1), d.0, d.1))
+
+pub constructor : (gen : Bool) (q : Parser) → (gen ≡ false × ctor.Constructor q) ↔ Constructor gen q
+constructor gen q = grind only (look {p = q} {k = 21})
+
+pub key : (gen : Bool) (q x : Parser) (opt : Bool) (y : Parser) →
+    local.Key gen q x opt y ↔ (Key gen q x opt y × PropertyName q x (Ok tt))
+key gen q x opt y =
+    let law = constructor gen q in
+    (λ h. ((λ bad. h.0 (law.1 bad), grind only (h.2, h.3)), h.1),
+     λ h. (λ bad. h.0.0 (law.0 bad), h.1, grind only (h.0.1), grind only (h.0.1)))
+
+pub callable : (gen : Bool) (y : Parser) → local.Callable gen y ↔ Callable gen y
+callable gen y = grind

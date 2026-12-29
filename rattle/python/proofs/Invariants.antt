@@ -12,18 +12,25 @@ from Rattle.seedbed_python.crate.given use
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Names use Window
+from Rattle.seedbed_python.specs.Identifier use Prefix as NamePrefix
 from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
-from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
+from Rattle.seedbed_python.specs.Lines use Blank, BlankPrefix, CommentPrefix, Prefix as TokenPrefix
+from Rattle.seedbed_python.specs.Indentation use Prefix as LeadingPrefix, Pending as DedentPrefix, Conserved
+from Rattle.seedbed_python.specs.Indentation use Valid as Stack, level as column_of, Budget
+from Rattle.seedbed_python.specs.Tokenization use Active
+from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready, phase
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
+use Rattle.seedbed_python.specs.StringBody as body
+use Rattle.seedbed_python.specs.Interpolation as interpolated
 from Rattle.seedbed_python.specs.ParserInput use Compacted, SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves, SpacesAt
 from native.List use length, take, get_elem?
-from std.Bool use cond
+from std.Bool use cond, false, true
 from std.List use List, ◌++◌
 from std.Option use some
 from std.Path use ◌≡◌
@@ -280,7 +287,10 @@ lexer-encoding-names_utf8 = record {
 abbrev pub lexer-indentation-scan_indentation {𝓁} : parser_frames.lexer-indentation-scan_indentation-given {𝓁, _}
 lexer-indentation-scan_indentation = record {
   loop-scan = λ now. now.args.start ≤ now.scan.line × now.scan.line ≤ now.scan.end ×
-      (now.args.start ≤ length now.source.now → now.scan.end ≤ length now.source.now);
+      (now.args.start ≤ length now.source.now → now.scan.end ≤ length now.source.now) ×
+      LeadingPrefix now.source.now now.args.start now.scan ×
+      (0 < (column_of now.scan).tab_to_eight → now.args.start < now.scan.end) ×
+      (Blank now.source.now now.args.start now.scan.line × Blank now.source.now now.args.start now.scan.end);
   loop-scan-measure = λ now. length now.source - now.scan.end;
 }
 
@@ -289,7 +299,9 @@ lexer-indentation-lex_dedents = record {
   loop-state = λ now. Dedents now.args.state.old.tokens now.state.old.tokens now.args.at ×
       (now.state.old.pos ≡ now.args.state.old.pos) × now.state.old.levels ≤ now.args.state.old.levels ×
       (now.args.state.old.levels ≤ length now.args.state.old.outer_indents →
-        now.state.old.levels ≤ length now.state.old.outer_indents);
+        now.state.old.levels ≤ length now.state.old.outer_indents) ×
+      DedentPrefix now.args.state.old now.state.old now.args.column now.args.at ×
+      Conserved now.args.state.old now.state.old;
   loop-state-measure = λ now. now.state.levels + min now.state.indent.tab_to_eight 1;
 }
 
@@ -303,7 +315,8 @@ lexer-keywords-word_is = record {
 abbrev pub lexer-name-scan_name {𝓁} : parser_frames.lexer-name-scan_name-given {𝓁, _}
 lexer-name-scan_name = record {
   loop-pos = λ now. now.args.start ≤ now.pos ×
-      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);
+      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now) ×
+      NamePrefix now.source.now now.args.start now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
@@ -352,19 +365,22 @@ lexer-string-scan_prefix = record {
 
 abbrev pub lexer-string-scan_single {𝓁} : parser_frames.lexer-string-scan_single-given {𝓁, _}
 lexer-string-scan_single = record {
-  loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos;
+  loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos ×
+      body.Prefix now.source.now now.quote_at 1 now.kind (now.quote_at + 1) now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
 abbrev pub lexer-string-scan_triple {𝓁} : parser_frames.lexer-string-scan_triple-given {𝓁, _}
 lexer-string-scan_triple = record {
-  loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos;
+  loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos ×
+      body.Prefix now.source.now now.quote_at 3 now.kind (now.quote_at + 3) now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
 abbrev pub lexer-interpolated_string-scan_text {𝓁} : parser_frames.lexer-interpolated_string-scan_text-given {𝓁, _}
 lexer-interpolated_string-scan_text = record {
-  loop-pos = λ now. now.args.start ≤ now.pos;
+  loop-pos = λ now. now.args.start ≤ now.pos ×
+      interpolated.Prefix now.source.now now.context now.start now.pos now.named;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
@@ -403,7 +419,8 @@ lexer-indentation-space_prefix = record {
 
 abbrev pub lexer-string-plain_block {𝓁} : parser_frames.lexer-string-plain_block-given {𝓁, _}
 lexer-string-plain_block = record {
-  loop-i = λ now. now.i ≤ 16;
+  loop-i = λ now. now.i ≤ 16 ×
+      body.Plain now.source.now now.args.quote now.args.pos (now.args.pos + now.i) now.plain;
   loop-i-measure = λ now. 16 - now.i;
 }
 
@@ -415,22 +432,27 @@ lexer-ascii-ascii_block = record {
 
 abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
-  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
-      now.state.levels ≤ length now.state.outer_indents;
+  loop-state = λ now. (Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      now.state.levels ≤ length now.state.outer_indents) × Active false now.source.now now.state ×
+      Budget now.source.now now.state × TokenPrefix now.source.now now.state.tokens now.state.pos;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
 abbrev pub lexer-tokenize_batched {𝓁} : lexer-tokenize_batched-given {𝓁, _}
 lexer-tokenize_batched = record {
-  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
-      (now.state.levels ≤ length now.state.outer_indents);
+  loop-state = λ now. (Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      now.state.levels ≤ length now.state.outer_indents) × Active true now.source.now now.state ×
+      Active false now.source.now now.state;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
 abbrev pub lexer-batch_step {𝓁} : parser_frames.lexer-batch_step-given {𝓁, _}
 lexer-batch_step = record {
-  loop-state = λ now. now.args.state.old.pos ≤ now.state.old.pos ×
-      now.state.old.levels ≤ length now.state.old.outer_indents;
+  loop-state = λ now. (now.args.state.old.pos ≤ now.state.old.pos ×
+      now.state.old.levels ≤ length now.state.old.outer_indents) ×
+      (Stack now.args.state.old → Stack now.state.old) ×
+      ((now.args.state.old.context_levels ≡ 0) × (now.state.old.context_levels ≡ 0)) ×
+      (Active false now.source.now now.args.state.old → BatchCursor now.source.now now.state.old);
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 

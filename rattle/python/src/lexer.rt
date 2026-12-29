@@ -31,6 +31,19 @@ pub(crate) use string::is_quote;
 use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
+ghost { use Rattle.seedbed_python.specs.Lines as lines };
+ghost { use Rattle.seedbed_python.specs.NameToken as word };
+ghost { use Rattle.seedbed_python.specs.OperatorToken as punctuation };
+ghost { use Rattle.seedbed_python.specs.Delimiters as delimiters };
+ghost { use Rattle.seedbed_python.specs.Numerals as numerals };
+ghost { use Rattle.seedbed_python.specs.StringToken as literals };
+ghost { use Rattle.seedbed_python.specs.LexerStep as lexer_step };
+ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
+ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
+ghost { use Rattle.seedbed_python.specs.Tokenization as tokenization };
+ghost { use Rattle.seedbed_python.specs.TokenStream as stream };
+ghost { use Rattle.seedbed_python.specs.BatchCursor as batch_cursor };
+ghost { from native.List use get_or };
 
 const MAX_BRACKETS: usize = 200;
 
@@ -50,6 +63,20 @@ struct Lexer {
 
 #[total]
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
+    ensures run { tokenization.Run false source.now result }
+    ensures tokens { stream.Tokens source.now result }
+    ensures ordered {
+        elim result [
+          | Ok xs ↦ lines.Prefix source.now xs (length source.now)
+          | Err _ ↦ ⊤
+        ]
+    }
+    ensures count {
+        elim result [
+          | Ok xs ↦ length xs ≤ length source.now + length source.now + 2
+          | Err _ ↦ ⊤
+        ]
+    }
     ensures eof {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now)
@@ -98,6 +125,7 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError>
           | Err e ↦ specs.Encoding source.now (Err e)
         ]
     }
+    ensures stack { (state : types.lexer-Lexer) → result ≡ Ok state → indentation.Valid state }
 {
     let mut state = Lexer {
         pos: 0,
@@ -166,6 +194,23 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires {
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
+    ensures line {
+        lines.InCode state.old → indentation.Code source.now state.old state.new result
+    }
+    ensures exact { lexer_step.Step source.now state.old state.new result }
+    ensures prefix {
+        result ≡ Ok tt → 0 < get_or source.now state.old.pos 0 →
+            lines.Prefix source.now state.old.tokens state.old.pos →
+            lines.Prefix source.now state.new.tokens state.new.pos
+    }
+    ensures bounded {
+        result ≡ Ok tt → 0 < get_or source.now state.old.pos 0 → state.new.pos ≤ length source.now
+    }
+    ensures budget {
+        result ≡ Ok tt → indentation.Valid state.old →
+            indentation.Budget source.now state.old → indentation.Budget source.now state.new
+    }
+    ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
@@ -181,6 +226,17 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires {
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
+    ensures line { indentation.Code source.now state.old state.new result }
+    ensures prefix {
+        result ≡ Ok tt → lines.Prefix source.now state.old.tokens state.old.pos →
+            lines.Prefix source.now state.new.tokens state.new.pos
+    }
+    ensures bounded { result ≡ Ok tt → state.new.pos ≤ length source.now }
+    ensures budget {
+        result ≡ Ok tt → indentation.Valid state.old →
+            indentation.Budget source.now state.old → indentation.Budget source.now state.new
+    }
+    ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
@@ -200,9 +256,36 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
 #[total]
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures bounded { result ≡ Ok tt → state.new.pos ≤ length source.now }
+    ensures span { result ≡ Ok tt → lines.Emitted state.old state.new }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
+    ensures quoted {
+        literals.Lead (get_or source.now state.old.pos 0) → literals.Step source.now state.old state.new result
+    }
+    ensures number {
+        numerals.Candidate source.now state.old.pos → numerals.Step source.now state.old state.new result
+    }
+    ensures special {
+        delimiters.Special source.now state.old.pos → delimiters.Step source.now state.old state.new result
+    }
+    ensures punctuation {
+        punctuation.Candidate source.now state.old.pos → punctuation.Step source.now state.old state.new result
+    }
+    ensures name {
+        word.Candidate source.now state.old.pos → word.Step source.now state.old state.new result
+    }
+    ensures comment {
+        get_or source.now state.old.pos 0 ≡ 35 →
+            (result ≡ Ok tt) × lines.CommentStep source.now state.old state.new
+    }
+    ensures newline {
+        lines.BreakAt source.now state.old.pos →
+            (result ≡ Ok tt) × (state.new ≡ lines.newline_step source.now state.old)
+    }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     let start = state.pos;
@@ -245,9 +328,14 @@ fn lex_quoted(
     prefix: u8,
 ) -> Result<(), LexError>
     requires { state.old.pos ≤ quote_at × quote_at < length source.now }
+    ensures exact { literals.Quoted source.now state.old quote_at prefix state.new result }
+    ensures bounded { result ≡ Ok tt → 0 < get_or source.now quote_at 0 → state.new.pos ≤ length source.now }
+    ensures span { result ≡ Ok tt → lines.Emitted state.old state.new }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → quote_at < state.new.pos }
 {
     let Some((kind, raw)) = interpolation(prefix) else {
@@ -261,9 +349,11 @@ fn lex_quoted(
 #[total]
 fn lex_comment(source: &[u8], state: &mut Lexer)
     requires { state.old.pos < length source.now }
+    ensures step { lines.CommentStep source.now state.old state.new }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
 {
     let start = state.pos;
@@ -278,9 +368,11 @@ fn lex_newline(source: &[u8], state: &mut Lexer)
     requires {
         state.old.pos < length source.now × specs.BreakAt source.now state.old.pos
     }
+    ensures step { state.new ≡ lines.newline_step source.now state.old }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
 {
     let start = state.pos;
@@ -300,9 +392,14 @@ fn lex_newline(source: &[u8], state: &mut Lexer)
 #[total]
 fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures exact { delimiters.Step source.now state.old state.new result }
+    ensures bounded { result ≡ Ok tt → state.new.pos ≤ length source.now }
+    ensures span { result ≡ Ok tt → lines.Emitted state.old state.new }
+    ensures count { result ≡ Ok tt → length state.new.tokens ≡ length state.old.tokens + 1 }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     let start = state.pos;
@@ -337,6 +434,10 @@ fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)>
     ensures { result ≡ specs.symbol first second third }
     ensures size {
         (p : types.token-TokenKind × ℕ) → result ≡ Some p → 1 ≤ p.1 × p.1 ≤ 3
+    }
+    ensures lookahead {
+        (p : types.token-TokenKind × ℕ) → result ≡ Some p →
+            (1 < p.1 → 0 < second) × (2 < p.1 → 0 < third)
     }
 {
     match first {
@@ -462,10 +563,12 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize)
 fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures exact { (state.new, result) ≡ delimiters.enter state.old kind closing }
     ensures effect { result ≡ Ok tt → state.new ≡ specs.opened state.old kind closing }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
     ensures nesting {
         (state.old.depth < 200 → (result ≡ Ok tt) × (state.new.depth ≡ state.old.depth + 1) ×
@@ -503,10 +606,12 @@ fn closes_last_open(state: &Lexer, closing: u8) -> bool
 fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures exact { (state.new, result) ≡ delimiters.close state.old kind closing }
     ensures effect { result ≡ Ok tt → state.new ≡ specs.closed state.old kind }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
     ensures nesting {
         (specs.Closes state.old closing →
@@ -525,7 +630,9 @@ fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError
 }
 
 #[total]
-fn ends_inside_a_line(source: &[u8]) -> bool {
+fn ends_inside_a_line(source: &[u8]) -> bool
+    ensures exact { result ≡ ending.inside source.now }
+{
     let len = source.len();
     let text_start = if has_byte_order_mark(source) {
         BYTE_ORDER_MARK_WIDTH
@@ -538,6 +645,8 @@ fn ends_inside_a_line(source: &[u8]) -> bool {
 fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
     total_if { ⊤ }
     panics_only_if { length state.outer_indents < state.levels }
+    ensures exact { result ≡ ending.finish source.now state }
+    ensures suffix { indentation.Valid state → result ≡ ending.endmarker source.now state }
     ensures {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now) × specs.Retained state.tokens tokens
@@ -562,6 +671,9 @@ fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
 
 #[total]
 pub fn tokenize_batched(source: &[u8]) -> Result<Vec<Token>, LexError>
+    ensures run { tokenization.Run true source.now result }
+    ensures steps { tokenization.Run false source.now result }
+    ensures tokens { stream.Tokens source.now result }
     ensures eof {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now)
@@ -601,6 +713,9 @@ fn batch_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires {
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
+    ensures dispatch { tokenization.Dispatch true source.now state.old state.new result }
+    ensures steps { batch_cursor.Batch source.now state.old state.new result }
+    ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {

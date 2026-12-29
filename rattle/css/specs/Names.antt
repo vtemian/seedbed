@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric
+from Rattle.seedbed_css.specs.Iteration use run, Reach
+from Rattle.seedbed_css.specs.Scalar use byte, between, newline, read, letter
+
+abbrev wide : ℕ → Bool
+wide c =
+    eqb c 183 || between 192 c 214 || between 216 c 246 || between 248 c 893 ||
+    between 895 c 8191 || between 8204 c 8205 || between 8255 c 8256 ||
+    between 8304 c 8591 || between 11264 c 12271 || between 12289 c 55295 ||
+    between 63744 c 64975 || between 65008 c 65533 || between 65536 c 1114111
+
+abbrev pub start : List ℕ → ℕ → Bool
+start s i =
+    let b = byte s i in
+    ltb i (length s) && cond (ltb b 128)
+      (eqb b 0 || eqb b 95 || is_ascii_alphabetic b) (wide (read s i).0)
+
+abbrev pub escape : List ℕ → ℕ → Bool
+escape s i = ltb i (length s) && eqb (byte s i) 92 && cond (newline (byte s (i + 1))) false true
+
+abbrev pub initial : List ℕ → ℕ → Bool
+initial s i = ltb i (length s) && cond (eqb (byte s i) 45)
+    (eqb (byte s (i + 1)) 45 || start s (i + 1) || escape s (i + 1))
+    (start s i || escape s i)
+
+abbrev pub part : List ℕ → ℕ → ℕ
+part s i = let b = byte s i in
+    cond (ltb i (length s) && (is_ascii_alphanumeric b || eqb b 45 || eqb b 95)) (i + 1)
+      (cond (start s i || escape s i) (letter s i).1 i)
+
+abbrev pub name : List ℕ → ℕ → ℕ
+name s i = run (part s) i (length s)
+
+abbrev pub matchOne : List ℕ → ℕ → List ℕ → ℕ × ℕ → ℕ × ℕ
+matchOne s end word p =
+    let c = letter s p.0 in
+    let lower = cond (between 65 c.0 90) (c.0 + 32) c.0 in
+    cond (ltb p.1 (length word) && ltb p.0 end && ltb p.0 (length s) && eqb lower (byte word p.1))
+        (c.1, p.1 + 1) p
+
+abbrev pub spells : List ℕ → ℕ → ℕ → List ℕ → Bool
+spells s from end word =
+    let p = run (matchOne s end word) (from, 0) (length word) in
+    eqb p.0 end && eqb p.1 (length word)

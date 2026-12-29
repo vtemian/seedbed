@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, modifiers, property-name, block as body,
+    method as routine, field as property
+from Rattle.seedbed_typescript.specs.MemberStart use Verdict
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ExplicitSemicolon
+from Rattle.seedbed_typescript.specs.ModifierStart use Block
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+from Rattle.seedbed_typescript.specs.MemberChoice use Nonempty, Keyed, Missing, Index, Named, Ordinary, Constructor, Key, Callable
+use Rattle.seedbed_typescript.specs.IndexSignatureGrammar as signature
+
+abbrev pub enter : Parser → Parser
+enter a = record a { in_async = true; generator = false }
+
+abbrev pub resume : Parser → Parser → Parser
+resume a b = record b { in_async = a.in_async; generator = a.generator }
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → Verdict a false → b ≡ a → Priority a 1068 e → Match a b (Err e)
+    semicolon : {b : Parser} → Verdict a true → ExplicitSemicolon a.token.kind →
+        b ≡ close (mark a) 241 (next a) → Match a b (Ok tt)
+    modifier-error : {b : Parser} {e : Diagnostic} → Nonempty a → Match a b (Err e)
+    static-block : {async : Bool} {p x b : Parser} {r : Step} → Nonempty a → Block p →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 176 (resume (next p) x) | Err _ ↦ x ] → Match a b r
+    missing : {async : Bool} {b : Parser} {e : Diagnostic} → Nonempty a → ¬ Block b → Missing a b →
+        e ≡ record { code = 1146; offset = b.end } → Match a b (Err e)
+    index : {async : Bool} {p b : Parser} {r : Step} → Keyed a p → Index p →
+        signature.Match (mark a) p b r → Match a b r
+    accessor-error : {async : Bool} {p q b : Parser} {k : ℕ} {e : Diagnostic} →
+        Named a p q k → ¬ (k ≡ 175) → Match a b (Err e)
+    accessor : {async : Bool} {p q x b : Parser} {k : ℕ} {r : Step} →
+        Named a p q k → ¬ (k ≡ 175) → Match a b r
+    constructor : {async : Bool} {p q b : Parser} {r : Step} →
+        Ordinary a p false q → Constructor false q → Match a b r
+    name-error : {async gen : Bool} {p q b : Parser} {e : Diagnostic} →
+        Ordinary a p gen q → ¬ Constructor gen q → Match a b (Err e)
+    method : {async gen opt : Bool} {p q x y b : Parser} {r : Step} →
+        Ordinary a p gen q → Key gen q x opt y → Callable gen y → Match a b r
+    field : {async gen opt : Bool} {p q x y b : Parser} {r : Step} →
+        Ordinary a p gen q → Key gen q x opt y → ¬ Callable gen y → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (invalid _ _ _) = empty
+calls (semicolon _ _ _) = empty
+calls {a} (modifier-error {b} {e} _) = one (modifiers true a b (Err e))
+calls {a} (static-block {async} {p} {x} {r} _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (body (enter (next p)) x r))
+calls {a} (missing {async} {b} _ _ _ _) = one (modifiers true a b (Ok async))
+calls {a} (index {async} {p} _ _ h) =
+    both (one (modifiers true a p (Ok async))) (signature.calls h)
+calls {a} (accessor-error {async} {p} {q} {b} {e} _ _) =
+    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
+calls {a} (accessor {async} {p} {q} {x} {b} {k} {r} _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (routine (mark a) k false false false false x b r)))
+calls {a} (constructor {async} {p} {q} {b} {r} _ _) =
+    both (one (modifiers true a p (Ok async))) (one (routine (mark a) 177 false false false false (next q) b r))
+calls {a} (name-error {async} {p} {q} {b} {e} _ _) =
+    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
+calls {a} (method {async} {gen} {p} {q} {x} {y} {b} {r} _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (routine (mark a) 175 async gen false false y b r)))
+calls {a} (field {async} {opt} {p} {q} {x} {y} {b} {r} _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (property (mark a) q.token.kind q.token.start opt y b r)))

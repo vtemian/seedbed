@@ -1,0 +1,98 @@
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric
+from Rattle.seedbed_python.types use UnexpectedByte, error-LexError as LexError
+from Rattle.seedbed_python.specs.Names use Contains, Rows, Sorted
+from Rattle.seedbed_python.specs.Utf8 use Decodes, decode_iff
+from Rattle.seedbed_python.specs.XidData use Start, Continue
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, Err, Ok, Result, cond, eqb, true, inl, inr, length, refl,
+    ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌, ◌||◌, ◌↔◌
+from native.List use get_or
+from std.Path use subst, sym
+
+abbrev pub Pick : (ℕ → Type 0) → Option (ℕ × ℕ) → ℕ → Type 0
+Pick accept None n = n ≡ 0
+Pick accept (Some p) n = (accept p.0 × n ≡ p.1) ⊎ (¬ (accept p.0) × n ≡ 0)
+
+abbrev pub Width : (ℕ → Bool) → (ℕ → Type 0) → List ℕ → ℕ → ℕ → Type 0
+Width ascii accept s i n =
+    let b = get_or s i 0 in
+    (b < 128 × n ≡ cond (ascii b || eqb b 95) 1 0) ⊎
+    (128 ≤ b × (d : Option (ℕ × ℕ)) × Decodes s i d × Pick accept d n)
+
+abbrev pub Initial : List ℕ → ℕ → ℕ → Type 0
+Initial = Width is_ascii_alphabetic Start
+
+abbrev pub Subsequent : List ℕ → ℕ → ℕ → Type 0
+Subsequent = Width is_ascii_alphanumeric Continue
+
+pub lookup : (accept : ℕ → Type 0) (p : ℕ × ℕ) (rows expected : Rows) (b : Bool) (n : ℕ) →
+    rows ≡ expected → Sorted expected → (Contains expected p.0 ↔ accept p.0) →
+    (Sorted rows → ((b ≡ true) ↔ Contains rows p.0)) → n ≡ cond b p.1 0 →
+    Pick accept (Some p) n
+lookup accept p rows expected b n eq order full search result =
+    let found = search (subst Sorted (sym eq) order) in
+    let hit : b ≡ true → accept p.0 = λ h. full.0 (subst (λ rs. Contains rs p.0) eq (found.0 h)) in
+    let miss : accept p.0 → b ≡ true = λ h. found.1 (subst (λ rs. Contains rs p.0) (sym eq) (full.1 h)) in
+    let cases : (b ≡ true) ⊎ ¬ (b ≡ true) = grind in
+    elim cases [
+      | inl ok ↦ inl (hit ok, grind only (ok, result))
+      | inr bad ↦ inr (λ h. bad (miss h), grind only (bad, result))
+    ]
+
+pub data Tail (s : List ℕ) : ℕ → ℕ → Type 0 where
+    eof : {i : ℕ} → length s ≤ i → Tail s i i
+    stop : {i : ℕ} → i < length s → Subsequent s i 0 → Tail s i i
+    more : {i n j : ℕ} → i < length s → Subsequent s i n → 0 < n → Tail s (i + n) j → Tail s i j
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → Type 0
+Prefix s start i = (j : ℕ) → Tail s i j → Tail s start j
+
+abbrev pub Lex : List ℕ → ℕ → Result ℕ LexError → Type 0
+Lex s start r = (w : ℕ) × Initial s start w × elim r [
+  | Err e ↦ w ≡ 0 × e ≡ UnexpectedByte start
+  | Ok j ↦ 0 < w × Tail s (start + w) j
+]
+
+pub decoded_once : (s : List ℕ) (i : ℕ) (a b : Option (ℕ × ℕ)) →
+    Decodes s i a → Decodes s i b → a ≡ b
+decoded_once s i None None _ _ = refl
+decoded_once s i None (Some p) bad ok = absurd (bad p.0 ok.0)
+decoded_once s i (Some (c, n)) b left right =
+    sym ((decode_iff s i b right c n).1 ((decode_iff s i (Some (c, n)) left c n).0 refl))
+
+pick_once : (accept : ℕ → Type 0) (d : Option (ℕ × ℕ)) (n m : ℕ) →
+    Pick accept d n → Pick accept d m → n ≡ m
+pick_once accept None n m a b = grind only (a, b)
+pick_once accept (Some p) n m a b = grind only (a, b)
+
+pub width_once : (ascii : ℕ → Bool) (accept : ℕ → Type 0) (s : List ℕ) (i n m : ℕ) →
+    Width ascii accept s i n → Width ascii accept s i m → n ≡ m
+width_once ascii accept s i n m (inl a) (inl b) = grind only (a.1, b.1)
+width_once ascii accept s i n m (inl a) (inr b) = absurd (grind only (a.0, b.0))
+width_once ascii accept s i n m (inr a) (inl b) = absurd (grind only (a.0, b.0))
+width_once ascii accept s i n m (inr a) (inr b) =
+    pick_once accept a.1 n m a.3 (rw (decoded_once s i a.1 b.1 a.2 b.2) b.3)
+
+pub tail_once : {s : List ℕ} {i j k : ℕ} → Tail s i j → Tail s i k → j ≡ k
+tail_once (eof _) (eof _) = refl
+tail_once (stop _ _) (stop _ _) = refl
+tail_once (eof a) (stop b _) = absurd (grind only (a, b))
+tail_once (stop a _) (eof b) = absurd (grind only (a, b))
+tail_once (more a _ _ _) (eof b) = absurd (grind only (a, b))
+tail_once (eof a) (more b _ _ _) = absurd (grind only (a, b))
+tail_once {s} {i} (more {n} _ a pos _) (stop _ b) =
+    absurd (grind only (pos, width_once is_ascii_alphanumeric Continue s i n 0 a b))
+tail_once {s} {i} (stop _ a) (more {n} _ b pos _) =
+    absurd (grind only (pos, width_once is_ascii_alphanumeric Continue s i 0 n a b))
+tail_once {s} {i} (more {n} _ a _ rest) (more {n = m} _ b _ other) =
+    tail_once rest (rw (width_once is_ascii_alphanumeric Continue s i n m a b) other)
+
+pub lex_once : (s : List ℕ) (i : ℕ) (a b : Result ℕ LexError) → Lex s i a → Lex s i b → a ≡ b
+lex_once s i (Err e) (Err f) left right = grind only (left.2.1, right.2.1)
+lex_once s i (Err e) (Ok k) left right =
+    absurd (grind only (left.2.0, right.2.0, width_once is_ascii_alphabetic Start s i _ _ left.1 right.1))
+lex_once s i (Ok j) (Err f) left right =
+    absurd (grind only (left.2.0, right.2.0, width_once is_ascii_alphabetic Start s i _ _ left.1 right.1))
+lex_once s i (Ok j) (Ok k) left right =
+    let eq = width_once is_ascii_alphabetic Start s i left.0 right.0 left.1 right.1 in
+    grind only (tail_once {k = k} left.2.1 (rw eq right.2.1))

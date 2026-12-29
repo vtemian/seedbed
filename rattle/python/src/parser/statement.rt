@@ -24,6 +24,7 @@ use crate::token::TokenKind;
 use crate::tree::{IdentifierList, Mod, Node, NodeId, NodeKind, Operator, Stmt};
 
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 
 #[derive(Clone, Copy)]
@@ -453,6 +454,7 @@ pub(super) fn parse_pass_stmt(
         statements.Keyword types.KwPass (types.Stmt types.tree-Stmt.Pass)
             state.old state.new pos budget result
     }
+    ensures grammar { keyword_grammar.Checked keyword_grammar.pass state.old state.new pos budget result }
     ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
@@ -1279,6 +1281,7 @@ pub(super) fn parse_break_stmt(
         statements.Keyword types.KwBreak (types.Stmt types.tree-Stmt.Break)
             state.old state.new pos budget result
     }
+    ensures grammar { keyword_grammar.Checked keyword_grammar.brk state.old state.new pos budget result }
     ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
@@ -1307,6 +1310,7 @@ pub(super) fn parse_continue_stmt(
         statements.Keyword types.KwContinue (types.Stmt types.tree-Stmt.Continue)
             state.old state.new pos budget result
     }
+    ensures grammar { keyword_grammar.Checked keyword_grammar.cont state.old state.new pos budget result }
     ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;

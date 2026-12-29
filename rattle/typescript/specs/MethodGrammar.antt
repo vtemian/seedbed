@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌||◌, ◌≡◌, ◌<◌, ◌⊎◌
+mod MethodGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, issue
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, type-parameters, parameters, annotation, block
+from Rattle.seedbed_typescript.specs.TerminalDecision use Finish
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Generic : Parser → Parser → Step → Type 0
+Generic a q r = Frame a q × (r ≡ Ok tt → a.depth ≡ q.depth)
+
+abbrev pub args : Bool → Bool → Bool → Parser → Parser → Parser
+args async gen exp a q = record q { in_async = async; generator = gen; decorator_await = a.in_async || exp }
+
+abbrev pub signature : Bool → Bool → Bool → Parser → Parser → Parser → Parser → Step → Calls
+signature async gen exp a q p x r =
+    let result = record p { in_async = a.in_async || exp; generator = a.generator; decorator_await = a.decorator_await } in
+    both (one (type-parameters true a q (Ok tt)))
+        (both (one (parameters false true (args async gen exp a q) p (Ok tt))) (one (annotation true true result x r)))
+
+abbrev pub Allowed : ℕ → Parser → Type 0
+Allowed k x = ¬ (k ≡ 219) × (ts.ExplicitSemicolon x.token.kind ⊎ ts.CanInsert x.token.kind x.line)
+
+abbrev pub Report : Parser → ℕ → Diagnostic → Type 0
+Report x n e =
+    let t = x.token in
+    let before = ¬ (t.kind ≡ 3) × t.start < t.offset in
+    (before × e ≡ record { code = n; offset = t.start }) ⊎ (¬ before × e ≡ issue t n)
+
+abbrev pub Missing : Bool → ℕ → Parser → Diagnostic → Type 0
+Missing obj k x e =
+    let brace = (obj ≡ true) ⊎ (k ≡ 219) ⊎ (k ≡ 178) ⊎ (k ≡ 179) in
+    (brace × Report x 1005 e) ⊎ (¬ brace × Report x 1144 e)
+
+pub data Ending (k : ℕ) (x y : Parser) : Type 0 where
+    body : x.token.kind ≡ 19 → Ending k x y
+    terminated : ¬ (x.token.kind ≡ 19) → Allowed k x → Finish x y (Ok tt) → Ending k x y
+
+pub data Match (m : Mark) (k : ℕ) (async gen obj exp : Bool) (a : Parser) : Parser → Step → Type 0 where
+    types : {b : Parser} {e : Diagnostic} → Generic a b (Err e) → Match m k async gen obj exp a b (Err e)
+    params : {q b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → Match m k async gen obj exp a b (Err e)
+    result-type : {q p b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → Match m k async gen obj exp a b (Err e)
+    nested : {q p x b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → x.token.kind ≡ 19 →
+        Match m k async gen obj exp a b (Err e)
+    missing : {q p x b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → ¬ (x.token.kind ≡ 19) →
+        ¬ Allowed k x → b ≡ x → Missing obj k x e → Match m k async gen obj exp a b (Err e)
+    complete : {q p x y b : Parser} → Generic a q (Ok tt) → Ending k x y →
+        b ≡ close m k (record y { in_async = a.in_async; generator = a.generator }) → Match m k async gen obj exp a b (Ok tt)
+
+abbrev pub calls : {m : Mark} {k : ℕ} {async gen obj exp : Bool} {a b : Parser} {r : Step} →
+    Match m k async gen obj exp a b r → Calls
+calls {a = a} (types {b} {e} _) = one (type-parameters true a b (Err e))
+calls {async = async} {gen} {exp = exp} {a} (params {q} {b} {e} _) =
+    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (args async gen exp a q) b (Err e)))
+calls {async = async} {gen} {exp = exp} {a} (result-type {q} {p} {b} {e} _) = signature async gen exp a q p b (Err e)
+calls {async = async} {gen} {exp = exp} {a} (nested {q} {p} {x} {b} {e} _ _) =
+    both (signature async gen exp a q p x (Ok tt)) (one (block (record x { in_async = async; generator = gen }) b (Err e)))
+calls {async = async} {gen} {exp = exp} {a} (missing {q} {p} {x} _ _ _ _ _) = signature async gen exp a q p x (Ok tt)
+calls {async = async} {gen} {exp = exp} {a} (complete {q} {p} {x} {y} _ _ _) =
+    both (signature async gen exp a q p x (Ok tt))
+        (guarded x.token.kind 19 (λ _. one (block (record x { in_async = async; generator = gen }) y (Ok tt))))

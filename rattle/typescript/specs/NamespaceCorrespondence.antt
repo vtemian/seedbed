@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod NamespaceCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, namespace-body
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.NamespaceGrammar cap use Match, calls
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, semi
+from Rattle.seedbed_typescript.specs.BlockDriver use project, derive
+from Rattle.seedbed_typescript.specs.ListAgreement cap use block
+use Rattle.seedbed_typescript.specs.NamespaceGrammar cap as spec
+use Rattle.seedbed_typescript.specs.NamespaceRules cap as local
+
+name : (k : ℕ) (a p : Parser) (r : Step) → local.ModuleName k a p r ↔ spec.Name k a p r
+name k a p r = grind
+
+body : (k : ℕ) (a p : Parser) → local.ModuleBody k a p ↔ spec.Body k a p
+body k a p =
+    (λ h. ((name k a p (Ok tt)).0 h.1.0, grind only (h.1.1, h.2, h.3)),
+     λ d.
+        let n = (name k a p (Ok tt)).1 d.0 in
+        elim d.1 [
+          | inl ext ↦ (true, (n, grind only (ext.0)), λ _. ext.1, λ bad. absurd (grind only (bad)))
+          | inr internal ↦ (false, (n, grind only (internal.0)), λ bad. absurd (grind only (bad)), λ _. internal.1)
+        ])
+
+pub extract : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} (d : local.Module m k a b r) →
+    (h : Match m k a b r) × calls h ≡ local.ModuleCalls d
+extract (local.module-depth limit bad) = (spec.exhausted limit bad, refl)
+extract {k = k} {a} (local.module-name {b} {e} bad) = (spec.bad-name ((name k a b (Err e)).0 bad), refl)
+extract {k = k} {a} (local.dotted {p} {q} {x} d dot end) =
+    (spec.dotted {p = p} {q = q} {x = x} ((name k a p (Ok tt)).0 d.0) (grind only (d.1))
+        ((expect {k = 25} {a = p} {b = q} {r = Ok tt}).0 dot) end, refl)
+extract {k = k} {a} (local.ambient-end {p} {x} {r} d absent term end) =
+    (spec.ambient {p = p} {x = x} ((name k a p (Ok tt)).0 d.0) (d.1.0 refl) absent
+        ((semi {a = p} {b = x} {r = r}).0 term) end, refl)
+extract {k = k} {a} (local.module-open {p} {b} {e} d bad) =
+    (spec.missing-brace {p = p} ((body k a p).0 d) ((expect {k = 19} {a = p} {b = b} {r = Err e}).0 bad), refl)
+extract {k = k} {a} (local.module-error {p} {x} d _ more _) =
+    (spec.failed {p = p} {x = x} ((body k a p).0 d) ((block x).0 more), refl)
+extract {k = k} {a} (local.module-stalled {p} {x} d _ more _ le err) =
+    (spec.stalled {p = p} {x = x} ((body k a p).0 d) ((block x).0 more) le err, refl)
+extract {k = k} {a} (local.module-close {p} {x} {q} {r} d _ stop tok end) =
+    (spec.braced {p = p} {x = x} {q = q} ((body k a p).0 d) (grind only (stop, (block x).1))
+        ((expect {k = 20} {a = x} {b = q} {r = r}).0 tok) end, refl)
+
+pub replay : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} (d : Match m k a b r) →
+    ((g : Goal) → Need (calls d) g → Run g) → Run (namespace-body m k a b r)
+replay (spec.exhausted limit bad) kids = node (local.module-depth limit bad) kids
+replay {k = k} {a} (spec.bad-name {b} {e} bad) kids = node (local.module-name ((name k a b (Err e)).1 bad)) kids
+replay {k = k} {a} (spec.dotted {p} {q} {x} n plain dot end) kids =
+    node (local.dotted {p = p} {q = q} {x = x} ((name k a p (Ok tt)).1 n, grind only (plain))
+        ((expect {k = 25} {a = p} {b = q} {r = Ok tt}).1 dot) end) kids
+replay {k = k} {a} (spec.ambient {p} {x} {r} n ambient absent term end) kids =
+    node (local.ambient-end {p = p} {x = x} ((name k a p (Ok tt)).1 n, grind only (ambient))
+        absent ((semi {a = p} {b = x} {r = r}).1 term) end) kids
+replay {k = k} {a} (spec.missing-brace {p} {b} {e} d bad) kids =
+    node (local.module-open {p = p} ((body k a p).1 d) ((expect {k = 19} {a = p} {b = b} {r = Err e}).1 bad)) kids
+replay {k = k} {a} (spec.failed {p} {x} d more) kids =
+    node (local.module-error {p = p} {x = x} ((body k a p).1 d) (project (kids _ (inl refl)))
+        ((block x).1 more) (derive (kids _ (inr refl)))) kids
+replay {k = k} {a} (spec.stalled {p} {x} d more le err) kids =
+    node (local.module-stalled {p = p} {x = x} ((body k a p).1 d) (project (kids _ (inl refl)))
+        ((block x).1 more) (derive (kids _ (inr refl))) le err) kids
+replay {k = k} {a} (spec.braced {p} {x} {q} {r} d stop tok end) kids =
+    node (local.module-close {p = p} {x = x} {q = q} ((body k a p).1 d) (project (kids _ refl))
+        (λ more. (block x).0 more stop) ((expect {k = 20} {a = x} {b = q} {r = r}).1 tok) end) kids

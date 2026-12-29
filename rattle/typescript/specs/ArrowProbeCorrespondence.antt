@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ArrowProbeCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use arrow-probe
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ArrowStart use Certain, Word
+from Rattle.seedbed_typescript.specs.ArrowStartProof use lead, prefix, certain, exclusion
+from Rattle.seedbed_typescript.specs.ArrowProbeGrammar use Output, next, Single, Trial, requests, Annotated,
+    Finish, decline, missing, provisional, accept, Match, absent, newline, excluded, rejected, exhausted, tried, calls
+from Rattle.seedbed_typescript.specs.ReturnDriver 0 use same-line
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+use Rattle.seedbed_typescript.specs.ArrowRules cap as rule
+use Rattle.seedbed_typescript.specs.TerminalProof as token
+
+following : (async : Bool) (p : Parser) → rule.Following async p (next async p)
+following true p = (λ _. (same-line p).1, grind)
+following false p = (grind, λ _. (nth p 1).1)
+
+unique : (async : Bool) (p : Parser) {k : ℕ} → rule.Following async p k → next async p ≡ k
+unique true p d = token.same-line {a = p} (same-line p).1 (d.0 refl)
+unique false p d = (nth p 1).2.0 _ (d.1 refl)
+
+single : (async : Bool) (p x : Parser) (ok : Bool) → rule.Single async p x ok ↔ Single async p x ok
+single async p x ok =
+    let id : ContextName p p.token.kind ↔ Word p p.token.kind = grind in
+    let cases : ContextName p p.token.kind ⊎ ¬ (ContextName p p.token.kind) = grind in
+    (λ d. (elim cases [
+      | inl name ↦ let k = d.1 name in grind only (id, name, k.2, unique async p k.1)
+      | inr miss ↦ grind only (id, miss, d.0 miss)
+    ], d.2, d.3), λ h. (λ miss. grind only (id, miss, h.0),
+        λ name. (next async p, following async p, grind only (id, name, h.0)), h.1, h.2))
+
+abbrev read : {a x : Parser} {async sure ok : Bool} → rule.Attempt a x async sure ok → Trial a x async sure ok
+read {a} {x} {async} {sure} {ok} d =
+    let test = (certain d.0 sure).0 d.3.0 in
+    (d.0, ((prefix a d.0 async).0 d.1, d.2), test, λ h. test.0 (d.3.1 ((exclusion d.0).1 h)),
+        λ h. let sig = d.4 h in (sig.0, sig.2, sig.3),
+        λ h. (single async d.0 x ok).0 (d.5 h))
+
+abbrev write : {a x : Parser} {async sure ok : Bool} → (h : Trial a x async sure ok) →
+    Children (requests h) → rule.Attempt a x async sure ok
+write {a} {x} {async} {sure} {ok} h kids =
+    (h.0, (prefix a h.0 async).1 h.1.0, h.1.1,
+        ((certain h.0 sure).1 h.2, λ d. h.2.1 (h.3 ((exclusion h.0).0 d))),
+        λ d. let sig = h.4 d in (sig.0, project (kids _ (d, refl)), sig.1, sig.2),
+        λ d. (single async h.0 x ok).1 (h.5 d))
+
+annotation : (a x : Parser) → (rule.annotated (length a.nodes) x ≡ true) ↔ Annotated a x
+annotation a x = grind
+
+possible : (p : Parser) → rule.Definite p false ↔ ¬ (Certain p)
+possible p = (λ d. grind only ((certain p false).0 d), λ h. (certain p false).1 (grind only (h)))
+
+forced : (p : Parser) → rule.Definite p true ↔ Certain p
+forced p = (λ d. ((certain p true).0 d).0 refl, λ h. (certain p true).1 (λ _. h, λ _. refl))
+
+pub extract : {a b : Parser} {r : Output} → (d : rule.Probe a b r) →
+    (h : Match a b r) × calls h ≡ rule.ArrowProbeCalls d
+extract {a} (rule.absent d) = (absent (grind only ((lead a false).0 d)), refl)
+extract {a} (rule.newline {p} d line) = (newline ((prefix a p true).0 d) line, refl)
+extract {a} (rule.excluded {p} {async} d line test block) =
+    (excluded ((prefix a p async).0 d, line) ((possible p).0 test) ((exclusion p).0 block), refl)
+extract {a} (rule.rejected {p} {async} d line test _) =
+    (rejected ((prefix a p async).0 d, line) ((forced p).0 test), refl)
+extract {a} (rule.exhausted {p} {async} d line test pass form _ eq) =
+    (exhausted ((prefix a p async).0 d, line) ((possible p).0 test)
+        (λ h. pass ((exclusion p).1 h)) form eq, refl)
+extract (rule.rollback d weak miss) = (tried (read d) (decline weak miss), refl)
+extract {a} {b} (rule.missing d miss need eq) =
+    (tried (read d) (missing miss (grind only (need, annotation a b)) eq), refl)
+extract {a} {b} (rule.provisional d h) =
+    (tried (read d) (provisional h.0 h.1 ((annotation a b).0 h.2)), refl)
+extract {a} (rule.commit {x} d k take) = (tried (read d) (accept k take (annotation a x)), refl)
+
+finish : {a x b : Parser} {async sure ok : Bool} {r : Output} →
+    (h : Trial a x async sure ok) → Finish a async sure x ok b r → Children (requests h) → Run (arrow-probe a b r)
+finish h (decline weak miss) kids = node (rule.rollback (write h kids) weak miss) kids
+finish {a} {x} h (missing miss need eq) kids =
+    node (rule.missing (write h kids) miss (grind only (need, annotation a x)) eq) kids
+finish {a} {x} h (provisional weak brace flag) kids =
+    node (rule.provisional (write h kids) (weak, brace, (annotation a x).1 flag)) kids
+finish {a} {x} h (accept {flag} k take ret) kids =
+    let eq = bit {x = flag} ret (annotation a x) in
+    rw eq (node (rule.commit (write h kids) k take) kids)
+
+pub replay : {a b : Parser} {r : Output} → (h : Match a b r) → Children (calls h) → Run (arrow-probe a b r)
+replay {a} (absent miss) kids = node (rule.absent ((lead a false).1 (grind only (miss)))) kids
+replay {a} (newline {p} d line) kids = node (rule.newline ((prefix a p true).1 d) line) kids
+replay {a} (excluded {p} {async} d test block) kids =
+    node (rule.excluded ((prefix a p async).1 d.0) d.1 ((possible p).1 test) ((exclusion p).1 block)) kids
+replay {a} (rejected {p} {async} d test) kids =
+    node (rule.rejected ((prefix a p async).1 d.0) d.1 ((forced p).1 test) (project (kids _ refl))) kids
+replay {a} (exhausted {p} {async} d test pass form eq) kids =
+    node (rule.exhausted ((prefix a p async).1 d.0) d.1 ((possible p).1 test)
+        (λ h. pass ((exclusion p).0 h)) form (project (kids _ refl)) eq) kids
+replay (tried h done) kids = finish h done kids

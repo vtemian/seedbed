@@ -282,7 +282,7 @@ fn tag_error(p: &Parser, first: usize, depth: usize, error: Diagnostic) -> Diagn
 }
 
 #[total]
-fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
+pub(super) fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
     ensures { result ≡ forms.nameError head start p.now }
 {
     let code = match head {
@@ -359,7 +359,7 @@ fn declaration_step(p: &mut Parser) -> usize
 }
 
 #[total]
-fn starts_declaration(p: &Parser) -> bool
+pub(super) fn starts_declaration(p: &Parser) -> bool
     ensures prediction { predict.Declaration p.now result }
     ensures agreement { predictions.DeclarationAgreement p.now result }
     ensures compiler { declaration_test.Exact p.now result }
@@ -373,6 +373,7 @@ fn starts_declaration(p: &Parser) -> bool
         nodes: Vec::new(),
         depth: p.depth,
         tsx: p.tsx,
+        javascript: p.javascript,
         no_in: p.no_in,
         generator: p.generator,
         in_async: p.in_async,

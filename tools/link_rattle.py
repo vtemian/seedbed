@@ -242,7 +242,8 @@ def connect_entry(target):
     spec.write_text("pub mod NativeEntry\n" + spec.read_text())
     lexer = target / "src/lexer.rt"
     module = "Rattle.seedbed_python.specs.NativeEntry"
-    source = replace_once(lexer.read_text(), "ghost {", f"ghost {{ use {module} as entryRef }};\nghost {{")
+    text_import = "ghost { use Rattle.seedbed_python.specs.SourceText as source_text };"
+    source = replace_once(lexer.read_text(), text_import, f"ghost {{ use {module} as entryRef }};\n{text_import}")
     anchor = "\n{\n    check_text(source)?;"
     clause = """
     ensures model {
