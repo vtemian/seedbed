@@ -172,8 +172,8 @@ fn conflict(s: &[u8], start: usize) -> Token
     Token::bad(CONFLICT_MARKER_TRIVIA, start, i, 1185, start)
 }
 
-// Read the first mismatch across sixteen lanes, ignoring bytes beyond
-// the identifier. Short tails retain the scalar spelling check.
+// Load one candidate by hash and compare the identifier in sixteen lanes.
+// Short tails retain the scalar spelling check.
 #[inline(always)]
 #[total]
 pub(crate) fn lookup(s: &[u8], len: usize) -> usize
@@ -189,9 +189,8 @@ pub(crate) fn lookup(s: &[u8], len: usize) -> usize
     }
     let index = (7 * usize::from(s[0]) + 4 * usize::from(s[1])
         + 26 * usize::from(s[len - 1]) + 11 * len) % 512;
-    let slot = usize::from(SLOTS[index]);
-    prove! { slot ≡ get_or table.slots (table.hash (take len s.now)) 0 × slot < 85 };
-    let row = ROWS[slot];
+    let row = CANDIDATES[index];
+    prove! { row ≡ get_or compare.candidates index [] };
     prove! { row ≡ table.pick (take len s.now) × table.Valid row };
     let actual = u8x16::from_slice(s);
     let mismatch = actual.simd_ne(u8x16::from_array(row));
@@ -340,6 +339,16 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
 mod tests {
     use super::{general, lookup, scan, tokenize};
     use crate::kind::*;
+
+    #[test]
+    fn every_hash_selects_the_reference_row() {
+        for index in 0..512 {
+            let slot = usize::from(SLOTS[index]);
+            for i in 0..16 {
+                assert_eq!(CANDIDATES[index][i], ROWS[slot][i]);
+            }
+        }
+    }
 
     #[test]
     fn exact_keyword_and_colliding_identifiers() {

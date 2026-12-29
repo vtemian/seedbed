@@ -317,18 +317,18 @@ name-constructor_text-returns-clause-spelling known =
 
 
 pub lexer-lookup-prove : needs.lexer-lookup-prove-goal
-lexer-lookup-prove known =
+lexer-lookup-prove known = grind with_elements
+
+pub lexer-lookup-prove-2 : needs.lexer-lookup-prove-2-goal
+lexer-lookup-prove-2 known =
     let n = known.args.len in
     let s = known.args.s.now in
     let count = length-take_of_le n s known.requires in
     let hash : known.index.result ≡ table.hash (take n s) =
         grind (count, get_or-take n s 0 0 (grind), get_or-take n s 1 0 (grind),
             get_or-take n s (n - 1) 0 (grind), with_elements) in
-    (grind (hash, with_elements), grind (compare.bound known.index.result, with_elements))
-
-pub lexer-lookup-prove-2 : needs.lexer-lookup-prove-2-goal
-lexer-lookup-prove-2 known =
-    (grind with_elements, grind (compare.at-slot known.from-slot.result known.prove.1, with_elements))
+    let selected = compare.selection known.index.result (grind) in
+    (grind only (known.prove, hash, selected.0), grind only (known.prove, selected.1))
 
 pub lexer-lookup-returns-then-len-gt11-clause-spelling :
     needs.lexer-lookup-returns-then-len-gt11-clause-spelling-goal
@@ -344,7 +344,7 @@ lexer-lookup-sub-2-allowed known =
 pub lexer-lookup-returns-clause-spelling : needs.lexer-lookup-returns-clause-spelling-goal
 lexer-lookup-returns-clause-spelling known =
     let n = known.args.len in
-    let found = compare.word known.args.s.now known.element-value-2.value n
+    let found = compare.word known.args.s.now known.element-value.value n
         (grind) (grind) (grind) known.prove-2.1 known.prove-2.0 in
     grind (found, one_shifted n 64 (grind), with_elements)
 

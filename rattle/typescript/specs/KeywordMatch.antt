@@ -43,6 +43,18 @@ entry (_ ∷ xs) (suc i) h lt = entry xs i h.1 (grind only (lt))
 pub at-slot : (i : ℕ) → i < 85 → Valid (get_or rows i [])
 at-slot i = entry rows i valid
 
+abbrev candidate : ℕ → List ℕ
+candidate slot = get_or rows slot []
+
+abbrev pub candidates : List (List ℕ)
+candidates = map candidate slots
+
+pub selection : (i : ℕ) → i < 512 →
+    get_or candidates i [] ≡ candidate (get_or slots i 0) × Valid (get_or candidates i [])
+selection i lt =
+    let same = get_or-map_of_lt slots 0 [] i candidate lt in
+    (same, grind only (same, at-slot (get_or slots i 0) (bound i)))
+
 pub small : (w : List ℕ) → ((length w < 2) ⊎ (11 < length w)) → Classify w 80
 small w bad = miss (λ k h. grind only (bad, located h))
 
