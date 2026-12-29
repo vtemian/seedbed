@@ -1,0 +1,116 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, tree-Operator as Binary, tree-UnaryOperator as Unary,
+    tree-CmpOperator as Comparison, token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, tok, val, snoc, nil
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, true, false, ℕ, ◌≡◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+
+pub data Plan : Type 0 where
+    binary : List Binary → Rule → Rule → Option Rule → Plan
+    unary : List Unary → Rule → Rule → Plan
+    signed : Plan
+    comparison : Comparison → Plan
+
+abbrev pub plan : Rule → Option Plan
+plan (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) =
+    Some (binary [ rt.tree-Operator.Add, rt.tree-Operator.Sub ] py.r_signed_real_number py.r_imaginary_number None)
+plan (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) =
+    Some signed
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) =
+    Some (unary [ rt.tree-UnaryOperator.Not ] py.r_inversion py.r_comparison)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.Eq)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.NotEq)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.LtE)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.Lt)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.GtE)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.Gt)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.NotIn)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.In)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.IsNot)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) =
+    Some (comparison rt.tree-CmpOperator.Is)
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) =
+    Some (binary [ rt.tree-Operator.BitOr ] py.r_bitwise_or py.r_bitwise_xor (Some py.r_bitwise_xor))
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) =
+    Some (binary [ rt.tree-Operator.BitXor ] py.r_bitwise_xor py.r_bitwise_and (Some py.r_bitwise_and))
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) =
+    Some (binary [ rt.tree-Operator.BitAnd ] py.r_bitwise_and py.r_shift_expr (Some py.r_shift_expr))
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) =
+    Some (binary [ rt.tree-Operator.LShift, rt.tree-Operator.RShift ] py.r_shift_expr py.r_sum (Some py.r_sum))
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) =
+    Some (binary [ rt.tree-Operator.Add, rt.tree-Operator.Sub ] py.r_sum py.r_term (Some py.r_term))
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) =
+    Some (binary [ rt.tree-Operator.Mult, rt.tree-Operator.Div, rt.tree-Operator.FloorDiv,
+        rt.tree-Operator.Mod, rt.tree-Operator.MatMult ]
+        py.r_term py.r_factor (Some py.r_factor))
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) =
+    Some (unary [ rt.tree-UnaryOperator.UAdd, rt.tree-UnaryOperator.USub, rt.tree-UnaryOperator.Invert ]
+        py.r_factor py.r_power)
+plan (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) =
+    Some (binary [ rt.tree-Operator.Pow ] py.r_await_primary py.r_factor (Some py.r_await_primary))
+plan _ = None
+
+abbrev pub twoWords : Comparison → Bool
+twoWords rt.tree-CmpOperator.IsNot = true
+twoWords rt.tree-CmpOperator.NotIn = true
+twoWords _ = false
+
+abbrev combine : Span → Binary → Tree Value → Value
+combine s op (seq (snoc (snoc (snoc nil (val (ast.node a))) (tok _)) (val (ast.node b)))) =
+    ast.node (ast.binOp a op b s)
+combine _ _ _ = ast.none
+
+abbrev prefix : Span → Unary → Tree Value → Value
+prefix s op (seq (snoc (snoc nil (tok _)) (val (ast.node n)))) = ast.node (ast.unaryOp op n s)
+prefix _ _ _ = ast.none
+
+abbrev pair : Comparison → Bool → Tree Value → Value
+pair op false (seq (snoc (snoc nil (tok _)) (val (ast.node n)))) = ast.cmp op n
+pair op true (seq (snoc (snoc (snoc nil (tok _)) (tok _)) (val (ast.node n)))) = ast.cmp op n
+pair _ _ _ = ast.none
+
+abbrev pub build : Plan → Span → Tree Value → Value
+build (binary ops _ _ _) s (alt i t) = elim (get_elem? ops i) [
+  | Some op ↦ combine s op t
+  | None ↦ passOn t
+]
+build (unary ops _ _) s (alt i t) = elim (get_elem? ops i) [
+  | Some op ↦ prefix s op t
+  | None ↦ passOn t
+]
+build signed _ (alt zero t) = passOn t
+build signed s (alt (suc zero) t) = prefix s rt.tree-UnaryOperator.USub t
+build (comparison op) _ (alt zero t) = pair op (twoWords op) t
+build _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (plan r) [
+  | Some a ↦ build a (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (a : Plan) → plan r ≡ Some a →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build a (extra xs p q) t
+selected xs next r a chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → plan r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other
