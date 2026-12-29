@@ -1,0 +1,137 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ForwardActions use
+    Form, form, delegate, singleValue, groupChoice, parenthesized, named, arguments, afterToken,
+    lambdaParameter, parameter, typeParameters, suite, block
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, alternatives, choose, group as branch, alternative, none, atom,
+    ref, next, end, ahead, opt
+from RattleGenerated.Prelude use Option, Some, None, List, ℕ, true, false, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev source : Form → ℕ → Syntax Rule items → Option (List Rule)
+source delegate _ (next (ref r) end) = Some [ r ]
+source delegate _ (next (ahead true _) (next (ref r) end)) = Some [ r ]
+source singleValue zero (next (ref r) end) = Some [ r ]
+source groupChoice zero (next (atom _ false)
+    (next (choose (alternative (ref r) (alternative (ref s) none))) (next (atom _ false) end))) = Some [ r, s ]
+source parenthesized zero (next (atom _ false) (next (ref r) (next (atom _ false) end))) = Some [ r ]
+source named zero (next (ref r) end) = Some [ r ]
+source named (suc zero) (next (ref r) (next (ahead false _) end)) = Some [ r ]
+source arguments zero (next (ref r) (next (opt (atom _ false)) (next (ahead true _) end))) = Some [ r ]
+source afterToken zero (next (atom _ false) (next (ref r) end)) = Some [ r ]
+source lambdaParameter zero (next (ref r) (next (atom _ false) end)) = Some [ r ]
+source lambdaParameter (suc zero) (next (ref r) (next (ahead true _) end)) = Some [ r ]
+source parameter zero (next (ref r) (next (atom _ false) (next (opt (choose none)) end))) = Some [ r ]
+source parameter (suc zero) (next (ref r) (next (opt (choose none)) (next (ahead true _) end))) = Some [ r ]
+source typeParameters zero (next (atom _ false) (next (ref r) (next (atom _ false) end))) = Some [ r ]
+source suite zero (next (atom _ false) (next (atom _ true) (next (ref r) end))) = Some [ r ]
+source block zero (next (atom _ false) (next (atom _ false) (next (ref r) (next (atom _ false) end)))) = Some [ r ]
+source block (suc zero) (next (ref r) end) = Some [ r ]
+source _ _ _ = None
+
+abbrev join : Option (List Rule) → Option (List (List Rule)) → Option (List (List Rule))
+join (Some first) (Some rest) = Some (first ∷ rest)
+join _ _ = None
+
+unfoldable pub sources : Form → ℕ → Syntax Rule alternatives → Option (List (List Rule))
+sources _ _ none = Some []
+sources f i (alternative (branch seq) more) = join (source f i seq) (sources f (suc i) more)
+sources _ _ _ = None
+
+abbrev check : Form → Syntax Rule expr → Option (List (List Rule))
+check f (choose branches) = sources f 0 branches
+check _ _ = None
+
+abbrev pub Checked : Rule → Form → List (List Rule) → Type 0
+Checked r f calls = (form r ≡ Some f) × (check f (py.body r) ≡ Some calls)
+
+pub delegate_rules :
+    Checked py.r_annotated_rhs delegate [ [ py.r_yield_expr ], [ py.r_star_expressions ] ] ×
+    Checked py.r_compare_op_bitwise_or_pair delegate [ [ py.r_eq_bitwise_or ],
+    [ py.r_noteq_bitwise_or ], [ py.r_lte_bitwise_or ], [ py.r_lt_bitwise_or ], [ py.r_gte_bitwise_or ],
+    [ py.r_gt_bitwise_or ], [ py.r_notin_bitwise_or ], [ py.r_in_bitwise_or ], [ py.r_isnot_bitwise_or ],
+    [ py.r_is_bitwise_or ] ] ×
+    Checked py.r_import_stmt delegate [ [ py.r_import_name ], [ py.r_import_from ] ] ×
+    Checked py.r_compound_stmt delegate [ [ py.r_function_def ], [ py.r_if_stmt ],
+    [ py.r_class_def ], [ py.r_with_stmt ], [ py.r_for_stmt ], [ py.r_try_stmt ], [ py.r_while_stmt ],
+    [ py.r_match_stmt ] ] ×
+    Checked py.r_pattern delegate [ [ py.r_as_pattern ], [ py.r_or_pattern ] ] ×
+    Checked py.r_closed_pattern delegate [ [ py.r_literal_pattern ], [ py.r_capture_pattern ],
+    [ py.r_wildcard_pattern ], [ py.r_value_pattern ], [ py.r_group_pattern ], [ py.r_sequence_pattern ],
+    [ py.r_mapping_pattern ], [ py.r_class_pattern ] ] ×
+    Checked py.r_maybe_star_pattern delegate [ [ py.r_star_pattern ], [ py.r_pattern ] ]
+unfolding sources
+delegate_rules = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub singleValue_rules :
+    Checked py.r_lambda_params singleValue [ [ py.r_lambda_parameters ] ] ×
+    Checked py.r_params singleValue [ [ py.r_parameters ] ]
+unfolding sources
+singleValue_rules = ((refl, refl), (refl, refl))
+
+pub groupChoice_rules :
+    Checked py.r_group groupChoice [ [ py.r_yield_expr, py.r_named_expression ] ]
+unfolding sources
+groupChoice_rules = (refl, refl)
+
+pub parenthesized_rules :
+    Checked py.r_group_pattern parenthesized [ [ py.r_pattern ] ]
+unfolding sources
+parenthesized_rules = (refl, refl)
+
+pub named_rules :
+    Checked py.r_named_expression named [ [ py.r_assignment_expression ], [ py.r_expression ] ]
+unfolding sources
+named_rules = (refl, refl)
+
+pub arguments_rules :
+    Checked py.r_arguments arguments [ [ py.r_args ] ]
+unfolding sources
+arguments_rules = (refl, refl)
+
+pub afterToken_rules :
+    Checked py.r_annotation afterToken [ [ py.r_expression ] ] ×
+    Checked py.r_star_annotation afterToken [ [ py.r_star_expression ] ] ×
+    Checked py.r_default afterToken [ [ py.r_expression ] ] ×
+    Checked py.r_type_param_bound afterToken [ [ py.r_expression ] ] ×
+    Checked py.r_type_param_default afterToken [ [ py.r_expression ] ] ×
+    Checked py.r_type_param_starred_default afterToken [ [ py.r_star_expression ] ] ×
+    Checked py.r_guard afterToken [ [ py.r_named_expression ] ] ×
+    Checked py.r_double_star_pattern afterToken [ [ py.r_pattern_capture_target ] ] ×
+    Checked py.r_kwds afterToken [ [ py.r_param_no_default ] ] ×
+    Checked py.r_lambda_kwds afterToken [ [ py.r_lambda_param_no_default ] ]
+unfolding sources
+afterToken_rules =
+    ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl),
+     (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub lambdaParameter_rules :
+    Checked py.r_lambda_param_no_default lambdaParameter [ [ py.r_lambda_param ],
+    [ py.r_lambda_param ] ]
+unfolding sources
+lambdaParameter_rules = (refl, refl)
+
+pub parameter_rules :
+    Checked py.r_param_no_default parameter [ [ py.r_param ], [ py.r_param ] ] ×
+    Checked py.r_param_no_default_star_annotation parameter [
+    [ py.r_param_star_annotation ], [ py.r_param_star_annotation ] ]
+unfolding sources
+parameter_rules = ((refl, refl), (refl, refl))
+
+pub typeParameters_rules :
+    Checked py.r_type_params typeParameters [ [ py.r_type_param_seq ] ]
+unfolding sources
+typeParameters_rules = (refl, refl)
+
+pub suite_rules :
+    Checked py.r_else_block suite [ [ py.r_block ] ] ×
+    Checked py.r_finally_block suite [ [ py.r_block ] ]
+unfolding sources
+suite_rules = ((refl, refl), (refl, refl))
+
+pub block_rules :
+    Checked py.r_block block [ [ py.r_statements ], [ py.r_simple_stmts ] ]
+unfolding sources
+block_rules = (refl, refl)
