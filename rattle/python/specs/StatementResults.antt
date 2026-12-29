@@ -1,0 +1,90 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.ListActions as lists
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StatementActions use
+    actions, build, count, file, statement, line, assertStmt, raiseStmt, returnStmt, deleteStmt,
+    globalStmt, nonlocalStmt
+from RattleGenerated.Prelude use List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev unit : Value → Tree Value
+unit v = seq (snoc nil (val v))
+
+abbrev moduleOf : List Token → Action Value → Node → Node → Node → Value
+moduleOf xs next a b c =
+    let run = actions xs (lists.actions next) in
+    let row = run py.r_simple_stmts 0 4 (alt 1 (seq (snoc (snoc (snoc nil
+        (many (snoc (snoc nil (val (node a))) (val (node b))))) absent) (tok 3)))) in
+    let first = run py.r_statement 0 4 (alt 1 (unit row)) in
+    let second = run py.r_statement 4 8 (alt 0 (unit (node c))) in
+    let body = run py.r_statements 0 8 (alt 0 (seq (snoc nil (many (snoc (snoc nil (val first)) (val second)))))) in
+    run py.r_file 0 9 (alt 0 (seq (snoc (snoc nil (present (val body))) (tok 8))))
+
+pub source_order : (xs : List Token) (next : Action Value) (a b c : Node) →
+    moduleOf xs next a b c ≡ node (ast.moduleNode (children [ a, b, c ]))
+unfolding lists.gather
+source_order _ _ _ _ _ = refl
+
+pub root : (s : Span) (i : ℕ) (ns : List Node) (v : Value) →
+    build file s (alt 0 (seq (snoc (snoc nil absent) (tok i)))) ≡ node (ast.moduleNode ast.nil) ×
+    build file s (alt 0 (seq (snoc (snoc nil (present (val (nodes ns)))) (tok i)))) ≡
+        node (ast.moduleNode (children ns)) ×
+    build statement s (alt 1 (unit v)) ≡ v
+root _ _ _ _ = (refl, refl, refl)
+
+pub wrap : (xs : List Token) (next : Action Value) (p q : ℕ) (n : Node) (ns : List Node) →
+    actions xs next py.r_simple_stmt p q (alt 2 (unit (node n))) ≡ node (ast.expr n (extra xs p q)) ×
+    actions xs next py.r_simple_stmt p q (alt 2 (unit (nodes ns))) ≡ nodes ns ×
+    actions xs next py.r_simple_stmt p q (alt 6 (seq (snoc (snoc nil empty) (val (node n))))) ≡ node n ×
+    actions xs next py.r_yield_stmt p q (alt 0 (unit (node n))) ≡ node (ast.expr n (extra xs p q))
+wrap _ _ _ _ _ _ = (refl, refl, refl, refl)
+
+pub lines : (s : Span) (n : Node) (i : ℕ) (t : Tree Value) (xs : lists.Items) →
+    build line s (alt 0 (seq (snoc (snoc (snoc nil (val (node n))) empty) (tok i)))) ≡ nodes [ n ] ×
+    build line s (alt 1 (seq (snoc (snoc (snoc nil (many xs)) (present t)) (tok i)))) ≡ nodes (lists.nodesOf xs) ×
+    build deleteStmt s (alt 0 (seq (snoc (snoc (snoc nil (tok i)) (val (nodes [ n ]))) empty))) ≡
+        node (ast.deleteStmt (children [ n ]) s)
+lines _ _ _ _ _ = (refl, refl, refl)
+
+abbrev argument : Node → Tree Value → Tree Value
+argument a t = alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (val (node a))) t))
+
+abbrev suffix : Node → Tree Value
+suffix b = present (seq (snoc (snoc nil (tok 1)) (val (node b))))
+
+pub optional : (s : Span) (a b : Node) →
+    build raiseStmt s (argument a (suffix b)) ≡ node (ast.raise (ast.present a) (ast.present b) s) ×
+    build raiseStmt s (argument a absent) ≡ node (ast.raise (ast.present a) ast.absent s) ×
+    build raiseStmt s (alt 1 (seq (snoc nil (tok 0)))) ≡ node (ast.raise ast.absent ast.absent s) ×
+    build assertStmt s (argument a (suffix b)) ≡ node (ast.assertStmt a (ast.present b) s) ×
+    build assertStmt s (argument a absent) ≡ node (ast.assertStmt a ast.absent s)
+optional _ _ _ = (refl, refl, refl, refl, refl)
+
+abbrev result : Tree Value → Tree Value
+result t = alt 0 (seq (snoc (snoc nil (tok 0)) t))
+
+pub returns : (s : Span) (a : Node) →
+    build returnStmt s (result (present (val (node a)))) ≡ node (ast.returnStmt (ast.present a) s) ×
+    build returnStmt s (result absent) ≡ node (ast.returnStmt ast.absent s) ×
+    build returnStmt s (result (suffix a)) ≡ ast.none ×
+    build assertStmt s (argument a (present (val (node a)))) ≡ ast.none ×
+    build raiseStmt s (argument a empty) ≡ ast.none
+returns _ _ = (refl, refl, refl, refl, refl)
+
+pub names : (s : Span) (u v : Tree Value) →
+    build globalStmt s (result (many (snoc (snoc nil u) v))) ≡ node (ast.globalStmt 2 s) ×
+    build nonlocalStmt s (result (many (snoc nil u))) ≡ node (ast.nonlocalStmt 1 s)
+unfolding count
+names _ _ _ = (refl, refl)
+
+pub malformed : (s : Span) (n : Node) →
+    build file s (alt 0 (seq (snoc (snoc nil (present (val (node n)))) (tok 0)))) ≡ ast.none ×
+    build statement s (alt 0 (unit (nodes [ n ]))) ≡ ast.none ×
+    build line s (alt 0 (seq (snoc (snoc nil (val (node n))) (tok 0)))) ≡ ast.none ×
+    build deleteStmt s (result (val (nodes [ n ]))) ≡ ast.none
+malformed _ _ = (refl, refl, refl, refl)

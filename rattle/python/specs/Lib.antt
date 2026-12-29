@@ -67,7 +67,10 @@ pub mod PythonGrammar
 pub mod RuleAgreement
 pub mod RuleAgreementExamples
 pub mod SourceText
+pub mod StatementActions
+pub mod StatementResults
 pub mod Statements
+pub mod StatementShapes
 pub mod StreamExamples
 pub mod StringBody
 pub mod Strings
