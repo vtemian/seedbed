@@ -19,7 +19,11 @@ use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.StringToken as literals
 use Rattle.seedbed_python.specs.Interpolation as interpolated
 use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
+use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
 from Rattle.seedbed_python.crate.needs use
+    parser-parse_rule-returns-in_err-state-clause-keywords-goal,
+    parser-parse_rule-returns-in_err-found-clause-keywords-goal,
+    parser-parse_rule-returns-clause-keywords-goal,
     parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal,
     parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar-goal,
     parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar-goal,
@@ -172,6 +176,27 @@ from std.Path use subst, sym, ◌≡◌, ◌∙◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-parse_rule-returns-in_err-state-clause-keywords {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-keywords known k which ready fuel =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-keywords {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-keywords known =
+    keyword_route.dispatch known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.grammar
+
+pub parser-parse_rule-returns-clause-keywords {𝓁} : parser-parse_rule-returns-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-clause-keywords known =
+    keyword_route.dispatch known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.grammar
 
 pub parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
 parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar known =

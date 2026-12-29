@@ -7,6 +7,7 @@ from Rattle.seedbed_python.specs.Peg use
     Reply, Reader, Tree, hit, miss, timeout, alt, seq, snoc, nil, tok, terminal, read, branch,
     sequence, choice, action
 from Rattle.seedbed_python.specs.Statements use Append, Keyword, Step
+from Rattle.seedbed_python.specs.ParserInput use EndOffset
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Some, false, true, inl, inr, refl, ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from native.List use get_elem?
@@ -58,6 +59,19 @@ build _ _ _ _ _ = None
 abbrev pub run : Key → List Token → ℕ → ℕ → Reply (Option Node)
 run _ _ zero _ = timeout
 run k xs (suc _) p = action (build k xs) (body k xs) p
+
+pub extent : (k : Key) (xs : List Token) (fuel : ℕ) (node : Node) (q n : ℕ) →
+    run k xs (suc fuel) 0 ≡ hit (Some node) q → EndOffset xs 0 q n → (q ≡ 1) × (n ≡ node.range.end)
+unfolding choice sequence
+extent k [] fuel node q n h end = absurd (grind only h)
+extent k (t ∷ ts) fuel node q n h end =
+    let split : (accept k t.kind ≡ true) ⊎ (accept k t.kind ≡ false) = grind in
+    elim split [
+      | inl same ↦
+          let found : (node ≡ leaf k t) × (q ≡ 1) = grind only (same, h) in
+          (found.1, grind only (found, end.0))
+      | inr other ↦ absurd (grind only (other, h))
+    ]
 
 abbrev pub Agrees : Parser → Parser → Step → Reply (Option Node) → Type 0
 Agrees old new r miss = (r ≡ Ok None) × (new ≡ old)

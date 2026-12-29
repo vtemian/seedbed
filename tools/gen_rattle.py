@@ -134,22 +134,37 @@ def tree_contracts(tree: str) -> str:
     {{{after}"""
 
 
+def dispatch_contracts(dispatch: Path) -> str:
+    text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
+    text = text.replace(
+        gen_parser_frames.CLAUSE,
+        gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
+    )
+    for owner, selector in (("StatementRule", "statement"), ("Rule", "key")):
+        start = text.index(f"impl {owner} {{")
+        stop = text.index("\n}", start)
+        frame = text.index(gen_parser_frames.CLAUSE, start, stop) + len(gen_parser_frames.CLAUSE)
+        clause = (f"\n        ensures grammar {{ keyword_route.Routed (keyword_route.{selector} self)"
+                  " state.old state.new pos budget result }")
+        text = text[:frame] + clause + text[frame:]
+    return text.replace(
+        "impl StatementRule {",
+        "ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };\n\nimpl StatementRule {",
+    )
+
+
 def outputs() -> dict[Path, str]:
     xid, xid_data = xid_files()
     definitions = gen_tree.read_module(gen_tree.SOURCE.read_text())
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
     fields = gen_tree.FieldsRenderer(definitions).render(set())
     dispatch = ROOT / "src/parser/dispatch.rt"
-    dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
     return {
         ROOT / "src/lexer/xid.rt": xid,
         ROOT / "specs/XidData.antt": xid_data,
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
-        dispatch: dispatch_text.replace(
-            gen_parser_frames.CLAUSE,
-            gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
-        ),
+        dispatch: dispatch_contracts(dispatch),
     }
 
 
