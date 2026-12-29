@@ -24,14 +24,24 @@ impl Token {
         Self { kind, start, end, code: 0, offset: 0 }
     }
 
-    pub(crate) fn fail(mut self, code: usize, offset: usize) -> Self {
+    #[total]
+    pub(crate) fn fail(mut self, code: usize, offset: usize) -> Self
+        ensures {
+            result.start ≡ self.start × result.end ≡ self.end × result.kind ≡ self.kind ×
+            result.code ≡ code × result.offset ≡ offset
+        }
+    {
         self.code = code;
         self.offset = offset;
         self
     }
 }
 
-fn digits(s: &[u8], start: usize) -> usize {
+#[total]
+fn digits(s: &[u8], start: usize) -> usize
+    requires { start ≤ length s.now }
+    ensures { start ≤ result × result ≤ length s.now }
+{
     let mut i = scan_digits(s, start);
     while at(s, i) == b'_' {
         i = scan_digits(s, i + 1);
@@ -39,7 +49,14 @@ fn digits(s: &[u8], start: usize) -> usize {
     i
 }
 
-fn number(s: &[u8], start: usize) -> Token {
+#[total]
+fn number(s: &[u8], start: usize) -> Token
+    requires { start < length s.now }
+    ensures {
+        result.start ≡ start × start < result.end × result.end ≤ length s.now ×
+        ((result.kind ≡ 14) ⊎ (result.kind ≡ 15))
+    }
+{
     let base = if s[start] == b'0' {
         match at(s, start + 1) {
             b'x' => 16,
@@ -70,7 +87,7 @@ fn number(s: &[u8], start: usize) -> Token {
         if error > 0 { return t.fail(3, error); }
         return t;
     }
-    i = digits(s, i);
+    i = digits(s, start + 1);
     let mut kind = INTEGER;
     if at(s, i) == b'.' && at(s, i + 1) != b'.' && !starts(s, i + 1) {
         i = digits(s, i + 1);
@@ -80,16 +97,20 @@ fn number(s: &[u8], start: usize) -> Token {
         kind = FLOAT;
         i += 1;
         if matches!(at(s, i), b'+' | b'-') { i += 1; }
-        while at(s, i) == b'_' { i += 1; }
-        if !at(s, i).is_ascii_digit() {
-            return Token::new(kind, start, suffix(s, i)).fail(3, i);
+        let mut exponent = i;
+        while at(s, exponent) == b'_' { exponent += 1; }
+        if !at(s, exponent).is_ascii_digit() {
+            return Token::new(kind, start, suffix(s, exponent)).fail(3, exponent);
         }
-        i = digits(s, i);
+        i = digits(s, exponent);
     }
     Token::new(kind, start, suffix(s, i))
 }
 
-fn hex(b: u8) -> u32 {
+#[total]
+fn hex(b: u8) -> u32
+    ensures { result ≤ 16 × (b ≡ 0 → result ≡ 16) }
+{
     match b {
         b'0'..=b'9' => u32::from(b - b'0'),
         b'a'..=b'f' => u32::from(b - b'a') + 10,
@@ -98,7 +119,11 @@ fn hex(b: u8) -> u32 {
     }
 }
 
-fn escape(s: &[u8], i: usize, kind: usize) -> Option<usize> {
+#[total]
+fn escape(s: &[u8], i: usize, kind: usize) -> Option<usize>
+    requires { i ≤ length s.now }
+    ensures { (end : ℕ) → result ≡ Some end → i < end × end ≤ length s.now }
+{
     let c = at(s, i);
     let bytes = matches!(kind, BYTE | BYTE_STRING);
     if c == b'x' {
@@ -111,7 +136,7 @@ fn escape(s: &[u8], i: usize, kind: usize) -> Option<usize> {
     }
     if c == b'u' && !bytes && at(s, i + 1) == b'{' {
         let mut j = i + 2;
-        let mut digits = 0;
+        let mut digits = 0usize;
         let mut value = 0u32;
         while j < s.len() && s[j] != b'}' {
             if s[j] != b'_' || digits == 0 {
@@ -138,10 +163,17 @@ fn escape(s: &[u8], i: usize, kind: usize) -> Option<usize> {
     None
 }
 
-fn quoted(s: &[u8], start: usize, quote: usize, kind: usize, hashes: usize) -> Token {
+#[total]
+fn quoted(s: &[u8], start: usize, quote: usize, kind: usize, hashes: usize) -> Token
+    requires { start ≤ quote × quote < length s.now }
+    ensures {
+        result.start ≡ start × start < result.end × result.end ≤ length s.now ×
+        result.kind ≡ kind
+    }
+{
     let raw = matches!(kind, RAW_STRING..=RAW_C_STRING);
     let mut i = quote + 1;
-    let mut units = 0;
+    let mut units = 0usize;
     let mut error = 0;
     while i < s.len() {
         let b = s[i];
@@ -178,7 +210,14 @@ fn quoted(s: &[u8], start: usize, quote: usize, kind: usize, hashes: usize) -> T
     Token::new(kind, start, i).fail(4, start)
 }
 
-fn raw_name(s: &[u8], start: usize, i: usize, kind: usize) -> Token {
+#[total]
+fn raw_name(s: &[u8], start: usize, i: usize, kind: usize) -> Token
+    requires { start ≤ i × i < length s.now }
+    ensures {
+        result.start ≡ start × start < result.end × result.end ≤ length s.now ×
+        result.kind ≡ kind
+    }
+{
     let end = word(s, i);
     let t = Token::new(kind, start, end);
     match &s[i..end] {
@@ -187,7 +226,13 @@ fn raw_name(s: &[u8], start: usize, i: usize, kind: usize) -> Token {
     }
 }
 
-pub fn read(s: &[u8], i: usize) -> Option<Token> {
+#[total]
+pub fn read(s: &[u8], i: usize) -> Option<Token>
+    ensures {
+        (t : types.literal-Token) → result ≡ Some t →
+            t.start ≡ i × i < t.end × t.end ≤ length s.now × ¬ (t.kind ≡ 1)
+    }
+{
     if i >= s.len() { return None; }
     let b = s[i];
     let next = at(s, i + 1);
@@ -240,6 +285,23 @@ mod tests {
         let Some(t) = read(s, 0) else { assert!(false); return; };
         assert_eq!((t.kind, t.end), (kind, end));
         assert_eq!(t.code, code);
+    }
+
+    #[test]
+    fn read_progress_at_offsets() {
+        let s = b".9__2e-__2 .r#type .\xce\x94z .cr##\"q\"## .# .0x_ .1e_ .br#\"open";
+        let mut i = 0;
+        while i <= s.len() {
+            if let Some(t) = read(s, i) {
+                assert_eq!(t.start, i);
+                assert!(i < t.end && t.end <= s.len() && t.kind != END_OF_FILE);
+            }
+            i += 1;
+        }
+        expect(b"\xce\x94a9", IDENT, 4, 0);
+        expect(b"r#\xce\x94a9", RAW_IDENT, 6, 0);
+        expect(b"7_8.1e+__2", FLOAT, 10, 0);
+        expect(b"1e_", FLOAT, 3, 3);
     }
 
     #[test]

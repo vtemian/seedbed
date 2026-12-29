@@ -1,21 +1,32 @@
+pub mod ArenaExamples
+pub mod ArenaGrowth
+pub mod ArenaRead
+pub mod Ast
+pub mod AstExamples
+pub mod AstMeaning
+pub mod AstSpans
 pub mod BatchCursor
 pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters
 pub mod EndOfInput
 pub mod Future
+pub mod Grammar
 pub mod Identifier
 pub mod Indentation
 pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
 pub mod InterpolationExamples
+pub mod KeywordDispatch
 pub mod KeywordGrammar
 pub mod Keywords
 pub mod LexerStep
 pub mod Lines
 pub mod Marks
 pub mod Memo
+pub mod MemoCorrect
+pub mod MemoExamples
 pub mod NameFile
 pub mod Names
 pub mod NameToken
@@ -26,7 +37,19 @@ pub mod Operators
 pub mod OperatorToken
 pub mod ParserInput
 pub mod Peg
+pub mod PegBounds
 pub mod PegExamples
+pub mod PegFuel
+pub mod PegRank
+pub mod PegRules
+pub mod PegRuleExamples
+pub mod PegRunBounds
+pub mod PegStability
+pub mod PegSyntax
+pub mod PegTermination
+pub mod PythonGrammar
+pub mod RuleAgreement
+pub mod RuleAgreementExamples
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples
@@ -51,6 +74,7 @@ from Rattle.core.specs.Sequences.Slice use between
 from Rattle.core.specs.Text.Str use IsAscii
 from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
 from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token, Dedent
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends
 from Rattle.seedbed_python.specs.Memo use Valid, empty_row, no_panic, row
 from Rattle.seedbed_python.specs.ParserInput use Started, started_valid
 from native.List use
@@ -102,6 +126,9 @@ Grow old new =
     IsPrefix old.arena.cmp_operators new.arena.cmp_operators ×
     IsPrefix old.arena.optional_lists new.arena.optional_lists ×
     IsPrefix old.arena.identifiers new.arena.identifiers
+
+pub arena_grows : (old new : Parser) → Grow old new → Extends old.arena new.arena
+arena_grows old new h = (h.1, h.2, h.3, h.4, h.5)
 
 pub grows : (old new : Parser) → Preserves old new → Grow old new
 grows old new h =

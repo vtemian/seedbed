@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, operand, modifiers, property-name, method as member
+from Rattle.seedbed_typescript.specs.MemberChoice use Accessor, Callable
+from Rattle.seedbed_typescript.specs.AtomDecision use Context
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, Expected
+
+abbrev pub Marker : ℕ → Parser → Parser → Type 0
+Marker k a b = (a.token.kind ≡ k → b ≡ leaf k a) × (¬ (a.token.kind ≡ k) → b ≡ a)
+
+abbrev pub Start : Parser → Parser → Parser → ℕ → Type 0
+Start a p q k = ¬ (a.token.kind ≡ 26) × Accessor p q k
+
+abbrev pub Ordinary : Parser → Parser → Bool → Parser → Type 0
+Ordinary a p gen q = (z : Parser) × Start a p z 175 × (gen ≡ true ↔ z.token.kind ≡ 42) × Marker 42 z q
+
+abbrev pub Key : Parser → Parser → Bool → Parser → Bool → Parser → Parser → Type 0
+Key a p gen q short x y = Ordinary a p gen q × Context q q.token.kind short ×
+    (z : Parser) × Marker 58 x z × Marker 54 z y
+
+abbrev pub Field : Parser → Parser → Parser → Bool → Parser → Parser → Type 0
+Field a p q short x y = Key a p false q short x y × ¬ Callable false y
+
+abbrev pub Return : Parser → Parser → Parser → Step → Type 0
+Return a x b r = elim r [ | Ok _ ↦ b ≡ record x { no_in = a.no_in } | Err _ ↦ b ≡ x ]
+
+abbrev pub Build : Parser → ℕ → Parser → Step → Parser
+Build a k x r = elim r [ | Ok _ ↦ close (mark a) k x | Err _ ↦ x ]
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    spread : {x b : Parser} {r : Step} →
+        a.token.kind ≡ 26 → b ≡ Build a 306 x r → Match a b r
+    modifier-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) → Match a b (Err e)
+    accessor-error : {p q b : Parser} {async : Bool} {k : ℕ} {e : Diagnostic} →
+        Start a p q k → ¬ (k ≡ 175) → Match a b (Err e)
+    accessor : {p q x y b : Parser} {async : Bool} {k : ℕ} {r : Step} →
+        Start a p q k → ¬ (k ≡ 175) → Return a y b r → Match a b r
+    name-error : {p q b : Parser} {async gen : Bool} {e : Diagnostic} →
+        Ordinary a p gen q → Match a b (Err e)
+    method : {p q x y z b : Parser} {async gen short : Bool} {r : Step} →
+        Key a p gen q short x y → Callable gen y → Return a z b r → Match a b r
+    shorthand : {p q x y z b : Parser} {async : Bool} {r : Step} →
+        Field a p q true x y → ¬ (y.token.kind ≡ 59) →
+        (¬ (y.token.kind ≡ 64) → z ≡ y × r ≡ Ok tt) →
+        Return a (Build a 305 z r) b r → Match a b r
+    missing-colon : {p q x y b : Parser} {async : Bool} {e : Diagnostic} →
+        Field a p q false x y → Expected 59 y b (Err e) → Match a b (Err e)
+    value : {p q x y u z b : Parser} {async short : Bool} {r : Step} →
+        Field a p q short x y → Expected 59 y u (Ok tt) → Return a (Build a 304 z r) b r → Match a b r
+
+abbrev pub prefix : Parser → Parser → Bool → Calls
+prefix a p async = one (modifiers false a p (Ok async))
+
+abbrev pub key : Parser → Parser → Bool → Parser → Parser → Calls
+key a p async q x = both (prefix a p async) (one (property-name q x (Ok tt)))
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} (spread {x} {r} _ _) = one (operand (next a) x r)
+calls {a} (modifier-error {b} {e} _) = one (modifiers false a b (Err e))
+calls {a} (accessor-error {p} {q} {b} {async} {e} _ _) =
+    both (prefix a p async) (one (property-name q b (Err e)))
+calls {a} (accessor {p} {q} {x} {y} {async} {k} {r} _ _ _) =
+    both (prefix a p async)
+        (both (one (property-name q x (Ok tt))) (one (member (mark a) k false false true false x y r)))
+calls {a} (name-error {p} {q} {b} {async} {e} _) = both (prefix a p async) (one (property-name q b (Err e)))
+calls {a} (method {p} {q} {x} {y} {z} {async} {gen} {r} _ _ _) =
+    both (key a p async q x) (one (member (mark a) 175 async gen true false y z r))
+calls {a} (shorthand {p} {q} {x} {y} {z} {async} {r} _ _ _ _) =
+    both (key a p async q x) (guarded y.token.kind 64 (λ _. one (operand (record (leaf 64 y) { no_in = false }) z r)))
+calls {a} (missing-colon {p} {q} {x} {async} _ _) = key a p async q x
+calls {a} (value {p} {q} {x} {u} {z} {async} {r} _ _ _) =
+    both (key a p async q x) (one (operand (record u { no_in = false }) z r))

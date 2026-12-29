@@ -1,0 +1,1 @@
+'\N{KEYCAP DIGIT ONE}'

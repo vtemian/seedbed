@@ -3,12 +3,11 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PYTHON_MODULE = r"(?!(?:CSS|TypeScript)(?:/|\.lean$)).*\.lean"
 GROUPS = {
     "Rust": {
         "program": r"crates/seedbed_python/src/.*\.rs",
-        "specification": "lean/Spec/" + PYTHON_MODULE,
-        "proofs": "lean/Proofs/" + PYTHON_MODULE,
+        "specification": r"lean/Spec/(?!(?:CSS|Rust|TypeScript)(?:/|\.lean$)).*\.lean",
+        "proofs": r"lean/Proofs/(?!(?:CSS|Rust|TypeScript)(?:/|\.lean$)).*\.lean",
         "generated model": r"lean/SeedbedPython/.*\.lean",
     },
     "Rattle": {

@@ -3,6 +3,10 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
+    rule-returns-clause-keywords-goal,
+    rule-returns-clause-generated-goal,
+    rule-returns-clause-eventual-goal,
+    rule-returns-clause-exact-goal,
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
     tokenizers-returns-clause-well_formed-goal,
@@ -17,11 +21,49 @@ from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
+from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
+from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
+from Rattle.seedbed_python.specs.KeywordGrammar use action_for
+from Rattle.seedbed_python.specs.ParserInput use filtered
 from Rattle.seedbed_python.specs.StreamExamples use if_name, bad_join
 from Rattle.seedbed_python.specs.TokenStream use exact, determines, result_iff
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
-from RattleGenerated.Prelude use false, true
-from std.Path use subst
+from Prim.Native.Nat use suc
+from RattleGenerated.Prelude use false, true, refl
+from std.Path use subst, sym
+
+pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
+rule-returns-clause-keywords known k which ready fuel =
+    known.parse_rule.ensures.keywords k (grind only (which, selects k)) ready fuel
+
+pub rule-returns-clause-generated {𝓁} : rule-returns-clause-generated-goal {𝓁}
+rule-returns-clause-generated known k which ready fuel =
+    let s = known.args.source.now in
+    let tokens = known.args.tokens.now in
+    let xs = filtered tokens in
+    let a = known.parse_rule in
+    let public = subst (λ r. Public tokens r a.result) which a.ensures.keywords in
+    subst (λ r. Matches a.result (parse s xs (action_for xs) (suc fuel) r 0)) (sym which)
+      (generated s tokens k a.result public ready fuel)
+
+pub rule-returns-clause-eventual {𝓁} : rule-returns-clause-eventual-goal {𝓁}
+rule-returns-clause-eventual known k which ready =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let r = known.args.which in
+    let out = parse s xs (action_for xs) 1 r 0 in
+    let matches = rule-returns-clause-generated known k which ready 0 in
+    (out, of_fuel s xs (action_for xs) 1 r 0 out (grind only matches) refl, matches)
+
+pub rule-returns-clause-exact {𝓁} : rule-returns-clause-exact-goal {𝓁}
+rule-returns-clause-exact known k which ready out =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let r = known.args.which in
+    let a = known.parse_rule.result in
+    let found = rule-returns-clause-eventual known k which ready in
+    (λ h. subst (Answer s xs (action_for xs) r 0) (matches_unique a found.0 out found.2 h) found.1,
+     λ h. subst (Matches a) (unique s xs (action_for xs) r 0 found.0 out found.1 h) found.2)
 
 pub tokenizers-returns-clause-agreement {𝓁} : tokenizers-returns-clause-agreement-goal {𝓁}
 tokenizers-returns-clause-agreement known =

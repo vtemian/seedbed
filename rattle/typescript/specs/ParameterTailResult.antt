@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌↔◌, ◌≤◌
+mod ParameterTailResult (mode : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal
+from Rattle.seedbed_typescript.specs.PhraseGrammar use Tree, derive, replay
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.SignatureRows use Children
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.ParameterTailGrammar use Expression, children, Tail, requests
+from Rattle.seedbed_typescript.specs.ParameterTailCorrespondence use expression, scratch, extract, restore
+from Rattle.seedbed_typescript.specs.ConstraintProof use agree-expression, agree, plan
+use Rattle.seedbed_typescript.specs.ConstraintReplay as lift
+use Rattle.seedbed_typescript.specs.DefaultDriver as driver
+
+abbrev Trees : ℕ → Calls → Type 0
+Trees cap calls = (g : Goal) → Need calls g → Tree cap g
+
+abbrev pub Fallback : Parser → Rule
+Fallback a cap b r = (h : Expression cap mode a b r) × Trees cap (children cap h)
+
+abbrev pub Spec : Parser → Rule
+Spec a cap b r = (h : Tail cap mode a b r) × Trees cap (requests cap h)
+
+pub value : (cap : ℕ) {a b : Parser} {r : Step} → driver.Expression cap mode a b r ↔ Fallback a cap b r
+value cap =
+    (λ d. let h = expression cap d.0 in (h.0, λ g j. derive cap (d.1 g (rw (← h.1) j))),
+     λ h. let d = scratch cap h.0 (λ g j. replay cap (h.1 g j)) in
+        (d.0, λ g j. replay cap (h.1 g (rw (← d.1) j))))
+
+pub tail : (cap : ℕ) {a b : Parser} {r : Step} → driver.Tail cap mode a b r ↔ Spec a cap b r
+tail cap =
+    (λ d. let h = extract cap d.0 in (h.0, λ g j. derive cap (d.1 g (rw (← h.1) j))),
+     λ h. let d = restore cap h.0 (λ g j. replay cap (h.1 g j)) in
+        (d.0, λ g j. replay cap (h.1 g (rw (← d.1) j))))
+
+single : (a : Parser) → Determined (Fallback a)
+single a cap b r h c s k =
+    let d = (value cap {a = a} {b = b} {r = r}).1 h in
+    let u = (value cap {a = a} {b = c} {r = s}).1 k in
+    agree-expression cap mode a b c r s d.0 (λ g j. agreement cap (d.1 g j)) u.0 u.1
+
+unique : (a : Parser) → Determined (Spec a)
+unique a cap b r h c s k =
+    let d = (tail cap {a = a} {b = b} {r = r}).1 h in
+    let u = (tail cap {a = a} {b = c} {r = s}).1 k in
+    agree cap mode a b c r s (plan cap true d.0 (λ g j. agreement cap (d.1 g j))) (plan cap false u.0 u.1)
+
+move : {lo hi : ℕ} {old new : Calls} → lo ≤ hi → Carries old new → Children lo old → Children hi new
+move le carried kids g j =
+    let k = (read carried).0 g j in run le (kids g k.0) k.1
+
+again : (a : Parser) → Replay (Fallback a)
+again a cap hi b r h clear le =
+    let d = (value cap {a = a} {b = b} {r = r}).1 h in
+    let x = lift.expression le clear d.0 in
+    (value hi {a = a} {b = b} {r = r}).0 (x.0, move le x.1 d.1)
+
+repeat : (a : Parser) → Replay (Spec a)
+repeat a cap hi b r h clear le =
+    let d = (tail cap {a = a} {b = b} {r = r}).1 h in
+    let x = lift.tail le clear d.0 in
+    (tail hi {a = a} {b = b} {r = r}).0 (x.0, move le x.1 d.1)
+
+pub saved : (cap : ℕ) (a : Parser) → Ready cap 6 a → Answer (Fallback a) cap
+saved cap a cur =
+    let pre = (inputs cap (cost cap 2 a)).1 in
+    let d = driver.total cap mode a cur (pre.0.1, pre.1) in
+    (d.0, d.1, (value cap {a = a} {b = d.0} {r = d.1}).0 d.2, d.3.2)
+
+pub answer : (cap : ℕ) (a : Parser) → Ready cap 6 a → Answer (Spec a) cap
+answer cap a cur =
+    let pre = (inputs cap (cost cap 3 a)).1 in
+    let d = driver.parameter cap mode a cur (pre.0.1, pre.1) in
+    (d.0, d.1, (tail cap {a = a} {b = d.0} {r = d.1}).0 d.2, d.3.2)
+
+abbrev pub ExpressionResult : ℕ → Parser → Parser → Step → Type 0
+ExpressionResult cap a b r = Verified (Fallback a) cap b r (Ready cap 6 a)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r = Verified (Spec a) cap b r (Ready cap 6 a)
+
+pub fallback : {cap : ℕ} {a b : Parser} {r : Step} → driver.Expression cap mode a b r → ExpressionResult cap a b r
+fallback {cap} {a} {b} {r} d =
+    actual (Fallback a) (single a) (again a) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a}
+        ((value cap {a = a} {b = b} {r = r}).0 d) (saved cap a)
+
+pub checked : {cap : ℕ} {a b : Parser} {r : Step} → driver.Tail cap mode a b r → Result cap a b r
+checked {cap} {a} {b} {r} d =
+    actual (Spec a) (unique a) (repeat a) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a}
+        ((tail cap {a = a} {b = b} {r = r}).0 d) (answer cap a)

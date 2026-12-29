@@ -1,3 +1,4 @@
+import __future__
 import re
 import tempfile
 import unicodedata
@@ -20,6 +21,7 @@ import native_keywords
 import native_lists
 import native_model
 import native_rules
+import native_unicode
 import native_xid
 import port_runtime
 
@@ -631,6 +633,31 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.conversion_letter-letter.ensures.model", body)
         self.assertNotIn("check-conversion_name_ok-returns-then-not-all_ascii", proof)
 
+    def test_unicode_certificate_binds_each_page_to_its_extracted_array(self):
+        source = (native_model.link.RATTLE / "src/check/unicode.rt").read_text()
+        names = ["pages", *(f"page_{i}" for i in range(128))]
+        data = {
+            name: {"body": f"{name} =\n  Array-make ⦃cα = code⦄ closed-abcd (xs_{name}) size_{name}",
+                   "uses": [["closed-abcd", "ml.SeedbedPython.FunsPart001"],
+                            ["closed-1234", "ml.Mathlib.Algebra.Group.Nat.Defs"]],
+                   "term_uses": [[f"size_{name}", "ml.SeedbedPython.FunsPart002"]]}
+            for name in names
+        }
+        proof = native_unicode.certificate("", source, data)
+        self.assertIn("closed-abcd as width, pages", proof)
+        self.assertIn("from ml.Mathlib.Algebra.Group.Nat.Defs use closed-1234", proof)
+        self.assertIn("size_page_127", proof.splitlines()[0])
+        self.assertIn("reveal word_code word (xs_page_127) size_page_127", proof)
+        self.assertIn("reveal page_code row (xs_pages) size_pages", proof)
+        self.assertIn("read_126 t, read_127 t", proof)
+        with self.assertRaisesRegex(ValueError, "128 Unicode name pages"):
+            native_unicode.certificate("", source.replace("PAGE_3:", "PAGE_4:"), data)
+        with self.assertRaisesRegex(ValueError, "128 words on Unicode name page 0"):
+            native_unicode.certificate("", source.replace("= [\n", "= [\n    0,\n", 1), data)
+        data["page_7"]["body"] = "page_7 = unexpected"
+        with self.assertRaisesRegex(ValueError, "unexpected extracted array for page_7"):
+            native_unicode.certificate("", source, data)
+
     def test_escape_and_digit_checks_cover_every_return_once(self):
         for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
@@ -639,7 +666,8 @@ class ImplementationLinks(unittest.TestCase):
         scans = original[original.index("pub check-scan_digits-loop-pos-init"):original.index("pub lexer-open-returns")]
         self.lib.write_text(needs + scans)
         check = native_model.native_check
-        for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
+        for step in (check.digit_step, check.digit_loop, check.escape_leaves, native_unicode.unicode_move,
+                     native_unicode.unicode_name, check.escape_steps,
                      native_model.native_no_escape.attach, check.string_scans, check.nest_steps, check.escape_loop):
             step(self.root, native_model.paths)
         check.stream_loop(self.root, native_model.paths)
@@ -648,11 +676,19 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for contract in ("digitloop.Finished source.now tokens.now", "escapeloop.Finished source.now tokens.now",
                          "neststeps.Token source.now tok nest.old nest.new", "stringescapes.Strung source.now tok",
-                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count",
+                         "escapestep.Step source.now at end bytes", "escapestep.Named source.now from end",
+                         "unicodename.Name source.now start end", "unicodemove.Move state letter",
+                         "unicodemove.Edge index",
+                         "hexloop.HexRun source.now from end count",
                          "noescape.Clear source.now start end"):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
-        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
+        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkUnicode", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
             self.assertEqual(2, invariants.count(walk))
+        self.assertIn("known.element-pages.is", proof)
+        self.assertIn("known.element-pages-2.is", proof)
+        self.assertIn("known.unicode_move-state.ensures.model", proof)
+        self.assertIn("known.unicode_edge-edge.ensures.model", proof)
+        self.assertIn("way.unicode_name.ensures.model", proof)
         for step, count in (("clear_begin", 1), ("clear_more", 1), ("clear_end", 2)):
             self.assertEqual(count, proof.count(f"{step} known.args.source.now"))
         self.assertIn("check-no_escape-returns-then-sub-lt32-clause-model known =", proof)
@@ -661,6 +697,10 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
+        for step in ("close_begin", "close_more", "close_end"):
+            self.assertEqual(1, proof.count(f"{step} known.args.source.now (known.args.from + 1) known.args.end"))
+        for branch in ("-then-byte_at-ne123", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-named_escape-returns{branch}-clause-model known ="))
         self.assertIn("check-int_digits_step-returns-then-byte_at-eq48-clause-model known =", proof)
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
@@ -739,11 +779,15 @@ class ImplementationLinks(unittest.TestCase):
         original = (self.root / "src/check.rt").read_text()
         self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
         check = native_model.native_check
-        for step in (check.tree_views, check.alias_checks, check.future_step, check.future_scan):
+        for step in (check.future_names, check.tree_views, check.alias_checks, check.future_step, check.future_scan):
             step(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
         for contract in ("model { futurewords.FromFuture source.now «module» level result }",
+                         "model { futurename.Normalized source.now name result }",
+                         "model { futurewords.Spelled source.now name feature result }",
+                         "model { futurewords.Matched source.now name feature result }",
+                         "model { futurewords.Permitted source.now name result }",
                          "model { treereads.Prefixed arena.now body result }",
                          "model { aliasloop.Aliases source.now arena.now names result }",
                          "model { futurescan.Scanned source.now arena.now body from result }",
@@ -751,9 +795,12 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, source.count(f"ensures {contract}"))
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         self.assertEqual(2, invariants.count("WalkAliases"))
+        self.assertEqual(2, invariants.count("WalkName"))
         self.assertEqual(2, invariants.count("WalkFuture"))
         proof = self.lib.read_text()
         for goal in ("check_aliases-returns-in_err-check_alias-clause-model",
+                     "future_name-loop-pos-preserved", "future_name-returns-then-len-ge16-clause-model",
+                     "future_matches-returns-then-all_ascii-clause-model", "future_matches-returns-clause-model",
                      "future_import_step-returns-then-not-is_future_module-clause-model",
                      "scan_future_imports-loop-more-preserved", "scan_future_imports-returns-in_err-more-clause-model",
                      "check_future_imports-returns-clause-exact"):
@@ -4638,6 +4685,8 @@ class ImplementationLinks(unittest.TestCase):
         proofs = (target / "proofs/Lib.antt").read_text()
         self.assertEqual(proofs.count("resolve (lexer-keywords-KEYWORDS-value {𝓁}) checked_slots"), 3)
         self.assertNotIn("lexer-keywords-word_is", proofs)
+        self.assertIn("pub lexer-encoding-names_utf8-loop-pos-init {", proofs)
+        self.assertIn("pub lexer-encoding-names_utf8-loop-pos-preserved {", proofs)
         native_model.keyword_lookup(target, table=True)
         self.assertEqual(port_runtime.erase("lexer/keywords", fast).split(),
                          port_runtime.erase("lexer/keywords", (target / changed[0]).read_text()).split())
@@ -5345,7 +5394,10 @@ class ImplementationLinks(unittest.TestCase):
             if n in b".+-*/<=>%&|^@":
                 self.assertIn(f"symbol {n} (byte b) (byte c)", row)
         self.assertIn("model.TokenKind-eq_equal-con", table)
-        self.assertIn("impl.minus b", table)
+        self.assertIn("early.minus b", table)
+        self.assertIn("early.with_equal b", table)
+        self.assertIn("U8-of_nat 62 early.greater-proof_1", table)
+        self.assertIn("impl.greater b c", table)
         self.assertIn("impl.seedbed_python-lexer-dot b c", table)
 
     def test_exclamation_checks_equals_before_context_and_reports_a_lone_mark(self):
@@ -5837,12 +5889,66 @@ class ImplementationLinks(unittest.TestCase):
             for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
                 row = keys.split(f"{label}_keys = ", 1)[1].splitlines()[0]
                 classes[letter] = list(map(int, re.findall(r"\d+", row)))
-            for row in keys.split("constants =\n", 1)[1].splitlines()[:-1]:
+            for row in keys.split("constants =\n", 1)[1].split("\n\n", 1)[0].splitlines()[:-1]:
                 letter, *codes = map(int, re.findall(r"\d+", row))
                 classes[chr(letter)] = codes
             self.assertEqual(classes, expected, path)
             with self.assertRaisesRegex(ValueError, "constant_scalar"):
                 native_model.conversion_keys(source.replace("return b'N';", "return b'T';"))
+
+    def test_future_tables_cover_every_nfkc_identifier_fragment(self):
+        names = ("None", "True", "False", "__future__", *__future__.all_feature_names)
+        expected = {}
+        for n in range(128, 0x110000):
+            c = chr(n)
+            if ("x" + c).isidentifier():
+                folded = unicodedata.normalize("NFKC", c)
+                if any(folded in name for name in names):
+                    expected[n] = folded
+        self.assertEqual({value for value in expected.values() if len(value) > 1}, {"iv", "vi", "st"})
+        root = native_model.link.RATTLE
+        rust = root.parents[1] / "crates/seedbed_python/src/lexer/name.rs"
+        for path in (rust, root / "src/lexer/name.rt"):
+            source = path.read_text()
+            keys = native_model.conversion_keys(source)
+            actual = {}
+            for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
+                row = keys.split(f"{label}_keys = ", 1)[1].splitlines()[0]
+                for code in map(int, re.findall(r"\d+", row)):
+                    self.assertNotIn(code, actual)
+                    actual[code] = letter
+            for table, width in (("constants", 1), ("features", 1), ("pairs", 2)):
+                rows = keys.split(f"{table} =\n", 1)[1].split("\n\n", 1)[0].splitlines()[:-1]
+                for row in rows:
+                    values = list(map(int, re.findall(r"\d+", row)))
+                    for code in values[width:]:
+                        self.assertNotIn(code, actual)
+                        actual[code] = "".join(map(chr, values[:width]))
+            self.assertEqual(actual, expected, path)
+            with self.assertRaisesRegex(ValueError, "future_pair"):
+                native_model.conversion_keys(source.replace("width, b'v'", "width, b'i'"))
+
+    def test_future_letters_link_pairs_the_scalar_fallback_and_utf8_decoder(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        (self.root / "specs").mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.conversion_letter(self.root)
+        native_model.constant_letter(self.root)
+        native_model.future_letter(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { conversionscalar.Future code first result }", linked)
+        self.assertIn("ensures model { conversionscalar.FuturePair code first width result }", linked)
+        self.assertIn("ensures model { conversionletter.FutureLetter source.now start result }", linked)
+        proofs = self.lib.read_text()
+        self.assertEqual(proofs.count("known = future_scalar_model "), len(native_model.FUTURE_LETTERS) + 1)
+        self.assertEqual(proofs.count("known = future_pair_model "), 4)
+        self.assertIn("known.constant_scalar.ensures.model", proofs)
+        self.assertIn("known.future_scalar.ensures.model", proofs)
+        self.assertEqual(proofs.count("known = future_letter_model "), 2)
+        self.assertIn("way.future_pair.ensures.model", proofs)
 
     def test_constant_words_link_guards_each_letter_and_the_three_spellings(self):
         source = self.root / "src/lexer/name.rt"
@@ -6476,6 +6582,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value", proof)
         self.assertIn("known.lex_quoted.ensures.model", proof)
         self.assertIn("known.lex_quoted-then-is_quote.ensures.model", proof)
+        ordinary = proof.split("lexer-lex_token-returns-clause-model known =", 1)[1]
+        self.assertIn("λ mark. elim known.after-if-byte-ge48.branch", ordinary)
+        for case in ("num.after-if-byte-ge48-2.branch", "hash.in_35.is", "line.in_10.is",
+                     "word.in_default.is", "name.in_default.is"):
+            self.assertIn(f"absurd (grind only (mark, {case}))", ordinary)
         self.assertIn("known.scan_prefix-quote_at.ensures.model", proof)
         self.assertIn("known.is_quote.ensures.model", proof)
         self.assertIn("word.prefix_letter.ensures.model", proof)

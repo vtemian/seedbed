@@ -1,0 +1,63 @@
+pub struct ByteStep {
+    pub value: u8,
+    pub next: usize,
+}
+
+fn read_byte(src: &[u8], pos: usize) -> Option<ByteStep> {
+    if pos < src.len() {
+        Some(ByteStep {
+            value: src[pos],
+            next: pos + 1,
+        })
+    } else {
+        None
+    }
+}
+
+#[must_use]
+pub fn normalized_byte(src: &[u8], pos: usize) -> Option<ByteStep> {
+    match read_byte(src, pos) {
+        None => None,
+        Some(first) => {
+            if first.value == b'\r'
+                && let Some(second) = read_byte(src, first.next)
+                && second.value == b'\n'
+            {
+                return Some(second);
+            }
+            Some(first)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ByteStep, normalized_byte, read_byte};
+
+    #[test]
+    fn only_a_crlf_pair_changes_the_first_byte() {
+        for pair in u16::MIN..=u16::MAX {
+            let src @ [a, b] = pair.to_be_bytes();
+            let expected = if src == *b"\r\n" { (b'\n', 2) } else { (a, 1) };
+            assert!(matches!(read_byte(&src, 0), Some(ByteStep { value, next: 1 }) if value == a));
+            assert!(matches!(normalized_byte(&src, 0), Some(s) if (s.value, s.next) == expected));
+            assert!(
+                matches!(normalized_byte(&src, 1), Some(ByteStep { value, next: 2 }) if value == b)
+            );
+        }
+    }
+
+    #[test]
+    fn normalization_is_single_pass_and_keeps_raw_offsets() {
+        let src = b"\r\r\n\n\0\r";
+        let mut pos = 0;
+        for (byte, end) in [(13, 1), (10, 3), (10, 4), (0, 5), (13, 6)] {
+            let step = normalized_byte(src, pos).expect("missing normalized byte");
+            assert_eq!((step.value, step.next), (byte, end));
+            pos = step.next;
+        }
+        assert!(normalized_byte(src, pos).is_none());
+        assert!(normalized_byte(src, usize::MAX).is_none());
+        assert!(normalized_byte(b"", 0).is_none());
+    }
+}

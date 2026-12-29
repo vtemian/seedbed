@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, refl, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, TemplateToken, Rescan, TemplateSpan
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.QuoteDriver use total as quote
+from Rattle.seedbed_typescript.specs.QuoteProof use unique
+
+abbrev pub retry : Parser → Parser
+retry a =
+    let t = (quote a.source.now a.token.start true).0 in
+    record a { token = record a.token { code = t.code; offset = t.offset } }
+
+abbrev pub selected : Bool → Parser → Parser
+selected false a = a
+selected true a = cond (eqb a.token.code 0) a (retry a)
+
+abbrev pub piece : Bool → Parser → Parser
+piece tagged a = leaf a.token.kind (selected tagged a)
+
+pub exact : (tagged : Bool) (a b : Parser) → TemplateToken tagged a b ↔ b ≡ piece tagged a
+exact false a b =
+    let emit = emission {k = a.token.kind} {a = a} {b = b} in
+    (λ h. emit.0 (h.0 (grind)), λ eq. (λ _. emit.1 eq, λ bad. absurd (grind only (bad.0))))
+exact true a b =
+    let cases : (a.token.code ≡ 0) ⊎ ¬ (a.token.code ≡ 0) = grind in
+    elim cases [
+      | inl clean ↦
+          let eq : selected true a ≡ a = grind only (clean) in
+          let emit = emission {k = a.token.kind} {a = a} {b = b} in
+          (λ d. rw eq (emit.0 (d.0 (grind only (clean)))),
+           λ h. (λ _. emit.1 (rw eq at h), λ bad. absurd (bad.1 clean)))
+      | inr bad ↦
+          let eq : selected true a ≡ retry a = grind only (bad) in
+          let scan = quote a.source.now a.token.start true in
+          let emit = emission {k = a.token.kind} {a = retry a} {b = b} in
+          (λ d. let u = d.1 (refl, bad) in rw eq (emit.0 (rw (← unique u.1 scan.1.0) u.2)),
+           λ h. (λ miss. absurd (miss (refl, bad)), λ _. (scan.0, scan.1.0, emit.1 (rw eq at h))))
+    ]
+
+abbrev pub resume : Parser → Parser
+resume x = record x { token = (quote x.source.now x.token.start false).0 }
+
+pub scan : {x y : Parser} → Rescan x y ↔ y ≡ resume x
+scan {x} {y} =
+    let d = (quote x.source.now x.token.start false).1.0 in
+    (λ h. grind only (h.1, unique h.0 d), λ eq. rw eq (d, refl))
+
+abbrev pub Span : ℕ → Bool → Parser → Parser → Bool → Parser → Type 0
+Span kind tagged p x tail b =
+    let y = resume x in
+    x.token.kind ≡ 20 × tail ≡ eqb y.token.kind 18 × b ≡ close (mark p) kind (piece tagged y)
+
+pub span : {kind : ℕ} {tagged : Bool} {p x : Parser} {tail : Bool} {b : Parser} →
+    TemplateSpan kind tagged p x tail b ↔ Span kind tagged p x tail b
+span {kind} {tagged} {p} {x} {tail} {b} =
+    let y = resume x in
+    (λ h. let same = (scan {x = x} {y = h.0}).0 h.3 in
+        let row = (exact tagged h.0 h.1).0 h.5 in
+        (h.2, grind only (same, h.4), grind only (same, row, h.6)),
+     λ d. (y, piece tagged y, d.0, (scan {x = x} {y = y}).1 refl, d.1,
+         (exact tagged y (piece tagged y)).1 refl, d.2))

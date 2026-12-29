@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, take, drop, refl, ◌++◌, ◌+◌, ◌-◌, ◌≡◌
+from native.List use take-add, take-length
+from std.List use append_assoc, append-nil
+from Rattle.seedbed_css.types use lexer-Token as Token
+from Rattle.seedbed_css.specs.Tokenization use Trail, begin, next, Tokens, eof, tokenize
+from Rattle.seedbed_css.specs.Total use tokenized
+
+abbrev slice : List ℕ → Token → List ℕ
+slice s t = take (t.end - t.start) (drop t.start s)
+
+pub source : List ℕ → List Token → List ℕ
+source _ [] = []
+source s (t ∷ ts) = slice s t ++ source s ts
+
+snoc : (s : List ℕ) (ts : List Token) (t : Token) →
+    source s (ts ++ [ t ]) ≡ source s ts ++ slice s t
+unfolding source
+snoc s [] t = append-nil (slice s t)
+snoc s (x ∷ xs) t =
+    grind only (snoc s xs t, append_assoc (slice s x) (source s xs) (slice s t))
+
+pub prefix : {s : List ℕ} {ts : List Token} {i : ℕ} → Trail s ts i → source s ts ≡ take i s
+unfolding source
+prefix begin = refl
+prefix {s} (next {ts} {i} {t} pre _ scanned more) =
+    let start : t.start ≡ i = grind only (scanned) in
+    let end : i + (t.end - i) ≡ t.end = grind only (more) in
+    grind only (snoc s ts t, prefix pre, start, end, take-add i (t.end - i) s)
+
+pub rebuild : {s : List ℕ} {ts : List Token} → Tokens s ts → source s ts ≡ s
+rebuild {s} (xs, trail, eq) =
+    let empty : slice s (eof (length s)) ≡ [] =
+        let zero : length s - length s ≡ 0 = grind in rw zero refl in
+    grind only (eq, snoc s xs (eof (length s)), prefix trail, empty, append-nil s, take-length s)
+
+pub lossless : (s : List ℕ) → source s (tokenize s) ≡ s
+lossless s = rebuild (tokenized s)

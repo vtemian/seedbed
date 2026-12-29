@@ -130,12 +130,17 @@ def proof_sources(root):
         "lean/SeedbedPython/*.lean",
         "rattle/python/reference/*.lean", "rattle/python/reference/*.lean.in", "rattle/python/reference/*.antt",
         "tools/port_*.py", "tools/compare_*.py", "tools/link_rattle.py", "tools/check_grammar.py",
-        "tools/aeneas.sha256",
+        "tools/python_peg.py", "tools/aeneas.sha256",
     )
-    paths = [path for pattern in patterns for path in sorted(root.glob(pattern))]
+    sources = {
+        path.relative_to(root).as_posix(): digest(path)
+        for pattern in patterns for path in sorted(root.glob(pattern))
+        if path.is_file()
+    }
     for prefix in PREFIXES:
-        paths.extend(sorted(check_grammar.python_lean_files(root / "lean" / prefix)))
-    return {path.relative_to(root).as_posix(): digest(path) for path in paths if path.is_file()}
+        for _, path in port_examples.python_modules(root / "lean", prefix):
+            sources[path.relative_to(root).as_posix()] = digest(path)
+    return sources
 
 
 def check_sources(expected):

@@ -1,0 +1,71 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use tree-Tree as Tree, tree-Node as Node
+from RattleGenerated.Prelude use
+    List, Option, Some, None, cond, eqb, length, refl, ℕ, ◌≡◌, ◌≤◌
+from native.List use
+    drop, take, drop-append_of_le, take-append_of_le, length-drop, length-take, get_elem?
+from std.List use IsPrefix, [], ◌∷◌, ◌++◌, append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub Extends : Tree → Tree → Type 0
+Extends a b =
+    IsPrefix a.nodes b.nodes × IsPrefix a.lists b.lists ×
+    IsPrefix a.cmp_operators b.cmp_operators ×
+    IsPrefix a.optional_lists b.optional_lists × IsPrefix a.identifiers b.identifiers
+
+mod _ {A : Type 0} where
+  same : (xs : List A) → IsPrefix xs xs
+  same xs = ([], append-nil xs)
+
+  trans : (xs ys zs : List A) → IsPrefix xs ys → IsPrefix ys zs → IsPrefix xs zs
+  trans xs ys zs h k =
+      (h.0 ++ k.0, sym (append_assoc xs h.0 k.0) ∙ ap (λ l. l ++ k.0) h.1 ∙ k.1)
+
+  abbrev pub Preserved : Option A → Option A → Type 0
+  Preserved a b = (x : A) → a ≡ Some x → b ≡ Some x
+
+  lookup_append : (xs ys : List A) (i : ℕ) →
+      Preserved (get_elem? xs i) (get_elem? (xs ++ ys) i)
+  lookup_append [] ys i x h = absurd (grind only h)
+  lookup_append (z ∷ xs) ys zero x h = h
+  lookup_append (z ∷ xs) ys (suc i) x h = lookup_append xs ys i x h
+
+  pub lookup : (xs ys : List A) → IsPrefix xs ys → (i : ℕ) →
+      Preserved (get_elem? xs i) (get_elem? ys i)
+  lookup xs ys prefix i =
+      subst (λ l. Preserved (get_elem? xs i) (get_elem? l i)) prefix.1 (lookup_append xs prefix.0 i)
+
+mod _ {A : Type 0} where
+  abbrev pub slice : List A → ℕ → ℕ → Option (List A)
+  slice xs start n =
+      let part = take n (drop start xs) in
+      cond (eqb (length part) n) (Some part) None
+
+  slice_append : (xs ys : List A) (start n : ℕ) →
+      Preserved (slice xs start n) (slice (xs ++ ys) start n)
+  slice_append xs ys start zero _ h = h
+  slice_append xs ys start (suc n) value h =
+      let size = length-take (suc n) (drop start xs) in
+      let tail = length-drop start xs in
+      let split = drop-append_of_le start xs ys (grind only (h, size, tail)) in
+      let prefix = take-append_of_le (suc n) (drop start xs) ys (grind only (h, size)) in
+      grind only (h, split, prefix)
+
+  pub slice_grows : (xs ys : List A) → IsPrefix xs ys → (start n : ℕ) →
+      Preserved (slice xs start n) (slice ys start n)
+  slice_grows xs ys prefix start n =
+      subst (λ l. Preserved (slice xs start n) (slice l start n)) prefix.1
+        (slice_append xs prefix.0 start n)
+
+pub unchanged : (a : Tree) → Extends a a
+unchanged a = (same a.nodes, same a.lists, same a.cmp_operators, same a.optional_lists, same a.identifiers)
+
+pub chain : (a b c : Tree) → Extends a b → Extends b c → Extends a c
+chain a b c h k =
+    (trans a.nodes b.nodes c.nodes h.0 k.0, trans a.lists b.lists c.lists h.1 k.1,
+     trans a.cmp_operators b.cmp_operators c.cmp_operators h.2 k.2,
+     trans a.optional_lists b.optional_lists c.optional_lists h.3 k.3,
+     trans a.identifiers b.identifiers c.identifiers h.4 k.4)
+
+pub push : (a : Tree) (n : Node) → Extends a (record a { nodes = a.nodes ++ [ n ] })
+push a n = (([ n ], refl), same a.lists, same a.cmp_operators, same a.optional_lists, same a.identifiers)

@@ -1,0 +1,184 @@
+from Prim.Native.Nat use zero, suc, ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, ltb, true, refl, ℕ, [], ◌∷◌,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from native.Bool use leb
+from native.List use get_or
+from RattleIntegers.Integer use ℤ, pos, neg_ℤ, positive_part, negative_part, eqb_ℤ, ltb_ℤ, ◌+ℤ◌, ◌-ℤ◌
+from Rattle.seedbed_php.types use tables-PACT as pact, tables-DEFACT as defact,
+    tables-PACT_NINF as default-row, tables-TABLE_NINF as syntax-error, tables-R1 as lhs,
+    tables-R2 as rhs-length, tables-PGOTO as pgoto, tables-DEFGOTO as defgoto,
+    tables-TRANSLATE as translate, tables-CHECK as checks, tables-CHECK_8192 as more-checks,
+    tables-TABLE as entries, tables-TABLE_8192 as more-entries
+from Rattle.seedbed_php.specs.Ranks use height, need, cap, floor, ceiling
+use Rattle.seedbed_php.specs.Tables as lr
+
+abbrev pub level : ℕ → ℕ
+level state = cond (ltb state 1205) (height state) 0
+
+abbrev key : ℤ → ℕ
+key base = positive_part (base +ℤ pos 1205)
+
+abbrev Action : ℕ → ℤ → ℤ → Bool
+Action state base d =
+    leb (height state) 36 && eqb (negative_part d) 0 &&
+    ltb (positive_part d) 636 && leb (need (positive_part d)) (height state) &&
+    (eqb_ℤ base default-row || leb (floor (key base)) (height state))
+
+abbrev Goto : ℕ → ℤ → ℤ → Bool
+Goto row base d =
+    leb (level (positive_part d)) (cap row) && leb (ceiling (key base)) (cap row)
+
+abbrev Production : ℕ → ℤ → ℤ → Bool
+Production rule symbol count =
+    let k = positive_part count in
+    eqb rule 0 || (leb 185 (positive_part symbol) && ltb (positive_part symbol) 374 &&
+        ltb (cap (positive_part symbol - 185) + 3) (need rule + k + k + k))
+
+abbrev Cell : ℕ → ℤ → ℤ → Bool
+Cell i col entry =
+    let b = key (pos i -ℤ col) in
+    let r = negative_part entry in
+    ltb_ℤ col (pos 0) || (cond (eqb_ℤ entry (pos 3)) (eqb_ℤ col (pos 0)) true &&
+        leb (level (positive_part entry)) (ceiling b) &&
+        (eqb r 0 || eqb_ℤ entry syntax-error || (ltb r 636 && leb (need r) (floor b))))
+
+abbrev sweep : (ℕ → ℤ → ℤ → Bool) → ℕ → List ℤ → List ℤ → Bool
+sweep f i [] [] = true
+sweep f i (x ∷ xs) (y ∷ ys) = f i x y && sweep f (suc i) xs ys
+sweep f i _ _ = false
+
+actions : sweep Action 0 pact defact ≡ true
+unfolding height need floor
+actions = refl
+
+gotos : sweep Goto 0 pgoto defgoto ≡ true
+unfolding height cap ceiling
+gotos = refl
+
+productions : sweep Production 0 lhs rhs-length ≡ true
+unfolding cap need
+productions = refl
+
+lower : sweep Cell 0 checks entries ≡ true
+unfolding height ceiling need floor
+lower = refl
+
+upper : sweep Cell 8192 more-checks more-entries ≡ true
+unfolding height ceiling need floor
+upper = refl
+
+at-index : (f : ℕ → ℤ → ℤ → Bool) (start : ℕ) (xs ys : List ℤ) →
+    sweep f start xs ys ≡ true → (j : ℕ) → j < length xs →
+    f (start + j) (get_or xs j (pos 0)) (get_or ys j (pos 0)) ≡ true
+at-index _ _ [] _ _ j lt = absurd (grind only (lt))
+at-index _ _ (_ ∷ _) [] ok _ _ = absurd (grind only (ok))
+at-index f i (x ∷ xs) (y ∷ ys) ok zero _ = grind only (ok)
+at-index f i (x ∷ xs) (y ∷ ys) ok (suc j) lt =
+    let eq : i + suc j ≡ suc i + j = grind in
+    rw eq (at-index f (suc i) xs ys (grind only (ok)) j (grind only (lt)))
+
+cell : (i : ℕ) → Cell i (lr.cell i).0 (lr.cell i).1 ≡ true
+cell i =
+    let left : i < 8192 → Cell i (lr.cell i).0 (lr.cell i).1 ≡ true = λ h.
+        let ok = at-index Cell 0 checks entries lower i h in grind only (h, ok) in
+    let right : 8192 ≤ i → i - 8192 < 3126 → Cell i (lr.cell i).0 (lr.cell i).1 ≡ true = λ h k.
+        let ok = at-index Cell 8192 more-checks more-entries upper (i - 8192) k in
+        grind only (h, k, ok) in
+    grind only (left, right)
+
+abbrev Limits : ℤ → ℤ → Type 0
+Limits base entry =
+    level (positive_part entry) ≤ ceiling (key base) ×
+    (0 < negative_part entry → ¬ (entry ≡ syntax-error) →
+        negative_part entry < 636 × need (negative_part entry) ≤ floor (key base))
+
+lookup : (base : ℤ) (col : ℕ) (entry : ℤ) → lr.lookup base col ≡ Some entry → Limits base entry
+lookup base col entry h =
+    let i = positive_part (base +ℤ pos col) in
+    let col-eq : (lr.cell i).0 ≡ pos col = grind only (h) in
+    let hit : (lr.cell i).1 ≡ entry = grind only (h) in
+    let b : pos i -ℤ pos col ≡ base = grind only (h) in
+    grind only (cell i, col-eq, hit, b)
+
+state : (u : ℕ) → u < 1205 →
+    Action u (get_or pact u (pos 0)) (get_or defact u (pos 0)) ≡ true
+state u h = grind only (at-index Action 0 pact defact actions u h)
+
+pub bound : (u : ℕ) → level u ≤ 36
+bound u =
+    let room : u < 1205 → height u ≤ 36 = λ h. grind only (state u h) in
+    grind only (room)
+
+selection : (u : ℕ) (base d : ℤ) (hit : Option ℤ) (entry : ℤ) →
+    Action u base d ≡ true → ((e : ℤ) → hit ≡ Some e → Limits base e) →
+    entry ≡ cond (eqb_ℤ base default-row) (neg_ℤ d)
+        (elim hit [ | None ↦ neg_ℤ d
+                    | Some e ↦ cond (eqb_ℤ e syntax-error) (pos 0) e ]) →
+    0 < negative_part entry → negative_part entry < 636 × need (negative_part entry) ≤ height u
+selection u base d None entry row _ eq red = grind only (row, eq, red)
+selection u base d (Some e) entry row good eq red = grind only (row, good e refl, eq, red)
+
+action : (u kind : ℕ) → 0 < negative_part (lr.action u kind) →
+    negative_part (lr.action u kind) < 636 × need (negative_part (lr.action u kind)) ≤ level u
+action u kind red =
+    let range : u < 1205 = grind only (red) in
+    let base = get_or pact u (pos 0) in
+    let col = lr.terminal kind in
+    let chosen = selection u base (get_or defact u (pos 0)) (lr.lookup base col) (lr.action u kind)
+        (state u range) (lookup base col) (grind only (range)) red in
+    grind only (range, chosen)
+
+goto : (p r : ℕ) → lr.row r < 189 → level (lr.transition p r) ≤ cap (lr.row r)
+goto p r h =
+    let row = at-index Goto 0 pgoto defgoto gotos (lr.row r) h in
+    let explicit = lookup (get_or pgoto (lr.row r) (pos 0)) p in
+    grind only (h, row, explicit)
+
+pub reduction : (u kind p r : ℕ) → r ≡ negative_part (lr.action u kind) → 0 < r →
+    r < 636 × level (lr.transition p r) + 3 < level u + lr.arity r + lr.arity r + lr.arity r
+reduction u kind p r eq red =
+    let req = action u kind (grind only (eq, red)) in
+    let range : r < 636 = grind only (eq, req.0) in
+    let rule = at-index Production 0 lhs rhs-length productions r range in
+    let dest = goto p r (grind only (rule, range, red)) in
+    (range, grind only (rule, range, red, req.1, dest, eq))
+
+abbrev pub cost : ℕ → ℕ → ℕ
+cost depth state = depth + depth + depth + level state
+
+pub decrease : (u kind p r depth : ℕ) → r ≡ negative_part (lr.action u kind) → 0 < r →
+    lr.arity r < depth → cost (depth - lr.arity r + 1) (lr.transition p r) < cost depth u
+decrease u kind p r depth eq red room =
+    grind only ((reduction u kind p r eq red).1, room)
+
+pub shift : (depth u v : ℕ) → cost (depth + 1) v ≤ cost depth u + 39
+shift depth u v = grind only (bound v)
+
+abbrev Terminal : ℕ → ℤ → ℤ → Bool
+Terminal kind symbol _ = eqb kind 0 || ltb 0 (positive_part symbol)
+
+terminals : sweep Terminal 0 translate translate ≡ true
+terminals = refl
+
+terminal : (kind : ℕ) → lr.terminal kind ≡ 0 → kind ≡ 0
+terminal kind eq =
+    let k = cond (eqb kind 395) 291 (cond (eqb kind 396) 59 kind) in
+    let range : k < 413 = grind only (eq) in
+    let test = at-index Terminal 0 translate translate terminals k range in
+    grind only (test, eq)
+
+accept-cell : (base : ℤ) (col : ℕ) → lr.lookup base col ≡ Some (pos 3) → col ≡ 0
+accept-cell base col h =
+    let i = positive_part (base +ℤ pos col) in
+    let col-eq : (lr.cell i).0 ≡ pos col = grind only (h) in
+    let hit : (lr.cell i).1 ≡ pos 3 = grind only (h) in
+    grind only (cell i, col-eq, hit)
+
+pub accept : (u kind : ℕ) → positive_part (lr.action u kind) ≡ 3 → kind ≡ 0
+accept u kind h =
+    let range : u < 1205 = grind only (h) in
+    let row = state u range in
+    let base = get_or pact u (pos 0) in
+    let found : lr.lookup base (lr.terminal kind) ≡ Some (pos 3) = grind only (row, h) in
+    terminal kind (accept-cell base (lr.terminal kind) found)

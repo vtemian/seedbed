@@ -3,8 +3,10 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.ObjectAgreement as checked_properties };
 ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_schema };
+ghost { use Rattle.seedbed_typescript.specs.ConstraintValueResult as constraint_result };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.UnaryDecision as unary_decision };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
@@ -138,6 +140,7 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
 #[total]
 fn contextual_operand(p: &mut Parser) -> bool
     ensures prediction { predict.Operand p.old result }
+    ensures decision { unary_decision.Decision p.old result }
     ensures state { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
@@ -485,6 +488,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
 #[total]
 pub(super) fn constraint_value(p: &mut Parser) -> Step
     ensures derivation { links.ConstraintValue p.old p.new result }
+    ensures grammar { constraint_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → constraint_schema.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -504,6 +508,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
 #[total]
 fn parse_unary(p: &mut Parser, outer: bool) -> Step
     ensures derivation { links.Unary outer p.old p.new result }
+    ensures grammar { checked_phrase.Unary 256 outer p.old p.new result }
     ensures fields { result ≡ Ok tt → unary_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → unary_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
@@ -1054,6 +1059,7 @@ fn items(p: &mut Parser, close: usize) -> Step
 fn parse_property(p: &mut Parser, m: Mark) -> Step
     requires { m ≡ grammar.mark p.old }
     ensures derivation { links.Property p.old p.new result }
+    ensures grammar { checked_phrase.ObjectProperty 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → checked_properties.Meaning 256 p.old p.new }
     ensures fields { result ≡ Ok tt → object_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

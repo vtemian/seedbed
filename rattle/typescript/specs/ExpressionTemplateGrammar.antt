@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, issue
+from Rattle.seedbed_typescript.specs.TemplatePiece use piece, Span
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, seq
+
+abbrev pub start : Parser → Parser
+start p = record p { no_in = false }
+
+abbrev pub restore : Parser → Parser → Parser
+restore p q = record q { no_in = p.no_in }
+
+abbrev pub value : Parser → Parser → Step → Calls
+value p q r = one (seq true (start p) q r)
+
+pub data Walk (tagged : Bool) (a : Parser) : Parser → Type 0 where
+    head : {p : Parser} → a.token.kind ≡ 16 → p ≡ piece tagged a → Walk tagged a p
+    more : {p q b : Parser} → Walk tagged a p → Span 240 tagged p (restore p q) false b →
+        p.token.start < b.token.start → Walk tagged a b
+
+abbrev pub past : {tagged : Bool} {a p : Parser} → Walk tagged a p → Calls
+past (head _ _) = empty
+past (more {p} {q} pre _ _) = both (past pre) (value p q (Ok tt))
+
+pub data Match (tagged : Bool) (a : Parser) : Parser → Step → Type 0 where
+    simple : {b : Parser} → a.token.kind ≡ 15 → b ≡ piece tagged a → Match tagged a b (Ok tt)
+    failed : {p q : Parser} {e : Diagnostic} → Walk tagged a p → Match tagged a (restore p q) (Err e)
+    missing : {p q : Parser} {e : Diagnostic} → Walk tagged a p → ¬ ((restore p q).token.kind ≡ 20) →
+        Priority (restore p q) 1005 e → Match tagged a (restore p q) (Err e)
+    stalled : {p q b : Parser} → Walk tagged a p → Span 240 tagged p (restore p q) false b →
+        b.token.start ≤ p.token.start → Match tagged a b (Err (issue b.token 1128))
+    final : {p q y : Parser} → Walk tagged a p → Span 240 tagged p (restore p q) true y →
+        Match tagged a (close (mark a) 229 y) (Ok tt)
+
+abbrev pub calls : {tagged : Bool} {a b : Parser} {r : Step} → Match tagged a b r → Calls
+calls (simple _ _) = empty
+calls (failed {p} {q} {e} pre) = both (past pre) (value p q (Err e))
+calls (missing {p} {q} pre _ _) = both (past pre) (value p q (Ok tt))
+calls (stalled {p} {q} pre _ _) = both (past pre) (value p q (Ok tt))
+calls (final {p} {q} pre _) = both (past pre) (value p q (Ok tt))

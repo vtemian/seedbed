@@ -1,0 +1,57 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, token-Token as Token, NoMatch, Matched, Attr, Expression, Primary
+from Rattle.seedbed_python.specs.Ast use Value, node, pass
+from Rattle.seedbed_python.specs.ArenaRead use meaning
+from Rattle.seedbed_python.specs.Grammar use Action, of_fuel, unique
+from Rattle.seedbed_python.specs.Peg use hit, miss, timeout, sequence, choice, drive
+from Rattle.seedbed_python.specs.PegRules use run, lookup, keep
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_attr
+from Rattle.seedbed_python.specs.MemoCorrect use
+    Seeds, empty, set, SeedOk, Cell, Leaders
+from RattleGenerated.Prelude use List, Some, None, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev key : Id
+key = record { field-0 = 0 }
+
+abbrev span : rt.text-TextRange
+span = record { start = 2; end = 6 }
+
+abbrev arena : Tree
+arena = record {
+    nodes = [ record { kind = rt.Stmt rt.tree-Stmt.Pass; range = span } ];
+    lists = []; identifiers = []; optional_lists = []; cmp_operators = []; root = key
+}
+
+abbrev seed : Seeds
+seed = set empty Attr 0 (Some (hit (node (pass span)) 1))
+
+pub distinct : (seed Attr 1 ≡ None) × (seed Primary 0 ≡ None) ×
+    (set seed Attr 0 None Attr 0 ≡ None)
+distinct = (refl, refl, refl)
+
+abbrev tokens : List Token
+tokens = [ record { kind = rt.KwPass; range = span } ]
+
+pub provisional : (build : Action Value) → Cell [] tokens build arena Attr 0 (seed Attr 0) (Matched key 1)
+unfolding meaning
+provisional _ = (refl, (1, refl))
+
+pub wrong_stop : ¬ SeedOk arena (hit (node (pass span)) 1) (Matched key 2)
+wrong_stop h = absurd (grind only h.0)
+
+pub no_timeout : ¬ SeedOk arena timeout NoMatch
+no_timeout h = h
+
+pub no_seed_on_expression : ¬ Leaders (set empty Expression 0 (Some miss))
+no_seed_on_expression h = absurd (grind only (h Expression 0 miss refl))
+
+pub finished : (build : Action Value) → Cell [] tokens build arena Attr 0 None NoMatch
+unfolding run lookup keep sequence choice drive eval
+finished build = of_fuel [] tokens build 2 r_attr 0 miss grind refl
+
+pub cannot_promote : (build : Action Value) → ¬ Cell [] tokens build arena Attr 0 None (Matched key 1)
+cannot_promote build h =
+    absurd (grind only (unique [] tokens build r_attr 0 miss (hit (node h.0) 1) (finished build) h.1))

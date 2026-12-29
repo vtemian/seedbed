@@ -8,7 +8,8 @@ from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, byte_at, decod
 from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
 from Rattle.seedbed_python.specs.Comments use byte_code
-from ml.SeedbedPython.FunsPart022 use constant_scalar, constant_letter
+from ml.SeedbedPython.FunsPart022 use constant_scalar, constant_letter, future_pair, future_letter
+from Rattle.seedbed_python.specs.ConversionScalar use triple, fields, single, FuturePair
 from Rattle.seedbed_python.specs.Decode use Exact
 from Rattle.seedbed_python.specs.Results use Returns, Word, word
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
@@ -18,7 +19,7 @@ from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.Trace use Run
 use Rattle.seedbed_python.specs.Widths as decoded
 from RattleGenerated.Prelude use List, Some, None, ◌⊎◌, inl, inr
-from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev pub pair : Coded (Byte × Count)
 pair = Prod-coded Byte ⦃cα = byte_code⦄ Count ⦃cβ = index_code⦄
@@ -57,54 +58,96 @@ mod _ (classify : Word → Byte → Run byte_code) where
       ((b.0, p.1), follow byte_code pair (classify p.0 x) b.0 (λ y. give y p.1) _ b.1 refl,
           h.2 ∙ (λ i. (b.2 i, count p.1)))
 
-  abbrev inspect : Bytes → Count → Byte → Op
-  inspect src p x = ite (Nat-Ltᵖ (byte x) 128) ⦃h = Nat-dec_lt (byte x) 128⦄ (give x one)
-      (bind ⦃cα = decoded.code⦄ ⦃cβ = pair⦄ (decode src p) (after x))
+abbrev Evidence : {B : Type 0} → (ℕ → B) → (ℕ → B → Code → Type 0) → List ℕ → ℕ → B → ℕ → Type 0
+Evidence ascii decoded_case xs i v f = ((f < 128) × (v ≡ ascii f)) ⊎
+    ((¬ f < 128) × (o : Code) × Exact xs i o × ((w : Code) × (o ≡ w) × decoded_case f v w))
 
-  abbrev Evidence : List ℕ → ℕ → ℕ × ℕ → ℕ → Type 0
-  Evidence xs i v f = ((f < 128) × (v ≡ (f, 1))) ⊎
-      ((¬ f < 128) × (o : Code) × Exact xs i o × ((w : Code) × (o ≡ w) × After f v w))
+mod _ {A B : Type 0} (code : Coded A) (project : A → B) (plain : Byte → A) (ascii : ℕ → B)
+    (same_ascii : (x : Byte) → ascii (byte x) ≡ project (plain x))
+    (finish : Byte → decoded.Answer → Run code) (decoded_case : ℕ → B → Code → Type 0)
+    (check : (x : Byte) (v : B) (o : decoded.Answer) → decoded_case (byte x) v (decoded.project o) →
+        Returns code project (finish x o) v) where
+  abbrev inspect : Bytes → Count → Byte → Run code
+  inspect src p x = ite (Nat-Ltᵖ (byte x) 128) ⦃h = Nat-dec_lt (byte x) 128⦄ (returned ⦃cα = code⦄ (plain x))
+      (bind ⦃cα = decoded.code⦄ ⦃cβ = code⦄ (decode src p) (finish x))
 
-  step : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ) (f : ℕ) (src : Bytes) (p : Count) (x : Byte) →
-      xs ≡ source src → i ≡ count p → f ≡ byte x → Evidence xs i v f → Answer (inspect src p x) v
+  step : (xs : List ℕ) (i : ℕ) (v : B) (f : ℕ) (src : Bytes) (p : Count) (x : Byte) →
+      xs ≡ source src → i ≡ count p → f ≡ byte x → Evidence ascii decoded_case xs i v f →
+      Returns code project (inspect src p x) v
   unfolding Exact
   step xs i v f src p x same pos eq (inl h) =
       let a = ite-eq_left (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128)
-          (to_lt (byte x) 128 (grind only (h.0, eq))) Op (Aeneas-Std-Result-coded ⦃cα = pair⦄)
-          (give x one) (bind ⦃cα = decoded.code⦄ ⦃cβ = pair⦄ (decode src p) (after x)) in
-      ((x, one), a, h.1 ∙ (λ j. (eq j, 1)))
+          (to_lt (byte x) 128 (grind only (h.0, eq))) (Run code) (Aeneas-Std-Result-coded ⦃cα = code⦄)
+          (returned ⦃cα = code⦄ (plain x)) (bind ⦃cα = decoded.code⦄ ⦃cβ = code⦄ (decode src p) (finish x)) in
+      (plain x, a, h.1 ∙ ap ascii eq ∙ same_ascii x)
   step xs i v f src p x same pos eq (inr h) =
       let d = h.2 src p same pos in
-      let r = checked x v d.0 (subst (λ b. After b v (decoded.project d.0)) eq (subst (After f v) (sym h.3.1 ∙ d.2) h.3.2)) in
+      let r = check x v d.0 (subst (λ b. decoded_case b v (decoded.project d.0)) eq
+          (subst (decoded_case f v) (sym h.3.1 ∙ d.2) h.3.2)) in
       let a = ite-eq_right (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128)
           (λ t. h.0 (subst (λ j. j < 128) (sym eq) (from_lt (byte x) 128 t)))
-          Op (Aeneas-Std-Result-coded ⦃cα = pair⦄) (give x one)
-          (bind ⦃cα = decoded.code⦄ ⦃cβ = pair⦄ (decode src p) (after x)) in
-      (r.0, a ∙ follow decoded.code pair (decode src p) d.0 (after x) r.0 d.1 r.1, r.2)
+          (Run code) (Aeneas-Std-Result-coded ⦃cα = code⦄) (returned ⦃cα = code⦄ (plain x))
+          (bind ⦃cα = decoded.code⦄ ⦃cβ = code⦄ (decode src p) (finish x)) in
+      (r.0, a ∙ follow decoded.code code (decode src p) d.0 (finish x) r.0 d.1 r.1, r.2)
 
-  abbrev ReturnsLetter : List ℕ → ℕ → ℕ × ℕ → Type 0
+  abbrev ReturnsLetter : List ℕ → ℕ → B → Type 0
   ReturnsLetter xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
-      Returns pair view (bind ⦃cα = byte_code⦄ ⦃cβ = pair⦄ (byte_at src p) (inspect src p)) v
+      Returns code project (bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src p) (inspect src p)) v
 
-  read_letter : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ) (f : ℕ) → ByteAt xs i f → Evidence xs i v f → ReturnsLetter xs i v
+  read_letter : (xs : List ℕ) (i : ℕ) (v : B) (f : ℕ) →
+      ByteAt xs i f → Evidence ascii decoded_case xs i v f → ReturnsLetter xs i v
   unfolding ByteAt
   read_letter xs i v f read h src p same pos =
       let x = read src p same pos in
       let r = step xs i v f src p x.0 same pos x.2 h in
-      (r.0, follow byte_code pair (byte_at src p) x.0 (inspect src p) r.0 x.1 r.1, r.2)
+      (r.0, follow byte_code code (byte_at src p) x.0 (inspect src p) r.0 x.1 r.1, r.2)
 
 abbrev pub Letter : List ℕ → ℕ → ℕ × ℕ → Type 0
 Letter xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
     Returns pair view (conversion_letter src p) v
 
 pub letter_model : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ) (f : ℕ) →
-    ByteAt xs i f → Evidence conversion_scalar xs i v f → Letter xs i v
-letter_model = read_letter conversion_scalar
+    ByteAt xs i f → Evidence (λ x. (x, 1)) (After conversion_scalar) xs i v f → Letter xs i v
+letter_model = read_letter pair view (λ x. (x, one)) (λ x. (x, 1)) (λ _. refl)
+    (after conversion_scalar) (After conversion_scalar) (checked conversion_scalar)
 
 abbrev pub ConstantLetter : List ℕ → ℕ → ℕ × ℕ → Type 0
 ConstantLetter xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
     Returns pair view (constant_letter src p) v
 
 pub constant_letter_model : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ) (f : ℕ) →
-    ByteAt xs i f → Evidence constant_scalar xs i v f → ConstantLetter xs i v
-constant_letter_model = read_letter constant_scalar
+    ByteAt xs i f → Evidence (λ x. (x, 1)) (After constant_scalar) xs i v f → ConstantLetter xs i v
+constant_letter_model = read_letter pair view (λ x. (x, one)) (λ x. (x, 1)) (λ _. refl)
+    (after constant_scalar) (After constant_scalar) (checked constant_scalar)
+
+abbrev pub future_code : Coded (Byte × (Count × Byte))
+future_code = triple
+
+abbrev pub future_view : Byte × (Count × Byte) → ℕ × ℕ × ℕ
+future_view = fields
+
+abbrev future_after : Byte → decoded.Answer → Run triple
+future_after x o = elim o as (λ _. Run triple) [
+  | Option-none-con ↦ returned ⦃cα = triple⦄ (single one x)
+  | Option-some-con p ↦ future_pair p.0 x p.1
+  ]
+
+abbrev FutureAfter : ℕ → ℕ × ℕ × ℕ → Code → Type 0
+FutureAfter first v None = v ≡ (first, 1, 0)
+FutureAfter first v (Some p) = (t : ℕ × ℕ × ℕ) × FuturePair p.0 first p.1 t × (v ≡ t)
+
+future_checked : (x : Byte) (v : ℕ × ℕ × ℕ) (o : decoded.Answer) →
+    FutureAfter (byte x) v (decoded.project o) → Returns triple fields (future_after x o) v
+future_checked x v Option-none-con h = (single one x, refl, h)
+future_checked x v (Option-some-con p) h =
+    let b = h.1 p.0 x p.1 refl refl refl in
+    (b.0, b.1, h.2 ∙ b.2)
+
+abbrev pub FutureLetter : List ℕ → ℕ → ℕ × ℕ × ℕ → Type 0
+FutureLetter xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns future_code future_view (future_letter src p) v
+
+pub future_letter_model : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ × ℕ) (f : ℕ) →
+    ByteAt xs i f → Evidence (λ x. (x, 1, 0)) FutureAfter xs i v f → FutureLetter xs i v
+future_letter_model = read_letter triple fields (single one) (λ x. (x, 1, 0)) (λ _. refl)
+    future_after FutureAfter future_checked

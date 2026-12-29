@@ -7,6 +7,11 @@ from Rattle.seedbed_python.specs.Peg use
     Reply, Reader, Tree, hit, miss, timeout, alt, seq, snoc, nil, tok, terminal, read, branch,
     sequence, choice, action
 from Rattle.seedbed_python.specs.Statements use Append, Keyword, Step
+from Rattle.seedbed_python.specs.ParserInput use EndOffset
+use Rattle.seedbed_python.specs.Grammar as grammar
+from Rattle.seedbed_python.specs.PythonGrammar use r_pass_stmt, r_break_stmt, r_continue_stmt
+from Rattle.seedbed_python.specs.PegRules use run as run_rules
+from Rattle.seedbed_python.specs.PegSyntax use eval
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Some, false, true, inl, inr, refl, ℕ, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from native.List use get_elem?
@@ -48,7 +53,7 @@ body k xs = choice [ branch [ read (terminal xs (λ t. accept k t.kind) false) ]
 abbrev pub leaf : Key → Token → Node
 leaf k t = record { kind = meaning k; range = t.range }
 
-abbrev build : Key → List Token → ℕ → ℕ → Tree Node → Option Node
+abbrev build : Key → List Token → ℕ → ℕ → Tree (Option Node) → Option Node
 build k xs _ _ (alt zero (seq (snoc nil (tok p)))) = elim (get_elem? xs p) [
   | None ↦ None
   | Some t ↦ Some (leaf k t)
@@ -58,6 +63,50 @@ build _ _ _ _ _ = None
 abbrev pub run : Key → List Token → ℕ → ℕ → Reply (Option Node)
 run _ _ zero _ = timeout
 run k xs (suc _) p = action (build k xs) (body k xs) p
+
+abbrev pub rule : Key → rt.parser-dispatch-Rule
+rule pass = r_pass_stmt
+rule brk = r_break_stmt
+rule cont = r_continue_stmt
+
+abbrev pub action_for : List Token → grammar.Action (Option Node)
+action_for xs (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) = build pass xs
+action_for xs (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) = build brk xs
+action_for xs (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) = build cont xs
+action_for _ _ = λ _ _ _. None
+
+abbrev pub parse : List Token → ℕ → Key → ℕ → Reply (Option Node)
+parse xs n k = grammar.parse [] xs (action_for xs) n (rule k)
+
+pub generated : (s : List ℕ) (xs : List Token) (n : ℕ) (k : Key) (p : ℕ) →
+    grammar.parse s xs (action_for xs) n (rule k) p ≡ run k xs n p
+unfolding run_rules eval
+generated s xs zero k p = refl
+generated s xs (suc n) pass p = refl
+generated s xs (suc n) brk p = refl
+generated s xs (suc n) cont p = refl
+
+pub specialization : (xs : List Token) (n : ℕ) (k : Key) (p : ℕ) → parse xs n k p ≡ run k xs n p
+specialization = generated []
+
+pub answer : (xs : List Token) (k : Key) (p : ℕ) (out : Reply (Option Node)) →
+    ¬ (out ≡ timeout) → run k xs 1 p ≡ out →
+    grammar.Answer [] xs (action_for xs) (rule k) p out
+answer xs k p out done found =
+    grammar.of_fuel [] xs (action_for xs) 1 (rule k) p out done (grind only (specialization xs 1 k p, found))
+
+pub extent : (k : Key) (xs : List Token) (fuel : ℕ) (node : Node) (q n : ℕ) →
+    run k xs (suc fuel) 0 ≡ hit (Some node) q → EndOffset xs 0 q n → (q ≡ 1) × (n ≡ node.range.end)
+unfolding choice sequence
+extent k [] fuel node q n h end = absurd (grind only h)
+extent k (t ∷ ts) fuel node q n h end =
+    let split : (accept k t.kind ≡ true) ⊎ (accept k t.kind ≡ false) = grind in
+    elim split [
+      | inl same ↦
+          let found : (node ≡ leaf k t) × (q ≡ 1) = grind only (same, h) in
+          (found.1, grind only (found, end.0))
+      | inr other ↦ absurd (grind only (other, h))
+    ]
 
 abbrev pub Agrees : Parser → Parser → Step → Reply (Option Node) → Type 0
 Agrees old new r miss = (r ≡ Ok None) × (new ≡ old)

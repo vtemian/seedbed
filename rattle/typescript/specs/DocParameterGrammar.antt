@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, ◌≡◌, ◌⊎◌, ◌<◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, close, issue, Emit
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, next
+from Rattle.seedbed_typescript.specs.DocDecision use Start
+from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, unless, one, doc-value
+
+abbrev pub stop : ℕ → Type 0
+stop k = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 28)
+
+abbrev pub First : Parser → Parser → Type 0
+First a p = record p { doc = true } ≡ next (record a { doc = true }) × p.doc ≡ a.doc
+
+abbrev pub Path : Parser → Parser → Type 0
+Path a x = (p : Parser) × (end : ℕ) × First a p × ¬ (stop p.token.kind) ×
+    PathEnd p.source.now p.token.end end × x ≡ next (record p { token = record p.token { end = end } })
+
+abbrev pub Space : Parser → Type 0
+Space x = x.end < length x.source.now × Horizontal (get_or x.source.now x.end 0)
+
+pub data Module (a : Parser) : Parser → Step → Type 0 where
+    short : {p : Parser} → First a p → stop p.token.kind → Module a (close (mark a) 320 p) (Ok tt)
+    spaced : {b : Parser} → Path a b → Space b → Module a b (Err (record { code = 1005; offset = b.end }))
+    path : {x : Parser} → Path a x → ¬ (Space x) → Module a (close (mark a) 320 x) (Ok tt)
+
+abbrev pub Receiver : ℕ → Type 0
+Receiver k = (k ≡ 110) ⊎ (k ≡ 105)
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a p =
+    Start a true × (Receiver a.token.kind → (q : Parser) × Emit 80 a q × Expected 59 q p (Ok tt)) ×
+    (¬ (Receiver a.token.kind) → p ≡ a)
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    invalid : Start a false → Match a a (Err (issue a.token 1138))
+    colon : {q b : Parser} {e : Diagnostic} → Start a true → Receiver a.token.kind →
+        Emit 80 a q → Expected 59 q b (Err e) → Match a b (Err e)
+    item : {p x : Parser} {r : Step} → Head a p → (p.token.kind ≡ 144 → Module p x r) →
+        Match a (elim r [ | Ok _ ↦ close (mark a) 170 x | Err _ ↦ x ]) r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (invalid _) = empty
+calls (colon _ _ _ _) = empty
+calls (item {p} {x} {r} _ _) = unless p.token.kind 144 (one (doc-value p x r))

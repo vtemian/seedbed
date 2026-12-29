@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod DocValueCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, next
+from Rattle.seedbed_typescript.specs.DocScan use ahead, unique
+from Rattle.seedbed_typescript.specs.DocValueGrammar cap use
+    active, display, Lead, plain, spread, resume, wrap, Finish, ordinary, optional, Match, failed, value, calls
+from Rattle.seedbed_typescript.specs.AnnotationProduction use extract as read, rebuild
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, doc-value, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.DocRules cap as impl
+
+lead : {a p : Parser} {v : Bool} {i : ℕ} → impl.DocLead a v p i → Lead a v p
+lead {v = false} d = rw (d.0.2 refl) (plain (grind only (d.0.0)))
+lead {a} {p} {v = true} d =
+    rw ((advance {a = active a} {b = p}).0 (d.0.1 refl)) (spread (grind only (d.0.0)))
+
+position : {a p : Parser} {i : ℕ} → impl.DocLead a true p i → display a ≡ i
+position {a} d = (unique (ahead (active a) a.token.end).2.1 (d.1 refl).2).2
+
+back : {a p : Parser} {v : Bool} → Lead a v p → (i : ℕ) × impl.DocLead a v p i
+back {a} (plain n) =
+    (a.token.start, ((grind only (n), λ bad. absurd (grind only (bad)), λ _. refl),
+        λ bad. absurd (grind only (bad)), λ _. refl))
+back {a} {p} (spread h) =
+    let d = ahead (active a) a.token.end in
+    (display a, ((grind only (h), λ _. (advance {a = active a} {b = p}).1 refl,
+        λ bad. absurd (grind only (bad))), λ _. (d.0, d.1, d.2.1), λ bad. absurd (grind only (bad))))
+
+wraps : {a p : Parser} {v : Bool} {i : ℕ} → impl.DocLead a v p i → (q x : Parser) →
+    (((v ≡ true → x ≡ close (mark a) 319 (impl.anchored (mark a) p.token.start i (resume a q))) ×
+      (v ≡ false → x ≡ resume a q)) ↔ x ≡ wrap v a p q)
+wraps {v = false} _ _ _ = (λ h. h.1 refl, λ eq. (λ bad. absurd (grind only (bad)), λ _. eq))
+wraps {a} {p} {v = true} {i} d _ _ =
+    let eq = position {a = a} {p = p} {i = i} d in
+    (λ h. rw eq (h.0 refl), λ yes. (λ _. rw (← eq) yes, λ bad. absurd (grind only (bad))))
+
+suffix : (a x b : Parser) → Finish a x b → impl.DocOptional (mark a) x b
+suffix _ _ _ (ordinary n) = (λ k. absurd (n k), λ _. refl)
+suffix _ x _ (optional k) =
+    (λ _. (next x, (advance {a = x} {b = next x}).1 refl, refl), λ n. absurd (n k))
+
+finish : (a x b : Parser) → impl.DocOptional (mark a) x b ↔ Finish a x b
+finish a x b =
+    let cases : (x.token.kind ≡ 64) ⊎ ¬ (x.token.kind ≡ 64) = grind in
+    (λ d. elim cases [
+      | inr n ↦ rw (d.1 n) (ordinary n)
+      | inl k ↦ let step = d.0 k in
+          rw (step.2, (advance {a = x} {b = step.0}).0 step.1) (optional k)
+    ], suffix a x b)
+
+pub extract : {a b : Parser} {r : Step} → (d : impl.DocValue a b r) →
+    (h : Match a b r) × calls h ≡ impl.DocValueCalls d
+extract {a} (impl.missing-value {variadic = v} {display = i} {p} d child eq) =
+    let h = read child in rw eq (failed (lead {a = a} {p = p} {v = v} {i = i} d) h.0, h.1)
+extract {a} {b} (impl.parameter-value {variadic = v} {display = i} {p} {q} {x} d child spread-end plain-end end) =
+    let h = read child in
+    let eq = (wraps {a = a} {p = p} {v = v} {i = i} d q x).0 (spread-end, plain-end) in
+    (value (lead {a = a} {p = p} {v = v} {i = i} d) h.0 (rw (← eq) ((finish a x b).0 end)), h.1)
+
+pub replay : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) → Run (doc-value a b r)
+replay (failed d child) kids =
+    let h = rebuild child in
+    node (impl.missing-value (back d).1 h.0 refl) (rw h.1 kids)
+replay {a} {b} (value {v} {p} {q} d child end) kids =
+    let h = rebuild child in
+    let start = back d in
+    let x = wrap v a p q in
+    let sides = (wraps {a = a} {p = p} {v = v} {i = start.0} start.1 q x).1 refl in
+    node (impl.parameter-value start.1 h.0 sides.0 sides.1 ((finish a x b).1 end)) (rw h.1 kids)

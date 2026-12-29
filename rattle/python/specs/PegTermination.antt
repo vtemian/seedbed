@@ -1,0 +1,169 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use token-Token as Token
+from Rattle.seedbed_python.specs.Peg use
+    Reply, hit, miss, cutMiss, fatal, timeout, select, Capture, nil, snoc, empty,
+    Reader, terminal, sequence, choice, drive, collected, separated, gather, grow
+from Rattle.seedbed_python.specs.PegBounds use
+    Fits, Safe, on_hit, separated_safe, may_stay, eval_safe
+from Rattle.seedbed_python.specs.PegRules use Calls
+from Rattle.seedbed_python.specs.PegSyntax use
+    Part, expr, items, alternatives, Syntax, atom, soft, ref, opt, loop, separated as gatherBy,
+    ahead, group, choose, end, next, commit, none, alternative, Code, accepts, eval
+from RattleGenerated.Prelude use
+    Bool, List, false, true, cond, ltb, length, refl, ℕ,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌&&◌
+
+abbrev pub Done : {A : Type 0} → Reply A → Type 0
+Done x = ¬ (x ≡ timeout)
+
+pub select_done : {A B : Type 0} (x : Reply A) {f : A → ℕ → Reply B} {u v : Reply B} →
+    Done x → ((t : A) (q : ℕ) → x ≡ hit t q → Done (f t q)) →
+    Done u → Done v → Done (select x f u v)
+select_done (hit t q) _ h _ _ = h t q refl
+select_done miss _ _ h _ = h
+select_done cutMiss _ _ _ h = h
+select_done fatal _ _ _ _ = grind
+select_done timeout h _ _ _ = absurd (h refl)
+
+pub cond_done : {A : Type 0} (b : Bool) {x y : Reply A} →
+    (b ≡ true → Done x) → (b ≡ false → Done y) → Done (cond b x y)
+cond_done true h _ = h refl
+cond_done false _ h = h refl
+
+mod _ {A B S : Type 0} (n : ℕ)
+    (step : S → ℕ → Reply A) (add : S → A → ℕ → S) (done : S → ℕ → Reply B)
+    (I : S → ℕ → Type 0)
+    (ready : (s : S) (i : ℕ) → I s i → i ≤ n × Done (step s i) × Done (done s i))
+    (advance : (s : S) (i : ℕ) → I s i → (t : A) (q : ℕ) →
+        step s i ≡ hit t q → i < q → I (add s t q) q) where
+  pub drive_done : (fuel : ℕ) (s : S) (i : ℕ) → I s i → n < i + fuel →
+      Done (drive step add done fuel s i)
+  unfolding drive
+  drive_done zero s i inv room = absurd (grind only ((ready s i inv).0, room))
+  drive_done (suc fuel) s i inv room =
+      let h = ready s i inv in
+      select_done (step s i) h.1
+        (λ t q seen. cond_done (ltb i q)
+          (λ lt. drive_done fuel (add s t q) q (advance s i inv t q seen (grind only lt))
+            (grind only (lt, room)))
+          (λ _. h.2)) h.2 h.2
+
+pub grow_done : {A : Type 0} (xs : List Token) (p : ℕ) (round : Reply A → Reply A) →
+    p ≤ length xs →
+    ((best : Reply A) → Fits (length xs) p true best → Done best →
+        Fits (length xs) p true (round best) × Done (round best)) →
+    Done (grow xs round p)
+grow_done xs p round bound h =
+    let n = length xs in
+    drive_done n (λ best _. round best) (λ _ t q. hit t q) (λ best _. best)
+      (λ best i. i ≤ n × Fits n p true best × Done best)
+      (λ best _ inv. (inv.0, (h best inv.1 inv.2).1, inv.2))
+      (λ best _ inv _ _ seen _.
+        let step = on_hit (h best inv.1 inv.2).0 seen in
+        (step.1, step, grind))
+      (suc n) miss p (bound, tt, grind) grind
+
+collect_done : {V : Type 0} (required : Bool) (acc : Capture V true) (p : ℕ) →
+    Done (collected required acc p)
+collect_done true nil _ = grind
+collect_done true (snoc _ _) _ = grind
+collect_done false _ _ = grind
+
+iterate_done : {V : Type 0} (n : ℕ) (required a : Bool) (f : Reader V) (acc : Capture V true)
+    (p : ℕ) → p ≤ n → Safe n a f → ((i : ℕ) → p ≤ i → i ≤ n → Done (f i)) →
+    Done (drive (λ _ i. f i) (λ prev t _. snoc prev t) (collected required) (suc n) acc p)
+iterate_done n required a f acc p bound safe finished =
+    drive_done n (λ _ i. f i) (λ prev t _. snoc prev t) (collected required)
+      (λ _ i. p ≤ i × i ≤ n)
+      (λ prev i inv. (inv.1, finished i inv.0 inv.1, collect_done required prev i))
+      (λ _ i inv _ _ seen lt. (grind only (inv.0, lt), (on_hit (safe i inv.1) seen).1))
+      (suc n) acc p (grind, bound) grind
+
+abbrev permits : Bool → Bool → Bool → Bool
+permits first stay rest = first && cond stay rest true
+
+abbrev Terminates : {V : Type 0} → ℕ → ℕ → Bool → Reader V → Type 0
+Terminates n p b f = (i : ℕ) → p ≤ i → i ≤ n → (p ≡ i → b ≡ true) → Done (f i)
+
+abbrev Returns : {V : Type 0} (k : Part) → ℕ → ℕ → Bool → Code V k → Type 0
+Returns expr n p b f = Terminates n p b f
+Returns {V} items n p b xs = (c : Bool) (acc : Capture V true) → Terminates n p b (sequence xs c acc)
+Returns alternatives n p b xs = (i : ℕ) → Terminates n p b (choice xs i)
+
+atom_done : {V : Type 0} (xs : List Token) (test : Token → Bool) (force : Bool) (p : ℕ) →
+    Done (terminal {V = V} xs test force p)
+atom_done xs test force p = grind
+
+gather_done : {V : Type 0} (xs : List Token) (p : ℕ) {a b s t : Bool} (sep f : Reader V) →
+    Safe (length xs) s sep → Safe (length xs) t f →
+    Terminates (length xs) p a sep → Terminates (length xs) p b f →
+    Terminates (length xs) p (permits b t a) (gather xs sep f)
+gather_done xs p {s = s} {t = t} sep f safe_sep safe_f sep_done item_done i le bound ready =
+    select_done (f i) (item_done i le bound (λ eq. grind only (ready eq)))
+      (λ u q found.
+        let first = on_hit (safe_f i bound) found in
+        iterate_done (length xs) false (s && t) (separated sep f) (snoc nil u) q first.1
+          (separated_safe safe_sep safe_f)
+          (λ j later inside.
+            select_done (sep j)
+              (sep_done j (grind only (le, first.0, later)) inside
+                (λ eq. grind only (le, first, later, eq, ready)))
+              (λ _ k seen.
+                let punct = on_hit (safe_sep j inside) seen in
+                item_done k (grind only (le, first.0, later, punct.0)) punct.1
+                  (λ eq. grind only (le, first.0, later, punct.0, eq, ready))) grind grind))
+      grind grind
+
+mod _ {R : Type 0} (allow : R → Bool) where
+  unfoldable pub front : {k : Part} → Syntax R k → Bool
+  front (atom _ _) = true
+  front (soft _) = true
+  front (ref r) = allow r
+  front (opt e) = front e
+  front (loop _ e) = front e
+  front (gatherBy sep e) = permits (front e) (may_stay (λ _. true) e) (front sep)
+  front (ahead _ e) = front e
+  front (group es) = front es
+  front (choose es) = front es
+  front end = true
+  front (next e es) = permits (front e) (may_stay (λ _. true) e) (front es)
+  front (commit es) = front es
+  front none = true
+  front (alternative e es) = front e && front es
+
+  mod _ {V : Type 0} (s : List ℕ) (xs : List Token) (p : ℕ) (call : Calls R V)
+      (safe : (r : R) → Safe (length xs) true (call r))
+      (ready : (r : R) → Terminates (length xs) p (allow r) (call r)) where
+    pub eval_done : {k : Part} (e : Syntax R k) →
+        Returns {V = V} k (length xs) p (front e) (eval s xs call e)
+    unfolding front eval sequence choice
+    eval_done (atom test force) = λ i _ _ _. atom_done xs test force i
+    eval_done (soft word) = λ i _ _ _. atom_done xs (accepts s word) false i
+    eval_done (ref r) = ready r
+    eval_done (opt e) = λ i le bound here.
+        select_done (eval s xs call e i) (eval_done e i le bound here) (λ _ _ _. grind) grind grind
+    eval_done (loop required e) = λ i le bound here.
+        iterate_done (length xs) required (may_stay (λ _. true) e) (eval s xs call e) nil i bound
+          (eval_safe (λ _. true) s xs call safe e)
+          (λ j later inside. eval_done e j (grind only (le, later)) inside
+            (λ eq. here (grind only (eq, le, later))))
+    eval_done (gatherBy sep e) =
+        gather_done xs p (eval s xs call sep) (eval s xs call e)
+          (eval_safe (λ _. true) s xs call safe sep) (eval_safe (λ _. true) s xs call safe e)
+          (eval_done sep) (eval_done e)
+    eval_done (ahead _ e) = λ i le bound here.
+        select_done (eval s xs call e i) (eval_done e i le bound here) (λ _ _ _. grind) grind grind
+    eval_done (group es) = eval_done es false nil
+    eval_done (choose es) = eval_done es 0
+    eval_done end = λ _ _ _ _ _ _. grind
+    eval_done (next e es) = λ c acc i le bound here.
+        select_done (eval s xs call e i) (eval_done e i le bound (λ eq. grind only (here eq)))
+          (λ t j found.
+            let step = on_hit (eval_safe (λ _. true) s xs call safe e i bound) found in
+            eval_done es c (snoc acc t) j (grind only (le, step.0)) step.1
+              (λ eq. grind only (le, step, eq, here))) grind grind
+    eval_done (commit es) = λ _ acc. eval_done es true (snoc acc empty)
+    eval_done none = λ _ _ _ _ _. grind
+    eval_done (alternative e es) = λ a i le bound here.
+        select_done (eval s xs call e i) (eval_done e i le bound (λ eq. grind only (here eq)))
+          (λ _ _ _. grind) (eval_done es (a + 1) i le bound (λ eq. grind only (here eq))) grind

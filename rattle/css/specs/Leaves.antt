@@ -1,0 +1,209 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr, refl, take
+from Prim.Native.Nat use suc
+from std.List use append_assoc, append-nil
+from native.List use take-suc, take_left, length-append, get_or-append, get_elem?-eq-get_or, take-length
+from Rattle.seedbed_css.types use lexer-Token as Token, parser-Node as Node, parser-Frame as Frame
+from Rattle.seedbed_css.specs.Actions use Prefix, begin, advance, Closing, stop, drain, Rows
+from Rattle.seedbed_css.specs.Actions use act, leaf, body, terminator, closer, before, group, after
+from Rattle.seedbed_css.specs.Frames use State, mark, emit, finish, finish-rule, leave, leave-rule
+from Rattle.seedbed_css.specs.Lookahead use trivia, important, classify, classify-rule, links
+from Rattle.seedbed_css.specs.Tokens use at, Stream, Real, Step
+from Rattle.seedbed_css.specs.Marks use Valid, Focus, pop
+from Rattle.seedbed_css.specs.Updates use finished
+from Rattle.seedbed_css.specs.Total use parsed
+from Rattle.seedbed_css.specs.Forest use View, Means, nil, add, empty, snoc as addNode
+use Rattle.seedbed_css.specs.Acceptance as valid
+use Rattle.seedbed_css.specs.Rebuild as spans
+use Rattle.seedbed_css.specs.Tokenization as lex
+use Rattle.seedbed_css.specs.Tokens as stream
+use Rattle.seedbed_css.specs.Segments as seg
+use Rattle.seedbed_css.specs.Marks as marks
+use Rattle.seedbed_css.specs.File as raw
+
+abbrev project : ℕ → ℕ → ℕ → List Token
+project k a b = cond (ltb k 29) [ record { kind = k; start = a; end = b } ] []
+
+abbrev row : Node → List Token
+row n = project n.kind n.start n.end
+
+pub tokens : List Node → List Token
+tokens [] = []
+tokens (n ∷ ns) = row n ++ tokens ns
+
+snoc : (xs : List Node) (n : Node) → tokens (xs ++ [ n ]) ≡ tokens xs ++ row n
+unfolding tokens
+snoc [] n = append-nil (row n)
+snoc (x ∷ xs) n = grind only (snoc xs n, append_assoc (row x) (tokens xs) (row n))
+
+skip : (xs : List Node) (n : Node) (a : ℕ) → 29 ≤ n.kind → tokens (emit xs n a) ≡ tokens xs
+skip xs n a high = grind only (snoc xs (record n { end = a }), high, append-nil (tokens xs))
+
+keep : (xs : List Node) (t : Token) → Real t.kind → tokens (leaf xs t) ≡ tokens xs ++ [ t ]
+keep xs t real =
+    let n : Node = record { kind = t.kind; start = t.start; end = t.end; first = length xs } in
+    grind only (snoc xs n, real)
+
+abbrev Internal : Frame → Type 0
+Internal f = (¬ (f.item.kind ≡ 0) → 29 ≤ f.item.kind) × (¬ (f.value.kind ≡ 0) → 29 ≤ f.value.kind)
+
+internal : {xs : List Node} {i a cap depth : ℕ} {f : Frame} →
+    Focus xs i a cap depth f → Internal f
+internal d = (λ on. grind only ((d.2 on).0), λ on. grind only ((d.3 on).0))
+
+slots : {size a slack : ℕ} {p : State} → Valid size p a slack → Internal p.0
+slots {p = p} d =
+    let suffix = [ p.0.group, p.0.group ] in
+    internal {f = p.0} (d (p.2 ++ suffix) (suffix, refl) (grind only (length-append))).1
+
+silent : (f : Frame) (xs : List Node) (a : ℕ) (block : Bool) →
+    Internal f → tokens (finish f xs a block).1 ≡ tokens xs
+silent f xs a block d =
+    let value = cond (eqb f.value.kind 0) xs (emit xs f.value a) in
+    let item = cond block f.item (cond (eqb f.item.kind 31) (record f.item { kind = 40 }) f.item) in
+    let first : tokens value ≡ tokens xs = grind only (d.1, skip xs f.value a) in
+    grind only (finish-rule f xs a block, first, d.0, skip value item a)
+
+leaveSame : {size a : ℕ} {p : State} → Valid size p a 0 → 0 < length p.1 →
+    tokens (leave p a).2 ≡ tokens p.2
+leaveSame {a = a} {p = p} d nonempty =
+    let suffix = [ p.0.group, p.0.group ] in
+    let old = d (p.2 ++ suffix) (suffix, refl) (grind only (length-append)) in
+    let parent = seg.parent p.1 p.0 in
+    let saved = internal {f = parent} (pop old.2 nonempty p.0).0 in
+    let same = skip p.2 p.0.group a (grind only ((old.1.1 nonempty).0)) in
+    let block = silent parent (emit p.2 p.0.group a) a true saved in
+    grind only (leave-rule p a, same, block)
+
+prepare : (s : List ℕ) (ts : List Token) (i : ℕ) (p : State) (t : Token) →
+    Internal p.0 → tokens (before s ts i p t).2 ≡ tokens p.2 × Internal (before s ts i p t).0
+prepare s ts i p t d =
+    let f = p.0 in
+    let semi = terminator f t in
+    let nested = eqb f.group.kind 32 in
+    let marker = eqb t.kind 18 || eqb t.kind 19 in
+    let start = eqb f.item.kind 0 && cond (trivia t.kind || semi) false
+        (nested || cond marker false true) in
+    let k = classify s ts (links ts) i nested in
+    let item = cond start (seg.startItem p k t.start).0 f in
+    let closing = semi && cond (eqb item.item.kind 30) false true in
+    let done = cond closing (finish item p.2 t.start false) (item, p.2) in
+    let unchanged : tokens done.1 ≡ tokens p.2 = grind only (silent f p.2 t.start false d) in
+    let kind : 29 ≤ k = grind only (classify-rule s ts (links ts) i nested) in
+    let slots : Internal done.0 = grind only (kind, d, finish-rule item p.2 t.start false) in
+    (grind only (unchanged, skip done.1 done.0.value t.start), grind only (slots, d))
+
+shifted : (semi : Bool) (p : State) (t : Token) → Internal p.0 → Real t.kind →
+    tokens (after semi p t).2 ≡ tokens p.2 ++ [ t ]
+shifted semi p t d real =
+    let rows = leaf p.2 t in
+    let b = eqb t.kind 20 && eqb p.0.item.kind 33 && eqb p.0.value.kind 0 in
+    let f = cond b (record p.0 { value = mark 34 t.end (length rows) }) p.0 in
+    let slots : Internal f = grind only (d) in
+    grind only (silent f rows t.end false slots, keep p.2 t real)
+
+step : (s : List ℕ) (ts : List Token) (i : ℕ) (p : State) →
+    Valid (length s) p (at ts i).start 0 → Step ts (length s) i →
+    tokens (act s ts i p).2 ≡ tokens p.2 ++ [ at ts i ]
+step s ts i p d live =
+    let t = at ts i in
+    let suffix = [ p.0.group, p.0.group ] in
+    let old = (d (p.2 ++ suffix) (suffix, refl) (grind only (length-append))).1 in
+    let slots = internal {f = p.0} old in
+    let cases : (t.kind ≡ p.0.close) ⊎ ¬ (t.kind ≡ p.0.close) = grind in
+    elim cases [
+      | inl matchEnd ↦
+          let q = seg.flush p t.start false in
+          let nonempty : 0 < length p.1 = grind only (old.0, live.0, matchEnd) in
+          let finishSame = silent p.0 p.2 t.start false slots in
+          let saved = marks.leaf {p = q} (finished {p = p} d false) (grind) live.0 live.1 live.2 in
+          let back = leaveSame {p = seg.leaf q t.kind t.start t.end} saved nonempty in
+          grind only (matchEnd, finishSame, keep q.2 t live.0, back)
+      | inr ordinary ↦
+          let q = before s ts i p t in
+          let r = group (body p.0) q t in
+          let first = prepare s ts i p t slots in
+          let same : r.2 ≡ q.2 = grind in
+          let active : Internal r.0 = grind only (first.1) in
+          let last = shifted (terminator p.0 t) r t active live.0 in
+          grind only (ordinary, first.0, same, last)
+    ]
+
+prefix : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → Prefix s ts i p →
+    Stream ts (length s) → tokens p.2 ≡ take i ts
+unfolding tokens
+prefix begin _ = refl
+prefix {s} {ts} (advance {i} {p} pre lt more eq) d =
+    let live = stream.step d lt more in
+    let row = step s ts i p (valid.prefix pre d).1 live in
+    let index : i + 1 ≡ suc i = grind in
+    grind only (eq, row, prefix pre d, index, take-suc ts i (at [] 0) lt)
+
+stopAt : {ts : List Token} {size i : ℕ} → Stream ts size →
+    i < length ts → (at ts i).kind ≡ 1 → take i ts ++ [ lex.eof size ] ≡ ts
+stopAt {ts} {size} {i} (xs, run, eq) lt eof =
+    let early : i < length xs → ¬ ((at ts i).kind ≡ 1) =
+        λ inside. grind only ((run.2 i inside).0, eq, get_or-append xs [ lex.eof size ] (at [] 0) i inside) in
+    let index : i ≡ length xs = grind only (early, eof, lt, eq, length-append) in
+    grind only (index, eq, take_left xs [ lex.eof size ])
+
+closing : {s : List ℕ} {ts : List Token} {p : State} → Closing s ts p →
+    Stream ts (length s) → tokens p.2 ++ [ lex.eof (length s) ] ≡ ts
+closing (stop pre (inl past)) d = absurd (grind only (past, (valid.prefix pre d).0))
+closing (stop pre (inr eof)) d = rw (prefix pre d) (stopAt d (valid.prefix pre d).0 eof)
+closing {s} (drain {p} pre nonempty eq) d =
+    let old = valid.closing pre d in
+    let q = seg.flush p (length s) false in
+    let current = slots {p = p} old in
+    let same = silent p.0 p.2 (length s) false current in
+    let back = leaveSame {p = q} (finished {p = p} old false) nonempty in
+    grind only (eq, nonempty, same, back, closing pre d)
+
+rows : {s : List ℕ} {ts : List Token} {xs : List Node} → Rows s ts xs →
+    Stream ts (length s) → tokens xs ++ [ lex.eof (length s) ] ≡ ts
+rows {s} (p, pre, _, eq) d =
+    let old = valid.closing pre d in
+    let current = slots {p = p} old in
+    grind only (eq, silent p.0 p.2 (length s) false current, closing pre d)
+
+wrap : (size : ℕ) (xs : List Node) → tokens (raw.wrap size xs) ≡ tokens xs ++ [ lex.eof size ]
+wrap size xs =
+    let eof : Node = record { kind = 1; start = size; end = size; first = length xs } in
+    let root : Node = record { kind = 29; start = 0; end = size; first = 0 } in
+    grind only (snoc xs eof, skip (xs ++ [ eof ]) root size (grind))
+
+abbrev pub Lossless : List ℕ → List Node → Type 0
+Lossless s xs = tokens xs ≡ lex.tokenize s × spans.source s (tokens xs) ≡ s
+
+pub exact : {s : List ℕ} {xs : List Node} → raw.File s xs → Lossless s xs
+exact {s} {xs} (ts, bodyRows, scanned, built, eq) =
+    let same : tokens xs ≡ ts = grind only (eq, wrap (length s) bodyRows, rows built (stream.stream scanned)) in
+    (rw same (lex.agrees scanned), rw same (spans.rebuild scanned))
+
+pub lossless : (s : List ℕ) → Lossless s (raw.parse s)
+lossless s = exact (parsed s)
+
+pub postorder : View → List Token
+postorder nil = []
+postorder (add siblings k a b children) = postorder siblings ++ postorder children ++ project k a b
+
+traverse : {xs : List Node} {lo hi : ℕ} {v : View} → Means xs lo hi v →
+    tokens (take hi xs) ≡ tokens (take lo xs) ++ postorder v
+unfolding postorder
+traverse empty = grind only (append-nil)
+traverse {xs} (addNode {lo} {i} {n} {siblings} {children} hit lt _ _ left right) =
+    let before = tokens (take lo xs) in
+    let x = postorder siblings in
+    let y = postorder children in
+    let end : take (suc i) xs ≡ take i xs ++ [ n ] =
+        grind only (hit, take-suc xs i n lt, get_elem?-eq-get_or xs n lt) in
+    grind only (end, snoc (take i xs) n, traverse left, traverse right,
+        append_assoc before x y, append_assoc before (x ++ y) (row n))
+
+pub recursive : {s : List ℕ} {xs : List Node} {v : View} →
+    raw.File s xs → Means xs 0 (length xs) v →
+    postorder v ≡ lex.tokenize s × spans.source s (postorder v) ≡ s
+unfolding tokens
+recursive {xs = xs} {v} file view =
+    let same : tokens xs ≡ postorder v = grind only (traverse view, take-length xs) in
+    rw (← same) (exact file)

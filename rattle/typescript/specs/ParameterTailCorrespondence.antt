@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, refl, ◌↔◌, ◌≡◌
+mod ParameterTailCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ParameterTailGrammar cap use
+    Bound, Default, Expression, bad-value, bad-default, append, children, Tail, bad-bound, ordinary, fallback, requests
+from Rattle.seedbed_typescript.specs.TypeLookahead use next
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.ConstraintCorrespondence cap as value
+use Rattle.seedbed_typescript.specs.ConstraintRules cap as local
+
+abbrev default : {mode : Bool} {a b : Parser} {r : Step} → local.TypeAfter mode 64 a b r ↔ Default mode a b r
+default =
+    (λ d. (d.0, λ h. let x = d.1 h in (x.0, x.1, tt, x.2)),
+     λ d. (d.0, λ h. let x = d.1 h in (x.0, x.1, x.3)))
+
+abbrev bound : {mode : Bool} {a b : Parser} {r : Step} → local.TypeBound mode a b r ↔ Bound mode a b r
+bound {a = a} =
+    (λ d. (d.0, λ h.
+        let x = d.1 h in
+        let test = (next {cap = cap} {a = a} {b = x.0} {answer = false} x.1).0 x.2 in
+        (x.0, x.1, λ bad. absurd (grind only (test.1 bad)), x.3)),
+     λ d. (d.0, λ h.
+        let x = d.1 h in
+        let test = (next {cap = cap} {a = a} {b = x.0} {answer = false} x.1).1
+            (λ bad. absurd (grind only (bad)), λ bad. absurd (x.2 bad)) in
+        (x.0, x.1, test, x.3)))
+
+pub expression : {mode : Bool} {a b : Parser} {r : Step} → (d : local.ExpressionConstraint mode a b r) →
+    (h : Expression mode a b r) × children h ≡ local.ExpressionConstraintCalls d
+expression (local.expression-error d end) =
+    let v = value.extract d in rw end (bad-value v.0, v.1)
+expression (local.fallback-default-error d t) =
+    let v = value.extract d in (bad-default v.0 (default.0 t), rw v.1 refl)
+expression (local.with-value {p = p} {ok = ok} d t added eq l u) =
+    let v = value.extract d in
+    (append {p = p} {ok = ok} v.0 (default.0 t) added eq l u, rw v.1 refl)
+
+pub scratch : {mode : Bool} {a b : Parser} {r : Step} → (h : Expression mode a b r) → Children (children h) →
+    (d : local.ExpressionConstraint mode a b r) × local.ExpressionConstraintCalls d ≡ children h
+scratch (bad-value d) kids =
+    let v = value.restore d kids in (local.expression-error v.0 refl, v.1)
+scratch (bad-default d t) kids =
+    let v = value.restore d (λ g j. kids g (inl j)) in
+    (local.fallback-default-error v.0 (default.1 t), rw v.1 refl)
+scratch (append {p = p} {ok = ok} d t added eq l u) kids =
+    let v = value.restore d (λ g j. kids g (inl j)) in
+    (local.with-value {p = p} {ok = ok} v.0 (default.1 t) added eq l u, rw v.1 refl)
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : local.GenericTail mode a b r) →
+    (h : Tail mode a b r) × requests h ≡ local.GenericTailCalls d
+extract (local.bound-error d) = (bad-bound (bound.0 d), refl)
+extract (local.default-type {q} d t) = (ordinary {q = q} (bound.0 d) (default.0 t), refl)
+extract {a = a} (local.fallback {q} start check d) =
+    let test = (next {cap = cap} {a = a} {b = q} {answer = true} start.1).0 check in
+    let x = expression d in (fallback start.0 start.1 (test.0 refl) x.0, x.1)
+
+pub restore : {mode : Bool} {a b : Parser} {r : Step} → (h : Tail mode a b r) → Children (requests h) →
+    (d : local.GenericTail mode a b r) × local.GenericTailCalls d ≡ requests h
+restore (bad-bound d) _ = (local.bound-error (bound.1 d), refl)
+restore (ordinary {q} d t) _ = (local.default-type {q = q} (bound.1 d) (default.1 t), refl)
+restore {a = a} (fallback {q} k step check d) kids =
+    let test = (next {cap = cap} {a = a} {b = q} {answer = true} step).1 (λ _. check, λ _. refl) in
+    let x = scratch d kids in (local.fallback (k, step) test x.0, x.1)

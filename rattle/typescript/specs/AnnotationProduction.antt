@@ -107,7 +107,7 @@ pub data Returned (cap : ℕ) (a : Parser) : Parser → Step → Type 0 where
     predicate : {q x y b : Parser} → Head a → Emit 80 a q → Expect 142 q x (Ok tt) →
         EntryMode cap true x y (Ok tt) → b ≡ close (mark a) 183 y → Returned cap a b (Ok tt)
 
-abbrev returns : {cap : ℕ} {a b : Parser} {r : Step} → Returned cap a b r → Calls
+abbrev pub returns : {cap : ℕ} {a b : Parser} {r : Step} → Returned cap a b r → Calls
 returns {a = a} (other {b} {r} _ _) = one (typed true a b r)
 returns (missing _ _ _) = empty
 returns (rejected {x = x} {b} {e} _ _ _ _) = one (typed true x b (Err e))

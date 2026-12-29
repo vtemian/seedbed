@@ -1,0 +1,41 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, text-TextRange as Span, Indent, Dedent, KwPass, Newline, EndOfFile
+from Rattle.seedbed_python.specs.Ast use
+    Node, slot, absent, present, noSlots, optionalChildren
+from Rattle.seedbed_python.specs.AstSpans use extra, lastSolid, tokenSpan, solid_iff
+from Rattle.seedbed_python.specs.ParserInput use Solid
+from RattleGenerated.Prelude use List, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev span : ℕ → ℕ → Span
+span start end = record { start = start; end = end }
+
+abbrev tokens : List Token
+tokens = [
+    record { kind = Indent; range = span 0 4 },
+    record { kind = KwPass; range = span 4 8 },
+    record { kind = Newline; range = span 8 9 },
+    record { kind = Dedent; range = span 9 9 },
+    record { kind = EndOfFile; range = span 9 9 }
+  ]
+
+pub trailing_layout : extra tokens 1 5 ≡ span 4 8
+unfolding lastSolid
+trailing_layout = refl
+
+pub first_layout : extra tokens 0 1 ≡ span 0 4
+unfolding lastSolid
+first_layout = refl
+
+pub empty_prefix : extra tokens 1 0 ≡ span 4 4
+unfolding lastSolid
+empty_prefix = refl
+
+pub past_end : Solid tokens 1 7 8 × tokenSpan tokens 5 ≡ span 0 0
+unfolding lastSolid
+past_end = ((solid_iff tokens 1 7 8).1 refl, refl)
+
+pub holes : (n : Node) →
+    optionalChildren [ None, Some n, None ] ≡ slot absent (slot (present n) (slot absent noSlots))
+unfolding optionalChildren
+holes _ = refl
