@@ -14,10 +14,12 @@ pub mod Closing
 pub mod Interpolation
 pub mod Segment
 pub mod Resume
+pub mod Scanner
+pub mod Tokens
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌
-from RattleGenerated.Prelude use List, ℕ, length, ◌<◌, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, Option, Some, None, ◌⊎◌, ◌↔◌, length, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_php.types use parser-Node as Node, lexer-Token as Token
 from native.List use get_elem?, get_or
 from std.Option use some
@@ -48,3 +50,12 @@ Stream tokens size =
     0 < length tokens × TokenPrefix tokens size (length tokens) ×
     ((eof : Token) → get_elem? tokens (length tokens - 1) ≡ some eof →
         eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size)
+
+abbrev pub CheckedTokens : List ℕ → Option (List Token) → Type 0
+CheckedTokens s out =
+    (ts : List Token) × Tokens.Scan s ts ×
+    ((Stream ts (length s) × out ≡ Some ts) ⊎ (¬ (Stream ts (length s)) × out ≡ None))
+
+pub checked-tokens : {s : List ℕ} {a : Option (List Token)} →
+    CheckedTokens s a → (b : Option (List Token)) → (a ≡ b) ↔ CheckedTokens s b
+checked-tokens x b = (λ h. rw (← h) x, λ y. grind only (Tokens.same x.1 y.1, x.2, y.2))

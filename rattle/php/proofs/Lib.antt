@@ -29,6 +29,16 @@ from Rattle.seedbed_php.crate.needs use lexer-string-equal-returns-then-s-s-goal
 
 from Rattle.seedbed_php.crate.needs use lexer-string-segment-loop-i-preserved-goal, lexer-string-segment-returns-goal
 
+from Rattle.seedbed_php.crate.needs use lexer-next-returns-in-Some-2-goal, lexer-next-returns-in-Some-3-goal,
+    lexer-next-returns-goal
+
+use Rattle.seedbed_php.specs.Tokens as stream
+from Rattle.seedbed_php.crate.needs use lexer-tokenize-loop-i-preserved-goal, lexer-tokenize-returns-goal,
+    lexer-tokenize-returns-clause-grammar-goal
+
+from Rattle.seedbed_php.crate.needs use check-tokenize_checked-returns-clause-grammar-goal
+from Rattle.seedbed_php.specs use checked-tokens
+
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
@@ -125,3 +135,40 @@ lexer-string-segment-returns known =
           | inl way ↦ rw way.if-boundary.is at way.boundary.ensures.value
           | inr way ↦ absurd (grind only (lt, known.len.ensures.value, way.loop-i-test.is))
         ]))
+
+pub lexer-next-returns-in-Some-2 {𝓁} : lexer-next-returns-in-Some-2-goal {𝓁}
+lexer-next-returns-in-Some-2 known =
+    (grind, λ _. ((known.resume.result, known.borrow-resume.new), known.resume.ensures.value, grind,
+        λ _. ((known.trivia.result, known.borrow-resume.new), (known.trivia.ensures.value, grind), grind, grind)))
+
+pub lexer-next-returns-in-Some-3 {𝓁} : lexer-next-returns-in-Some-3-goal {𝓁}
+lexer-next-returns-in-Some-3 known =
+    (grind, λ _. ((known.resume.result, known.borrow-resume.new), known.resume.ensures.value, grind,
+        λ _. ((known.trivia.result, known.borrow-resume.new), (known.trivia.ensures.value, grind), grind,
+            λ _. ((known.open.result, known.borrow-open.new), known.open.ensures.value, grind, grind))))
+
+pub lexer-next-returns {𝓁} : lexer-next-returns-goal {𝓁}
+lexer-next-returns known =
+    (grind, λ _. ((known.resume.result, known.borrow-resume.new), known.resume.ensures.value, grind,
+        λ _. ((known.trivia.result, known.borrow-resume.new), (known.trivia.ensures.value, grind), grind,
+            λ _. ((known.open.result, known.borrow-open.new), known.open.ensures.value, grind,
+                λ _. (known.code.ensures.value, grind default_tactic)))))
+
+pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
+lexer-tokenize-loop-i-preserved known =
+    (grind, λ last rest. known.loop-i.invariant.1 last
+        (path.more (grind, known.next-token.result, known.next-token.ensures.value,
+            rw (← known.len-2.ensures.value) known.emit-i.ensures.value) rest))
+
+pub lexer-tokenize-returns {𝓁} : lexer-tokenize-returns-goal {𝓁}
+lexer-tokenize-returns known =
+    let l = known.loop-i in
+    let p : stream.State = (l.i, l.script, l.property, l.halt, l.tokens, l.modes) in
+    (p, l.invariant.1 p (path.done (grind)), grind)
+
+pub lexer-tokenize-returns-clause-grammar {𝓁} : lexer-tokenize-returns-clause-grammar-goal {𝓁}
+lexer-tokenize-returns-clause-grammar known = stream.exact (lexer-tokenize-returns known)
+
+pub check-tokenize_checked-returns-clause-grammar {𝓁} : check-tokenize_checked-returns-clause-grammar-goal {𝓁}
+check-tokenize_checked-returns-clause-grammar known =
+    checked-tokens (known.tokenize-tokens.result, known.tokenize-tokens.ensures.value, grind default_tactic)

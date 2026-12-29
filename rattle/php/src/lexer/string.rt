@@ -100,6 +100,7 @@ fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<T
     ensures { opening.DocumentStart s.now start q modes.old (result, modes.new) }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ start × start < t.end × t.end ≤ length s.now }
     ensures miss { result ≡ None → modes.new ≡ modes.old }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
 {
     let mut i = horizontal(s, q + 3);
     let quote = at(s, i);
@@ -123,6 +124,7 @@ pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) ->
     ensures { opening.Read s.now i property modes.old (result, modes.new) }
     ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
     ensures miss { result ≡ None → modes.new ≡ modes.old }
+    ensures growth { length modes.new ≤ length modes.old + 1 }
 {
     let mut q = i;
     if matches!(s[i], b'b' | b'B') && !property { q += 1; }

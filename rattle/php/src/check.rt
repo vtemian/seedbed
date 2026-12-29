@@ -21,8 +21,11 @@ pub fn check_tokens(tokens: &[Token], size: usize) -> bool
     eof.kind == EOF && eof.start == size && eof.end == size
 }
 
+#[total]
 pub fn tokenize_checked(source: &[u8]) -> Option<Vec<Token>>
-    ensures { (ts : List types.lexer-Token) → result ≡ Some ts → specs.Stream ts (length source.now) }
+    ensures { specs.CheckedTokens source.now result }
+    ensures grammar { (ts : Option (List types.lexer-Token)) → (result ≡ ts) ↔ specs.CheckedTokens source.now ts }
+    ensures layout { (ts : List types.lexer-Token) → result ≡ Some ts → specs.Stream ts (length source.now) }
 {
     let tokens = tokenize(source);
     if check_tokens(&tokens, source.len()) { Some(tokens) } else { None }

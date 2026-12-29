@@ -25,6 +25,8 @@ from Rattle.seedbed_php.specs use Prefix, TokenPrefix
 from Rattle.seedbed_php.specs.Forest use Remaining
 from Rattle.seedbed_php.crate.given use lexer-label-given, lexer-string-horizontal-given, lexer-prefix-given
 use Rattle.seedbed_php.specs.Bytes as bytes
+from Rattle.seedbed_php.crate.given use lexer-tokenize-given
+use Rattle.seedbed_php.specs.Tokens as stream
 from Rattle.seedbed_php.crate.given use lexer-whitespace-given, lexer-line_end-given, lexer-block_end-given
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
@@ -155,4 +157,11 @@ lexer-string-segment = record {
   loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
       segment.Prefix now.s.now now.args.start now.args.initial now.args.raw (now.i, now.invalid, now.mode);
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now ×
+      stream.Prefix now.source.now (now.i, now.script, now.property, now.halt, now.tokens, now.modes);
+  loop-i-measure = λ now. let remaining = length now.source - now.i in remaining + remaining + length now.modes;
 }
