@@ -1035,6 +1035,7 @@ fn constructor_name(p: &Parser) -> bool
 #[total]
 fn class_member(p: &mut Parser) -> Step
     ensures derivation { links.Member p.old p.new result }
+    ensures grammar { checked_phrase.Member 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → members.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → checked_members.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

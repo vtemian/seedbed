@@ -4218,6 +4218,15 @@ explicit semicolon or a valid insertion point. The
 covers both child failures and the decision to close node 182 or report
 TS1005. An ordinary result persists at every greater depth limit.
 
+All thirteen exits of `class_member` require
+[PhraseResult.Member](specs/PhraseResult.antt). The static block has
+separate exits for block failure and successful closure. At limit 256
+the grammar derives a final state and result exactly when they match
+the actual return. The proof covers errors as well as successful nodes.
+An ordinary result survives larger limits. The
+[member budget](specs/MemberBudget.antt) rules out exhaustion under
+`Ready cap 1` for the starting state.
+
 [FieldGrammar](specs/FieldGrammar.antt) starts after the property name and
 optional question mark. A definite assignment marker can occur only
 on the same line without that question mark. The annotation inherits
