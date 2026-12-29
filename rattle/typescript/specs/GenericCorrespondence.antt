@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, inl, inr, refl, ◌≡◌
+mod GenericCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, type-parameters, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.GenericGrammar cap use
+    Item, Prefix, begin, more, earlier, Match, absent, bad-head, bad-tail, stalled, closed, final, calls
+from Rattle.seedbed_typescript.specs.GenericRules cap use
+    TypeParameter, GenericListPrefix, GenericPrefixCalls, GenericList, GenericListCalls
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use GenericTailCalls
+from Rattle.seedbed_typescript.specs.ParameterTailGrammar cap use requests
+from Rattle.seedbed_typescript.specs.ListDecision cap use generic-bound
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.GenericProduction cap use finish
+use Rattle.seedbed_typescript.specs.GenericRules cap as impl
+use Rattle.seedbed_typescript.specs.GenericHead cap as head
+use Rattle.seedbed_typescript.specs.ParameterTailCorrespondence cap as tail
+
+item : {mode : Bool} {a p x : Parser} → GenericListPrefix mode a p → (d : TypeParameter mode p x) →
+    (h : Item mode p x) × requests h.4 ≡ GenericTailCalls d.4
+item pre d =
+    let h = tail.extract d.4 in
+    ((d.0, d.1, d.2, head.forward (generic-bound pre, d.2) d.3, h.0, d.5), h.1)
+
+recover : {mode : Bool} {a p x : Parser} → GenericListPrefix mode a p → (h : Item mode p x) →
+    Children (requests h.4) → (d : TypeParameter mode p x) × GenericTailCalls d.4 ≡ requests h.4
+recover pre h kids =
+    let d = tail.restore h.4 kids in
+    ((h.0, h.1, h.2, head.reverse (generic-bound pre, h.2) h.3, d.0, h.5), d.1)
+
+walk : {mode : Bool} {a p : Parser} → (d : GenericListPrefix mode a p) →
+    (h : Prefix mode a p) × earlier h ≡ GenericPrefixCalls d
+walk {a = a} {p} (impl.open-list left) =
+    (begin ((expect {k = 30} {a = a} {b = p} {r = Ok tt}).0 left), refl)
+walk {p = q} (impl.next-parameter {x = x} pre d sep lt) =
+    let w = walk pre in
+    let h = item pre d in
+    (more w.0 h.0 ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).0 sep) lt, rw (w.1, h.1) refl)
+
+restore : {mode : Bool} {a p : Parser} → (h : Prefix mode a p) → Children (earlier h) →
+    (d : GenericListPrefix mode a p) × GenericPrefixCalls d ≡ earlier h
+restore {a = a} {p} (begin left) _ =
+    (impl.open-list ((expect {k = 30} {a = a} {b = p} {r = Ok tt}).1 left), refl)
+restore {p = q} (more {x = x} w h sep lt) kids =
+    let pre = restore w (λ g j. kids g (inl j)) in
+    let d = recover pre.0 h (λ g j. kids g (inr j)) in
+    (impl.next-parameter pre.0 d.0 ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).1 sep) lt,
+        rw (pre.1, d.1) refl)
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : GenericList mode a b r) →
+    (h : Match mode a b r) × calls h ≡ GenericListCalls d
+extract (impl.no-angles miss eq) = rw eq (absent miss, refl)
+extract (impl.head-error pre n d) =
+    let w = walk pre in (bad-head w.0 n (head.forward (generic-bound pre, n) d), w.1)
+extract (impl.tail-error pre n d t) =
+    let w = walk pre in
+    let y = tail.extract t in
+    (bad-tail w.0 n (head.forward (generic-bound pre, n) d) y.0, rw (w.1, y.1) refl)
+extract {b = b} (impl.stalled-list {x = x} pre d sep le eq) =
+    let w = walk pre in
+    let h = item pre d in
+    rw eq (stalled w.0 h.0 ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) le, rw (w.1, h.1) refl)
+extract {b = b} {r} (impl.closed-list {p} pre k end) =
+    let w = walk pre in (closed w.0 k ((expect {k = 32} {a = p} {b = b} {r = r}).0 end), w.1)
+extract {b = b} {r} (impl.last-parameter {x = x} pre d n end) =
+    let w = walk pre in
+    let h = item pre d in
+    (final w.0 h.0 n ((finish {x = x} {b = b} {r = r} n).0 end), rw (w.1, h.1) refl)
+
+pub replay : {mode : Bool} {a b : Parser} {r : Step} → (h : Match mode a b r) → Children (calls h) →
+    Run (type-parameters mode a b r)
+replay (absent n) kids = node (impl.no-angles n refl) kids
+replay (bad-head w n d) kids =
+    let pre = restore w kids in
+    node (impl.head-error pre.0 n (head.reverse (generic-bound pre.0, n) d)) (rw pre.1 kids)
+replay (bad-tail w n d t) kids =
+    let pre = restore w (λ g j. kids g (inl j)) in
+    let y = tail.restore t (λ g j. kids g (inr j)) in
+    node (impl.tail-error pre.0 n (head.reverse (generic-bound pre.0, n) d) y.0) (rw (pre.1, y.1) kids)
+replay {b = b} (stalled {x = x} w h sep le) kids =
+    let pre = restore w (λ g j. kids g (inl j)) in
+    let d = recover pre.0 h (λ g j. kids g (inr j)) in
+    let comma = (expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep in
+    node (impl.stalled-list pre.0 d.0 comma le refl) (rw (pre.1, d.1) kids)
+replay {b = b} {r} (closed {p} w k end) kids =
+    let pre = restore w kids in
+    node (impl.closed-list pre.0 k ((expect {k = 32} {a = p} {b = b} {r = r}).1 end)) (rw pre.1 kids)
+replay {b = b} {r} (final {x = x} w h n end) kids =
+    let pre = restore w (λ g j. kids g (inl j)) in
+    let d = recover pre.0 h (λ g j. kids g (inr j)) in
+    node (impl.last-parameter pre.0 d.0 n ((finish {x = x} {b = b} {r = r} n).1 end)) (rw (pre.1, d.1) kids)

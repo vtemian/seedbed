@@ -19,9 +19,12 @@ use Rattle.seedbed_typescript.specs.KeyAgreement 256 as key-fields
 use Rattle.seedbed_typescript.specs.GenericAgreement 256 as generic-fields
 use Rattle.seedbed_typescript.specs.GenericTailAgreement 256 as tail-fields
 use Rattle.seedbed_typescript.specs.ConstraintAgreement 256 as constraint-fields
+use Rattle.seedbed_typescript.specs.ConstraintValueResult as constraint-result
+use Rattle.seedbed_typescript.specs.ParameterTailResult as tail-result
 use Rattle.seedbed_typescript.specs.SignatureRows 256 as param-rows
 use Rattle.seedbed_typescript.specs.ParameterAgreement 256 as param-fields
 use Rattle.seedbed_typescript.specs.ParameterGuard 256 as guard
+use Rattle.seedbed_typescript.specs.FormalListCorrespondence 256 as formal-list
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeResult 256 as type-result
@@ -120,6 +123,11 @@ pub parser-declaration-parse_method-returns-clause-fields :
 parser-declaration-parse_method-returns-clause-fields known =
     fields.derive (parser-declaration-parse_method-returns-clause-derivation known).1
 
+pub parser-declaration-parameter_start-returns-clause-decision :
+    needs.parser-declaration-parameter_start-returns-clause-decision-goal
+parser-declaration-parameter_start-returns-clause-decision known =
+    formal-list.decision (grind)
+
 pub parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation-goal
 parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation known =
@@ -166,6 +174,31 @@ parser-declaration-parse_parameters-returns-clause-derivation known =
           (grind with_elements) (grind) (grind)) (pre.1, grind)
       | inr end ↦ links.checked-parameters (rule.stop pre.0 (grind) (grind)) pre.1
     ]
+
+pub parser-declaration-parse_parameters-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-grammar-goal
+parser-declaration-parse_parameters-returns-in_err-expect-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-grammar-goal
+parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-grammar-goal
+parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-in_err-progress-clause-grammar-goal
+parser-declaration-parse_parameters-returns-in_err-progress-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation known).1
+
+pub parser-declaration-parse_parameters-returns-clause-grammar :
+    needs.parser-declaration-parse_parameters-returns-clause-grammar-goal
+parser-declaration-parse_parameters-returns-clause-grammar known =
+    checked-phrase.formals (parser-declaration-parse_parameters-returns-clause-derivation known).1
 
 pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation-goal
@@ -269,6 +302,51 @@ parser-declaration-parse_parameter-returns-clause-derivation known =
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (q, known.prove.0, grind, grind),
          grind with_elements, grind) (grind) (grind) (grind)) (known.prove.1, (grind, (grind, grind)))
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-then-len-first-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-then-len-first-clause-grammar-goal
+parser-declaration-parse_parameter-returns-then-len-first-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-then-len-first-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-then-at-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-then-at-clause-grammar-goal
+parser-declaration-parse_parameter-returns-then-at-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-then-matches-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-then-matches-clause-grammar-goal
+parser-declaration-parse_parameter-returns-then-matches-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-then-matches-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-in_err-initializer-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-in_err-initializer-clause-grammar-goal
+parser-declaration-parse_parameter-returns-in_err-initializer-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-clause-grammar :
+    needs.parser-declaration-parse_parameter-returns-clause-grammar-goal
+parser-declaration-parse_parameter-returns-clause-grammar known =
+    checked-phrase.formal (parser-declaration-parse_parameter-returns-clause-derivation known).1
 
 pub parser-declaration-scan_modifiers-loop-p-init :
     needs.parser-declaration-scan_modifiers-loop-p-init-goal
@@ -650,6 +728,31 @@ parser-types-parse_type_parameters-returns-clause-derivation known =
           known.loop-p.invariant.2.1
     ]
 
+pub parser-types-parse_type_parameters-returns-then-not-eat-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-grammar-goal
+parser-types-parse_type_parameters-returns-then-not-eat-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-grammar-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-grammar-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_type_parameters-returns-in_err-progress-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-in_err-progress-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-clause-grammar :
+    needs.parser-types-parse_type_parameters-returns-clause-grammar-goal
+parser-types-parse_type_parameters-returns-clause-grammar known =
+    checked-phrase.generics (parser-types-parse_type_parameters-returns-clause-derivation known).1
+
 pub parser-expression-constraint_value-returns-in_err-enter-clause-derivation :
     needs.parser-expression-constraint_value-returns-in_err-enter-clause-derivation-goal
 parser-expression-constraint_value-returns-in_err-enter-clause-derivation known =
@@ -674,6 +777,34 @@ parser-expression-constraint_value-returns-clause-derivation known =
           {x = pow.borrow-parse_binary.new} (grind with_elements) (grind) (grind) (grind) (grind), (grind, grind))
       | inr end ↦ (rule.single-value {p = known.borrow-parse_unary.new} (grind with_elements) (grind) (grind), grind)
     ]
+
+pub parser-expression-constraint_value-returns-in_err-enter-clause-grammar :
+    needs.parser-expression-constraint_value-returns-in_err-enter-clause-grammar-goal
+parser-expression-constraint_value-returns-in_err-enter-clause-grammar known =
+    let d = parser-expression-constraint_value-returns-in_err-enter-clause-derivation known in
+    constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+
+pub parser-expression-constraint_value-returns-in_err-parse_unary-clause-grammar :
+    needs.parser-expression-constraint_value-returns-in_err-parse_unary-clause-grammar-goal
+parser-expression-constraint_value-returns-in_err-parse_unary-clause-grammar known =
+    let d = parser-expression-constraint_value-returns-in_err-parse_unary-clause-derivation known in
+    constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+
+pub parser-expression-constraint_value-returns-in_err-parse_binary-clause-grammar :
+    needs.parser-expression-constraint_value-returns-in_err-parse_binary-clause-grammar-goal
+parser-expression-constraint_value-returns-in_err-parse_binary-clause-grammar known =
+    let d = parser-expression-constraint_value-returns-in_err-parse_binary-clause-derivation known in
+    constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+
+pub parser-expression-constraint_value-returns-clause-grammar :
+    needs.parser-expression-constraint_value-returns-clause-grammar-goal
+parser-expression-constraint_value-returns-clause-grammar known =
+    let d = parser-expression-constraint_value-returns-clause-derivation known in
+    constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
 
 pub parser-types-expression_constraint-returns-in_err-parsed-clause-derivation :
     needs.parser-types-expression_constraint-returns-in_err-parsed-clause-derivation-goal
@@ -711,11 +842,67 @@ parser-types-expression_constraint-returns-clause-derivation known =
         value.0 (grind, λ defaulted. (known.borrow-eat.new, grind, grind))
         (grind with_elements) (grind) (grind) (grind), (value.1, λ h. grind))
 
+pub parser-types-expression_constraint-returns-in_err-parsed-clause-grammar :
+    needs.parser-types-expression_constraint-returns-in_err-parsed-clause-grammar-goal
+parser-types-expression_constraint-returns-in_err-parsed-clause-grammar known =
+    let d = parser-types-expression_constraint-returns-in_err-parsed-clause-derivation known in
+    tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-expression_constraint-returns-in_err-parse_type-clause-grammar-goal
+parser-types-expression_constraint-returns-in_err-parse_type-clause-grammar known =
+    let d = parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation known in
+    tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-then-not-append_nodes-clause-grammar :
+    needs.parser-types-expression_constraint-returns-then-not-append_nodes-clause-grammar-goal
+parser-types-expression_constraint-returns-then-not-append_nodes-clause-grammar known =
+    let d = parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation known in
+    tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-clause-grammar :
+    needs.parser-types-expression_constraint-returns-clause-grammar-goal
+parser-types-expression_constraint-returns-clause-grammar known =
+    let d = parser-types-expression_constraint-returns-clause-derivation known in
+    tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
 pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation :
     needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation-goal
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known =
     let d = known.expression_constraint.ensures.derivation in
     (rule.fallback {q = known.borrow-eat.new} (grind) (grind) d.0, d.1)
+
+pub parser-types-type_parameter_tail-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-type_parameter_tail-returns-in_err-parse_type-clause-grammar-goal
+parser-types-type_parameter_tail-returns-in_err-parse_type-clause-grammar known =
+    let d = parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation known in
+    tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-grammar :
+    needs.parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-grammar-goal
+parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-grammar known =
+    let d = parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation known in
+    tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-clause-grammar :
+    needs.parser-types-type_parameter_tail-returns-clause-grammar-goal
+parser-types-type_parameter_tail-returns-clause-grammar known =
+    let d = parser-types-type_parameter_tail-returns-clause-derivation known in
+    tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-grammar :
+    needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-grammar-goal
+parser-types-type_parameter_tail-returns-then-expression_bound-clause-grammar known =
+    let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
+    tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
+        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
 
 pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation-goal

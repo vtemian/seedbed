@@ -2,10 +2,42 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use ◌<◌, ◌≤◌, ◌+◌
+from Rattle.seedbed_php.crate.given use lexer-html-given, lexer-skip-given
+from Rattle.seedbed_php.specs.Tags use text
+from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
+from Rattle.seedbed_php.crate.given use lexer-string-limit-given, lexer-string-equal-given, lexer-string-uniform-given
+use Rattle.seedbed_php.specs.Closing as close
+from Rattle.seedbed_php.crate.given use lexer-string-segment-given
+use Rattle.seedbed_php.specs.Segment as segment
+from Rattle.seedbed_php.crate.given use lexer-string-valid_escape-given, lexer-string-quoted_end-given
+use Rattle.seedbed_php.specs.Quoted as quoted
+from Rattle.seedbed_php.crate.given use lexer-qualified_end-given
+use Rattle.seedbed_php.specs.Name as names
+from Rattle.seedbed_php.crate.given use lexer-classify-given
+use Rattle.seedbed_php.specs.Word as words
+from Rattle.seedbed_php.crate.given use number-digits-given, number-integer-given
+from Rattle.seedbed_php.specs.Integer use Value
+from Rattle.seedbed_php.specs.Number use part
 from Rattle.seedbed_php.crate.given use check-children-given, check-spans-given, check-check_tokens-given
 from Rattle.seedbed_php.specs use Prefix, TokenPrefix
 from Rattle.seedbed_php.specs.Forest use Remaining
+from Rattle.seedbed_php.crate.given use lexer-label-given, lexer-string-horizontal-given, lexer-prefix-given
+use Rattle.seedbed_php.specs.Bytes as bytes
+from Rattle.seedbed_php.crate.given use lexer-tokenize-given
+use Rattle.seedbed_php.specs.Tokens as stream
+use Rattle.seedbed_php.specs.Coverage as coverage
+from Rattle.seedbed_php.crate.given use parser-actions-modifiers-given
+use Rattle.seedbed_php.specs.Modifiers as mods
+from Rattle.seedbed_php.crate.given use parser-actions-literal-given, parser-actions-encoding-given
+use Rattle.seedbed_php.specs.Encoding as enc
+from Rattle.seedbed_php.crate.given use lexer-whitespace-given, lexer-line_end-given, lexer-block_end-given
+
+from Rattle.seedbed_php.crate.given use parser-parse-given
+from Rattle.seedbed_php.types use ResumeAt
+from Rattle.seedbed_php.specs.Machine use remaining
+use Rattle.seedbed_php.specs.Program as program
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
 check-children = record {
@@ -23,4 +55,148 @@ abbrev pub check-check_tokens {𝓁} : check-check_tokens-given {𝓁, _}
 check-check_tokens = record {
   loop-i = λ now. TokenPrefix now.tokens.now now.size now.i;
   loop-i-measure = λ now. length now.tokens - now.i;
+}
+
+abbrev pub lexer-label {𝓁} : lexer-label-given {𝓁, _}
+lexer-label = record {
+  loop-i = λ now. bytes.Prefix bytes.part now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-string-horizontal {𝓁} : lexer-string-horizontal-given {𝓁, _}
+lexer-string-horizontal = record {
+  loop-i = λ now. bytes.Prefix bytes.horizontal now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-prefix {𝓁} : lexer-prefix-given {𝓁, _}
+lexer-prefix = record {
+  loop-j = λ now. bytes.Same now.s.now now.i now.text.now now.j;
+  loop-j-measure = λ now. length now.text - now.j;
+}
+
+abbrev pub lexer-whitespace {𝓁} : lexer-whitespace-given {𝓁, _}
+lexer-whitespace = record {
+  loop-i = λ now. bytes.Prefix bytes.white now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-line_end {𝓁} : lexer-line_end-given {𝓁, _}
+lexer-line_end = record {
+  loop-i = λ now. bytes.Prefix bytes.line now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-block_end {𝓁} : lexer-block_end-given {𝓁, _}
+lexer-block_end = record {
+  loop-i = λ now. bytes.Prefix bytes.block now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-html {𝓁} : lexer-html-given {𝓁, _}
+lexer-html = record {
+  loop-i = λ now. now.args.start < now.i × bytes.Prefix text now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-skip {𝓁} : lexer-skip-given {𝓁, _}
+lexer-skip = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × Skipped now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub number-digits {𝓁} : number-digits-given {𝓁, _}
+number-digits = record {
+  loop-i = λ now. bytes.Prefix (part now.args.base now.args.start) now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub number-integer {𝓁} : number-integer-given {𝓁, _}
+number-integer = record {
+  loop-i = λ now. now.i ≤ now.args.end ×
+      Value now.s.now now.args.base now.args.first now.i (now.value, now.invalid);
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub lexer-classify {𝓁} : lexer-classify-given {𝓁, _}
+lexer-classify = record {
+  loop-i = λ now. now.i ≤ now.n × words.Prefix now.s.now now.args.start now.i now.lower;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub lexer-qualified_end {𝓁} : lexer-qualified_end-given {𝓁, _}
+lexer-qualified_end = record {
+  loop-s = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × names.Prefix now.s.now now.args.start now.i;
+  loop-s-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-string-valid_escape {𝓁} : lexer-string-valid_escape-given {𝓁, _}
+lexer-string-valid_escape = record {
+  loop-j = λ now. now.j ≤ length now.s.now × quoted.Digits now.s.now (now.args.i + 3) (now.j, now.value);
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-string-quoted_end {𝓁} : lexer-string-quoted_end-given {𝓁, _}
+lexer-string-quoted_end = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      quoted.Prefix now.s.now now.args.quote now.args.start (now.i, now.invalid);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-string-limit {𝓁} : lexer-string-limit-given {𝓁, _}
+lexer-string-limit = record {
+  loop-j = λ now. now.j - now.i ≤ now.previous ×
+      bytes.Prefix (close.indent now.i now.whitespace now.previous) now.s.now now.i now.j;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-string-equal {𝓁} : lexer-string-equal-given {𝓁, _}
+lexer-string-equal = record {
+  loop-k = λ now. close.Equal now.s.now now.i now.j now.k;
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub lexer-string-uniform {𝓁} : lexer-string-uniform-given {𝓁, _}
+lexer-string-uniform = record {
+  loop-k = λ now. now.i ≤ now.k × close.Uniform now.s.now now.i now.k;
+  loop-k-measure = λ now. now.j - now.k;
+}
+
+abbrev pub lexer-string-segment {𝓁} : lexer-string-segment-given {𝓁, _}
+lexer-string-segment = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      segment.Prefix now.s.now now.args.start now.args.initial now.args.raw (now.i, now.invalid, now.mode);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now ×
+      stream.Prefix now.source.now (now.i, now.script, now.property, now.halt, now.tokens, now.modes) ×
+      coverage.Partial now.tokens (length now.source.now) now.i;
+  loop-i-measure = λ now. let remaining = length now.source - now.i in remaining + remaining + length now.modes;
+}
+
+abbrev pub parser-actions-modifiers {𝓁} : parser-actions-modifiers-given {𝓁, _}
+parser-actions-modifiers = record {
+  loop-i = λ now. mods.Seen now.nodes.now now.args.target now.i now.seen;
+  loop-i-measure = λ now. length now.nodes - now.i;
+}
+
+abbrev pub parser-actions-literal {𝓁} : parser-actions-literal-given {𝓁, _}
+parser-actions-literal = record {
+  loop-i = λ now. enc.Unwrap now.nodes.now now.args.expr now.i;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub parser-actions-encoding {𝓁} : parser-actions-encoding-given {𝓁, _}
+parser-actions-encoding = record {
+  loop-previous = λ now. enc.Prefix now.source.now now.nodes.now now.list;
+  loop-previous-measure = λ now. now.list;
+}
+
+abbrev pub parser-parse {𝓁} : parser-parse-given {𝓁, _}
+parser-parse = record {
+  loop-source = λ now. program.Prefix now.source.now now.tokens (now.stack, now.nodes, ResumeAt now.cursor);
+  loop-source-measure = λ now. remaining (length now.tokens) now.cursor now.stack;
 }

@@ -116,6 +116,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-tokenize_batched-returns-in_err-state-clause-declaration-goal,
     lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration-goal, lexer-tokenize_batched-returns-clause-declaration-goal,
     lexer-encoding-declared_name-loop-pos-preserved-goal,
+    lexer-encoding-names_utf8-loop-pos-init-goal, lexer-encoding-names_utf8-loop-pos-preserved-goal,
     check-mark-returns-clause-keeps-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
@@ -163,7 +164,7 @@ from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.Strings use mask
 from Rattle.seedbed_python.specs.IntDigits use count, short_span, skipped_span
 from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
-from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
+from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty, phase, phase_next
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_none, write_row, initial_valid, no_panic, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use
@@ -999,6 +1000,17 @@ pub lexer-keywords-word_is-returns {𝓁} : lexer-keywords-word_is-returns-goal 
 lexer-keywords-word_is-returns known =
     let args = known.args in
     grind (matches_iff args.source.now args.start args.end args.word.now known.requires.0 known.requires.1)
+
+pub lexer-encoding-names_utf8-loop-pos-init {𝓁} : lexer-encoding-names_utf8-loop-pos-init-goal {𝓁}
+unfolding phase
+lexer-encoding-names_utf8-loop-pos-init known = grind
+
+pub lexer-encoding-names_utf8-loop-pos-preserved {𝓁} : lexer-encoding-names_utf8-loop-pos-preserved-goal {𝓁}
+lexer-encoding-names_utf8-loop-pos-preserved known =
+    let inv = known.loop-pos.invariant in
+    (grind, grind, known.alias_step-state.ensures.value ∙
+        phase_next known.args.source.now known.args.begin known.loop-pos.pos known.pos.result
+            known.loop-pos.state known.element-source.value inv.0 known.pos.is inv.2 (grind with_elements))
 
 pub lexer-encoding-declared_name-loop-pos-preserved {𝓁} :
     lexer-encoding-declared_name-loop-pos-preserved-goal {𝓁}

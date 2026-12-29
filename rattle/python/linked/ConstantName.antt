@@ -26,7 +26,7 @@ none_bytes = cons (U8-of_nat 78 base.escape-end-proof_2) (cons base.closed-e60bd
     (cons checks.closed-a6807daca032 (cons base.closed-dcb83852d1a0 nil)))
 
 abbrev true_bytes : LeanList Byte
-true_bytes = cons (U8-of_nat 84 checks.needs-field-proof_1) (cons base.closed-0fe3baa57ea9
+true_bytes = cons (U8-of_nat 84 checks.constant_scalar-proof_8) (cons base.closed-0fe3baa57ea9
     (cons base.closed-56cf3548daf9 (cons base.closed-dcb83852d1a0 nil)))
 
 abbrev false_bytes : LeanList Byte

@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, first, part, token, newline, End, unique
+from Rattle.seedbed_php.specs.Vocabulary use operator
+use Rattle.seedbed_php.specs.Trivia as trivia
+use Rattle.seedbed_php.specs.Integer as number
+use Rattle.seedbed_php.specs.Name as name
+use Rattle.seedbed_php.specs.Word as word
+
+abbrev followed : List ℕ → ℕ → Bool
+followed s i =
+    eqb (byte s i) 36 ||
+    (eqb (byte s i) 46 && eqb (byte s (i + 1)) 46 && eqb (byte s (i + 2)) 46)
+
+abbrev pub Ampersand : List ℕ → ℕ → Token → Type 0
+Ampersand s i t =
+    (j : ℕ) × trivia.Skip s (i + 1) j × t ≡ token (cond (followed s j) 409 410) i (i + 1)
+
+ampersand : {s : List ℕ} {i : ℕ} {a b : Token} → Ampersand s i a → Ampersand s i b → a ≡ b
+ampersand x y = grind only (trivia.same x.1 y.1, x.2, y.2)
+
+abbrev pub punct : List ℕ → ℕ → Token
+punct s i =
+    let b = byte s i in
+    let op = operator b (byte s (i + 1)) (byte s (i + 2)) in
+    cond (ltb b 32 || eqb b 127) (token 411 i (i + 1)) (token op.0 i (i + op.1))
+
+abbrev Cast : List ℕ → ℕ → Token → Type 0
+Cast s i t = (v : Option Token) × word.Cast s i v ×
+    (v ≡ None → t ≡ punct s i) × ((u : Token) → v ≡ Some u → t ≡ u)
+
+cast : {s : List ℕ} {i : ℕ} {a b : Token} → Cast s i a → Cast s i b → a ≡ b
+cast x y = grind only (word.cast-unique x.1 y.1, x.2, y.2, x.3, y.3)
+
+abbrev pub Variable : List ℕ → ℕ → Token → Type 0
+Variable s i t = End part s (i + 1) t.end × t ≡ token 266 i t.end
+
+pub variable : {s : List ℕ} {i : ℕ} {a b : Token} → Variable s i a → Variable s i b → a ≡ b
+variable x y = grind only (unique {test = part} x.0 y.0, x.1, y.1)
+
+abbrev close : ℕ → ℕ → Bool
+close b c = eqb b 63 && eqb c 62
+
+abbrev dollar : ℕ → ℕ → Bool
+dollar b c = eqb b 36 && first c
+
+abbrev numeric : ℕ → ℕ → Bool
+numeric b c = is_ascii_digit b || (eqb b 46 && is_ascii_digit c)
+
+abbrev named : ℕ → Bool
+named b = first b || eqb b 92
+
+abbrev amp : ℕ → ℕ → Bool
+amp b c = eqb b 38 && cond (eqb c 61 || eqb c 38) false true
+
+abbrev pub Read : List ℕ → ℕ → Bool → Token → Type 0
+Read s i prop t =
+    let b = byte s i in
+    let c = byte s (i + 1) in
+    (close b c ≡ true → t ≡ token 396 i (newline s (i + 2))) ×
+    (dollar b c ≡ true → Variable s i t) ×
+    (numeric b c ≡ true → number.Read s i t) ×
+    (b ≡ 40 → Cast s i t) ×
+    (named b ≡ true → name.Read s i prop t) ×
+    (amp b c ≡ true → Ampersand s i t) ×
+    (close b c ≡ false → dollar b c ≡ false → numeric b c ≡ false → ¬ (b ≡ 40) →
+        named b ≡ false → amp b c ≡ false → t ≡ punct s i)
+
+pub same : {s : List ℕ} {i : ℕ} {p : Bool} {a b : Token} → Read s i p a → Read s i p b → a ≡ b
+same {s} {i} {p} {a} {b} x y =
+    let c = byte s i in
+    let d = byte s (i + 1) in
+    let v : dollar c d ≡ true → a ≡ b = λ h. variable (x.1 h) (y.1 h) in
+    let n : numeric c d ≡ true → a ≡ b = λ h. number.unique (x.2 h) (y.2 h) in
+    let l : c ≡ 40 → a ≡ b = λ h. cast (x.3 h) (y.3 h) in
+    let w : named c ≡ true → a ≡ b = λ h. name.same (x.4 h) (y.4 h) in
+    let r : amp c d ≡ true → a ≡ b = λ h. ampersand (x.5 h) (y.5 h) in
+    grind only (x.0, y.0, x.6, y.6, v, n, l, w, r)

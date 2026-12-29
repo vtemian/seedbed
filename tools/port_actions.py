@@ -136,7 +136,7 @@ def check_model(original, source):
     common("instance (src : List Nat) (toks", "instance (src : List Nat) (n")
     return "\n".join((
         "namespace Iso", "open Spec (CheckError Tok mixedBytes conversion escape intTooLong)",
-        "namespace Check", "open Spec.Check (featureNameOk textIs wordBytes byteAt)",
+        "namespace Check", "open Spec.Check (featureNameOk futureMatches byteAt)",
         source[source.index("def isDocstring"):source.index("def mixedBytes")],
         source[source.index("def futureFeature"):source.index("instance (src : List Nat) (toks")],
         source[source.index("instance (src : List Nat) (n"):source.index("end Spec")],

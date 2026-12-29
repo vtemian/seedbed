@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, length, ◌≡◌, ◌≤◌, ◌⊎◌
+mod FormalGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Take, Ident, Reject, Emit
+from Rattle.seedbed_typescript.specs.Prediction use BoundAt
+from Rattle.seedbed_typescript.specs.PatternGrammar cap use Pattern
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, modifiers, destructure, target, annotation, initialize
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev decorators : Parser → Parser
+decorators a = record a { in_async = a.decorator_await }
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a q = (p : Parser) × (flag : Bool) × q ≡ record p { in_async = a.in_async }
+
+abbrev pub prefix : (a q : Parser) → Head a q → Calls
+prefix a _ h = one (modifiers false (decorators a) h.0 (Ok h.1))
+
+abbrev pub Receiver : Parser → Parser → Type 0
+Receiver a q = Head a q × q.token.kind ≡ ts.receiverToken
+
+abbrev pub Rest : Parser → Parser → Type 0
+Rest a p = (q : Parser) × Head a q × ¬ (q.token.kind ≡ ts.receiverToken) × Take ts.restToken q p
+
+abbrev pub Allowed : Parser → Parser → Step → Type 0
+Allowed p x r =
+    ¬ (p.token.kind ≡ 81) × ¬ (83 ≤ p.token.kind × p.token.kind ≤ 118) ×
+    (Pattern p → BoundAt cap p x r) × (¬ (Pattern p) → Ident p x r)
+
+abbrev pub Name : Parser → Parser → Type 0
+Name a y = (p x : Parser) × Rest a p × ts.ParameterName p.token.kind × Allowed p x (Ok tt) × Take ts.optionalToken x y
+
+pub data Match (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-modifiers : {b : Parser} {e : Diagnostic} → Match mode a b (Err e)
+    modified : {b : Parser} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
+        Match mode a b (Err (record { code = 1433; offset = a.end }))
+    bad-this : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
+        Emit 80 q x → Match mode a b (Err e)
+    receiver : {q x y : Parser} → Receiver a q → length a.nodes ≡ length q.nodes →
+        Emit 80 q x → Match mode a (close (mark a) 170 y) (Ok tt)
+    refused : {p b : Parser} {e : Diagnostic} → Rest a p →
+        ((p.token.kind ≡ 81 × Reject 18009 p b e) ⊎
+            (83 ≤ p.token.kind × p.token.kind ≤ 118 × Reject 1359 p b e)) → Match mode a b (Err e)
+    bad-target : {p b : Parser} {e : Diagnostic} → Rest a p → Allowed p b (Err e) → Match mode a b (Err e)
+    bad-type : {y b : Parser} {e : Diagnostic} → Name a y → Match mode a b (Err e)
+    bad-value : {y z b : Parser} {e : Diagnostic} → Name a y → Match mode a b (Err e)
+    parameter : {y z u : Parser} → Name a y → Match mode a (close (mark a) 170 u) (Ok tt)
+
+abbrev pub calls : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → Calls
+calls {a = a} (bad-modifiers {b} {e}) = one (modifiers false (decorators a) b (Err e))
+calls {a = a} (modified {b} d _) = prefix a b d.0
+calls {mode} {a} (bad-this {q} {x} {b} {e} d _ _) =
+    both (prefix a q d.0) (one (annotation mode false x b (Err e)))
+calls {mode} {a} (receiver {q} {x} {y} d _ _) =
+    both (prefix a q d.0) (one (annotation mode false x y (Ok tt)))
+calls {a = a} (refused d _) = prefix a d.0 d.1
+calls {a = a} (bad-target {p} {b} {e} d _) =
+    both (prefix a d.0 d.1) (one (destructure target p b (Err e)))
+calls {mode} {a} (bad-type {y} {b} {e} d) =
+    both (prefix a d.2.0 d.2.1)
+        (both (one (destructure target d.0 d.1 (Ok tt))) (one (annotation mode false y b (Err e))))
+calls {mode} {a} (bad-value {y} {z} {b} {e} d) =
+    both (prefix a d.2.0 d.2.1) (both (one (destructure target d.0 d.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e)))))
+calls {mode} {a} (parameter {y} {z} {u} d) =
+    both (prefix a d.2.0 d.2.1) (both (one (destructure target d.0 d.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))))

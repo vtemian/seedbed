@@ -1,0 +1,131 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use token-Token as Token
+from Rattle.seedbed_python.specs.Peg use
+    Reader, Tree, Reply, timeout, cutMiss, miss, hit, val, select, action, grow
+from Rattle.seedbed_python.specs.PegStability use
+    Ext, same, later, Stable, fixed, select_ext, action_ext, grow_ext
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, true, false, cond, eqb, refl, ℕ, ◌&&◌, ◌+◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use ap, sym, ◌∙◌
+
+abbrev pub Seeds : Type 0 → Type 0 → Type 0
+Seeds R V = List (R × ℕ × Reply V)
+
+abbrev pub Calls : Type 0 → Type 0 → Type 0
+Calls R V = R → Reader V
+
+abbrev pub Bodies : Type 0 → Type 0 → Type 0
+Bodies R V = Calls R V → Calls R V
+
+abbrev pub StableBodies : {R V : Type 0} → Bodies R V → Type 0
+StableBodies {R} {V} body = (f g : Calls R V) → ((s : R) → Stable (f s) (g s)) →
+    (r : R) → Stable (body f r) (body g r)
+
+abbrev Runner : Type 0 → Type 0 → Type 0
+Runner R V = Seeds R V → R → ℕ → Reply V
+
+abbrev pub seeded : {V : Type 0} → Option (Reply V) → Reply V → Reply V
+seeded None fallback = fallback
+seeded (Some best) _ = best
+
+seed_ext : {V : Type 0} (seed : Option (Reply V)) {x y : Reply V} →
+    Ext x y → Ext (seeded seed x) (seeded seed y)
+seed_ext None h = h
+seed_ext (Some _) _ = same
+
+mod _ {R V : Type 0} (eq : R → R → Bool) where
+  unfoldable pub lookup : Seeds R V → R → ℕ → Option (Reply V)
+  lookup [] _ _ = None
+  lookup (s ∷ rest) r p = cond (eq s.0 r && eqb s.1 p) (Some s.2) (lookup rest r p)
+
+  unfoldable pub keep : Option R → Seeds R V → Seeds R V
+  keep None _ = []
+  keep (Some _) [] = []
+  keep (Some l) (s ∷ rest) =
+      let tail = keep (Some l) rest in
+      cond (eq s.0 l) (s ∷ tail) tail
+
+  pub keep_twice : (leader : Option R) (ss : Seeds R V) →
+      keep leader (keep leader ss) ≡ keep leader ss
+  unfolding keep
+  keep_twice None _ = refl
+  keep_twice (Some l) [] = refl
+  keep_twice (Some l) (s ∷ rest) = grind only (keep_twice (Some l) rest)
+
+  abbrev pub reference : Runner R V → Seeds R V → Calls R V
+  reference call ss r p =
+      select (seeded (lookup ss r p) (call ss r p)) (λ v q. hit (val v) q) miss cutMiss
+
+  mod _ (tokens : List Token) (left : R → Bool) (leader : R → Option R)
+      (body : Bodies R V) (build : R → ℕ → ℕ → Tree V → V) where
+    abbrev eval : Runner R V → Seeds R V → R → ℕ → Reply V
+    eval call ss r p = action (build r) (body (reference call ss) r) p
+
+    abbrev expand : Runner R V → Seeds R V → R → ℕ → Reply V
+    expand call ss r p =
+        cond (left r)
+          (grow tokens (λ best. eval call ((r, p, best) ∷ ss) r p) p)
+          (eval call ss r p)
+
+    unfoldable pub run : ℕ → Runner R V
+    run zero _ _ _ = timeout
+    run (suc n) ss r p = expand (λ seeds s i. run n seeds s i) (keep (leader r) ss) r p
+
+    abbrev pub parse : ℕ → R → ℕ → Reply V
+    parse n r p = run n [] r p
+
+    abbrev pub Answer : R → ℕ → Reply V → Type 0
+    Answer r p result = ¬ (result ≡ timeout) ×
+        ((n : ℕ) × ((m : ℕ) → n ≤ m → parse m r p ≡ result))
+
+    pub unique : (r : R) (p : ℕ) (x y : Reply V) → Answer r p x → Answer r p y → x ≡ y
+    unique r p x y a b =
+        let both = a.1.0 + b.1.0 in
+        sym (a.1.1 both grind) ∙ b.1.1 both grind
+
+    pub run_keep : (n : ℕ) (ss : Seeds R V) (r : R) (p : ℕ) →
+        run n (keep (leader r) ss) r p ≡ run n ss r p
+    unfolding run
+    run_keep zero _ _ _ = refl
+    run_keep (suc n) ss r p =
+        ap (λ kept. expand (λ seeds s i. run n seeds s i) kept r p) (keep_twice (leader r) ss)
+
+    pub run_drop : (n : ℕ) (ss : Seeds R V) (r : R) (p : ℕ) → keep (leader r) ss ≡ [] →
+        run n ss r p ≡ parse n r p
+    run_drop n ss r p dropped = sym (run_keep n ss r p) ∙ ap (λ kept. run n kept r p) dropped
+
+    mod _ (stable : StableBodies body) where
+      mod _ (f g : Runner R V) (ih : (ss : Seeds R V) (r : R) → Stable (f ss r) (g ss r)) where
+        reference_ext : (ss : Seeds R V) (r : R) → Stable (reference f ss r) (reference g ss r)
+        reference_ext ss r p =
+            select_ext (seed_ext (lookup ss r p) (ih ss r p)) (λ _ _. same) same same
+
+        eval_ext : (ss : Seeds R V) (r : R) → Stable (eval f ss r) (eval g ss r)
+        eval_ext ss r =
+            action_ext (build r) (stable (reference f ss) (reference g ss) (reference_ext ss) r)
+
+        expand_ext : (ss : Seeds R V) (r : R) → Stable (expand f ss r) (expand g ss r)
+        expand_ext ss r p = choose (left r)
+          where
+            choose : (b : Bool) → Ext
+                (cond b (grow tokens (λ best. eval f ((r, p, best) ∷ ss) r p) p) (eval f ss r p))
+                (cond b (grow tokens (λ best. eval g ((r, p, best) ∷ ss) r p) p) (eval g ss r p))
+            choose false = eval_ext ss r p
+            choose true = grow_ext tokens (λ best. eval_ext ((r, p, best) ∷ ss) r p) p
+
+      pub run_ext : (n m : ℕ) → n ≤ m → (ss : Seeds R V) (r : R) → Stable (run n ss r) (run m ss r)
+      unfolding run
+      run_ext zero _ _ _ _ _ = later
+      run_ext (suc n) zero bound _ _ _ = absurd (grind only bound)
+      run_ext (suc n) (suc m) bound ss r p =
+          expand_ext (run n) (run m) (run_ext n m (grind only bound)) (keep (leader r) ss) r p
+
+      pub parse_mono : (n m : ℕ) → n ≤ m → (r : R) (p : ℕ) →
+          ¬ (parse n r p ≡ timeout) → parse m r p ≡ parse n r p
+      parse_mono n m bound r p = fixed (run_ext n m bound [] r p)
+
+      pub of_fuel : (n : ℕ) (r : R) (p : ℕ) (result : Reply V) →
+          ¬ (result ≡ timeout) → parse n r p ≡ result → Answer r p result
+      of_fuel n r p result done found =
+          (done, (n, λ m bound. parse_mono n m bound r p (λ bad. done (sym found ∙ bad)) ∙ found))

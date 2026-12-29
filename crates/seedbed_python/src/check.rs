@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
-use crate::lexer::{constant_letter, constant_name, conversion_letter};
+use crate::lexer::{constant_letter, constant_name, conversion_letter, future_letter};
 use crate::parser::action::widen;
 use crate::parser::parse_tracked;
 use crate::text::TextRange;
@@ -10,6 +10,8 @@ use crate::tree::{
     ExceptHandler, Expr, Literal, LiteralKind, MatchCase, Mod, NodeId, NodeKind, NodeList,
     Operator, Pattern, Stmt, Tree, UnaryOperator,
 };
+
+mod unicode;
 
 const MAX_INT_DIGITS: usize = 4300;
 
@@ -555,16 +557,61 @@ fn unicode_range_ok(source: &[u8], from: usize) -> bool {
         && (third == b'0' || (third == b'1' && byte_plus(source, from, 3) == b'0'))
 }
 
+fn unicode_value(word: u128) -> usize {
+    let b = word.to_le_bytes();
+    usize::from(b[0])
+        + 256 * usize::from(b[1])
+        + 65_536 * usize::from(b[2])
+        + 16_777_216 * usize::from(b[3] % 2)
+}
+
+fn unicode_edge(index: usize) -> usize {
+    if index >= 81_920 {
+        return 0;
+    }
+    let pages = &unicode::PAGES;
+    let word = pages[index / 640][index / 5 % 128];
+    unicode_value(word >> (index % 5 * 25))
+}
+
+fn unicode_move(state: usize, letter: u8) -> usize {
+    if state >= 81_920 {
+        return 0;
+    }
+    let byte = usize::from(letter);
+    let key = if matches!(byte, 97..=122) {
+        byte - 32
+    } else {
+        byte
+    };
+    let edge = unicode_edge(state + key);
+    if edge % 256 == key { edge / 256 } else { 0 }
+}
+
+fn unicode_name(source: &[u8], start: usize, end: usize) -> bool {
+    let mut state = unicode::ROOT;
+    let mut pos = start;
+    while pos < end {
+        state = unicode_move(state, byte_at(source, pos));
+        if state == 0 {
+            return false;
+        }
+        pos += 1;
+    }
+    state < unicode::FIRST_NONFINAL
+}
+
 fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
     if from >= end || byte_at(source, from) != b'{' {
         return Escape::Invalid;
     }
-    let mut pos = from + 1;
+    let start = from + 1;
+    let mut pos = start;
     while pos < end && byte_at(source, pos) != b'}' {
         pos = next_text_byte(source, pos, end);
     }
-    if pos < end && pos > from + 1 {
-        Escape::Next(pos + 1)
+    if pos < end && pos > start {
+        fixed_escape(unicode_name(source, start, pos), pos, 1)
     } else {
         Escape::Invalid
     }
@@ -858,8 +905,45 @@ fn is_future_feature(source: &[u8], name: TextRange) -> bool {
         || text_is(source, name, b"annotations")
 }
 
+fn future_name(source: &[u8], name: TextRange) -> Vec<u8> {
+    let mut text = Vec::new();
+    let mut pos = name.start;
+    while pos < name.end {
+        let letter = future_letter(source, pos);
+        if letter.1 == 0 || letter.1 > name.end - pos || text.len() >= 16 {
+            return Vec::new();
+        }
+        text.push(letter.0);
+        if letter.2 != 0 {
+            text.push(letter.2);
+        }
+        pos += letter.1;
+    }
+    text
+}
+
+fn future_spelling(source: &[u8], name: TextRange, feature: bool) -> bool {
+    if feature {
+        is_future_feature(source, name)
+    } else {
+        text_is(source, name, b"__future__")
+    }
+}
+
+fn future_matches(source: &[u8], name: TextRange, feature: bool) -> bool {
+    if all_ascii(source, name.start, name.end) {
+        return future_spelling(source, name, feature);
+    }
+    let text = future_name(source, name);
+    let normalized = TextRange {
+        start: 0,
+        end: text.len(),
+    };
+    future_spelling(&text, normalized, feature)
+}
+
 fn feature_name_ok(source: &[u8], name: TextRange) -> bool {
-    !all_ascii(source, name.start, name.end) || is_future_feature(source, name)
+    future_matches(source, name, true)
 }
 
 fn module_body(arena: &Tree) -> Option<NodeList> {
@@ -1084,7 +1168,7 @@ fn is_docstring(arena: &Tree, id: NodeId) -> bool {
 
 fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool {
     match (module, level) {
-        (Some(name), Some(0)) => text_is(source, name, b"__future__"),
+        (Some(name), Some(0)) => future_matches(source, name, false),
         (Some(..) | None, Some(..) | None) => false,
     }
 }
@@ -1642,6 +1726,28 @@ mod tests {
     }
 
     #[test]
+    fn unicode_names_must_identify_one_character() {
+        assert!(refused_at("s = \"\\N{NOT A REAL CHARACTER}\"\n", 5));
+        assert!(refused("'\\N{KEYCAP DIGIT ONE}'\n"));
+        assert!(refused("'\\N{CJK UNIFIED IDEOGRAPH-04E00}'\n"));
+        assert!(refused("'\\N{LATIN  SMALL LETTER A}'\n"));
+        assert!(refused("'\\N{TANGUT IDEOGRAPH-18D09}'\n"));
+        assert!(refused("'\\N{é}'\n"));
+        assert!(refused("f'\\N{DIGIT ON}{x}'\n"));
+        assert!(refused("t'{x:\\N{DIGIT ONE }}'\n"));
+        assert!(accepted("'\\N{NUL}\\N{lf}\\N{Zwj}'\n"));
+        assert!(accepted(
+            "'\\N{LATIN small LETTER a}\\N{HANGUL SYLLABLE ga}'\n"
+        ));
+        assert!(accepted(
+            "'\\N{cjk unified ideograph-4e00}\\N{TANGUT IDEOGRAPH-18D08}'\n"
+        ));
+        assert!(accepted("r'\\N{foo}'\n"));
+        assert!(accepted("b'\\N{foo}'\n"));
+        assert!(accepted("'\\\\N{foo}'\n"));
+    }
+
+    #[test]
     fn escapes_are_checked_in_non_raw_strings() {
         assert!(refused("'\\x'\n"));
         assert!(refused("'\\x4'\n"));
@@ -1657,7 +1763,7 @@ mod tests {
         assert!(refused("'''\\x'''\n"));
         assert!(!refused("'\\x41'\n"));
         assert!(!refused("'\\U0010FFFF'\n"));
-        assert!(!refused("'\\N{foo}'\n"));
+        assert!(refused("'\\N{foo}'\n"));
         assert!(!refused("b'\\u12\\N'\n"));
         assert!(!refused("r'\\x'\n"));
         assert!(!refused("rb'\\x'\n"));
@@ -1752,7 +1858,24 @@ mod tests {
         ));
         assert!(!refused("from .__future__ import braces\n"));
         assert!(!refused("from __future__.x import braces\n"));
-        assert!(!refused("from __future__ import \u{ff4e}ope\n"));
+        assert!(refused("from __future__ import \u{ff4e}ope\n"));
+    }
+
+    #[test]
+    fn future_imports_compare_normalized_module_and_feature_names() {
+        assert!(refused("from __future__ import é\n"));
+        assert!(refused("from __ｆuture__ import nope\n"));
+        assert!(refused("from _＿future__ import annotations, ｂraces\n"));
+        assert!(refused("from __future__ import annótations\n"));
+        assert!(refused("from __future__ import unicode_literaⅼsX\n"));
+        assert!(!refused("from __ｆuture__ import ａnnotations as é\n"));
+        assert!(!refused("from __future__ import dⅳision, diⅵsion\n"));
+        assert!(!refused(
+            "from __future__ import neﬅed_scopes, generator_ﬆop\n"
+        ));
+        assert!(!refused("from _＿future__ import unicode_literaⅼs\n"));
+        assert!(!refused("from .__ｆuture__ import é\n"));
+        assert!(!refused("x = 0\nfrom __ｆuture__ import é\n"));
     }
 
     #[test]
@@ -2026,7 +2149,11 @@ mod tests {
         assert!(check(b"'ok'", &[string], &tree).is_ok());
         let middle = token(TokenKind::FstringMiddle, 0, TOP);
         assert!(check(b"\\", &[middle], &tree).is_ok());
-        assert!(check(b"\\N{a}", &[middle], &tree).is_ok());
+        assert!(check(b"\\N{LF}", &[middle], &tree).is_ok());
+        assert!(matches!(
+            check(b"\\N{a}", &[middle], &tree),
+            Err(crate::ParseError::InvalidSyntax { offset: 0 })
+        ));
         assert!(matches!(
             check(b"x\\N{a", &[middle], &tree),
             Err(crate::ParseError::InvalidSyntax { offset: 1 })

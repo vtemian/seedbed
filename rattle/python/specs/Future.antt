@@ -4,6 +4,7 @@ from Prim.Native.String use String, [] as empty, ◌∷◌ as cons
 from Rattle.seedbed_python.types use text-TextRange as TextRange
 from Rattle.seedbed_python.specs.ParserInput use SameText
 from native.List use get_or, length
+from std.Bool use Bool, true, false
 from std.List use List, [], ◌∷◌
 from std.Logic use ◌⊎◌
 
@@ -26,5 +27,6 @@ Feature source name =
     matches "unicode_literals" ⊎ matches "barry_as_FLUFL" ⊎ matches "generator_stop" ⊎
     matches "annotations"
 
-abbrev pub Allowed : List ℕ → TextRange → Type 0
-Allowed source name = (¬ AsciiSpan source name.start name.end) ⊎ Feature source name
+abbrev pub Spelling : List ℕ → TextRange → Bool → Type 0
+Spelling source name true = Feature source name
+Spelling source name false = ModuleName source name

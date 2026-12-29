@@ -1,5 +1,7 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.ParserInput as input
+use Rattle.seedbed_python.specs.Grammar as grammar
+use Rattle.seedbed_python.specs.KeywordGrammar as keyword
 from Prim.Native.Nat use suc
 from Rattle.seedbed_python.types use
     error-ParseError as ParseError, parser-Parser as Parser, parser-Hit as Hit,
@@ -10,7 +12,7 @@ from Rattle.seedbed_python.specs.Peg use Reply, hit, miss
 from Rattle.seedbed_python.specs.Statements use Step
 from RattleGenerated.Prelude use Err, Ok, Option, Some, None, Result, List, ℕ, ⊤, ◌≡◌, refl
 from std.List use [], ◌∷◌
-from std.Path use subst
+from std.Path use subst, sym
 
 abbrev pub Out : Type 0
 Out = Result (Option (Hit rt.parser-RuleValue)) ParseError
@@ -26,9 +28,7 @@ key (rt.parser-dispatch-Rule.Statement s) = statement s
 key _ = None
 
 abbrev pub rule_for : Key → Rule
-rule_for pass = rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt
-rule_for brk = rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt
-rule_for cont = rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt
+rule_for = keyword.rule
 
 pub selects : (k : Key) → key (rule_for k) ≡ Some k
 selects pass = refl
@@ -68,9 +68,27 @@ Matches answer miss = answer ≡ Ok None
 Matches answer (hit (Some node) q) = (q ≡ 1) × (answer ≡ single node)
 Matches _ _ = ⊥
 
+pub matches_unique : (answer : Answer) (x y : Reply (Option Node)) →
+    Matches answer x → Matches answer y → x ≡ y
+matches_unique answer miss miss _ _ = refl
+matches_unique answer miss (hit (Some _) _) a b = absurd (grind only (a, b.1))
+matches_unique answer (hit (Some _) _) miss a b = absurd (grind only (a.1, b))
+matches_unique answer (hit (Some _) _) (hit (Some _) _) a b = grind only (a.0, a.1, b.0, b.1)
+matches_unique answer miss _ _ bad = absurd bad
+matches_unique answer (hit (Some _) _) _ _ bad = absurd bad
+matches_unique answer _ _ bad _ = absurd bad
+
 abbrev pub Public : List Token → Rule → Answer → Type 0
 Public xs rule answer = (k : Key) → key rule ≡ Some k → input.Ready xs →
     (fuel : ℕ) → Matches answer (run k (input.filtered xs) (suc fuel) 0)
+
+pub generated : (s : List ℕ) (xs : List Token) (k : Key) (answer : Answer) →
+    Public xs (rule_for k) answer → input.Ready xs → (fuel : ℕ) →
+    Matches answer (grammar.parse s (input.filtered xs) (keyword.action_for (input.filtered xs))
+      (suc fuel) (rule_for k) 0)
+generated s xs k answer public ready fuel =
+    subst (Matches answer) (sym (keyword.generated s (input.filtered xs) (suc fuel) k 0))
+      (public k (selects k) ready fuel)
 
 abbrev pub Finish : Parser → Out → Answer → Type 0
 Finish new (Err e) answer = answer ≡ Err e
@@ -97,13 +115,13 @@ mod _ (xs : List Token) (old new : Parser) (out : Out) (answer : Answer)
       (pos.0, grind only (ok.1, start.3, pos.1, done.2))
   agree _ _ _ _ _ _ impossible = absurd impossible
 
-  pub dispatch : (rule : Rule) → Routed (key rule) old new 0 800 out → Public xs rule answer
+  pub dispatch : (rule : Rule) → Routed (key rule) old new 0 1200 out → Public xs rule answer
   dispatch rule routed k which ready fuel =
-      let checked = subst (λ u. Routed u old new 0 800 out) which routed in
+      let checked = subst (λ u. Routed u old new 0 1200 out) which routed in
       subst (λ ts. Matches answer (run k ts (suc fuel) 0)) start.1 (go (project out) refl checked)
     where
       go : (s : Option Step) → project out ≡ s → elim s [
-        | Some step ↦ Checked k old new 0 800 step
+        | Some step ↦ Checked k old new 0 1200 step
         | None ↦ ⊥
       ] → Matches answer (run k old.tokens (suc fuel) 0)
       go None _ bad = absurd bad

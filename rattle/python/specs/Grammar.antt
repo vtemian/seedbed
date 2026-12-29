@@ -1,0 +1,42 @@
+from Rattle.seedbed_python.types use token-Token as Token, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Peg use Reply, Tree, hit, timeout
+from Rattle.seedbed_python.specs.PegBounds use on_hit
+from Rattle.seedbed_python.specs.PegRunBounds use parse_safe
+use Rattle.seedbed_python.specs.PegRules as rules
+from Rattle.seedbed_python.specs.PegSyntax use bodies, stable
+from Rattle.seedbed_python.specs.PythonGrammar use body, equal, left, leader, advancing
+from RattleGenerated.Prelude use List, false, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+
+abbrev pub Action : Type 0 → Type 0
+Action V = Rule → ℕ → ℕ → Tree V → V
+
+mod _ {V : Type 0} (s : List ℕ) (xs : List Token) (build : Action V) where
+  abbrev pub parse : ℕ → Rule → ℕ → Reply V
+  parse = rules.parse equal xs left leader (bodies s xs body) build
+
+  abbrev pub Answer : Rule → ℕ → Reply V → Type 0
+  Answer = rules.Answer equal xs left leader (bodies s xs body) build
+
+  pub parse_progress : (n : ℕ) (r : Rule) (p q : ℕ) (v : V) → p ≤ length xs →
+      parse n r p ≡ hit v q → p < q × q ≤ length xs
+  parse_progress n r p q v bound found =
+      let safe = parse_safe equal (λ _. false) s xs left leader body build
+            (λ key _ stays. absurd (grind only (stays, advancing key))) n r p bound in
+      let span = on_hit safe found in
+      (grind only (span.0, span.2), span.1)
+
+  pub answer_progress : (r : Rule) (p q : ℕ) (v : V) → p ≤ length xs →
+      Answer r p (hit v q) → p < q × q ≤ length xs
+  answer_progress r p q v bound answer =
+      parse_progress answer.1.0 r p q v bound (answer.1.1 answer.1.0 grind)
+
+  pub parse_mono : (n m : ℕ) → n ≤ m → (r : Rule) (p : ℕ) →
+      ¬ (parse n r p ≡ timeout) → parse m r p ≡ parse n r p
+  parse_mono = rules.parse_mono equal xs left leader (bodies s xs body) build (stable s xs body)
+
+  pub of_fuel : (n : ℕ) (r : Rule) (p : ℕ) (result : Reply V) →
+      ¬ (result ≡ timeout) → parse n r p ≡ result → Answer r p result
+  of_fuel = rules.of_fuel equal xs left leader (bodies s xs body) build (stable s xs body)
+
+  pub unique : (r : Rule) (p : ℕ) (x y : Reply V) → Answer r p x → Answer r p y → x ≡ y
+  unique = rules.unique equal xs left leader (bodies s xs body) build

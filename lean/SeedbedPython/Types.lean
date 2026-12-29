@@ -21,32 +21,32 @@ set_option maxRecDepth 2048
 namespace seedbed_python
 
 /-- [seedbed_python::check::Prefix]
-    Source: 'crates/seedbed_python/src/check.rs', lines 17:0-21:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 19:0-23:1 -/
 structure check.Prefix where
   quote_at : Std.Usize
   raw : Bool
   bytes : Bool
 
 /-- [seedbed_python::check::Run]
-    Source: 'crates/seedbed_python/src/check.rs', lines 24:0-27:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 26:0-29:1 -/
 structure check.Run where
   «open» : Bool
   bytes : Bool
 
 /-- [seedbed_python::check::Bang]
-    Source: 'crates/seedbed_python/src/check.rs', lines 30:0-33:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 32:0-35:1 -/
 structure check.Bang where
   waiting : Bool
   stop : Std.Usize
 
 /-- [seedbed_python::check::Nest]
-    Source: 'crates/seedbed_python/src/check.rs', lines 35:0-38:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 37:0-40:1 -/
 structure check.Nest where
   raws : alloc.vec.Vec Bool
   depth : Std.Usize
 
 /-- [seedbed_python::check::Fields]
-    Source: 'crates/seedbed_python/src/check.rs', lines 40:0-47:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 42:0-49:1 -/
 structure check.Fields where
   saved : alloc.vec.Vec Std.Usize
   level : Std.Usize
@@ -56,14 +56,14 @@ structure check.Fields where
   pending : Bool
 
 /-- [seedbed_python::check::Escape]
-    Source: 'crates/seedbed_python/src/check.rs', lines 50:0-53:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 52:0-55:1 -/
 @[discriminant isize]
 inductive check.Escape where
 | Next : Std.Usize → check.Escape
 | Invalid : check.Escape
 
 /-- [seedbed_python::check::Scan]
-    Source: 'crates/seedbed_python/src/check.rs', lines 56:0-59:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 58:0-61:1 -/
 @[discriminant isize]
 inductive check.Scan where
 | Clean : check.Scan
@@ -90,7 +90,7 @@ structure text.TextRange where
   «end» : Std.Usize
 
 /-- [seedbed_python::check::StmtView]
-    Source: 'crates/seedbed_python/src/check.rs', lines 62:0-70:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 64:0-72:1 -/
 @[discriminant isize]
 inductive check.StmtView where
 | Expression : tree.NodeId → check.StmtView
@@ -124,7 +124,7 @@ structure tree.Literal where
   kind : tree.LiteralKind
 
 /-- [seedbed_python::check::ExprView]
-    Source: 'crates/seedbed_python/src/check.rs', lines 73:0-82:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 75:0-84:1 -/
 @[discriminant isize]
 inductive check.ExprView where
 | Constant : tree.Literal → check.ExprView
@@ -133,7 +133,7 @@ inductive check.ExprView where
 | Other : check.ExprView
 
 /-- [seedbed_python::check::Digits]
-    Source: 'crates/seedbed_python/src/check.rs', lines 85:0-88:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 87:0-90:1 -/
 @[discriminant isize]
 inductive check.Digits where
 | NotDecimal : check.Digits

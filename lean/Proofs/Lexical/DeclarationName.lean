@@ -37,20 +37,6 @@ theorem low_t (x : Nat) : low 116 x = (x == 116 || x == 84) := low_letter 116 x 
 
 theorem low_f (x : Nat) : low 102 x = (x == 102 || x == 70) := low_letter 102 x (by decide) (by decide)
 
-theorem low_8 (x : Nat) : low 56 x = (x == 56) := by
-  have hA : 'A'.toNat = 65 := rfl
-  have hZ : 'Z'.toNat = 90 := rfl
-  unfold low lower between
-  simp only [hA, hZ]
-  apply Bool.eq_iff_iff.2
-  by_cases h : 65 ≤ x ∧ x ≤ 90
-  · simp only [h, decide_true, Bool.and_self, ↓reduceIte, beq_iff_eq]
-    constructor <;> intro e <;> scalar_tac
-  · have h' : (decide (65 ≤ x) && decide (x ≤ 90)) = false := by
-      simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]
-      scalar_tac
-    simp only [h', Bool.false_eq_true, ↓reduceIte]
-
 theorem dash_eq (x : Nat) : oneOf "-_" x = (x == 45 || x == 95) := by
   simp [oneOf, is]
 
@@ -65,12 +51,8 @@ theorem getD_takeWhile (P : Nat → Bool) (l : List Nat) (i : Nat) (h : i < (l.t
 
 theorem either_eq (byte lower upper : U8) :
     encoding.either byte lower upper ⦃ x => x = (byte.val == lower.val || byte.val == upper.val) ⦄ := by
-  unfold encoding.either
-  split
-  · simp_all
-  · simp only [WP.spec_ok]
-    apply Bool.eq_iff_iff.2
-    simp_all [u8_eq_iff]
+  rw [encoding.either_test]
+  simp
 
 def declared (s : List Nat) (b : Nat) : List Nat := (s.drop b).takeWhile encoding_name_character
 
@@ -161,48 +143,27 @@ theorem names_utf_8_eq (source : Slice U8) (b e : Usize) (hb : b.val ≤ source.
 
 theorem names_utf8_eq (source : Slice U8) (b e : Usize) (hb : b.val ≤ source.length)
     (he : e.val = b.val + (declared (specSrc source) b.val).length) :
-    encoding.names_utf8 source b e ⦃ x => x = utf8_alias.accepts (declared (specSrc source) b.val) ⦄ := by
+    encoding.names_utf8 source b e ⦃ x => x = utf8_alias (declared (specSrc source) b.val) ⦄ := by
   have hdl : b.val + (declared (specSrc source) b.val).length ≤ source.length := by
     unfold declared
     rw [← specSrc_length]
     exact scan_le _ _ _ (by rw [specSrc_length]; exact hb)
-  rw [utf8_alias_accepts]
-  unfold encoding.names_utf8
-  step as ⟨width, hw⟩
-  split
-  next h4 =>
-    have hl4 : (declared (specSrc source) b.val).length = 4 := by
-      have : width.val = 4 := by rw [h4]; rfl
-      scalar_tac
-    have g : ∀ i, i < 4 → (declared (specSrc source) b.val).getD i 0 = (specSrc source).getD (b.val + i) 0 :=
-      fun i hi => declared_getD _ _ _ (by scalar_tac)
-    rw [g 0 (by decide), g 1 (by decide), g 2 (by decide), g 3 (by decide), Nat.add_zero, hl4]
-    rw [low_u, low_t, low_f, low_8]
-    step with starts_utf_eq source b (by scalar_tac) as ⟨u, hu⟩
-    rw [low_u, low_t, low_f] at hu
-    split
-    next hut =>
-      step as ⟨j3, hj3⟩
-      step with name.byte_at_getD as ⟨x3, hx3⟩
-      apply Bool.eq_iff_iff.2
-      simp_all [u8_eq_iff]
-    next huf =>
-      simp only [WP.spec_ok]
-      apply Bool.eq_iff_iff.2
-      simp_all
-  next h4 =>
-    simp only [WP.spec_ok]
-    apply Bool.eq_iff_iff.2
-    have : (declared (specSrc source) b.val).length ≠ 4 := by
-      intro h
-      exact h4 (UScalar.eq_of_val_eq (by rw [hw, he]; simp [h]))
-    simp [this]
+  have phase (d : Nat) (hd : d ≤ (declared (specSrc source) b.val).length) :
+      aliasPhase (declared (specSrc source) b.val) 0 d = aliasPhase (specSrc source) b.val d := by
+    induction d with
+    | zero => rfl
+    | succ d ih =>
+      rw [aliasPhase_succ, aliasPhase_succ, Nat.zero_add, declared_getD _ _ d hd,
+        ih (Nat.le_of_succ_le hd)]
+  unfold utf8_alias
+  rw [phase _ (Nat.le_refl _), show (declared (specSrc source) b.val).length = e.val - b.val by scalar_tac]
+  exact encoding.names_utf8_spec source b e (by scalar_tac) (by scalar_tac)
 
 theorem check_name_eq (source : Slice U8) (b e : Usize) (marked : Bool) (hb : b.val ≤ source.length)
     (he : e.val = b.val + (declared (specSrc source) b.val).length) :
     encoding.check_name source b e marked ⦃ r => specCheck r =
       if normal_utf_8.accepts (declared (specSrc source) b.val) ||
-          !marked && utf8_alias.accepts (declared (specSrc source) b.val) then none
+          !marked && utf8_alias (declared (specSrc source) b.val) then none
       else some (.UnsupportedEncoding b.val) ⦄ := by
   unfold encoding.check_name
   step with names_utf_8_eq source b e hb he as ⟨x, hx⟩

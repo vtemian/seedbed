@@ -1,0 +1,57 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, cond, eqb, false, length, true, ℕ, ◌||◌, ◌<◌, ◌≡◌, ◌≤◌
+from native.List use drop, take
+from Rattle.seedbed_php.types use parser-Node as Node
+from Rattle.seedbed_php.specs.Modifiers use node, error, Verdict
+use Rattle.seedbed_php.specs.Modifiers as mods
+use Rattle.seedbed_php.specs.Encoding as enc
+
+abbrev stop : List Node → Bool → ℕ
+stop ns named = cond named (node ns (length ns - 1)).first (length ns)
+
+abbrev valid : List Node → ℕ → Type 0
+valid ns i = 0 < i × i ≤ length ns × (node ns (i - 1)).first < i
+
+abbrev pub Alias : List ℕ → List Node → Bool → Verdict → Type 0
+Alias s ns named out =
+    let i = stop ns named in
+    (valid ns i → mods.Check (drop (node ns (i - 1)).first (take i ns)) 357 out) ×
+    (¬ (valid ns i) → out ≡ Err (enc.malformed s))
+
+alias : {s : List ℕ} {ns : List Node} {named : Bool} {a b : Verdict} →
+    Alias s ns named a → Alias s ns named b → a ≡ b
+alias {ns = ns} {named} {a} {b} x y =
+    let good : valid ns (stop ns named) → a ≡ b = λ h. mods.same {target = 357} (x.0 h) (y.0 h) in
+    grind only (good, x.1, y.1)
+
+abbrev target : ℕ → Bool
+target r = eqb r 199 || eqb r 200 || eqb r 201 || eqb r 269 || eqb r 354 ||
+    eqb r 357 || eqb r 359 || eqb r 384
+
+abbrev trait : ℕ → Bool
+trait r = eqb r 347 || eqb r 348
+
+abbrev special : List ℕ → List Node → ℕ → ℕ → Verdict
+special s ns r i =
+    let n = node ns i in
+    cond (eqb r 19 || eqb r 150)
+        (cond (eqb i (length ns)) (Err (enc.malformed s))
+            (cond (eqb r 150 || eqb n.kind 395) (Err (error n)) (Ok tt)))
+        (Ok tt)
+
+abbrev pub Check : List ℕ → List Node → ℕ → ℕ → Verdict → Type 0
+Check s ns r i out =
+    (length ns < i → out ≡ Err (enc.malformed s)) ×
+    (i ≤ length ns → r ≡ 169 → enc.Check s ns out) ×
+    (i ≤ length ns → trait r ≡ true → Alias s ns (eqb r 347) out) ×
+    (i ≤ length ns → target r ≡ true → mods.Check (drop i ns) (cond (eqb r 201) 200 r) out) ×
+    (i ≤ length ns → ¬ (r ≡ 169) → trait r ≡ false → target r ≡ false → out ≡ special s ns r i)
+
+pub same : {s : List ℕ} {ns : List Node} {r i : ℕ} {a b : Verdict} →
+    Check s ns r i a → Check s ns r i b → a ≡ b
+same {ns = ns} {r} {i} {a} {b} x y =
+    let encoding : i ≤ length ns → r ≡ 169 → a ≡ b = λ p h. enc.same (x.1 p h) (y.1 p h) in
+    let method : i ≤ length ns → trait r ≡ true → a ≡ b = λ p h. alias (x.2 p h) (y.2 p h) in
+    let modifiers : i ≤ length ns → target r ≡ true → a ≡ b = λ p h. mods.same {target = cond (eqb r 201) 200 r} (x.3 p h) (y.3 p h) in
+    grind only (encoding, method, modifiers, x.0, y.0, x.4, y.4)

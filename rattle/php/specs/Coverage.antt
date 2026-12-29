@@ -1,0 +1,88 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use List, ℕ, Bool, [], ◌∷◌, ◌++◌, length, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_php.types use lexer-Token as Token
+from native.List use get_elem?, get_or, get_elem?-eq-get_or, get_or-append, get_or-append_right, length-append
+from std.Option use some
+
+from Rattle.seedbed_php.specs.Bytes use Terminal, token
+from Rattle.seedbed_php.specs.Tokens use emit
+
+abbrev pub TokenPrefix : List Token → ℕ → ℕ → Type 0
+TokenPrefix tokens size stop =
+    (i : ℕ) (t : Token) → i < stop → get_elem? tokens i ≡ some t →
+        t.start ≤ t.end × t.end ≤ size × (i ≡ 0 → t.start ≡ 0) ×
+        (0 < i → (get_or tokens (i - 1) t).end ≡ t.start) ×
+        (i < length tokens - 1 → ¬ (t.kind ≡ 0))
+
+abbrev pub Stream : List Token → ℕ → Type 0
+Stream tokens size =
+    0 < length tokens × TokenPrefix tokens size (length tokens) ×
+    ((eof : Token) → get_elem? tokens (length tokens - 1) ≡ some eof →
+        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size)
+
+abbrev pub Bounded : List Token → Type 0
+Bounded ts = (i : ℕ) (t : Token) → i < length ts → get_elem? ts i ≡ some t → t.kind < 512
+
+abbrev pub Partial : List Token → ℕ → ℕ → Type 0
+Partial ts size pos =
+    TokenPrefix ts size (length ts) ×
+    ((i : ℕ) (t : Token) → i < length ts → get_elem? ts i ≡ some t → Terminal t) ×
+    (length ts ≡ 0 → pos ≡ 0) ×
+    ((t : Token) → 0 < length ts → (get_or ts (length ts - 1) t).end ≡ pos)
+
+abbrev pub Full : List Token → ℕ → Type 0
+Full ts size = Stream ts size × Bounded ts
+
+prior : {ts : List Token} {t u : Token} {i : ℕ} →
+    i < length ts → get_elem? (ts ++ [ t ]) i ≡ some u → get_elem? ts i ≡ some u
+prior {ts} {t} {u} {i} lt hit =
+    grind only (hit, get_elem?-eq-get_or ts u lt, get_or-append ts [ t ] u i lt,
+        get_elem?-eq-get_or (ts ++ [ t ]) u {n = i} (grind only (lt, length-append ts [ t ])))
+
+last : (ts : List Token) (t d : Token) → get_or (ts ++ [ t ]) (length ts) d ≡ t
+last ts t d = grind only (get_or-append_right ts [ t ] d (length ts) (grind))
+
+final : (ts : List Token) (t u : Token) (i : ℕ) → i ≡ length ts →
+    get_elem? (ts ++ [ t ]) i ≡ some u → u ≡ t
+final ts t u i eq hit =
+    grind only (eq, hit, last ts t t,
+        get_elem?-eq-get_or (ts ++ [ t ]) t {n = length ts} (grind only (length-append ts [ t ])))
+
+append : {ts : List Token} {size : ℕ} (t : Token) → Partial ts size t.start → t.start ≤ t.end → t.end ≤ size →
+    TokenPrefix (ts ++ [ t ]) size (length (ts ++ [ t ]))
+append {ts} {size} t p le room i u lt hit =
+    let len = length-append ts [ t ] in
+    let before : i < length ts → get_elem? ts i ≡ some u = λ h. prior h hit in
+    let prev : 0 < i → get_or (ts ++ [ t ]) (i - 1) u ≡ get_or ts (i - 1) u =
+        λ h. get_or-append ts [ t ] u (i - 1) (grind only (lt, h, len)) in
+    grind only (prev, len, le, room, lt, p.0 i u, p.1 i u, before, p.2, p.3 u,
+        (λ (h : i ≡ length ts). final ts t u i h hit))
+
+push : {ts : List Token} {size : ℕ} (t : Token) → Partial ts size t.start → t.start ≤ t.end →
+    t.end ≤ size → Terminal t → Partial (ts ++ [ t ]) size t.end
+push {ts} t p le room kind =
+    let len = length-append ts [ t ] in
+    (append t p le room, λ i u lt hit.
+        let old : i < length ts → Terminal u = λ h. p.1 i u h (prior h hit) in
+        grind only (old, len, lt, kind, (λ (h : i ≡ length ts). final ts t u i h hit)),
+     grind only (len), λ u _. grind only (last ts t u, len))
+
+pub extend : (size : ℕ) (t : Token) (php prop : Bool) (halt : ℕ) (ts : List Token) (pos : ℕ)
+    (out : List Token) → Partial ts size t.start → t.start ≤ t.end → t.end ≤ size → Terminal t →
+    pos ≡ (emit size t php prop halt ts).0 → out ≡ (emit size t php prop halt ts).4 → Partial out size pos
+extend size t php prop halt ts pos out p le room kind a b =
+    let one = push t p le room kind in
+    let both : t.end < size → Partial (ts ++ [ t ] ++ [ token 267 t.end size ]) size size =
+        λ h. push (token 267 t.end size) one (grind only (h)) (grind) (grind) in
+    grind only (one, both, a, b)
+
+pub finish : (size : ℕ) (ts out : List Token) → Partial ts size size →
+    out ≡ ts ++ [ token 0 size size ] → Full out size
+finish size ts out p eq =
+    let t = token 0 size size in
+    let len = length-append ts [ t ] in
+    rw eq ((grind only (len), append t p (grind) (grind),
+        λ u hit. grind only (final ts t u (length (ts ++ [ t ]) - 1) (grind only (len)) hit)),
+        λ i u lt hit.
+            let old : i < length ts → Terminal u = λ h. p.1 i u h (prior h hit) in
+            grind only (old, lt, len, (λ (h : i ≡ length ts). final ts t u i h hit)))

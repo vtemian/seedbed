@@ -1,0 +1,48 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Array.Array use Aeneas-Std-Array, Aeneas-Std-Array-coded, Array-val,
+    Array-make, Array-make_val
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalarTy-U128-con, UScalarTy-Usize-con, UScalar-coded,
+    UScalar-bound_suffices, UScalar-of_nat_core_val_eq, U128-of_nat
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Base.Prop use El-prop
+from ml.Base.Nat use Nat-add
+from ml.Init.Prelude use List as LeanList, List-length, List-nil-con, List-cons-con, List-cons
+from std.List use List, [], ◌∷◌
+from std.Path use ap, ◌∙◌, ◌≡◌
+
+abbrev pub Word : Type 0
+Word = UScalar UScalarTy-U128-con
+
+abbrev pub Page : Type 0
+Page = Aeneas-Std-Array Word width
+
+abbrev pub word_code : Coded Word
+word_code = UScalar-coded {ty = UScalarTy-U128-con}
+
+abbrev pub page_code : Coded Page
+page_code = Aeneas-Std-Array-coded ⦃cα = word_code⦄ {n = width}
+
+abbrev pub word : Word → ℕ
+word = UScalar-val {ty = UScalarTy-U128-con}
+
+abbrev pub view : {A B : Type 0} → (A → B) → LeanList A → List B
+view f List-nil-con = []
+view f (List-cons-con x xs) = f x ∷ view f xs
+
+abbrev pub row : Page → List ℕ
+row p = view word (Array-val ⦃cα = word_code⦄ p)
+
+abbrev pub table : List (List ℕ)
+table = view row (Array-val ⦃cα = page_code⦄ pages)
+
+reveal : {A B : Type 0} (code : Coded A) (f : A → B) (xs : LeanList A)
+    (h : El (Eqᵖ ℕ (List-length xs) (UScalar-val {ty = UScalarTy-Usize-con} width))) →
+    view f (Array-val ⦃cα = code⦄ (Array-make ⦃cα = code⦄ width xs h)) ≡ view f xs
+reveal {A} code f xs h =
+    let n = UScalar-val {ty = UScalarTy-Usize-con} width in
+    let p = ≡ᵖ_elim ℕ ℕ_coded (List-length xs) n h in
+    let q = El-prop (Eqᵖ ℕ (List-length xs) n) h (≡ᵖ_intro ℕ (List-length xs) n p) in
+    ap (λ e. view f (Array-val ⦃cα = code⦄ (Array-make ⦃cα = code⦄ width xs e))) q ∙
+      ap (view f) (Array-make_val A code width xs p)

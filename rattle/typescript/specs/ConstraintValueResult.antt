@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.Goals use Need, Goal
+from Rattle.seedbed_typescript.specs.PhraseGrammar use Tree, derive, replay
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.ConstraintGrammar use Value, calls
+from Rattle.seedbed_typescript.specs.ConstraintCorrespondence use extract, restore
+from Rattle.seedbed_typescript.specs.ConstraintProof use agree-value
+use Rattle.seedbed_typescript.specs.ConstraintReplay as lift
+use Rattle.seedbed_typescript.specs.ConstraintDriver as driver
+
+abbrev pub Spec : Parser → Rule
+Spec a cap b r = (h : Value cap a b r) × ((g : Goal) → Need (calls cap h) g → Tree cap g)
+
+pub exact : (cap : ℕ) {a b : Parser} {r : Step} → driver.Value cap a b r ↔ Spec a cap b r
+exact cap =
+    (λ d. let h = extract cap d.0 in (h.0, λ g j. derive cap (d.1 g (rw (← h.1) j))),
+     λ h. let d = restore cap h.0 (λ g j. replay cap (h.1 g j)) in
+        (d.0, λ g j. replay cap (h.1 g (rw (← d.1) j))))
+
+unique : (a : Parser) → Determined (Spec a)
+unique a cap b r h c s k =
+    let d = (exact cap {a = a} {b = b} {r = r}).1 h in
+    let u = (exact cap {a = a} {b = c} {r = s}).1 k in
+    agree-value cap a b c r s d.0 (λ g j. agreement cap (d.1 g j)) u.0 u.1
+
+again : (a : Parser) → Replay (Spec a)
+again a cap hi b r h clear le =
+    let d = (exact cap {a = a} {b = b} {r = r}).1 h in
+    let x = lift.value le clear d.0 in
+    (exact hi {a = a} {b = b} {r = r}).0 (x.0, λ g j.
+        let k = (read x.1).0 g j in run le (d.1 g k.0) k.1)
+
+pub answer : (cap : ℕ) (a : Parser) → Ready cap 6 a → Answer (Spec a) cap
+answer cap a cur =
+    let d = driver.total cap a cur (inputs cap (cost cap 0 a)).1.1 in
+    (d.0, d.1, (exact cap {a = a} {b = d.0} {r = d.1}).0 d.2, d.3.2)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r = Verified (Spec a) cap b r (Ready cap 6 a)
+
+pub checked : {cap : ℕ} {a b : Parser} {r : Step} → driver.Value cap a b r → Result cap a b r
+checked {cap} {a} {b} {r} d =
+    actual (Spec a) (unique a) (again a) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a}
+        ((exact cap {a = a} {b = b} {r = r}).0 d) (answer cap a)

@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, ◌≡◌
+mod DocValueGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
+from Rattle.seedbed_typescript.specs.AnnotationProduction use Returned, returns
+from Rattle.seedbed_typescript.specs.CompilerLookahead use restToken
+from Rattle.seedbed_typescript.specs.Goals use Calls
+
+abbrev pub active : Parser → Parser
+active a = record a { doc = true }
+
+abbrev pub display : Parser → ℕ
+display a = (ahead (active a) a.token.end).2.0
+
+pub data Lead (a : Parser) : Bool → Parser → Type 0 where
+    plain : ¬ (a.token.kind ≡ restToken) → Lead a false (active a)
+    spread : a.token.kind ≡ restToken → Lead a true (next (active a))
+
+abbrev pub resume : Parser → Parser → Parser
+resume a q = record q { doc = a.doc }
+
+abbrev pub wrap : Bool → Parser → Parser → Parser → Parser
+wrap false a _ q = resume a q
+wrap true a p q =
+    let out = resume a q in
+    let physical = p.token.start in
+    let moved = record out { nodes = adjusted out.nodes (mark a).first physical (display a) } in
+    close (mark a) 319 (cond (eqb physical (display a)) out moved)
+
+pub data Finish (a x : Parser) : Parser → Type 0 where
+    optional : x.token.kind ≡ 64 → Finish a x (close (mark a) 317 (next x))
+    ordinary : ¬ (x.token.kind ≡ 64) → Finish a x x
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    failed : {v : Bool} {p q : Parser} {e : Diagnostic} → Lead a v p →
+        Returned cap p q (Err e) → Match a (resume a q) (Err e)
+    value : {v : Bool} {p q b : Parser} → Lead a v p →
+        Returned cap p q (Ok tt) → Finish a (wrap v a p q) b → Match a b (Ok tt)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (failed _ d) = returns d
+calls (value _ d _) = returns d

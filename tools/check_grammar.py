@@ -3,103 +3,17 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from dataclasses import dataclass
 from pathlib import Path
+
+if __package__:
+    from .python_peg import read_rules, required
+else:
+    from python_peg import read_rules, required
 
 ROOT = Path(__file__).resolve().parent.parent
 GRAMMAR = ROOT / "crates" / "seedbed_python" / "grammar"
 PARSER = ROOT / "crates" / "seedbed_python" / "src"
 PROOFS = ROOT / "lean" / "Proofs"
-START = "file"
-HEADER = re.compile(r"^([a-z_][a-z0-9_]*)(\[[^\]]*\])?\s*(\(memo\))?\s*:(.*)$")
-SECTION = re.compile(r"^# ([A-Z][A-Za-z &]+)$")
-WORD = re.compile(r"[a-z_][a-z0-9_]*")
-
-
-@dataclass(frozen=True)
-class Rule:
-    name: str
-    section: str
-    memo: bool
-    line: int
-    text: str
-
-
-def strip_actions(text: str) -> str:
-    out: list[str] = []
-    depth = 0
-    quote = ""
-    for char in text:
-        if quote:
-            quote = "" if char == quote else quote
-            continue
-        if depth == 0 and char in "'\"":
-            quote = char
-        elif char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-        elif depth == 0:
-            out.append(char)
-    return "".join(out)
-
-
-def strip_comment(line: str) -> str:
-    quote = ""
-    for index, char in enumerate(line):
-        if quote:
-            quote = "" if char == quote else quote
-        elif char in "'\"":
-            quote = char
-        elif char == "#":
-            return line[:index]
-    return line
-
-
-def read_rules(path: Path) -> list[Rule]:
-    rules: list[Rule] = []
-    section = "Start"
-    name = ""
-    memo = False
-    start = 0
-    body: list[str] = []
-    for number, raw in enumerate(path.read_text().splitlines(), start=1):
-        heading = SECTION.match(raw)
-        header = HEADER.match(raw)
-        if (heading or header) and name:
-            rules.append(Rule(name, current, memo, start, "\n".join(body).rstrip()))
-            name = ""
-        if heading:
-            section = heading.group(1).strip().title()
-        elif header:
-            name, memo, start, current = header.group(1), bool(header.group(3)), number, section
-            body = [raw]
-        elif name and not raw.startswith("#"):
-            body.append(raw)
-    if name:
-        rules.append(Rule(name, current, memo, start, "\n".join(body).rstrip()))
-    return rules
-
-
-def references(rule: Rule, names: set[str]) -> set[str]:
-    lines = [strip_comment(line) for line in rule.text.splitlines()]
-    text = strip_actions("\n".join(lines).split(":", 1)[1])
-    text = re.sub(r"[a-z_][a-z0-9_]*(\[[^\]]*\])?=", "", text)
-    return {word for word in WORD.findall(text) if word in names}
-
-
-def required(rules: list[Rule]) -> list[Rule]:
-    kept = {rule.name: rule for rule in rules if not rule.name.startswith("invalid_")}
-    names = set(kept)
-    seen: set[str] = set()
-    stack = [START]
-    while stack:
-        name = stack.pop()
-        if name in seen:
-            continue
-        seen.add(name)
-        stack.extend(references(kept[name], names) - seen)
-    return [rule for rule in rules if rule.name in seen]
 
 
 def python_module(path: Path) -> bool:

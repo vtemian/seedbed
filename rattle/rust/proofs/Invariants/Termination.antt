@@ -1,0 +1,215 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Termination ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use Bool, ◌≡◌
+from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌
+from RattleOwnership.References use MutValue
+from Rattle.seedbed_rust.types use parser-Parser as Parser, parser-Mark as Mark
+use Rattle.seedbed_rust.crate.given as given
+
+abbrev pub parser-expr-impl-Parser-a-access-size : MutValue Parser → Mark → ℕ
+parser-expr-impl-Parser-a-access-size p _ = (256 - p.old.depth) * 6 + 1
+
+abbrev pub parser-types-impl-Parser-a-argument-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-argument-size p = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-block-impl-Parser-a-arms-size : MutValue Parser → ℕ
+parser-block-impl-Parser-a-arms-size p = (256 - p.old.depth) * 6 + 2
+
+abbrev pub parser-block-impl-Parser-a-arms {𝓁} : given.parser-block-impl-Parser-a-arms-given {𝓁, _}
+parser-block-impl-Parser-a-arms = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-expr-impl-Parser-a-atom-size : MutValue Parser → Bool → ℕ
+parser-expr-impl-Parser-a-atom-size p _ = (256 - p.old.depth) * 6 + 5
+
+abbrev pub parser-impl-Parser-a-attrs-size : MutValue Parser → Bool → ℕ
+parser-impl-Parser-a-attrs-size p _ = (256 - p.old.depth) * 6 + 1
+
+abbrev pub parser-impl-Parser-a-attrs {𝓁} : given.parser-impl-Parser-a-attrs-given {𝓁, _}
+parser-impl-Parser-a-attrs = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-items-impl-Parser-a-binding-size : MutValue Parser → ℕ → ℕ → ℕ
+parser-items-impl-Parser-a-binding-size p _ _ = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-block-impl-Parser-a-block-size : MutValue Parser → ℕ
+parser-block-impl-Parser-a-block-size p = (256 - p.old.depth) * 6 + 0
+
+abbrev pub parser-block-impl-Parser-a-block {𝓁} : given.parser-block-impl-Parser-a-block-given {𝓁, _}
+parser-block-impl-Parser-a-block = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-bounds-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-bounds-size p = (256 - p.old.depth) * 6 + 1
+
+abbrev pub parser-types-impl-Parser-a-bounds {𝓁} : given.parser-types-impl-Parser-a-bounds-given {𝓁, _}
+parser-types-impl-Parser-a-bounds = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-block-impl-Parser-a-closure-size : MutValue Parser → Bool → ℕ
+parser-block-impl-Parser-a-closure-size p _ = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-block-impl-Parser-a-closure {𝓁} : given.parser-block-impl-Parser-a-closure-given {𝓁, _}
+parser-block-impl-Parser-a-closure = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-block-impl-Parser-a-control-size : MutValue Parser → Bool → ℕ
+parser-block-impl-Parser-a-control-size p _ = (256 - p.old.depth) * 6 + 4
+
+abbrev pub parser-types-impl-Parser-a-data_item-size : MutValue Parser → ℕ → ℕ
+parser-types-impl-Parser-a-data_item-size p _ = (256 - p.old.depth) * 6 + 4
+
+abbrev pub parser-types-impl-Parser-a-data_item {𝓁} : given.parser-types-impl-Parser-a-data_item-given {𝓁, _}
+parser-types-impl-Parser-a-data_item = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-items-impl-Parser-a-declaration-size : MutValue Parser → ℕ → ℕ
+parser-items-impl-Parser-a-declaration-size p _ = (256 - p.old.depth) * 6 + 4
+
+abbrev pub parser-expr-impl-Parser-a-expr-size : MutValue Parser → ℕ → Bool → ℕ
+parser-expr-impl-Parser-a-expr-size p _ _ = (256 - p.old.depth) * 6 + 0
+
+abbrev pub parser-expr-impl-Parser-a-expr {𝓁} : given.parser-expr-impl-Parser-a-expr-given {𝓁, _}
+parser-expr-impl-Parser-a-expr = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-fields-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-fields-size p = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-types-impl-Parser-a-fields {𝓁} : given.parser-types-impl-Parser-a-fields-given {𝓁, _}
+parser-types-impl-Parser-a-fields = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-generics-size : MutValue Parser → Bool → ℕ
+parser-types-impl-Parser-a-generics-size p _ = (256 - p.old.depth) * 6 + 0
+
+abbrev pub parser-types-impl-Parser-a-generics {𝓁} : given.parser-types-impl-Parser-a-generics-given {𝓁, _}
+parser-types-impl-Parser-a-generics = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-impl-Parser-a-item-size : MutValue Parser → ℕ → ℕ
+parser-impl-Parser-a-item-size p _ = (256 - p.old.depth) * 6 + 0
+
+abbrev pub parser-impl-Parser-a-items-size : MutValue Parser → ℕ → ℕ → ℕ
+parser-impl-Parser-a-items-size p _ _ = (256 - p.old.depth) * 6 + 2
+
+abbrev pub parser-impl-Parser-a-items {𝓁} : given.parser-impl-Parser-a-items-given {𝓁, _}
+parser-impl-Parser-a-items = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-items-impl-Parser-a-members-size : MutValue Parser → ℕ → ℕ
+parser-items-impl-Parser-a-members-size p _ = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-items-impl-Parser-a-parameters-size : MutValue Parser → ℕ
+parser-items-impl-Parser-a-parameters-size p = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-items-impl-Parser-a-parameters {𝓁} : given.parser-items-impl-Parser-a-parameters-given {𝓁, _}
+parser-items-impl-Parser-a-parameters = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-items-impl-Parser-a-pattern-size : MutValue Parser → Bool → ℕ
+parser-items-impl-Parser-a-pattern-size p _ = (256 - p.old.depth) * 6 + 0
+
+abbrev pub parser-items-impl-Parser-a-pattern {𝓁} : given.parser-items-impl-Parser-a-pattern-given {𝓁, _}
+parser-items-impl-Parser-a-pattern = record {
+  loop-alternatives = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-alternatives-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-items-impl-Parser-a-pattern_atom-size : MutValue Parser → ℕ
+parser-items-impl-Parser-a-pattern_atom-size p = (256 - p.old.depth) * 6 + 5
+
+abbrev pub parser-items-impl-Parser-a-pattern_list-size : MutValue Parser → ℕ → ℕ
+parser-items-impl-Parser-a-pattern_list-size p _ = (256 - p.old.depth) * 6 + 2
+
+abbrev pub parser-items-impl-Parser-a-pattern_list {𝓁} : given.parser-items-impl-Parser-a-pattern_list-given {𝓁, _}
+parser-items-impl-Parser-a-pattern_list = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-predicates-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-predicates-size p = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-types-impl-Parser-a-predicates {𝓁} : given.parser-types-impl-Parser-a-predicates-given {𝓁, _}
+parser-types-impl-Parser-a-predicates = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-qualified-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-qualified-size p = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-expr-impl-Parser-a-record_expr-size : MutValue Parser → ℕ
+parser-expr-impl-Parser-a-record_expr-size p = (256 - p.old.depth) * 6 + 2
+
+abbrev pub parser-expr-impl-Parser-a-record_expr {𝓁} : given.parser-expr-impl-Parser-a-record_expr-given {𝓁, _}
+parser-expr-impl-Parser-a-record_expr = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-result_type-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-result_type-size p = (256 - p.old.depth) * 6 + 1
+
+abbrev pub parser-expr-impl-Parser-a-sequence-size : MutValue Parser → ℕ → ℕ
+parser-expr-impl-Parser-a-sequence-size p _ = (256 - p.old.depth) * 6 + 1
+
+abbrev pub parser-expr-impl-Parser-a-sequence {𝓁} : given.parser-expr-impl-Parser-a-sequence-given {𝓁, _}
+parser-expr-impl-Parser-a-sequence = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-ty-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-ty-size p = (256 - p.old.depth) * 6 + 2
+
+abbrev pub parser-types-impl-Parser-a-type_atom-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-type_atom-size p = (256 - p.old.depth) * 6 + 0
+
+abbrev pub parser-types-impl-Parser-a-type_atom {𝓁} : given.parser-types-impl-Parser-a-type_atom-given {𝓁, _}
+parser-types-impl-Parser-a-type_atom = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-types-impl-Parser-a-type_list-size : MutValue Parser → Bool → ℕ
+parser-types-impl-Parser-a-type_list-size p _ = (256 - p.old.depth) * 6 + 3
+
+abbrev pub parser-types-impl-Parser-a-type_list {𝓁} : given.parser-types-impl-Parser-a-type_list-given {𝓁, _}
+parser-types-impl-Parser-a-type_list = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-items-impl-Parser-a-value_path-size : MutValue Parser → ℕ
+parser-items-impl-Parser-a-value_path-size p = (256 - p.old.depth) * 6 + 4
+
+abbrev pub parser-items-impl-Parser-a-value_path {𝓁} : given.parser-items-impl-Parser-a-value_path-given {𝓁, _}
+parser-items-impl-Parser-a-value_path = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}

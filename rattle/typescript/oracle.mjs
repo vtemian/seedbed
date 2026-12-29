@@ -1067,6 +1067,16 @@ function generatedFixtures(test, recovery = false) {
       if (recovery) return
     }
     if (!recovery || recovery === 'template-recovery') {
+      const escapes = ['`\\8', '`${x}\\8', 'π`\\8', 'π`${x}\\8']
+      for (const [i, prefix] of escapes.entries()) {
+        for (const ext of ['.ts', '.tsx']) {
+          example('template-open-escape-' + i, prefix, 1, ext)
+          example('template-closed-escape-' + i, prefix + '`', Number(i < 2), ext)
+        }
+      }
+      for (const [i, ending] of [';', '/*'].entries()) {
+        for (const ext of ['.ts', '.tsx']) example('template-brace-priority-' + i, '`${x  ' + ending, 1, ext)
+      }
       for (const [i, tail] of braceTails.entries()) {
         example('tag-recovery-' + i, 'tag`${T' + tail, 1)
       }

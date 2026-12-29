@@ -156,93 +156,366 @@ pub const T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG: usize = 409;
 pub const T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG: usize = 410;
 pub const T_BAD_CHARACTER: usize = 411;
 
-pub(crate) fn keyword(lower: &[u8]) -> usize {
-    match lower {
-        b"__class__" => T_CLASS_C,
-        b"__dir__" => T_DIR,
-        b"__file__" => T_FILE,
-        b"__function__" => T_FUNC_C,
-        b"__halt_compiler" => T_HALT_COMPILER,
-        b"__line__" => T_LINE,
-        b"__method__" => T_METHOD_C,
-        b"__namespace__" => T_NS_C,
-        b"__property__" => T_PROPERTY_C,
-        b"__trait__" => T_TRAIT_C,
-        b"abstract" => T_ABSTRACT,
-        b"and" => T_LOGICAL_AND,
-        b"array" => T_ARRAY,
-        b"as" => T_AS,
-        b"break" => T_BREAK,
-        b"callable" => T_CALLABLE,
-        b"case" => T_CASE,
-        b"catch" => T_CATCH,
-        b"class" => T_CLASS,
-        b"clone" => T_CLONE,
-        b"const" => T_CONST,
-        b"continue" => T_CONTINUE,
-        b"declare" => T_DECLARE,
-        b"default" => T_DEFAULT,
-        b"die" => T_EXIT,
-        b"do" => T_DO,
-        b"echo" => T_ECHO,
-        b"else" => T_ELSE,
-        b"elseif" => T_ELSEIF,
-        b"empty" => T_EMPTY,
-        b"enddeclare" => T_ENDDECLARE,
-        b"endfor" => T_ENDFOR,
-        b"endforeach" => T_ENDFOREACH,
-        b"endif" => T_ENDIF,
-        b"endswitch" => T_ENDSWITCH,
-        b"endwhile" => T_ENDWHILE,
-        b"enum" => T_ENUM,
-        b"eval" => T_EVAL,
-        b"exit" => T_EXIT,
-        b"extends" => T_EXTENDS,
-        b"final" => T_FINAL,
-        b"finally" => T_FINALLY,
-        b"fn" => T_FN,
-        b"for" => T_FOR,
-        b"foreach" => T_FOREACH,
-        b"function" => T_FUNCTION,
-        b"global" => T_GLOBAL,
-        b"goto" => T_GOTO,
-        b"if" => T_IF,
-        b"implements" => T_IMPLEMENTS,
-        b"include" => T_INCLUDE,
-        b"include_once" => T_INCLUDE_ONCE,
-        b"instanceof" => T_INSTANCEOF,
-        b"insteadof" => T_INSTEADOF,
-        b"interface" => T_INTERFACE,
-        b"isset" => T_ISSET,
-        b"list" => T_LIST,
-        b"match" => T_MATCH,
-        b"namespace" => T_NAMESPACE,
-        b"new" => T_NEW,
+ghost { use Rattle.seedbed_php.specs.Vocabulary as vocabulary };
+
+#[total]
+fn word2_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word2_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
         b"or" => T_LOGICAL_OR,
-        b"print" => T_PRINT,
-        b"private" => T_PRIVATE,
-        b"protected" => T_PROTECTED,
-        b"public" => T_PUBLIC,
-        b"readonly" => T_READONLY,
-        b"require" => T_REQUIRE,
-        b"require_once" => T_REQUIRE_ONCE,
-        b"return" => T_RETURN,
-        b"static" => T_STATIC,
-        b"switch" => T_SWITCH,
-        b"throw" => T_THROW,
-        b"trait" => T_TRAIT,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word2(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word2 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"as" => T_AS,
+        b"do" => T_DO,
+        b"fn" => T_FN,
+        b"if" => T_IF,
+        _ => word2_4(word),
+    }
+}
+
+#[total]
+fn word3_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word3_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
         b"try" => T_TRY,
-        b"unset" => T_UNSET,
         b"use" => T_USE,
         b"var" => T_VAR,
-        b"while" => T_WHILE,
         b"xor" => T_LOGICAL_XOR,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word3(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word3 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"and" => T_LOGICAL_AND,
+        b"die" => T_EXIT,
+        b"for" => T_FOR,
+        b"new" => T_NEW,
+        _ => word3_4(word),
+    }
+}
+
+#[total]
+fn word4_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word4_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"eval" => T_EVAL,
+        b"exit" => T_EXIT,
+        b"goto" => T_GOTO,
+        b"list" => T_LIST,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"case" => T_CASE,
+        b"echo" => T_ECHO,
+        b"else" => T_ELSE,
+        b"enum" => T_ENUM,
+        _ => word4_4(word),
+    }
+}
+
+#[total]
+fn word5_16(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word5_16 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
         b"yield" => T_YIELD,
         _ => T_STRING,
     }
 }
 
-pub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize) {
+#[total]
+fn word5_12(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word5_12 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"throw" => T_THROW,
+        b"trait" => T_TRAIT,
+        b"unset" => T_UNSET,
+        b"while" => T_WHILE,
+        _ => word5_16(word),
+    }
+}
+
+#[total]
+fn word5_8(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word5_8 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"final" => T_FINAL,
+        b"isset" => T_ISSET,
+        b"match" => T_MATCH,
+        b"print" => T_PRINT,
+        _ => word5_12(word),
+    }
+}
+
+#[total]
+fn word5_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word5_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"clone" => T_CLONE,
+        b"const" => T_CONST,
+        b"empty" => T_EMPTY,
+        b"endif" => T_ENDIF,
+        _ => word5_8(word),
+    }
+}
+
+#[total]
+fn word5(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word5 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"array" => T_ARRAY,
+        b"break" => T_BREAK,
+        b"catch" => T_CATCH,
+        b"class" => T_CLASS,
+        _ => word5_4(word),
+    }
+}
+
+#[total]
+fn word6_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word6_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"return" => T_RETURN,
+        b"static" => T_STATIC,
+        b"switch" => T_SWITCH,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word6(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word6 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"elseif" => T_ELSEIF,
+        b"endfor" => T_ENDFOR,
+        b"global" => T_GLOBAL,
+        b"public" => T_PUBLIC,
+        _ => word6_4(word),
+    }
+}
+
+#[total]
+fn word7_8(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word7_8 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"require" => T_REQUIRE,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word7_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word7_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"finally" => T_FINALLY,
+        b"foreach" => T_FOREACH,
+        b"include" => T_INCLUDE,
+        b"private" => T_PRIVATE,
+        _ => word7_8(word),
+    }
+}
+
+#[total]
+fn word7(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word7 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__dir__" => T_DIR,
+        b"declare" => T_DECLARE,
+        b"default" => T_DEFAULT,
+        b"extends" => T_EXTENDS,
+        _ => word7_4(word),
+    }
+}
+
+#[total]
+fn word8_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word8_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"continue" => T_CONTINUE,
+        b"endwhile" => T_ENDWHILE,
+        b"function" => T_FUNCTION,
+        b"readonly" => T_READONLY,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word8(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word8 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__file__" => T_FILE,
+        b"__line__" => T_LINE,
+        b"abstract" => T_ABSTRACT,
+        b"callable" => T_CALLABLE,
+        _ => word8_4(word),
+    }
+}
+
+#[total]
+fn word9_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word9_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"interface" => T_INTERFACE,
+        b"namespace" => T_NAMESPACE,
+        b"protected" => T_PROTECTED,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word9(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word9 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__class__" => T_CLASS_C,
+        b"__trait__" => T_TRAIT_C,
+        b"endswitch" => T_ENDSWITCH,
+        b"insteadof" => T_INSTEADOF,
+        _ => word9_4(word),
+    }
+}
+
+#[total]
+fn word10_4(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word10_4 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"instanceof" => T_INSTANCEOF,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word10(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word10 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__method__" => T_METHOD_C,
+        b"enddeclare" => T_ENDDECLARE,
+        b"endforeach" => T_ENDFOREACH,
+        b"implements" => T_IMPLEMENTS,
+        _ => word10_4(word),
+    }
+}
+
+#[total]
+fn word12(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word12 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__function__" => T_FUNC_C,
+        b"__property__" => T_PROPERTY_C,
+        b"include_once" => T_INCLUDE_ONCE,
+        b"require_once" => T_REQUIRE_ONCE,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word13(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word13 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__namespace__" => T_NS_C,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+fn word15(word: &[u8]) -> usize
+    ensures { result ≡ vocabulary.word15 word.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match word {
+        b"__halt_compiler" => T_HALT_COMPILER,
+        _ => T_STRING,
+    }
+}
+
+#[total]
+pub(crate) fn keyword(lower: &[u8]) -> usize
+    ensures { result ≡ vocabulary.keyword lower.now }
+    ensures terminal { 0 < result × result < 512 }
+{
+    match lower.len() {
+        2 => word2(lower),
+        3 => word3(lower),
+        4 => word4(lower),
+        5 => word5(lower),
+        6 => word6(lower),
+        7 => word7(lower),
+        8 => word8(lower),
+        9 => word9(lower),
+        10 => word10(lower),
+        12 => word12(lower),
+        13 => word13(lower),
+        15 => word15(lower),
+        _ => T_STRING,
+    }
+}
+
+#[total]
+pub(crate) fn operator(a: u8, b: u8, c: u8) -> (usize, usize)
+    ensures { result ≡ vocabulary.operator a b c }
+    ensures terminal { 0 < a → 0 < result.0 × result.0 < 512 }
+    ensures width { 1 ≤ result.1 × result.1 ≤ 3 × (1 < result.1 → ¬ (b ≡ 0)) × (2 < result.1 → ¬ (c ≡ 0)) }
+{
     match (a, b, c) {
         (b'!', b'=', b'=') => (T_IS_NOT_IDENTICAL, 3),
         (b'*', b'*', b'=') => (T_POW_EQUAL, 3),

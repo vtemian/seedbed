@@ -1,0 +1,76 @@
+from Prim.Native.Nat use ◌*◌, suc
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, ltb, true, ℕ, refl,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌⊎◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, token
+from Rattle.seedbed_php.specs.Number use
+    digit, start, radix, Whole, whole, Fraction, fraction, Float, float
+
+abbrev pub Base : ℕ → Type 0
+Base b = b ≡ 2 ⊎ b ≡ 8 ⊎ b ≡ 10 ⊎ b ≡ 16
+
+abbrev pub limit : ℕ
+limit = 9223372036854775808
+
+abbrev pub append : ℕ → ℕ → ℕ → ℕ
+append value base n =
+    let v = value * base + n in
+    cond (ltb v limit) v limit
+
+abbrev step : ℕ → ℕ → ℕ × Bool → ℕ × Bool
+step b c v =
+    let n = digit c in
+    cond (v.1 || eqb c 95) v (cond (ltb n b) (append v.0 b n, false) (v.0, true))
+
+pub data Value (s : List ℕ) (b start : ℕ) : ℕ → ℕ × Bool → Type 0 where
+    zero : Value s b start start (0, false)
+    next : {i : ℕ} {prev v : ℕ × Bool} → Value s b start i prev →
+        v ≡ step b (byte s i) prev → Value s b start (suc i) v
+
+lower : {s : List ℕ} {b start i : ℕ} {v : ℕ × Bool} → Value s b start i v → start ≤ i
+lower zero = grind
+lower (next d _) = grind only (lower d)
+
+same : {s : List ℕ} {b start i j : ℕ} {x y : ℕ × Bool} →
+    Value s b start i x → Value s b start j y → i ≡ j → x ≡ y
+same zero zero _ = refl
+same zero (next d _) h = absurd (grind only (lower d, h))
+same (next d _) zero h = absurd (grind only (lower d, h))
+same (next a p) (next b q) h = grind only (same a b (grind only (h)), p, q, h)
+
+abbrev pub base : List ℕ → ℕ → ℕ
+base s i = cond (eqb (radix s i) 10 && eqb (byte s i) 48) 8 (radix s i)
+
+abbrev pub Integer : List ℕ → ℕ → ℕ → Token → Type 0
+Integer s i j out =
+    (v : ℕ) × Value s (base s i) (start s i) j (v, out.invalid) ×
+    out.start ≡ i × out.end ≡ j × out.kind ≡ cond (ltb v limit) 260 261
+
+integer : {s : List ℕ} {i j : ℕ} {a b : Token} →
+    Integer s i j a → Integer s i j b → a ≡ b
+integer a b = grind only (same a.1 b.1 refl, a.2, a.3, a.4, b.2, b.3, b.4)
+
+abbrev pub Suffix : List ℕ → ℕ → ℕ → Option ℕ → Type 0
+Suffix s i j out =
+    (radix s i ≡ 10 → (k : ℕ) × Fraction s j k × Float s j k out) ×
+    (¬ (radix s i ≡ 10) → out ≡ None)
+
+suffix : {s : List ℕ} {i j : ℕ} {a b : Option ℕ} →
+    Suffix s i j a → Suffix s i j b → a ≡ b
+suffix {s} {i} {j} {a} {b} x y =
+    let decimal : radix s i ≡ 10 → a ≡ b = λ h.
+        float (x.0 h).2 (rw (fraction (x.0 h).1 (y.0 h).1) (y.0 h).2) in
+    grind only (decimal, x.1, y.1)
+
+abbrev pub Read : List ℕ → ℕ → Token → Type 0
+Read s i out =
+    (j : ℕ) × Whole s i j × (e : Option ℕ) × Suffix s i j e ×
+    (e ≡ None → Integer s i j out) × ((k : ℕ) → e ≡ Some k → out ≡ token 261 i k)
+
+pub unique : {s : List ℕ} {i : ℕ} {a b : Token} → Read s i a → Read s i b → a ≡ b
+unique {s} {i} {a} {b} x y =
+    let j = whole x.1 y.1 in
+    let e = suffix x.3 (rw (← j) at y.3) in
+    let no : x.2 ≡ None → a ≡ b = λ h. integer (x.4 h) (rw j (y.4 (grind only (h, e)))) in
+    grind only (no, e, x.5, y.5)

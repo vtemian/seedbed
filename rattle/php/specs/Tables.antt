@@ -1,0 +1,61 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use Option, Some, None, cond, eqb, ltb, ℕ, ◌||◌
+from RattleIntegers.Integer use ℤ, pos, negsuc, neg_ℤ, positive_part, eqb_ℤ, ltb_ℤ, ◌+ℤ◌
+from native.List use get_or
+from Rattle.seedbed_php.types use tables-PACT as pact, tables-DEFACT as defact,
+    tables-PACT_NINF as default-row, tables-TABLE_NINF as syntax-error, tables-R1 as lhs,
+    tables-R2 as rhs-length, tables-PGOTO as pgoto, tables-DEFGOTO as defgoto
+from Rattle.seedbed_php.types use tables-TRANSLATE as translate,
+    tables-CHECK as checks, tables-CHECK_8192 as more-checks,
+    tables-TABLE as entries, tables-TABLE_8192 as more-entries
+
+abbrev pub terminal : ℕ → ℕ
+terminal kind =
+    let k = cond (eqb kind 395) 291 (cond (eqb kind 396) 59 kind) in
+    cond (ltb k 413) (positive_part (get_or translate k (pos 0))) 2
+
+abbrev pub cell : ℕ → ℤ × ℤ
+cell i =
+    let j = i - 8192 in
+    cond (ltb i 8192) (get_or checks i (pos 0), get_or entries i (pos 0))
+        (cond (ltb j 3126) (get_or more-checks j (pos 0), get_or more-entries j (pos 0))
+            (negsuc 0, pos 0))
+
+abbrev pub lookup : ℤ → ℕ → Option ℤ
+lookup base column =
+    let index = base +ℤ pos column in
+    let pair = cell (positive_part index) in
+    cond (ltb 32767 column || ltb_ℤ index (pos 0)) None
+        (cond (eqb_ℤ pair.0 (pos column)) (Some pair.1) None)
+
+abbrev pub action : ℕ → ℕ → ℤ
+action state kind =
+    let base = get_or pact state (pos 0) in
+    let fallback = neg_ℤ (get_or defact state (pos 0)) in
+    cond (ltb state 1205)
+        (cond (eqb_ℤ base default-row) fallback
+            (elim (lookup base (terminal kind)) [
+              | None ↦ fallback
+              | Some entry ↦ cond (eqb_ℤ entry syntax-error) (pos 0) entry
+            ]))
+        (pos 0)
+
+abbrev pub arity : ℕ → ℕ
+arity rule = cond (ltb rule 636) (positive_part (get_or rhs-length rule (pos 0))) 0
+
+abbrev pub destination : ℤ → ℕ
+destination = positive_part
+
+abbrev pub row : ℕ → ℕ
+row rule =
+    let symbol = positive_part (get_or lhs rule (pos 0)) in
+    cond (ltb 635 rule || ltb symbol 185) 189 (symbol - 185)
+
+abbrev pub transition : ℕ → ℕ → ℕ
+transition state rule =
+    let i = row rule in
+    cond (ltb 188 i) 0
+        (elim (lookup (get_or pgoto i (pos 0)) state) [
+          | None ↦ destination (get_or defgoto i (pos 0))
+          | Some entry ↦ destination entry
+        ])

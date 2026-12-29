@@ -1,0 +1,187 @@
+from Prim.Native.Nat use zero, suc, ◌-◌
+from RattleGenerated.Prelude use
+    Bool, ltb, List, Ok, Err, eqb, false, length, true, refl, inl, ℕ, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌↔◌
+from native.List use get_elem?, get_elem?-eq-get_or, get_or_irrel, length-append
+from std.Option use some
+from RattleIntegers.Integer use ℤ, pos, negsuc, positive_part
+from Rattle.seedbed_php.types use parser-Frame as Frame, parser-Node as Node, lexer-Token as Token,
+    ResumeAt, Accepted, Rejected
+from Rattle.seedbed_php.specs.Coverage use Full
+from Rattle.seedbed_php.specs.Forest use Forest
+from Rattle.seedbed_php.specs.Checked use File
+from Rattle.seedbed_php.specs.Bytes use token, trivia
+from Rattle.seedbed_php.specs.Stack use Stack, Range, children, end
+from Rattle.seedbed_php.specs.Machine use State, Step, Move, look, leaf, root
+from Rattle.seedbed_php.specs.Reduction use top, frame, branch, first
+from Rattle.seedbed_php.specs.Modifiers use Verdict
+from Rattle.seedbed_php.specs.Program use Next, Stop, Read
+use Rattle.seedbed_php.specs.Machine as machine
+use Rattle.seedbed_php.specs.Checked as checked
+use Rattle.seedbed_php.specs.Tokens as tokens
+use Rattle.seedbed_php.specs.Path as path
+use Rattle.seedbed_php.specs.Stack as stack
+use Rattle.seedbed_php.specs.Tables as lr
+use Rattle.seedbed_php.specs.Rank as rank
+use Rattle.seedbed_php.specs.Reduction as reduction
+use Rattle.seedbed_php.specs.Program as program
+
+abbrev pub Complete : List Node → ℕ → Type 0
+Complete ns size = File ns size ×
+    ((i : ℕ) (n : Node) → i < length ns - 1 → get_elem? ns i ≡ some n → Range ns n.first i (children n))
+
+close : {fs : List Frame} {ns : List Node} (t : Token) (size : ℕ) → Stack fs ns →
+    end ns ≤ size → t.kind ≡ 0 → t.start ≡ size → t.end ≡ size →
+    Complete (ns ++ [ leaf t (length ns) ] ++ [ root size ]) size
+close {fs} {ns} t size old bound kind start stop =
+    let e = leaf t (length ns) in
+    let r = root size in
+    let xs = ns ++ [ e ] in
+    let new = stack.shift t 3 old (grind only (kind)) (grind only (start, stop)) (grind only (bound, stop)) in
+    let gs = fs ++ [ frame 3 (length ns) ] in
+    let len = length-append xs [ r ] in
+    let count = length-append ns [ e ] in
+    let full : Range xs 0 (length xs) (length gs - 1) =
+        grind only (new.2, new.3 1 (length gs) (grind) new.1 (grind)) in
+    let prior : (i : ℕ) (n : Node) → i < length xs → get_elem? (xs ++ [ r ]) i ≡ some n →
+            n.start ≤ n.end × n.end ≤ size × Range (xs ++ [ r ]) n.first i (children n) = λ i n lt found.
+        let d = new.0 i n lt (rw (← stack.prior xs r i lt) found) in
+        (d.0, grind only (d.1, stack.ending ns e, stop), stack.widen r d.2) in
+    let marked = stack.prior xs r (length ns) (grind only (count)) in
+    let whole = stack.widen r full in
+    ((grind only (len, count), λ i n lt found.
+        let row : i < length xs → n.first ≤ i × n.start ≤ n.end × n.end ≤ size ×
+                Forest (xs ++ [ r ]) n.first i = λ h.
+            let d = prior i n h found in
+            (d.2.0, d.0, d.1, (d.2.1, d.2.2)) in
+        grind only (row, len, lt, stack.last xs r, found, whole),
+      λ a b u v. grind only (len, count, marked, stack.last ns e, stack.last xs r, u, v, kind, start, stop)),
+      λ i n lt found. (prior i n (grind only (lt, len)) found).2)
+
+abbrev Live : List Token → ℕ → ℕ → List Frame → List Node → Type 0
+Live ts size i fs ns =
+    Stack fs ns × end ns ≤ size × (i < length ts → end ns ≤ (look ts i).start)
+
+abbrev Good : List Token → ℕ → State → Type 0
+Good ts size p =
+    elim p.2 [
+      | ResumeAt i ↦ Live ts size i p.0 p.1
+      | Accepted ↦ Complete p.1 size
+      | Rejected _ ↦ Unit
+    ]
+
+abbrev Valid : List Token → ℕ → ℕ → Token → Type 0
+Valid ts size i t =
+    t.kind < 512 × t.start ≤ t.end × t.end ≤ size ×
+    (t.kind ≡ 0 → t.start ≡ size × t.end ≡ size) ×
+    (i + 1 < length ts → t.end ≡ (look ts (i + 1)).start)
+
+valid : {ts : List Token} {size i : ℕ} → Full ts size → i < length ts → Valid ts size i (look ts i)
+valid {ts} {size} {i} full lt =
+    let t = look ts i in
+    let found = get_elem?-eq-get_or ts (token 0 0 0) lt in
+    let row = full.0.1 i t lt found in
+    (full.1 i t lt found, row.0, row.1, λ zero. grind only (row.4, lt, zero, found, full.0.2 t),
+        λ room.
+            let u = look ts (i + 1) in
+            let next = full.0.1 (i + 1) u room (get_elem?-eq-get_or ts (token 0 0 0) room) in
+            grind only (next.3, get_or_irrel ts u (token 0 0 0) lt))
+
+cases : {A : Type 0} (b : Bool) → (b ≡ true → A) → (b ≡ false → A) → A
+cases true f _ = f refl
+cases false _ g = g refl
+
+shift : {s : List ℕ} {ts : List Token} {fs : List Frame} {ns : List Node} {i : ℕ} {t : Token}
+    {out : State} → (q : ℕ) → q ≡ positive_part (lr.action (top fs) t.kind) →
+    Live ts (length s) i fs ns → end ns ≤ t.start → Valid ts (length s) i t →
+    out ≡ machine.shift (length s) t (i + 1) fs ns q → Good ts (length s) out
+shift {s} {ts} {fs} {ns} {i} {t} q eq live bound ok step =
+    cases (eqb q 3) (λ done.
+        let eof = rank.accept (top fs) t.kind (grind only (eq, done)) in
+        let full = close t (length s) live.0 live.1 eof (ok.3 eof).0 (ok.3 eof).1 in
+        grind only (done, step, full))
+    (λ cont.
+        let next = stack.shift t q live.0 ok.0 ok.1 (grind only (bound, ok.1)) in
+        let last = stack.ending ns (leaf t (length ns)) in
+        grind only (step, cont, next, last, ok.2, ok.4))
+
+reduce : {s : List ℕ} {ts : List Token} {fs : List Frame} {ns : List Node} {i r : ℕ} {out : State} →
+    (v : Verdict) → Full ts (length s) → Live ts (length s) i fs ns →
+    reduction.Read s fs ns r (out.0, out.1, v) →
+    out.2 ≡ machine.after (length ts) i r v → Good ts (length s) out
+reduce (Err _) _ _ _ step = grind only (step)
+reduce {s} {ts} {fs} {ns} {i} {r} {out} (Ok _) full live read step =
+    let room : lr.arity r < length fs = grind only (read.0) in
+    let done = read.2 refl in
+    let next : Stack out.0 out.1 = rw done.0 (rw done.1 (stack.reduce r live.0 room)) in
+    let last : end out.1 ≡ end ns = grind only (done.1, stack.ending ns (branch ns r (first fs ns r))) in
+    let j = length ts - 1 in
+    let at : j < length ts = grind only (full.0.0) in
+    let eof = full.0.2 (look ts j) (get_elem?-eq-get_or ts (token 0 0 0) at) in
+    grind only (last, step, next, live.1, live.2, eof.1)
+
+move : {s : List ℕ} {ts : List Token} {fs : List Frame} {ns : List Node} {i : ℕ} {t : Token}
+    {out : State} → (a : ℤ) → a ≡ lr.action (top fs) t.kind →
+    Full ts (length s) → Live ts (length s) i fs ns → end ns ≤ t.start → Valid ts (length s) i t →
+    Move s (length ts) t i fs ns a out → Good ts (length s) out
+move (pos zero) _ _ _ _ _ u = rw (u.0 refl) tt
+move {t = t} (pos (suc q)) eq _ live bound ok u =
+    shift {t = t} (suc q) (grind only (eq)) live bound ok (u.1 (grind))
+move {out = out} (negsuc r) _ full live _ _ u =
+    let v = u.2 (grind) in
+    reduce {out = out} v.0 full live v.1 v.2
+
+step : {s : List ℕ} {ts : List Token} {i : ℕ} {fs : List Frame} {ns : List Node} {out : State} →
+    Full ts (length s) → Live ts (length s) i fs ns →
+    Step s ts i fs ns out → Good ts (length s) out
+step {s} {ts} {i} {fs} {ns} {out} full live u =
+    let t = look ts i in
+    cases (ltb i (length ts)) (λ inside.
+        let lt : i < length ts = grind only (inside) in
+        let ok = valid full lt in
+        cases t.invalid (λ yes. rw (u.1 (lt, live.0.1) yes) tt) (λ no.
+            cases (trivia t.kind)
+                (λ skip. rw (u.2 (lt, live.0.1) no skip)
+                    (live.0, live.1, grind only (live.2 lt, ok.1, ok.4)))
+                (λ take. move {t = t} (lr.action (top fs) t.kind) refl full live (live.2 lt) ok
+                    (u.3 (lt, live.0.1) no take))))
+        (λ past. rw (u.0 (grind only (past))) tt)
+
+run : {s : List ℕ} {ts : List Token} {q p : State} → Full ts (length s) → Good ts (length s) p →
+    path.Run (Next s ts) Stop q p → Good ts (length s) q
+run _ good (path.done _) = good
+run full good (path.more (i, eq, u) rest) =
+    run full (step full (rw eq at good) u) rest
+
+pub complete : {s : List ℕ} {ts : List Token} {ns : List Node} → Full ts (length s) → Read s ts (Ok ns) →
+    Complete ns (length s)
+complete {s} {ts} {ns} full read =
+    let initial : Good ts (length s) program.start = (stack.start, grind, grind) in
+    let done = run full initial read.1 in
+    let eq : read.0.2 ≡ Accepted = grind only (read.2) in
+    let rows : ns ≡ read.0.1 = grind only (read.2) in
+    rw rows (rw eq at done)
+
+abbrev pub Verified : List ℕ → program.Output → Type 0
+Verified s out =
+    ((ts : List Token) × tokens.Scan s ts × Full ts (length s) × Read s ts out) ×
+    ((ns : List Node) → out ≡ Ok ns → Complete ns (length s)) ×
+    ((b : program.Output) → (out ≡ b) ↔ program.Parse s b) ×
+    ((b : program.Output) → (out ≡ b) ↔ checked.Read s b) ×
+    checked.Language s out
+
+pub verified : {s : List ℕ} {ts : List Token} → (out : program.Output) →
+    tokens.Scan s ts → Full ts (length s) → program.Parse s out → Verified s out
+verified {s} {ts} (Ok ns) scan full p =
+    let run : Read s ts (Ok ns) = rw (tokens.same scan p.1) p.2 in
+    let tree = complete full run in
+    let check : checked.Read s (Ok ns) = (Ok ns, p, inl (tree.0, refl)) in
+    ((ts, scan, full, run), λ rows eq.
+        let e : rows ≡ ns = grind only (eq) in rw e tree,
+     program.exact p, checked.exact check, checked.language (Ok ns) check)
+verified {s} {ts} (Err e) scan full p =
+    let check : checked.Read s (Err e) = (Err e, p, refl) in
+    ((ts, scan, full, rw (tokens.same scan p.1) p.2), λ _ eq. absurd (grind only (eq)),
+     program.exact p, checked.exact check, checked.language (Err e) check)
+
+pub agree : {s : List ℕ} {a b : program.Output} → Verified s a → checked.Read s b → Verified s b
+agree {b = b} v read = rw (← (v.3 b).1 read) v
