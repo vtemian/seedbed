@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod DocParameterCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DocParameterGrammar use
+    First, Path, Module, short, spaced, path, Head, Match, invalid, colon, item, calls
+from Rattle.seedbed_typescript.specs.DocDecision use exact
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, expect
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, doc-parameter, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.DocRules cap as impl
+
+first : (a p : Parser) → impl.PathStart a p ↔ First a p
+first a p =
+    let step = advance {a = record a { doc = true }} {b = record p { doc = true }} in
+    (λ d. (step.0 d.0, d.1), λ d. (step.1 d.0, d.1))
+
+scan : (a x : Parser) → impl.PathScan a x ↔ Path a x
+scan a x =
+    (λ d. (d.0, d.1, (first a d.0).0 d.2, d.3, d.4,
+        (advance {a = record d.0 { token = record d.0.token { end = d.1 } }} {b = x}).0 d.5),
+     λ d. (d.0, d.1, (first a d.0).1 d.2, d.3, d.4,
+        (advance {a = record d.0 { token = record d.0.token { end = d.1 } }} {b = x}).1 d.5))
+
+pub module-path : {a b : Parser} {r : Step} → impl.DocPath a b r → Module a b r
+module-path {a} (impl.path-empty {p} _ d end eq) = rw eq (short {p = p} ((first a p).0 d) end)
+module-path {a} {b} (impl.path-space _ d h eq) = rw eq (spaced ((scan a b).0 d) h)
+module-path {a} (impl.path-ok {x} _ d n eq) = rw eq (path {x = x} ((scan a x).0 d) n)
+
+pub restore : {a b : Parser} {r : Step} → a.token.kind ≡ 144 → Module a b r → impl.DocPath a b r
+restore {a} k (short {p} d end) = impl.path-empty {p = p} k ((first a p).1 d) end refl
+restore {a} {b} k (spaced d h) = impl.path-space k ((scan a b).1 d) h refl
+restore {a} k (path {x} d n) = impl.path-ok {x = x} k ((scan a x).1 d) n refl
+
+head : (a p : Parser) → impl.DocHead a p ↔ Head a p
+head a p =
+    (λ d. ((exact cap a true).0 d.0, λ k. let h = d.1 k in
+        (h.0, h.1, (expect {k = 59} {a = h.0} {b = p} {r = Ok tt}).0 h.2), d.2),
+     λ d. ((exact cap a true).1 d.0, λ k. let h = d.1 k in
+        (h.0, h.1, (expect {k = 59} {a = h.0} {b = p} {r = Ok tt}).1 h.2), d.2))
+
+pub extract : {a b : Parser} {r : Step} → (d : impl.DocParameter a b r) →
+    (h : Match a b r) × calls h ≡ impl.DocParameterCalls d
+extract {a} (impl.doc-invalid d eq) = rw (eq.0, eq.1) (invalid ((exact cap a false).0 d), refl)
+extract {a} {b} {r} (impl.doc-colon {q} d k take end) =
+    (colon {q = q} ((exact cap a true).0 d) k take ((expect {k = 59} {a = q} {b = b} {r = r}).0 end), refl)
+extract {a} {r = r} (impl.doc-item {p} {x} d child eq) =
+    rw eq (item {p = p} {x = x} {r = r} ((head a p).0 d) (λ k. module-path (child.0 k)), refl)
+
+pub replay : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) → Run (doc-parameter a b r)
+replay {a} (invalid d) kids = node (impl.doc-invalid ((exact cap a false).1 d) (refl, refl)) kids
+replay {a} {b} {r} (colon {q} d k take end) kids =
+    node (impl.doc-colon {q = q} ((exact cap a true).1 d) k take
+        ((expect {k = 59} {a = q} {b = b} {r = r}).1 end)) kids
+replay {a} (item {p} {x} d child) kids =
+    node (impl.doc-item {p = p} {x = x} ((head a p).1 d)
+        (λ k. restore k (child k), λ n. project (kids _ (n, refl))) refl) kids

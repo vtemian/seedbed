@@ -33,6 +33,7 @@ ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
 ghost { use Rattle.seedbed_typescript.specs.TypeProduction as type_production };
 ghost { use Rattle.seedbed_typescript.specs.DocFunctionAgreement as doc_functions };
 ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params };
+ghost { use Rattle.seedbed_typescript.specs.DocDecision as doc_test };
 ghost { use Rattle.seedbed_typescript.specs.DocValueAgreement as doc_values };
 ghost { use Rattle.seedbed_typescript.specs.TypeMemberAgreement as typed_members };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
@@ -911,6 +912,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn starts_doc_parameter(p: &Parser) -> bool
     ensures prediction { ty.DocStart p.now result }
+    ensures decision { doc_test.Decision p.now result }
 {
     matches!(p.kind(), PRIVATE_IDENTIFIER | AT | CONST_KW | DEFAULT_KW | EXPORT_KW | IN_KW)
         || type_start(p)

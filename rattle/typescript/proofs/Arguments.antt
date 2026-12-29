@@ -15,6 +15,7 @@ use Rattle.seedbed_typescript.specs.TupleResult as tuple-result
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix-test
+use Rattle.seedbed_typescript.specs.DocDecision as doc-test
 use Rattle.seedbed_typescript.specs.AnnotationProduction as typed-annotation
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.DocFunctionAgreement 256 as doc-functions
@@ -345,6 +346,11 @@ parser-types-type_suffix-returns-clause-prediction known =
               probe.bump.ensures.transition, probe.type_start-starts.ensures.prediction, grind), grind))
       | inr (inr other) ↦ grind
     ]
+
+pub parser-types-starts_doc_parameter-returns-clause-decision :
+    needs.parser-types-starts_doc_parameter-returns-clause-decision-goal
+parser-types-starts_doc_parameter-returns-clause-decision known =
+    doc-test.decide {cap = 256} (grind with_elements)
 
 pub parser-types-type_start-returns-clause-decision :
     needs.parser-types-type_start-returns-clause-decision-goal
