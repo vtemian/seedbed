@@ -11,7 +11,7 @@ from RattleGenerated.Prelude use
 from std.List use [], ◌∷◌
 from std.Path use subst
 
-weaken : {A : Type 0} {n p : ℕ} {a b : Bool} (x : Reply A) →
+pub weaken : {A : Type 0} {n p : ℕ} {a b : Bool} (x : Reply A) →
     (a ≡ true → b ≡ true) → Fits n p a x → Fits n p b x
 weaken x h = map_span x (λ _ span. (span.0, span.1, λ eq. h (span.2 eq)))
 
@@ -61,7 +61,7 @@ mod _ {R V : Type 0} (eq : R → R → Bool) (nullable : R → Bool) where
     Bounded f = (ss : Seeds R V) → Valid ss → (r : R) → Safe (length xs) (nullable r) (f ss r)
 
     mod _ (call : Seeds R V → R → ℕ → Reply V) (ih : Bounded call) where
-      reference_safe : (ss : Seeds R V) → Valid ss → (r : R) →
+      pub reference_safe : (ss : Seeds R V) → Valid ss → (r : R) →
           Safe (length xs) (nullable r) (reference eq call ss r)
       reference_safe ss valid r p bound =
           let reply = call ss r p in
@@ -71,7 +71,7 @@ mod _ {R V : Type 0} (eq : R → R → Bool) (nullable : R → Bool) where
       abbrev read : Seeds R V → R → ℕ → Reply V
       read ss r = action (build r) (bodies source xs grammar (reference eq call ss) r)
 
-      body_safe : (ss : Seeds R V) → Valid ss → (r : R) →
+      pub body_safe : (ss : Seeds R V) → Valid ss → (r : R) →
           Safe (length xs) (may_stay nullable (grammar r)) (read ss r)
       body_safe ss valid r =
           action_safe (build r)

@@ -17,6 +17,8 @@ HEADER = """use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, token-Token as Token
 from Rattle.seedbed_python.specs.Keywords use codes
 from Rattle.seedbed_python.specs.PegBounds use may_stay
+from Rattle.seedbed_python.specs.PegRank use check
+from Rattle.seedbed_python.specs.PegTermination use front
 from Rattle.seedbed_python.specs.PegSyntax use
     Syntax, expr, atom, soft, ref, opt, loop, separated, ahead, group, choose,
     end, next, commit, none, alternative
@@ -156,6 +158,11 @@ def render(source: str) -> str:
     rows.extend(["", "pub advancing : (r : Rule) → may_stay (λ _. false) (body r) ≡ false",
                  "unfolding may_stay"])
     rows.extend(f"advancing {cases[name]} = refl" for name in bodies)
+    rows.extend(["", "pub ranked : (r : Rule) →",
+                 "    check index left leader rank count body r false ≡ true ×",
+                 "    check index left leader rank count body r true ≡ true",
+                 "unfolding front may_stay"])
+    rows.extend(f"ranked {cases[name]} = (refl, refl)" for name in bodies)
     return "\n".join(rows) + "\n"
 
 

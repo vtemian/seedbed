@@ -30,6 +30,8 @@ pub mod ParserInput
 pub mod Peg
 pub mod PegBounds
 pub mod PegExamples
+pub mod PegFuel
+pub mod PegRank
 pub mod PegRules
 pub mod PegRuleExamples
 pub mod PegRunBounds
