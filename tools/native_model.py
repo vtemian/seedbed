@@ -9029,7 +9029,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     for name in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / name, target / name)
     parts = library(result, target)
-    link.build_file(target)
+    link.build_file(target, large=True)
     types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
     draft = result / "out/draft"
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
