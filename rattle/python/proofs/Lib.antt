@@ -401,7 +401,8 @@ lexer-lex_operator-returns-clause-exact known =
 
 pub lexer-batch_step-loop-state-init {𝓁} : lexer-batch_step-loop-state-init-goal {𝓁}
 lexer-batch_step-loop-state-init known =
-    (grind default_tactic, grind default_tactic, grind default_tactic, λ active.
+    (grind default_tactic, grind default_tactic,
+      grind (default_tactic, indentation.prepare_context known.args.source.now known.args.state.old), λ active.
       elim known.after-if-at_line_start.branch [
         | inl line ↦ cursor.line known.args.source.now known.args.state.old known.after-if-at_line_start.state
             active known.requires.0 line.if-at_line_start.is line.if-depth-eq0.is
@@ -508,7 +509,9 @@ lexer-batch_step-loop-state-preserved-8 known =
            let fast : punct.Fast s x.pos k = grind only (plain, known.after-match-byte.branch,
                known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements) in
            punct.fast s x y k fast (grind only (plain, emitted, known.after-match-byte.branch,
-               known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)))
+               known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements)),
+         λ special. grind only (special, known.loop-state.invariant.2.1, emitted, known.after-match-byte.branch,
+             known.element-source.is, known.loop-state-test.is, known.len.ensures.value, with_elements))
         (grind only emitted) (grind only (emitted, known.after-match-byte.branch)) (grind only emitted))
 
 pub lexer-tokenize_batched-loop-state-init {𝓁} :

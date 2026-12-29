@@ -22,10 +22,18 @@ Both tokenizers now expose a history of individual steps. The
 [token stream proof](specs/TokenStream.antt) shows that a derivation fixing
 each step also fixes the result of either tokenizer on validated text with
 a supported encoding. The caller checks single identifiers and keywords,
-including their byte ranges and the implicit newline. Two
-[multi-token examples](specs/StreamExamples.antt) check the stream for
-`if x` and the error at byte 6 when two spaces and a trailing backslash
-follow that text.
+including their byte ranges and the implicit newline.
+
+The [operator proof](specs/OperatorToken.antt) uses three bytes of lookahead
+to select the longest matching spelling. The [delimiter rules](specs/Delimiters.antt)
+also track bracket depth and interpolation fields. For example, `:=` at
+field level emits a colon and begins the format spec. Inside parentheses
+it emits one assignment token spanning both bytes.
+The [batch proof](proofs/Lib.antt) shows that the fast paths for brackets
+and a single colon run outside interpolation and follow the same rules.
+[Token stream examples](specs/StreamExamples.antt) give every token and
+byte range for `if x( ):`, an unmatched bracket at byte 6 for `if x( ]`,
+and an unclosed bracket at byte 5 for `if x(`.
 
 The parser checks cover token entry requirements, module roots and file spans.
 The checked paths also enforce the integer digit limit.

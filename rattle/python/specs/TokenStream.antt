@@ -4,6 +4,7 @@ from Rattle.seedbed_python.types use
 from Rattle.seedbed_python.specs.Declaration use Initial, Ready
 from Rattle.seedbed_python.specs.EndOfInput use endmarker
 from Rattle.seedbed_python.specs.Lines use AtRead, between_tokens
+use Rattle.seedbed_python.specs.Delimiters as d
 use Rattle.seedbed_python.specs.OperatorToken as op
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run
@@ -92,3 +93,19 @@ mod _ (s : List ℕ) (x : Lexer) (off : x.at_line_start ≡ false) (plain : x.co
     pub unknown : op.read s i ≡ None → Derives s (Err (UnexpectedByte i)) x
     unknown absent = reject (UnexpectedByte i) (grind only (lo, room)) refl
         (λ z r step. grind only (dispatch z r step, absent))
+
+  mod _ (i : ℕ) (lo : x.pos ≤ i) (room : i < length s)
+      (scan : between_tokens s (length s) x.pos ≡ Ok i) (special : d.Special s i) where
+    selected : (z : Lexer) (r : Step) → Dispatch false s x z r →
+        d.Step s (record x { pos = i }) z r
+    selected z r step = ((resume (Ok i) scan z r step).1 room).4 special
+
+    pub delimiter : (y : Lexer) → d.Step s (record x { pos = i }) y (Ok tt) →
+        (out : Output) → Derives s out y → Derives s out x
+    delimiter y action out tail = advance y (grind only (lo, room))
+        (λ z r step. grind only (selected z r step, action)) tail
+
+    pub delimiter_error : (e : LexError) → d.Step s (record x { pos = i }) (record x { pos = i }) (Err e) →
+        Derives s (Err e) x
+    delimiter_error e action = reject e (grind only (lo, room)) refl
+        (λ z r step. grind only (selected z r step, action))
