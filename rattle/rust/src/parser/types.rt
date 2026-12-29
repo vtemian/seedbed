@@ -2,16 +2,21 @@
 
 use super::*;
 
+#[total]
 pub(super) fn lifetime(k: usize) -> bool {
     matches!(k, LIFETIME | RAW_LIFETIME)
 }
 
+#[total]
 fn close_angle(k: usize) -> bool {
     matches!(k, GT | GE | SHR | SHR_EQ)
 }
 
 impl<'a> Parser<'a> {
-    pub(super) fn split(&mut self, kind: usize) -> bool {
+    #[total]
+    pub(super) fn split(&mut self, kind: usize) -> bool
+        ensures { self.new.depth ≡ self.old.depth }
+    {
         if self.eat(kind) { return true; }
         let rest = match (self.kind(), kind) {
             (SHR, GT) => GT,
@@ -23,6 +28,7 @@ impl<'a> Parser<'a> {
             _ => return false,
         };
         let m = self.mark();
+        if m.start >= self.source.len() || self.pos >= self.tokens.len() { return false; }
         self.end = m.start + 1;
         self.finish(m, kind);
         self.tokens[self.pos].start = self.end;
@@ -30,11 +36,15 @@ impl<'a> Parser<'a> {
         true
     }
 
-    pub(super) fn generics(&mut self, params: bool) -> Step {
+    #[total]
+    pub(super) fn generics(&mut self, params: bool) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         if !self.split(LT) { return Ok(()); }
         self.enter()?;
         while !close_angle(self.kind()) {
+            let before = self.end;
             self.attrs(false)?;
             let constant = params && self.eat(CONST_KW);
             if lifetime(self.kind()) {
@@ -49,14 +59,18 @@ impl<'a> Parser<'a> {
                 if self.eat(EQ) { self.argument()?; }
             } else { self.argument()?; }
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         if !self.split(GT) { return Err(self.error(11)); }
         self.finish(m, if params { GENERICS } else { ARGUMENTS });
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 
-    pub(super) fn argument(&mut self) -> Step {
+    #[total]
+    pub(super) fn argument(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.kind() == LBRACE { return self.block(); }
         if self.eat(MINUS) { return self.need(INTEGER); }
         if matches!(self.kind(), INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW) {
@@ -66,37 +80,51 @@ impl<'a> Parser<'a> {
         self.ty()
     }
 
-    pub(super) fn bounds(&mut self) -> Step {
+    #[total]
+    pub(super) fn bounds(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         loop {
+            let before = self.end;
             self.eat(QUESTION);
             if self.eat(FOR_KW) { self.generics(true)?; }
             if lifetime(self.kind()) { self.bump(); }
             else if self.eat(USE_KW) { self.generics(false)?; }
             else { self.type_atom()?; }
             if !self.eat(PLUS) || matches!(self.kind(), COMMA | LBRACE | SEMI | EQ | GT) { break; }
+            self.progress(before)?;
         }
         self.finish(m, BOUNDS);
         Ok(())
     }
 
-    pub(super) fn predicates(&mut self) -> Step {
+    #[total]
+    pub(super) fn predicates(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         if !self.eat(WHERE_KW) { return Ok(()); }
         while !matches!(self.kind(), SEMI | LBRACE | EQ) {
+            let before = self.end;
             if self.eat(FOR_KW) { self.generics(true)?; }
             if lifetime(self.kind()) { self.bump(); } else { self.ty()?; }
             self.need(COLON)?;
             self.bounds()?;
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         self.finish(m, WHERE);
         Ok(())
     }
 
-    fn type_list(&mut self, bare: bool) -> Step {
+    #[total]
+    fn type_list(&mut self, bare: bool) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.need(LPAREN)?;
         while self.kind() != RPAREN {
+            let before = self.end;
             if bare {
                 self.attrs(false)?;
                 if self.eat(ELLIPSIS) { break; }
@@ -107,16 +135,23 @@ impl<'a> Parser<'a> {
             }
             self.ty()?;
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         self.need(RPAREN)
     }
 
-    pub(super) fn result_type(&mut self) -> Step {
+    #[total]
+    pub(super) fn result_type(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.eat(ARROW) { self.type_atom()?; }
         Ok(())
     }
 
-    pub(super) fn qualified(&mut self) -> Step {
+    #[total]
+    pub(super) fn qualified(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.split(LT) {
             self.ty()?;
             if self.eat(AS_KW) { self.type_atom()?; }
@@ -126,7 +161,10 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    pub(super) fn type_atom(&mut self) -> Step {
+    #[total]
+    pub(super) fn type_atom(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.enter()?;
         let m = self.mark();
         if self.split(AMP) {
@@ -156,6 +194,7 @@ impl<'a> Parser<'a> {
         } else if !self.eat(NOT) && !self.eat(UNDERSCORE) {
             self.qualified()?;
             loop {
+                let before = self.end;
                 if !segment(self.kind()) { return Err(self.error(11)); }
                 self.bump();
                 if self.kind() == PATH && matches!(self.look(1), LT | SHL) { self.bump(); }
@@ -164,15 +203,19 @@ impl<'a> Parser<'a> {
                     self.result_type()?;
                 } else { self.generics(false)?; }
                 if !self.eat(PATH) { break; }
+                self.progress(before)?;
             }
             if self.eat(NOT) { self.group()?; }
         }
         self.finish(m, TYPE);
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 
-    pub(super) fn ty(&mut self) -> Step {
+    #[total]
+    pub(super) fn ty(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         self.type_atom()?;
         if self.eat(PLUS) {
@@ -182,11 +225,15 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn fields(&mut self) -> Step {
+    #[total]
+    fn fields(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let tuple = self.eat(LPAREN);
         if !tuple { self.need(LBRACE)?; }
         let close = if tuple { RPAREN } else { RBRACE };
         while self.kind() != close {
+            let before = self.end;
             self.attrs(false)?;
             let m = self.mark();
             self.visibility()?;
@@ -197,11 +244,15 @@ impl<'a> Parser<'a> {
             self.ty()?;
             self.finish(m, FIELD);
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         self.need(close)
     }
 
-    pub(super) fn data_item(&mut self, scope: usize) -> Result<usize, Diagnostic> {
+    #[total]
+    pub(super) fn data_item(&mut self, scope: usize) -> Result<usize, Diagnostic>
+        ensures { (k : ℕ) → result ≡ Ok k → self.new.depth ≡ self.old.depth }
+    {
         let kind = match self.kind() {
             ENUM_KW => ENUM,
             STRUCT_KW => STRUCT,
@@ -218,6 +269,7 @@ impl<'a> Parser<'a> {
         if kind == ENUM {
             self.need(LBRACE)?;
             while self.kind() != RBRACE {
+                let before = self.end;
                 self.attrs(false)?;
                 let m = self.mark();
                 self.ident()?;
@@ -225,6 +277,7 @@ impl<'a> Parser<'a> {
                 if self.eat(EQ) { self.expr(1, true)?; }
                 self.finish(m, VARIANT);
                 if !self.eat(COMMA) { break; }
+                self.progress(before)?;
             }
             self.need(RBRACE)?;
         } else if kind == TYPE_ALIAS {

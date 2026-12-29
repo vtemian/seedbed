@@ -4,10 +4,14 @@ use super::*;
 use super::types::lifetime;
 
 impl<'a> Parser<'a> {
-    pub(super) fn value_path(&mut self) -> Step {
+    #[total]
+    pub(super) fn value_path(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         let m = self.mark();
         self.qualified()?;
         loop {
+            let before = self.end;
             if !segment(self.kind()) { return Err(self.error(8)); }
             self.bump();
             if !self.eat(PATH) { break; }
@@ -15,14 +19,19 @@ impl<'a> Parser<'a> {
                 self.generics(false)?;
                 if !self.eat(PATH) { break; }
             }
+            self.progress(before)?;
         }
         self.finish(m, VALUE_PATH);
         Ok(())
     }
 
-    fn pattern_list(&mut self, close: usize) -> Step {
+    #[total]
+    fn pattern_list(&mut self, close: usize) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.bump();
         while self.kind() != close {
+            let before = self.end;
             self.attrs(false)?;
             if close == RBRACE && (name(self.kind()) || self.kind() == INTEGER) && self.look(1) == COLON {
                 self.bump();
@@ -30,11 +39,15 @@ impl<'a> Parser<'a> {
             }
             self.pattern(true)?;
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         self.need(close)
     }
 
-    fn pattern_atom(&mut self) -> Step {
+    #[total]
+    fn pattern_atom(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if self.split(AMP) {
             self.eat(MUT_KW);
             return self.pattern(false);
@@ -62,11 +75,15 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    pub(super) fn pattern(&mut self, alternatives: bool) -> Step {
+    #[total]
+    pub(super) fn pattern(&mut self, alternatives: bool) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.enter()?;
         let m = self.mark();
         if alternatives { self.eat(BAR); }
         loop {
+            let before = self.end;
             if !matches!(self.kind(), RANGE | INCLUSIVE) { self.pattern_atom()?; }
             if self.eat(INCLUSIVE) || self.eat(ELLIPSIS) {
                 self.pattern_atom()?;
@@ -75,12 +92,14 @@ impl<'a> Parser<'a> {
                 self.pattern_atom()?;
             }
             if !alternatives || !self.eat(BAR) { break; }
+            self.progress(before)?;
         }
         self.finish(m, PATTERN);
-        self.depth -= 1;
+        self.leave();
         Ok(())
     }
 
+    #[total]
     fn receiver(&self) -> bool {
         let mut i = 0;
         if self.kind() == AMP {
@@ -91,10 +110,14 @@ impl<'a> Parser<'a> {
         self.look(i) == SELF_KW
     }
 
-    fn parameters(&mut self) -> Step {
+    #[total]
+    fn parameters(&mut self) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.need(LPAREN)?;
         let mut first = true;
         while self.kind() != RPAREN {
+            let before = self.end;
             self.attrs(false)?;
             let m = self.mark();
             if self.eat(ELLIPSIS) {
@@ -115,17 +138,24 @@ impl<'a> Parser<'a> {
             self.finish(m, PARAMETER);
             first = false;
             if !self.eat(COMMA) { break; }
+            self.progress(before)?;
         }
         self.need(RPAREN)
     }
 
-    fn members(&mut self, scope: usize) -> Step {
+    #[total]
+    fn members(&mut self, scope: usize) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         self.need(LBRACE)?;
         self.items(RBRACE, scope)?;
         self.need(RBRACE)
     }
 
-    fn binding(&mut self, scope: usize, kind: usize) -> Step {
+    #[total]
+    fn binding(&mut self, scope: usize, kind: usize) -> Step
+        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+    {
         if kind == STATIC { self.eat(MUT_KW); }
         if kind != CONSTANT || !self.eat(UNDERSCORE) { self.ident()?; }
         self.need(COLON)?;
@@ -135,7 +165,10 @@ impl<'a> Parser<'a> {
         self.need(SEMI)
     }
 
-    pub(super) fn declaration(&mut self, scope: usize) -> Result<usize, Diagnostic> {
+    #[total]
+    pub(super) fn declaration(&mut self, scope: usize) -> Result<usize, Diagnostic>
+        ensures { (k : ℕ) → result ≡ Ok k → self.new.depth ≡ self.old.depth }
+    {
         let constant = self.eat(CONST_KW);
         if constant && (name(self.kind()) || self.kind() == UNDERSCORE) {
             self.binding(scope, CONSTANT)?;

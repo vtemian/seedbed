@@ -10,6 +10,7 @@ build:
 
 generated:
 	$(PYTHON) generate.py --check
+	$(PYTHON) termination.py --check
 	node unicode.mjs --check
 
 check: generated build
