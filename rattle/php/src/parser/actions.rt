@@ -1,6 +1,7 @@
 // Syntax checks in Zend's reduction actions, indexed by productions.tsv.
 use super::{Diagnostic, Node, PRODUCTION};
 use crate::kind::*;
+ghost { use Rattle.seedbed_php.specs.Modifiers as mods };
 
 const CLASS: usize = 199;
 const ANONYMOUS: usize = 200;
@@ -10,11 +11,17 @@ const METHOD: usize = 357;
 const CONSTANT: usize = 359;
 const HOOK: usize = 384;
 
-fn error(node: Node) -> Diagnostic {
+#[total]
+fn error(node: Node) -> Diagnostic
+    ensures { result ≡ mods.error node }
+{
     Diagnostic { kind: node.kind, offset: node.start }
 }
 
-fn allowed(target: usize, kind: usize) -> bool {
+#[total]
+fn allowed(target: usize, kind: usize) -> bool
+    ensures { result ≡ mods.allowed target kind }
+{
     if target == ANONYMOUS { return kind == T_READONLY; }
     match kind {
         T_FINAL => true,
@@ -27,28 +34,37 @@ fn allowed(target: usize, kind: usize) -> bool {
     }
 }
 
-// One bit per mutually exclusive group. Visibility and setter visibility
-// are independent, while abstract and final cannot coexist.
-fn group(kind: usize) -> usize {
+// Visibility and setter visibility are independent. Abstract and final conflict.
+#[total]
+fn group(kind: usize) -> usize
+    ensures { result ≡ mods.group kind }
+    ensures bound { result < 5 }
+{
     match kind {
-        T_PRIVATE..=T_PUBLIC => 1,
-        T_PRIVATE_SET..=T_PUBLIC_SET => 2,
-        T_ABSTRACT | T_FINAL => 4,
-        T_STATIC => 8,
-        _ => 16,
+        T_PRIVATE..=T_PUBLIC => 0,
+        T_PRIVATE_SET..=T_PUBLIC_SET => 1,
+        T_ABSTRACT | T_FINAL => 2,
+        T_STATIC => 3,
+        _ => 4,
     }
 }
 
-fn modifiers(nodes: &[Node], target: usize) -> Result<(), Diagnostic> {
-    let mut seen = 0;
-    for node in nodes {
+#[total]
+fn modifiers(nodes: &[Node], target: usize) -> Result<(), Diagnostic>
+    ensures { mods.Check nodes.now target result }
+{
+    let mut seen = [false; 5];
+    let mut i = 0;
+    while i < nodes.len() {
+        let node = nodes[i];
         if node.kind < PRODUCTION {
-            let bit = group(node.kind);
-            if !allowed(target, node.kind) || seen & bit != 0 {
-                return Err(error(*node));
+            let slot = group(node.kind);
+            if !allowed(target, node.kind) || seen[slot] {
+                return Err(error(node));
             }
-            seen |= bit;
+            seen[slot] = true;
         }
+        i += 1;
     }
     Ok(())
 }
@@ -122,6 +138,18 @@ mod tests {
         let Err(d) = parse(b"<?php class C { public private $x; }") else { panic!("expected duplicate visibility"); };
         assert_eq!(d.kind, T_PRIVATE);
         assert_eq!(d.offset, 23);
+    }
+
+    #[test]
+    fn first_conflicting_modifier() {
+        let Err(d) = parse(b"<?php class C { final abstract public private function f(); }")
+            else { panic!("expected abstract and final to conflict"); };
+        assert_eq!(d.kind, T_ABSTRACT);
+        assert_eq!(d.offset, 22);
+        let Err(d) = parse(b"<?php class C { public private(set) static static int $x; }")
+            else { panic!("expected duplicate static"); };
+        assert_eq!(d.kind, T_STATIC);
+        assert_eq!(d.offset, 43);
     }
 
     #[test]

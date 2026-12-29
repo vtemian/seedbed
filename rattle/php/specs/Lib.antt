@@ -16,6 +16,7 @@ pub mod Segment
 pub mod Resume
 pub mod Scanner
 pub mod Tokens
+pub mod Modifiers
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌

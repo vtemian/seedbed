@@ -39,6 +39,10 @@ from Rattle.seedbed_php.crate.needs use lexer-tokenize-loop-i-preserved-goal, le
 from Rattle.seedbed_php.crate.needs use check-tokenize_checked-returns-clause-grammar-goal
 from Rattle.seedbed_php.specs use checked-tokens
 
+use Rattle.seedbed_php.specs.Modifiers as mods
+from Rattle.seedbed_php.crate.needs use parser-actions-modifiers-returns-then-seen-goal,
+    parser-actions-modifiers-loop-i-preserved-goal
+
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
@@ -172,3 +176,17 @@ lexer-tokenize-returns-clause-grammar known = stream.exact (lexer-tokenize-retur
 pub check-tokenize_checked-returns-clause-grammar {𝓁} : check-tokenize_checked-returns-clause-grammar-goal {𝓁}
 check-tokenize_checked-returns-clause-grammar known =
     checked-tokens (known.tokenize-tokens.result, known.tokenize-tokens.ensures.value, grind default_tactic)
+
+pub parser-actions-modifiers-returns-then-seen {𝓁} : parser-actions-modifiers-returns-then-seen-goal {𝓁}
+parser-actions-modifiers-returns-then-seen known =
+    let clear = known.loop-i.invariant.1 known.group-slot.result known.group-slot.ensures.bound in
+    inr (known.loop-i.i, grind, known.loop-i.invariant.0, grind with_elements, grind with_elements)
+
+pub parser-actions-modifiers-loop-i-preserved {𝓁} : parser-actions-modifiers-loop-i-preserved-goal {𝓁}
+parser-actions-modifiers-loop-i-preserved known =
+    mods.extend known.loop-i.invariant known.i.is
+        (elim known.if-kind-lt512.branch [
+          | inl way ↦ let clear = known.loop-i.invariant.1 way.group-slot.result way.group-slot.ensures.bound in
+              grind with_elements
+          | inr way ↦ grind with_elements
+        ]) (λ c bound. grind (with_elements, get_or-set-ne, get_or-set_same))

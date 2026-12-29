@@ -27,6 +27,8 @@ from Rattle.seedbed_php.crate.given use lexer-label-given, lexer-string-horizont
 use Rattle.seedbed_php.specs.Bytes as bytes
 from Rattle.seedbed_php.crate.given use lexer-tokenize-given
 use Rattle.seedbed_php.specs.Tokens as stream
+from Rattle.seedbed_php.crate.given use parser-actions-modifiers-given
+use Rattle.seedbed_php.specs.Modifiers as mods
 from Rattle.seedbed_php.crate.given use lexer-whitespace-given, lexer-line_end-given, lexer-block_end-given
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
@@ -164,4 +166,10 @@ lexer-tokenize = record {
   loop-i = λ now. now.i ≤ length now.source.now ×
       stream.Prefix now.source.now (now.i, now.script, now.property, now.halt, now.tokens, now.modes);
   loop-i-measure = λ now. let remaining = length now.source - now.i in remaining + remaining + length now.modes;
+}
+
+abbrev pub parser-actions-modifiers {𝓁} : parser-actions-modifiers-given {𝓁, _}
+parser-actions-modifiers = record {
+  loop-i = λ now. mods.Seen now.nodes.now now.args.target now.i now.seen;
+  loop-i-measure = λ now. length now.nodes - now.i;
 }
