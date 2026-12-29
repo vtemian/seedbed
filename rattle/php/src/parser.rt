@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Machine as machine };
 ghost { use Rattle.seedbed_php.specs.Reduction as reduction };
 ghost { use Rattle.seedbed_php.specs.Tables as lr };
 use crate::kind::*;
@@ -139,6 +140,49 @@ fn reduce(source: &[u8], stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: us
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum Control {
+    ResumeAt(usize),
+    Accepted,
+    Rejected(Diagnostic),
+}
+
+#[total]
+fn shift(size: usize, token: Token, next: usize, stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, state: usize) -> Control
+    ensures { (stack.new, nodes.new, result) ≡ machine.shift size token next stack.old nodes.old state }
+{
+    let first = nodes.len();
+    nodes.push(Node { kind: token.kind, start: token.start, end: token.end, first });
+    if state == FINAL {
+        nodes.push(Node { kind: SOURCE_FILE, start: 0, end: size, first: 0 });
+        return Control::Accepted;
+    }
+    stack.push(Frame { state, first });
+    Control::ResumeAt(next)
+}
+
+#[total]
+fn step(source: &[u8], tokens: &[Token], cursor: usize, stack: &mut Vec<Frame>, nodes: &mut Vec<Node>) -> Control
+    ensures { machine.Step source.now tokens.now cursor stack.old nodes.old (stack.new, nodes.new, result) }
+{
+    if cursor >= tokens.len() || stack.is_empty() {
+        return Control::Rejected(Diagnostic { kind: SOURCE_FILE, offset: source.len() });
+    }
+    let token = tokens[cursor];
+    let error = Diagnostic { kind: token.kind, offset: token.start };
+    if token.invalid { return Control::Rejected(error); }
+    if token.trivia() { return Control::ResumeAt(cursor + 1); }
+    let entry = action(stack[stack.len() - 1].state, token.kind);
+    if entry == 0 { return Control::Rejected(error); }
+    if entry < 0 {
+        let rule = (-(entry as i64)) as usize;
+        if let Err(d) = reduce(source, stack, nodes, rule) { return Control::Rejected(d); }
+        // A top-level __halt_compiler() leaves the payload opaque.
+        return Control::ResumeAt(if rule == 115 { tokens.len() - 1 } else { cursor });
+    }
+    shift(source.len(), token, cursor + 1, stack, nodes, entry as usize)
+}
+
 pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
     let tokens = tokenize(source);
     let mut stack = Vec::new();
@@ -146,30 +190,11 @@ pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
     stack.push(Frame { state: 0, first: 0 });
     let mut cursor = 0;
     loop {
-        let token: Token = tokens[cursor];
-        let error = Diagnostic { kind: token.kind, offset: token.start };
-        if token.invalid { return Err(error); }
-        if token.trivia() {
-            cursor += 1;
-            continue;
+        match step(source, &tokens, cursor, &mut stack, &mut nodes) {
+            Control::ResumeAt(i) => cursor = i,
+            Control::Accepted => return Ok(nodes),
+            Control::Rejected(d) => return Err(d),
         }
-        let entry = action(stack[stack.len() - 1].state, token.kind);
-        if entry == 0 { return Err(error); }
-        if entry < 0 {
-            let rule = (-entry) as usize;
-            reduce(source, &mut stack, &mut nodes, rule)?;
-            // The rest of a file after a top-level __halt_compiler() is opaque.
-            if rule == 115 { cursor = tokens.len() - 1; }
-            continue;
-        }
-        let first = nodes.len();
-        nodes.push(Node { kind: token.kind, start: token.start, end: token.end, first });
-        if entry as usize == FINAL {
-            nodes.push(Node { kind: SOURCE_FILE, start: 0, end: source.len(), first: 0 });
-            return Ok(nodes);
-        }
-        stack.push(Frame { state: entry as usize, first });
-        cursor += 1;
     }
 }
 
@@ -193,6 +218,27 @@ mod tests {
         assert_eq!(transition(0, 2), 1);
         assert_eq!(arity(87), 0);
         assert_eq!(arity(451), 3);
+    }
+
+    #[test]
+    fn empty_program_steps() {
+        let mut stack = Vec::new();
+        let mut nodes = Vec::new();
+        let tokens = tokenize(b"");
+        let Control::Rejected(d) = step(b"", &tokens, 0, &mut stack, &mut nodes)
+            else { panic!("missing initial state"); };
+        assert_eq!(d.kind, SOURCE_FILE);
+        stack.push(Frame { state: 0, first: 0 });
+        for rule in [87, 2] {
+            let Control::ResumeAt(i) = step(b"", &tokens, 0, &mut stack, &mut nodes)
+                else { panic!("expected a reduction"); };
+            assert_eq!(i, 0);
+            assert_eq!(nodes[nodes.len() - 1].kind, PRODUCTION + rule);
+        }
+        let Control::Accepted = step(b"", &tokens, 0, &mut stack, &mut nodes)
+            else { panic!("expected EOF shift"); };
+        assert_eq!(nodes[2].kind, EOF);
+        assert_eq!(nodes[3].kind, SOURCE_FILE);
     }
 
     #[test]

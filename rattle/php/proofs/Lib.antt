@@ -53,6 +53,11 @@ from Rattle.seedbed_php.crate.needs use parser-actions-encoding-returns-else-pre
 from Rattle.seedbed_php.crate.needs use parser-reduce-returns-goal
 use Rattle.seedbed_php.specs.Reduction as reduction
 
+use Rattle.seedbed_php.specs.Machine as machine
+use Rattle.seedbed_php.specs.Tables as lr
+from RattleIntegers.Integer use negative_part
+from Rattle.seedbed_php.crate.needs use parser-step-returns-in-Err-goal, parser-step-returns-then-entry-lt0-goal
+
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
@@ -234,3 +239,21 @@ parser-reduce-returns known =
     (grind default_tactic, grind default_tactic,
         λ _. (grind only (known.push.ensures.value, known.truncate.ensures.keeps,
                 known.transition-state.ensures.value, at, first, prev), grind default_tactic), grind)
+
+pub parser-step-returns-in-Err {𝓁} : parser-step-returns-in-Err-goal {𝓁}
+parser-step-returns-in-Err known =
+    let t = machine.look known.args.tokens.now known.args.cursor in
+    let a = lr.action (reduction.top known.args.stack.old) t.kind in
+    let rule : known.rule.result ≡ negative_part a = grind default_tactic in
+    (grind, grind default_tactic, grind default_tactic, λ _ _ _.
+        (grind default_tactic, grind default_tactic, λ _.
+            (known.reduce.result, rw (← rule) known.reduce.ensures.value, grind)))
+
+pub parser-step-returns-then-entry-lt0 {𝓁} : parser-step-returns-then-entry-lt0-goal {𝓁}
+parser-step-returns-then-entry-lt0 known =
+    let t = machine.look known.args.tokens.now known.args.cursor in
+    let a = lr.action (reduction.top known.args.stack.old) t.kind in
+    let rule : known.rule.result ≡ negative_part a = grind default_tactic in
+    (grind, grind default_tactic, grind default_tactic, λ _ _ _.
+        (grind default_tactic, grind default_tactic, λ _.
+            (known.reduce.result, rw (← rule) known.reduce.ensures.value, grind)))
