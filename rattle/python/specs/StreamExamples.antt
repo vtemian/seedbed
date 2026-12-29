@@ -1,7 +1,7 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
     error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token,
-    EndOfFile, Newline, KwIf, Name, UnexpectedByte
+    EndOfFile, Newline, KwIf, Name, UnexpectedByte, Ellipsis, Equal, EqEqual, Comma, Dot
 from Rattle.seedbed_python.specs.Declaration use Initial, Ready
 from Rattle.seedbed_python.specs.EndOfInput use marker
 from Rattle.seedbed_python.specs.Identifier use Lex, eof, more, stop
@@ -9,9 +9,10 @@ from Rattle.seedbed_python.specs.Keywords use kind_of
 from Rattle.seedbed_python.specs.Lines use between_tokens
 from Rattle.seedbed_python.specs.NameFile use first, following, entered
 from Rattle.seedbed_python.specs.NameToken use Candidate, emitted, Quote
+from Rattle.seedbed_python.specs.OperatorToken use read, emit, Candidate as Operator
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Tokenization use Run
-from Rattle.seedbed_python.specs.TokenStream use Derives, exact, finish, gap_error
+from Rattle.seedbed_python.specs.TokenStream use Derives, exact, finish, gap_error, operator, unknown
 from RattleGenerated.Prelude use
     Err, List, None, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ⊤
 from native.List use get_or, get_or-eq_default, replicate
@@ -88,3 +89,57 @@ bad_join out checked =
     pair tail clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
       (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
       (gap_error s (after s) refl refl (grind) (UnexpectedByte 6) refl)
+
+pub ellipsis : (out : Result (List Token) LexError) → Run false (source [ 46, 46, 46 ]) out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      record { kind = Ellipsis; range = record { start = 4; end = 7 } },
+      marker Newline 7, marker EndOfFile 7 ]
+unfolding kind_of replicate between_tokens read
+ellipsis out checked =
+    let tail = [ 46, 46, 46 ] in
+    let s = source tail in
+    let clean : Plain s = grind in
+    pair tail clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (operator s (after s) refl refl 4 (grind) (grind) refl (grind) Ellipsis 3 refl _
+        (finish (grind) refl))
+
+pub adjacent : (out : Result (List Token) LexError) → Run false (source [ 61, 61, 61, 44, 46 ]) out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      record { kind = EqEqual; range = record { start = 4; end = 6 } },
+      record { kind = Equal; range = record { start = 6; end = 7 } },
+      record { kind = Comma; range = record { start = 7; end = 8 } },
+      record { kind = Dot; range = record { start = 8; end = 9 } },
+      marker Newline 9, marker EndOfFile 9 ]
+unfolding kind_of replicate between_tokens read
+adjacent out checked =
+    let tail = [ 61, 61, 61, 44, 46 ] in
+    let s = source tail in
+    let clean : Plain s = grind in
+    let eq = emit (after s) EqEqual 2 in
+    let single = emit eq Equal 1 in
+    let comma = emit single Comma 1 in
+    pair tail clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (operator s (after s) refl refl 4 (grind) (grind) refl (grind) EqEqual 2 refl _
+        (operator s eq refl refl 6 (grind) (grind) refl (grind) Equal 1 refl _
+          (operator s single refl refl 7 (grind) (grind) refl (grind) Comma 1 refl _
+            (operator s comma refl refl 8 (grind) (grind) refl (grind) Dot 1 refl _
+              (finish (grind) refl)))))
+
+pub unknown_symbol : (out : Result (List Token) LexError) → Run false (source [ 36 ]) out →
+    out ≡ Err (UnexpectedByte 4)
+unfolding between_tokens read
+unknown_symbol out checked =
+    let s = source [ 36 ] in
+    let clean : Plain s = grind in
+    pair [ 36 ] clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (unknown s (after s) refl refl 4 (grind) (grind) refl (grind) refl)
+
+pub decimal_point : ¬ (Operator [ 46, 53 ] 0)
+decimal_point = grind
