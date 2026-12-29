@@ -4032,7 +4032,9 @@ and commits to it if the next token allows a type argument list. For
 `f<,>.x;` it then reports 1477 at byte 1 and for `super<,>();` 2754 at
 byte 5. The parser rereads the list from the comma and keeps the first error.
 The verified binary with this change (tree SHA-256 `9d49f93aa5c1…`)
-matches all 74. The group now runs in the main suite with 20 further cases.
+matches all 74. The group now runs in the main suite with 20 further cases
+and 22 additional TS and TSX probes covering repeated omissions, adjacent
+equals signs and the lookahead after `import`.
 
 [InstantiationGrammar](specs/InstantiationGrammar.antt) distinguishes
 an absent probe, a failed list, a rejected follower, a clean acceptance,
@@ -4048,6 +4050,14 @@ later successful list supplied the returned state. This precedes any
 diagnostic changes made by the caller. Dropping failed attempts or
 keeping the last error broke both translations. Requiring a recovered
 list to end at the entry state broke the outcome proof.
+
+All five exits of [`type_args`](src/parser/expression.rt) require
+[Instantiation](specs/PhraseResult.antt). The result includes grammar
+trees for the children identified by `outcome`. At limit 256 the
+grammar derives a state and result if and only if the parser returns
+them. Ordinary answers persist at larger limits. A valid, fresh cursor
+with the phase-zero budget excludes exhaustion. Forcing the heritage
+flag to false broke all five proofs.
 
 [Restart](specs/Restart.antt) states when the list may resume. Error 1110
 must point to a comma after the previous start. One level inside the list,

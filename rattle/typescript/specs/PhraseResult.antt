@@ -1,10 +1,10 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, refl, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Result, Option, ⊤, refl, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, property, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
-    doc-value, doc-parameter, template, seq, unary-in
+    doc-value, doc-parameter, template, seq, unary-in, probe as attempt
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
 from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
@@ -21,6 +21,8 @@ use Rattle.seedbed_typescript.specs.NamespaceDriver as namespaces
 use Rattle.seedbed_typescript.specs.NamespaceFields as fields
 use Rattle.seedbed_typescript.specs.MemberBudget as members
 use Rattle.seedbed_typescript.specs.ExpressionBudget as expressions
+use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases
+use Rattle.seedbed_typescript.specs.InstantiationGrammar as inst
 use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
@@ -32,6 +34,21 @@ from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
 use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Instantiation : ℕ → Bool → Parser → Parser → Result Bool Diagnostic → Type 0
+Instantiation cap heritage a b r =
+    flag.Checked (attempt heritage) cap a b r (Ready cap 0 a) ×
+    inst.Outcome cap heritage a b r (phrases.Tree cap)
+
+pub instantiate : {cap : ℕ} {heritage : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    Run cap (attempt heritage a b r) → Instantiation cap heritage a b r
+instantiate {cap} {heritage} {a} {b} {r} d =
+    let full = phrases.open-tree cap (phrases.derive cap d) in
+    (flag.conclude (attempt heritage) a
+        (λ limit c s proof. agreement limit {g = attempt heritage a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d
+        (expressions.type-probe cap heritage a),
+     inst.outcome cap {heritage = heritage} {a = a} {b = b} {r = r} full.0 (phrases.Tree cap) full.1)
 
 abbrev pub Unary : ℕ → Bool → Parser → Parser → Step → Type 0
 Unary cap outer a b r = Checked (unary-in outer) cap a b r (Ready cap 4 a)

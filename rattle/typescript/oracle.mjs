@@ -899,7 +899,10 @@ function generatedFixtures(test, recovery = false) {
         'f<,>();', 'f<T,,>();', 'new C<,>();', 'new C<T,,>();', 'f?.<,>();', 'f<,,>();', 'f<,T>();',
         'f<T,,U>();', 'f<, /* x */ >(x);', 'f<,> \n (x);', 'f<,>.x;', 'f<,>;',
         'super<,>();', 'super<,>.x;', 'super<T,,>`x`;', 'f<A<,>,,>();', 'f<,>`x`;',
-        'new C<,>.x;', 'f<,>?.x;', 'f<,,T>.#x;', 'f<{x:C<,>},>();', 'class X extends C<<T>() => T,,>.Y {}'
+        'new C<,>.x;', 'f<,>?.x;', 'f<,,T>.#x;', 'f<{x:C<,>},>();', 'class X extends C<<T>() => T,,>.Y {}',
+        'f<,,,T>();', 'f<T,,U,,V>();', 'f<,T,,U> + x;', 'f<,T,,U> == x;', 'f<,T,,U>==x;',
+        'f<,> import("x");', 'f<,> import.meta;', 'f<,> import<T>("x");', 'f<,>\nimport("x");',
+        'π< /* 🍐 */ , T, /* π */ , V >();', 'new C<,,,T>();'
       ]
       for (const [status, rows] of [valid, invalid].entries()) {
         for (const [i, source] of rows.entries()) {
