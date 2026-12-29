@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Code as script };
 ghost { use Rattle.seedbed_php.specs.Name as names };
 ghost { use Rattle.seedbed_php.specs.Word as words };
 ghost { use Rattle.seedbed_php.specs.Tags as tags };
@@ -316,7 +317,39 @@ fn cast(s: &[u8], i: usize) -> Option<Token>
     Some(Token { kind, start: i, end: j + 1, invalid })
 }
 
-fn code(s: &[u8], i: usize, property: bool) -> Token {
+#[total]
+fn ampersand(s: &[u8], i: usize) -> Token
+    requires { i < length s.now }
+    ensures { script.Ampersand s.now i result }
+    ensures span { result.start ≡ i × result.end ≡ i + 1 }
+{
+    let j = skip(s, i + 1);
+    let followed = at(s, j) == b'$' ||
+        (at(s, j) == b'.' && at(s, j + 1) == b'.' && at(s, j + 2) == b'.');
+    let kind = if followed { T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG } else { T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG };
+    Token::new(kind, i, i + 1)
+}
+
+#[total]
+fn punctuation(s: &[u8], i: usize) -> Token
+    requires { i < length s.now }
+    ensures { result ≡ script.punct s.now i }
+    ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+{
+    let b = s[i];
+    if b < 32 || b == 127 {
+        return Token::new(T_BAD_CHARACTER, i, i + 1);
+    }
+    let (kind, width) = operator(b, at(s, i + 1), at(s, i + 2));
+    Token::new(kind, i, i + width)
+}
+
+#[total]
+fn code(s: &[u8], i: usize, property: bool) -> Token
+    requires { i < length s.now }
+    ensures { script.Read s.now i property result }
+    ensures progress { result.start ≡ i × i < result.end × result.end ≤ length s.now }
+{
     let b = s[i];
     let c = at(s, i + 1);
     if b == b'?' && c == b'>' { return Token::new(T_CLOSE_TAG, i, newline(s, i + 2)); }
@@ -324,19 +357,11 @@ fn code(s: &[u8], i: usize, property: bool) -> Token {
     if b.is_ascii_digit() || (b == b'.' && c.is_ascii_digit()) { return number(s, i); }
     if b == b'(' {
         if let Some(t) = cast(s, i) { return t; }
+        return punctuation(s, i);
     }
     if first(b) || b == b'\\' { return name(s, i, property); }
-    if b == b'&' && c != b'=' && c != b'&' {
-        let next = skip(s, i + 1);
-        let followed = at(s, next) == b'$' || s[next..].starts_with(b"...");
-        let kind = if followed { T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG } else { T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG };
-        return Token::new(kind, i, i + 1);
-    }
-    if b < 32 || b == 127 {
-        return Token::new(T_BAD_CHARACTER, i, i + 1);
-    }
-    let (kind, width) = operator(b, c, at(s, i + 2));
-    Token::new(kind, i, i + width)
+    if b == b'&' && c != b'=' && c != b'&' { return ampersand(s, i); }
+    punctuation(s, i)
 }
 
 pub fn tokenize(source: &[u8]) -> Vec<Token> {
@@ -462,6 +487,19 @@ mod tests {
         assert_eq!(name(b"enum /* */ X", 0, false).kind, T_ENUM);
         assert_eq!(name(b"enum implements", 0, false).kind, T_STRING);
         assert_eq!(name(b"protected(SET)", 0, false).kind, T_PROTECTED_SET);
+    }
+
+    #[test]
+    fn code_dispatch() {
+        assert_eq!(code(b"&/**/ $var", 0, false).kind, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG);
+        assert_eq!(code(b"& ...", 0, false).kind, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG);
+        assert_eq!(code(b"& ..", 0, false).kind, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG);
+        assert_eq!(code(b"&&", 0, false).kind, T_BOOLEAN_AND);
+        assert_eq!(code(b"&=", 0, false).kind, T_AND_EQUAL);
+        assert_eq!(code(b"(var)", 0, false).kind, 40);
+        assert_eq!(code(b"$\x80__9.", 0, false).end, 5);
+        assert_eq!(code(b"?>\r\n", 0, false).end, 4);
+        assert_eq!(code(b"\0", 0, false).kind, T_BAD_CHARACTER);
     }
 
     #[test]
