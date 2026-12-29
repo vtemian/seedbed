@@ -1,5 +1,6 @@
 import Proofs.Rust.Input
 import Proofs.Rust.Utf8
+import Proofs.Rust.Validation
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -31,6 +32,16 @@ theorem coverage.decode_at : ∀ (src : Slice U8) (pos : Usize),
       r.map (fun p => (p.1.val, p.2.val)) = Spec.Rust.decodeAt (specSource src) pos.val ⦄ :=
   @input.utf8.decode_at_spec
 
+theorem coverage.validate_utf8_loop : ∀ (src : Slice U8) (pos : Usize),
+    input.utf8.validate_utf8_loop src pos ⦃ r =>
+      input.utf8.specValidation r = Spec.Rust.validateFrom (specSource src) pos.val ⦄ :=
+  @input.utf8.validate_utf8_loop_spec
+
+theorem coverage.validate_utf8 : ∀ (src : Slice U8),
+    input.utf8.validate_utf8 src ⦃ r =>
+      input.utf8.specValidation r = Spec.Rust.validateUtf8 (specSource src) ⦄ :=
+  @input.utf8.validate_utf8_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -60,6 +71,13 @@ def evidence : List Evidence := [
     ["input::utf8::tests::every_scalar_and_truncated_prefix",
      "input::utf8::tests::malformed_leads_and_continuations",
      "input::utf8::tests::fourth_byte_and_unaligned_offsets"]⟩,
+  ⟨"input.encoding.utf8", ``Spec.Rust.validateUtf8,
+    some ⟨``input.utf8.validate_utf8, `Proofs.Rust.Validation, ``coverage.validate_utf8⟩,
+    ["input::utf8::tests::validate_before_normalization_or_comments"]⟩,
+  ⟨"input.encoding.invalid", ``Spec.Rust.validateFrom,
+    some ⟨``input.utf8.validate_utf8_loop, `Proofs.Rust.Validation, ``coverage.validate_utf8_loop⟩,
+    ["input::utf8::tests::first_invalid_byte_after_mixed_width_prefix",
+     "input::utf8::tests::validate_before_normalization_or_comments"]⟩,
   ⟨"input.crlf", ``Spec.Rust.normalizedByte,
     some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
     ["input::tests::only_a_crlf_pair_changes_the_first_byte",
@@ -84,7 +102,12 @@ run_cmd do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedRust.Funs
     checkModule proof proofModule
-    let .defnInfo _ ← getConstInfo fn | throwError "Expected a definition for {fn}"
+    let .defnInfo d ← getConstInfo fn | throwError "Expected a definition for {fn}"
+    unless d.safety == .safe do throwError "Expected a safe definition for {fn}"
+    if let some (.defnInfo aux) := env.find? (Compiler.mkUnsafeRecName fn) then
+      unless aux.safety == .partial && aux.type.eqv d.type do
+        throwError "Unexpected recursion implementation for {fn}"
+      implemented := implemented.insert aux.name
     let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
     let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
     for decl in [fn, entry.spec] do
@@ -96,9 +119,13 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {witness}"
   let some idx := env.getModuleIdx? `SeedbedRust.Funs | throwError "Missing translation"
+  let ownedMatcher := fun n => Meta.isMatcherCore env n && implemented.contains n.getPrefix
   for info in env.header.moduleData[idx]!.constants do
     if let .defnInfo d := info then
-      unless Meta.isMatcherCore env d.name || implemented.contains d.name do
-        throwError "Missing Rust evidence for {d.name}"
+      if implemented.contains d.name || ownedMatcher d.name then continue
+      if isPrivateName d.name && d.safety == .safe then
+        if let .str matcher "splitter" := privateToUserName d.name then
+          if ownedMatcher matcher then continue
+      throwError "Missing Rust evidence for {d.name}"
 
 end seedbed_rust

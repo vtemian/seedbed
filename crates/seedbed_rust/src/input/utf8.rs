@@ -59,9 +59,20 @@ pub fn decode_at(src: &[u8], pos: usize) -> Option<(u32, usize)> {
     Some(((x - 0xF0) * 0x4_0000 + y * 0x1000 + z * 0x40 + w, 4))
 }
 
+pub fn validate_utf8(src: &[u8]) -> Result<(), usize> {
+    let mut pos = 0;
+    while pos < src.len() {
+        let Some((_, width)) = decode_at(src, pos) else {
+            return Err(pos);
+        };
+        pos += width;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::decode_at;
+    use super::{decode_at, validate_utf8};
 
     #[test]
     fn every_scalar_and_truncated_prefix() {
@@ -105,5 +116,32 @@ mod tests {
             assert_eq!(decode_at(&src, 2), None);
             assert_eq!(decode_at(&src, 3), None);
         }
+    }
+
+    #[test]
+    fn first_invalid_byte_after_mixed_width_prefix() {
+        let prefix = "\u{feff}#!λ\r\n/*😀*/\0".as_bytes();
+        let mut src = [0; 32];
+        src[..prefix.len()].copy_from_slice(prefix);
+        for pair in u16::MIN..=u16::MAX {
+            let end = prefix.len() + 2;
+            src[prefix.len()..end].copy_from_slice(&pair.to_be_bytes());
+            let input = &src[..end];
+            let expected = core::str::from_utf8(input)
+                .map(|_| ())
+                .map_err(|error| error.valid_up_to());
+            assert_eq!(validate_utf8(input), expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn validate_before_normalization_or_comments() {
+        assert_eq!(validate_utf8(b""), Ok(()));
+        assert_eq!(validate_utf8("a\0λ中😀".as_bytes()), Ok(()));
+        assert_eq!(validate_utf8(b"\xED\xA0\x80"), Err(0));
+        assert_eq!(validate_utf8(b"\xEF\xBB\xBF#!\x80\n"), Err(5));
+        assert_eq!(validate_utf8(b"\r\n//x\xF4\x90\x80\x80\xFF"), Err(5));
+        assert_eq!(validate_utf8(b"/*\xF0\x90\x80"), Err(2));
+        assert_eq!(validate_utf8(&[b'a'; 8192]), Ok(()));
     }
 }

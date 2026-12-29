@@ -156,6 +156,35 @@ def input.utf8.decode_at
         else ok none
       else ok none
 
+/-- [seedbed_rust::input::utf8::validate_utf8]: loop 0:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 64:4-71:1
+    Visibility: public -/
+@[rust_loop]
+def input.utf8.validate_utf8_loop
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Unit Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let o ← input.utf8.decode_at src pos
+    match o with
+    | none => ok (core.result.Result.Err pos)
+    | some p =>
+      let (_, width) := p
+      let pos1 ← pos + width
+      input.utf8.validate_utf8_loop src pos1
+  else ok (core.result.Result.Ok ())
+partial_fixpoint
+
+/-- [seedbed_rust::input::utf8::validate_utf8]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 62:0-71:1
+    Visibility: public -/
+@[reducible]
+def input.utf8.validate_utf8
+  (src : Slice Std.U8) : Result (core.result.Result Unit Std.Usize) := do
+  input.utf8.validate_utf8_loop src 0#usize
+
 /-- [seedbed_rust::input::normalized_byte]:
     Source: 'crates/seedbed_rust/src/input.rs', lines 20:0-33:1
     Visibility: public -/
