@@ -610,6 +610,8 @@ pub mod TypeLookahead
 pub mod SuffixDecision
 pub mod IndexProduction
 pub mod ArgumentDecision
+pub mod ArgumentGrammar
+pub mod ArgumentCorrespondence
 pub mod ArgumentProduction
 pub mod ArgumentResult
 pub mod ReferenceOrigin

@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, refl, ◌≡◌
+mod ArgumentCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, type-arguments, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.ArgumentGrammar cap use Prefix, begin, more, requests,
+    Match, left-error, type-error, stalled, stop, final, calls
+from Rattle.seedbed_typescript.specs.ListAgreement cap use after-type
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.ArgumentDecision use split, take, stop as ending
+use Rattle.seedbed_typescript.specs.TypeArguments cap as impl
+
+walk : {a p : Parser} → (d : impl.Prefix a p) → (h : Prefix a p) × requests h ≡ impl.TypeItemCalls d
+walk {a} {p} (impl.angle {q} d left) =
+    (begin {q = q} ((split {a = a} {b = q}).0 d) ((expect {k = 30} {a = q} {b = p} {r = Ok tt}).0 left), refl)
+walk {p = q} (impl.item {x = x} pre h entry sep lt) =
+    let w = walk pre in
+    (more w.0 ((take pre).0 h, entry) ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).0 sep) lt, rw w.1 refl)
+
+restore : {a p : Parser} → (h : Prefix a p) → (d : impl.Prefix a p) × impl.TypeItemCalls d ≡ requests h
+restore {a} {p} (begin {q} d left) =
+    (impl.angle {q = q} ((split {a = a} {b = q}).1 d) ((expect {k = 30} {a = q} {b = p} {r = Ok tt}).1 left), refl)
+restore {p = q} (more {x = x} w d sep lt) =
+    let pre = restore w in
+    (impl.item pre.0 ((take pre.0).1 d.0) d.1 ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).1 sep) lt,
+        rw pre.1 refl)
+
+pub extract : {a b : Parser} {r : Step} → (d : impl.Arguments a b r) →
+    (h : Match a b r) × calls h ≡ impl.TypeArgumentCalls d
+extract {a} {b} (impl.left-error {q} {e = e} d left) =
+    (left-error {q = q} ((split {a = a} {b = q}).0 d) ((expect {k = 30} {a = q} {b = b} {r = Err e}).0 left), refl)
+extract (impl.type-error pre h entry) =
+    let w = walk pre in (type-error w.0 ((take pre).0 h, entry), rw w.1 refl)
+extract {b = b} (impl.stalled {x = x} pre h entry sep le eq) =
+    let w = walk pre in
+    (stalled w.0 ((take pre).0 h, entry) ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) le eq, rw w.1 refl)
+extract {b = b} {r} (impl.stop {p} pre n close) =
+    let w = walk pre in
+    let end = (ending pre).0 n in
+    (stop w.0 end.0 end.1 ((expect {k = 32} {a = p} {b = b} {r = r}).0 close), w.1)
+extract {b = b} {r} (impl.final {x = x} pre h entry n close) =
+    let w = walk pre in
+    (final w.0 ((take pre).0 h, entry) ((after-type x.token.kind).0 n)
+        ((expect {k = 32} {a = x} {b = b} {r = r}).0 close), rw w.1 refl)
+
+pub replay : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) → Run (type-arguments a b r)
+replay {a} {b} (left-error {q} {e = e} d left) kids =
+    node (impl.left-error {q = q} ((split {a = a} {b = q}).1 d)
+        ((expect {k = 30} {a = q} {b = b} {r = Err e}).1 left)) kids
+replay (type-error w d) kids =
+    let pre = restore w in node (impl.type-error pre.0 ((take pre.0).1 d.0) d.1) (rw pre.1 kids)
+replay {b = b} (stalled {x = x} w d sep le eq) kids =
+    let pre = restore w in
+    let comma = (expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep in
+    node (impl.stalled pre.0 ((take pre.0).1 d.0) d.1 comma le eq) (rw pre.1 kids)
+replay {b = b} {r} (stop {p} w n end close) kids =
+    let pre = restore w in
+    node (impl.stop pre.0 ((ending pre.0).1 (n, end)) ((expect {k = 32} {a = p} {b = b} {r = r}).1 close))
+        (rw pre.1 kids)
+replay {b = b} {r} (final {x = x} w d end close) kids =
+    let pre = restore w in
+    node (impl.final pre.0 ((take pre.0).1 d.0) d.1 ((after-type x.token.kind).1 end)
+        ((expect {k = 32} {a = x} {b = b} {r = r}).1 close)) (rw pre.1 kids)
