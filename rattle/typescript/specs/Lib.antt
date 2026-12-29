@@ -542,6 +542,8 @@ pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar
 pub mod IndexCorrespondence
 pub mod IndexResult
+pub mod ClassMemberGrammar
+pub mod MemberCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
 pub mod HeritageResult

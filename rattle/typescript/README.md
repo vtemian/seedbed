@@ -2005,14 +2005,14 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-one of the 54 goal constructors have separate bodies
+statement series. Thirty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers`, `decorated-class`, `function`, `method`, `class` and `field`.
-The other 23 use
+`modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`
+and `field`. The other 22 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2034,7 +2034,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 23 pending child bodies remain.
+structural check rules. The same 22 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4198,6 +4198,25 @@ non-text marker following two keywords can still give different
 results. With U+FFFD directly after the space in `class C{export default `,
 Rattle reports TS1434 at byte 8 and the compiler reports TS1490 at
 byte zero.
+
+[ClassMemberGrammar](specs/ClassMemberGrammar.antt) separates twelve
+alternatives, including failed names and missing members after modifiers.
+[MemberChoice](specs/MemberChoice.antt) specifies which names introduce an
+accessor or constructor and when a method must follow the name. A static
+block enables await and clears yield. Only a successful block restores
+those flags and closes a static block node. A field keeps the original
+key token and the optional marker even after consuming the property name.
+
+[MemberCorrespondence](specs/MemberCorrespondence.antt) proves that each
+local derivation gives the specified child calls and that those children
+suffice to rebuild the run. The index case uses
+[IndexSignatureGrammar](specs/IndexSignatureGrammar.antt). Its bracketed
+parameters clear the decorator await flag. A successful list restores
+that flag before the annotation. The signature ends at a comma, an
+explicit semicolon or a valid insertion point. The
+[IndexResult](specs/IndexResult.antt) postcondition on `parse_index_signature`
+covers both child failures and the decision to close node 182 or report
+TS1005. An ordinary result persists at every greater depth limit.
 
 [FieldGrammar](specs/FieldGrammar.antt) starts after the property name and
 optional question mark. A definite assignment marker can occur only
