@@ -116,7 +116,7 @@ step s ts i p d live =
         (endGroup p t d live.0 live.1 live.2)
         (shifted (terminator p.0 t) r t (descend (body p.0) q t (prepare s ts i p t d)) live.0 live.1 live.2)
 
-prefix : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → Prefix s ts i p →
+pub prefix : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → Prefix s ts i p →
     Stream ts (length s) → Cursor ts i × Valid (length s) p (at ts i).start 0
 prefix {s} begin stream =
     let first = tokens.first stream in (first.0, rw first.1 (marks.initial (length s)))
@@ -125,7 +125,7 @@ prefix {s} {ts} (advance {i} {p} pre lt more eq) stream =
     let d = step s ts i p (prefix pre stream).1 live in
     (live.3, rw (← live.4) (cast (sym eq) d))
 
-closing : {s : List ℕ} {ts : List Token} {p : State} → Closing s ts p →
+pub closing : {s : List ℕ} {ts : List Token} {p : State} → Closing s ts p →
     Stream ts (length s) → Valid (length s) p (length s) 0
 closing (stop pre (inl past)) stream = absurd (grind only (past, (prefix pre stream).0))
 closing {s} {p = p} (stop pre (inr eof)) stream =

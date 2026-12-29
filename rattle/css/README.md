@@ -1,7 +1,8 @@
 # CSS in Rattle
 
-`seedbed_css` reads UTF-8 stylesheets on x86-64 Linux with AVX2. Use trusted
-inputs only. The native tools have no JavaScript dependencies.
+`seedbed_css` reads stylesheets as bytes on x86-64 Linux with AVX2. It preserves
+malformed CSS and invalid UTF-8. Use trusted inputs only. The native tools
+have no JavaScript dependencies.
 
 ## Build
 
@@ -43,6 +44,22 @@ Recovery preserves bad strings, bad URLs and incomplete rules. Open groups
 close at EOF without adding synthetic tokens. A checked tree can contain
 invalid CSS. Selectors and values retain their component syntax. The parser
 does not validate selector, property or individual at-rule grammars.
+
+## Lossless reconstruction
+
+Keep the original byte slice alongside the tokens or tree. Concatenate
+`source[start..end]` for each token in order. For a tree, read the rows
+with `kind < STYLESHEET` in postorder. This includes trivia and EOF and
+skips enclosing nodes and empty values. EOF contributes zero bytes.
+
+- [Rebuild.lossless](specs/Rebuild.antt) proves that concatenating the
+  token slices gives the original bytes. After each scanner step the
+  slices reconstruct exactly the prefix consumed so far.
+- [Leaves.lossless](specs/Leaves.antt) proves that the tree projects to
+  the exact token list, including every kind, start and end, and that
+  its slices reconstruct the input. `Leaves.recursive` proves the same
+  for the recursive tree. The Rattle contracts cover `tokenize`, `parse`
+  and `parse_checked` for every byte slice, including invalid UTF-8.
 
 ## Verification and comparisons
 
