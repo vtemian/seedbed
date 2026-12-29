@@ -10,7 +10,7 @@ TypeScript coverage alone does not close it.
 | Filename suffix | `FileKind.ofName`, `ofBytes` | `of_name` | `javascript_of_name_spec` | Eleven Lean examples and Rust suffix, separator and malformed UTF-8 cases |
 | Script or Module | `FileKind.sourceType` | `FileKind::source_type` | `javascript_source_type_spec` | Both defaults for all four kinds in Lean and Rust |
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
-| Expression angles and JSX type arguments | Open | Open | Open | Open |
+| Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Open | Open | Lean expression trees, byte spans, lexical goals and relational marks |
 | Annotations and type-only imports | Open | Open | Open | Open |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
@@ -40,7 +40,30 @@ The [translation proofs](../lean/Proofs/TypeScript/JavaScript/FileKind.lean)
 cover every byte slice for `of_name`. The theorem `of_bytes_text` connects it to
 the string specification. For every UTF-8 path, `javascript_disjoint_spec`
 proves that the two translated Rust classifiers cannot both accept it.
-Parser preservation remains open.
+
+## Angle brackets
+
+[Grammar.lean](../lean/Spec/TypeScript/JavaScript/Grammar.lean) specializes the
+shared grammar. Language and scanner mode are independent. JavaScript declines
+`type_arguments_in_expression`, `type_arguments`, `type_parameters` and
+`type_assertion` before scanning. This includes the speculative expression
+probe, its diagnostic retry and direct type arguments on a JSX tag. A zero
+depth still gives exhaustion. A missing rule still reports pending work.
+`grammar_checked` reuses the full grammar's ranks and progress certificate.
+`typescript_run` and `typescript_file` preserve every TS and TSX specification
+result at every depth, including failures and committed traces.
+
+In [AngleExamples.lean](../lean/Spec/TypeScript/JavaScript/AngleExamples.lean),
+`javascript_comparisons` groups `f<T>(x)` as `(f < T) > (x)` under both
+scanner modes. The inner comparison ends at byte 3 and the outer one at 7.
+`typescript_call` keeps the generic call and scans the opening angle with
+the type delimiter goal. The examples also cover shifts, optional calls,
+assertions, generic arrows and JSX opening tags.
+
+These are Lean expression results. The Rust driver still uses the original
+TypeScript grammar. Its language selection, rollback, caches and preservation
+proofs remain open. Other typed syntax and the interaction between JSX
+attributes and generic arrow lookahead still need separate treatment.
 
 ## External evidence still needed
 
