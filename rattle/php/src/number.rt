@@ -6,7 +6,7 @@ use crate::kind::*;
 use crate::lexer::{Token, at};
 
 #[total]
-fn digit(c: u8) -> usize
+pub(crate) fn digit(c: u8) -> usize
     ensures { result ≡ num.digit c }
 {
     match c {

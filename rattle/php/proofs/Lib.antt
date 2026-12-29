@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, inl, inr, ◌≡◌
+from RattleGenerated.Prelude use ThisTarget, ℕ, inl, inr, ◌≡◌
 from Prim.Native.Nat use ◌-◌, suc
 mod proofs ⦃this_target : ThisTarget⦄ where
 
@@ -18,6 +18,10 @@ use Rattle.seedbed_php.specs.Word as words
 from Rattle.seedbed_php.crate.needs use lexer-cast_short-returns-goal, lexer-cast_long-returns-goal
 
 from Rattle.seedbed_php.crate.needs use lexer-qualified_end-loop-s-preserved-goal, lexer-qualified_end-returns-goal
+
+from Rattle.seedbed_php.crate.needs use lexer-string-valid_escape-loop-j-preserved-goal,
+    lexer-string-valid_escape-returns-goal, lexer-string-quoted_end-loop-i-preserved-goal,
+    lexer-string-quoted_end-returns-goal
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
@@ -74,3 +78,21 @@ lexer-qualified_end-loop-s-preserved known =
 pub lexer-qualified_end-returns {𝓁} : lexer-qualified_end-returns-goal {𝓁}
 lexer-qualified_end-returns known =
     known.loop-s.invariant.2 known.loop-s.i (path.done (grind))
+
+pub lexer-string-valid_escape-loop-j-preserved {𝓁} : lexer-string-valid_escape-loop-j-preserved-goal {𝓁}
+lexer-string-valid_escape-loop-j-preserved known =
+    (grind, λ last rest. known.loop-j.invariant.1 last (path.more (grind default_tactic) rest))
+
+pub lexer-string-valid_escape-returns {𝓁} : lexer-string-valid_escape-returns-goal {𝓁}
+lexer-string-valid_escape-returns known =
+    let p : ℕ × ℕ = (known.loop-j.j, known.loop-j.value) in
+    (grind default_tactic, λ _. (p, known.loop-j.invariant.1 p (path.done (grind default_tactic)), grind))
+
+pub lexer-string-quoted_end-loop-i-preserved {𝓁} : lexer-string-quoted_end-loop-i-preserved-goal {𝓁}
+lexer-string-quoted_end-loop-i-preserved known =
+    (grind, grind, λ last rest. known.loop-i.invariant.2 last
+        (path.more (grind default_tactic, known.advance-i.ensures.value) rest))
+
+pub lexer-string-quoted_end-returns {𝓁} : lexer-string-quoted_end-returns-goal {𝓁}
+lexer-string-quoted_end-returns known =
+    known.loop-i.invariant.2 (known.loop-i.i, known.loop-i.invalid) (path.done (grind default_tactic))

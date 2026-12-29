@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Quoted as quoted };
 ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
 
 use super::{Token, at, first, label, newline, space};
@@ -29,18 +30,50 @@ fn variable(s: &[u8], i: usize) -> bool
     (s[i] == b'$' && (first(c) || c == b'{')) || (s[i] == b'{' && c == b'$')
 }
 
-fn valid_escape(s: &[u8], i: usize) -> bool {
-    if !s[i..].starts_with(b"\\u{") { return true; }
+#[total]
+fn valid_escape(s: &[u8], i: usize) -> bool
+    requires { i < length s.now }
+    ensures { quoted.Escape s.now i result }
+{
+    if s[i] != b'\\' || at(s, i + 1) != b'u' || at(s, i + 2) != b'{' { return true; }
     let mut j = i + 3;
     let mut value = 0usize;
-    while j < s.len() && s[j].is_ascii_hexdigit() {
-        let c = s[j].to_ascii_lowercase();
-        let digit = if c >= b'a' { c - b'a' + 10 } else { c - b'0' };
-        value = value * 16 + digit as usize;
-        if value > 0x10ffff { return false; }
+    while j < s.len() && value <= 0x10ffff {
+        let digit = crate::number::digit(s[j]);
+        if digit >= 16 { break; }
+        value = value * 16 + digit;
         j += 1;
     }
-    j > i + 3 && at(s, j) == b'}'
+    j > i + 3 && value <= 0x10ffff && at(s, j) == b'}'
+}
+
+#[total]
+fn advance(s: &[u8], raw: bool, i: usize, invalid: bool) -> (usize, bool)
+    requires { i < length s.now }
+    ensures { quoted.Advance s.now raw (i, invalid) result }
+    ensures span { i < result.0 × result.0 ≤ length s.now }
+{
+    if s[i] == b'\\' && i + 1 < s.len() {
+        let bad = !raw && !valid_escape(s, i);
+        (i + 2, bad || invalid)
+    } else {
+        (i + 1, invalid)
+    }
+}
+
+#[total]
+fn quoted_end(s: &[u8], start: usize, quote: u8) -> (usize, bool)
+    requires { start ≤ length s.now × ((quote ≡ 34) ⊎ (quote ≡ 39)) }
+    ensures { quoted.Scan s.now quote start result }
+    ensures span { start ≤ result.0 × result.0 ≤ length s.now }
+{
+    let mut i = start;
+    let mut invalid = false;
+    while i < s.len() {
+        if s[i] == quote || (quote == b'"' && variable(s, i)) { break; }
+        (i, invalid) = advance(s, quote == b'\'', i, invalid);
+    }
+    (i, invalid)
 }
 
 #[total]
@@ -79,20 +112,9 @@ pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) ->
         return Some(Token::new(96, i, i + 1));
     }
     if !matches!(quote, b'\'' | b'"') { return None; }
-    let mut j = q + 1;
-    let mut invalid = false;
-    while j < s.len() {
-        if s[j] == quote {
-            let mut t = Token::new(T_CONSTANT_ENCAPSED_STRING, i, j + 1);
-            t.invalid = invalid;
-            return Some(t);
-        }
-        if quote == b'"' && variable(s, j) { break; }
-        if s[j] == b'\\' && j + 1 < s.len() {
-            if quote == b'"' && !valid_escape(s, j) { invalid = true; }
-            j += 1;
-        }
-        j += 1;
+    let (j, invalid) = quoted_end(s, q + 1, quote);
+    if at(s, j) == quote {
+        return Some(Token { kind: T_CONSTANT_ENCAPSED_STRING, start: i, end: j + 1, invalid });
     }
     if quote == b'\'' { return Some(Token::new(T_ENCAPSED_AND_WHITESPACE, i, j)); }
     modes.push(Mode::Quoted(quote));
@@ -206,11 +228,7 @@ pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
             if end > i { break; }
             return Some(interpolation(s, i, modes));
         }
-        if !raw && s[end] == b'\\' && end + 1 < s.len() {
-            if !valid_escape(s, end) { invalid = true; }
-            end += 1;
-        }
-        end += 1;
+        if raw { end += 1; } else { (end, invalid) = advance(s, false, end, invalid); }
     }
     let mut token = Token::new(T_ENCAPSED_AND_WHITESPACE, i, end);
     token.invalid = invalid;
@@ -221,6 +239,24 @@ pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token>
 mod tests {
     use super::*;
     use crate::tokenize;
+
+    #[test]
+    fn unicode_escape_boundaries() {
+        assert!(valid_escape(b"\\u{000010fFff}", 0));
+        assert!(!valid_escape(b"\\u{110000}", 0));
+        assert!(!valid_escape(b"\\u{FFFFFFFFFFFFFFFFFF}", 0));
+        assert!(!valid_escape(b"\\u{}", 0));
+        assert!(!valid_escape(b"\\u{0", 0));
+        assert!(valid_escape(b"\\u", 0));
+    }
+
+    #[test]
+    fn escaped_quote_and_interpolation() {
+        assert_eq!(quoted_end(b"\\\"a$x", 0, b'"'), (3, false));
+        assert_eq!(quoted_end(b"\\u{}$x", 0, b'"'), (4, true));
+        assert_eq!(quoted_end(b"\\u{}$x", 0, b'\''), (6, false));
+        assert_eq!(quoted_end(b"\\$x\\", 0, b'"'), (4, false));
+    }
 
     #[test]
     fn nested_and_simple_offsets() {

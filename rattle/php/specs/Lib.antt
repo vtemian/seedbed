@@ -8,6 +8,7 @@ pub mod Vocabulary
 pub mod Word
 pub mod Name
 pub mod Code
+pub mod Quoted
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌
