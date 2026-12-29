@@ -23,7 +23,7 @@ Range ns lo hi k = lo ≤ hi × (v : View) × Means ns lo hi v × width v ≡ k
 pub hit : (ns : List Node) (i : ℕ) → i < length ns → get_elem? ns i ≡ some (node ns i)
 hit ns i lt = get_elem?-eq-get_or ns (record { kind = 0; start = 0; end = 0; first = 0 }) lt
 
-prior : (ns : List Node) (n : Node) (i : ℕ) → i < length ns → get_elem? (ns ++ [ n ]) i ≡ get_elem? ns i
+pub prior : (ns : List Node) (n : Node) (i : ℕ) → i < length ns → get_elem? (ns ++ [ n ]) i ≡ get_elem? ns i
 prior ns n i lt =
     grind only (get_elem?-eq-get_or ns n lt, get_or-append ns [ n ] n i lt,
         get_elem?-eq-get_or (ns ++ [ n ]) n {n = i} (grind only (lt, length-append ns [ n ])))
@@ -39,7 +39,7 @@ grow {ns} n (snoc {i = i} found lt l r before children) =
     snoc (rw (prior ns n i lt) found) (grind only (lt, length-append ns [ n ])) l r
         (grow n before) (grow n children)
 
-widen : {ns : List Node} {lo hi k : ℕ} → (n : Node) → Range ns lo hi k → Range (ns ++ [ n ]) lo hi k
+pub widen : {ns : List Node} {lo hi k : ℕ} → (n : Node) → Range ns lo hi k → Range (ns ++ [ n ]) lo hi k
 widen n d = (d.0, d.1, grow n d.2, d.3)
 
 join : {ns : List Node} {lo k m : ℕ} → (n : Node) → Range ns lo n.first k → Range ns n.first (length ns) m →

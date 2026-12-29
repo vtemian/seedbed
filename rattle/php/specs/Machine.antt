@@ -34,7 +34,7 @@ shift size t next fs ns q =
     cond (eqb q 3) (fs, rows ++ [ root size ], Accepted)
         (fs ++ [ frame q (length ns) ], rows, ResumeAt next)
 
-abbrev after : ℕ → ℕ → ℕ → Verdict → Control
+abbrev pub after : ℕ → ℕ → ℕ → Verdict → Control
 after count i r v =
     elim v [
       | Ok _ ↦ ResumeAt (cond (eqb r 115) (count - 1) i)
