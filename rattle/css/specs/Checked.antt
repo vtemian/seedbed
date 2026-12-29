@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use List, ℕ, length, Option, Some, None, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌↔◌, ◌<◌
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use get_or, get_elem?-eq-get_or
+from Rattle.seedbed_css.types use parser-Node as Node
+from Rattle.seedbed_css.specs.Forest use View, Means, Forest, empty, nil, extend, unique
+from Rattle.seedbed_css.specs.Frames use mark
+use Rattle.seedbed_css.specs.File as raw
+use Rattle.seedbed_css.specs.Tree as tree
+
+abbrev pub Checked : List ℕ → Option (List Node) → Type 0
+Checked s out = (xs : List Node) × raw.File s xs ×
+    ((out ≡ Some xs × tree.File xs (length s)) ⊎ (out ≡ None × ¬ (tree.File xs (length s))))
+
+same : {s : List ℕ} {a b : Option (List Node)} → Checked s a → Checked s b → a ≡ b
+same (_, x, inl (left, _)) (_, y, inl (right, _)) = grind only (raw.unique x y, left, right)
+same (_, x, inl (_, yesFile)) (_, y, inr (_, bad)) = absurd (bad (rw (← raw.unique x y) yesFile))
+same (_, x, inr (_, bad)) (_, y, inl (_, yesFile)) = absurd (bad (rw (raw.unique x y) yesFile))
+same (_, _, inr (left, _)) (_, _, inr (right, _)) = grind only (left, right)
+
+abbrev pub Meaning : List ℕ → View → Type 0
+Meaning s v = (xs : List Node) × raw.File s xs × tree.File xs (length s) × Means xs 0 (length xs) v
+
+pub deterministic : {s : List ℕ} {v w : View} → Meaning s v → Meaning s w → v ≡ w
+deterministic (_, x, _, a) (_, y, _, b) = unique a (rw (raw.unique x y) b)
+
+view : {xs : List Node} {size : ℕ} → tree.File xs size → Forest xs 0 (length xs)
+view {xs} valid =
+    let i = length xs - 1 in
+    let j = length xs - 2 in
+    let blank = mark 0 0 0 in
+    let root = get_or xs i blank in
+    let eof = get_or xs j blank in
+    let room : i < length xs = grind only (valid.0) in
+    let inside : j < length xs = grind only (valid.0) in
+    let hit = get_elem?-eq-get_or xs blank room in
+    let rows = valid.2 root eof hit (get_elem?-eq-get_or xs blank inside) in
+    let kids = valid.1 i root room hit in
+    let end : length xs ≡ suc i = grind only (valid.0) in
+    rw end (extend hit room (grind) (kids.0.0, kids.1) (rw rows.1 (nil, empty)))
+
+abbrev pub Exact : List ℕ → Option (List Node) → Type 0
+Exact s out = Checked s out ×
+    ((other : Option (List Node)) → (out ≡ other) ↔ Checked s other) ×
+    ((xs : List Node) → out ≡ Some xs → (v : View) × Means xs 0 (length xs) v × Meaning s v) ×
+    ((out ≡ None) ↔ ¬ ((v : View) × Meaning s v))
+
+pub exact : {s : List ℕ} {out : Option (List Node)} → Checked s out → Exact s out
+exact {s} {out} (xs, file, inl (eq, valid)) =
+    let d : Checked s out = (xs, file, inl (eq, valid)) in
+    let v = view valid in
+    let meaning : Meaning s v.0 = (xs, file, valid, v.1) in
+    (d, λ _ . (λ hit. rw (← hit) d, λ other. same d other),
+     λ ys hit. let equal : ys ≡ xs = grind only (hit, eq) in
+        rw equal (v.0, v.1, meaning),
+     (λ bad. absurd (grind only (bad, eq)), λ bad. absurd (bad (v.0, meaning))))
+exact {s} {out} (xs, file, inr (eq, bad)) =
+    let d : Checked s out = (xs, file, inr (eq, bad)) in
+    (d, λ _ . (λ hit. rw (← hit) d, λ other. same d other),
+     λ _ hit. absurd (grind only (hit, eq)),
+     (λ _ m. bad (rw (raw.unique file m.1.1) m.1.2), λ _. eq))

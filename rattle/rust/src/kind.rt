@@ -1,0 +1,258 @@
+#![dialect(Rust)]
+
+use crate::ascii::byte_at;
+
+pub const UNKNOWN: usize = 0;
+pub const END_OF_FILE: usize = 1;
+pub const SPACE: usize = 2;
+pub const LINE_COMMENT: usize = 3;
+pub const BLOCK_COMMENT: usize = 4;
+pub const SHEBANG: usize = 5;
+pub const BOM: usize = 6;
+pub const OUTER_DOC: usize = 7;
+pub const INNER_DOC: usize = 8;
+pub const IDENT: usize = 9;
+pub const RAW_IDENT: usize = 10;
+pub const LIFETIME: usize = 11;
+pub const RAW_LIFETIME: usize = 12;
+pub const UNDERSCORE: usize = 13;
+pub const INTEGER: usize = 14;
+pub const FLOAT: usize = 15;
+pub const CHAR: usize = 16;
+pub const BYTE: usize = 17;
+pub const STRING: usize = 18;
+pub const BYTE_STRING: usize = 19;
+pub const C_STRING: usize = 20;
+pub const RAW_STRING: usize = 21;
+pub const RAW_BYTE_STRING: usize = 22;
+pub const RAW_C_STRING: usize = 23;
+pub const AS_KW: usize = 24;
+pub const ASYNC_KW: usize = 25;
+pub const AWAIT_KW: usize = 26;
+pub const BREAK_KW: usize = 27;
+pub const CONST_KW: usize = 28;
+pub const CONTINUE_KW: usize = 29;
+pub const CRATE_KW: usize = 30;
+pub const DYN_KW: usize = 31;
+pub const ELSE_KW: usize = 32;
+pub const ENUM_KW: usize = 33;
+pub const EXTERN_KW: usize = 34;
+pub const FALSE_KW: usize = 35;
+pub const FN_KW: usize = 36;
+pub const FOR_KW: usize = 37;
+pub const IF_KW: usize = 38;
+pub const IMPL_KW: usize = 39;
+pub const IN_KW: usize = 40;
+pub const LET_KW: usize = 41;
+pub const LOOP_KW: usize = 42;
+pub const MATCH_KW: usize = 43;
+pub const MOD_KW: usize = 44;
+pub const MOVE_KW: usize = 45;
+pub const MUT_KW: usize = 46;
+pub const PUB_KW: usize = 47;
+pub const REF_KW: usize = 48;
+pub const RETURN_KW: usize = 49;
+pub const SELF_KW: usize = 50;
+pub const SELF_TYPE_KW: usize = 51;
+pub const STATIC_KW: usize = 52;
+pub const STRUCT_KW: usize = 53;
+pub const SUPER_KW: usize = 54;
+pub const TRAIT_KW: usize = 55;
+pub const TRUE_KW: usize = 56;
+pub const TYPE_KW: usize = 57;
+pub const UNSAFE_KW: usize = 58;
+pub const USE_KW: usize = 59;
+pub const WHERE_KW: usize = 60;
+pub const WHILE_KW: usize = 61;
+pub const ABSTRACT_KW: usize = 62;
+pub const BECOME_KW: usize = 63;
+pub const BOX_KW: usize = 64;
+pub const DO_KW: usize = 65;
+pub const FINAL_KW: usize = 66;
+pub const GEN_KW: usize = 67;
+pub const MACRO_KW: usize = 68;
+pub const OVERRIDE_KW: usize = 69;
+pub const PRIV_KW: usize = 70;
+pub const TRY_KW: usize = 71;
+pub const TYPEOF_KW: usize = 72;
+pub const UNSIZED_KW: usize = 73;
+pub const VIRTUAL_KW: usize = 74;
+pub const YIELD_KW: usize = 75;
+pub const LPAREN: usize = 76;
+pub const RPAREN: usize = 77;
+pub const LBRACKET: usize = 78;
+pub const RBRACKET: usize = 79;
+pub const LBRACE: usize = 80;
+pub const RBRACE: usize = 81;
+pub const COMMA: usize = 82;
+pub const SEMI: usize = 83;
+pub const COLON: usize = 84;
+pub const PATH: usize = 85;
+pub const DOT: usize = 86;
+pub const RANGE: usize = 87;
+pub const ELLIPSIS: usize = 88;
+pub const INCLUSIVE: usize = 89;
+pub const AT: usize = 90;
+pub const HASH: usize = 91;
+pub const DOLLAR: usize = 92;
+pub const QUESTION: usize = 93;
+pub const TILDE: usize = 94;
+pub const EQ: usize = 95;
+pub const EQEQ: usize = 96;
+pub const FAT_ARROW: usize = 97;
+pub const NOT: usize = 98;
+pub const NE: usize = 99;
+pub const LT: usize = 100;
+pub const LE: usize = 101;
+pub const SHL: usize = 102;
+pub const SHL_EQ: usize = 103;
+pub const GT: usize = 104;
+pub const GE: usize = 105;
+pub const SHR: usize = 106;
+pub const SHR_EQ: usize = 107;
+pub const PLUS: usize = 108;
+pub const PLUS_EQ: usize = 109;
+pub const MINUS: usize = 110;
+pub const MINUS_EQ: usize = 111;
+pub const ARROW: usize = 112;
+pub const STAR: usize = 113;
+pub const STAR_EQ: usize = 114;
+pub const SLASH: usize = 115;
+pub const SLASH_EQ: usize = 116;
+pub const PERCENT: usize = 117;
+pub const PERCENT_EQ: usize = 118;
+pub const CARET: usize = 119;
+pub const CARET_EQ: usize = 120;
+pub const AMP: usize = 121;
+pub const AMP_EQ: usize = 122;
+pub const AND: usize = 123;
+pub const BAR: usize = 124;
+pub const BAR_EQ: usize = 125;
+pub const OR: usize = 126;
+
+#[total]
+pub fn keyword(word: &[u8]) -> usize
+    ensures {
+        (result ≡ 9) ⊎ (result ≡ 13) ⊎
+        (24 ≤ result × result ≤ 75)
+    }
+{
+    match word {
+        b"_" => UNDERSCORE,
+        b"as" => AS_KW,
+        b"async" => ASYNC_KW,
+        b"await" => AWAIT_KW,
+        b"break" => BREAK_KW,
+        b"const" => CONST_KW,
+        b"continue" => CONTINUE_KW,
+        b"crate" => CRATE_KW,
+        b"dyn" => DYN_KW,
+        b"else" => ELSE_KW,
+        b"enum" => ENUM_KW,
+        b"extern" => EXTERN_KW,
+        b"false" => FALSE_KW,
+        b"fn" => FN_KW,
+        b"for" => FOR_KW,
+        b"if" => IF_KW,
+        b"impl" => IMPL_KW,
+        b"in" => IN_KW,
+        b"let" => LET_KW,
+        b"loop" => LOOP_KW,
+        b"match" => MATCH_KW,
+        b"mod" => MOD_KW,
+        b"move" => MOVE_KW,
+        b"mut" => MUT_KW,
+        b"pub" => PUB_KW,
+        b"ref" => REF_KW,
+        b"return" => RETURN_KW,
+        b"self" => SELF_KW,
+        b"Self" => SELF_TYPE_KW,
+        b"static" => STATIC_KW,
+        b"struct" => STRUCT_KW,
+        b"super" => SUPER_KW,
+        b"trait" => TRAIT_KW,
+        b"true" => TRUE_KW,
+        b"type" => TYPE_KW,
+        b"unsafe" => UNSAFE_KW,
+        b"use" => USE_KW,
+        b"where" => WHERE_KW,
+        b"while" => WHILE_KW,
+        b"abstract" => ABSTRACT_KW,
+        b"become" => BECOME_KW,
+        b"box" => BOX_KW,
+        b"do" => DO_KW,
+        b"final" => FINAL_KW,
+        b"gen" => GEN_KW,
+        b"macro" => MACRO_KW,
+        b"override" => OVERRIDE_KW,
+        b"priv" => PRIV_KW,
+        b"try" => TRY_KW,
+        b"typeof" => TYPEOF_KW,
+        b"unsized" => UNSIZED_KW,
+        b"virtual" => VIRTUAL_KW,
+        b"yield" => YIELD_KW,
+        _ => IDENT,
+    }
+}
+
+#[total]
+pub fn punctuation(s: &[u8], i: usize) -> (usize, usize)
+    requires { i < length s.now }
+    ensures { 0 < result.1 × result.1 ≤ 3 × i + result.1 ≤ length s.now }
+{
+    match s[i] {
+        b'!' if byte_at(s, i + 1) == b'=' => (NE, 2),
+        b'!' => (NOT, 1),
+        b'#' => (HASH, 1),
+        b'$' => (DOLLAR, 1),
+        b'%' if byte_at(s, i + 1) == b'=' => (PERCENT_EQ, 2),
+        b'%' => (PERCENT, 1),
+        b'&' if byte_at(s, i + 1) == b'=' => (AMP_EQ, 2),
+        b'&' if byte_at(s, i + 1) == b'&' => (AND, 2),
+        b'&' => (AMP, 1),
+        b'(' => (LPAREN, 1),
+        b')' => (RPAREN, 1),
+        b'*' if byte_at(s, i + 1) == b'=' => (STAR_EQ, 2),
+        b'*' => (STAR, 1),
+        b'+' if byte_at(s, i + 1) == b'=' => (PLUS_EQ, 2),
+        b'+' => (PLUS, 1),
+        b',' => (COMMA, 1),
+        b'-' if byte_at(s, i + 1) == b'=' => (MINUS_EQ, 2),
+        b'-' if byte_at(s, i + 1) == b'>' => (ARROW, 2),
+        b'-' => (MINUS, 1),
+        b'.' if byte_at(s, i + 1) == b'.' && byte_at(s, i + 2) == b'.' => (ELLIPSIS, 3),
+        b'.' if byte_at(s, i + 1) == b'.' && byte_at(s, i + 2) == b'=' => (INCLUSIVE, 3),
+        b'.' if byte_at(s, i + 1) == b'.' => (RANGE, 2),
+        b'.' => (DOT, 1),
+        b'/' if byte_at(s, i + 1) == b'=' => (SLASH_EQ, 2),
+        b'/' => (SLASH, 1),
+        b':' if byte_at(s, i + 1) == b':' => (PATH, 2),
+        b':' => (COLON, 1),
+        b';' => (SEMI, 1),
+        b'<' if byte_at(s, i + 1) == b'<' && byte_at(s, i + 2) == b'=' => (SHL_EQ, 3),
+        b'<' if byte_at(s, i + 1) == b'=' => (LE, 2),
+        b'<' if byte_at(s, i + 1) == b'<' => (SHL, 2),
+        b'<' => (LT, 1),
+        b'=' if byte_at(s, i + 1) == b'=' => (EQEQ, 2),
+        b'=' if byte_at(s, i + 1) == b'>' => (FAT_ARROW, 2),
+        b'=' => (EQ, 1),
+        b'>' if byte_at(s, i + 1) == b'>' && byte_at(s, i + 2) == b'=' => (SHR_EQ, 3),
+        b'>' if byte_at(s, i + 1) == b'=' => (GE, 2),
+        b'>' if byte_at(s, i + 1) == b'>' => (SHR, 2),
+        b'>' => (GT, 1),
+        b'?' => (QUESTION, 1),
+        b'@' => (AT, 1),
+        b'[' => (LBRACKET, 1),
+        b']' => (RBRACKET, 1),
+        b'^' if byte_at(s, i + 1) == b'=' => (CARET_EQ, 2),
+        b'^' => (CARET, 1),
+        b'_' => (UNDERSCORE, 1),
+        b'{' => (LBRACE, 1),
+        b'|' if byte_at(s, i + 1) == b'=' => (BAR_EQ, 2),
+        b'|' if byte_at(s, i + 1) == b'|' => (OR, 2),
+        b'|' => (BAR, 1),
+        b'}' => (RBRACE, 1),
+        b'~' => (TILDE, 1),
+        _ => (UNKNOWN, 1),
+    }
+}

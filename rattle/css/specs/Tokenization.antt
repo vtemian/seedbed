@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, refl, ◌++◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ltb, cond
+from Rattle.seedbed_css.types use lexer-Token as Token
+from Rattle.seedbed_css.specs.Scan use scan
+use Rattle.seedbed_css.specs.Iteration as it
+
+pub data Trail (s : List ℕ) : List Token → ℕ → Type 0 where
+    begin : Trail s [] 0
+    next : {ts : List Token} {i : ℕ} {t : Token} →
+        Trail s ts i → i < length s → t ≡ scan s i → i < t.end →
+        Trail s (ts ++ [ t ]) t.end
+
+abbrev pub eof : ℕ → Token
+eof n = record { kind = 1; start = n; end = n }
+
+abbrev pub Tokens : List ℕ → List Token → Type 0
+Tokens s ts = (xs : List Token) × Trail s xs (length s) × ts ≡ xs ++ [ eof (length s) ]
+
+abbrev step : List ℕ → List Token × ℕ → List Token × ℕ
+step s p = let t = scan s p.1 in
+    cond (ltb p.1 (length s)) (p.0 ++ [ t ], t.end) p
+
+abbrev pub tokenize : List ℕ → List Token
+tokenize s = (it.run (step s) ([], 0) (length s)).0 ++ [ eof (length s) ]
+
+replay : {s : List ℕ} {ts : List Token} {i : ℕ} →
+    Trail s ts i → it.Reach (step s) ([], 0) i (ts, i)
+replay begin = it.begin refl
+replay (next pre lt eq more) = it.next (replay pre) more (grind only (lt, eq))
+
+pub agrees : {s : List ℕ} {ts : List Token} → Tokens s ts → ts ≡ tokenize s
+agrees {s} (_, pre, eq) =
+    let end = it.finish {n = length s} (replay pre) (grind) (grind) in
+    grind only (end, eq)
+
+pub unique : {s : List ℕ} {xs ys : List Token} → Tokens s xs → Tokens s ys → xs ≡ ys
+unique a b = grind only (agrees a, agrees b)
+
+abbrev pub Exact : List ℕ → List Token → Type 0
+Exact s ts = Tokens s ts × ((ys : List Token) → (ts ≡ ys) ↔ Tokens s ys)
+
+pub exact : {s : List ℕ} {ts : List Token} → Tokens s ts → Exact s ts
+exact d = (d, λ _ . (λ eq. rw (← eq) d, λ other. unique d other))

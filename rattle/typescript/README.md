@@ -2005,16 +2005,47 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-seven of the 54 goal constructors have separate bodies
+statement series. Thirty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers` and `decorated-class`. The other 27 use
+`modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`
+and `field`. The other 22 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
+
+[FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
+non-EOF step expands the top-level statement at the active await context
+and supplies a grammar tree for every requested child. A successful step
+must advance the token start to continue. Otherwise the file stops with
+TS1128 or the current token error. The series records a failed statement's
+diagnostic. File reporting may give a stored diagnostic precedence over
+it. EOF closes the file around the statements and the EOF node.
+
+An ordinary file has statement evidence for the initial pass, a retry
+when required and the final result under the chosen await schedule.
+This includes the failed statement that triggered a retry. The parser
+can reuse a previous result when the schedule is empty. A declaration
+file starts directly with an empty schedule. Both the attempts and the
+final result require TypeScript mode even in TSX.
+[FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
+at every depth for raw and structurally checked results in both file modes.
+The comparison retains the existing token, scheduling, diagnostic and
+structural check rules. The same 22 pending child bodies remain.
+
+[FileContract.Verified](specs/FileContract.antt) is a postcondition on
+`parse`, `parse_checked`, `parse_declaration_file` and
+`parse_declaration_file_checked`. A proposed result equals the actual
+one exactly when the corresponding file grammar derives it at limit
+256. This covers diagnostics as well as successful trees. An ordinary
+result persists at all larger limits and is the unique ordinary result
+across finite limits. An exhaustion result excludes any ordinary result
+at a smaller limit. With at least seven plus eight times the byte length
+in available depth, the grammar rules out exhaustion. The checked
+entries include tree structure checks. Later syntax checks are separate.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
 with `in` enabled. After success, it restores the outer flag before
@@ -2455,6 +2486,24 @@ The block proof takes the closing kind as a parameter. Substituting
 an ordinary block (242) for a module block (269) failed at the outer
 declaration's tree equality.
 
+[HeritageStart](specs/HeritageStart.antt) gives the predicates used
+by the `class_name` and `base_start` postconditions. A class can be
+named `implements` unless the next token starts an implements clause.
+Inside a clause, `implements` can start a base when the following
+tokens cannot start an expression. A leading `{` uses the object
+literal test, including the token after an empty object. Other bases
+start with a left-hand-side expression. [HeritageDecision](specs/HeritageDecision.antt)
+proves both equivalences, including the case of `import` after
+`implements`. The token-kind bound excludes impossible scanner results
+when reasoning about arbitrary input states.
+
+The `heritage-start` group covers 64 class and 48 interface cases in
+TS and TSX. In `class implements #private {}`, Rattle treats the
+private identifier as a clause follower and reports TS1109 at byte 17,
+as do TypeScript 5.9.3 and 6.0.3. Lean's `Full.classImplements` uses
+`NameRole.property.accepts`, which excludes a private identifier.
+The two lookahead decisions differ on this input.
+
 [BaseProof](specs/BaseProof.antt) shows that the lookahead for a
 class name or a heritage base has one answer, including ambiguous
 `implements`, `import` and empty object expressions. Each base starts
@@ -2462,6 +2511,29 @@ with an ordinary expression chain. Agreement on that chain and any
 additional type arguments fixes the output, including reuse of an
 existing expression with type arguments. Forcing heritage mode on
 the chain broke the proof for a rejected base.
+
+[HeritageGrammar](specs/HeritageGrammar.antt) starts each base with
+an ordinary expression chain. It reuses an existing
+ExpressionWithTypeArguments node. Otherwise it reads a following
+type argument list if present and wraps the result. A comma permits
+another base. At a bad follower, the grammar selects TS1109 at the
+start of the list or after a comma, and TS1005 when a comma was
+needed, subject to the current token's diagnostic. A step that fails to advance past
+the base or clause start selects TS1128.
+
+[HeritageCorrespondence](specs/HeritageCorrespondence.antt) translates
+both ways, preserving the child calls through each comma, clause and
+failure. [HeritageExpansion](specs/HeritageExpansion.antt) attaches
+a grammar tree to each child and proves that a base or a complete
+list of clauses has at most one final state and result at any given
+depth limit.
+
+[HeritageResult](specs/HeritageResult.antt) requires the resulting
+grammar on all four exits of `parse_heritage` and all five exits of
+`heritage`. Ordinary outcomes persist at larger limits. The sufficient
+room conditions are `Ready cap 3` for one base and `Ready cap 0` for
+a list. Consuming the heritage keyword before attempting the first
+base makes room for that call.
 
 [HeritageProof](specs/HeritageProof.antt) follows both loops of
 `extends` and `implements`, including comma handling, failed bases,
@@ -4086,6 +4158,172 @@ returns from `decorator` at its actual limit. An ordinary result persists
 at higher limits and `Ready cap 1` rules out exhaustion. On success
 [DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
 span to the first significant token after `@` through the decorator end.
+
+[ClassGrammar](specs/ClassGrammar.antt) reads the class keyword, an
+optional name and type parameters before enabling await for an
+exported class. It uses the heritage grammar for both declarations
+and expressions. Each successful member must advance the cursor.
+Only a closing brace or EOF stops the member list. EOF then fails
+the required closing brace. A successful close restores the incoming
+await flag and emits a ClassExpression or ClassDeclaration node
+from the original mark.
+
+[ClassCorrespondence](specs/ClassCorrespondence.antt) translates
+each outcome in both directions. The member prefix proof preserves
+all earlier calls when a later member fails. A missing closing brace
+retains the state at the failure and leaves the class unfinished.
+
+[PhraseResult.Class](specs/PhraseResult.antt) requires exact grammar
+agreement on all eight returns of `parse_class`. The grammar fixes
+the final parser state and result, including errors inside members.
+Ordinary outcomes persist at higher limits. `Ready cap 1` rules
+out depth exhaustion. [ClassFields](specs/ClassFields.antt) relates
+the successful class node to its ordered children and source span.
+
+[MemberStart](specs/MemberStart.antt) decides whether a class member
+can start at the current token. A decorator or semicolon suffices.
+The other cases follow a maximal modifier prefix. A keyword used as a
+literal name may require a following token, while `get` and `set` can
+begin a member without that test. Unterminated block comments and
+non-text markers keep this route open for the scanner diagnostic.
+
+[MemberStartProof](specs/MemberStartProof.antt) relates each prefix to
+the lookahead loop and proves both directions of the final decision.
+The `class_start` postcondition requires the grammar verdict. The
+`decide` theorem gives existence and uniqueness on every valid state.
+The `member-comment`, `member-marker` and `member-error` groups have
+434, 400 and 304 cases across TS and TSX. An invalid member start
+reports TS1068 before a later lexical error within that token. A
+non-text marker following two keywords can still give different
+results. With U+FFFD directly after the space in `class C{export default `,
+Rattle reports TS1434 at byte 8 and the compiler reports TS1490 at
+byte zero.
+
+[ClassMemberGrammar](specs/ClassMemberGrammar.antt) separates twelve
+alternatives, including failed names and missing members after modifiers.
+[MemberChoice](specs/MemberChoice.antt) specifies which names introduce an
+accessor or constructor and when a method must follow the name. A static
+block enables await and clears yield. Only a successful block restores
+those flags and closes a static block node. A field keeps the original
+key token and the optional marker even after consuming the property name.
+
+[MemberCorrespondence](specs/MemberCorrespondence.antt) proves that each
+local derivation gives the specified child calls and that those children
+suffice to rebuild the run. The index case uses
+[IndexSignatureGrammar](specs/IndexSignatureGrammar.antt). Its bracketed
+parameters clear the decorator await flag. A successful list restores
+that flag before the annotation. The signature ends at a comma, an
+explicit semicolon or a valid insertion point. The
+[IndexResult](specs/IndexResult.antt) postcondition on `parse_index_signature`
+covers both child failures and the decision to close node 182 or report
+TS1005. An ordinary result persists at every greater depth limit.
+
+All thirteen exits of `class_member` require
+[PhraseResult.Member](specs/PhraseResult.antt). The static block has
+separate exits for block failure and successful closure. At limit 256
+the grammar derives a final state and result exactly when they match
+the actual return. The proof covers errors as well as successful nodes.
+An ordinary result survives larger limits. The
+[member budget](specs/MemberBudget.antt) rules out exhaustion under
+`Ready cap 1` for the starting state.
+
+[FieldGrammar](specs/FieldGrammar.antt) starts after the property name and
+optional question mark. A definite assignment marker can occur only
+on the same line without that question mark. The annotation inherits
+the enclosing flags. The initializer clears the generator, await and
+no-in flags. Its failure keeps the failing state. A successful initializer
+restores the flags before the terminator decision.
+
+[FieldCorrespondence](specs/FieldCorrespondence.antt) translates both
+ways, preserving the annotation and initializer calls up to the point
+of failure. A same-line decorator or a call takes precedence over
+termination. Explicit and inserted semicolons are separate cases.
+A typed field without an initializer reports TS1442 for a missing
+terminator. An initialized field reports TS1005. Both precede a later
+scanner error inside a token and defer to a scanner error at the token
+start or in an unterminated comment. The untyped name cases distinguish
+a declaration keyword, a variable keyword, `is` and an ordinary name.
+
+All four returns of `parse_field` require
+[PhraseResult.Field](specs/PhraseResult.antt). The grammar determines
+the result and parser state at the actual depth limit. An ordinary
+answer persists at higher limits. `Ready cap 0` supplies enough room
+to avoid depth exhaustion. [PropertyFields](specs/PropertyFields.antt)
+describes the marker, type and initializer children of a successful
+PropertyDeclaration node.
+
+A property named `declare` without a type or initializer can finish
+before the next member without consuming a semicolon. For example,
+`class C{declare! T}` has two fields. The second starts at `T`.
+The parser still checks for a same-line decorator or a call first.
+AnTT proves that this extra success path preserves the parser state
+at the end of the field. Lean's ordinary identifier rule requires a
+terminator here. The `declare-field` group has 266 cases, including
+escaped names, malformed following tokens and typed near misses.
+
+The `field-names` and `field-terminator` groups exercise 240 and 340
+TS and TSX inputs. Commits `89352b5b1` and `d7d2474b0` disagreed with the
+compiler on 88 and 104 first errors in the respective groups. At
+`e745be106` both groups match for tokens and trees. These comparisons
+use TypeScript 5.9.3. TypeScript 6.0.3 gave the same reference results.
+The grammar specifies Rattle's diagnostic selection. Lean's
+`Full.fieldIssue` has a separate type-probe exception. Rattle does
+not model that flag in the field rule. Lean's `fieldFinish` and the
+Rust driver propagate scanner errors before testing the field rule.
+For `class C{x:T 1e}` Rattle and both compiler versions choose TS1442
+at byte 12. For `class C{static type T}` the compiler and Rattle report
+TS2457 at byte 20. Lean's ordinary identifier check uses byte 15.
+
+Run `node oracle.mjs tree field-recovery ../bazel-bin/typescript/tree`
+for a separate set of 34 probes. At `e745be106` ten match. Both compiler
+versions accept five forms such as `class C{declare! T}` in each dialect.
+Rattle reports TS1434. The other fourteen differences concern spelling
+suggestions such as `publik`, a comment after a keyword rejected by
+class member lookahead, and a malformed number after `declare!`.
+At `fc755662e` 26 match. The eight remaining differences concern TS1435
+spelling suggestions. Rattle reports TS1434 at the same position.
+
+[MethodGrammar](specs/MethodGrammar.antt) starts after the function
+name or method head. Type parameters keep the outer context. Parameter
+defaults and the block see the routine's own async and generator flags.
+Parameter decorators and the return annotation enable await in an outer
+await context or an exported declaration. The annotation keeps the outer
+generator flag. A block takes precedence over semicolon insertion even
+after a newline. A function expression always requires a block.
+
+[MethodCorrespondence](specs/MethodCorrespondence.antt) proves that each
+outcome has the specified child calls and reconstructs the method
+derivation from those children. In the absence of `<`, uniqueness
+forces the type parameter call to succeed without moving. The grammar
+also requires that call to preserve the parser frame and restore depth
+on success. The `method-context` group exercises 34 TS and TSX cases.
+When a bad quote follows a signature, `parseDiagnostics` starts with
+TS1002. The public syntactic diagnostics put the earlier missing body
+first, TS1005 for a getter and TS1144 for an ordinary method.
+
+[PhraseResult.Method](specs/PhraseResult.antt) requires exact grammar
+agreement at all six returns of `parse_method`. This includes failures
+in type parameters, parameters, the return annotation and the block,
+a missing body, and successful completion. Every ordinary result
+persists at higher limits. `Ready cap 1` excludes exhaustion.
+[MethodFields](specs/MethodFields.antt) distinguishes a signature
+alone from a signature followed by a block on successful parses.
+
+[FunctionGrammar](specs/FunctionGrammar.antt) reads `function` and an
+optional generator star. The star produces a leaf. A binding identifier
+produces an Identifier leaf, including a contextual keyword in that
+role. Only an expression or a default declaration can omit the name.
+For a required name, a reserved word selects TS1359, a private identifier
+selects TS18016 and other missing names select TS1003, subject to the
+current token diagnostic. The method call carries the outer mark, the
+expression or declaration kind and the async, generator and export flags.
+
+[PhraseResult.Function](specs/PhraseResult.antt) gives exact grammar
+agreement on all three returns from `parse_function`. Ordinary outcomes
+persist at higher limits and `Ready cap 1` excludes exhaustion.
+[FunctionFields](specs/FunctionFields.antt) relates the successful
+star and name to their source positions. Rattle's node rows omit the
+name context flags stored in Lean's function trees.
 
 [DecoratedClassGrammar](specs/DecoratedClassGrammar.antt) starts at
 `@` and requests all four modifier flags. If the scan fails beyond the

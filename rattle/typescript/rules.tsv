@@ -32,13 +32,13 @@ parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding,compiler=BindingTree.Element,grammar=PhraseResult.Element	BindingElementDriver.total
 parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total
 parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.Meaning	ParameterListDriver.total
-parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression	FunctionDriver.total
-parse_method	composition	derivation=Links.Method	MethodDriver.total
-heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning	HeritageDriver.total
-parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
+parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression,grammar=PhraseResult.Function	FunctionDriver.total
+parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	MethodDriver.total
+heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning,grammar=HeritageResult.Clauses	HeritageDriver.total
+parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression,grammar=PhraseResult.Class	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
-parse_field	composition	derivation=Links.ClassField	FieldDriver.total
-class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning	MemberDriver.total
+parse_field	composition	derivation=Links.ClassField,grammar=PhraseResult.Field	FieldDriver.total
+class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning,grammar=PhraseResult.Member	MemberDriver.total
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar=PhraseGrammar.Commas,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
 arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
@@ -48,7 +48,7 @@ parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	ArrowBodyDri
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=BinaryAgreement.Meaning	BinaryDriver.total
 parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning	UnaryDriver.total
 parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left
-parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning	HeritageBaseDriver.total
+parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning,grammar=HeritageResult.Base	HeritageBaseDriver.total
 type_args	composition	derivation=Types.Speculate,run=Links.Run	ProbeDriver.total
 parse_tail	composition	derivation=Links.Tail	TailDriver.total
 chain_name	terminal	transition=Atoms.Read	AccessNameProof.total
@@ -123,7 +123,7 @@ mapped_parameter	composition	derivation=Links.MappedParameter,compiler=MappedAgr
 parse_mapped	composition	derivation=Links.Mapped,compiler=MappedAgreement.Meaning	MappedDriver.total
 parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreement.Body	TypeBodyDriver.total
 parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
-parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed	ParameterListDriver.index
+parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed,grammar=IndexResult.Result	ParameterListDriver.index
 parse_member	composition	derivation=Links.TypeMember,compiler=TypeMemberAgreement.Meaning	TypeMemberDriver.total
 parse_signature	composition	derivation=Links.Signature,compiler=TypeSignatureAgreement.Meaning	TypeSignatureDriver.total
 member_end	terminal	transition=Grammar.MemberEnd	TerminalDriver.member

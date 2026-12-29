@@ -1,0 +1,123 @@
+#![dialect(Rust)]
+
+use crate::kind::*;
+use crate::{Node, parse};
+
+ghost { use Rattle.seedbed_css.specs.Checked as grammar };
+ghost { use Rattle.seedbed_css.specs.Tree as tree };
+ghost { use Rattle.seedbed_css.specs.Forest as forest };
+
+#[total]
+fn children(nodes: &[Node], lo: usize, hi: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × forest.Layout nodes.now hi }
+    ensures { (result ≡ true) ↔ forest.Forest nodes.now lo hi }
+{
+    let mut pos = hi;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        if n.first < lo {
+            return false;
+        }
+        pos = n.first;
+    }
+    true
+}
+
+#[total]
+fn row(nodes: &[Node], size: usize, i: usize, n: Node) -> bool
+    requires { i < length nodes.now }
+    ensures { (result ≡ true) ↔ tree.Row nodes.now size i n }
+{
+    if n.first > i || n.start > n.end || n.end > size || n.kind < END_OF_FILE || n.kind > INVALID {
+        return false;
+    }
+    if (n.kind == STYLESHEET) != (i + 1 == nodes.len())
+        || (n.kind == END_OF_FILE) != (i + 1 == nodes.len() - 1)
+    {
+        return false;
+    }
+    if n.first == 0 {
+        if n.start != 0 {
+            return false;
+        }
+    } else if nodes[n.first - 1].end != n.start {
+        return false;
+    }
+    if n.first < i {
+        return n.kind >= STYLESHEET && nodes[i - 1].end == n.end;
+    }
+    if n.kind == END_OF_FILE || n.kind == VALUE {
+        return n.start == n.end;
+    }
+    n.kind < STYLESHEET && n.start < n.end
+}
+
+#[total]
+fn spans(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.Prefix nodes.now size (length nodes.now) }
+{
+    let mut i = 0;
+    while i < nodes.len() {
+        let n = nodes[i];
+        if !row(nodes, size, i, n) || !children(nodes, n.first, i) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+pub fn check(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.File nodes.now size }
+{
+    let count = nodes.len();
+    if count < 2 || !spans(nodes, size) {
+        return false;
+    }
+    let root = nodes[count - 1];
+    let eof = nodes[count - 2];
+    root.kind == STYLESHEET && root.first == 0 && root.end == size
+        && eof.kind == END_OF_FILE && eof.start == size && eof.end == size && eof.first == count - 2
+}
+
+#[total]
+pub fn parse_checked(source: &[u8]) -> Option<Vec<Node>>
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Some nodes →
+          tree.File nodes (length source.now) × tree.Source nodes (length source.now)
+    }
+    ensures exact { grammar.Exact source.now result }
+{
+    let nodes = parse(source);
+    if check(&nodes, source.len()) { Some(nodes) } else { None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{check, parse_checked};
+    use crate::{kind::*, parse};
+
+    #[test]
+    fn checked_recovery() {
+        assert!(parse_checked(b"").is_some());
+        assert!(parse_checked(b"a{x:; y: !important; &:hover{} z:var(--x,[a").is_some());
+        assert!(parse_checked(b"/* head */ @x{} @y; a{p:f(x)} \n").is_some());
+    }
+
+    #[test]
+    fn broken_rows() {
+        let mut nodes = parse(b"a{x:1}");
+        assert_eq!(nodes.len(), 12);
+        assert!(check(&nodes, 6));
+        assert!(!check(&nodes, 5));
+        nodes[6].first = 4;
+        assert!(!check(&nodes, 6));
+        nodes[6].first = 2;
+        nodes[4].kind = END_OF_FILE;
+        assert!(!check(&nodes, 6));
+        nodes[4].kind = NUMBER;
+        nodes[7].start = 4;
+        assert!(!check(&nodes, 6));
+    }
+}

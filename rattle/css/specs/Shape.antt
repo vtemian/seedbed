@@ -1,0 +1,164 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr, refl, ◌↔◌
+from Prim.Native.Nat use suc
+from std.List use append-nil
+from std.Path use sym
+from native.List use length-append
+from Rattle.seedbed_css.types use lexer-Token as Token, parser-Node as Node, parser-Frame as Frame
+from Rattle.seedbed_css.specs.Actions use Prefix, begin, advance, Closing, stop, drain, Rows
+from Rattle.seedbed_css.specs.Actions use act, body, terminator, closer, before, group, after
+from Rattle.seedbed_css.specs.Frames use State, mark, emit, finish, leave, unwind
+from Rattle.seedbed_css.specs.Lookahead use close, trivia, important, classify, links
+from Rattle.seedbed_css.specs.Tokens use at
+from Rattle.seedbed_css.specs.Forest use View, Means, Forest, unique, add, nil, snoc, empty
+from Rattle.seedbed_css.specs.Segments use Good, cast, Parents, bottom, above, flush, finished
+use Rattle.seedbed_css.specs.Segments as seg
+use Rattle.seedbed_css.specs.File as raw
+
+choose : (b : Bool) (x y : State) → (b ≡ true → Good x) → Good y → Good (cond b x y)
+choose true _ _ a _ = a refl
+choose false _ _ _ b = b
+
+openItem : (p : State) (b : Bool) (k a : ℕ) → Good p → (b ≡ true → p.0.item.kind ≡ 0) →
+    Good (cond b (seg.startItem p k a).0 p.0, p.1, p.2)
+openItem p true k a d test = seg.start {p = p} d (test refl) k a
+openItem _ false _ _ d _ = d
+
+maybeFinish : (p : State) (b : Bool) (a : ℕ) → Good p →
+    let done = cond b (finish p.0 p.2 a false) (p.0, p.2) in
+    Good (done.0, p.1, done.1)
+maybeFinish p true a d = (finished {p = p} d a false).0
+maybeFinish _ false _ d = d
+
+priority : (p : State) (a : ℕ) (b : Bool) → Good p →
+    let rows = emit p.2 p.0.value a in
+    let f = record p.0 { value = mark 35 a (length rows) } in
+    Good (cond (eqb p.0.value.kind 34 && b) (f, p.1, rows) p)
+priority p a b d =
+    let rows = emit p.2 p.0.value a in
+    let f = record p.0 { value = mark 35 a (length rows) } in
+    let off = (d p.2 ([], sym (append-nil p.2))).1.0 in
+    choose (eqb p.0.value.kind 34 && b) (f, p.1, rows) p (λ active.
+      let q = seg.endValue p a in
+      let eq : (f, p.1, rows) ≡ seg.startValue q 35 a = grind only (active) in
+      cast eq (seg.enter {p = q} (seg.seal {p = p} d a) (grind only (active, off)) refl 35 a (grind))) d
+
+prepare : (s : List ℕ) (ts : List Token) (i : ℕ) (p : State) (t : Token) →
+    Good p → Good (before s ts i p t)
+prepare s ts i p t d =
+    let f = p.0 in
+    let semi = terminator f t in
+    let nested = eqb f.group.kind 32 in
+    let marker = eqb t.kind 18 || eqb t.kind 19 in
+    let start = eqb f.item.kind 0 && cond (trivia t.kind || semi) false
+        (nested || cond marker false true) in
+    let k = classify s ts (links ts) i nested in
+    let item = cond start (seg.startItem p k t.start).0 f in
+    let closing = semi && cond (eqb item.item.kind 30) false true in
+    let done = cond closing (finish item p.2 t.start false) (item, p.2) in
+    let q : State = (done.0, p.1, done.1) in
+    let marked = openItem p start k t.start d (grind) in
+    let ready = maybeFinish (item, p.1, p.2) closing t.start marked in
+    choose (body f) _ p (λ _. priority q t.start (important s ts i) ready) d
+
+descend : (b : Bool) (p : State) (t : Token) → Good p → Good (group b p t)
+descend b p t d =
+    let brace = cond (b && cond (eqb p.0.item.kind 33) false true) 32 39 in
+    let k = cond (eqb t.kind 6) 36 (cond (eqb t.kind 23) 37 (cond (eqb t.kind 25) 38 brace)) in
+    choose (eqb (close t.kind) 0) p (seg.child p k t.start (close t.kind))
+        (λ _. d) (seg.descend {p = p} d k t.start (close t.kind))
+
+openValue : (p : State) (b : Bool) (a : ℕ) → Good p →
+    (b ≡ true → ¬ (p.0.item.kind ≡ 0) × p.0.value.kind ≡ 0) →
+    Good (cond b (seg.startValue p 34 a).0 p.0, p.1, p.2)
+openValue p true a d test = seg.enter {p = p} d (test refl).0 (test refl).1 34 a (grind)
+openValue _ false _ d _ = d
+
+shifted : (semi : Bool) (p : State) (t : Token) → Good p → Good (after semi p t)
+shifted semi p t d =
+    let q = seg.leaf p t.kind t.start t.end in
+    let b = eqb t.kind 20 && eqb p.0.item.kind 33 && eqb p.0.value.kind 0 in
+    let f = cond b (seg.startValue q 34 t.end).0 p.0 in
+    let start = openValue q b t.end (seg.token {p = p} d t.kind t.start t.end) (grind) in
+    maybeFinish (f, p.1, q.2) (semi && eqb f.item.kind 30) t.end start
+
+endGroup : (p : State) (t : Token) → Good p → Good (closer p t)
+endGroup p t d =
+    let done = finished {p = p} d t.start false in
+    let q = flush p t.start false in
+    seg.up {p = seg.leaf q t.kind t.start t.end}
+        (seg.token {p = q} done.0 t.kind t.start t.end) done.1 t.end
+
+step : (s : List ℕ) (ts : List Token) (i : ℕ) (p : State) → Good p → Good (act s ts i p)
+step s ts i p d =
+    let t = at ts i in
+    let q = before s ts i p t in
+    let r = group (body p.0) q t in
+    choose (eqb t.kind p.0.close) (closer p t) (after (terminator p.0 t) r t)
+        (λ _. endGroup p t d)
+        (shifted (terminator p.0 t) r t (descend (body p.0) q t (prepare s ts i p t d)))
+
+prefix : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → Prefix s ts i p → Good p
+prefix begin = seg.initial
+prefix {s} {ts} (advance {i} {p} pre _ _ eq) = cast (sym eq) (step s ts i p (prefix pre))
+
+closing : {s : List ℕ} {ts : List Token} {p : State} → Closing s ts p → Good p
+closing (stop pre _) = prefix pre
+closing {s} (drain {p} pre nonempty eq) =
+    let done = finished {p = p} (closing pre) (length s) false in
+    let q = flush p (length s) false in
+    cast (sym eq) (choose (eqb (length p.1) 0) p (leave q (length s))
+        (λ bad. absurd (grind only (bad, nonempty))) (seg.up {p = q} done.0 done.1 (length s)))
+
+base : {xs : List Node} {stack : List Frame} {a : ℕ} → Parents xs stack a → length stack ≡ 0 → a ≡ 0
+base bottom _ = refl
+base (above _ _) zero = absurd (grind only (zero, length-append))
+
+bodyForest : {s : List ℕ} {ts : List Token} {rows xs : List Node} →
+    Rows s ts rows → seg.Seen xs rows → Forest xs 0 (length rows)
+bodyForest {s} {xs = xs} (p, pre, zero, eq) seen =
+    let done = finished {p = p} (closing pre) (length s) false in
+    let q = flush p (length s) false in
+    let ok = done.0 xs (rw (← eq) seen) in
+    let start = base ok.0 zero in
+    let all = seg.whole {f = q.0} ok.1 done.1 in
+    rw eq (rw (← start) all.1)
+
+abbrev pub stylesheet : ℕ → View → View
+stylesheet n v = add nil 29 0 n (add v 1 n n nil)
+
+abbrev pub Tree : List ℕ → View → Type 0
+Tree s v = (xs : List Node) × raw.File s xs × Means xs 0 (length xs) v
+
+pub deterministic : {s : List ℕ} {v w : View} → Tree s v → Tree s w → v ≡ w
+deterministic (_, a, x) (_, b, y) = unique x (rw (raw.unique a b) y)
+
+wrap : {s : List ℕ} {ts : List Token} {rows : List Node} → Rows s ts rows →
+    let xs = raw.wrap (length s) rows in
+    (v : View) × Means xs 0 (length xs) (stylesheet (length s) v)
+wrap {s} {rows = rows} d =
+    let n = length s in
+    let eof : Node = record { kind = 1; start = n; end = n; first = length rows } in
+    let root : Node = record { kind = 29; start = 0; end = n; first = 0 } in
+    let body = rows ++ [ eof ] in
+    let xs = raw.wrap n rows in
+    let last = seg.last {xs = xs} {rows = body} {n = root} ([], sym (append-nil xs)) in
+    let prev = seg.last {xs = xs} {rows = rows} {n = eof} last.0 in
+    let kids = bodyForest d prev.0 in
+    let a : length body ≡ suc (length rows) = grind only (length-append) in
+    let b : length xs ≡ suc (length body) = grind only (length-append) in
+    let ended : Means xs 0 (length body) (add kids.0 1 n n nil) =
+        rw a (snoc {n = eof} prev.1.1 prev.1.0 (grind) (grind) kids.1 empty) in
+    (kids.0, rw b (snoc {n = root} last.1.1 last.1.0 (grind) (grind) empty ended))
+
+abbrev pub Exact : List ℕ → List Node → Type 0
+Exact s xs = (v : View) × Means xs 0 (length xs) (stylesheet (length s) v) ×
+    ((w : View) → (stylesheet (length s) v ≡ w) ↔ Tree s w)
+
+pub exact : {s : List ℕ} {xs : List Node} → raw.File s xs → Exact s xs
+exact {s} {xs} (ts, rows, tokens, pre, eq) =
+    let result = wrap pre in
+    let shape : Means xs 0 (length xs) (stylesheet (length s) result.0) = rw eq result.1 in
+    let tree : Tree s (stylesheet (length s) result.0) =
+        (xs, (ts, rows, tokens, pre, eq), shape) in
+    (result.0, shape, λ _ . (λ hit. rw (← hit) tree, λ other. deterministic tree other))

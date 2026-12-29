@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
+use Rattle.seedbed_typescript.specs.IndexResult as indexed
 use Rattle.seedbed_typescript.specs.ModeAgreement 256 as mode
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
@@ -84,6 +85,36 @@ parser-declaration-parse_method-returns-clause-derivation known =
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) ((grind, (grind, grind)), grind)
 
+pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_parameters-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_parameters-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-in_err-parse_block-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_block-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_block-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-grammar :
+    needs.parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-grammar-goal
+parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-clause-grammar :
+    needs.parser-declaration-parse_method-returns-clause-grammar-goal
+parser-declaration-parse_method-returns-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-clause-derivation known).1
+
 pub parser-declaration-parse_method-returns-clause-fields :
     needs.parser-declaration-parse_method-returns-clause-fields-goal
 parser-declaration-parse_method-returns-clause-fields known =
@@ -151,6 +182,21 @@ pub parser-types-parse_index_signature-returns-clause-derivation :
 parser-types-parse_index_signature-returns-clause-derivation known =
     (rule.signature {q = known.borrow-parse_parameters.new} {x = known.borrow-parse_annotation.new}
         (grind) (grind) known.member_end.ensures.transition, (grind, grind))
+
+pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-grammar-goal
+parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-grammar known =
+    let d = parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation known in indexed.signature (d.0, links.supply _ d.1)
+
+pub parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-grammar-goal
+parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-grammar known =
+    let d = parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation known in indexed.signature (d.0, links.supply _ d.1)
+
+pub parser-types-parse_index_signature-returns-clause-grammar :
+    needs.parser-types-parse_index_signature-returns-clause-grammar-goal
+parser-types-parse_index_signature-returns-clause-grammar known =
+    let d = parser-types-parse_index_signature-returns-clause-derivation known in indexed.signature (d.0, links.supply _ d.1)
 
 pub parser-declaration-parse_parameter-prove :
     needs.parser-declaration-parse_parameter-prove-goal
@@ -476,6 +522,21 @@ parser-declaration-parse_function-returns-clause-derivation known =
         {q = known.if-binding_name.p}
         (known.borrow-expect.new, grind, grind, grind) (grind) (grind)) (grind)
 
+pub parser-declaration-parse_function-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-parse_function-returns-in_err-expect-clause-grammar-goal
+parser-declaration-parse_function-returns-in_err-expect-clause-grammar known =
+    checked-phrase.definition (parser-declaration-parse_function-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-parse_function-returns-then-not-defaulted-clause-grammar :
+    needs.parser-declaration-parse_function-returns-then-not-defaulted-clause-grammar-goal
+parser-declaration-parse_function-returns-then-not-defaulted-clause-grammar known =
+    checked-phrase.definition (parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation known).1
+
+pub parser-declaration-parse_function-returns-clause-grammar :
+    needs.parser-declaration-parse_function-returns-clause-grammar-goal
+parser-declaration-parse_function-returns-clause-grammar known =
+    checked-phrase.definition (parser-declaration-parse_function-returns-clause-derivation known).1
+
 pub parser-declaration-parse_function-returns-clause-fields :
     needs.parser-declaration-parse_function-returns-clause-fields-goal
 parser-declaration-parse_function-returns-clause-fields known =
@@ -680,6 +741,26 @@ parser-declaration-parse_field-returns-clause-derivation known =
     links.checked-field (method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
         (grind) (grind) (grind) (grind) (grind)) (grind, grind)
+
+pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-grammar-goal
+parser-declaration-parse_field-returns-in_err-parse_annotation-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-in_err-initializer-clause-grammar :
+    needs.parser-declaration-parse_field-returns-in_err-initializer-clause-grammar-goal
+parser-declaration-parse_field-returns-in_err-initializer-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-in_err-initializer-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-in_err-field_end-clause-grammar :
+    needs.parser-declaration-parse_field-returns-in_err-field_end-clause-grammar-goal
+parser-declaration-parse_field-returns-in_err-field_end-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-in_err-field_end-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-clause-grammar :
+    needs.parser-declaration-parse_field-returns-clause-grammar-goal
+parser-declaration-parse_field-returns-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-clause-derivation known).1
 
 pub parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation :
     needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation-goal

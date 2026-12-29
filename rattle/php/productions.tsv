@@ -1,0 +1,636 @@
+rule	symbol	lhs	rhs
+1	185	$accept	start "end of file"
+2	186	start	top_statement_list
+3	187	reserved_non_modifiers	"'include'"
+4	187	reserved_non_modifiers	"'include_once'"
+5	187	reserved_non_modifiers	"'eval'"
+6	187	reserved_non_modifiers	"'require'"
+7	187	reserved_non_modifiers	"'require_once'"
+8	187	reserved_non_modifiers	"'or'"
+9	187	reserved_non_modifiers	"'xor'"
+10	187	reserved_non_modifiers	"'and'"
+11	187	reserved_non_modifiers	"'instanceof'"
+12	187	reserved_non_modifiers	"'new'"
+13	187	reserved_non_modifiers	"'clone'"
+14	187	reserved_non_modifiers	"'exit'"
+15	187	reserved_non_modifiers	"'if'"
+16	187	reserved_non_modifiers	"'elseif'"
+17	187	reserved_non_modifiers	"'else'"
+18	187	reserved_non_modifiers	"'endif'"
+19	187	reserved_non_modifiers	"'echo'"
+20	187	reserved_non_modifiers	"'do'"
+21	187	reserved_non_modifiers	"'while'"
+22	187	reserved_non_modifiers	"'endwhile'"
+23	187	reserved_non_modifiers	"'for'"
+24	187	reserved_non_modifiers	"'endfor'"
+25	187	reserved_non_modifiers	"'foreach'"
+26	187	reserved_non_modifiers	"'endforeach'"
+27	187	reserved_non_modifiers	"'declare'"
+28	187	reserved_non_modifiers	"'enddeclare'"
+29	187	reserved_non_modifiers	"'as'"
+30	187	reserved_non_modifiers	"'try'"
+31	187	reserved_non_modifiers	"'catch'"
+32	187	reserved_non_modifiers	"'finally'"
+33	187	reserved_non_modifiers	"'throw'"
+34	187	reserved_non_modifiers	"'use'"
+35	187	reserved_non_modifiers	"'insteadof'"
+36	187	reserved_non_modifiers	"'global'"
+37	187	reserved_non_modifiers	"'var'"
+38	187	reserved_non_modifiers	"'unset'"
+39	187	reserved_non_modifiers	"'isset'"
+40	187	reserved_non_modifiers	"'empty'"
+41	187	reserved_non_modifiers	"'continue'"
+42	187	reserved_non_modifiers	"'goto'"
+43	187	reserved_non_modifiers	"'function'"
+44	187	reserved_non_modifiers	"'const'"
+45	187	reserved_non_modifiers	"'return'"
+46	187	reserved_non_modifiers	"'print'"
+47	187	reserved_non_modifiers	"'yield'"
+48	187	reserved_non_modifiers	"'list'"
+49	187	reserved_non_modifiers	"'switch'"
+50	187	reserved_non_modifiers	"'endswitch'"
+51	187	reserved_non_modifiers	"'case'"
+52	187	reserved_non_modifiers	"'default'"
+53	187	reserved_non_modifiers	"'break'"
+54	187	reserved_non_modifiers	"'array'"
+55	187	reserved_non_modifiers	"'callable'"
+56	187	reserved_non_modifiers	"'extends'"
+57	187	reserved_non_modifiers	"'implements'"
+58	187	reserved_non_modifiers	"'namespace'"
+59	187	reserved_non_modifiers	"'trait'"
+60	187	reserved_non_modifiers	"'interface'"
+61	187	reserved_non_modifiers	"'class'"
+62	187	reserved_non_modifiers	"'__CLASS__'"
+63	187	reserved_non_modifiers	"'__TRAIT__'"
+64	187	reserved_non_modifiers	"'__FUNCTION__'"
+65	187	reserved_non_modifiers	"'__METHOD__'"
+66	187	reserved_non_modifiers	"'__LINE__'"
+67	187	reserved_non_modifiers	"'__FILE__'"
+68	187	reserved_non_modifiers	"'__DIR__'"
+69	187	reserved_non_modifiers	"'__NAMESPACE__'"
+70	187	reserved_non_modifiers	"'fn'"
+71	187	reserved_non_modifiers	"'match'"
+72	187	reserved_non_modifiers	"'enum'"
+73	187	reserved_non_modifiers	"'__PROPERTY__'"
+74	188	semi_reserved	reserved_non_modifiers
+75	188	semi_reserved	"'static'"
+76	188	semi_reserved	"'abstract'"
+77	188	semi_reserved	"'final'"
+78	188	semi_reserved	"'private'"
+79	188	semi_reserved	"'protected'"
+80	188	semi_reserved	"'public'"
+81	188	semi_reserved	"'readonly'"
+82	189	ampersand	"'&'"
+83	189	ampersand	"amp"
+84	190	identifier	"identifier"
+85	190	identifier	semi_reserved
+86	191	top_statement_list	top_statement_list top_statement
+87	191	top_statement_list	%empty
+88	192	namespace_declaration_name	identifier
+89	192	namespace_declaration_name	"namespaced name"
+90	193	namespace_name	"identifier"
+91	193	namespace_name	"namespaced name"
+92	194	legacy_namespace_name	namespace_name
+93	194	legacy_namespace_name	"fully qualified name"
+94	195	name	"identifier"
+95	195	name	"namespaced name"
+96	195	name	"fully qualified name"
+97	195	name	"namespace-relative name"
+98	196	attribute_decl	class_name
+99	196	attribute_decl	class_name argument_list
+100	197	attribute_group	attribute_decl
+101	197	attribute_group	attribute_group ',' attribute_decl
+102	198	attribute	"'#['" backup_doc_comment attribute_group possible_comma ']'
+103	199	attributes	attribute
+104	199	attributes	attributes attribute
+105	200	attributed_statement	function_declaration_statement
+106	200	attributed_statement	class_declaration_statement
+107	200	attributed_statement	trait_declaration_statement
+108	200	attributed_statement	interface_declaration_statement
+109	200	attributed_statement	enum_declaration_statement
+110	201	attributed_top_statement	attributed_statement
+111	201	attributed_top_statement	"'const'" const_list ';'
+112	202	top_statement	statement
+113	202	top_statement	attributed_top_statement
+114	202	top_statement	attributes attributed_top_statement
+115	202	top_statement	"'__halt_compiler'" '(' ')' ';'
+116	202	top_statement	"'namespace'" namespace_declaration_name ';'
+117	203	$@1	%empty
+118	202	top_statement	"'namespace'" namespace_declaration_name $@1 '{' top_statement_list '}'
+119	204	$@2	%empty
+120	202	top_statement	"'namespace'" $@2 '{' top_statement_list '}'
+121	202	top_statement	"'use'" mixed_group_use_declaration ';'
+122	202	top_statement	"'use'" use_type group_use_declaration ';'
+123	202	top_statement	"'use'" use_declarations ';'
+124	202	top_statement	"'use'" use_type use_declarations ';'
+125	205	use_type	"'function'"
+126	205	use_type	"'const'"
+127	206	group_use_declaration	legacy_namespace_name "'\\'" '{' unprefixed_use_declarations possible_comma '}'
+128	207	mixed_group_use_declaration	legacy_namespace_name "'\\'" '{' inline_use_declarations possible_comma '}'
+129	208	possible_comma	%empty
+130	208	possible_comma	','
+131	209	inline_use_declarations	inline_use_declarations ',' inline_use_declaration
+132	209	inline_use_declarations	inline_use_declaration
+133	210	unprefixed_use_declarations	unprefixed_use_declarations ',' unprefixed_use_declaration
+134	210	unprefixed_use_declarations	unprefixed_use_declaration
+135	211	use_declarations	use_declarations ',' use_declaration
+136	211	use_declarations	use_declaration
+137	212	inline_use_declaration	unprefixed_use_declaration
+138	212	inline_use_declaration	use_type unprefixed_use_declaration
+139	213	unprefixed_use_declaration	namespace_name
+140	213	unprefixed_use_declaration	namespace_name "'as'" "identifier"
+141	214	use_declaration	legacy_namespace_name
+142	214	use_declaration	legacy_namespace_name "'as'" "identifier"
+143	215	const_list	const_list ',' const_decl
+144	215	const_list	const_decl
+145	216	inner_statement_list	inner_statement_list inner_statement
+146	216	inner_statement_list	%empty
+147	217	inner_statement	statement
+148	217	inner_statement	attributed_statement
+149	217	inner_statement	attributes attributed_statement
+150	217	inner_statement	"'__halt_compiler'" '(' ')' ';'
+151	218	statement	'{' inner_statement_list '}'
+152	218	statement	if_stmt
+153	218	statement	alt_if_stmt
+154	218	statement	"'while'" '(' expr ')' while_statement
+155	218	statement	"'do'" statement "'while'" '(' expr ')' ';'
+156	218	statement	"'for'" '(' for_exprs ';' for_cond_exprs ';' for_exprs ')' for_statement
+157	218	statement	"'switch'" '(' expr ')' switch_case_list
+158	218	statement	"'break'" optional_expr ';'
+159	218	statement	"'continue'" optional_expr ';'
+160	218	statement	"'return'" optional_expr ';'
+161	218	statement	"'global'" global_var_list ';'
+162	218	statement	"'static'" static_var_list ';'
+163	218	statement	"'echo'" echo_expr_list ';'
+164	218	statement	T_INLINE_HTML
+165	218	statement	expr ';'
+166	218	statement	"'unset'" '(' unset_variables possible_comma ')' ';'
+167	218	statement	"'foreach'" '(' expr "'as'" foreach_variable ')' foreach_statement
+168	218	statement	"'foreach'" '(' expr "'as'" foreach_variable "'=>'" foreach_variable ')' foreach_statement
+169	219	$@3	%empty
+170	218	statement	"'declare'" '(' const_list ')' $@3 declare_statement
+171	218	statement	';'
+172	218	statement	"'try'" '{' inner_statement_list '}' catch_list finally_statement
+173	218	statement	"'goto'" "identifier" ';'
+174	218	statement	"identifier" ':'
+175	218	statement	"'(void)'" expr ';'
+176	220	catch_list	%empty
+177	220	catch_list	catch_list "'catch'" '(' catch_name_list optional_variable ')' '{' inner_statement_list '}'
+178	221	catch_name_list	class_name
+179	221	catch_name_list	catch_name_list '|' class_name
+180	222	optional_variable	%empty
+181	222	optional_variable	"variable"
+182	223	finally_statement	%empty
+183	223	finally_statement	"'finally'" '{' inner_statement_list '}'
+184	224	unset_variables	unset_variable
+185	224	unset_variables	unset_variables ',' unset_variable
+186	225	unset_variable	variable
+187	226	function_name	"identifier"
+188	226	function_name	"'readonly'"
+189	227	function_declaration_statement	function returns_ref function_name backup_doc_comment '(' parameter_list ')' return_type backup_fn_flags '{' inner_statement_list '}' backup_fn_flags
+190	228	is_reference	%empty
+191	228	is_reference	"'&'"
+192	229	is_variadic	%empty
+193	229	is_variadic	"'...'"
+194	231	@4	%empty
+195	230	class_declaration_statement	class_modifiers "'class'" @4 "identifier" extends_from implements_list backup_doc_comment '{' class_statement_list '}'
+196	232	@5	%empty
+197	230	class_declaration_statement	"'class'" @5 "identifier" extends_from implements_list backup_doc_comment '{' class_statement_list '}'
+198	233	class_modifiers	class_modifier
+199	233	class_modifiers	class_modifiers class_modifier
+200	234	anonymous_class_modifiers	class_modifier
+201	234	anonymous_class_modifiers	anonymous_class_modifiers class_modifier
+202	235	anonymous_class_modifiers_optional	%empty
+203	235	anonymous_class_modifiers_optional	anonymous_class_modifiers
+204	236	class_modifier	"'abstract'"
+205	236	class_modifier	"'final'"
+206	236	class_modifier	"'readonly'"
+207	238	@6	%empty
+208	237	trait_declaration_statement	"'trait'" @6 "identifier" backup_doc_comment '{' class_statement_list '}'
+209	240	@7	%empty
+210	239	interface_declaration_statement	"'interface'" @7 "identifier" interface_extends_list backup_doc_comment '{' class_statement_list '}'
+211	242	@8	%empty
+212	241	enum_declaration_statement	"'enum'" @8 "identifier" enum_backing_type implements_list backup_doc_comment '{' class_statement_list '}'
+213	243	enum_backing_type	%empty
+214	243	enum_backing_type	':' type_expr
+215	244	enum_case	"'case'" backup_doc_comment identifier enum_case_expr ';'
+216	245	enum_case_expr	%empty
+217	245	enum_case_expr	'=' expr
+218	246	extends_from	%empty
+219	246	extends_from	"'extends'" class_name
+220	247	interface_extends_list	%empty
+221	247	interface_extends_list	"'extends'" class_name_list
+222	248	implements_list	%empty
+223	248	implements_list	"'implements'" class_name_list
+224	249	foreach_variable	variable
+225	249	foreach_variable	ampersand variable
+226	249	foreach_variable	"'list'" '(' array_pair_list ')'
+227	249	foreach_variable	'[' array_pair_list ']'
+228	250	for_statement	statement
+229	250	for_statement	':' inner_statement_list "'endfor'" ';'
+230	251	foreach_statement	statement
+231	251	foreach_statement	':' inner_statement_list "'endforeach'" ';'
+232	252	declare_statement	statement
+233	252	declare_statement	':' inner_statement_list "'enddeclare'" ';'
+234	253	switch_case_list	'{' case_list '}'
+235	253	switch_case_list	'{' ';' case_list '}'
+236	253	switch_case_list	':' case_list "'endswitch'" ';'
+237	253	switch_case_list	':' ';' case_list "'endswitch'" ';'
+238	254	case_list	%empty
+239	254	case_list	case_list "'case'" expr ':' inner_statement_list
+240	254	case_list	case_list "'case'" expr ';' inner_statement_list
+241	254	case_list	case_list "'default'" ':' inner_statement_list
+242	254	case_list	case_list "'default'" ';' inner_statement_list
+243	255	match	"'match'" '(' expr ')' '{' match_arm_list '}'
+244	256	match_arm_list	%empty
+245	256	match_arm_list	non_empty_match_arm_list possible_comma
+246	257	non_empty_match_arm_list	match_arm
+247	257	non_empty_match_arm_list	non_empty_match_arm_list ',' match_arm
+248	258	match_arm	match_arm_cond_list possible_comma "'=>'" expr
+249	258	match_arm	"'default'" possible_comma "'=>'" expr
+250	259	match_arm_cond_list	expr
+251	259	match_arm_cond_list	match_arm_cond_list ',' expr
+252	260	while_statement	statement
+253	260	while_statement	':' inner_statement_list "'endwhile'" ';'
+254	261	if_stmt_without_else	"'if'" '(' expr ')' statement
+255	261	if_stmt_without_else	if_stmt_without_else "'elseif'" '(' expr ')' statement
+256	262	if_stmt	if_stmt_without_else
+257	262	if_stmt	if_stmt_without_else "'else'" statement
+258	263	alt_if_stmt_without_else	"'if'" '(' expr ')' ':' inner_statement_list
+259	263	alt_if_stmt_without_else	alt_if_stmt_without_else "'elseif'" '(' expr ')' ':' inner_statement_list
+260	264	alt_if_stmt	alt_if_stmt_without_else "'endif'" ';'
+261	264	alt_if_stmt	alt_if_stmt_without_else "'else'" ':' inner_statement_list "'endif'" ';'
+262	265	parameter_list	non_empty_parameter_list possible_comma
+263	265	parameter_list	%empty
+264	266	non_empty_parameter_list	attributed_parameter
+265	266	non_empty_parameter_list	non_empty_parameter_list ',' attributed_parameter
+266	267	attributed_parameter	attributes parameter
+267	267	attributed_parameter	parameter
+268	268	optional_cpp_modifiers	%empty
+269	268	optional_cpp_modifiers	non_empty_member_modifiers
+270	269	parameter	optional_cpp_modifiers optional_type_without_static is_reference is_variadic "variable" backup_doc_comment optional_property_hook_list
+271	269	parameter	optional_cpp_modifiers optional_type_without_static is_reference is_variadic "variable" backup_doc_comment '=' expr optional_property_hook_list
+272	270	optional_type_without_static	%empty
+273	270	optional_type_without_static	type_expr_without_static
+274	271	type_expr	type
+275	271	type_expr	'?' type
+276	271	type_expr	union_type
+277	271	type_expr	intersection_type
+278	272	type	type_without_static
+279	272	type	"'static'"
+280	273	union_type_element	type
+281	273	union_type_element	'(' intersection_type ')'
+282	274	union_type	union_type_element '|' union_type_element
+283	274	union_type	union_type '|' union_type_element
+284	275	intersection_type	type "amp" type
+285	275	intersection_type	intersection_type "amp" type
+286	276	type_expr_without_static	type_without_static
+287	276	type_expr_without_static	'?' type_without_static
+288	276	type_expr_without_static	union_type_without_static
+289	276	type_expr_without_static	intersection_type_without_static
+290	277	type_without_static	"'array'"
+291	277	type_without_static	"'callable'"
+292	277	type_without_static	name
+293	278	union_type_without_static_element	type_without_static
+294	278	union_type_without_static_element	'(' intersection_type_without_static ')'
+295	279	union_type_without_static	union_type_without_static_element '|' union_type_without_static_element
+296	279	union_type_without_static	union_type_without_static '|' union_type_without_static_element
+297	280	intersection_type_without_static	type_without_static "amp" type_without_static
+298	280	intersection_type_without_static	intersection_type_without_static "amp" type_without_static
+299	281	return_type	%empty
+300	281	return_type	':' type_expr
+301	282	argument_list	'(' ')'
+302	282	argument_list	'(' non_empty_argument_list possible_comma ')'
+303	282	argument_list	'(' "'...'" ')'
+304	283	non_empty_argument_list	argument
+305	283	non_empty_argument_list	non_empty_argument_list ',' argument
+306	284	clone_argument_list	'(' ')'
+307	284	clone_argument_list	'(' non_empty_clone_argument_list possible_comma ')'
+308	284	clone_argument_list	'(' expr ',' ')'
+309	284	clone_argument_list	'(' "'...'" ')'
+310	285	non_empty_clone_argument_list	expr ',' argument
+311	285	non_empty_clone_argument_list	argument_no_expr
+312	285	non_empty_clone_argument_list	non_empty_clone_argument_list ',' argument
+313	286	argument_no_expr	identifier ':' expr
+314	286	argument_no_expr	"'...'" expr
+315	287	argument	expr
+316	287	argument	argument_no_expr
+317	288	global_var_list	global_var_list ',' global_var
+318	288	global_var_list	global_var
+319	289	global_var	simple_variable
+320	290	static_var_list	static_var_list ',' static_var
+321	290	static_var_list	static_var
+322	291	static_var	"variable"
+323	291	static_var	"variable" '=' expr
+324	292	class_statement_list	class_statement_list class_statement
+325	292	class_statement_list	%empty
+326	293	attributed_class_statement	property_modifiers optional_type_without_static property_list ';'
+327	293	attributed_class_statement	property_modifiers optional_type_without_static hooked_property
+328	293	attributed_class_statement	class_const_modifiers "'const'" class_const_list ';'
+329	293	attributed_class_statement	class_const_modifiers "'const'" type_expr class_const_list ';'
+330	293	attributed_class_statement	method_modifiers function returns_ref identifier backup_doc_comment '(' parameter_list ')' return_type backup_fn_flags method_body backup_fn_flags
+331	293	attributed_class_statement	enum_case
+332	294	class_statement	attributed_class_statement
+333	294	class_statement	attributes attributed_class_statement
+334	294	class_statement	"'use'" class_name_list trait_adaptations
+335	295	class_name_list	class_name
+336	295	class_name_list	class_name_list ',' class_name
+337	296	trait_adaptations	';'
+338	296	trait_adaptations	'{' '}'
+339	296	trait_adaptations	'{' trait_adaptation_list '}'
+340	297	trait_adaptation_list	trait_adaptation
+341	297	trait_adaptation_list	trait_adaptation_list trait_adaptation
+342	298	trait_adaptation	trait_precedence ';'
+343	298	trait_adaptation	trait_alias ';'
+344	299	trait_precedence	absolute_trait_method_reference "'insteadof'" class_name_list
+345	300	trait_alias	trait_method_reference "'as'" "identifier"
+346	300	trait_alias	trait_method_reference "'as'" reserved_non_modifiers
+347	300	trait_alias	trait_method_reference "'as'" member_modifier identifier
+348	300	trait_alias	trait_method_reference "'as'" member_modifier
+349	301	trait_method_reference	identifier
+350	301	trait_method_reference	absolute_trait_method_reference
+351	302	absolute_trait_method_reference	class_name "'::'" identifier
+352	303	method_body	';'
+353	303	method_body	'{' inner_statement_list '}'
+354	304	property_modifiers	non_empty_member_modifiers
+355	304	property_modifiers	"'var'"
+356	305	method_modifiers	%empty
+357	305	method_modifiers	non_empty_member_modifiers
+358	306	class_const_modifiers	%empty
+359	306	class_const_modifiers	non_empty_member_modifiers
+360	307	non_empty_member_modifiers	member_modifier
+361	307	non_empty_member_modifiers	non_empty_member_modifiers member_modifier
+362	308	member_modifier	"'public'"
+363	308	member_modifier	"'protected'"
+364	308	member_modifier	"'private'"
+365	308	member_modifier	"'public(set)'"
+366	308	member_modifier	"'protected(set)'"
+367	308	member_modifier	"'private(set)'"
+368	308	member_modifier	"'static'"
+369	308	member_modifier	"'abstract'"
+370	308	member_modifier	"'final'"
+371	308	member_modifier	"'readonly'"
+372	309	property_list	property_list ',' property
+373	309	property_list	property
+374	310	property	"variable" backup_doc_comment
+375	310	property	"variable" '=' expr backup_doc_comment
+376	311	hooked_property	"variable" backup_doc_comment '{' property_hook_list '}'
+377	311	hooked_property	"variable" '=' expr backup_doc_comment '{' property_hook_list '}'
+378	312	property_hook_list	%empty
+379	312	property_hook_list	property_hook_list property_hook
+380	312	property_hook_list	property_hook_list attributes property_hook
+381	313	optional_property_hook_list	%empty
+382	313	optional_property_hook_list	'{' property_hook_list '}'
+383	314	property_hook_modifiers	%empty
+384	314	property_hook_modifiers	non_empty_member_modifiers
+385	316	@9	%empty
+386	315	property_hook	property_hook_modifiers returns_ref "identifier" backup_doc_comment @9 optional_parameter_list backup_fn_flags property_hook_body backup_fn_flags
+387	317	property_hook_body	';'
+388	317	property_hook_body	'{' inner_statement_list '}'
+389	317	property_hook_body	"'=>'" expr ';'
+390	318	optional_parameter_list	%empty
+391	318	optional_parameter_list	'(' parameter_list ')'
+392	319	class_const_list	class_const_list ',' class_const_decl
+393	319	class_const_list	class_const_decl
+394	320	class_const_decl	"identifier" '=' expr backup_doc_comment
+395	320	class_const_decl	semi_reserved '=' expr backup_doc_comment
+396	321	const_decl	"identifier" '=' expr backup_doc_comment
+397	322	echo_expr_list	echo_expr_list ',' echo_expr
+398	322	echo_expr_list	echo_expr
+399	323	echo_expr	expr
+400	324	for_cond_exprs	%empty
+401	324	for_cond_exprs	non_empty_for_exprs ',' expr
+402	324	for_cond_exprs	expr
+403	325	for_exprs	%empty
+404	325	for_exprs	non_empty_for_exprs
+405	326	non_empty_for_exprs	non_empty_for_exprs ',' expr
+406	326	non_empty_for_exprs	non_empty_for_exprs ',' "'(void)'" expr
+407	326	non_empty_for_exprs	"'(void)'" expr
+408	326	non_empty_for_exprs	expr
+409	328	@10	%empty
+410	327	anonymous_class	anonymous_class_modifiers_optional "'class'" @10 ctor_arguments extends_from implements_list backup_doc_comment '{' class_statement_list '}'
+411	329	new_dereferenceable	"'new'" class_name_reference argument_list
+412	329	new_dereferenceable	"'new'" anonymous_class
+413	329	new_dereferenceable	"'new'" attributes anonymous_class
+414	330	new_non_dereferenceable	"'new'" class_name_reference
+415	331	expr	variable
+416	331	expr	"'list'" '(' array_pair_list ')' '=' expr
+417	331	expr	'[' array_pair_list ']' '=' expr
+418	331	expr	variable '=' expr
+419	331	expr	variable '=' ampersand variable
+420	331	expr	"'clone'" clone_argument_list
+421	331	expr	"'clone'" expr
+422	331	expr	variable "'+='" expr
+423	331	expr	variable "'-='" expr
+424	331	expr	variable "'*='" expr
+425	331	expr	variable "'**='" expr
+426	331	expr	variable "'/='" expr
+427	331	expr	variable "'.='" expr
+428	331	expr	variable "'%='" expr
+429	331	expr	variable "'&='" expr
+430	331	expr	variable "'|='" expr
+431	331	expr	variable "'^='" expr
+432	331	expr	variable "'<<='" expr
+433	331	expr	variable "'>>='" expr
+434	331	expr	variable "'??='" expr
+435	331	expr	variable "'++'"
+436	331	expr	"'++'" variable
+437	331	expr	variable "'--'"
+438	331	expr	"'--'" variable
+439	331	expr	expr "'||'" expr
+440	331	expr	expr "'&&'" expr
+441	331	expr	expr "'or'" expr
+442	331	expr	expr "'and'" expr
+443	331	expr	expr "'xor'" expr
+444	331	expr	expr '|' expr
+445	331	expr	expr "amp" expr
+446	331	expr	expr "'&'" expr
+447	331	expr	expr '^' expr
+448	331	expr	expr '.' expr
+449	331	expr	expr '+' expr
+450	331	expr	expr '-' expr
+451	331	expr	expr '*' expr
+452	331	expr	expr "'**'" expr
+453	331	expr	expr '/' expr
+454	331	expr	expr '%' expr
+455	331	expr	expr "'<<'" expr
+456	331	expr	expr "'>>'" expr
+457	331	expr	'+' expr
+458	331	expr	'-' expr
+459	331	expr	'!' expr
+460	331	expr	'~' expr
+461	331	expr	expr "'==='" expr
+462	331	expr	expr "'!=='" expr
+463	331	expr	expr "'=='" expr
+464	331	expr	expr "'!='" expr
+465	331	expr	expr "'|>'" expr
+466	331	expr	expr '<' expr
+467	331	expr	expr "'<='" expr
+468	331	expr	expr '>' expr
+469	331	expr	expr "'>='" expr
+470	331	expr	expr "'<=>'" expr
+471	331	expr	expr "'instanceof'" class_name_reference
+472	331	expr	'(' expr ')'
+473	331	expr	new_dereferenceable
+474	331	expr	new_non_dereferenceable
+475	331	expr	expr '?' expr ':' expr
+476	331	expr	expr '?' ':' expr
+477	331	expr	expr "'??'" expr
+478	331	expr	internal_functions_in_yacc
+479	331	expr	"'(int)'" expr
+480	331	expr	"'(float)'" expr
+481	331	expr	"'(string)'" expr
+482	331	expr	"'(array)'" expr
+483	331	expr	"'(object)'" expr
+484	331	expr	"'(bool)'" expr
+485	331	expr	"'(unset)'" expr
+486	331	expr	"'exit'" ctor_arguments
+487	331	expr	'@' expr
+488	331	expr	scalar
+489	331	expr	'`' backticks_expr '`'
+490	331	expr	"'print'" expr
+491	331	expr	"'yield'"
+492	331	expr	"'yield'" expr
+493	331	expr	"'yield'" expr "'=>'" expr
+494	331	expr	"'yield from'" expr
+495	331	expr	"'throw'" expr
+496	331	expr	inline_function
+497	331	expr	attributes inline_function
+498	331	expr	"'static'" inline_function
+499	331	expr	attributes "'static'" inline_function
+500	331	expr	match
+501	332	inline_function	function returns_ref backup_doc_comment '(' parameter_list ')' lexical_vars return_type backup_fn_flags '{' inner_statement_list '}' backup_fn_flags
+502	332	inline_function	fn returns_ref backup_doc_comment '(' parameter_list ')' return_type "'=>'" backup_fn_flags backup_lex_pos expr backup_fn_flags
+503	333	fn	"'fn'"
+504	334	function	"'function'"
+505	335	backup_doc_comment	%empty
+506	336	backup_fn_flags	%empty
+507	337	backup_lex_pos	%empty
+508	338	returns_ref	%empty
+509	338	returns_ref	ampersand
+510	339	lexical_vars	%empty
+511	339	lexical_vars	"'use'" '(' lexical_var_list possible_comma ')'
+512	340	lexical_var_list	lexical_var_list ',' lexical_var
+513	340	lexical_var_list	lexical_var
+514	341	lexical_var	"variable"
+515	341	lexical_var	ampersand "variable"
+516	342	function_call	name argument_list
+517	342	function_call	"'readonly'" argument_list
+518	342	function_call	class_name "'::'" member_name argument_list
+519	342	function_call	variable_class_name "'::'" member_name argument_list
+520	343	@11	%empty
+521	342	function_call	callable_expr @11 argument_list
+522	344	class_name	"'static'"
+523	344	class_name	name
+524	345	class_name_reference	class_name
+525	345	class_name_reference	new_variable
+526	345	class_name_reference	'(' expr ')'
+527	346	backticks_expr	%empty
+528	346	backticks_expr	"string content"
+529	346	backticks_expr	encaps_list
+530	347	ctor_arguments	%empty
+531	347	ctor_arguments	argument_list
+532	348	dereferenceable_scalar	"'array'" '(' array_pair_list ')'
+533	348	dereferenceable_scalar	'[' array_pair_list ']'
+534	348	dereferenceable_scalar	"quoted string"
+535	348	dereferenceable_scalar	'"' encaps_list '"'
+536	349	scalar	"integer"
+537	349	scalar	"floating-point number"
+538	349	scalar	"heredoc start" "string content" "heredoc end"
+539	349	scalar	"heredoc start" "heredoc end"
+540	349	scalar	"heredoc start" encaps_list "heredoc end"
+541	349	scalar	dereferenceable_scalar
+542	349	scalar	constant
+543	349	scalar	class_constant
+544	350	constant	name
+545	350	constant	"'__LINE__'"
+546	350	constant	"'__FILE__'"
+547	350	constant	"'__DIR__'"
+548	350	constant	"'__TRAIT__'"
+549	350	constant	"'__METHOD__'"
+550	350	constant	"'__FUNCTION__'"
+551	350	constant	"'__PROPERTY__'"
+552	350	constant	"'__NAMESPACE__'"
+553	350	constant	"'__CLASS__'"
+554	351	class_constant	class_name "'::'" identifier
+555	351	class_constant	variable_class_name "'::'" identifier
+556	351	class_constant	class_name "'::'" '{' expr '}'
+557	351	class_constant	variable_class_name "'::'" '{' expr '}'
+558	352	optional_expr	%empty
+559	352	optional_expr	expr
+560	353	variable_class_name	fully_dereferenceable
+561	354	fully_dereferenceable	variable
+562	354	fully_dereferenceable	'(' expr ')'
+563	354	fully_dereferenceable	dereferenceable_scalar
+564	354	fully_dereferenceable	class_constant
+565	354	fully_dereferenceable	new_dereferenceable
+566	355	array_object_dereferenceable	fully_dereferenceable
+567	355	array_object_dereferenceable	constant
+568	356	callable_expr	callable_variable
+569	356	callable_expr	'(' expr ')'
+570	356	callable_expr	dereferenceable_scalar
+571	356	callable_expr	new_dereferenceable
+572	357	callable_variable	simple_variable
+573	357	callable_variable	array_object_dereferenceable '[' optional_expr ']'
+574	357	callable_variable	array_object_dereferenceable "'->'" property_name argument_list
+575	357	callable_variable	array_object_dereferenceable "'?->'" property_name argument_list
+576	357	callable_variable	function_call
+577	358	variable	callable_variable
+578	358	variable	static_member
+579	358	variable	array_object_dereferenceable "'->'" property_name
+580	358	variable	array_object_dereferenceable "'?->'" property_name
+581	359	simple_variable	"variable"
+582	359	simple_variable	'$' '{' expr '}'
+583	359	simple_variable	'$' simple_variable
+584	360	static_member	class_name "'::'" simple_variable
+585	360	static_member	variable_class_name "'::'" simple_variable
+586	361	new_variable	simple_variable
+587	361	new_variable	new_variable '[' optional_expr ']'
+588	361	new_variable	new_variable "'->'" property_name
+589	361	new_variable	new_variable "'?->'" property_name
+590	361	new_variable	class_name "'::'" simple_variable
+591	361	new_variable	new_variable "'::'" simple_variable
+592	362	member_name	identifier
+593	362	member_name	'{' expr '}'
+594	362	member_name	simple_variable
+595	363	property_name	"identifier"
+596	363	property_name	'{' expr '}'
+597	363	property_name	simple_variable
+598	364	array_pair_list	non_empty_array_pair_list
+599	365	possible_array_pair	%empty
+600	365	possible_array_pair	array_pair
+601	366	non_empty_array_pair_list	non_empty_array_pair_list ',' possible_array_pair
+602	366	non_empty_array_pair_list	possible_array_pair
+603	367	array_pair	expr "'=>'" expr
+604	367	array_pair	expr
+605	367	array_pair	expr "'=>'" ampersand variable
+606	367	array_pair	ampersand variable
+607	367	array_pair	"'...'" expr
+608	367	array_pair	expr "'=>'" "'list'" '(' array_pair_list ')'
+609	367	array_pair	"'list'" '(' array_pair_list ')'
+610	368	encaps_list	encaps_list encaps_var
+611	368	encaps_list	encaps_list "string content"
+612	368	encaps_list	encaps_var
+613	368	encaps_list	"string content" encaps_var
+614	369	encaps_var	"variable"
+615	369	encaps_var	"variable" '[' encaps_var_offset ']'
+616	369	encaps_var	"variable" "'->'" "identifier"
+617	369	encaps_var	"variable" "'?->'" "identifier"
+618	369	encaps_var	"'${'" expr '}'
+619	369	encaps_var	"'${'" "variable name" '}'
+620	369	encaps_var	"'${'" "variable name" '[' expr ']' '}'
+621	369	encaps_var	"'{$'" variable '}'
+622	370	encaps_var_offset	"identifier"
+623	370	encaps_var_offset	"number"
+624	370	encaps_var_offset	'-' "number"
+625	370	encaps_var_offset	"variable"
+626	371	internal_functions_in_yacc	"'isset'" '(' isset_variables possible_comma ')'
+627	371	internal_functions_in_yacc	"'empty'" '(' expr ')'
+628	371	internal_functions_in_yacc	"'include'" expr
+629	371	internal_functions_in_yacc	"'include_once'" expr
+630	371	internal_functions_in_yacc	"'eval'" '(' expr ')'
+631	371	internal_functions_in_yacc	"'require'" expr
+632	371	internal_functions_in_yacc	"'require_once'" expr
+633	372	isset_variables	isset_variable
+634	372	isset_variables	isset_variables ',' isset_variable
+635	373	isset_variable	expr

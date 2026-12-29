@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, eqb, i
 mod MemberDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.specs.ConstructorName use Constructor, decide as constructor-name
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, issue
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close
+from Rattle.seedbed_typescript.specs.StatementForms use nameIssue
 from Rattle.seedbed_typescript.specs.MemberRules cap use
     Nonempty, Head, Static, Missing, Ready as Prepared, Named, Ordinary, Key, Callable,
     invalid, semicolon, modifier-error, static-block, missing, index, accessor-error, accessor,
@@ -15,7 +16,7 @@ from Rattle.seedbed_typescript.specs.MemberPrediction use class-start
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
-from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take, fail
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
 use Rattle.seedbed_typescript.specs.BlockDriver as block
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
@@ -199,8 +200,8 @@ total a cur inputs =
     let cases : (start.0 ≡ false) ⊎ (start.0 ≡ true × a.token.kind ≡ 27) ⊎
         (start.0 ≡ true × ¬ (a.token.kind ≡ 27)) = grind only (cur.1) in
     elim cases [
-      | inl miss ↦ (a, Err (issue a.token 1068), node (invalid (rw miss at start.1) (refl, refl))
-          (λ _ h. absurd h), fail cap 1068 a cur.0 (grind only (miss)))
+      | inl miss ↦ (a, Err (nameIssue a 1068), node (invalid (rw miss at start.1) (refl, refl))
+          (λ _ h. absurd h), (frame.same cap a, cur.0.1, grind only (cur.0.1.0), λ ok. absurd (grind only (ok))))
       | inr (inl empty) ↦
           let p = skip a in
           (close (mark a) 241 p.0, Ok tt, node (semicolon (rw empty.0 at start.1) empty.1 p.1 refl)

@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, Ok, Err, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod ClassGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-parameters, class-member
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.CompilerLists use StopClassMembers
+from Rattle.seedbed_typescript.specs.AtomStart use complete
+from Rattle.seedbed_typescript.specs.MethodGrammar cap use Generic
+from Rattle.seedbed_typescript.specs.HeritageStart use Named
+use Rattle.seedbed_typescript.specs.HeritageGrammar as heritage
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a q = (p : Parser) × Expected 86 a p (Ok tt) × ((Named p × Emit 80 p q) ⊎ (¬ Named p × q ≡ p))
+
+abbrev pub Lead : Bool → Parser → Parser → Parser → Step → Type 0
+Lead exp a x p r =
+    (q : Parser) × Head a q × Generic q x (Ok tt) ×
+        heritage.Match (record x { in_async = a.in_async || exp }) complete p r
+
+abbrev pub header : {exp : Bool} {a x p : Parser} {r : Step} → Lead exp a x p r → Calls
+header {x = x} h = both (one (type-parameters true h.0 x (Ok tt))) (heritage.calls h.3)
+
+pub data Members (exp : Bool) (a : Parser) : Parser → Type 0 where
+    opened : {x p b : Parser} → Lead exp a x p (Ok tt) → Expected 19 p b (Ok tt) → Members exp a b
+    next : {p b : Parser} → Members exp a p → ¬ StopClassMembers p.token.kind →
+        p.token.start < b.token.start → Members exp a b
+
+abbrev pub items : {exp : Bool} {a b : Parser} → Members exp a b → Calls
+items {exp} {a} (opened {x} {p} h _) = header {exp = exp} {a = a} {x = x} {p = p} {r = Ok tt} h
+items (next {p} {b} pre _ _) = both (items pre) (one (class-member p b (Ok tt)))
+
+pub data Match (m : Mark) (expr exp : Bool) (a : Parser) : Parser → Step → Type 0 where
+    keyword : {b : Parser} {e : Diagnostic} → Expected 86 a b (Err e) → Match m expr exp a b (Err e)
+    parameters : {q b : Parser} {e : Diagnostic} → Head a q → Generic q b (Err e) → Match m expr exp a b (Err e)
+    parents : {x b : Parser} {e : Diagnostic} → Lead exp a x b (Err e) → Match m expr exp a b (Err e)
+    left : {x p b : Parser} {e : Diagnostic} → Lead exp a x p (Ok tt) → Expected 19 p b (Err e) →
+        Match m expr exp a b (Err e)
+    member : {p b : Parser} {e : Diagnostic} → Members exp a p → ¬ StopClassMembers p.token.kind →
+        Match m expr exp a b (Err e)
+    stuck : {p b : Parser} {e : Diagnostic} → Members exp a p → ¬ StopClassMembers p.token.kind →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Match m expr exp a b (Err e)
+    right : {p b : Parser} {e : Diagnostic} → Members exp a p → StopClassMembers p.token.kind →
+        Expected 20 p b (Err e) → Match m expr exp a b (Err e)
+    closed : {p q b : Parser} → Members exp a p → StopClassMembers p.token.kind → Expected 20 p q (Ok tt) →
+        b ≡ close m (cond expr 232 264) (record q { in_async = a.in_async }) → Match m expr exp a b (Ok tt)
+
+abbrev pub calls : {m : Mark} {expr exp : Bool} {a b : Parser} {r : Step} → Match m expr exp a b r → Calls
+calls (keyword _) = empty
+calls (parameters {q} {b} {e} _ _) = one (type-parameters true q b (Err e))
+calls {exp = exp} {a} (parents {x} {b} {e} h) = header {exp = exp} {a = a} {x = x} {p = b} {r = Err e} h
+calls {exp = exp} {a} (left {x} {p} h _) = header {exp = exp} {a = a} {x = x} {p = p} {r = Ok tt} h
+calls (member {p} {b} {e} pre _) = both (items pre) (one (class-member p b (Err e)))
+calls (stuck {p} {b} pre _ _ _) = both (items pre) (one (class-member p b (Ok tt)))
+calls (right pre _ _) = items pre
+calls (closed pre _ _ _) = items pre

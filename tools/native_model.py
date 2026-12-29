@@ -2911,42 +2911,39 @@ def scan_prefix(target):
 def scan_name(target):
     module = "Rattle.seedbed_python.specs.ScanName"
     file = target / "proofs/Invariants.antt"
-    old = """lexer-name-scan_name = record {
-  loop-pos = λ now. now.args.start ≤ now.pos ×
-      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);"""
+    old = "NamePrefix now.source.now now.args.start now.pos;"
     new = old[:-1] + " ×\n      TrackName now.source.now now.args.start now.pos;"
     file.write_text(f"from {module} use Track as TrackName\n" + link.replace_once(file.read_text(), old, new))
     prefix = """known.element-source.value, known.continuation_class-class.result,
-        grind default_tactic, known.element-source.is, known.continuation_class-class.ensures.model"""
+        grind with_elements, known.element-source.is, known.continuation_class-class.ensures.model"""
     width = "known.continue_width-width.ensures.model"
     stopped = f"(grind only ({width}, known.if-width-eq0.is))"
-    wide = "inr (inr (grind default_tactic, grind default_tactic, {}))"
+    wide = "inr (inr (grind with_elements, grind with_elements, {}))"
     args = ("source.now", "start")
     paths(target, "lexer/name", "scan_name", "pub(crate) fn scan_name(source: &[u8], start: usize) -> usize",
           "ScanName", "Scan", "scan_stop", ("-then-class-eq0", "-then-width-eq0"), args,
-          witnesses=("loop-pos.invariant.2",), evidence={
+          witnesses=("loop-pos.invariant.3",), evidence={
               "-then-class-eq0": f"(inl ({prefix}, inr (inl (grind default_tactic, refl))))",
               "-then-width-eq0": f"(inl ({prefix}, {wide.format(stopped)}))",
               "": "(inr (grind default_tactic))",
           })
-    lib = target / "proofs/Lib.antt"
-    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib = target / "proofs/Identifier.antt"
+    needs = "use Rattle.seedbed_python.crate.needs {𝓁} as needs\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use scan_begin, scan_more\n{needs}")
     inputs = "known.args.source.now known.args.start"
     advance = f"scan_more {inputs} known.loop-pos.pos known.pos.result"
     for ending, proof in (
         ("init", f"scan_begin {inputs}"),
-        ("preserved", f"""{advance} 1 known.loop-pos.invariant.2
-        ({prefix}, inl (grind default_tactic, refl)) (grind) (grind default_tactic) (grind default_tactic)"""),
-        ("preserved-2", f"""{advance} known.continue_width-width.result known.loop-pos.invariant.2
-        ({prefix}, {wide.format(width)}) (grind default_tactic) (grind default_tactic) (grind default_tactic)"""),
+        ("preserved", f"""{advance} 1 known.loop-pos.invariant.3
+        ({prefix}, inl (grind with_elements, refl)) (grind) (grind with_elements) (grind with_elements)"""),
+        ("preserved-2", f"""{advance} known.continue_width-width.result known.loop-pos.invariant.3
+        ({prefix}, {wide.format(width)}) (grind with_elements) (grind with_elements) (grind with_elements)"""),
     ):
-        goal = f"lexer-name-scan_name-loop-pos-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = (grind default_tactic, grind default_tactic, {proof})
-"""
+        goal = f"lexer-name-scan_name-loop-pos-{ending} known =\n"
+        body = text.split(goal, 1)[1].split("\n\n", 1)[0]
+        if not body.endswith(")"):
+            raise SystemExit(f"expected a tuple for {goal}")
+        text = link.replace_once(text, goal + body, goal + body[:-1] + f",\n      {proof})")
     lib.write_text(text)
 
 
@@ -3122,9 +3119,17 @@ def token_startup(target):
     text = link.replace_once(lexer.read_text(), header, f"ghost {{ use {whole} as whole }};\n\n{header}")
     lexer.write_text(link.replace_once(text, anchor, clause + anchor))
     file = target / "proofs/Invariants.antt"
-    bound = "now.state.levels ≤ length now.state.outer_indents;"
-    stronger = bound[:-1] + " × Track now.source.now now.state;"
-    file.write_text(f"from {module} use Track\n" + link.replace_once(file.read_text(), bound, stronger))
+    file.write_text(f"from {module} use Track\n" + file.read_text())
+    begin = """enter_loop known.args.source.now known.in_ok-state.field-0
+      known.check_text.result known.start_state-state.result
+      known.check_text.ensures.model known.start_state-state.ensures.model
+      (grind only known.in_ok-check_text.is) (grind only known.in_ok-state.is)
+      (grind only (known.check_text.ensures.value, known.in_ok-check_text.is))
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))"""
+    passed = """keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new
+      known.loop-state.invariant.0 (grind default_tactic) known.lex_step.ensures.levels
+      (grind default_tactic) (grind only (known.lex_step.ensures.model, known.in_ok-lex_step.is))"""
+    native_batch.track_loop(target, "tokenize", begin, passed)
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"from {module} use enter_loop, keep_entry, stopped, finished, start_failure, verified_tokens, encoding_failure\n"
@@ -3133,17 +3138,8 @@ def token_startup(target):
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     returns = "returns"
     suffix = "-clause-startup_model"
-    loop = "known.args.source.now known.loop-state.state _ known.loop-state.invariant"
+    loop = "known.args.source.now known.loop-state.state _ known.loop-state.invariant.0"
     proofs = {
-        "loop-state-init": """enter_loop known.args.source.now known.in_ok-state.field-0
-      known.check_text.result known.start_state-state.result
-      known.check_text.ensures.model known.start_state-state.ensures.model
-      (grind only known.in_ok-check_text.is) (grind only known.in_ok-state.is)
-      (grind only (known.check_text.ensures.value, known.in_ok-check_text.is))
-      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))""",
-        "loop-state-preserved": """keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new
-      known.loop-state.invariant (grind default_tactic) known.lex_step.ensures.levels
-      (grind default_tactic) (grind only (known.lex_step.ensures.model, known.in_ok-lex_step.is))""",
         returns + "-in_err-check_text" + suffix: """verified_tokens _ _ (text_failure known.args.source.now known.in_err-check_text.field-0
       known.check_text.result known.check_text.ensures.model (grind only known.in_err-check_text.is))
       (λ accepted. absurd (grind only (known.check_text.ensures.value.0, known.in_err-check_text.is, accepted.0)))""",
@@ -3154,7 +3150,7 @@ def token_startup(target):
       (encoding_failure known.args.source.now known.in_err-state.field-0
         (grind only (known.start_state-state.ensures.value, known.in_err-state.is)))""",
         returns + "-in_err-lex_step" + suffix: """stopped known.args.source.now known.loop-state.state
-      known.borrow-lex_step.new known.in_err-lex_step.field-0 known.loop-state.invariant
+      known.borrow-lex_step.new known.in_err-lex_step.field-0 known.loop-state.invariant.0
       (grind default_tactic) (grind only (known.lex_step.ensures.model, known.in_err-lex_step.is))""",
         returns + suffix: f"finished {loop}\n      known.finish.ensures.model (grind default_tactic)",
     }
@@ -3289,12 +3285,8 @@ def leading(target):
     }
     for ending, proof in proofs.items():
         goal = f"lexer-indentation-scan_indentation-loop-scan-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known =
-    ({proof}, grind default_tactic, grind default_tactic, grind default_tactic)
-"""
+        start = f"{goal} known =\n    ("
+        text = link.replace_once(text, start, f"{start}{proof},\n      ")
     lib.write_text(text)
     evidence = {"": """(inl (refl, elim known.not-then-end-len.branch [
         | inl way ↦ inl (grind default_tactic)
@@ -3377,14 +3369,8 @@ def dedent_loop(target):
     }
     for ending, proof in proofs.items():
         goal = f"lexer-indentation-lex_dedents-loop-state-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known =
-    ({proof},
-     grind default_tactic, grind default_tactic,
-     grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic)
-"""
+        start = f"{goal} known =\n    ("
+        text = link.replace_once(text, start, f"{start}{proof},\n      grind default_tactic, grind default_tactic,\n      ")
     lib.write_text(text)
 
 

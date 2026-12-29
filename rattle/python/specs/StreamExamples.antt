@@ -1,0 +1,203 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token,
+    EndOfFile, Newline, KwIf, Name, UnexpectedByte, Ellipsis, Equal, EqEqual, Comma, Dot,
+    Lpar, Rpar, Colon, UnclosedBracket, UnmatchedBracket
+from Rattle.seedbed_python.specs.Declaration use Initial, Ready
+from Rattle.seedbed_python.specs.EndOfInput use marker
+from Rattle.seedbed_python.specs.Identifier use Lex, eof, more, stop
+from Rattle.seedbed_python.specs.Keywords use kind_of
+from Rattle.seedbed_python.specs.Lines use between_tokens
+from Rattle.seedbed_python.specs.NameFile use first, following, entered
+from Rattle.seedbed_python.specs.NameToken use Candidate, emitted, Quote
+from Rattle.seedbed_python.specs.OperatorToken use read, emit, Candidate as Operator
+from Rattle.seedbed_python.specs.Operators use opened, closed
+from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.Tokenization use Run
+from Rattle.seedbed_python.specs.TokenStream use
+    Derives, exact, finish, gap_error, operator, unknown, delimiter, delimiter_error
+from RattleGenerated.Prelude use
+    Err, List, None, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ⊤
+from native.List use get_or, get_or-eq_default, replicate
+from std.List use [], ◌∷◌
+
+abbrev start : Lexer
+start = record {
+    pos = 0; depth = 0; at_line_start = true; line_has_token = false;
+    indent = record { tab_to_eight = 0; tab_as_one = 0 }; outer_indents = []; levels = 0;
+    brackets = []; contexts = []; context_levels = 0; tokens = []
+}
+
+abbrev Plain : List ℕ → Type 0
+Plain [] = ⊤
+Plain (b ∷ bs) = 32 ≤ b × ¬ (Quote b) × Plain bs
+
+at : (s : List ℕ) → Plain s → (i : ℕ) → i < length s →
+    32 ≤ get_or s i 0 × ¬ (Quote (get_or s i 0))
+at [] _ i h = absurd (grind only h)
+at (b ∷ bs) clean zero _ = (clean.0, clean.1)
+at (b ∷ bs) clean (suc n) h = at bs clean.2 n (grind only h)
+
+abbrev source : List ℕ → List ℕ
+source tail = 105 ∷ 102 ∷ 32 ∷ 120 ∷ tail
+
+abbrev after : List ℕ → Lexer
+after s = emitted s (record (emitted s (entered start) 2) { pos = 3 }) 4
+
+mod _ (tail : List ℕ) (clean : Plain (source tail)) where
+  unquoted : (q : ℕ) → ¬ (Quote (get_or (source tail) q 0))
+  unquoted q = grind only (at (source tail) clean q, get_or-eq_default (source tail) 0 {n = q})
+
+  pair : (out : Result (List Token) LexError) → Run false (source tail) out →
+      Valid (source tail) 0 (length (source tail)) → Lex (source tail) 3 (Ok 4) →
+      (expected : Result (List Token) LexError) →
+      Derives (source tail) expected (after (source tail)) → out ≡ expected
+  unfolding between_tokens
+  pair out checked valid second expected rest =
+      let s = source tail in
+      let init : Initial s start = (false, grind, refl) in
+      let ready : Ready s =
+        (false, grind, (None, (length s, ((grind, grind, λ i _ h. grind only (at s clean i h).0), grind),
+          inr ((0, grind, inl (inr (grind), refl)),
+            (false, (0, grind, grind), inl (inl refl, refl)))), refl)) in
+      let kw : Candidate s 0 = (refl, λ q _ _. unquoted q) in
+      let name : Candidate s 3 = (refl, λ q _ _. unquoted q) in
+      let word : Lex s 0 (Ok 2) =
+          (1, inl (grind), (grind, more {n = 1} (grind) (inl (grind)) (grind)
+            (stop (grind) (inl (grind))))) in
+      let mid = emitted s (entered start) 2 in
+      let next = following s mid refl refl 3 4 (grind) (grind) (grind) refl name second expected rest in
+      exact s expected start init
+        (first s start init (grind) kw 2 (grind) (grind) word expected next) out checked valid ready
+
+pub if_name : (out : Result (List Token) LexError) → Run false [ 105, 102, 32, 120 ] out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      marker Newline 4, marker EndOfFile 4 ]
+unfolding kind_of replicate
+if_name out checked =
+    let s = source [] in
+    let clean : Plain s = grind in
+    pair [] clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, eof (grind))) _ (finish (grind) refl)
+
+pub bad_join : (out : Result (List Token) LexError) → Run false [ 105, 102, 32, 120, 32, 32, 92 ] out →
+    out ≡ Err (UnexpectedByte 6)
+unfolding between_tokens
+bad_join out checked =
+    let tail = [ 32, 32, 92 ] in
+    let s = source tail in
+    let clean : Plain s = grind in
+    pair tail clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (gap_error s (after s) refl refl (grind) (UnexpectedByte 6) refl)
+
+pub ellipsis : (out : Result (List Token) LexError) → Run false (source [ 46, 46, 46 ]) out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      record { kind = Ellipsis; range = record { start = 4; end = 7 } },
+      marker Newline 7, marker EndOfFile 7 ]
+unfolding kind_of replicate between_tokens read
+ellipsis out checked =
+    let tail = [ 46, 46, 46 ] in
+    let s = source tail in
+    let clean : Plain s = grind in
+    pair tail clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (operator s (after s) refl refl 4 (grind) (grind) refl (grind) Ellipsis 3 refl _
+        (finish (grind) refl))
+
+pub adjacent : (out : Result (List Token) LexError) → Run false (source [ 61, 61, 61, 44, 46 ]) out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      record { kind = EqEqual; range = record { start = 4; end = 6 } },
+      record { kind = Equal; range = record { start = 6; end = 7 } },
+      record { kind = Comma; range = record { start = 7; end = 8 } },
+      record { kind = Dot; range = record { start = 8; end = 9 } },
+      marker Newline 9, marker EndOfFile 9 ]
+unfolding kind_of replicate between_tokens read
+adjacent out checked =
+    let tail = [ 61, 61, 61, 44, 46 ] in
+    let s = source tail in
+    let clean : Plain s = grind in
+    let eq = emit (after s) EqEqual 2 in
+    let single = emit eq Equal 1 in
+    let comma = emit single Comma 1 in
+    pair tail clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (operator s (after s) refl refl 4 (grind) (grind) refl (grind) EqEqual 2 refl _
+        (operator s eq refl refl 6 (grind) (grind) refl (grind) Equal 1 refl _
+          (operator s single refl refl 7 (grind) (grind) refl (grind) Comma 1 refl _
+            (operator s comma refl refl 8 (grind) (grind) refl (grind) Dot 1 refl _
+              (finish (grind) refl)))))
+
+pub unknown_symbol : (out : Result (List Token) LexError) → Run false (source [ 36 ]) out →
+    out ≡ Err (UnexpectedByte 4)
+unfolding between_tokens read
+unknown_symbol out checked =
+    let s = source [ 36 ] in
+    let clean : Plain s = grind in
+    pair [ 36 ] clean out checked (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      (1, inl (grind), (grind, stop (grind) (inl (grind)))) _
+      (unknown s (after s) refl refl 4 (grind) (grind) refl (grind) refl)
+
+pub decimal_point : ¬ (Operator [ 46, 53 ] 0)
+decimal_point = grind
+
+mod _ (rest : List ℕ) where
+  abbrev call : List ℕ
+  call = source (40 ∷ rest)
+
+  abbrev inside : Lexer
+  inside = opened (after call) Lpar 41
+
+  paren : (out : Result (List Token) LexError) → Run false call out → Plain call →
+      Valid call 0 (length call) → (expected : Result (List Token) LexError) →
+      Derives call expected inside → out ≡ expected
+  unfolding between_tokens
+  paren out checked clean valid expected tail =
+      pair (40 ∷ rest) clean out checked valid
+        (1, inl (grind), (grind, stop (grind) (inl (grind)))) expected
+        (delimiter call (after call) refl refl 4 (grind) (grind) refl (grind) inside refl expected tail)
+
+pub call_tokens : (out : Result (List Token) LexError) → Run false (call [ 32, 41, 58 ]) out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      record { kind = Name; range = record { start = 3; end = 4 } },
+      record { kind = Lpar; range = record { start = 4; end = 5 } },
+      record { kind = Rpar; range = record { start = 6; end = 7 } },
+      record { kind = Colon; range = record { start = 7; end = 8 } },
+      marker Newline 8, marker EndOfFile 8 ]
+unfolding kind_of replicate between_tokens
+call_tokens out checked =
+    let tail = [ 32, 41, 58 ] in
+    let s = call tail in
+    let x = inside tail in
+    let y = closed (record x { pos = 6 }) Rpar in
+    let clean : Plain s = grind in
+    paren tail out checked clean (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0) _
+      (delimiter s x refl refl 6 (grind) (grind) refl (grind) y refl _
+        (delimiter s y refl refl 7 (grind) (grind) refl (grind) (emit y Colon 1) refl _
+          (finish (grind) refl)))
+
+pub mismatch : (out : Result (List Token) LexError) → Run false (call [ 32, 93 ]) out →
+    out ≡ Err (UnmatchedBracket 6)
+unfolding between_tokens
+mismatch out checked =
+    let tail = [ 32, 93 ] in
+    let s = call tail in
+    let clean : Plain s = grind in
+    paren tail out checked clean (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0) _
+      (delimiter_error s (inside tail) refl refl 6 (grind) (grind) refl (grind)
+        (UnmatchedBracket 6) refl)
+
+pub unclosed : (out : Result (List Token) LexError) → Run false (call []) out →
+    out ≡ Err (UnclosedBracket 5)
+unclosed out checked =
+    let s = call [] in
+    let clean : Plain s = grind in
+    paren [] out checked clean (grind, grind, (s, grind, refl), λ i _ h. grind only (at s clean i h).0)
+      _ (finish (grind) refl)

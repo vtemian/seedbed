@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌
+from native.List use length
+from Rattle.seedbed_php.crate.given use check-children-given, check-spans-given, check-check_tokens-given
+from Rattle.seedbed_php.specs use Prefix, TokenPrefix
+from Rattle.seedbed_php.specs.Forest use Remaining
+
+abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
+check-children = record {
+  loop-pos = λ now. Remaining now.nodes.now now.lo now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
+check-spans = record {
+  loop-i = λ now. Prefix now.nodes.now now.size now.i;
+  loop-i-measure = λ now. length now.nodes - now.i;
+}
+
+abbrev pub check-check_tokens {𝓁} : check-check_tokens-given {𝓁, _}
+check-check_tokens = record {
+  loop-i = λ now. TokenPrefix now.tokens.now now.size now.i;
+  loop-i-measure = λ now. length now.tokens - now.i;
+}

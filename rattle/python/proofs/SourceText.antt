@@ -1,24 +1,16 @@
 from Rattle.core.specs.Lemmas.Text.Characters use utf8_of_ascii
-from Rattle.core.specs.Lemmas.Text.Utf8 use
-    first_out, spelled_out, utf8_after, utf8_append, utf8_encode, utf8_ended
-from Rattle.core.specs.Text.Utf8 use AreScalars, HasNo, IsFirst, IsUtf8, encode, encode_all
+from Rattle.core.specs.Lemmas.Text.Utf8 use first_out, spelled_out, utf8_append, utf8_encode
+from Rattle.core.specs.Text.Utf8 use HasNo, IsFirst, IsUtf8, encode
 from Rattle.seedbed_python.specs use BlockAt, ascii_block_iff
-from Rattle.seedbed_python.specs.SourceText use FirstError, Valid
+from Rattle.seedbed_python.specs.SourceText use FirstError, Valid, error_bound
 from Rattle.seedbed_python.specs.Utf8 use Multibyte, decode_first, first_decode
 from Rattle.seedbed_python.types use error-LexError as LexError
 from RattleGenerated.Prelude use
     List, [], drop, inl, inr, length, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use
     drop-drop, drop-take, get_elem?-eq-get_or, get_or, get_or-drop, get_or-eq_default, get_or_irrel,
-    get_or-take, lengths, take-add, take-append-drop, take-length, take_left
-from std.List use append_assoc
+    get_or-take, lengths, take-add, take_left
 from std.Path use subst, sym
-
-after_scalars : (cs rest : List ℕ) → AreScalars cs → IsUtf8 (encode_all cs ++ rest) → IsUtf8 rest
-after_scalars [] rest _ whole = whole
-after_scalars (c ∷ cs) rest valid whole =
-    after_scalars cs rest valid.1
-      (utf8_after c (encode_all cs ++ rest) (valid.0, append_assoc (encode c) (encode_all cs) rest) whole)
 
 mod _ (s : List ℕ) where
   abbrev span : ℕ → ℕ → List ℕ
@@ -41,15 +33,7 @@ mod _ (s : List ℕ) where
   earlier i j e before (k, after, bad) = (k, valid_append i j k before after, bad)
 
   pub no_error : (e : LexError) → FirstError s 0 e → ¬ (Valid s 0 (length s))
-  no_error e (i, before, (inside, inl nul)) whole =
-      grind only (nul.1, whole.3 i grind inside)
-  no_error e (i, before, (inside, inr malformed)) whole =
-      let all : IsUtf8 s = subst IsUtf8 (grind only (take-length s)) whole.2 in
-      let prefix : take i s ≡ encode_all before.2.0 = grind only before.2.2 in
-      let parts : s ≡ encode_all before.2.0 ++ drop i s =
-            grind only (prefix, take-append-drop i s) in
-      let rest = after_scalars before.2.0 (drop i s) before.2.1 (subst IsUtf8 parts all) in
-      grind only (inside, lengths, utf8_ended (drop i s) malformed.1 rest)
+  no_error e h whole = grind only (h.2.0, error_bound s e h (length s) whole)
 
   pub ascii : (i : ℕ) → i < length s → 0 < get_or s i 0 → get_or s i 0 < 128 → Valid s i (i + 1)
   ascii i inside positive small =

@@ -106,6 +106,11 @@ class NativeLexer(unittest.TestCase):
     def test_public_tokenizer(self):
         target, proofs = self.package(7, 23, 34)
         source = (target / "src/lexer.rt").read_text()
+        self.assertEqual(source.count("ghost { use Rattle.seedbed_python.specs.NativeEntry as entryRef };"), 1)
+        original = (link.RATTLE / "src/lexer.rt").read_text()
+        for line in original.splitlines():
+            if line.startswith("ghost {"):
+                self.assertEqual(source.splitlines().count(line), 1)
         self.assertIn("entryRef.Rejects source.now e", source)
         self.assertIn("reject_model known.args.source.now known.in_err-check_text.field-0", proofs)
         self.assertIn("known.check_text.ensures.value, known.in_err-check_text.is", proofs)

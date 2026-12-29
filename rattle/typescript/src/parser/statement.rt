@@ -282,7 +282,7 @@ fn tag_error(p: &Parser, first: usize, depth: usize, error: Diagnostic) -> Diagn
 }
 
 #[total]
-fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
+pub(super) fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
     ensures { result ≡ forms.nameError head start p.now }
 {
     let code = match head {

@@ -1,0 +1,143 @@
+// Syntax checks in Zend's reduction actions, indexed by productions.tsv.
+use super::{Diagnostic, Node, PRODUCTION};
+use crate::kind::*;
+
+const CLASS: usize = 199;
+const ANONYMOUS: usize = 200;
+const PARAMETER: usize = 269;
+const PROPERTY: usize = 354;
+const METHOD: usize = 357;
+const CONSTANT: usize = 359;
+const HOOK: usize = 384;
+
+fn error(node: Node) -> Diagnostic {
+    Diagnostic { kind: node.kind, offset: node.start }
+}
+
+fn allowed(target: usize, kind: usize) -> bool {
+    if target == ANONYMOUS { return kind == T_READONLY; }
+    match kind {
+        T_FINAL => true,
+        T_ABSTRACT => matches!(target, CLASS | METHOD | PROPERTY),
+        T_READONLY => matches!(target, CLASS | PROPERTY | PARAMETER),
+        T_STATIC => matches!(target, METHOD | PROPERTY),
+        T_PRIVATE..=T_PUBLIC => target != HOOK,
+        T_PRIVATE_SET..=T_PUBLIC_SET => matches!(target, PROPERTY | PARAMETER),
+        _ => false,
+    }
+}
+
+// One bit per mutually exclusive group. Visibility and setter visibility
+// are independent, while abstract and final cannot coexist.
+fn group(kind: usize) -> usize {
+    match kind {
+        T_PRIVATE..=T_PUBLIC => 1,
+        T_PRIVATE_SET..=T_PUBLIC_SET => 2,
+        T_ABSTRACT | T_FINAL => 4,
+        T_STATIC => 8,
+        _ => 16,
+    }
+}
+
+fn modifiers(nodes: &[Node], target: usize) -> Result<(), Diagnostic> {
+    let mut seen = 0;
+    for node in nodes {
+        if node.kind < PRODUCTION {
+            let bit = group(node.kind);
+            if !allowed(target, node.kind) || seen & bit != 0 {
+                return Err(error(*node));
+            }
+            seen |= bit;
+        }
+    }
+    Ok(())
+}
+
+fn literal(nodes: &[Node], mut expr: usize) -> bool {
+    // Parentheses preserve a literal. Unary signs and concatenation do not.
+    while nodes[expr].kind == PRODUCTION + 472 { expr -= 2; }
+    if nodes[expr].kind != PRODUCTION + 488 { return false; }
+    match nodes[expr - 1].kind - PRODUCTION {
+        536..=539 => true, // numbers and uninterpolated heredocs
+        541 => nodes[expr - 2].kind == PRODUCTION + 534, // quoted string
+        _ => false,
+    }
+}
+
+fn encoding(source: &[u8], nodes: &[Node]) -> Result<(), Diagnostic> {
+    // At $@3 the last two roots are const_list and ')'. Each const_decl
+    // ends in expr and the empty backup_doc_comment.
+    let mut list = nodes.len() - 2;
+    loop {
+        let decl = list - 1;
+        let name = nodes[nodes[decl].first];
+        if source[name.start..name.end].eq_ignore_ascii_case(b"encoding") && !literal(nodes, decl - 2) {
+            return Err(error(nodes[nodes[decl - 2].first]));
+        }
+        if nodes[list].kind == PRODUCTION + 144 { return Ok(()); }
+        list = nodes[decl].first - 2;
+    }
+}
+
+pub(super) fn check(source: &[u8], nodes: &[Node], rule: usize, first: usize) -> Result<(), Diagnostic> {
+    match rule {
+        19 if nodes[first].kind == T_OPEN_TAG_WITH_ECHO => Err(error(nodes[first])),
+        150 => Err(error(nodes[first])), // nested __halt_compiler
+        169 => encoding(source, nodes),
+        ANONYMOUS | 201 => modifiers(&nodes[first..], ANONYMOUS),
+        CLASS | PARAMETER | PROPERTY | METHOD | CONSTANT | HOOK => modifiers(&nodes[first..], rule),
+        347 | 348 => {
+            // trait_method_reference 'as' member_modifier [identifier]
+            let last = nodes.len() - 1;
+            let modifier = if rule == 347 { nodes[last].first - 1 } else { last };
+            modifiers(&nodes[nodes[modifier].first..=modifier], METHOD)
+        }
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{kind::*, parse};
+
+    #[test]
+    fn class_modifiers() {
+        assert!(parse(b"<?php abstract readonly class C {}").is_ok());
+        assert!(parse(b"<?php final abstract class C {}").is_err());
+        assert!(parse(b"<?php new readonly class {};").is_ok());
+        assert!(parse(b"<?php new final class {};").is_err());
+        assert!(parse(b"<?php new readonly readonly class {};").is_err());
+    }
+
+    #[test]
+    fn modifier_targets() {
+        assert!(parse(b"<?php class C { public private(set) int $x; }").is_ok());
+        assert!(parse(b"<?php class C { public(set) protected(set) int $x; }").is_err());
+        assert!(parse(b"<?php class C { readonly function f() {} }").is_err());
+        assert!(parse(b"<?php class C { static const A = 0; }").is_err());
+        assert!(parse(b"<?php class C { public int $x { final get => 1; } }").is_ok());
+        assert!(parse(b"<?php class C { public int $x { public get => 1; } }").is_err());
+        assert!(parse(b"<?php function f(public readonly int $x) {}").is_ok());
+        assert!(parse(b"<?php function f(static int $x) {}").is_err());
+        let Err(d) = parse(b"<?php class C { public private $x; }") else { panic!("expected duplicate visibility"); };
+        assert_eq!(d.kind, T_PRIVATE);
+        assert_eq!(d.offset, 23);
+    }
+
+    #[test]
+    fn aliases_use_method_modifiers() {
+        assert!(parse(b"<?php class C { use T { a as protected; b as final c; } }").is_ok());
+        assert!(parse(b"<?php class C { use T { a as readonly; } }").is_err());
+        assert!(parse(b"<?php class C { use T { a as public(set) c; } }").is_err());
+    }
+
+    #[test]
+    fn encoding_declaration() {
+        assert!(parse(b"<?php declare(ticks=A, Encoding=(('utf8')));").is_ok());
+        assert!(parse(b"<?php declare(encoding=<<<E\nabc\nE\n);").is_ok());
+        assert!(parse(b"<?php const encoding = foo;").is_ok());
+        assert!(parse(b"<?php declare(encoding=1+2, ticks=1);").is_err());
+        assert!(parse(b"<?php declare(ticks=1, encoding=true);").is_err());
+        assert!(parse(b"<?php declare(encoding=\"$x\");").is_err());
+    }
+}

@@ -1,0 +1,181 @@
+#![dialect(Rust)]
+
+use super::*;
+use super::types::lifetime;
+
+impl<'a> Parser<'a> {
+    pub(super) fn block_like(&self) -> bool {
+        matches!(self.nodes[self.nodes.len() - 1].kind, BRACED_MACRO..=CONST_BLOCK)
+    }
+
+    fn local_item(&self) -> bool {
+        match self.kind() {
+            PUB_KW | FN_KW | MOD_KW | USE_KW | EXTERN_KW | STRUCT_KW | TRAIT_KW |
+            TYPE_KW | ENUM_KW | IMPL_KW | STATIC_KW => true,
+            CONST_KW | UNSAFE_KW => self.look(1) != LBRACE,
+            ASYNC_KW => matches!(self.look(1), FN_KW | UNSAFE_KW),
+            IDENT => self.word(b"macro_rules") || (self.word(b"union") && name(self.look(1))),
+            _ => false,
+        }
+    }
+
+    pub(super) fn block(&mut self) -> Step {
+        self.enter()?;
+        let m = self.mark();
+        self.need(LBRACE)?;
+        self.attrs(true)?;
+        while !self.eat(RBRACE) {
+            if self.eat(SEMI) { continue; }
+            self.attrs(false)?;
+            let stmt = self.mark();
+            if self.eat(LET_KW) {
+                self.pattern(false)?;
+                if self.eat(COLON) { self.ty()?; }
+                if self.eat(EQ) {
+                    self.expr(1, true)?;
+                    if self.eat(ELSE_KW) { self.block()?; }
+                }
+                self.need(SEMI)?;
+                self.finish(stmt, LET_STMT);
+            } else if self.local_item() {
+                self.item(0)?;
+            } else {
+                self.expr(0, true)?;
+                if self.eat(SEMI) {
+                    self.finish(stmt, EXPR_STMT);
+                } else if self.kind() != RBRACE {
+                    if !self.block_like() { return Err(self.error(7)); }
+                    self.finish(stmt, EXPR_STMT);
+                }
+            }
+        }
+        self.finish(m, BLOCK);
+        self.depth -= 1;
+        Ok(())
+    }
+
+    fn arms(&mut self) -> Step {
+        self.need(LBRACE)?;
+        self.attrs(true)?;
+        while self.kind() != RBRACE {
+            self.attrs(false)?;
+            let m = self.mark();
+            self.pattern(true)?;
+            if self.eat(IF_KW) { self.expr(1, true)?; }
+            self.need(FAT_ARROW)?;
+            self.expr(0, true)?;
+            let block = self.block_like();
+            self.finish(m, MATCH_ARM);
+            if !self.eat(COMMA) && !block { break; }
+        }
+        self.need(RBRACE)
+    }
+
+    fn closure(&mut self, records: bool) -> Step {
+        self.eat(MOVE_KW);
+        if !self.split(BAR) { return Err(self.error(13)); }
+        while self.kind() != BAR {
+            self.attrs(false)?;
+            let m = self.mark();
+            self.pattern(false)?;
+            if self.eat(COLON) { self.ty()?; }
+            self.finish(m, PARAMETER);
+            if !self.eat(COMMA) { break; }
+        }
+        if !self.split(BAR) { return Err(self.error(13)); }
+        if self.eat(ARROW) {
+            self.ty()?;
+            self.block()
+        } else { self.expr(1, records) }
+    }
+
+    pub(super) fn control(&mut self, records: bool) -> Result<usize, Diagnostic> {
+        let k = self.kind();
+        if lifetime(k) {
+            self.bump();
+            self.need(COLON)?;
+            if !matches!(self.kind(), FOR_KW | LOOP_KW | WHILE_KW | LBRACE) {
+                return Err(self.error(13));
+            }
+            self.expr(0, records)?;
+            return Ok(LABELED);
+        }
+        if matches!(k, BAR | OR | ASYNC_KW | MOVE_KW) {
+            if self.eat(ASYNC_KW) && (self.kind() == LBRACE ||
+                (self.kind() == MOVE_KW && self.look(1) == LBRACE)) {
+                self.eat(MOVE_KW);
+                self.block()?;
+                return Ok(ASYNC);
+            }
+            self.closure(records)?;
+            return Ok(CLOSURE);
+        }
+        self.bump();
+        match k {
+            RETURN_KW | CONTINUE_KW | BREAK_KW => {
+                if k != RETURN_KW && lifetime(self.kind()) { self.bump(); }
+                if k != CONTINUE_KW && !self.ended(records) { self.expr(1, records)?; }
+                Ok(JUMP)
+            }
+            LET_KW => {
+                self.pattern(true)?;
+                self.need(EQ)?;
+                self.expr(5, records)?;
+                Ok(LET_EXPR)
+            }
+            IF_KW => {
+                self.expr(1, false)?;
+                self.block()?;
+                if self.eat(ELSE_KW) {
+                    if self.kind() == IF_KW { self.expr(0, records)?; }
+                    else { self.block()?; }
+                }
+                Ok(IF)
+            }
+            MATCH_KW => {
+                self.expr(1, false)?;
+                self.arms()?;
+                Ok(MATCH)
+            }
+            FOR_KW => {
+                self.pattern(false)?;
+                self.need(IN_KW)?;
+                self.expr(1, false)?;
+                self.block()?;
+                Ok(FOR)
+            }
+            WHILE_KW => {
+                self.expr(1, false)?;
+                self.block()?;
+                Ok(WHILE)
+            }
+            _ => {
+                self.block()?;
+                Ok(match k { UNSAFE_KW => UNSAFE, CONST_KW => CONST_BLOCK, _ => LOOP })
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn block_expressions() {
+        let s = b"fn f(v: Option<i32>)->i32 { let Some(x) = v else { return 0 }; x + 1 }";
+        assert!(parse(s).is_ok());
+        let s = b"fn f() { 'outer: for x in 0..10 { if x == 3 { break 'outer; } } loop { break; } }";
+        assert!(parse(s).is_ok());
+        let s = b"fn f() { match x { Some(y) if y>0 => y, 0..=4 | 9 => {} _ => return } }";
+        assert!(parse(s).is_ok());
+        let s = b"async fn f(){ let g = move |x: i32| -> i32 {x+1}; async move { g(2) }.await }";
+        assert!(parse(s).is_ok());
+        assert!(parse(b"fn f(){ if let Some(y) = x && y > 0 { y } else { 0 } }").is_ok());
+        assert!(parse(b"fn f(){ let x = ; }").is_err());
+        assert!(parse(b"fn f(){ f() g() }").is_err());
+        assert!(parse(b"fn f(){ if {} }").is_err());
+        assert!(parse(b"fn f(){ match x { y =>, } }").is_err());
+        assert!(parse(b"fn f(){ for i 0..10 {} }").is_err());
+    }
+}

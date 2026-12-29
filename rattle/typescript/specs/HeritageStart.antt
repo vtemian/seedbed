@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.TokenEvidence use one, two
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+use Rattle.seedbed_typescript.specs.CompilerTokens as ts
+
+abbrev pub Named : Parser → Type 0
+Named p = p.token.kind ≤ 166 × ts.IsBindingIdentifier p.token.kind ×
+    ¬ (ts.IsImplementsClause p.token.kind (one p).kind)
+
+abbrev pub Object : Parser → Type 0
+Object p = ts.IsValidHeritageClauseObjectLiteral (one p).kind (two p).kind
+
+abbrev pub Expression : Parser → Type 0
+Expression p = ts.IsStartOfExpression p.generator p.in_async p.no_in (one p).kind (two p).kind
+
+abbrev pub Left : Parser → Type 0
+Left p = Kind p.token.kind × ts.IsStartOfLeftHandSideExpression p.generator p.in_async p.token.kind (one p).kind
+
+abbrev pub Start : Parser → Type 0
+Start p = (p.token.kind ≡ 19 × Object p) ⊎ (p.token.kind ≡ 119 × ¬ Expression p) ⊎
+    (¬ (p.token.kind ≡ 19) × ¬ (p.token.kind ≡ 119) × Left p)

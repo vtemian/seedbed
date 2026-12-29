@@ -1,0 +1,118 @@
+use crate::kind::EOF;
+use crate::{Diagnostic, Node, SOURCE_FILE, Token, parse, tokenize};
+
+ghost { use Rattle.seedbed_php.specs.Forest as forest };
+
+#[total]
+pub fn check_tokens(tokens: &[Token], size: usize) -> bool
+    ensures { (result ≡ true) ↔ specs.Stream tokens.now size }
+{
+    if tokens.is_empty() { return false; }
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = tokens[i];
+        if t.start > t.end || t.end > size { return false; }
+        if i == 0 && t.start != 0 { return false; }
+        if i > 0 && tokens[i - 1].end != t.start { return false; }
+        if i < tokens.len() - 1 && t.kind == EOF { return false; }
+        i += 1;
+    }
+    let eof = tokens[tokens.len() - 1];
+    eof.kind == EOF && eof.start == size && eof.end == size
+}
+
+pub fn tokenize_checked(source: &[u8]) -> Option<Vec<Token>>
+    ensures { (ts : List types.lexer-Token) → result ≡ Some ts → specs.Stream ts (length source.now) }
+{
+    let tokens = tokenize(source);
+    if check_tokens(&tokens, source.len()) { Some(tokens) } else { None }
+}
+
+#[total]
+fn children(nodes: &[Node], lo: usize, hi: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × forest.Layout nodes.now hi }
+    ensures { (result ≡ true) ↔ forest.Forest nodes.now lo hi }
+{
+    let mut pos = hi;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        if n.first < lo {
+            return false;
+        }
+        pos = n.first;
+    }
+    true
+}
+
+#[total]
+fn spans(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ specs.Prefix nodes.now size (length nodes.now) }
+{
+    let mut i = 0;
+    while i < nodes.len() {
+        let n = nodes[i];
+        if n.first > i || n.start > n.end || n.end > size {
+            return false;
+        }
+        if !children(nodes, n.first, i) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+pub fn check(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ specs.File nodes.now size }
+{
+    let count = nodes.len();
+    if count < 2 || !spans(nodes, size) {
+        return false;
+    }
+    let root = nodes[count - 1];
+    let eof = nodes[count - 2];
+    root.kind == SOURCE_FILE && root.first == 0 && root.start == 0 && root.end == size
+        && eof.kind == EOF && eof.start == size && eof.end == size && eof.first == count - 2
+}
+
+pub fn parse_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures { (ns : List types.parser-Node) → result ≡ Ok ns → specs.File ns (length source.now) }
+{
+    let nodes = parse(source)?;
+    if check(&nodes, source.len()) {
+        Ok(nodes)
+    } else {
+        Err(Diagnostic { kind: SOURCE_FILE, offset: source.len() })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_byte_coverage() {
+        let Some(mut t) = tokenize_checked(b"<?php 1;") else { panic!("token layout"); };
+        assert!(!check_tokens(&t, 9));
+        t[1].start += 1;
+        assert!(!check_tokens(&t, 8));
+        t[1].start -= 1;
+        t[1].kind = EOF;
+        assert!(!check_tokens(&t, 8));
+        assert!(tokenize_checked(b"").is_some());
+    }
+
+    #[test]
+    fn postorder_forests() {
+        let Ok(mut n) = parse_checked(b"<?php 1;") else { panic!("tree layout"); };
+        let eof = n.len() - 2;
+        assert!(!check(&n, 7));
+        n[eof].first = 1;
+        assert!(!check(&n, 8));
+        n[eof].first = eof;
+        n[1].end = 9;
+        assert!(!check(&n, 8));
+        assert!(parse_checked(b"").is_ok());
+    }
+}

@@ -12,6 +12,7 @@ use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
+use Rattle.seedbed_typescript.specs.HeritageResult as ancestry
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
@@ -542,6 +543,30 @@ parser-expression-parse_heritage-returns-clause-derivation known =
     (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements),
         (grind, λ fresh angle. grind with_elements))
 
+pub parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar-goal
+parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-in_err-parse_chain-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar-goal
+parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar-goal
+parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-clause-grammar :
+    needs.parser-expression-parse_heritage-returns-clause-grammar-goal
+parser-expression-parse_heritage-returns-clause-grammar known =
+    let d = parser-expression-parse_heritage-returns-clause-derivation known in
+    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+
 pub parser-expression-parse_heritage-returns-clause-fields :
     needs.parser-expression-parse_heritage-returns-clause-fields-goal
 parser-expression-parse_heritage-returns-clause-fields known =
@@ -606,6 +631,36 @@ pub parser-declaration-heritage-returns-clause-derivation :
     needs.parser-declaration-heritage-returns-clause-derivation-goal
 parser-declaration-heritage-returns-clause-derivation known =
     rw known.end-p (rule.end-clauses known.loop-p.invariant.2.0 (grind), known.loop-p.invariant.2.1)
+
+pub parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar :
+    needs.parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar-goal
+parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar known =
+    let d = parser-declaration-heritage-returns-in_err-parse_heritage-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-heritage-returns-in_err-progress-clause-grammar-goal
+parser-declaration-heritage-returns-in_err-progress-clause-grammar known =
+    let d = parser-declaration-heritage-returns-in_err-progress-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-then-not-base_end-clause-grammar :
+    needs.parser-declaration-heritage-returns-then-not-base_end-clause-grammar-goal
+parser-declaration-heritage-returns-then-not-base_end-clause-grammar known =
+    let d = parser-declaration-heritage-returns-then-not-base_end-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-in_err-progress-2-clause-grammar :
+    needs.parser-declaration-heritage-returns-in_err-progress-2-clause-grammar-goal
+parser-declaration-heritage-returns-in_err-progress-2-clause-grammar known =
+    let d = parser-declaration-heritage-returns-in_err-progress-2-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+
+pub parser-declaration-heritage-returns-clause-grammar :
+    needs.parser-declaration-heritage-returns-clause-grammar-goal
+parser-declaration-heritage-returns-clause-grammar known =
+    let d = parser-declaration-heritage-returns-clause-derivation known in
+    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
 
 pub parser-declaration-heritage-returns-clause-fields :
     needs.parser-declaration-heritage-returns-clause-fields-goal

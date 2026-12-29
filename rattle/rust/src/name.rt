@@ -1,0 +1,92 @@
+#![dialect(Rust)]
+
+use crate::ascii::{byte_at, is_start, scan_part};
+use crate::unicode::{PART, START};
+
+#[total]
+pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize)
+    ensures { 0 < result.1 × (i < length s.now → i + result.1 ≤ length s.now) }
+{
+    let b = byte_at(s, i);
+    let (width, payload, min) = match b {
+        0..=127 => return (u32::from(b), 1),
+        194..=223 => (2, b - 192, 128),
+        224..=239 => (3, b - 224, 2048),
+        240..=244 => (4, b - 240, 65536),
+        _ => return (0xfffd, 1),
+    };
+    if i >= s.len() || s.len() - i < width {
+        return (0xfffd, 1);
+    }
+    let mut j = 1;
+    let mut value = u32::from(payload);
+    while j < width {
+        let c = s[i + j];
+        if !matches!(c, 128..=191) {
+            return (0xfffd, 1);
+        }
+        value = value * 64 + u32::from(c - 128);
+        j += 1;
+    }
+    if value < min || value > 0x10ffff || matches!(value, 0xd800..=0xdfff) {
+        return (0xfffd, 1);
+    }
+    (value, width)
+}
+
+#[total]
+fn contains(ranges: &[(u32, u32)], c: u32) -> bool
+{
+    let mut lo = 0;
+    let mut hi = ranges.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let (a, b) = ranges[mid];
+        if c < a {
+            hi = mid;
+        } else if c > b {
+            lo = mid + 1;
+        } else {
+            return true;
+        }
+    }
+    false
+}
+
+pub(crate) fn starts(s: &[u8], i: usize) -> bool {
+    let b = byte_at(s, i);
+    is_start(b) || (b >= 128 && contains(&START, decode(s, i).0))
+}
+
+pub(crate) fn word(s: &[u8], start: usize) -> usize {
+    let mut i = scan_part(s, start);
+    while i < s.len() && s[i] >= 128 {
+        let (c, width) = decode(s, i);
+        if !contains(&PART, c) {
+            break;
+        }
+        i = scan_part(s, i + width);
+    }
+    i
+}
+
+pub(crate) fn suffix(s: &[u8], i: usize) -> usize {
+    if starts(s, i) { word(s, i) } else { i }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode, starts, suffix};
+
+    #[test]
+    fn unicode_identifier_boundaries() {
+        let s = b"\xce\x94a\xcc\x81\xf0\x9f\x98\x80";
+        assert!(starts(s, 0));
+        assert_eq!(suffix(s, 0), 5);
+        assert!(!starts(s, 3));
+        assert!(!starts(s, 5));
+        assert_eq!(decode(s, 5), (0x1f600, 4));
+        assert_eq!(decode(b"\xed\xa0\x80", 0), (0xfffd, 1));
+        assert_eq!(decode(b"\xf0\x90", 0), (0xfffd, 1));
+    }
+}

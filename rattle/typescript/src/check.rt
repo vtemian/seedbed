@@ -20,6 +20,7 @@ ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
 ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
 ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
 ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
+ghost { use Rattle.seedbed_typescript.specs.FileContract as file_contract };
 ghost { use Rattle.seedbed_typescript.specs.Language as language };
 ghost { use Rattle.seedbed_typescript.specs.CheckedFile as checkedfile };
 ghost { use Rattle.seedbed_typescript.specs.VerdictProof as verdict };
@@ -203,6 +204,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures exact { agreement.Exact program.Checked source.now tsx result }
     ensures stable { limits.AfterCheck source.now tsx result }
     ensures settled { computed.AfterCheck source.now tsx result }
+    ensures grammar { file_contract.Checked 256 source.now tsx result }
     ensures language { language.AfterCheck source.now tsx result }
     ensures verified { checkedfile.Agrees source.now tsx result }
     ensures verdict { program.Verdict source.now tsx result }
@@ -263,6 +265,7 @@ pub fn parse_declaration_file_checked(source: &[u8]) -> Result<Vec<Node>, Diagno
     ensures exact { agreement.Exact (ambient.Checked 256) source.now false result }
     ensures stable { limits.Stable ambient.Checked source.now false result }
     ensures settled { ambient.AfterCheck source.now false result }
+    ensures grammar { file_contract.DeclarationChecked 256 source.now false result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes →

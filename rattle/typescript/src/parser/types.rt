@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
 ghost { use Rattle.seedbed_typescript.specs.TypeTemplateResult as template_result };
 ghost { use Rattle.seedbed_typescript.specs.AssertionResult as assertion_result };
 ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
@@ -24,6 +25,7 @@ ghost { use Rattle.seedbed_typescript.specs.GenericHead as generic_head };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.AnnotationProduction as typed_annotation };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
+ghost { use Rattle.seedbed_typescript.specs.IndexResult as indexed };
 ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
@@ -1437,6 +1439,7 @@ pub(super) fn context_name(p: &Parser, k: usize) -> bool
 #[total]
 pub(super) fn is_index_signature(p: &Parser) -> bool
     ensures prediction { predict.Index p.now result }
+    ensures lookahead { (result ≡ true) ↔ member_choice.Index p.now }
 {
     if !p.at(OPEN_BRACKET) {
         return false;
@@ -1460,6 +1463,7 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
 #[total]
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.IndexSignature mark p.old p.new result }
+    ensures grammar { indexed.Result 256 mark p.old p.new result }
     ensures fields { result ≡ Ok tt → properties.IndexField 256 mark p.old p.new }
     ensures compiler { result ≡ Ok tt → checked_members.Indexed 256 mark p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 182 p.new × length p.old.nodes < length p.new.nodes }

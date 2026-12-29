@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, length, ◌+◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Emit
+from Rattle.seedbed_typescript.specs.MemberStart use Verdict
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ExplicitSemicolon
+from Rattle.seedbed_typescript.specs.ModifierStart use Block
+from Rattle.seedbed_typescript.specs.FunctionGrammar use Star
+from Rattle.seedbed_typescript.specs.ConstructorName use Quoted
+from Rattle.seedbed_typescript.specs.ConstructorText use Spells
+from Rattle.seedbed_typescript.specs.AtomDecision use following
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.TokenEvidence use one, two, three
+use Rattle.seedbed_typescript.specs.CompilerTokens as ts
+
+abbrev pub Nonempty : Parser → Type 0
+Nonempty a = Verdict a true × ¬ ExplicitSemicolon a.token.kind
+
+abbrev pub Missing : Parser → Parser → Type 0
+Missing a p = ¬ (length p.nodes ≡ length a.nodes) ×
+    ¬ ts.CanFollowGetOrSetKeyword p.token.kind × ¬ (p.token.kind ≡ 42)
+
+abbrev pub Keyed : Parser → Parser → Type 0
+Keyed a p = Nonempty a × ¬ Block p × ¬ Missing a p
+
+abbrev pub Index : Parser → Type 0
+Index p = ts.IsIndexSignature p.generator p.in_async p.token.kind (one p).kind (two p).kind (three p).kind
+
+abbrev pub Accessor : Parser → Parser → ℕ → Type 0
+Accessor p q k =
+    let getter = p.token.kind ≡ 139 × ts.CanFollowGetOrSetKeyword (following p) in
+    let setter = p.token.kind ≡ 153 × ts.CanFollowGetOrSetKeyword (following p) in
+    (getter × k ≡ 178 × q ≡ next p) ⊎ (setter × k ≡ 179 × q ≡ next p) ⊎
+    (¬ getter × ¬ setter × k ≡ 175 × q ≡ p)
+
+abbrev pub Named : Parser → Parser → Parser → ℕ → Type 0
+Named a p q k = Keyed a p × ¬ Index p × Accessor p q k
+
+abbrev pub Ordinary : Parser → Parser → Bool → Parser → Type 0
+Ordinary a p gen q = Named a p p 175 × Star gen p q
+
+abbrev pub Constructor : Bool → Parser → Type 0
+Constructor gen q = gen ≡ false × ((q.token.kind ≡ 137) ⊎
+    (Quoted q × Spells q.source.now (q.token.end - 1) (q.token.start + 1) 0 × following q ≡ 21))
+
+abbrev pub Key : Bool → Parser → Parser → Bool → Parser → Type 0
+Key gen q x opt y =
+    ¬ Constructor gen q × ((x.token.kind ≡ 58 × opt ≡ true × Emit 58 x y) ⊎
+        (¬ (x.token.kind ≡ 58) × opt ≡ false × y ≡ x))
+
+abbrev pub Callable : Bool → Parser → Type 0
+Callable gen y = (y.token.kind ≡ 21) ⊎ (y.token.kind ≡ 30) ⊎ (gen ≡ true)

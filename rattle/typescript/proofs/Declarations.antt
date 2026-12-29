@@ -13,6 +13,9 @@ use Rattle.seedbed_typescript.specs.VariableFields 256 as variables
 use Rattle.seedbed_typescript.specs.VariableListFields 256 as lists
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
+use Rattle.seedbed_typescript.specs.HeritageDecision 256 as heritage
+use Rattle.seedbed_typescript.specs.MemberStartProof as member-start
+use Rattle.seedbed_typescript.specs.MemberChoiceProof 256 as member-choice
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DeclarationKinds 256 as origins
 use Rattle.seedbed_typescript.specs.MemberFields 256 as members
@@ -201,6 +204,26 @@ pub parser-declaration-class_start-loop-token-preserved :
 parser-declaration-class_start-loop-token-preserved known =
     predict.skip-modifier known.loop-token.invariant (grind) (grind) known.scan_at-next.ensures.trace
 
+pub parser-declaration-class_start-returns-then-k-eq42-clause-lookahead :
+    needs.parser-declaration-class_start-returns-then-k-eq42-clause-lookahead-goal
+parser-declaration-class_start-returns-then-k-eq42-clause-lookahead known =
+    (member-start.start known.args.p.now _).0 (grind)
+
+pub parser-declaration-class_start-returns-then-matches-2-clause-lookahead :
+    needs.parser-declaration-class_start-returns-then-matches-2-clause-lookahead-goal
+parser-declaration-class_start-returns-then-matches-2-clause-lookahead known =
+    (member-start.start known.args.p.now _).0 (grind)
+
+pub parser-declaration-class_start-returns-then-matches-3-clause-lookahead :
+    needs.parser-declaration-class_start-returns-then-matches-3-clause-lookahead-goal
+parser-declaration-class_start-returns-then-matches-3-clause-lookahead known =
+    (member-start.start known.args.p.now _).0 (grind)
+
+pub parser-declaration-class_start-returns-clause-lookahead :
+    needs.parser-declaration-class_start-returns-clause-lookahead-goal
+parser-declaration-class_start-returns-clause-lookahead known =
+    (member-start.start known.args.p.now _).0 (grind)
+
 pub parser-declaration-class_member-returns-then-not-class_start-clause-derivation :
     needs.parser-declaration-class_member-returns-then-not-class_start-clause-derivation-goal
 parser-declaration-class_member-returns-then-not-class_start-clause-derivation known =
@@ -287,6 +310,96 @@ parser-declaration-class_member-returns-clause-derivation known =
         {q = known.borrow-take.new} {x = known.borrow-parse_property_name-2.new}
         {y = known.borrow-take-2.new} (grind) (grind) (grind) (grind)) (grind)
 
+pub parser-declaration-class_member-returns-then-not-class_start-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-not-class_start-clause-grammar-goal
+parser-declaration-class_member-returns-then-not-class_start-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-not-class_start-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-eat-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-eat-clause-grammar-goal
+parser-declaration-class_member-returns-then-eat-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-eat-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-in_err-asynchronous-clause-grammar :
+    needs.parser-declaration-class_member-returns-in_err-asynchronous-clause-grammar-goal
+parser-declaration-class_member-returns-in_err-asynchronous-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-in_err-parse_block-clause-grammar :
+    needs.parser-declaration-class_member-returns-in_err-parse_block-clause-grammar-goal
+parser-declaration-class_member-returns-in_err-parse_block-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-in_err-parse_block-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-nth-eq19-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-nth-eq19-clause-grammar-goal
+parser-declaration-class_member-returns-then-nth-eq19-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-nth-eq19-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-not-matches-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-not-matches-clause-grammar-goal
+parser-declaration-class_member-returns-then-not-matches-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-not-matches-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-is_index_signature-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-is_index_signature-clause-grammar-goal
+parser-declaration-class_member-returns-then-is_index_signature-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-is_index_signature-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-in_err-parse_property_name-clause-grammar :
+    needs.parser-declaration-class_member-returns-in_err-parse_property_name-clause-grammar-goal
+parser-declaration-class_member-returns-in_err-parse_property_name-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-in_err-parse_property_name-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-method-ne175-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-method-ne175-clause-grammar-goal
+parser-declaration-class_member-returns-then-method-ne175-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-method-ne175-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-constructor_name-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-constructor_name-clause-grammar-goal
+parser-declaration-class_member-returns-then-constructor_name-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-constructor_name-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-grammar :
+    needs.parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-grammar-goal
+parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-at-clause-grammar :
+    needs.parser-declaration-class_member-returns-then-at-clause-grammar-goal
+parser-declaration-class_member-returns-then-at-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-clause-grammar :
+    needs.parser-declaration-class_member-returns-clause-grammar-goal
+parser-declaration-class_member-returns-clause-grammar known =
+    checked-phrase.member (parser-declaration-class_member-returns-clause-derivation known).1
+
+pub parser-declaration-base_start-returns-then-k-eq19-clause-lookahead :
+    needs.parser-declaration-base_start-returns-then-k-eq19-clause-lookahead-goal
+parser-declaration-base_start-returns-then-k-eq19-clause-lookahead known =
+    heritage.forward known.args.p.now _ (grind)
+
+pub parser-declaration-base_start-returns-then-k-eq102-clause-lookahead :
+    needs.parser-declaration-base_start-returns-then-k-eq102-clause-lookahead-goal
+parser-declaration-base_start-returns-then-k-eq102-clause-lookahead known =
+    heritage.forward known.args.p.now _ (grind)
+
+pub parser-declaration-base_start-returns-then-next-eq102-clause-lookahead :
+    needs.parser-declaration-base_start-returns-then-next-eq102-clause-lookahead-goal
+parser-declaration-base_start-returns-then-next-eq102-clause-lookahead known =
+    heritage.forward known.args.p.now _ (grind)
+
+pub parser-declaration-base_start-returns-then-k-eq119-clause-lookahead :
+    needs.parser-declaration-base_start-returns-then-k-eq119-clause-lookahead-goal
+parser-declaration-base_start-returns-then-k-eq119-clause-lookahead known =
+    heritage.forward known.args.p.now _ (grind)
+
+pub parser-declaration-class_name-returns-then-at-clause-lookahead :
+    needs.parser-declaration-class_name-returns-then-at-clause-lookahead-goal
+parser-declaration-class_name-returns-then-at-clause-lookahead known =
+    (heritage.name known.args.p.now _).0 (grind)
+
 pub parser-declaration-parse_class-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_class-returns-in_err-expect-clause-derivation-goal
 parser-declaration-parse_class-returns-in_err-expect-clause-derivation known =
@@ -334,6 +447,46 @@ pub parser-declaration-parse_class-returns-clause-derivation :
 parser-declaration-parse_class-returns-clause-derivation known =
     links.checked-class (classes.end-class {q = known.borrow-expect-3.new} known.loop-p.invariant.2.0 (grind) (grind) (grind))
         known.loop-p.invariant.2.1
+
+pub parser-declaration-parse_class-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-expect-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-expect-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-heritage-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-heritage-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-heritage-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-heritage-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-expect-2-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-expect-2-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-expect-2-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-class_member-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-class_member-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-class_member-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-class_member-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-progress-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-progress-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-progress-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-expect-3-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-expect-3-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-expect-3-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-expect-3-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-clause-grammar :
+    needs.parser-declaration-parse_class-returns-clause-grammar-goal
+parser-declaration-parse_class-returns-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-clause-derivation known).1
 
 pub parser-declaration-parse_class-returns-clause-fields :
     needs.parser-declaration-parse_class-returns-clause-fields-goal
@@ -747,6 +900,27 @@ parser-declaration-constructor_name-returns-clause-prediction known =
     (grind, λ h.
         let token = known.nth.ensures.prediction.0 21 (grind) in
         grind)
+
+pub parser-declaration-method_kind-returns-clause-lookahead :
+    needs.parser-declaration-method_kind-returns-clause-lookahead-goal
+parser-declaration-method_kind-returns-clause-lookahead known =
+    λ same. (member-choice.accessor known.args.p.old _ _).0 (grind)
+
+pub parser-declaration-constructor_name-returns-clause-lookahead :
+    needs.parser-declaration-constructor_name-returns-clause-lookahead-goal
+parser-declaration-constructor_name-returns-clause-lookahead known =
+    grind only (parser-declaration-constructor_name-returns-clause-prediction known,
+        member-choice.constructor false known.args.p.now)
+
+pub parser-types-is_index_signature-returns-then-kind-eq58-clause-lookahead :
+    needs.parser-types-is_index_signature-returns-then-kind-eq58-clause-lookahead-goal
+parser-types-is_index_signature-returns-then-kind-eq58-clause-lookahead known =
+    (member-choice.index known.args.p.now _).0 (grind)
+
+pub parser-types-is_index_signature-returns-clause-lookahead :
+    needs.parser-types-is_index_signature-returns-clause-lookahead-goal
+parser-types-is_index_signature-returns-clause-lookahead known =
+    (member-choice.index known.args.p.now _).0 (grind)
 
 pub parser-declaration-parse_declaration-returns-in_95-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_95-clause-origin-goal

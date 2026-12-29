@@ -1,0 +1,152 @@
+#![targets("x86_64-linux")]
+
+use seedbed_python::{
+    LexError, ParseBuffers, ParseError, Rule, RuleMatch, Token, Tree, check, parse, parse_checked,
+    parse_checked_owned, parse_checked_reusing, parse_rule, tokenize, tokenize_batched,
+};
+
+ghost { use Rattle.seedbed_python.types as python };
+ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
+ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
+ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
+ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
+ghost { use Rattle.seedbed_python.specs.NameToken as word };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.Tokenization as scan };
+ghost { use Rattle.seedbed_python.specs.TokenStream as stream };
+
+type Lexed = Result<Vec<Token>, LexError>;
+
+#[total]
+pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
+    ensures startup { scan.Startup source.now result.0 × scan.Startup source.now result.1 }
+    ensures run { scan.Run false source.now result.0 × scan.Run true source.now result.1 }
+    ensures steps { scan.Run false source.now result.1 }
+    ensures rejected { scan.Rejected source.now → result.0 ≡ result.1 }
+    ensures derived {
+        source_text.Valid source.now 0 (length source.now) → encoding.Ready source.now →
+        (x : python.lexer-Lexer) → encoding.Initial source.now x →
+        (out : Result (List python.token-Token) python.error-LexError) →
+        stream.Derives source.now out x → (result.0 ≡ out) × (result.1 ≡ out)
+    }
+    ensures spaced {
+        source.now ≡ [ 105, 102, 32, 120 ] → (result.0 ≡ result.1) × (result.0 ≡ Ok [
+            record { kind = python.KwIf; range = record { start = 0; end = 2 } },
+            record { kind = python.Name; range = record { start = 3; end = 4 } },
+            ending.marker python.Newline 4, ending.marker python.EndOfFile 4
+        ])
+    }
+    ensures continuation {
+        source.now ≡ [ 105, 102, 32, 120, 32, 32, 92 ] →
+        (result.0 ≡ result.1) × (result.0 ≡ Err (python.UnexpectedByte 6))
+    }
+    ensures name {
+        (x : python.lexer-Lexer) → encoding.Initial source.now x → x.pos < length source.now →
+        word.Candidate source.now x.pos → source_text.Valid source.now 0 (length source.now) →
+        encoding.Ready source.now → identifier.Lex source.now x.pos (Ok (length source.now)) →
+        (result.0 ≡ result.1) × (result.0 ≡ Ok (x.tokens ++ [
+            record {
+                kind = keywords.kind_of (keywords.text source.now x.pos (length source.now));
+                range = record { start = x.pos; end = length source.now }
+            },
+            ending.marker python.Newline (length source.now), ending.marker python.EndOfFile (length source.now)
+        ]))
+    }
+    ensures name_error {
+        (x : python.lexer-Lexer) → encoding.Initial source.now x → x.pos < length source.now →
+        word.Candidate source.now x.pos → source_text.Valid source.now 0 (length source.now) →
+        encoding.Ready source.now → (e : python.error-LexError) → identifier.Lex source.now x.pos (Err e) →
+        (result.0 ≡ Err e) × (result.1 ≡ Err e)
+    }
+    ensures empty {
+        source.now ≡ [] → (result.0 ≡ result.1) ×
+            (result.0 ≡ Ok [ ending.marker python.EndOfFile 0 ])
+    }
+    ensures keyword {
+        source.now ≡ [ 105, 102 ] → (result.0 ≡ result.1) × result.0 ≡ Ok [
+            record { kind = python.KwIf; range = record { start = 0; end = 2 } },
+            ending.marker python.Newline 2, ending.marker python.EndOfFile 2
+        ]
+    }
+    ensures mark {
+        source.now ≡ [ 239, 187, 191 ] → (result.0 ≡ result.1) ×
+            (result.0 ≡ Ok [
+                record { kind = python.ByteOrderMark; range = record { start = 0; end = 3 } },
+                ending.marker python.EndOfFile 3
+            ])
+    }
+    ensures declaration {
+        source_text.Valid source.now 0 (length source.now) →
+        (e : python.error-LexError) → encoding.Encoding source.now (Err e) →
+            (result.0 ≡ Err e) × (result.1 ≡ Err e)
+    }
+    ensures eof {
+        (xs : List python.token-Token) → ((result.0 ≡ Ok xs) ⊎ (result.1 ≡ Ok xs)) →
+            input.Completed xs (length source.now)
+    }
+{
+    let single = tokenize(source);
+    let batch = tokenize_batched(source);
+    (single, batch)
+}
+
+#[total]
+pub fn rule(source: &[u8], tokens: &[Token], which: Rule) -> Result<Option<RuleMatch>, ParseError>
+    ensures entry { input.Entry tokens.now result }
+{
+    parse_rule(source, tokens, which)
+}
+
+#[total]
+pub fn file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
+    ensures entry { input.Entry tokens.now result }
+    ensures tree {
+        (t : python.tree-Tree) → result ≡ Ok t →
+            statements.ModuleRoot t t.root × statements.FileSpan tokens.now t
+    }
+{
+    parse(source, tokens)
+}
+
+#[total]
+pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseError>
+    ensures limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
+    check(source, tokens, tree)
+}
+
+#[total]
+pub fn checked_file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
+    ensures entry { input.Entry tokens.now result }
+    ensures tree {
+        (t : python.tree-Tree) → result ≡ Ok t →
+            statements.ModuleRoot t t.root × statements.FileSpan tokens.now t ×
+            digits.Valid source.now tokens.now (length tokens.now)
+    }
+{
+    parse_checked(source, tokens)
+}
+
+#[total]
+pub fn checked_owned(
+    source: &[u8],
+    tokens: Vec<Token>,
+    buffers: &mut ParseBuffers,
+    reuse: bool,
+) -> Result<Tree, ParseError>
+    ensures entry { input.Entry tokens result }
+    ensures tree {
+        (t : python.tree-Tree) → result ≡ Ok t →
+            statements.ModuleRoot t t.root × statements.FileSpan tokens t ×
+            digits.Valid source.now tokens (length tokens)
+    }
+{
+    if reuse {
+        parse_checked_reusing(source, tokens, buffers)
+    } else {
+        parse_checked_owned(source, tokens)
+    }
+}

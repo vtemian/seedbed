@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, 
 mod ClassElements (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use ◌||◌
+from Rattle.seedbed_typescript.specs.StatementForms use nameError, nameIssue
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Root, enter, Step, issue, Semicolon, close, mark, Take
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers, Summary
@@ -38,6 +39,23 @@ pub data Decorated (a : Parser) : Parser → Step → Type 0 where
         Body (enter p) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
         (r ≡ Ok tt → Root (mark a) 232 b) → Decorated a b r
 
+abbrev pub fieldNameError : ℕ → ℕ → Parser → Diagnostic
+fieldNameError name start a =
+    let head = cond (eqb name 87 || eqb name 115) 121 name in
+    let report = nameError head start a in
+    cond (eqb a.token.kind 0)
+        (cond (eqb head 121 || eqb head 142) report (issue a.token 1434))
+        report
+
+abbrev pub FieldSemi : Parser → Parser → Step → Type 0
+FieldSemi a b r =
+    let k = a.token.kind in
+    let implicit = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+    elim r [
+      | Ok _ ↦ Semicolon a b (Ok tt)
+      | Err e ↦ ¬ (k ≡ 27) × ¬ implicit × (b ≡ a × e ≡ nameIssue a 1005)
+    ]
+
 abbrev pub FieldEnd : ℕ → ℕ → Bool → Bool → Parser → Parser → Step → Type 0
 FieldEnd name start typed initialized a b r =
     let k = a.token.kind in
@@ -45,14 +63,13 @@ FieldEnd name start typed initialized a b r =
     let call = k ≡ 21 in
     let terminator = (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
     let absent = initialized ≡ false × ¬ terminator in
-    let variable = eqb name 87 || eqb name 121 || eqb name 115 in
-    let code = cond variable 1440 (cond (eqb name 142) 1228 1434) in
     (decorator → b ≡ a × r ≡ Err (issue a.token 1436)) ×
     (call → b ≡ a × r ≡ Err (issue a.token 1441)) ×
     (¬ decorator → ¬ call →
-        (absent → typed ≡ true → b ≡ a × r ≡ Err (issue a.token 1442)) ×
-        (absent → typed ≡ false → Name name → b ≡ a × r ≡ Err record { code = code; offset = start }) ×
-        (¬ (absent × ((typed ≡ true) ⊎ Name name)) → Semicolon a b r))
+        (absent → typed ≡ true → b ≡ a × r ≡ Err (nameIssue a 1442)) ×
+        (absent → typed ≡ false → Name name → b ≡ a ×
+            r ≡ cond (eqb name 138) (Ok tt) (Err (fieldNameError name start a))) ×
+        (¬ (absent × ((typed ≡ true) ⊎ Name name)) → FieldSemi a b r))
 
 abbrev pub FieldMark : Bool → Parser → Parser → Type 0
 FieldMark optional a p =

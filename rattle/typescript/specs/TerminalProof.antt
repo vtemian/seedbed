@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Modules use AttributeName, EntityHead, Enti
 from Rattle.seedbed_typescript.specs.Types use MappedModifier, SameLine, PathScan
 from Rattle.seedbed_typescript.specs.DocRules 256 use PathStart
 from Rattle.seedbed_typescript.specs.DocRules use DocPath, path-empty, path-space, path-ok
-from Rattle.seedbed_typescript.specs.Methods use FieldEnd
+from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldEnd, FieldSemi
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop, AttributeEnd
 from native.List use get_or
 use Rattle.seedbed_typescript.specs.DocScan as doc
@@ -145,6 +145,12 @@ entity-right strict a b c r s (inr x) (inr y) =
       | inr h ↦ entity-head strict 1003 a b c r s (x.2 h) (y.2 h)
     ]
 
+field-semi : Unique FieldSemi
+field-semi a b c (Ok _) (Ok _) x y = semi a b c (Ok tt) (Ok tt) x y
+field-semi _ _ _ (Ok _) (Err _) x y = absurd (grind only (x, y.0, y.1))
+field-semi _ _ _ (Err _) (Ok _) x y = absurd (grind only (y, x.0, x.1))
+field-semi _ _ _ (Err _) (Err _) x y = grind only (x.2, y.2)
+
 pub field-end : (n start : ℕ) (typed init : Bool) → Unique (FieldEnd n start typed init)
 field-end n start typed init a b c r s x y =
     let k = a.token.kind in
@@ -162,7 +168,7 @@ field-end n start typed init a b c r s x y =
           let choice : problem ⊎ ¬ problem = grind in
           elim choice [
             | inl bad ↦ grind only (bad, left.0, left.1, right.0, right.1)
-            | inr ok ↦ semi a b c r s (left.2 (grind only (ok))) (right.2 (grind only (ok)))
+            | inr ok ↦ field-semi a b c r s (left.2 (grind only (ok))) (right.2 (grind only (ok)))
           ]
     ]
 

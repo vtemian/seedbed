@@ -1,0 +1,26 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "seedbed_rust",
+    const_eval = True,
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "unit",
+    crate = ":seedbed_rust",
+)
+
+[
+    rattle_binary(
+        name = example,
+        root = "examples/%s.rt" % example,
+        srcs = ["examples/%s.rt" % example],
+        o3 = True,
+        fallback = False,
+        specs = [],
+        proofs = [],
+        deps = [":seedbed_rust", "@rattle//library/std"],
+    )
+    for example in ["tokens", "tree"]
+]

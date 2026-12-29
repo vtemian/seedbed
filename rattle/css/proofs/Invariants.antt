@@ -1,0 +1,138 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌+◌, ◌<◌, ◌≤◌
+from native.List use length
+use Rattle.seedbed_css.crate.given as given
+from RattleGenerated.Prelude use ◌≡◌, []
+from Rattle.seedbed_css.specs.Tokenization use Trail
+from Rattle.seedbed_css.specs.Tokens use Run
+from Rattle.seedbed_css.specs.ForestCheck use Remaining
+from Rattle.seedbed_css.specs.Tree use Prefix
+from Rattle.seedbed_css.specs.Iteration use Reach
+from Rattle.seedbed_css.specs.Names use part, matchOne
+use Rattle.seedbed_css.specs.Actions as action
+use Rattle.seedbed_css.specs.Lookahead as look
+use Rattle.seedbed_css.specs.Lexeme as lex
+use Rattle.seedbed_css.specs.Scalar as scalar
+
+abbrev pub name-scalar {𝓁} : given.name-scalar-given {𝓁, _}
+name-scalar = record {
+  loop-j = λ now. 1 ≤ now.j × now.j ≤ now.width ×
+      (now.j ≤ 1 → now.value < 32) ×
+      (now.j ≤ 2 → now.value < 2048) ×
+      (now.j ≤ 3 → now.value < 131072) ×
+      scalar.Prefix now.s.now now.args.i now.width now.payload now.j now.value;
+  loop-j-measure = λ now. now.width - now.j;
+}
+
+abbrev pub name-letter {𝓁} : given.name-letter-given {𝓁, _}
+name-letter = record {
+  loop-j = λ now. now.args.i < now.j × now.j ≤ length now.s.now ×
+      (now.j ≤ now.args.i + 1 → now.value < 1) ×
+      (now.j ≤ now.args.i + 2 → now.value < 16) ×
+      (now.j ≤ now.args.i + 3 → now.value < 256) ×
+      (now.j ≤ now.args.i + 4 → now.value < 4096) ×
+      (now.j ≤ now.args.i + 5 → now.value < 65536) ×
+      (now.j ≤ now.args.i + 6 → now.value < 1048576) ×
+      scalar.Escape now.s.now now.args.i now.j now.value;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub name-name_end {𝓁} : given.name-name_end-given {𝓁, _}
+name-name_end = record {
+  loop-i = λ now. now.args.from ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (part now.s.now) now.args.from now.i now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub name-spells {𝓁} : given.name-spells-given {𝓁, _}
+name-spells = record {
+  loop-j = λ now. now.j ≤ length now.word.now ×
+      Reach (matchOne now.s.now now.end now.word.now) (now.args.from, 0) now.j (now.i, now.j);
+  loop-j-measure = λ now. length now.word - now.j;
+}
+
+abbrev pub lexer-tokenize {𝓁} : given.lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i ×
+      Trail now.source.now now.tokens now.i;
+  loop-i-measure = λ now. length now.source - now.i;
+}
+
+abbrev pub lexer-spaces {𝓁} : given.lexer-spaces-given {𝓁, _}
+lexer-spaces = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (lex.white now.s.now) now.start now.i now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-comment {𝓁} : given.lexer-comment-given {𝓁, _}
+lexer-comment = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (lex.prose now.s.now) now.start now.i now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-quoted {𝓁} : given.lexer-quoted-given {𝓁, _}
+lexer-quoted = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now ×
+      Reach (lex.text now.s.now now.start) (now.start + 1) now.i now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-url {𝓁} : given.lexer-url-given {𝓁, _}
+lexer-url = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × ¬ (now.kind ≡ 1) ×
+      Reach (lex.link now.s.now) (12, lex.spaces now.s.now now.args.start) now.i (now.kind, now.i);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-digits {𝓁} : given.lexer-digits-given {𝓁, _}
+lexer-digits = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (lex.decimal now.s.now) now.start now.i now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-links {𝓁} : given.parser-links-given {𝓁, _}
+parser-links = record {
+  loop-i = λ now. now.i ≤ length now.ts.now × length now.jumps ≡ now.i ×
+      Reach (look.link now.ts.now) (0, length now.ts.now, []) now.i (now.i, now.top, now.jumps);
+  loop-i-measure = λ now. length now.ts - now.i;
+}
+
+abbrev pub parser-skip {𝓁} : given.parser-skip-given {𝓁, _}
+parser-skip = record {
+  loop-i = λ now. now.start ≤ now.i ×
+      Reach (look.space now.ts.now) now.start (look.bound now.ts.now now.i) now.i;
+  loop-i-measure = λ now. length now.ts - now.i;
+}
+
+abbrev pub parser-classify {𝓁} : given.parser-classify-given {𝓁, _}
+parser-classify = record {
+  loop-i = λ now. now.value ≤ now.i ×
+      Reach (look.jump now.ts.now now.jumps.now) now.value (look.bound now.ts.now now.i) now.i;
+  loop-i-measure = λ now. length now.ts - now.i;
+}
+
+abbrev pub parser-build {𝓁} : given.parser-build-given {𝓁, _}
+parser-build = record {
+  loop-i = λ now. now.i ≤ length now.ts.now ×
+      action.Prefix now.s.now now.ts.now now.i (now.f, now.stack, now.rows);
+  loop-i-measure = λ now. length now.ts - now.i;
+  loop-stack = λ now. action.Closing now.s.now now.ts.now (now.f, now.stack, now.rows);
+  loop-stack-measure = λ now. length now.stack;
+}
+
+abbrev pub check-children {𝓁} : given.check-children-given {𝓁, _}
+check-children = record {
+  loop-pos = λ now. Remaining now.nodes.now now.lo now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub check-spans {𝓁} : given.check-spans-given {𝓁, _}
+check-spans = record {
+  loop-i = λ now. Prefix now.nodes.now now.size now.i;
+  loop-i-measure = λ now. length now.nodes - now.i;
+}

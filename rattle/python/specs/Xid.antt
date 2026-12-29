@@ -1,0 +1,130 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.specs.Names use Contains, Rows, Sorted, row
+from RattleGenerated.Prelude use
+    Bool, cond, false, leb, length, ltb, true, ℕ, ◌&&◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌, inl, inr
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+abbrev pub ordered : ℕ → ℕ → Rows → Bool
+ordered lo hi [] = true
+ordered lo hi ((a, b) ∷ xs) = leb lo a && leb a b && ltb b hi && ordered (b + 1) hi xs
+
+abbrev Within : ℕ → ℕ → Rows → Type 0
+Within lo hi rs = (i : ℕ) → i < length rs →
+    lo ≤ (row rs i).0 × (row rs i).0 ≤ (row rs i).1 × (row rs i).1 < hi
+
+abbrev Separate : Rows → Type 0
+Separate rs = (i j : ℕ) → i < j → j < length rs → (row rs i).1 < (row rs j).0
+
+abbrev pub Table : ℕ → ℕ → Rows → Type 0
+Table lo hi rs = Sorted rs × Within lo hi rs × Separate rs
+
+fits : (lo hi : ℕ) (rs : Rows) → ordered lo hi rs ≡ true → Within lo hi rs
+fits lo hi [] h i inside = absurd (grind only inside)
+fits lo hi ((a, b) ∷ rs) h zero inside = grind only h
+fits lo hi ((a, b) ∷ rs) h (suc i) inside =
+    let tail = fits (b + 1) hi rs (grind only h) i (grind only inside) in
+    grind only (h, tail)
+
+disjoint : (lo hi : ℕ) (rs : Rows) → ordered lo hi rs ≡ true → Separate rs
+disjoint lo hi [] h i j lt inside = absurd (grind only inside)
+disjoint lo hi ((a, b) ∷ rs) h i zero lt inside = absurd (grind only lt)
+disjoint lo hi ((a, b) ∷ rs) h zero (suc j) lt inside =
+    grind only (fits (b + 1) hi rs (grind only h) j (grind only inside)).0
+disjoint lo hi ((a, b) ∷ rs) h (suc i) (suc j) lt inside =
+    disjoint (b + 1) hi rs (grind only h) i j (grind only lt) (grind only inside)
+
+pub certify : (lo hi : ℕ) (rs : Rows) → ordered lo hi rs ≡ true → Table lo hi rs
+certify lo hi rs h =
+    let valid = fits lo hi rs h in
+    let strict = disjoint lo hi rs h in
+    let sorted : Sorted rs = λ i j le inside.
+        let order : (i ≡ j) ⊎ (i < j) = grind only le in
+        elim order [
+          | inl same ↦ grind only same
+          | inr lt ↦ grind only (valid i (grind only (lt, inside)), valid j inside, strict i j lt inside)
+        ] in
+    (sorted, valid, strict)
+
+pub choose : (test : Bool) {left right : Rows} →
+    Sorted left → Sorted right → Sorted (cond test left right)
+choose true h _ = h
+choose false _ h = h
+
+abbrev Interval : Type 0
+Interval = ℕ × ℕ
+
+abbrev inside : Interval → Interval → Bool
+inside s r = leb s.0 r.0 && leb r.1 s.1
+
+abbrev peel : Interval → Rows → Rows
+peel s [] = []
+peel s (r ∷ rs) = cond (inside s r) (peel s rs) (r ∷ rs)
+
+abbrev pub remaining : Rows → Rows → Rows
+remaining [] rs = rs
+remaining (s ∷ ss) rs = remaining ss (peel s rs)
+
+peel_hit : (s : Interval) (rs : Rows) (c : ℕ) → Contains rs c →
+    ((s.0 ≤ c) × (c ≤ s.1)) ⊎ Contains (peel s rs) c
+peel_hit s [] c hit = absurd (grind only hit.1.0)
+peel_hit s (r ∷ rs) c (zero, hit) =
+    let test : (inside s r ≡ true) ⊎ (inside s r ≡ false) = grind in
+    elim test [
+      | inl ok ↦ inl (grind only (ok, hit))
+      | inr miss ↦ inr (zero, grind only (miss, hit))
+    ]
+peel_hit s (r ∷ rs) c (suc i, hit) =
+    let test : (inside s r ≡ true) ⊎ (inside s r ≡ false) = grind in
+    elim test [
+      | inl ok ↦ elim (peel_hit s rs c (i, grind only hit)) [
+          | inl h ↦ inl h
+          | inr h ↦ inr (h.0, grind only (h.1, ok))
+        ]
+      | inr miss ↦ inr (suc i, grind only (miss, hit))
+    ]
+
+locate : (ss rs : Rows) (c : ℕ) → Contains rs c →
+    Contains ss c ⊎ Contains (remaining ss rs) c
+locate [] rs c hit = inr hit
+locate (s ∷ ss) rs c hit =
+    elim (peel_hit s rs c hit) [
+      | inl here ↦ inl (zero, grind only here)
+      | inr later ↦ elim (locate ss (peel s rs) c later) [
+          | inl found ↦ inl (suc found.0, grind only found.1)
+          | inr rest ↦ inr rest
+        ]
+    ]
+
+abbrev pub Included : Rows → (ℕ → Rows) → Type 0
+Included rs target = (c : ℕ) → Contains rs c → Contains (target c) c
+
+pub selected : (target : ℕ → Rows) (lo hi : ℕ) (rs : Rows) → Table lo hi rs →
+    ((c : ℕ) → lo ≤ c → c < hi → target c ≡ rs) → Included rs target
+selected target lo hi rs table eq c hit =
+    let range = table.1 hit.0 hit.1.0 in
+    let same = eq c (grind only (range, hit.1)) (grind only (range, hit.1)) in
+    subst (λ rows. Contains rows c) (sym same) hit
+
+pub covered : {target : ℕ → Rows} (rs xs ys : Rows) →
+    Included xs target → Included ys target → remaining ys (remaining xs rs) ≡ [] → Included rs target
+covered {target} rs xs ys left right empty c hit =
+    elim (locate xs rs c hit) [
+      | inl a ↦ left c a
+      | inr rest ↦ elim (locate ys (remaining xs rs) c rest) [
+          | inl b ↦ right c b
+          | inr impossible ↦ absurd (grind only (impossible.1.0, empty))
+        ]
+    ]
+
+pub either : {a b d : Type 0} → (a → d) → (b → d) → a ⊎ b → d
+either f g (inl x) = f x
+either f g (inr y) = g y
+
+pub join : (test : Bool) {xs ys target : Rows} {c : ℕ} {more : Type 0} →
+    (Contains xs c → Contains target c) →
+    ((Contains ys c → more) × (more → Contains target c)) →
+    (Contains (cond test xs ys) c → Contains xs c ⊎ more) ×
+    (Contains xs c ⊎ more → Contains target c)
+join true h (up, down) = (λ hit. inl hit, either h down)
+join false h (up, down) = (λ hit. inr (up hit), either h down)

@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌↔◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need
+from Rattle.seedbed_typescript.specs.SignatureRows use Children
+from Rattle.seedbed_typescript.specs.PhraseGrammar use Tree, derive, replay
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+use Rattle.seedbed_typescript.specs.IndexSignatureGrammar as grammar
+use Rattle.seedbed_typescript.specs.IndexCorrespondence as proof
+use Rattle.seedbed_typescript.specs.FieldProof as field
+use Rattle.seedbed_typescript.specs.ParameterLists as local
+use Rattle.seedbed_typescript.specs.ParameterListReplay as lift
+use Rattle.seedbed_typescript.specs.ParameterListDriver as driver
+
+abbrev pub Spec : Mark → Parser → Rule
+Spec m a cap b r = (h : grammar.Match m a b r) × ((g : Goal) → Need (grammar.calls h) g → Tree cap g)
+
+abbrev pub Local : ℕ → Mark → Parser → Parser → Step → Type 0
+Local cap m a b r = (d : local.Index cap m a b r) × Children cap (local.IndexSignatureCalls cap d)
+
+pub equiv : (cap : ℕ) (m : Mark) (a b : Parser) (r : Step) → Local cap m a b r ↔ Spec m a cap b r
+equiv cap m a b r =
+    (λ d. let h = proof.extract cap d.0 in (h.0, λ g j. derive cap (d.1 g (rw (← h.1) j))),
+     λ h. let d = proof.replay cap h.0 (λ g j. replay cap (h.1 g j)) in
+        (d.0, λ g j. replay cap (h.1 g (rw (← d.1) j))))
+
+unique : (m : Mark) (a : Parser) → Determined (Spec m a)
+unique m a cap b r h c s k =
+    let d = (equiv cap m a b r).1 h in
+    let u = (equiv cap m a c s).1 k in
+    field.signature cap m a b c r s (field.index cap true d.0 (λ g j. agreement cap (d.1 g j)))
+        (field.index cap false u.0 u.1)
+
+move : {lo hi : ℕ} {old new : Calls} → lo ≤ hi → Carries old new → Children lo old → Children hi new
+move le carried kids g j =
+    let k = (read carried).0 g j in run le (kids g k.0) k.1
+
+again : (m : Mark) (a : Parser) → Replay (Spec m a)
+again m a cap hi b r h clear le =
+    let d = (equiv cap m a b r).1 h in
+    let x = lift.index le clear d.0 in
+    (equiv hi m a b r).0 (x.0, move le x.1 d.1)
+
+pub total : (cap : ℕ) (m : Mark) (a : Parser) → Ready cap 1 a → Answer (Spec m a) cap
+total cap m a cur =
+    let d = driver.index cap m a cur (inputs cap (cost cap 5 a)).1.0 in
+    (d.0, d.1, (equiv cap m a d.0 d.1).0 (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Result : ℕ → Mark → Parser → Parser → Step → Type 0
+Result cap m a b r = Verified (Spec m a) cap b r (Ready cap 1 a)
+
+pub signature : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Local cap m a b r → Result cap m a b r
+signature {cap} {m} {a} {b} {r} d =
+    actual (Spec m a) (unique m a) (again m a) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a}
+        ((equiv cap m a b r).0 d) (total cap m a)

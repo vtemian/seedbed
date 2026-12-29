@@ -1,0 +1,273 @@
+from Prim.Native.Nat use zero, suc, ◌/◌, ◌*◌
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, IndentTooWide, lexer-Lexer as Lexer, lexer-indentation-Column as Column,
+    lexer-indentation-Scan as Scan, Indent, Dedent, TooManyIndentLevels, InconsistentTabs, InconsistentDedent
+from Rattle.seedbed_python.specs.Lines use AfterBlanks, BreakAt, starts_gap, joined_end, line_end
+from RattleGenerated.Prelude use
+    Err, List, Ok, Result, cond, eqb, false, inl, inr, length, ltb, refl, true, ℕ, ◌+◌, ◌<◌,
+    ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌, ◌-◌
+from native.List use get_or, get_or-eq_default, set
+from native.List use get_or-set_same, get_or-set-ne, get_or-append, get_or-append_right, length-append
+from std.List use [], ◌++◌, ◌∷◌
+
+abbrev pub uniform : ℕ → Column
+uniform n = record { tab_to_eight = n; tab_as_one = n }
+
+abbrev pub level : Scan → Column
+level x = cond (eqb x.joined 0) x.column (uniform x.joined)
+
+abbrev pub advance : Column → ℕ → ℕ → Result Column LexError
+advance c b pos =
+    cond (ltb 2147483647 c.tab_to_eight || ltb 2147483647 c.tab_as_one) (Err (IndentTooWide pos))
+      (Ok (cond (eqb b 12) (uniform 0) (record {
+        tab_to_eight = cond (eqb b 9) ((c.tab_to_eight / 8 + 1) * 8) (c.tab_to_eight + 1);
+        tab_as_one = c.tab_as_one + 1
+      })))
+
+abbrev pub step : List ℕ → Scan → Result Scan LexError
+step s x =
+    let b = get_or s x.end 0 in
+    cond (eqb b 92)
+      (elim (joined_end s x.end) [
+        | Err e ↦ Err e
+        | Ok stop ↦ Ok (record x {
+            end = stop; line = stop;
+            joined = cond (eqb x.joined 0) x.column.tab_to_eight x.joined
+          })
+      ])
+      (elim (advance x.column b x.end) [
+        | Err e ↦ Err e
+        | Ok c ↦ Ok (record x { end = x.end + 1; column = c })
+      ])
+
+unfoldable pub run : List ℕ → ℕ → Scan → Result Scan LexError
+run s zero x = Ok x
+run s (suc fuel) x =
+    cond (starts_gap (get_or s x.end 0))
+      (elim (step s x) [
+        | Err e ↦ Err e
+        | Ok next ↦ run s fuel next
+      ]) (Ok x)
+
+abbrev pub spaces : ℕ → ℕ → Scan
+spaces start n = record { end = start + n; line = start; column = uniform n; joined = 0 }
+
+abbrev pub leading : List ℕ → ℕ → Result Scan LexError
+leading s start = run s (length s) (spaces start 0)
+
+abbrev pub AtLevel : ℕ → Column → Type 0
+AtLevel n c = (n ≡ 0 → c ≡ uniform 0) × (0 < n → 0 < c.tab_to_eight)
+
+abbrev pub Outer : Lexer → Type 0
+Outer x = (n : ℕ) → n < x.levels → AtLevel n (get_or x.outer_indents n (uniform 0))
+
+abbrev pub Valid : Lexer → Type 0
+Valid x = x.levels ≤ length x.outer_indents × AtLevel x.levels x.indent × Outer x
+
+abbrev pub saved : Lexer → Lexer
+saved old =
+    let stack = old.outer_indents in
+    record old {
+        levels = old.levels + 1;
+        outer_indents = cond (ltb old.levels (length stack))
+          (set stack old.levels old.indent) (stack ++ [ old.indent ])
+    }
+
+pub save_outer : (x : Lexer) → Valid x → Outer (saved x)
+save_outer x inv n bound =
+    let xs = x.outer_indents in
+    let at_end = get_or-append_right xs [ x.indent ] (uniform 0) n in
+    let cases : (n < x.levels) ⊎ (n ≡ x.levels) = grind only bound in
+    elim cases [
+      | inl earlier ↦ grind only (earlier, inv.0, inv.2 n earlier,
+          get_or-append xs [ x.indent ] (uniform 0) n, get_or-set-ne xs x.levels n x.indent (uniform 0))
+      | inr here ↦ grind only (here, inv.0, inv.1, at_end,
+          get_or-set_same xs x.levels x.indent (uniform 0))
+    ]
+
+abbrev pub restored : Lexer → Lexer
+restored old =
+    let n = old.levels - 1 in
+    record old {
+        levels = n;
+        indent = cond (eqb old.levels 0) (uniform 0) (get_or old.outer_indents n (uniform 0))
+    }
+
+abbrev pub Outcome : Type 0
+Outcome = Lexer × Result (Unit {0}) LexError
+
+abbrev pub indent : Lexer → Column → ℕ → ℕ → Outcome
+indent old column start stop =
+    let pushed = saved old in
+    cond (ltb old.levels 99)
+      (cond (ltb old.indent.tab_as_one column.tab_as_one)
+        (record pushed {
+            indent = column; pos = stop;
+            tokens = old.tokens ++ [
+                record { kind = Indent; range = record { start = start; end = stop } }
+            ]
+         }, Ok tt)
+        (old, Err (InconsistentTabs stop)))
+      (old, Err (TooManyIndentLevels stop))
+
+abbrev pub pop : Lexer → ℕ → Lexer
+pop old pos =
+    let next = restored old in
+    record next {
+        tokens = old.tokens ++ [ record { kind = Dedent; range = record { start = pos; end = pos } } ]
+    }
+
+unfoldable pub drain : ℕ → Lexer → Column → ℕ → Lexer
+drain zero x c i = cond (ltb c.tab_to_eight x.indent.tab_to_eight) (pop x i) x
+drain (suc n) x c i =
+    cond (ltb c.tab_to_eight x.indent.tab_to_eight) (drain n (pop x i) c i) x
+
+abbrev pub reduced : Lexer → Column → ℕ → Lexer
+reduced x c i = drain x.levels x c i
+
+abbrev pub dedents : Lexer → Column → ℕ → Outcome
+dedents old c i =
+    let x = reduced old c i in
+    (x, cond (eqb x.indent.tab_to_eight c.tab_to_eight)
+          (cond (eqb x.indent.tab_as_one c.tab_as_one) (Ok tt) (Err (InconsistentTabs i)))
+          (Err (InconsistentDedent i)))
+
+stable : (n : ℕ) (x : Lexer) (c : Column) (i : ℕ) →
+    x.indent.tab_to_eight ≤ c.tab_to_eight → drain n x c i ≡ x
+unfolding drain
+stable zero x c i le = grind only le
+stable (suc n) x c i le = grind only le
+
+shrink : (n : ℕ) (x : Lexer) (c : Column) (i : ℕ) → x.levels ≡ n →
+    c.tab_to_eight < x.indent.tab_to_eight → reduced (pop x i) c i ≡ drain n x c i
+unfolding drain
+shrink zero x c i eq lt = grind only (eq, lt, stable 0 (pop x i) c i (grind only eq))
+shrink (suc n) x c i eq lt = grind only (eq, lt)
+
+abbrev pub Conserved : Lexer → Lexer → Type 0
+Conserved old x = Valid old → Valid x × (length x.tokens + x.levels ≡ length old.tokens + old.levels)
+
+pub conserve : (old x : Lexer) (i : ℕ) → Conserved old x → 0 < x.indent.tab_to_eight →
+    Conserved old (pop x i)
+conserve old x i prev positive valid =
+    let inv = (prev valid).0 in
+    let depth : 0 < x.levels = grind only (positive, inv.1) in
+    let next = inv.2 (x.levels - 1) (grind only depth) in
+    ((grind only inv.0, grind only (depth, next), λ n below. inv.2 n (grind only below)),
+      grind only (depth, (prev valid).1, length-append))
+
+abbrev pub Pending : Lexer → Lexer → Column → ℕ → Type 0
+Pending old x c i =
+    (reduced x c i ≡ reduced old c i) ×
+    (x.indent.tab_to_eight ≤ c.tab_to_eight → x ≡ reduced old c i)
+
+pub pending : (old x : Lexer) (c : Column) (i : ℕ) →
+    reduced x c i ≡ reduced old c i → Pending old x c i
+pending old x c i same = (same, λ le. grind only (same, stable x.levels x c i le))
+
+pub popped : (old x : Lexer) (c : Column) (i : ℕ) → Pending old x c i →
+    c.tab_to_eight < x.indent.tab_to_eight → Pending old (pop x i) c i
+popped old x c i prev lt =
+    pending old (pop x i) c i (grind only (prev.0, shrink x.levels x c i refl lt))
+
+abbrev pub BlankLine : List ℕ → ℕ → Type 0
+BlankLine s i = length s ≤ i ⊎ BreakAt s i ⊎ (get_or s i 0 ≡ 35)
+
+abbrev pub prepare : List ℕ → Lexer → Outcome
+prepare s old =
+    elim (leading s old.pos) [
+      | Err e ↦ (old, Err e)
+      | Ok x ↦
+          let b = get_or s x.end 0 in
+          let next = record old { pos = x.end } in
+          let column = level x in
+          cond (ltb x.end (length s))
+            (cond (line_end b || eqb b 35) (next, Ok tt)
+              (cond (ltb old.indent.tab_to_eight column.tab_to_eight)
+                (indent old column x.line x.end)
+                (dedents next column x.end)))
+            (next, Ok tt)
+    ]
+
+drain_context : (n : ℕ) (x : Lexer) (c : Column) (i : ℕ) →
+    (drain n x c i).context_levels ≡ x.context_levels
+unfolding drain
+drain_context zero x c i = grind
+drain_context (suc n) x c i = grind only (drain_context n (pop x i) c i)
+
+mod _ (s : List ℕ) (x : Lexer) where
+  prepared_context : (scan : Result Scan LexError) → leading s x.pos ≡ scan →
+      (prepare s x).0.context_levels ≡ x.context_levels
+  prepared_context (Err _) bad = grind only bad
+  prepared_context (Ok a) good =
+      grind only (good, drain_context x.levels (record x { pos = a.end }) (level a) a.end)
+
+  pub prepare_context : (prepare s x).0.context_levels ≡ x.context_levels
+  prepare_context = prepared_context (leading s x.pos) refl
+
+abbrev pub LineStart : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+LineStart s old new result =
+    elim (leading s old.pos) [
+      | Err e ↦ (result ≡ Err e) × (new ≡ old)
+      | Ok x ↦ BlankLine s x.end → (result ≡ Ok tt) × (new ≡ record old { pos = x.end })
+    ]
+
+abbrev pub Code : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+Code s old new result =
+    AfterBlanks s old new result ×
+    (old.at_line_start ≡ true → old.depth ≡ 0 →
+        let pair = prepare s old in
+        elim pair.1 [
+          | Err e ↦ (new ≡ pair.0) × (result ≡ Err e)
+          | Ok _ ↦ AfterBlanks s (record pair.0 { at_line_start = false }) new result
+        ]) ×
+    (old.at_line_start ≡ true → old.depth ≡ 0 → elim (leading s old.pos) [
+      | Err e ↦ (result ≡ Err e) × (new ≡ old)
+      | Ok x ↦ BlankLine s x.end →
+          AfterBlanks s (record old { pos = x.end; at_line_start = false }) new result
+    ])
+
+abbrev pub Reads : List ℕ → Scan → Result Scan LexError → Type 0
+Reads s x r = (fuel : ℕ) → length s ≤ x.end + fuel → run s fuel x ≡ r
+
+abbrev pub Prefix : List ℕ → ℕ → Scan → Type 0
+Prefix s start x =
+    (r : Result Scan LexError) → Reads s x r → Reads s (spaces start 0) r
+
+mod _ (s : List ℕ) (start : ℕ) (x : Scan) (prefix : Prefix s start x) where
+  pub done : starts_gap (get_or s x.end 0) ≡ false → Reads s (spaces start 0) (Ok x)
+  unfolding run
+  done stop = prefix (Ok x) rest
+    where
+      rest : Reads s x (Ok x)
+      rest zero _ = refl
+      rest (suc fuel) _ = grind only stop
+
+  mod _ (inside : x.end < length s) (gap : starts_gap (get_or s x.end 0) ≡ true) where
+    pub failed : (e : LexError) → step s x ≡ Err e → Reads s (spaces start 0) (Err e)
+    unfolding run
+    failed e bad = prefix (Err e) rest
+      where
+        rest : Reads s x (Err e)
+        rest zero enough = absurd (grind only (inside, enough))
+        rest (suc fuel) _ = grind only (gap, bad)
+
+    pub more : (y : Scan) → x.end < y.end → step s x ≡ Ok y → Prefix s start y
+    unfolding run
+    more y progress ok r tail = prefix r rest
+      where
+        rest : Reads s x r
+        rest zero enough = absurd (grind only (inside, enough))
+        rest (suc fuel) enough =
+            let next = tail fuel (grind only (progress, enough)) in
+            grind only (gap, ok, next)
+
+pub initial : (s : List ℕ) (start n : ℕ) → n ≤ 2147483647 →
+    ((i : ℕ) → start ≤ i → i < start + n → get_or s i 0 ≡ 32) → Prefix s start (spaces start n)
+initial s start zero _ _ = λ _ r. r
+initial s start (suc n) small all =
+    let prev = initial s start n (grind only small)
+          (λ i lo hi. all i lo (grind only hi)) in
+    let last = all (start + n) (grind) (grind) in
+    more s start (spaces start n) prev (grind only (last, get_or-eq_default))
+      (grind only last) (spaces start (suc n)) (grind) (grind only (last, small))
