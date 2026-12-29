@@ -24,6 +24,7 @@ pub mod Ranks
 pub mod Rank
 pub mod Reduction
 pub mod Machine
+pub mod Program
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌

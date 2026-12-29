@@ -33,6 +33,11 @@ from Rattle.seedbed_php.crate.given use parser-actions-literal-given, parser-act
 use Rattle.seedbed_php.specs.Encoding as enc
 from Rattle.seedbed_php.crate.given use lexer-whitespace-given, lexer-line_end-given, lexer-block_end-given
 
+from Rattle.seedbed_php.crate.given use parser-parse-given
+from Rattle.seedbed_php.types use ResumeAt
+from Rattle.seedbed_php.specs.Machine use remaining
+use Rattle.seedbed_php.specs.Program as program
+
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
 check-children = record {
   loop-pos = λ now. Remaining now.nodes.now now.lo now.hi now.pos;
@@ -186,4 +191,10 @@ abbrev pub parser-actions-encoding {𝓁} : parser-actions-encoding-given {𝓁,
 parser-actions-encoding = record {
   loop-previous = λ now. enc.Prefix now.source.now now.nodes.now now.list;
   loop-previous-measure = λ now. now.list;
+}
+
+abbrev pub parser-parse {𝓁} : parser-parse-given {𝓁, _}
+parser-parse = record {
+  loop-source = λ now. program.Prefix now.source.now now.tokens (now.stack, now.nodes, ResumeAt now.cursor);
+  loop-source-measure = λ now. remaining (length now.tokens) now.cursor now.stack;
 }

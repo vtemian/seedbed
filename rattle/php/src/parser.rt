@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Program as program };
 ghost { use Rattle.seedbed_php.specs.Machine as machine };
 ghost { use Rattle.seedbed_php.specs.Reduction as reduction };
 ghost { use Rattle.seedbed_php.specs.Tables as lr };
@@ -183,7 +184,11 @@ fn step(source: &[u8], tokens: &[Token], cursor: usize, stack: &mut Vec<Frame>, 
     shift(source.len(), token, cursor + 1, stack, nodes, entry as usize)
 }
 
-pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
+#[total]
+pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures { program.Parse source.now result }
+    ensures grammar { (out : program.Output) → (result ≡ out) ↔ program.Parse source.now out }
+{
     let tokens = tokenize(source);
     let mut stack = Vec::new();
     let mut nodes = Vec::new();
