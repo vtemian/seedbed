@@ -16,10 +16,14 @@ PARSER = ROOT / "crates" / "seedbed_python" / "src"
 PROOFS = ROOT / "lean" / "Proofs"
 
 
+def python_module(path: Path) -> bool:
+    return path.with_suffix("").parts[0] not in {"Rust", "TypeScript"}
+
+
 def python_theorems(folder: Path) -> set[str]:
     names = set()
     for path in folder.rglob("*.lean"):
-        if path.relative_to(folder).parts[0] in {"TypeScript", "TypeScript.lean"}:
+        if not python_module(path.relative_to(folder)):
             continue
         names.update(re.findall(r"\btheorem (\w+)", path.read_text()))
     return names
