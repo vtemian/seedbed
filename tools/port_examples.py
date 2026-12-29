@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from check_grammar import python_module
+
 
 EXAMPLE = re.compile(r"^example\b", re.MULTILINE)
 REPEATED = {
@@ -11,9 +13,8 @@ REPEATED = {
 
 def python_modules(lean, prefix):
     for path in sorted((lean / prefix).rglob("*.lean")):
-        parts = path.relative_to(lean).with_suffix("").parts
-        if parts[1:2] != ("TypeScript",):
-            yield ".".join(parts), path
+        if python_module(path.relative_to(lean / prefix)):
+            yield ".".join(path.relative_to(lean).with_suffix("").parts), path
 
 
 def pairs():
