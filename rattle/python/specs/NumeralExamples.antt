@@ -1,0 +1,55 @@
+from Rattle.seedbed_python.types use error-LexError as LexError, UnexpectedByte
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.Numbers use starts
+from Rattle.seedbed_python.specs.Numerals use read, scan, zeros, keyword
+from RattleGenerated.Prelude use Bool, Err, List, Ok, Result, refl, true, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev Reads : List ℕ → ℕ → Result ℕ LexError → Type 0
+Reads s i r =
+    let actual : Bool × Result ℕ LexError = (starts s i, read s i) in
+    actual ≡ (true, r)
+
+pub integers :
+    Reads (codes "7") 0 (Ok 1) × Reads (codes "100_000") 0 (Ok 7) ×
+    Reads (codes "0x_1f") 0 (Ok 5) × Reads (codes "0b_1110_0101") 0 (Ok 12) ×
+    Reads (codes "0o177") 0 (Ok 5) × Reads (codes "00") 0 (Ok 2) × Reads (codes "0_0") 0 (Ok 3)
+unfolding scan zeros keyword
+integers = (refl, refl, refl, refl, refl, refl, refl)
+
+pub fractions :
+    Reads (codes "077.010") 0 (Ok 7) × Reads (codes "012j") 0 (Ok 4) ×
+    Reads (codes "1_000.000_1e1_0j") 0 (Ok 16) × Reads (codes "10.") 0 (Ok 3) ×
+    Reads (codes ".001") 0 (Ok 4) × Reads (codes "1.166e-5") 0 (Ok 8) ×
+    Reads (codes "1..2") 0 (Ok 2) × Reads (codes "3.14J") 0 (Ok 5)
+unfolding scan zeros keyword
+fractions = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub boundaries :
+    Reads (codes "1if x else 2") 0 (Ok 1) × Reads (codes "1ifx") 0 (Ok 1) ×
+    Reads (codes "[1for y in z]") 1 (Ok 2) × Reads (codes "1else") 0 (Ok 1) ×
+    Reads (codes "09else") 0 (Ok 2) × Reads (codes "0xfor") 0 (Ok 3) ×
+    Reads [ 49, 195, 169 ] 0 (Ok 1)
+unfolding scan zeros keyword
+boundaries = (refl, refl, refl, refl, refl, refl, refl)
+
+abbrev Bad : List ℕ → ℕ → Type 0
+Bad s i = Reads s 0 (Err (UnexpectedByte i))
+
+pub invalid_suffix :
+    Bad (codes "012") 0 × Bad (codes "012_") 3 × Bad (codes "1abc") 1 × Bad (codes "1andx") 1 ×
+    Bad [ 49, 97, 110, 100, 195, 169 ] 1 × Bad (codes "1_") 1 × Bad (codes "1__2") 1 ×
+    Bad (codes "1.__class__") 2
+unfolding scan zeros keyword
+invalid_suffix = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub invalid_radix :
+    Bad (codes "0x") 2 × Bad (codes "0x__1f") 3 × Bad (codes "0b2") 2 ×
+    Bad (codes "0b12") 3 × Bad (codes "0o1_8") 3
+unfolding scan zeros keyword
+invalid_radix = (refl, refl, refl, refl, refl)
+
+pub invalid_exponent :
+    Bad (codes "1e") 1 × Bad (codes "1e+") 3 × Bad (codes "1.5e-x") 5 × Bad (codes "1jx") 2
+unfolding scan zeros keyword
+invalid_exponent = (refl, refl, refl, refl)
