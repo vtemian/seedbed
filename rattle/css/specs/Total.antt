@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, ◌++◌, length, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, refl
+from Prim.Native.Nat use zero, suc
+from std.Path use subst
+from Rattle.seedbed_css.types use lexer-Token as Token, parser-Node as Node
+from Rattle.seedbed_css.specs.Progress use progress
+from Rattle.seedbed_css.specs.Scan use scan
+from Rattle.seedbed_css.specs.Tokenization use Trail, Tokens, eof, tokenize
+from Rattle.seedbed_css.specs.Tokens use at
+from Rattle.seedbed_css.specs.Frames use State, finish, unwind
+from Rattle.seedbed_css.specs.Actions use Prefix, begin, advance, act, Closing, stop, drain, Rows
+from Rattle.seedbed_css.specs.Acceptance use accepted
+use Rattle.seedbed_css.specs.Tokenization as lex
+use Rattle.seedbed_css.specs.File as raw
+use Rattle.seedbed_css.specs.Tree as tree
+
+scanAll : {s : List ℕ} {ts : List Token} {i : ℕ} → (fuel : ℕ) →
+    Trail s ts i → i ≤ length s → length s ≤ i + fuel → (xs : List Token) × Trail s xs (length s)
+scanAll {s} {ts} zero pre lo hi = (ts, subst (Trail s ts) (grind only (lo, hi)) pre)
+scanAll {s} {ts} {i} (suc n) pre lo hi =
+    let cases : (i ≡ length s) ⊎ (i < length s) = grind only (lo) in
+    elim cases [
+      | inl end ↦ (ts, subst (Trail s ts) end pre)
+      | inr lt ↦
+          let d = progress s i lt in
+          scanAll {ts = ts ++ [ scan s i ]} {i = (scan s i).end} n (lex.next {t = scan s i} pre lt refl d.0) d.1 (grind only (hi, d.0))
+    ]
+
+pub tokenized : (s : List ℕ) → Tokens s (tokenize s)
+tokenized s =
+    let all = scanAll {s = s} (length s) lex.begin (grind) (grind) in
+    let d : Tokens s (all.0 ++ [ eof (length s) ]) = (all.0, all.1, refl) in
+    subst (Tokens s) (lex.agrees d) d
+
+recover : {s : List ℕ} {ts : List Token} {p : State} → (fuel : ℕ) →
+    Closing s ts p → length p.1 ≤ fuel → (xs : List Node) × Rows s ts xs
+recover {s} {p = p} zero d le =
+    ((finish p.0 p.2 (length s) false).1, (p, d, grind only (le), refl))
+recover {s} {p = p} (suc n) d le =
+    let cases : (length p.1 ≡ 0) ⊎ (0 < length p.1) = grind in
+    elim cases [
+      | inl empty ↦ ((finish p.0 p.2 (length s) false).1, (p, d, empty, refl))
+      | inr more ↦
+          let q = unwind (length s) p in
+          let less = raw.smaller {p = p} {q = q} {end = length s} more refl in
+          recover {p = q} n (drain {q = q} d more refl) (grind only (le, less))
+    ]
+
+build : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → (fuel : ℕ) →
+    Prefix s ts i p → length ts ≤ i + fuel → (xs : List Node) × Rows s ts xs
+build {p = p} zero pre hi = recover (length p.1) (stop pre (inl (grind only (hi)))) (grind)
+build {s} {ts} {i} {p} (suc n) pre hi =
+    let cases : (length ts ≤ i) ⊎ (((at ts i).kind ≡ 1) ⊎ (i < length ts × ¬ ((at ts i).kind ≡ 1))) = grind in
+    elim cases [
+      | inl past ↦ recover (length p.1) (stop pre (inl past)) (grind)
+      | inr more ↦ elim more [
+        | inl end ↦ recover (length p.1) (stop pre (inr end)) (grind)
+        | inr live ↦ build {i = i + 1} {p = act s ts i p} n (advance pre live.0 live.1 refl) (grind only (hi))
+      ]
+    ]
+
+pub parsed : (s : List ℕ) → raw.File s (raw.parse s)
+parsed s =
+    let ts = tokenize s in
+    let all = build {s = s} {ts = ts} (length ts) begin (grind) in
+    let file : raw.File s (raw.wrap (length s) all.0) = (ts, all.0, tokenized s, all.1, refl) in
+    subst (raw.File s) (raw.agrees file) file
+
+pub valid : (s : List ℕ) → tree.File (raw.parse s) (length s)
+valid s = accepted (parsed s)

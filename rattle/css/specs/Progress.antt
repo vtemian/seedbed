@@ -1,0 +1,110 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, ltb, ◌&&◌, length, true, false, refl, ◌+◌, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from native.List use get_or-eq_default
+from Rattle.seedbed_css.specs.Iteration use run, preserve
+from Rattle.seedbed_css.specs.Scalar use byte, read, read-rule, after, letter, letter-rule, digit
+from Rattle.seedbed_css.specs.Names use part, name, initial
+from Rattle.seedbed_css.specs.Lexeme use spaces, white, digits, decimal, prose, comment, text, quoted, quoted-rule
+from Rattle.seedbed_css.specs.Lexeme use link, url, url-rule, sign, significand, exponent, numeric, numeric-rule
+from Rattle.seedbed_css.specs.Scan use punctuation, word, ordinary, markers, selectWith, scan, consume-rule
+
+abbrev Bound : List ℕ → ℕ → ℕ → Type 0
+Bound s i j = i ≤ j × j ≤ length s
+
+abbrev Step : List ℕ → ℕ → ℕ → Type 0
+Step s i j = i < j × j ≤ length s
+
+readStep : (s : List ℕ) (i : ℕ) → i < length s → Step s i (read s i).1
+readStep s i lt = grind only (lt, read-rule s i)
+
+lineStep : (s : List ℕ) (i : ℕ) → i < length s → Step s i (after s i)
+lineStep s i lt =
+    let end : length s ≤ i + 1 → byte s (i + 1) ≡ 0 = get_or-eq_default s 0 in
+    grind only (lt, end)
+
+letterStep : (s : List ℕ) (i : ℕ) → i < length s → Step s i (letter s i).1
+letterStep s i lt =
+    let p = run (digit s i) (i + 1, 0) (length s) in
+    let range : Step s i p.0 =
+        preserve (λ q. Step s i q.0) (digit s i) (i + 1, 0) (length s) (grind only (lt))
+            (λ q d. grind only (d)) in
+    grind only (lt, letter-rule s i, range, lineStep s p.0, readStep s i lt, readStep s (i + 1))
+
+repeat : (s : List ℕ) (f : ℕ → ℕ) → ((i : ℕ) → i ≤ length s → Bound s i (f i)) →
+    (i : ℕ) → i ≤ length s → Bound s i (run f i (length s))
+repeat s f step i le = preserve (Bound s i) f i (length s) (grind only (le))
+    (λ j d. grind only (d, step j d.1))
+
+names : (s : List ℕ) (i : ℕ) → i ≤ length s → Bound s i (name s i)
+names s = repeat s (part s) (λ i le. grind only (le, letterStep s i))
+
+whitespace : (s : List ℕ) (i : ℕ) → i ≤ length s → Bound s i (spaces s i)
+whitespace s = repeat s (white s) (λ i le. grind only (le))
+
+decimalRun : (s : List ℕ) (i : ℕ) → i ≤ length s → Bound s i (digits s i)
+decimalRun s = repeat s (decimal s) (λ i le. grind only (le))
+
+comments : (s : List ℕ) (i : ℕ) → i ≤ length s → Bound s i (comment s i)
+comments s i le =
+    let d = repeat s (prose s) (λ j ok. grind only (ok)) i le in
+    grind only (d)
+
+strings : (s : List ℕ) (i : ℕ) → i < length s → Step s i (quoted s i).1
+strings s i lt =
+    let d = repeat s (text s i)
+        (λ j le. grind only (le, letterStep s j, lineStep s (j + 1))) (i + 1) (grind only (lt)) in
+    grind only (d, quoted-rule s i)
+
+resources : (s : List ℕ) (i : ℕ) → i ≤ length s → Bound s i (url s i).1
+resources s i le =
+    let d = preserve (λ p. Bound s i p.1) (link s) (12, spaces s i) (length s)
+        (whitespace s i le) (λ p prev. grind only (prev, letterStep s p.1, whitespace s (p.1 + 1))) in
+    grind only (d, le, url-rule s i)
+
+base : (s : List ℕ) (i : ℕ) (f : Bool) → i < length s → Step s i (significand s i f)
+base s i f lt =
+    let j = digits s (i + 1) in
+    grind only (decimalRun s (i + 1), decimalRun s (j + 2), lt)
+
+power : (s : List ℕ) (i : ℕ) → i ≤ length s → Bound s i (exponent s i)
+power s i le =
+    let k = cond (sign (byte s (i + 1))) (i + 2) (i + 1) in
+    grind only (decimalRun s (k + 1), le)
+
+number : (s : List ℕ) (i : ℕ) (f : Bool) → i < length s → Step s i (numeric s i f).1
+number s i f lt =
+    let j = significand s i f in
+    let d = base s i f lt in
+    let e = power s j d.1 in
+    grind only (d, e, names s (exponent s j) e.1, numeric-rule s i f)
+
+words : (s : List ℕ) (i : ℕ) → i < length s → Step s i (word s i).1
+words s i lt =
+    let d = letterStep s i lt in
+    let e = names s (letter s i).1 d.1 in
+    grind only (d, e, resources s (name s (letter s i).1 + 1))
+
+choose : {s : List ℕ} {i : ℕ} (b : Bool) (x y : ℕ × ℕ) →
+    (b ≡ true → Step s i x.1) → Step s i y.1 → Step s i (cond b x y).1
+choose true _ _ a _ = a refl
+choose false _ _ _ b = b
+
+plain : (s : List ℕ) (i : ℕ) → i < length s → Step s i (ordinary s i).1
+plain s i lt =
+    let j = cond (sign (byte s i)) (i + 1) i in
+    let digit = ltb j (length s) && is_ascii_digit (byte s j) in
+    let dot = ltb (j + 1) (length s) && eqb (byte s j) 46 && is_ascii_digit (byte s (j + 1)) in
+    choose digit (numeric s j false) _ (λ test. grind only (test, number s j false))
+        (choose dot (numeric s (j + 1) true) _ (λ test. grind only (test, number s (j + 1) true))
+          (choose (initial s i) (word s i) (punctuation (byte s i), (read s i).1)
+            (λ _. words s i lt) (readStep s i lt)))
+
+select : (s : List ℕ) (i : ℕ) (named : Bool) (fallback : ℕ × ℕ) →
+    i < length s → Step s i fallback.1 → Step s i (selectWith s i named fallback).1
+select s i named fallback lt d =
+    grind only (lt, d, whitespace s (i + 1), names s (i + 1), comments s (i + 2), strings s i lt)
+
+pub progress : (s : List ℕ) (i : ℕ) → i < length s → i < (scan s i).end × (scan s i).end ≤ length s
+progress s i lt =
+    let d : Step s i (markers s i).1 = grind only (plain s i lt) in
+    rw (consume-rule s i) (select s i (initial s (i + 1)) (markers s i) lt d)

@@ -22,7 +22,7 @@ replay begin = (grind, it.begin refl)
 replay (advance pre lt more eq) =
     (grind only (lt), it.next (replay pre).1 (grind) (grind only (lt, more, eq)))
 
-smaller : {p q : State} {end : ℕ} →
+pub smaller : {p q : State} {end : ℕ} →
     0 < length p.1 → unwind end p ≡ q → length q.1 < length p.1
 smaller nonempty eq = grind only (nonempty, eq, leave-rule, length-take)
 

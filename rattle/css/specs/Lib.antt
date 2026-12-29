@@ -17,7 +17,7 @@ pub mod Segments
 pub mod Shape
 pub mod Spans
 pub mod Marks
-
 pub mod Updates
-
 pub mod Acceptance
+pub mod Progress
+pub mod Total
