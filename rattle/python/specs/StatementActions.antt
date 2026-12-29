@@ -1,0 +1,96 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use Items, nodesOf
+from Rattle.seedbed_python.specs.Peg use
+    Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    file : Form
+    statement : Form
+    line : Form
+    simple : Form
+    raiseStmt : Form
+    returnStmt : Form
+    globalStmt : Form
+    nonlocalStmt : Form
+    deleteStmt : Form
+    yieldStmt : Form
+    assertStmt : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) = Some file
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) = Some statement
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) = Some line
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) = Some simple
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) = Some returnStmt
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) = Some raiseStmt
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) = Some globalStmt
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) = Some nonlocalStmt
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) = Some deleteStmt
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) = Some yieldStmt
+form (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) = Some assertStmt
+form _ = None
+
+unfoldable pub count : Items → ℕ
+count nil = 0
+count (snoc xs _) = suc (count xs)
+
+abbrev pub following : Tree Value → Option (ast.Ast ast.optional)
+following absent = Some ast.absent
+following (present (seq (snoc (snoc nil (tok _)) (val (node n))))) = Some (ast.present n)
+following _ = None
+
+abbrev message : (ast.Ast ast.optional → Node) → Tree Value → Value
+message make t = elim (following t) [
+  | Some v ↦ node (make v)
+  | None ↦ ast.none
+]
+
+abbrev pub build : Form → Span → Tree Value → Value
+build file _ (alt zero (seq (snoc (snoc nil absent) (tok _)))) = node (ast.moduleNode ast.nil)
+build file _ (alt zero (seq (snoc (snoc nil (present (val (nodes ns)))) (tok _)))) =
+    node (ast.moduleNode (children ns))
+build statement _ (alt zero (seq (snoc nil (val (node n))))) = nodes [ n ]
+build statement _ (alt (suc zero) (seq (snoc nil (val v)))) = v
+build line _ (alt zero (seq (snoc (snoc (snoc nil (val (node n))) empty) (tok _)))) = nodes [ n ]
+build line _ (alt (suc zero) (seq (snoc (snoc (snoc nil (many xs)) absent) (tok _)))) = nodes (nodesOf xs)
+build line _ (alt (suc zero) (seq (snoc (snoc (snoc nil (many xs)) (present _)) (tok _)))) = nodes (nodesOf xs)
+build simple s (alt (suc (suc zero)) (seq (snoc nil (val (node e))))) = node (ast.expr e s)
+build simple _ (alt _ t) = passOn t
+build raiseStmt s (alt zero (seq (snoc (snoc (snoc nil (tok _)) (val (node a))) t))) =
+    message (λ b. ast.raise (ast.present a) b s) t
+build raiseStmt s (alt (suc zero) (seq (snoc nil (tok _)))) = node (ast.raise ast.absent ast.absent s)
+build returnStmt s (alt zero (seq (snoc (snoc nil (tok _)) absent))) = node (ast.returnStmt ast.absent s)
+build returnStmt s (alt zero (seq (snoc (snoc nil (tok _)) (present (val (node a)))))) =
+    node (ast.returnStmt (ast.present a) s)
+build globalStmt s (alt zero (seq (snoc (snoc nil (tok _)) (many xs)))) = node (ast.globalStmt (count xs) s)
+build nonlocalStmt s (alt zero (seq (snoc (snoc nil (tok _)) (many xs)))) = node (ast.nonlocalStmt (count xs) s)
+build deleteStmt s (alt zero (seq (snoc (snoc (snoc nil (tok _)) (val (nodes ns))) empty))) =
+    node (ast.deleteStmt (children ns) s)
+build yieldStmt s (alt zero (seq (snoc nil (val (node n))))) = node (ast.expr n s)
+build assertStmt s (alt zero (seq (snoc (snoc (snoc nil (tok _)) (val (node a))) t))) =
+    message (λ b. ast.assertStmt a b s) t
+build _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

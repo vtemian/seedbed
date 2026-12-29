@@ -1,0 +1,105 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.StatementActions use
+    Form, form, file, statement, line, simple, returnStmt, raiseStmt, globalStmt, nonlocalStmt,
+    deleteStmt, yieldStmt, assertStmt
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, alternatives, choose, group, alternative, none, atom, ref, next, end, separated, opt, ahead, soft
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kReturn : Syntax Rule expr
+kReturn = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwReturn ↦ true | _ ↦ false ]) false
+abbrev kImport : Syntax Rule expr
+kImport = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwImport ↦ true | _ ↦ false ]) false
+abbrev kFrom : Syntax Rule expr
+kFrom = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFrom ↦ true | _ ↦ false ]) false
+abbrev kRaise : Syntax Rule expr
+kRaise = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwRaise ↦ true | _ ↦ false ]) false
+abbrev kPass : Syntax Rule expr
+kPass = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwPass ↦ true | _ ↦ false ]) false
+abbrev kDel : Syntax Rule expr
+kDel = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwDel ↦ true | _ ↦ false ]) false
+abbrev kYield : Syntax Rule expr
+kYield = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwYield ↦ true | _ ↦ false ]) false
+abbrev kAssert : Syntax Rule expr
+kAssert = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAssert ↦ true | _ ↦ false ]) false
+abbrev kBreak : Syntax Rule expr
+kBreak = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwBreak ↦ true | _ ↦ false ]) false
+abbrev kContinue : Syntax Rule expr
+kContinue = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwContinue ↦ true | _ ↦ false ]) false
+abbrev kGlobal : Syntax Rule expr
+kGlobal = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwGlobal ↦ true | _ ↦ false ]) false
+abbrev kNonlocal : Syntax Rule expr
+kNonlocal = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwNonlocal ↦ true | _ ↦ false ]) false
+abbrev kEndOfFile : Syntax Rule expr
+kEndOfFile = atom (λ t. elim t.kind [ | rt.token-TokenKind.EndOfFile ↦ true | _ ↦ false ]) false
+abbrev kSemi : Syntax Rule expr
+kSemi = atom (λ t. elim t.kind [ | rt.token-TokenKind.Semi ↦ true | _ ↦ false ]) false
+abbrev kNewline : Syntax Rule expr
+kNewline = atom (λ t. elim t.kind [ | rt.token-TokenKind.Newline ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev guarded : Syntax Rule expr → Rule → Syntax Rule alternatives → Syntax Rule alternatives
+guarded test r = alternative (group (next (ahead true test) (next (ref r) end)))
+
+abbrev imports : Syntax Rule expr
+imports = choose (alternative kImport (alternative kFrom none))
+
+abbrev boundary : Syntax Rule expr
+boundary = ahead true (choose (alternative kSemi (alternative kNewline none)))
+
+abbrev trailing : Syntax Rule expr → Syntax Rule items
+trailing sep = next (ref py.r_expression) (next (opt (group (next sep (next (ref py.r_expression) end)))) end)
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax file = only (next (opt (ref py.r_statements)) (next kEndOfFile end))
+syntax statement = choose (alternative (group (next (ref py.r_compound_stmt) end))
+    (alternative (group (next (ref py.r_simple_stmts) end)) none))
+syntax line = choose
+    (alternative (group (next (ref py.r_simple_stmt) (next (ahead false kSemi) (next kNewline end))))
+    (alternative (group (next (separated kSemi (ref py.r_simple_stmt)) (next (opt kSemi) (next kNewline end)))) none))
+syntax simple = choose
+    (alternative (group (next (ref py.r_assignment) end))
+    (guarded (soft (codes "type")) py.r_type_alias
+    (alternative (group (next (ref py.r_star_expressions) end))
+    (guarded kReturn py.r_return_stmt
+    (guarded imports py.r_import_stmt
+    (guarded kRaise py.r_raise_stmt
+    (guarded kPass py.r_pass_stmt
+    (guarded kDel py.r_del_stmt
+    (guarded kYield py.r_yield_stmt
+    (guarded kAssert py.r_assert_stmt
+    (guarded kBreak py.r_break_stmt
+    (guarded kContinue py.r_continue_stmt
+    (guarded kGlobal py.r_global_stmt
+    (guarded kNonlocal py.r_nonlocal_stmt none))))))))))))))
+syntax returnStmt = only (next kReturn (next (opt (ref py.r_star_expressions)) end))
+syntax raiseStmt = choose (alternative (group (next kRaise (trailing kFrom)))
+    (alternative (group (next kRaise end)) none))
+syntax globalStmt = only (next kGlobal (next (separated kComma kName) end))
+syntax nonlocalStmt = only (next kNonlocal (next (separated kComma kName) end))
+syntax deleteStmt = only (next kDel (next (ref py.r_del_targets) (next boundary end)))
+syntax yieldStmt = only (next (ref py.r_yield_expr) end)
+syntax assertStmt = only (next kAssert (trailing kComma))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub entry :
+    Checked py.r_file file × Checked py.r_statement statement ×
+    Checked py.r_simple_stmts line × Checked py.r_simple_stmt simple
+entry = ((refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub keywords :
+    Checked py.r_return_stmt returnStmt × Checked py.r_raise_stmt raiseStmt ×
+    Checked py.r_global_stmt globalStmt × Checked py.r_nonlocal_stmt nonlocalStmt ×
+    Checked py.r_del_stmt deleteStmt × Checked py.r_yield_stmt yieldStmt × Checked py.r_assert_stmt assertStmt
+keywords = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))
