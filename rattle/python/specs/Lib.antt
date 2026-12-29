@@ -35,6 +35,7 @@ pub mod PegRuleExamples
 pub mod PegRunBounds
 pub mod PegStability
 pub mod PegSyntax
+pub mod PegTermination
 pub mod PythonGrammar
 pub mod SourceText
 pub mod Statements
