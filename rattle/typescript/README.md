@@ -2399,6 +2399,15 @@ request in both directions. The cast also retains the type entry
 certificate. Independent grammar bodies for its type and for the
 initial unary operand are still pending.
 
+All seven exits of `parse_binary` require
+[PhraseResult.Infix](specs/PhraseResult.antt). For any proposed final
+state and result, equality with the returned pair is equivalent to a
+grammar derivation at the requested minimum precedence and depth cap
+256. A success or an error other than depth exhaustion persists at
+every larger cap. With [Ready](specs/DepthRoom.antt) at phase 5,
+exhaustion is impossible. The six error exits cover seven grammar
+cases because both stalled extensions use the same progress check.
+
 [InfixProof](specs/InfixProof.antt) compares successes and failures
 in the same relation at each precedence level. Both runs must agree
 on the longest operator starting with `>`, whether the chain continues,

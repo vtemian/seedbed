@@ -414,6 +414,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
     ensures fields { result ≡ Ok tt → infix_fields.Meaning 256 min p.old p.new }
     ensures compiler { result ≡ Ok tt → binary_schema.Meaning 256 p.old p.new }
     ensures failure { elim result [ | Ok _ ↦ ⊤ | Err e ↦ links.Failure min p.old p.new e ] }
+    ensures grammar { checked_phrase.Infix 256 min p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Binary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

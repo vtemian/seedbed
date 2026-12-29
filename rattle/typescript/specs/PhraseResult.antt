@@ -1,9 +1,10 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ⊤, ◌≡◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ⊤, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
-    arrow-signature, arrow
+    arrow-signature, arrow, precedence, rejected-infix
+from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
 from Rattle.seedbed_typescript.specs.ModifierCorrespondence use project-list
@@ -221,3 +222,30 @@ listed {cap} {m} {a} {b} {r} d =
         (λ limit c s proof. agreement limit {g = modifiers m a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
         (members.list cap m a), full.0, full.1, scanned full.2)
+
+deterministic : (min : ℕ) (a : Parser) → Unique (binary min) a
+deterministic min a limit b (Ok _) d = agreement limit {g = precedence min a b} d
+deterministic min a limit b (Err e) d = agreement limit {g = rejected-infix min a b e} d
+
+ordinary : (min : ℕ) (a : Parser) → Normal (binary min) a
+ordinary _ _ _ (Ok _) = (λ h. h, λ h. h)
+ordinary _ _ _ (Err _) = (λ h. h, λ h. h)
+
+abbrev pub Infix : ℕ → ℕ → Parser → Parser → Step → Type 0
+Infix cap min a b r = Checked (binary min) cap a b r (Ready cap 5 a)
+
+infix-result : {cap min : ℕ} {a b : Parser} {r : Step} →
+    Run cap (binary min a b r) → Infix cap min a b r
+infix-result {cap} {min} {a} {b} {r} d =
+    conclude (binary min) a (deterministic min a) (ordinary min a) {cap = cap} {b = b} {r = r}
+        {room = Ready cap 5 a} d (expressions.precedence cap min a)
+
+pub accepted-infix : {cap min : ℕ} {a b : Parser} →
+    Run cap (precedence min a b) → Infix cap min a b (Ok tt)
+accepted-infix {cap} {min} {a} {b} =
+    infix-result {cap = cap} {min = min} {a = a} {b = b} {r = Ok tt}
+
+pub failed-infix : {cap min : ℕ} {a b : Parser} {e : Diagnostic} →
+    Run cap (rejected-infix min a b e) → Infix cap min a b (Err e)
+failed-infix {cap} {min} {a} {b} {e} =
+    infix-result {cap = cap} {min = min} {a = a} {b = b} {r = Err e}
