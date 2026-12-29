@@ -1059,6 +1059,7 @@ fn items(p: &mut Parser, close: usize) -> Step
 fn parse_property(p: &mut Parser, m: Mark) -> Step
     requires { m ≡ grammar.mark p.old }
     ensures derivation { links.Property p.old p.new result }
+    ensures grammar { checked_phrase.ObjectProperty 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → checked_properties.Meaning 256 p.old p.new }
     ensures fields { result ≡ Ok tt → object_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

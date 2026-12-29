@@ -751,6 +751,21 @@ including the initializer exactly when a shorthand key is followed by
 an accessor broke both translations. The recursive assignment body is
 still pending.
 
+All 12 returns of [`parse_property`](src/parser/expression.rt) require
+[ObjectProperty](specs/PhraseResult.antt). Given the mark at entry,
+the grammar derives a final state and result at depth limit 256 if and
+only if the parser returns them, including errors. Answers other than
+exhaustion persist at larger limits. A valid, fresh cursor with the
+[phase-six budget](specs/DepthRoom.antt) excludes exhaustion. Requiring
+the entry state in place of the returned state broke all 12 proofs.
+
+Run `node oracle.mjs tree object-property ../bazel-bin/typescript/tree`
+from this directory for 74 TS and TSX comparisons in loop initializers.
+The group includes `π = b in c, ...u in v`, where the default permits
+`in` and the spread inherits the outer restriction. The compiler builds
+a getter without a body for `get [π]()` before the closing brace. This
+comparison checks parsing alone.
+
 The compiler visits fields missing from the public declarations.
 The schema allows modifiers on static blocks and object assignments,
 optional question and exclamation tokens on assignments, and an

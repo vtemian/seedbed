@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, refl, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
+from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, property, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
     doc-value, doc-parameter, template, seq, unary-in
@@ -184,6 +184,16 @@ key {cap} {a} {b} {r} d =
     conclude property-name a
         (λ limit c s proof. agreement limit {g = property-name a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (binding.key cap a)
+
+abbrev pub ObjectProperty : ℕ → Parser → Parser → Step → Type 0
+ObjectProperty cap a b r = Checked property cap a b r (Ready cap 6 a)
+
+pub object-property : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (property a b r) → ObjectProperty cap a b r
+object-property {cap} {a} {b} {r} d =
+    conclude property a
+        (λ limit c s proof. agreement limit {g = property a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d (binding.member cap a)
 
 abbrev pub Binding : ℕ → Parser → Parser → Step → Type 0
 Binding cap a b r = Checked (destructure target) cap a b r (Ready cap 1 a)

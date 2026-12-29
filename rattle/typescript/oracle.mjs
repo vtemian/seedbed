@@ -174,6 +174,26 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'object-property') {
+      const objectMethodsInFor = [
+        ['f(a = (b in c)) {}', 'set f(a = (b in c)) {}', 'f() { function nested(a = (b in c)) {} }',
+          'f: b in c', 'f = b in c', '[b in c](){}', '...(b in c)', 'get f(){return b in c;}',
+          'x: b in c, f(a = (b in c)) {}',
+          'get, set, async, get: 1, set = 2', 'π?! = b in c', 'x?!: b in c', 'async *f<T>(x:T){ yield await x }',
+          'get [b in c](){return 1}, set [b in c](x){}', 'get(){}, set<T>(x:T){}', '...{x: b in c}', 'get [π]()'],
+        ['f(a = b in c) {}', 'set f(a = b in c) {}', 'f() { function nested(a = b in c) {} }',
+          '...b in c', 'async f(a = b in c) {}', '*f(a = b in c) {}', 'f<T>(a = b in c) {}',
+          '[b in c](a = b in c) {}', 'f(a = b in c) {}, g: b in c', 'x: b in c, f(a = b in c) {}',
+          'π = b in c, ...u in v', 'π: b in c, ...u in v', 'π =', 'x:', '...', '"π"', '[π]', 'get [π]', 'get [π](', '*f']
+      ]
+      for (const [status, members] of objectMethodsInFor.entries()) {
+        for (const ext of ['.ts', '.tsx']) {
+          members.forEach((value, i) => example('loop-object-' + status + '-' + i,
+            'for (const x = { ' + value + ' };;) {}', status, ext))
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'member-marker') {
       const heads = [
         'type', 'interface', 'module', 'namespace', 'readonly', 'abstract', 'async', 'declare',
@@ -2837,20 +2857,6 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
-    const objectMethodsInFor = [
-      ['f(a = (b in c)) {}', 'set f(a = (b in c)) {}', 'f() { function nested(a = (b in c)) {} }',
-        'f: b in c', 'f = b in c', '[b in c](){}', '...(b in c)', 'get f(){return b in c;}',
-        'x: b in c, f(a = (b in c)) {}'],
-      ['f(a = b in c) {}', 'set f(a = b in c) {}', 'f() { function nested(a = b in c) {} }',
-        '...b in c', 'async f(a = b in c) {}', '*f(a = b in c) {}', 'f<T>(a = b in c) {}',
-        '[b in c](a = b in c) {}', 'f(a = b in c) {}, g: b in c', 'x: b in c, f(a = b in c) {}']
-    ]
-    for (const [status, members] of objectMethodsInFor.entries()) {
-      for (const ext of ['.ts', '.tsx']) {
-        members.forEach((value, i) => example('loop-object-' + status + '-' + i,
-          'for (const x = { ' + value + ' };;) {}', status, ext))
-      }
-    }
     const goodLoops = [
       'for (;;) break;', 'for (; a in b; i++,j++) {}', 'for (let x = 0; x < 5; x++) for (k in obj) f(k)',
       'for (const x = function(){ for (k in x in y) {} };;) {}',
@@ -3301,7 +3307,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['arrow-angle', 'arrow-module', 'arrow-statement', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['arrow-angle', 'arrow-module', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
