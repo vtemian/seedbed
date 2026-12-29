@@ -1,0 +1,12 @@
+from Rattle.seedbed_rust.types use literal-Token as Token
+from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ, ◌<◌, ◌≡◌, ◌++◌
+
+pub data Run : List Token → ℕ → Type 0 where
+    empty : Run [] 0
+    append : {xs : List Token} {i : ℕ} {t : Token} →
+        Run xs i → t.start ≡ i → i < t.end → ¬ (t.kind ≡ 1) → Run (xs ++ [ t ]) t.end
+
+abbrev pub Stream : List Token → ℕ → Type 0
+Stream tokens size =
+    (body : List Token) × Run body size ×
+    tokens ≡ body ++ [ record { kind = 1; start = size; end = size; code = 0; offset = 0 } ]
