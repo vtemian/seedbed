@@ -9,6 +9,10 @@ from Rattle.seedbed_rust.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_rust.specs.Ascii use Prefix, digit, part, space
 from native.List use length
+from Rattle.seedbed_rust.crate.given use
+    lexer-spaces-given, lexer-line_end-given, lexer-trivia-given, lexer-shebang-given,
+    lexer-tokenize-given
+from Rattle.seedbed_rust.specs.Tokens use Run
 from Rattle.seedbed_rust.crate.given use check-spans-given
 from Rattle.seedbed_rust.specs.Tree use Prefix as TreePrefix
 
@@ -95,4 +99,35 @@ abbrev pub literal-read {𝓁} : literal-read-given {𝓁, _}
 literal-read = record {
   loop-s = λ now. now.prefix ≤ now.j × now.j ≤ length now.s.now;
   loop-s-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-spaces {𝓁} : lexer-spaces-given {𝓁, _}
+lexer-spaces = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-line_end {𝓁} : lexer-line_end-given {𝓁, _}
+lexer-line_end = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-trivia {𝓁} : lexer-trivia-given {𝓁, _}
+lexer-trivia = record {
+  loop-j = λ now. now.i < now.j × now.j ≤ length now.s.now ×
+      0 < now.depth × now.depth ≤ now.j;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-shebang {𝓁} : lexer-shebang-given {𝓁, _}
+lexer-shebang = record {
+  loop-i = λ now. now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i;
+  loop-i-measure = λ now. length now.source - now.i;
 }

@@ -49,7 +49,7 @@ def render():
         "        _ => IDENT,", "    }", "}", "", "#[total]",
         "pub fn punctuation(s: &[u8], i: usize) -> (usize, usize)",
         "    requires { i < length s.now }",
-        "    ensures { 0 < result.1 × result.1 ≤ 3 × i + result.1 ≤ length s.now }",
+        "    ensures { ¬ (result.0 ≡ 1) × 0 < result.1 × result.1 ≤ 3 × i + result.1 ≤ length s.now }",
         "{", "    match s[i] {",
     ]
     for op in sorted(SYMBOLS, key=lambda x: (x[0], -len(x))):
