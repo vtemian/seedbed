@@ -2052,16 +2052,16 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-eight of the 54 goal constructors have separate bodies
+statement series. Thirty-nine of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
-`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`
-and `type-arguments`.
-The other 16 use
+`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
+`type-arguments` and `type-parameters`.
+The other 15 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2083,7 +2083,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 16 pending child bodies remain.
+structural check rules. The same 15 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -2486,6 +2486,34 @@ expression fallback. The latter saves a separate expression tree, resumes the ou
 the default type, then copies the saved nodes. Agreement includes the entire resumed state and
 the diagnostic when a child or the copy fails. Weakening state preservation after the copy to
 token equality alone prevented AnTT from proving agreement.
+
+[ConstraintGrammar](specs/ConstraintGrammar.antt) defines the expression used when
+a type parameter's `extends` clause falls back to a value. A unary operand can stand
+alone or begin a power. In the latter case the grammar requires the right operand
+at exponentiation precedence, even when it fails. Changing only that failure's
+precedence from 11 to 0 broke both directions of
+[ConstraintCorrespondence](specs/ConstraintCorrespondence.antt).
+[ConstraintValueResult](specs/ConstraintValueResult.antt) proves that a derivation
+with recursive grammar trees determines the entire parser state and result.
+An ordinary result persists at every larger depth limit. A valid, fresh cursor
+with the phase-six depth budget guarantees an ordinary result.
+
+[ParameterTailGrammar](specs/ParameterTailGrammar.antt) separates an optional
+type constraint and default from the expression case. Lookahead after `extends`
+selects the branch. For an expression the parser restores the outer node list
+before reading the default and appends the saved expression last.
+[ParameterTailCorrespondence](specs/ParameterTailCorrespondence.antt) preserves
+the exact recursive calls for both branches, including failed operands and
+defaults. Forcing conditional types on in each type request broke the proofs
+in both directions. [ParameterTailResult](specs/ParameterTailResult.antt)
+proves uniqueness, stability at larger depth limits and sufficiency of the
+phase-six budget for the expression branch and the complete tail.
+
+The `grammar` postconditions of `constraint_value`, `expression_constraint`
+and `type_parameter_tail` require these results at the executable depth limit
+of 256. [Signatures](proofs/Signatures.antt) covers four returns per function,
+including the unreachable copy failure. Passing `false` in place of the caller's
+conditional type mode on the expression branch broke the derivation at that return.
 
 [GenericProof](specs/GenericProof.antt) discharges the type-parameter list step for both
 conditional type modes. It compares modifier sequences including the repeated static guard,
@@ -4644,9 +4672,14 @@ both the width condition on opening parentheses and the token domain.
 
 [GenericParameter](specs/GenericParameter.antt) composes the two private
 Rattle functions with the caller's final node action. The entry condition
-is a scanner token other than `>`. [GenericHead](specs/GenericHead.antt)
-checks the start decision and contextual name after modifiers. Dropping
-the domain bound admitted token 167 in the proof search. [GenericClause](specs/GenericClause.antt)
+is a scanner token other than `>`. [ParameterHeadGrammar](specs/ParameterHeadGrammar.antt)
+uses the modifier lookahead including `const`, stops before a second `static`
+and selects a contextual name or a diagnostic. [GenericHead](specs/GenericHead.antt)
+proves both directions under that entry condition. Dropping the token domain
+admitted kind 167 in proof search. Changing the repeated `static` test from
+126 to 125 broke both directions. All three returns of `type_parameter_head`
+prove that the grammar determines the exact state and result, with no depth
+error on a valid, fresh cursor. [GenericClause](specs/GenericClause.antt)
 uses the conditional mode for each type constraint and default.
 [GenericFallback](specs/GenericFallback.antt) proves the copy succeeds
 after a successful expression and optional default. For
@@ -4667,6 +4700,15 @@ pinned compiler and the tree dumper. Offsets count bytes from zero.
 | `type T<extends> = T;` | 1005 at 7 | `>` |
 | `type T<?> = T;` | 1139 at 7 | Type parameter declaration |
 
+[GenericGrammar](specs/GenericGrammar.antt) supplies the recursive grammar
+body for `type-parameters`. It distinguishes an absent list, an empty list
+and a trailing comma. Each item takes its modifiers and name from the head
+grammar and its optional constraint and default from the tail grammar.
+[GenericCorrespondence](specs/GenericCorrespondence.antt) proves that each
+prefix starts the next head on a scanner token and that both translations
+preserve the recursive calls. Keeping the calls from earlier items while
+dropping those of a failing tail broke both directions.
+
 [GenericItemResult](specs/GenericItemResult.antt) and [GenericResult](specs/GenericResult.antt)
 prove a unique final state and step at a fixed depth limit. From a valid
 state in the entry domain the bound in `RuleBudget` suffices to avoid
@@ -4675,6 +4717,14 @@ returns of `parse_type_parameters` carry the list result, including
 the successful field layout under the cursor premise. The proof uses
 the existing modifier, unary expression and scanner relations. The
 compiler inventory tracks the open dependencies separately.
+
+[PhraseResult.TypeParameters](specs/PhraseResult.antt) also requires every
+return to match the recursively expanded list grammar at depth limit 256.
+A candidate parser state and result match the returned pair if and only if
+the grammar derives them in the caller's conditional type mode. Hardcoding
+that mode to `true` in the postcondition broke all five proofs. An ordinary
+answer persists at larger limits. A valid, fresh cursor with the phase-zero
+budget excludes depth exhaustion.
 
 [ArgumentDecision](specs/ArgumentDecision.antt) connects `split_less`
 to the compiler's scanner rescan. On a valid cursor, a shift opens an

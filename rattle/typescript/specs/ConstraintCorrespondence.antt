@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ℕ, inl, inr, refl, ◌≡◌
+mod ConstraintCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ConstraintGrammar cap use Value, depth, bad-left, unary, bad-right, power, calls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.ConstraintRules cap as local
+
+pub extract : {a b : Parser} {r : Step} → (d : local.ConstraintValue a b r) →
+    (h : Value a b r) × calls h ≡ local.ConstraintValueCalls d
+extract (local.too-deep le eq) = rw (eq.0, eq.1) (depth le, refl)
+extract (local.unary-error lt _) = (bad-left lt, refl)
+extract (local.single-value {p} d miss eq) =
+    rw eq (unary {p = p} (d.0, d.1, d.2, d.3) miss, refl)
+extract (local.power-error {p} {q} d k take _) =
+    (bad-right {p = p} {q = q} (d.0, d.1, d.2, d.3) k take, refl)
+extract (local.power-value {p} {q} {x} d k take _ eq) =
+    rw eq (power {p = p} {q = q} {x = x} (d.0, d.1, d.2, d.3) k take, refl)
+
+pub restore : {a b : Parser} {r : Step} → (h : Value a b r) → Children (calls h) →
+    (d : local.ConstraintValue a b r) × local.ConstraintValueCalls d ≡ calls h
+restore (depth le) _ = (local.too-deep le (refl, refl), refl)
+restore (bad-left lt) kids = (local.unary-error lt (project (kids _ refl)), refl)
+restore (unary {p} h miss) kids =
+    (local.single-value {p = p} (h.0, h.1, h.2, h.3, project (kids _ refl)) miss refl, refl)
+restore (bad-right {p} {q} h k take) kids =
+    (local.power-error {p = p} {q = q} (h.0, h.1, h.2, h.3, project (kids _ (inl refl))) k take
+        (project (kids _ (inr refl))), refl)
+restore (power {p} {q} {x} h k take) kids =
+    (local.power-value {p = p} {q = q} {x = x} (h.0, h.1, h.2, h.3, project (kids _ (inl refl))) k take
+        (project (kids _ (inr refl))) refl, refl)

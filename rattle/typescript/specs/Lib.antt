@@ -564,6 +564,15 @@ pub mod InfixTokens
 pub mod InfixDecision
 pub mod InfixDecisionProof
 pub mod InfixGrammar
+pub mod ConstraintGrammar
+pub mod ConstraintCorrespondence
+pub mod ConstraintValueResult
+pub mod ParameterTailGrammar
+pub mod ParameterTailCorrespondence
+pub mod ParameterTailResult
+pub mod ParameterHeadGrammar
+pub mod GenericGrammar
+pub mod GenericCorrespondence
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion

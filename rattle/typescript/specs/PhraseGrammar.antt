@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, arrow-signature, arrow-probe, arrow, type-arguments, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, arrow-signature, arrow-probe, arrow, type-arguments, type-parameters, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
     initialize, binding-variable, variables, variable-statement, precedence, rejected-infix,
     selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
     block, statement, prefix as block-prefix
@@ -81,6 +81,8 @@ use Rattle.seedbed_typescript.specs.ArrowProbeGrammar as probe-spec
 use Rattle.seedbed_typescript.specs.ArrowProbeCorrespondence cap as probe-proof
 use Rattle.seedbed_typescript.specs.ArgumentGrammar cap as args-spec
 use Rattle.seedbed_typescript.specs.ArgumentCorrespondence cap as args-proof
+use Rattle.seedbed_typescript.specs.GenericGrammar cap as generic-spec
+use Rattle.seedbed_typescript.specs.GenericCorrespondence cap as generic-proof
 use Rattle.seedbed_typescript.specs.InfixGrammar cap as infix-spec
 use Rattle.seedbed_typescript.specs.InfixCorrespondence cap as infix-proof
 from Rattle.seedbed_typescript.specs.Grammar use Take
@@ -242,6 +244,7 @@ pub data Rule : Goal → Type 0 where
     rejected-rule : {min : ℕ} {a b : Parser} {e : Diagnostic} → Rule (rejected-infix min a b e)
     signature-rule : {async : Bool} {a b : Parser} {r : Step} → Rule (arrow-signature async a b r)
     arrow-probe-rule : {a b : Parser} {r : probe-spec.Output} → Rule (arrow-probe a b r)
+    generic-rule : {mode : Bool} {a b : Parser} {r : Step} → Rule (type-parameters mode a b r)
     args-rule : {a b : Parser} {r : Step} → Rule (type-arguments a b r)
     arrow-rule : {m : Mark} {async allow : Bool} {a b : Parser} {r : Step} → Rule (arrow m async allow a b r)
     member-rule : {a b : Parser} {r : Step} → Rule (class-member a b r)
@@ -288,6 +291,7 @@ select (precedence _ _ _) = infix-rule
 select (rejected-infix _ _ _ _) = rejected-rule
 select (arrow-signature _ _ _ _) = signature-rule
 select (arrow-probe _ _ _) = arrow-probe-rule
+select (type-parameters _ _ _ _) = generic-rule
 select (type-arguments _ _ _) = args-rule
 select (arrow _ _ _ _ _ _) = arrow-rule
 select (class-member _ _ _) = member-rule
@@ -328,6 +332,7 @@ Body (infix-rule {min} {a} {b}) = infix-spec.Match min a b (Ok tt)
 Body (rejected-rule {min} {a} {b} {e}) = infix-spec.Match min a b (Err e)
 Body (signature-rule {async} {a} {b} {r}) = arrow-spec.Signature async a b r
 Body (arrow-probe-rule {a} {b} {r}) = probe-spec.Match a b r
+Body (generic-rule {mode} {a} {b} {r}) = generic-spec.Match mode a b r
 Body (args-rule {a} {b} {r}) = args-spec.Match a b r
 Body (arrow-rule {m} {async} {allow} {a} {b} {r}) = arrow-spec.Body m async allow a b r
 Body (member-rule {a} {b} {r}) = member-spec.Match a b r
@@ -368,6 +373,7 @@ Child infix-rule d = Need (infix-spec.calls d)
 Child rejected-rule d = Need (infix-spec.calls d)
 Child signature-rule d = Need (arrow-spec.requests d)
 Child arrow-probe-rule d = Need (probe-spec.calls d)
+Child generic-rule d = Need (generic-spec.calls d)
 Child args-rule d = Need (args-spec.calls d)
 Child arrow-rule d = Need (arrow-spec.calls d)
 Child member-rule d = Need (member-spec.calls d)
@@ -461,6 +467,9 @@ expand signature-rule eq d kids =
 expand arrow-probe-rule eq d kids =
     let h = probe-proof.extract d in
     branch arrow-probe-rule eq h.0 (rw h.1 kids)
+expand generic-rule eq d kids =
+    let h = generic-proof.extract d in
+    branch generic-rule eq h.0 (rw h.1 kids)
 expand args-rule eq d kids =
     let h = args-proof.extract d in
     branch args-rule eq h.0 (rw h.1 kids)
@@ -770,6 +779,7 @@ collapse infix-rule d kids = infix-proof.accept d kids
 collapse rejected-rule d kids = infix-proof.reject d kids
 collapse signature-rule d kids = arrow-proof.restore d kids
 collapse arrow-probe-rule d kids = probe-proof.replay d kids
+collapse generic-rule d kids = generic-proof.replay d kids
 collapse args-rule d kids = args-proof.replay d kids
 collapse arrow-rule d kids = arrow-proof.replay d kids
 collapse member-rule d kids = member-proof.replay d kids

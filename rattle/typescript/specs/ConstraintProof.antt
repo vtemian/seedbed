@@ -51,6 +51,13 @@ project _ (sigs.power-error {q = q} {b} d k step _) child =
 project _ (sigs.power-value {q = q} {x} d k step _ eq) child =
     inr (d.0, next (child _ (inl refl)) (inr (k, q, x, step, child _ (inr refl), eq)))
 
+pub agree-value : (a b c : Parser) (r s : Step) →
+    (d : ConstraintValue a b r) → ((g : Goal) → Need (ConstraintValueCalls d) g → Evidence true g) →
+    (h : ConstraintValue a c s) → ((g : Goal) → Need (ConstraintValueCalls h) g → Evidence false g) →
+    b ≡ c × r ≡ s
+agree-value a b c r s d kids h other =
+    value a b c r s (project true d kids) (project false h other)
+
 abbrev After : Bool → ℕ → Clause
 After flag k mode a b r = (¬ (a.token.kind ≡ k) → b ≡ a × r ≡ Ok tt) ×
     (a.token.kind ≡ k → (q : Parser) × Skip a q × Evidence mode (typed flag q b r))
@@ -101,6 +108,13 @@ fallback mode {flag} {a} {b} {r} (sigs.fallback-default-error {x} d tail) child 
 fallback mode {flag} {a} (sigs.with-value {x} {p} {ok = ok} d tail added eq l u) child =
     (x, Ok tt, project mode d (λ g req. child g (inl req)),
         next (default mode flag (resume a x) p (Ok tt) tail (λ g req. child g (inr req))) (ok, added, eq, l, u))
+
+pub agree-expression : (flag : Bool) (a b c : Parser) (r s : Step) →
+    (d : ExpressionConstraint flag a b r) → ((g : Goal) → Need (ExpressionConstraintCalls d) g → Evidence true g) →
+    (h : ExpressionConstraint flag a c s) → ((g : Goal) → Need (ExpressionConstraintCalls h) g → Evidence false g) →
+    b ≡ c × r ≡ s
+agree-expression flag a b c r s d kids h other =
+    expression flag a b c r s (fallback true d kids) (fallback false h other)
 
 abbrev Fallback : Parser → Type 0
 Fallback a = a.token.kind ≡ 96 × (q : Parser) × Skip a q × ExpressionBound q true
