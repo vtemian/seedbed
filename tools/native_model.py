@@ -8601,17 +8601,17 @@ def scan_single(target):
 def plain_block(target):
     module = "Rattle.seedbed_python.specs.PlainBlock"
     invariant = target / "proofs/Invariants.antt"
-    old = "loop-i = λ now. now.i ≤ 16;"
-    new = old[:-1] + " × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i;"
+    old = "now.i ≤ 16"
+    new = f"({old} × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i)"
     invariant.write_text(f"from {module} use Walk as PlainWalk\n" + link.replace_once(invariant.read_text(), old, new))
     signature = "fn plain_block(source: &[u8], pos: usize, quote: u8) -> bool"
     args = ("source.now", "pos", "quote")
     paths(target, "lexer/string", "plain_block", signature, "PlainBlock", "Plain", "end_plain", (), args,
-          witnesses=("loop-i.plain", "loop-i.i", "loop-i.invariant.1"),
+          witnesses=("loop-i.plain", "loop-i.i", "loop-i.invariant.0.1"),
           evidence="(grind default_tactic) (grind default_tactic)")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
     more = f"""more_plain {inputs} known.loop-i.plain known.loop-i.i known.element-source.value _ _
-        known.loop-i.invariant.1 (grind default_tactic) (grind default_tactic) (grind default_tactic)
+        known.loop-i.invariant.0.1 (grind default_tactic) (grind default_tactic) (grind default_tactic)
         known.element-source.is (grind default_tactic) (grind default_tactic)"""
     scanner_invariants(target, "lexer-string-plain_block", module, "plain", f"begin_plain {inputs}", more, loop="loop-i")
 
@@ -8629,8 +8629,8 @@ def triple_block(target):
 def scan_triple(target):
     module = "Rattle.seedbed_python.specs.TripleQuote"
     invariant = target / "proofs/Invariants.antt"
-    old = "loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos;"
-    new = old[:-1] + " ×\n      WalkTriple now.source.now now.quote_at now.kind now.quote now.pos now.window;"
+    old = "now.args.quote_at + 3 ≤ now.pos"
+    new = f"({old} ×\n      WalkTriple now.source.now now.quote_at now.kind now.quote now.pos now.window)"
     invariant.write_text(f"from {module} use Walk as WalkTriple\n" + link.replace_once(invariant.read_text(), old, new))
     test = """(known.element-source-2.value, (grind default_tactic, known.element-source-2.is),
         grind default_tactic, grind default_tactic)"""
@@ -8647,44 +8647,46 @@ def scan_triple(target):
     signature = "fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>"
     paths(target, "lexer/string", "scan_triple", signature, "TripleQuote", "Triple", "end_triple",
           ("-then-byte_at-quote", "-in_err-pos"), ("source.now", "quote_at", "kind"), evidence=endings,
-          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.window", "loop-pos.invariant.1"))
+          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.window", "loop-pos.invariant.0.1"))
     inputs = "known.args.source.now known.args.quote_at known.args.kind known.element-source.value"
     init = f"""begin_triple {inputs} known.pos.result
         (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""
     walk = f"{inputs} known.loop-pos.pos known.loop-pos.window"
-    more = f"""more_triple {walk} {block} known.in_ok-pos.field-0 known.loop-pos.invariant.1 {stopped}
+    more = f"""more_triple {walk} {block} known.in_ok-pos.field-0 known.loop-pos.invariant.0.1 {stopped}
         ({test}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""
-    jump = f"jump_triple {walk} {block} known.loop-pos.invariant.1 {moved} (grind default_tactic)"
+    jump = f"jump_triple {walk} {block} known.loop-pos.invariant.0.1 {moved} (grind default_tactic)"
     scanner_invariants(target, "lexer-string-scan_triple", module, "triple", init, jump)
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     goal = "lexer-string-scan_triple-loop-pos-preserved-2"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use jump_triple\n"
-                             f"from Rattle.seedbed_python.specs.TripleBlock use settled\n{needs}    {goal}-goal,\n")
-    lib.write_text(text + f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = (grind default_tactic, {more})
-""")
+                             f"from Rattle.seedbed_python.specs.TripleBlock use settled\n{needs}")
+    lib.write_text(extend_string_proof(text, goal, more))
 
 
 def scan_quoted(target, name, width, step, endings):
     kind = name.title()
     module = f"Rattle.seedbed_python.specs.{kind}Quote"
     invariant = target / "proofs/Invariants.antt"
-    old = f"loop-pos = λ now. now.args.quote_at + {width} ≤ now.pos;"
-    new = old[:-1] + f" ×\n      Walk{kind} now.source.now now.quote_at now.kind now.quote now.pos;"
+    old = f"now.args.quote_at + {width} ≤ now.pos"
+    new = f"({old} ×\n      Walk{kind} now.source.now now.quote_at now.kind now.quote now.pos)"
     invariant.write_text(f"from {module} use Walk as Walk{kind}\n" + link.replace_once(invariant.read_text(), old, new))
     args = ("source.now", "quote_at", "kind")
     inputs = "known.args.source.now known.args.quote_at known.args.kind known.element-source.value"
     signature = f"fn scan_{name}(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>"
     paths(target, "lexer/string", f"scan_{name}", signature, f"{kind}Quote", kind, f"end_{name}", tuple(endings), args,
-          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.invariant.1"),
+          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.invariant.0.1"),
           evidence={**endings, "": "(inl (grind default_tactic, grind default_tactic))"})
     init = f"""begin_{name} {inputs} known.pos.result
         (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""
     more = f"""more_{name} {inputs} known.loop-pos.pos known.in_ok-pos.field-0
-        known.loop-pos.invariant.1 ({step}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""
+        known.loop-pos.invariant.0.1 ({step}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""
     scanner_invariants(target, f"lexer-string-scan_{name}", module, name, init, more)
+
+
+def extend_string_proof(text, goal, proof):
+    start = f"{goal} known =\n    ("
+    return link.replace_once(text, start + "grind default_tactic,", start + f"(grind default_tactic, {proof}),")
 
 
 def scanner_invariants(target, function, module, name, init, more, loop="loop-pos"):
@@ -8693,6 +8695,9 @@ def scanner_invariants(target, function, module, name, init, more, loop="loop-po
     text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{name}, more_{name}\n{needs}")
     for ending, proof in (("init", init), ("preserved", more)):
         goal = f"{function}-{loop}-{ending}"
+        if function.startswith("lexer-string-"):
+            text = extend_string_proof(text, goal, proof)
+            continue
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}

@@ -25,6 +25,7 @@ from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
+use Rattle.seedbed_python.specs.StringBody as body
 from Rattle.seedbed_python.specs.ParserInput use Compacted, SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves, SpacesAt
 from native.List use length, take, get_elem?
@@ -342,13 +343,15 @@ lexer-string-scan_prefix = record {
 
 abbrev pub lexer-string-scan_single {𝓁} : parser_frames.lexer-string-scan_single-given {𝓁, _}
 lexer-string-scan_single = record {
-  loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos;
+  loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos ×
+      body.Prefix now.source.now now.quote_at 1 now.kind (now.quote_at + 1) now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
 abbrev pub lexer-string-scan_triple {𝓁} : parser_frames.lexer-string-scan_triple-given {𝓁, _}
 lexer-string-scan_triple = record {
-  loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos;
+  loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos ×
+      body.Prefix now.source.now now.quote_at 3 now.kind (now.quote_at + 3) now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
@@ -393,7 +396,8 @@ lexer-indentation-space_prefix = record {
 
 abbrev pub lexer-string-plain_block {𝓁} : parser_frames.lexer-string-plain_block-given {𝓁, _}
 lexer-string-plain_block = record {
-  loop-i = λ now. now.i ≤ 16;
+  loop-i = λ now. now.i ≤ 16 ×
+      body.Plain now.source.now now.args.quote now.args.pos (now.args.pos + now.i) now.plain;
   loop-i-measure = λ now. 16 - now.i;
 }
 
