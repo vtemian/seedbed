@@ -2509,6 +2509,12 @@ in both directions. [ParameterTailResult](specs/ParameterTailResult.antt)
 proves uniqueness, stability at larger depth limits and sufficiency of the
 phase-six budget for the expression branch and the complete tail.
 
+The `grammar` postconditions of `constraint_value`, `expression_constraint`
+and `type_parameter_tail` require these results at the executable depth limit
+of 256. [Signatures](proofs/Signatures.antt) covers four returns per function,
+including the unreachable copy failure. Passing `false` in place of the caller's
+conditional type mode on the expression branch broke the derivation at that return.
+
 [GenericProof](specs/GenericProof.antt) discharges the type-parameter list step for both
 conditional type modes. It compares modifier sequences including the repeated static guard,
 the contextual name or its diagnostic, the constraint and default, and every separator
