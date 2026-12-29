@@ -5,7 +5,8 @@
 | Area | Specified | Rust | Proved | Tested |
 | --- | --- | --- | --- | --- |
 | Byte access | Optional byte at a zero-based offset | `read_byte` | [Exact result for every slice and offset](../lean/Proofs/PHP/Source.lean) | All 256 bytes, empty input, EOF and maximum offset |
-| HTML and tags | Long and echo openings, short tags off, closing newline | Open | HTML stops at the first opener or EOF, within bounds | Lean boundary examples |
+| Closing tags | `?>` followed by at most one CRLF, CR or LF | `closing_width` | [Exact lookahead, newline width, tag width and progress](../lean/Proofs/PHP/Boundaries.lean) | All two-byte inputs and all two-byte suffixes, truncated input and maximum offset |
+| HTML and opening tags | Long and echo openings, short tags off | Open | HTML stops at the first opener or EOF, within bounds | Lean boundary examples |
 | Initial scanner | Whitespace, echo, single digits, plus, star, semicolon, EOF | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
 | Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
@@ -23,6 +24,11 @@ the long tag with five whitespace endings and six closing tag suffixes. With sho
 tags disabled, `token_get_all` agreed on all 500 raw streams and all 499 successful
 `TOKEN_PARSE` streams, including kinds and byte spans. `<?=?>` raised an unexpected
 semicolon on line one. PHP omits the synthetic EOF. Neither mode provides the syntax tree.
+
+The Rust closing-tag test checks each possible byte pair both as the entire input
+and after a closing tag at a nonzero offset. A separate PHP 8.5.3 probe checked the
+same expected closing width after `<?=1?>` with all 65,536 suffixes in both modes.
+The progress theorem gives a lower bound of two and an end within the original slice.
 
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each

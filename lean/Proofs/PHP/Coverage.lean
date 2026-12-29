@@ -1,4 +1,4 @@
-import Proofs.PHP.Source
+import Proofs.PHP.Boundaries
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -8,6 +8,20 @@ theorem coverage.read_byte : ∀ (source : Slice U8) (pos : Usize),
     read_byte source pos ⦃ r => r.map (·.val) = Spec.PHP.readByte (specSource source) pos.val ⦄ :=
   @read_byte_spec
 
+theorem coverage.byte_is : ∀ (src : Slice U8) (pos offset : Usize) (byte : U8),
+    tags.byte_is src pos offset byte ⦃ r =>
+      r = Spec.PHP.byteIs ((specSource src).drop pos.val) offset.val byte.val ⦄ :=
+  @tags.byte_is_spec
+
+theorem coverage.newline_width : ∀ (src : Slice U8) (pos : Usize),
+    tags.newline_width src pos ⦃ r => r.val = Spec.PHP.newline ((specSource src).drop pos.val) ⦄ :=
+  @tags.newline_width_spec
+
+theorem coverage.closing_width : ∀ (src : Slice U8) (pos : Usize),
+    tags.closing_width src pos ⦃ r =>
+      r.map (·.val) = Spec.PHP.closing ((specSource src).drop pos.val) ⦄ :=
+  @tags.closing_width_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -15,7 +29,11 @@ run_cmd do
     let some i := env.getModuleIdxFor? decl | throwError "Missing import for {decl}"
     unless env.header.moduleNames[i]! == expected do
       throwError "Expected {decl} in {expected}"
-  for (fn, witness, origin) in [(``read_byte, ``coverage.read_byte, `Proofs.PHP.Source)] do
+  for (fn, witness, origin) in [
+      (``read_byte, ``coverage.read_byte, `Proofs.PHP.Source),
+      (``tags.byte_is, ``coverage.byte_is, `Proofs.PHP.Boundaries),
+      (``tags.newline_width, ``coverage.newline_width, `Proofs.PHP.Boundaries),
+      (``tags.closing_width, ``coverage.closing_width, `Proofs.PHP.Boundaries)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin

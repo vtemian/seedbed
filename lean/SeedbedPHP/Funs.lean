@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace seedbed_php
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 4:0-10:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 8:0-14:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -30,6 +30,59 @@ def read_byte
   if pos < i
   then let i1 ← Slice.index_usize source pos
        ok (some i1)
+  else ok none
+
+/-- [seedbed_php::tags::byte_is]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
+def tags.byte_is
+  (source : Slice Std.U8) (pos : Std.Usize) (offset : Std.Usize)
+  (byte : Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if offset >= i2
+    then ok false
+    else
+      let i3 ← pos + offset
+      let i4 ← Slice.index_usize source i3
+      ok (i4 = byte)
+
+/-- [seedbed_php::tags::newline_width]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 8:0-14:1 -/
+def tags.newline_width
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let b ← tags.byte_is source pos 0#usize 13#u8
+  if b
+  then
+    let b1 ← tags.byte_is source pos 1#usize 10#u8
+    if b1
+    then ok 2#usize
+    else ok 1#usize
+  else
+    let b1 ← tags.byte_is source pos 0#usize 10#u8
+    ok (core.convert.num.FromUsizeBool.from b1)
+
+/-- [seedbed_php::tags::closing_width]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 17:0-23:1
+    Visibility: public -/
+def tags.closing_width
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 63#u8
+  if b
+  then
+    let b1 ← tags.byte_is source pos 1#usize 62#u8
+    if b1
+    then
+      let i ← pos + 2#usize
+      let i1 ← tags.newline_width source i
+      let i2 ← 2#usize + i1
+      ok (some i2)
+    else ok none
   else ok none
 
 end seedbed_php
