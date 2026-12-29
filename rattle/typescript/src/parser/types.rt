@@ -957,6 +957,7 @@ fn anchor_doc(out: &mut Vec<Node>, first: usize, physical: usize, display: usize
 #[total]
 fn parse_doc_value(p: &mut Parser) -> Step
     ensures derivation { links.DocValue p.old p.new result }
+    ensures grammar { checked_phrase.DocValue 256 p.old p.new result }
     ensures scope { p.new.doc ≡ p.old.doc }
     ensures compiler { result ≡ Ok tt → doc_values.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -996,6 +997,7 @@ fn doc_path_end(s: &[u8], start: usize) -> usize
 fn parse_doc_path(p: &mut Parser) -> Step
     requires { p.old.token.kind ≡ 144 }
     ensures transition { ty.DocPath p.old p.new result }
+    ensures grammar { checked_phrase.DocPath p.old p.new result }
     ensures compiler { result ≡ Ok tt → doc_params.Path 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1022,6 +1024,7 @@ fn parse_doc_path(p: &mut Parser) -> Step
 #[total]
 fn parse_doc_parameter(p: &mut Parser) -> Step
     ensures derivation { links.DocParameter p.old p.new result }
+    ensures grammar { checked_phrase.DocParameter 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → doc_params.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
