@@ -1,0 +1,102 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use token-Token as Token
+from Rattle.seedbed_python.specs.Peg use
+    Reply, hit, miss, cutMiss, fatal, timeout, select, Capture, nil, snoc, empty,
+    Tree, Reader, Item, read, cut, sequence, choice, branch, action, optional, look,
+    drive, collected, repeat, separated, gather, grow
+from RattleGenerated.Prelude use Bool, List, false, true, cond, ltb, length, refl, ℕ, ◌+◌, ◌≤◌, ◌≡◌
+from std.List use ◌∷◌
+
+pub data Ext {A : Type 0} : Reply A → Reply A → Type 0 where
+    same : {x : Reply A} → Ext x x
+    later : {y : Reply A} → Ext timeout y
+
+pub fixed : {A : Type 0} {x y : Reply A} → Ext x y → ¬ (x ≡ timeout) → y ≡ x
+fixed same _ = refl
+fixed later finished = absurd (finished refl)
+
+abbrev pub Stable : {A : Type 0} → (ℕ → Reply A) → (ℕ → Reply A) → Type 0
+Stable f g = (p : ℕ) → Ext (f p) (g p)
+
+pub select_ext : {A B : Type 0} {x y : Reply A} {f g : A → ℕ → Reply B}
+    {a b c d : Reply B} → Ext x y → ((t : A) (q : ℕ) → Ext (f t q) (g t q)) →
+    Ext a b → Ext c d → Ext (select x f a c) (select y g b d)
+select_ext later _ _ _ = later
+select_ext {x = hit t q} same h _ _ = h t q
+select_ext {x = miss} same _ h _ = h
+select_ext {x = cutMiss} same _ _ h = h
+select_ext {x = fatal} same _ _ _ = same
+select_ext {x = timeout} same _ _ _ = same
+
+cond_ext : {A : Type 0} (b : Bool) {x y u v : Reply A} → Ext x y → Ext u v →
+    Ext (cond b x u) (cond b y v)
+cond_ext true h _ = h
+cond_ext false _ h = h
+
+abbrev pub Seq : {V : Type 0} → List (Item V) → List (Item V) → Type 0
+Seq {V} xs ys = (c : Bool) (a : Capture V true) → Stable (sequence xs c a) (sequence ys c a)
+
+abbrev pub Alts : {V : Type 0} → List (Reader V) → List (Reader V) → Type 0
+Alts xs ys = (i : ℕ) → Stable (choice xs i) (choice ys i)
+
+pub read_cons : {V : Type 0} {f g : Reader V} {xs ys : List (Item V)} →
+    Stable f g → Seq xs ys → Seq (read f ∷ xs) (read g ∷ ys)
+unfolding sequence
+read_cons h rest c a p = select_ext (h p) (λ t q. rest c (snoc a t) q) same same
+
+pub cut_cons : {V : Type 0} {xs ys : List (Item V)} → Seq xs ys → Seq (cut ∷ xs) (cut ∷ ys)
+unfolding sequence
+cut_cons rest _ a p = rest true (snoc a empty) p
+
+pub branch_ext : {V : Type 0} {xs ys : List (Item V)} → Seq xs ys → Stable (branch xs) (branch ys)
+branch_ext h = h false nil
+
+pub alt_cons : {V : Type 0} {f g : Reader V} {xs ys : List (Reader V)} →
+    Stable f g → Alts xs ys → Alts (f ∷ xs) (g ∷ ys)
+unfolding choice
+alt_cons h rest i p = select_ext (h p) (λ _ _. same) (rest (i + 1) p) same
+
+pub action_ext : {V A : Type 0} (build : ℕ → ℕ → Tree V → A) {f g : Reader V} →
+    Stable f g → Stable (action build f) (action build g)
+action_ext build h p = select_ext (h p) (λ _ _. same) same same
+
+pub optional_ext : {V : Type 0} {f g : Reader V} → Stable f g → Stable (optional f) (optional g)
+optional_ext h p = select_ext (h p) (λ _ _. same) same same
+
+pub look_ext : {V : Type 0} (positive : Bool) {f g : Reader V} →
+    Stable f g → Stable (look positive f) (look positive g)
+look_ext positive h p = select_ext (h p) (λ _ _. same) same same
+
+mod _ {A S B : Type 0} (f g : S → ℕ → Reply A) (add : S → A → ℕ → S) (done : S → ℕ → Reply B)
+    (step : (s : S) → Stable (f s) (g s)) where
+  pub drive_ext : (n m : ℕ) → n ≤ m → (s : S) → Stable (drive f add done n s) (drive g add done m s)
+  unfolding drive
+  drive_ext zero _ _ _ _ = later
+  drive_ext (suc n) zero bound _ _ = absurd (grind only bound)
+  drive_ext (suc n) (suc m) bound s p =
+      select_ext (step s p)
+        (λ t q. cond_ext (ltb p q) (drive_ext n m (grind only bound) (add s t q) q) same) same same
+
+pub repeat_ext : {V : Type 0} (xs : List Token) (required : Bool) {f g : Reader V} →
+    Stable f g → Stable (repeat xs required f) (repeat xs required g)
+repeat_ext xs required {f} {g} h =
+    drive_ext (λ _ p. f p) (λ _ p. g p) (λ acc t _. snoc acc t) (collected required)
+      (λ _. h) (suc (length xs)) (suc (length xs)) grind nil
+
+pub separated_ext : {V : Type 0} {a b f g : Reader V} →
+    Stable a b → Stable f g → Stable (separated a f) (separated b g)
+separated_ext sep h p = select_ext (sep p) (λ _ q. h q) same same
+
+pub gather_ext : {V : Type 0} (xs : List Token) {a b f g : Reader V} →
+    Stable a b → Stable f g → Stable (gather xs a f) (gather xs b g)
+gather_ext xs {a} {b} {f} {g} sep h p =
+    select_ext (h p)
+      (λ t q. drive_ext (λ _ i. separated a f i) (λ _ i. separated b g i) (λ acc u _. snoc acc u)
+        (collected false) (λ _. separated_ext sep h) (suc (length xs)) (suc (length xs))
+        grind (snoc nil t) q) same same
+
+pub grow_ext : {A : Type 0} (xs : List Token) {f g : Reply A → Reply A} →
+    ((best : Reply A) → Ext (f best) (g best)) → Stable (grow xs f) (grow xs g)
+grow_ext xs {f} {g} h =
+    drive_ext (λ s _. f s) (λ s _. g s) (λ _ t q. hit t q) (λ best _. best)
+      (λ s _. h s) (suc (length xs)) (suc (length xs)) grind miss

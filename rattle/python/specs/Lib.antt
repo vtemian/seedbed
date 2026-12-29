@@ -28,6 +28,7 @@ pub mod OperatorToken
 pub mod ParserInput
 pub mod Peg
 pub mod PegExamples
+pub mod PegStability
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples

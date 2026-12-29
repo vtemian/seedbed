@@ -1,12 +1,16 @@
+from Prim.Native.Nat use zero, suc
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.types use
     token-Token as Token, token-TokenKind as Kind, tree-Node as Node,
-    KwPass, KwBreak, KwContinue, Comment, Name, Newline, EndOfFile
+    KwPass, KwBreak, KwContinue, Comment, Name, Newline, Semi, EndOfFile
 from Rattle.seedbed_python.specs.KeywordGrammar use run, pass, brk, cont
 from Rattle.seedbed_python.specs.ParserInput use filtered
 from Rattle.seedbed_python.specs.Peg use
-    hit, miss, fatal, timeout, seq, nil, alt, tok, snoc, Reader, choice, branch, read, cut, sequence, terminal
-from RattleGenerated.Prelude use List, Some, false, true, refl, ℕ, ◌≡◌
+    Reply, hit, miss, cutMiss, fatal, timeout, seq, nil, alt, tok, snoc, Reader, choice, branch, read,
+    cut, sequence, terminal, optional, look, repeat, drive, grow, gather, many, empty, absent, present
+from Rattle.seedbed_python.specs.PegStability use
+    Stable, same, alt_cons, read_cons, branch_ext, gather_ext
+from RattleGenerated.Prelude use Bool, List, Some, false, true, refl, ℕ, ◌≡◌
 from std.List use [], ◌∷◌, filter_map
 
 abbrev t : Kind → ℕ → ℕ → Token
@@ -45,3 +49,71 @@ pub alternatives :
     (choice [ branch [ read (λ _. timeout) ], fallback ] 0 2 ≡ timeout)
 unfolding sequence choice filter_map
 alternatives = (refl, refl, refl, refl)
+
+abbrev semi : Token → Bool
+semi t = elim t.kind [
+  | Semi ↦ true
+  | _ ↦ false
+]
+
+abbrev newline : Token → Bool
+newline t = elim t.kind [
+  | Newline ↦ true
+  | _ ↦ false
+]
+
+abbrev simple_stmts : {V : Type 0} → List Token → Reader V → Reader V
+simple_stmts xs stmt =
+    let sep = terminal xs semi false in
+    let end = terminal xs newline false in
+    choice [
+      branch [ read stmt, read (look false sep), read end ],
+      branch [ read (gather xs sep stmt), read (optional sep), read end ]
+    ] 0
+
+pub stable_stmts : {V : Type 0} (xs : List Token) {f g : Reader V} →
+    Stable f g → Stable (simple_stmts xs f) (simple_stmts xs g)
+stable_stmts xs h =
+    alt_cons (branch_ext (read_cons h (λ _ _ _. same)))
+      (alt_cons (branch_ext (read_cons (gather_ext xs (λ _. same) h) (λ _ _ _. same)))
+        (λ _ _. same)) 0
+
+abbrev batch : List Token
+batch = [ t KwPass 0 4, t Semi 4 5, t KwBreak 6 11, t Semi 11 12, t Newline 12 13, t EndOfFile 13 13 ]
+
+abbrev keyword : Reader Node
+keyword = terminal batch (λ token. elim token.kind [
+  | KwPass ↦ true
+  | KwBreak ↦ true
+  | _ ↦ false
+]) false
+
+pub semicolons :
+    (simple_stmts batch keyword 0 ≡ hit (alt 1 (seq (snoc (snoc
+        (snoc nil (many (snoc (snoc nil (tok 0)) (tok 2)))) (present (tok 3))) (tok 4)))) 5) ×
+    (simple_stmts batch keyword 1 ≡ miss) ×
+    (simple_stmts line any 0 ≡ hit (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) empty) (tok 1)))) 2)
+unfolding sequence choice filter_map drive
+semicolons = (refl, refl, refl)
+
+pub guards :
+    (repeat batch false (look true keyword) 0 ≡ hit (many nil) 0) ×
+    (repeat batch true (look true keyword) 0 ≡ miss) ×
+    (repeat batch true keyword 0 ≡ hit (many (snoc nil (tok 0))) 1) ×
+    (repeat {V = Node} batch false (λ _. fatal) 0 ≡ fatal) ×
+    (optional {V = Node} (λ _. cutMiss) 1 ≡ hit absent 1) ×
+    (look {V = Node} false (λ _. timeout) 1 ≡ timeout)
+unfolding drive
+guards = (refl, refl, refl, refl, refl, refl)
+
+abbrev round : Reply ℕ → Reply ℕ
+round miss = hit 12 1
+round (hit _ (suc zero)) = hit 23 2
+round (hit _ _) = hit 34 2
+round _ = fatal
+
+pub growth :
+    (grow batch round 0 ≡ hit 23 2) × (grow [] round 0 ≡ timeout) ×
+    (grow {A = ℕ} batch (λ _. hit 12 0) 0 ≡ miss) × (grow {A = ℕ} batch (λ _. fatal) 0 ≡ fatal)
+unfolding drive
+growth = (refl, refl, refl, refl)
