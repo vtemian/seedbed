@@ -21,35 +21,14 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
-/-- [seedbed_css::input::{impl core::clone::Clone for seedbed_css::input::Scalar}::clone]:
-    Source: 'crates/seedbed_css/src/input.rs', lines 1:9-1:14
-    Visibility: public -/
-def input.Scalar.Insts.CoreCloneClone.clone
-  (self : input.Scalar) : Result input.Scalar := do
-  ok self
-
-/-- Trait implementation: [seedbed_css::input::{impl core::clone::Clone for seedbed_css::input::Scalar}]
-    Source: 'crates/seedbed_css/src/input.rs', lines 1:9-1:14 -/
-@[reducible]
-def input.Scalar.Insts.CoreCloneClone : core.clone.Clone input.Scalar := {
-  clone := input.Scalar.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [seedbed_css::input::{impl core::marker::Copy for seedbed_css::input::Scalar}]
-    Source: 'crates/seedbed_css/src/input.rs', lines 1:16-1:20 -/
-@[reducible]
-def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
-  cloneInst := input.Scalar.Insts.CoreCloneClone
-}
-
-/-- [seedbed_css::input::byte_at]:
-    Source: 'crates/seedbed_css/src/input.rs', lines 7:0-9:1 -/
-def input.byte_at
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
-  let i := Slice.len source
-  if pos < i
-  then Slice.index_usize source pos
-  else ok 0#u8
+/-- [seedbed_css::input::normalize]:
+    Source: 'crates/seedbed_css/src/input.rs', lines 90:0-96:1 -/
+def input.normalize (value : Std.U32) : Result Std.U32 := do
+  match value with
+  | 0#uscalar => ok 65533#u32
+  | 12#uscalar => ok 10#u32
+  | 13#uscalar => ok 10#u32
+  | _ => ok value
 
 /-- [seedbed_css::input::payload]:
     Source: 'crates/seedbed_css/src/input.rs', lines 35:0-37:1 -/
@@ -96,6 +75,15 @@ def input.second_in_range
          else ok false
     else ok false
   | _ => input.is_continuation second
+
+/-- [seedbed_css::input::byte_at]:
+    Source: 'crates/seedbed_css/src/input.rs', lines 7:0-9:1 -/
+def input.byte_at
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
+  let i := Slice.len source
+  if pos < i
+  then Slice.index_usize source pos
+  else ok 0#u8
 
 /-- [seedbed_css::input::decode_four]:
     Source: 'crates/seedbed_css/src/input.rs', lines 61:0-79:1 -/
@@ -244,15 +232,6 @@ def input.decode_at
     ok (some (i, 1#usize))
   else input.decode source pos
 
-/-- [seedbed_css::input::normalize]:
-    Source: 'crates/seedbed_css/src/input.rs', lines 90:0-96:1 -/
-def input.normalize (value : Std.U32) : Result Std.U32 := do
-  match value with
-  | 0#uscalar => ok 65533#u32
-  | 12#uscalar => ok 10#u32
-  | 13#uscalar => ok 10#u32
-  | _ => ok value
-
 /-- [seedbed_css::input::read_scalar]:
     Source: 'crates/seedbed_css/src/input.rs', lines 99:0-119:1
     Visibility: public -/
@@ -292,5 +271,119 @@ def input.read_scalar
         let i2 ← input.normalize value
         let i3 ← pos + width
         ok (some { value := i2, next := i3 })
+
+/-- [seedbed_css::identifier::peek]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 3:0-11:1 -/
+def identifier.peek
+  (source : Slice Std.U8) (pos : Std.Usize) : Result input.Scalar := do
+  let o ← input.read_scalar source pos
+  match o with
+  | none => ok { value := 0#u32, next := pos }
+  | some s => ok s
+
+/-- [seedbed_css::identifier::between]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 13:0-15:1 -/
+def identifier.between
+  (lo : Std.U32) (c : Std.U32) (hi : Std.U32) : Result Bool := do
+  if lo <= c
+  then ok (c <= hi)
+  else ok false
+
+/-- [seedbed_css::identifier::wide_start]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 17:0-31:1 -/
+def identifier.wide_start (c : Std.U32) : Result Bool := do
+  let b ← identifier.between 192#u32 c 214#u32
+  let b1 ← identifier.between 216#u32 c 246#u32
+  let b2 ← identifier.between 248#u32 c 893#u32
+  let b3 ← identifier.between 895#u32 c 8191#u32
+  let b4 ← identifier.between 8204#u32 c 8205#u32
+  let b5 ← identifier.between 8255#u32 c 8256#u32
+  let b6 ← identifier.between 8304#u32 c 8591#u32
+  let b7 ← identifier.between 11264#u32 c 12271#u32
+  let b8 ← identifier.between 12289#u32 c 55295#u32
+  let b9 ← identifier.between 63744#u32 c 64975#u32
+  let b10 ← identifier.between 65008#u32 c 65533#u32
+  let b11 ← identifier.between 65536#u32 c 1114111#u32
+  ok (((((((((((((c = 183#u32) || b) || b1) || b2) || b3) || b4) || b5) || b6)
+    || b7) || b8) || b9) || b10) || b11)
+
+/-- [seedbed_css::identifier::name_start]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 33:0-39:1 -/
+def identifier.name_start (c : Std.U32) : Result Bool := do
+  if c < 128#u32
+  then
+    match c with
+    | 95#uscalar => ok true
+    | _ =>
+      if 65#u32 <= c
+      then
+        if c <= 90#u32
+        then ok true
+        else
+          if 97#u32 <= c
+          then if c <= 122#u32
+               then ok true
+               else ok false
+          else ok false
+      else
+        if 97#u32 <= c
+        then if c <= 122#u32
+             then ok true
+             else ok false
+        else ok false
+  else identifier.wide_start c
+
+/-- [seedbed_css::identifier::valid_escape]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 41:0-43:1 -/
+def identifier.valid_escape
+  (source : Slice Std.U8) (first : input.Scalar) : Result Bool := do
+  if first.value = 92#u32
+  then let s ← identifier.peek source first.next
+       ok (s.value != 10#u32)
+  else ok false
+
+/-- [seedbed_css::identifier::initial]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 45:0-47:1 -/
+def identifier.initial
+  (source : Slice Std.U8) (first : input.Scalar) : Result Bool := do
+  let b ← identifier.name_start first.value
+  if b
+  then ok true
+  else identifier.valid_escape source first
+
+/-- [seedbed_css::identifier::starts_identifier]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 50:0-58:1
+    Visibility: public -/
+def identifier.starts_identifier
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let first ← identifier.peek source pos
+  if first.value = 45#u32
+  then
+    let second ← identifier.peek source first.next
+    if second.value = 45#u32
+    then ok true
+    else identifier.initial source second
+  else identifier.initial source first
+
+/-- [seedbed_css::input::{impl core::clone::Clone for seedbed_css::input::Scalar}::clone]:
+    Source: 'crates/seedbed_css/src/input.rs', lines 1:9-1:14
+    Visibility: public -/
+def input.Scalar.Insts.CoreCloneClone.clone
+  (self : input.Scalar) : Result input.Scalar := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::input::{impl core::clone::Clone for seedbed_css::input::Scalar}]
+    Source: 'crates/seedbed_css/src/input.rs', lines 1:9-1:14 -/
+@[reducible]
+def input.Scalar.Insts.CoreCloneClone : core.clone.Clone input.Scalar := {
+  clone := input.Scalar.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::input::{impl core::marker::Copy for seedbed_css::input::Scalar}]
+    Source: 'crates/seedbed_css/src/input.rs', lines 1:16-1:20 -/
+@[reducible]
+def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
+  cloneInst := input.Scalar.Insts.CoreCloneClone
+}
 
 end seedbed_css

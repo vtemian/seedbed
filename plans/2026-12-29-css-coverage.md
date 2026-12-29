@@ -7,6 +7,7 @@ byte policy, recovery decisions and later grammar layers.
 | --- | --- | --- | --- | --- |
 | Raw bytes and preprocessing | `Spec.CSS.Input.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
 | Leading BOM as trivia | `Spec.CSS.initialBOM` | Open | Open | Lean examples |
+| Identifier lookahead | `Spec.CSS.Identifier` | `starts_identifier` | `peek_zero`, `peek_progress`, `startsIdentifier_live`, `starts_identifier_spec` | Hyphens, Unicode range boundaries, malformed sequences, escapes and EOF |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -18,6 +19,12 @@ every byte offset, including at and beyond EOF. Lean checks that the
 multibyte decoder is definitionally equal to the existing verified
 decoder before using its UTF-8 theorem. The CSS crate has no dependencies.
 Run `make verify-css` for translation drift and the focused Lean build.
+
+Identifier lookahead uses zero for EOF. CSS preprocessing replaces every
+source NUL, so this sentinel cannot match a live scalar. A backslash at EOF
+starts a valid escape. A backslash before a normalized newline does not.
+The lookahead result precedes token selection. For example, `-->` passes
+the identifier test but the tokenizer must give the CDC token priority.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem
