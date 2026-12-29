@@ -7,7 +7,7 @@ NUMBER_PROOFS = ("Spec", "Cursor", "Number")
 MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
 MODULES.extend(f"Proofs.{name}" for name in NUMBER_PROOFS)
 PARSER = (
-    "SeedPos MemoRow MemoRead MemoLayout MemoExtra MemoWrite Basic Helpers Bridge Pass Step "
+    "SeedPos MemoCode MemoLayout MemoRow MemoDirect MemoRead MemoExtra MemoWrite Basic Helpers Bridge Pass Step "
     "Memo FirstRound Factor Assign StopGrowth Grow Binary BinaryRound Chain Memoised "
     "BinaryLoop FastBinary Sum Term Shift Bitwise AssignmentBoundary ExprStart DelCtx "
     "Prefix Inversion Power Cond Lookahead Ahead TokenAlt AtomActions AtomProds Atom "

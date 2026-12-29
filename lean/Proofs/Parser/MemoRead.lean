@@ -1,4 +1,4 @@
-import Proofs.Parser.MemoRow
+import Proofs.Parser.MemoDirect
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -17,31 +17,33 @@ theorem memo_get_exact (s : Parser) (pos : Usize) (rule : Memoized) :
   step as ⟨row, hrow⟩
   step with memo_index_spec rule as ⟨index, hi⟩
   subst row
+  have hs := spill_val
   split
-  · have hh : rule.ctorIdx < 2 := by scalar_tac
-    step as ⟨slot, hs⟩
-    step with decode_memo_spec as ⟨v, hv⟩
-    simp only [hv, hs, hi, memoAt, dite_eq_left hh, logicalRow]
-  have hh : ¬ rule.ctorIdx < 2 := by scalar_tac
+  · have hz : s.memo.rows.val[pos.val].link = 0 := (link_zero_iff _).mpr (by scalar_tac)
+    simp only [memoAt, logicalRow, hz, ↓reduceIte, inlineRow, ← hi]
+    split
+    · step with decode_direct_spec as ⟨v, hv⟩
+      rw [ite_eq_left (by scalar_tac)]
+      exact hv
+    · step with decode_direct_spec as ⟨v, hv⟩
+      rw [ite_eq_right (by scalar_tac), ite_eq_left (by scalar_tac)]
+      exact hv
+    · simp only [WP.spec_ok]
+      intro _
+      rw [ite_eq_right (by scalar_tac), ite_eq_right (by scalar_tac)]
+  have hn : s.memo.rows.val[pos.val].link = s.memo.rows.val[pos.val].saved.val + 1 := by
+    unfold MemoRow.link
+    rw [ite_eq_right (by scalar_tac)]
   have hb := memo_index_lt rule
   step with widen_exact as ⟨extra, he⟩
-  simp only [memoAt, dite_eq_right hh, logicalRow, extraAt, ← he]
+  simp only [memoAt, logicalRow, hn, ← he, Nat.succ_ne_zero, ↓reduceIte, extraAt, Nat.add_sub_cancel]
   split
-  · rename_i hz
-    simp only [WP.spec_ok, hz, show (0#usize).val = 0 from rfl, ↓reduceIte,
-      emptyExtra, Array.repeat_val, List.getElem_replicate, decode_empty, implies_true]
-  have hn : extra.val ≠ 0 := by scalar_tac
-  simp only [hn, ↓reduceIte]
-  split
-  · have h : s.memo.extra.val.length ≤ extra.val - 1 := by scalar_tac
-    simp only [WP.spec_ok, List.getElem?_eq_none h, Option.getD_none, emptyExtra,
-      Array.repeat_val, List.getElem_replicate, decode_empty, implies_true]
-  have h : extra.val - 1 < s.memo.extra.val.length := by scalar_tac
-  step as ⟨j, hj⟩
+  · have h : s.memo.extra.val.length ≤ extra.val := by scalar_tac
+    simp only [WP.spec_ok, List.getElem?_eq_none h, Option.getD_none, wideRow_empty, implies_true]
+  have h : extra.val < s.memo.extra.val.length := by scalar_tac
   step as ⟨er, her⟩
-  step as ⟨k, hk⟩
-  step as ⟨slot, hs⟩
+  step as ⟨slot, hslot⟩
   step with decode_memo_spec as ⟨v, hv⟩
-  simp only [hv, hs, her, hj, hk, hi, List.getElem?_eq_getElem h, Option.getD_some]
+  simp only [hv, hslot, her, hi, List.getElem?_eq_getElem h, Option.getD_some, wideRow]
 
 end seedbed_python.parser

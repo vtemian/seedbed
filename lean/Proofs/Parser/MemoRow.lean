@@ -1,5 +1,5 @@
-import Aeneas
-import SeedbedPython.Funs
+import Proofs.Parser.MemoCode
+import Proofs.Parser.MemoLayout
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -108,7 +108,7 @@ theorem memo_index_lt (rule : Memoized) : rule.ctorIdx < 14 := by
 theorem memo_index_inj (r rule : Memoized) : r.ctorIdx = rule.ctorIdx ↔ r = rule := by
   cases r <;> cases rule <;> decide
 
-def emptyExtra : ExtraRow := ⟨Array.repeat 12#usize EMPTY_SLOT⟩
+def emptyExtra : ExtraRow := ⟨Array.repeat 14#usize EMPTY_SLOT⟩
 
 def extraAt (extra : List ExtraRow) (n : Nat) : ExtraRow :=
   if n = 0 then emptyExtra else extra[n - 1]?.getD emptyExtra
@@ -117,14 +117,19 @@ abbrev LogicalRow := Memoized → Memo
 
 def memoAt (row : LogicalRow) (rule : Memoized) : Memo := row rule
 
-def logicalRow (extra : List ExtraRow) (_pos : Nat) (row : MemoRow) : LogicalRow := fun rule =>
-  if h : rule.ctorIdx < 2 then
-    decodeSlot (row.slots.val[rule.ctorIdx]'(by rw [Array.length_eq]; exact h))
-  else
-    decodeSlot ((extraAt extra row.extra.val).slots.val[rule.ctorIdx - 2]'(by
-      have := memo_index_lt rule
-      rw [Array.length_eq]
-      scalar_tac))
+def inlineRow (pos : Nat) (row : MemoRow) : LogicalRow := fun rule =>
+  if rule.ctorIdx = 0 then MemoCode.decode pos row.primary.val
+  else if rule.ctorIdx = 1 then MemoCode.decode pos row.saved.val
+  else .Unknown
+
+def wideRow (row : ExtraRow) : LogicalRow := fun rule =>
+  decodeSlot (row.slots.val[rule.ctorIdx]'(by rw [Array.length_eq]; exact memo_index_lt rule))
+
+theorem wideRow_empty (rule : Memoized) : wideRow emptyExtra rule = .Unknown := by
+  simp only [wideRow, emptyExtra, Array.repeat_val, List.getElem_replicate, decode_empty]
+
+def logicalRow (extra : List ExtraRow) (pos : Nat) (row : MemoRow) : LogicalRow :=
+  if row.link = 0 then inlineRow pos row else wideRow (extraAt extra row.link)
 
 def MemoTable.val (m : MemoTable) : List LogicalRow :=
   m.rows.val.mapIdx (logicalRow m.extra.val)
@@ -133,13 +138,12 @@ theorem memo_length (m : MemoTable) : m.val.length = m.rows.val.length := by
   simp only [MemoTable.val, List.length_mapIdx]
 
 @[step]
-theorem empty_row_spec : empty_row ⦃ row => row.extra.val = 0 ∧
+theorem empty_row_spec : empty_row ⦃ row => row.primary.val = 0 ∧ row.saved.val = 0 ∧
     ∀ pos rule, memoAt (logicalRow [] pos row) rule = .Unknown ⦄ := by
   unfold empty_row
   simp only [WP.spec_ok]
-  refine ⟨rfl, ?_⟩
+  refine ⟨rfl, rfl, ?_⟩
   intro pos rule
-  simp only [memoAt, logicalRow, extraAt, show (0#u32).val = 0 from rfl, ↓reduceIte, emptyExtra]
-  split <;> simp only [Array.repeat_val, List.getElem_replicate, decode_empty]
+  cases rule <;> rfl
 
 end seedbed_python.parser

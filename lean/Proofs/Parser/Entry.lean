@@ -54,7 +54,7 @@ theorem empty_memo_spec (count : Usize) :
     empty_memo count ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ∧
       (count.val ≤ U32.max → v.Valid) ⦄ := by
   unfold empty_memo alloc.vec.Vec.with_capacity
-  step with empty_row_spec as ⟨row, hz, hrow⟩
+  step with empty_row_spec as ⟨row, hp, hs, hrow⟩
   step with alloc.vec.from_elem_global_spec MemoRow.Insts.CoreCloneClone row count
     (memo_row_clone row) as ⟨v, hv, hl⟩
   step as ⟨capacity, hc⟩
@@ -66,7 +66,8 @@ theorem empty_memo_spec (count : Usize) :
     refine MemoTable.Valid.init _ (hl.trans_le h) ?_ rfl
     intro i hi
     simp only [hv, List.getElem_replicate]
-    exact hz
+    rw [link_zero_iff, hp]
+    decide
 
 @[step]
 theorem ends_with_end_of_file_spec (tokens : Slice token.Token) :

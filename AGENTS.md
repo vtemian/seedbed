@@ -3935,13 +3935,16 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
 actions return a list; their correctness statement is `ListSpec` (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
 `NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo.rows` has one
-20-byte `MemoRow` per significant token. Each row holds the slots for `Primary` and `Expression`
-and a one-based `u32` index into `state.memo.extra`. Zero means all 12 remaining slots are
-`Unknown`. The first write to any of those slots appends a 96-byte `ExtraRow` and saves
-its index. `empty_memo` reserves capacity for one extra row per four positions. The vector
-can grow, and reallocation preserves the indices.
-Each eight-byte `MemoSlot` holds a `NodeId` and a `u32` encoding of the end position.
-Zero means `Unknown`, so a new row is all zeros. `u32::MAX` means `NoMatch`. A match
+eight-byte `MemoRow` per significant token. The two words hold `Primary` and `Expression`.
+Zero means `Unknown`, one means `NoMatch` and a match stores
+`2 + 1024 * node + (end - pos)`. The other 12 entries start as `Unknown`.
+An entry that does not fit or a write to any other rule moves both answers to
+a 112-byte `ExtraRow` containing all 14 slots. The high bit of the primary word marks
+the move. The second word now holds the zero-based index into `state.memo.extra`.
+`empty_memo` reserves capacity for one extra row per eight positions. The vector can
+grow, and reallocation preserves the indices.
+Each eight-byte `MemoSlot` in the extra row holds a `NodeId` and a `u32` encoding of the end position.
+Zero means `Unknown`, and `u32::MAX` means `NoMatch`. A match
 stores its end plus one, including end zero. The existing `MAX_TOKENS` limit keeps that
 encoding below `u32::MAX`. `memo_get` decodes the selected slot
 into a `Memo`, and `memo_put` updates one slot in place.
@@ -4354,7 +4357,7 @@ The compiler inlines `memoized` and `memo_dispatch` so a caller with a fixed
 
 A new rule that stores a result or grows a seed in the memo table adds a `Memoized` variant and arms in `memo_index`,
 `memo_dispatch`, `first_round` and `stop_growth`. For a new slot in `ExtraRow`, update
-`extra_index`, the row size test, `emptyExtra` and `memo_index_lt`.
+`promote`, the row size test, `emptyExtra` and `memo_index_lt`.
 Keep indices in declaration order. `lean/Proofs/Parser/MemoRow.lean` proves that they agree with
 the constructor indices, are distinct and fit in the row. Add the `specRule` arm in
 `lean/Proofs/Parser/Bridge.lean` and update `rank`. `Spec.Rule.memoised` and `Spec.Rule.leftRecursive` are generated from `python.gram`
@@ -4820,8 +4823,10 @@ The method for the mutual group:
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
   rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
-- `Good` includes `MemoTable.Valid`. `MemoLayout.lean` proves that every nonzero index
-  is in bounds, belongs to one position and fits in `u32`. `MemoTable.val` gives the
+- `Good` includes `MemoTable.Valid`. The logical link is zero for a direct row and
+  one plus the stored index otherwise. `MemoLayout.lean` proves that each nonzero link
+  is in bounds, belongs to one position and fits in `u32`. `MemoCode.lean` and
+  `MemoDirect.lean` cover direct encoding, decoding and updates. `MemoTable.val` gives the
   logical rows with all 14 slots. `MemoExtra.lean` proves that allocating an extra row
   preserves every logical slot. `MemoRead.lean` and `MemoWrite.lean` prove that a read
   returns the selected entry and that a write preserves every other rule and position.

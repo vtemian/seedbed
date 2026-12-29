@@ -94,6 +94,9 @@ struct MemoSlot {
 }
 
 const END_LIMIT: u32 = u32::MAX - 1;
+const SPILL: u32 = 2_147_483_648;
+const RADIX: u32 = 1024;
+const NODE_LIMIT: u32 = (SPILL - 2) / RADIX;
 const EMPTY_SLOT: MemoSlot = MemoSlot {
     node: NodeId(0),
     end: 0,
@@ -101,12 +104,12 @@ const EMPTY_SLOT: MemoSlot = MemoSlot {
 
 #[derive(Clone, Copy)]
 struct MemoRow {
-    slots: [MemoSlot; 2],
-    extra: u32,
+    primary: u32,
+    saved: u32,
 }
 
 struct ExtraRow {
-    slots: [MemoSlot; 12],
+    slots: [MemoSlot; 14],
 }
 
 struct MemoTable {
@@ -327,15 +330,15 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
 
 fn empty_row() -> MemoRow {
     MemoRow {
-        slots: [EMPTY_SLOT; 2],
-        extra: 0,
+        primary: 0,
+        saved: 0,
     }
 }
 
 fn empty_memo(count: usize) -> MemoTable {
     MemoTable {
         rows: alloc::vec![empty_row(); count],
-        extra: Vec::with_capacity(count / 4),
+        extra: Vec::with_capacity(count / 8),
     }
 }
 
@@ -517,52 +520,124 @@ fn decode_memo(slot: MemoSlot) -> Memo {
 }
 
 #[inline]
+fn direct_code(pos: usize, entry: Memo) -> u32 {
+    match entry {
+        Memo::Unknown => 0,
+        Memo::NoMatch => 1,
+        Memo::Matched { node, end } => {
+            if pos > MAX_TOKENS || node.0 >= NODE_LIMIT || end < pos {
+                return SPILL;
+            }
+            match u32::try_from(end - pos) {
+                Ok(length) if length < RADIX => node.0 * RADIX + length + 2,
+                Ok(_) | Err(_) => SPILL,
+            }
+        }
+    }
+}
+
+#[inline]
+fn decode_direct(pos: usize, code: u32) -> Memo {
+    match code {
+        0 => Memo::Unknown,
+        1 => Memo::NoMatch,
+        _ if pos > MAX_TOKENS => Memo::Unknown,
+        _ => {
+            let pair = code - 2;
+            Memo::Matched {
+                node: NodeId(pair / RADIX),
+                end: pos + action::widen(pair % RADIX),
+            }
+        }
+    }
+}
+
+#[inline]
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     let memo = &state.memo;
     if pos >= memo.rows.len() {
         return Memo::Unknown;
     }
-    let row = &memo.rows[pos];
+    let row = memo.rows[pos];
     let index = memo_index(rule);
-    if index < 2 {
-        return decode_memo(row.slots[index]);
+    if row.primary < SPILL {
+        return match index {
+            0 => decode_direct(pos, row.primary),
+            1 => decode_direct(pos, row.saved),
+            _ => Memo::Unknown,
+        };
     }
-    let extra = action::widen(row.extra);
-    if extra == 0 || extra > memo.extra.len() {
+    let extra = action::widen(row.saved);
+    if extra >= memo.extra.len() {
         return Memo::Unknown;
     }
-    decode_memo(memo.extra[extra - 1].slots[index - 2])
+    decode_memo(memo.extra[extra].slots[index])
 }
 
 #[inline]
+fn write_direct(pos: usize, row: MemoRow, index: usize, entry: Memo) -> Option<MemoRow> {
+    if row.primary >= SPILL || index >= 2 {
+        return None;
+    }
+    let code = direct_code(pos, entry);
+    if code >= SPILL {
+        return None;
+    }
+    if index == 0 {
+        Some(MemoRow {
+            primary: code,
+            ..row
+        })
+    } else {
+        Some(MemoRow { saved: code, ..row })
+    }
+}
+
+fn promote(pos: usize, row: MemoRow) -> ExtraRow {
+    let mut wide = ExtraRow {
+        slots: [EMPTY_SLOT; 14],
+    };
+    wide.slots[0] = encode_memo(decode_direct(pos, row.primary));
+    wide.slots[1] = encode_memo(decode_direct(pos, row.saved));
+    wide
+}
+
+#[cold]
+#[inline(never)]
 fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
-    let extra = memo.rows[pos].extra;
-    if extra != 0 {
-        return Some(action::widen(extra) - 1);
+    let row = memo.rows[pos];
+    if row.primary >= SPILL {
+        return Some(action::widen(row.saved));
     }
     let index = memo.extra.len();
-    let Ok(next) = u32::try_from(index + 1) else {
+    let Ok(pointer) = u32::try_from(index) else {
         return None;
     };
-    memo.extra.push(ExtraRow {
-        slots: [EMPTY_SLOT; 12],
-    });
-    memo.rows[pos].extra = next;
+    let wide = promote(pos, row);
+    memo.extra.push(wide);
+    memo.rows[pos] = MemoRow {
+        primary: SPILL,
+        saved: pointer,
+    };
     Some(index)
 }
 
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "specialize each memo write to the caller's rule"
+)]
+#[inline(always)]
 fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
     let memo = &mut state.memo;
     if pos >= memo.rows.len() {
         return;
     }
     let index = memo_index(rule);
-    let slot = encode_memo(entry);
-    if index < 2 {
-        memo.rows[pos].slots[index] = slot;
+    let row = memo.rows[pos];
+    if let Some(next) = write_direct(pos, row, index, entry) {
+        memo.rows[pos] = next;
     } else if let Some(extra) = extra_index(memo, pos) {
-        memo.extra[extra].slots[index - 2] = slot;
+        memo.extra[extra].slots[index] = encode_memo(entry);
     }
 }
 
@@ -614,7 +689,11 @@ fn memoized(
     }
 }
 
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "specialize seed reads and growth for Primary and TPrimary"
+)]
+#[inline(always)]
 fn left_recursive(
     source: &[u8],
     state: &mut Parser,
@@ -628,6 +707,11 @@ fn left_recursive(
     }
 }
 
+#[expect(
+    clippy::inline_always,
+    reason = "keep repeated seed writes specialized to one memo slot"
+)]
+#[inline(always)]
 fn grow(
     source: &[u8],
     state: &mut Parser,
@@ -838,16 +922,9 @@ mod tests {
     #[test]
     fn zeroed_memo_rows_preserve_both_end_boundaries() {
         let row = super::empty_row();
-        assert_eq!(row.extra, 0);
-        for slot in row.slots {
-            assert!(matches!(
-                slot,
-                MemoSlot {
-                    node: NodeId(0),
-                    end: 0
-                }
-            ));
-            assert!(matches!(super::decode_memo(slot), Memo::Unknown));
+        for code in [row.primary, row.saved] {
+            assert_eq!(code, 0);
+            assert!(matches!(super::decode_direct(0, code), Memo::Unknown));
         }
         let limit = super::action::widen(super::END_LIMIT);
         for end in [0, limit - 1, limit, limit + 1, usize::MAX] {
@@ -869,10 +946,77 @@ mod tests {
     }
 
     #[test]
-    fn memo_rows_keep_independent_eight_byte_slots() {
+    fn relative_memo_codes_check_the_position_before_adding_or_subtracting() {
+        let last = NodeId(super::NODE_LIMIT - 1);
+        for pos in [0, 7, MAX_TOKENS] {
+            for end in [pos, pos + 1, pos + 1023] {
+                let code = super::direct_code(pos, Memo::Matched { node: last, end });
+                assert!(code < super::SPILL);
+                assert!(matches!(
+                    super::decode_direct(pos, code),
+                    Memo::Matched { node, end: e } if node.0 == last.0 && e == end
+                ));
+            }
+        }
+        for (pos, end) in [(7, 6), (7, 1031), (7, usize::MAX), (usize::MAX, usize::MAX)] {
+            let code = super::direct_code(pos, Memo::Matched { node: last, end });
+            assert_eq!(code, super::SPILL);
+        }
+        assert!(matches!(
+            super::decode_direct(usize::MAX, u32::MAX),
+            Memo::Unknown
+        ));
+    }
+
+    fn check_promotion(first: Memoized, second: Memoized) {
+        let Ok(tokens) = tokenize(b"x") else {
+            panic!("lex error");
+        };
+        let small = Memo::Matched {
+            node: NodeId(3),
+            end: 1024,
+        };
+        for (id, end) in [(super::NODE_LIMIT, 1), (0, 1025), (0, 0), (u32::MAX, 1)] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            memo_put(&mut state, 1, first, small);
+            memo_put(&mut state, 1, second, Memo::NoMatch);
+            assert!(state.memo.extra.is_empty());
+            let entry = Memo::Matched {
+                node: NodeId(id),
+                end,
+            };
+            memo_put(&mut state, 1, second, entry);
+            assert_eq!(state.memo.extra.len(), 1);
+            assert!(matches!(
+                memo_get(&state, 1, second),
+                Memo::Matched { node, end: e } if node.0 == id && e == end
+            ));
+            memo_put(&mut state, 1, second, Memo::NoMatch);
+            assert_eq!(state.memo.extra.len(), 1);
+            assert!(matches!(memo_get(&state, 1, second), Memo::NoMatch));
+            assert!(matches!(
+                memo_get(&state, 1, first),
+                Memo::Matched {
+                    node: NodeId(3),
+                    end: 1024
+                }
+            ));
+        }
+    }
+
+    #[test]
+    fn wide_primary_and_expression_preserve_the_other_entry() {
+        check_promotion(Memoized::Primary, Memoized::Expression);
+        check_promotion(Memoized::Expression, Memoized::Primary);
+    }
+
+    #[test]
+    fn memo_rows_use_eight_bytes_and_promote_all_fourteen_slots() {
         assert_eq!(size_of::<MemoSlot>(), 8);
-        assert_eq!(size_of::<MemoRow>(), 20);
-        assert_eq!(size_of::<ExtraRow>(), 12 * size_of::<MemoSlot>());
+        assert_eq!(size_of::<MemoRow>(), 8);
+        assert_eq!(size_of::<ExtraRow>(), 14 * size_of::<MemoSlot>());
         let Ok(tokens) = tokenize(b"a + b") else {
             panic!("lex error");
         };
@@ -1925,7 +2069,13 @@ mod tests {
 
     #[test]
     fn primary_growth_stops_without_rebuilding_the_atom() {
-        for (text, end, nodes) in [("x,", 1, 1), ("x.y + z", 3, 2), ("x.y().z", 7, 4)] {
+        let long = format!("x{}", ".y".repeat(513));
+        for (text, end, nodes) in [
+            ("x,", 1, 1),
+            ("x.y + z", 3, 2),
+            ("x.y().z", 7, 4),
+            (long.as_str(), 1027, 514),
+        ] {
             let source = text.as_bytes();
             let Ok(tokens) = tokenize(source) else {
                 panic!("lex error");
@@ -1938,6 +2088,7 @@ mod tests {
             };
             assert_eq!(hit.end, end, "{text}");
             assert_eq!(state.arena.nodes.len(), nodes, "{text}");
+            assert_eq!(state.memo.rows[0].primary == super::SPILL, end >= 1024);
             let cached = memo_get(&state, 0, Memoized::Primary);
             assert!(
                 matches!(cached, Memo::Matched { node, end: q } if node.0 == hit.value.0 && q == end)

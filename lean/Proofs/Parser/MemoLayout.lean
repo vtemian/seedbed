@@ -4,17 +4,24 @@ open Aeneas Aeneas.Std
 
 namespace seedbed_python.parser
 
+def MemoRow.link (row : MemoRow) : Nat :=
+  if row.primary.val < 2147483648 then 0 else row.saved.val + 1
+
+theorem link_zero_iff (row : MemoRow) : row.link = 0 ↔ row.primary.val < 2147483648 := by
+  unfold MemoRow.link
+  split <;> simp_all
+
 structure MemoTable.Valid (m : MemoTable) : Prop where
   size : m.rows.val.length ≤ U32.max
-  count : m.extra.val.length = m.rows.val.countP (fun row => row.extra.val != 0)
-  bounds (i : Nat) (hi : i < m.rows.val.length) : m.rows.val[i].extra.val ≤ m.extra.val.length
+  count : m.extra.val.length = m.rows.val.countP (fun row => row.link != 0)
+  bounds (i : Nat) (hi : i < m.rows.val.length) : m.rows.val[i].link ≤ m.extra.val.length
   unique (i j : Nat) (hi : i < m.rows.val.length) (hj : j < m.rows.val.length)
-    (hn : m.rows.val[i].extra.val ≠ 0) (he : m.rows.val[i].extra.val = m.rows.val[j].extra.val) : i = j
+    (hn : m.rows.val[i].link ≠ 0) (he : m.rows.val[i].link = m.rows.val[j].link) : i = j
 
 namespace MemoTable.Valid
 
 theorem init (m : MemoTable) (hl : m.rows.val.length ≤ U32.max)
-    (hz : ∀ i (hi : i < m.rows.val.length), m.rows.val[i].extra.val = 0)
+    (hz : ∀ i (hi : i < m.rows.val.length), m.rows.val[i].link = 0)
     (he : m.extra.val = []) : m.Valid := by
   refine ⟨hl, ?_, ?_, ?_⟩
   · rw [he, List.length_nil]
@@ -32,10 +39,10 @@ variable {m : MemoTable}
 
 theorem set_row (hv : m.Valid) (i : Nat) (hi : i < m.rows.val.length)
     (row : MemoRow) (rows : alloc.vec.Vec MemoRow) (hr : rows.val = m.rows.val.set i row)
-    (he : row.extra.val = m.rows.val[i].extra.val) : Valid ⟨rows, m.extra⟩ := by
+    (he : row.link = m.rows.val[i].link) : Valid ⟨rows, m.extra⟩ := by
   have hl : rows.val.length = m.rows.val.length := by simp [hr]
   have same (j : Nat) (hj : j < rows.val.length) :
-      rows.val[j].extra.val = (m.rows.val[j]'(hl ▸ hj)).extra.val := by
+      rows.val[j].link = (m.rows.val[j]'(hl ▸ hj)).link := by
     simp only [hr, List.getElem_set]
     split
     · rename_i h
@@ -44,7 +51,7 @@ theorem set_row (hv : m.Valid) (i : Nat) (hi : i < m.rows.val.length)
     · rfl
   refine ⟨hl.trans_le hv.size, ?_, ?_, ?_⟩
   · simp only [hr, List.countP_set hi, he, ← hv.count]
-    by_cases hn : m.rows.val[i].extra.val = 0
+    by_cases hn : m.rows.val[i].link = 0
     · simp [hn]
     · have hpos := Nat.le_trans (Nat.pos_of_ne_zero hn) (hv.bounds i hi)
       simp [hn, Nat.sub_add_cancel hpos]
@@ -58,7 +65,7 @@ theorem set_extra (hv : m.Valid) (extra : alloc.vec.Vec ExtraRow)
   ⟨hv.size, he.trans hv.count, fun i hi => (hv.bounds i hi).trans_eq he.symm, hv.unique⟩
 
 theorem room (hv : m.Valid) (i : Nat) (hi : i < m.rows.val.length)
-    (hz : m.rows.val[i].extra.val = 0) : m.extra.val.length + 1 ≤ U32.max := by
+    (hz : m.rows.val[i].link = 0) : m.extra.val.length + 1 ≤ U32.max := by
   apply Nat.le_trans _ hv.size
   rw [hv.count]
   apply Nat.lt_of_le_of_ne List.countP_le_length
@@ -67,9 +74,9 @@ theorem room (hv : m.Valid) (i : Nat) (hi : i < m.rows.val.length)
   simp [hz] at hused
 
 theorem push (hv : m.Valid) (i : Nat) (hi : i < m.rows.val.length)
-    (hz : m.rows.val[i].extra.val = 0) (row : MemoRow) (rows : alloc.vec.Vec MemoRow)
+    (hz : m.rows.val[i].link = 0) (row : MemoRow) (rows : alloc.vec.Vec MemoRow)
     (extra : alloc.vec.Vec ExtraRow) (hr : rows.val = m.rows.val.set i row)
-    (he : row.extra.val = m.extra.val.length + 1)
+    (he : row.link = m.extra.val.length + 1)
     (hl : extra.val.length = m.extra.val.length + 1) : Valid ⟨rows, extra⟩ := by
   have hlen : rows.val.length = m.rows.val.length := by simp [hr]
   refine ⟨hlen.trans_le hv.size, ?_, ?_, ?_⟩
