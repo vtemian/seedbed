@@ -297,7 +297,7 @@ room t p valid inside vacant =
     grind only (valid.count, valid.size, vacant, usage_set t.rows p placed inside,
         usage_le (set t.rows p placed), length-set t.rows p placed)
 
-abbrev lookup : Table → ℕ → ℕ → Slot
+abbrev pub lookup : Table → ℕ → ℕ → Slot
 lookup t p i =
     let cur = row t p in
     cond (ltb i 2) (get_or cur.slots i empty_slot)
@@ -473,7 +473,7 @@ no_panic t p valid =
     let bound : (row t p).extra ≤ length t.extra =
           grind (valid.bounds p, get_or-eq_default t.rows empty_row {n = p}) in
     λ panic. grind only (valid.count, valid.size, usage_le t.rows, bound, panic)
-selected : (t : Table) (p : ℕ) (r : Rule) (result : Memo)
+pub selected : (t : Table) (p : ℕ) (r : Rule) (result : Memo)
     → Valid t → p < length t.rows → Reads t p r result → Decodes (lookup t p (index r)) result
 selected t p r result valid inside reads =
     let i = index r in
@@ -511,7 +511,7 @@ selected t p r result valid inside reads =
           ]
     ]
 
-same_decoding : (s : Slot) (a b : Memo) → Decodes s a → Decodes s b → a ≡ b
+pub same_decoding : (s : Slot) (a b : Memo) → Decodes s a → Decodes s b → a ≡ b
 same_decoding _ Unknown Unknown _ _ = refl
 same_decoding _ Unknown NoMatch ea eb = absurd (grind only (ea, eb))
 same_decoding _ NoMatch Unknown ea eb = absurd (grind only (ea, eb))
@@ -527,7 +527,7 @@ Storable Unknown = ⊤
 Storable NoMatch = ⊤
 Storable (Matched _ stop) = stop < 4294967294
 
-roundtrip : (entry : Memo) → Storable entry → Decodes (encode entry) entry
+pub roundtrip : (entry : Memo) → Storable entry → Decodes (encode entry) entry
 roundtrip Unknown _ = refl
 roundtrip NoMatch _ = refl
 roundtrip (Matched node stop) ok = (grind only ok, grind only ok, ok)
