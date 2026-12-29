@@ -188,7 +188,82 @@ def ranks(arrays, constants):
     return text
 
 
-def tables(c, grammar):
+def check_automaton(report, arrays, constants, nonterminals):
+    """Compare the packed tables with Bison's resolved XML actions and gotos."""
+    terminals = report.findall("grammar/terminals/terminal")
+    numbers = {t.get("name"): int(t.get("symbol-number")) for t in terminals}
+    width = constants["NTOKENS"]
+    # Bison omits the undefined token (symbol 2) from the XML inventory.
+    if set(numbers.values()) != set(range(width)) - {2}:
+        raise ValueError("incomplete terminal inventory")
+    if set(nonterminals.values()) != set(range(width, width + len(arrays["pgoto"]))):
+        raise ValueError("incomplete nonterminal inventory")
+    translate = [2] * (1 + max(int(t.get("token-number")) for t in terminals))
+    for t in terminals:
+        translate[int(t.get("token-number"))] = numbers[t.get("name")]
+    if translate != arrays["translate"]:
+        raise ValueError("inconsistent terminal translation")
+
+    def lookup(base, column):
+        i = base + column
+        if 0 <= i < len(arrays["check"]) and arrays["check"][i] == column:
+            return arrays["table"][i]
+        return None
+
+    states = report.findall("automaton/state")
+    if [int(s.get("number")) for s in states] != list(range(len(arrays["pact"]))):
+        raise ValueError("incomplete LR state inventory")
+    accepting = []
+    for state, node in enumerate(states):
+        actions = node.find("actions")
+        default = 0
+        explicit = {}
+        for reduction in actions.findall("reductions/reduction[@enabled='true']"):
+            rule = reduction.get("rule")
+            symbol = reduction.get("symbol")
+            if rule == "accept":
+                accepting.append(state)
+                value = -1  # Artificial accept rule, numbered 0 in the XML.
+            else:
+                value = -(int(rule) + 1)
+            if symbol == "$default":
+                default = value
+            else:
+                explicit[numbers[symbol]] = value
+        for error in actions.findall("errors/error"):
+            explicit[numbers[error.get("symbol")]] = 0
+        for edge in actions.findall("transitions/transition"):
+            symbol = edge.get("symbol")
+            target = int(edge.get("state"))
+            if edge.get("type") == "shift":
+                explicit[numbers[symbol]] = target
+            elif edge.get("type") == "goto":
+                row = nonterminals[symbol] - width
+                dest = lookup(arrays["pgoto"][row], state)
+                if dest is None:
+                    dest = arrays["defgoto"][row]
+                if dest != target:
+                    raise ValueError(f"inconsistent goto from state {state} on {symbol}")
+            else:
+                raise ValueError(f"unknown transition from state {state} on {symbol}")
+
+        base = arrays["pact"][state]
+        for column in range(width):
+            entry = None if base == constants["PACT_NINF"] else lookup(base, column)
+            # Only an explicit entry can mean syntax error. Default rule 607
+            # has the same signed value as TABLE_NINF.
+            if entry is None:
+                entry = -arrays["defact"][state]
+            elif entry == constants["TABLE_NINF"]:
+                entry = 0
+            expected = explicit.get(column, default)
+            if entry != expected:
+                raise ValueError(f"state {state}, terminal {column}: action {entry}, expected {expected}")
+    if accepting != [constants["FINAL"]]:
+        raise ValueError("inconsistent accepting state")
+
+
+def tables(c, report):
     text = HEADER
     constants = {}
     for name in ("FINAL", "NTOKENS", "PACT_NINF", "TABLE_NINF"):
@@ -211,16 +286,20 @@ def tables(c, grammar):
                 text += "    " + ", ".join(map(str, chunk[i:i + 16])) + ",\n"
             text += "];\n"
 
+    grammar = report.find("grammar")
     symbols = {n.get("name"): int(n.get("symbol-number"))
                for n in grammar.findall("nonterminals/nonterminal")}
+    check_automaton(report, arrays, constants, symbols)
     rows = ["rule\tsymbol\tlhs\trhs"]
     for rule in grammar.findall("rules/rule"):
         index = int(rule.get("number")) + 1
         lhs = rule.findtext("lhs")
         rhs = [s.text for s in rule.findall("rhs/symbol")]
-        if (arrays["r1"][index], arrays["r2"][index]) != (symbols[lhs], len(rhs)):
+        if index != len(rows) or (arrays["r1"][index], arrays["r2"][index]) != (symbols[lhs], len(rhs)):
             raise ValueError(f"inconsistent production {index}")
         rows.append(f"{index}\t{symbols[lhs]}\t{lhs}\t{' '.join(rhs) or '%empty'}")
+    if len(rows) != len(arrays["r1"]) or len(rows) != len(arrays["r2"]):
+        raise ValueError("incomplete production inventory")
     return text, "\n".join(rows) + "\n", ranks(arrays, constants)
 
 
@@ -239,7 +318,7 @@ def generate(source):
     if list(names) != list(range(260, 412)):
         raise ValueError("PHP tokenizer inventory changed")
     grammar = root.find("grammar")
-    data, rules, certificate = tables(c, grammar)
+    data, rules, certificate = tables(c, root)
     tokens, spec, proofs = kinds(names, grammar.findall("terminals/terminal"))
     return {
         "src/kind.rt": tokens,

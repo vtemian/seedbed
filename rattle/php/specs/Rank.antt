@@ -8,7 +8,7 @@ from RattleIntegers.Integer use ℤ, pos, neg_ℤ, positive_part, negative_part,
 from Rattle.seedbed_php.types use tables-PACT as pact, tables-DEFACT as defact,
     tables-PACT_NINF as default-row, tables-TABLE_NINF as syntax-error, tables-R1 as lhs,
     tables-R2 as rhs-length, tables-PGOTO as pgoto, tables-DEFGOTO as defgoto,
-    tables-CHECK as checks, tables-CHECK_8192 as more-checks,
+    tables-TRANSLATE as translate, tables-CHECK as checks, tables-CHECK_8192 as more-checks,
     tables-TABLE as entries, tables-TABLE_8192 as more-entries
 from Rattle.seedbed_php.specs.Ranks use height, need, cap, floor, ceiling
 use Rattle.seedbed_php.specs.Tables as lr
@@ -21,7 +21,7 @@ key base = positive_part (base +ℤ pos 1205)
 
 abbrev Action : ℕ → ℤ → ℤ → Bool
 Action state base d =
-    leb (height state) 36 &&
+    leb (height state) 36 && eqb (negative_part d) 0 &&
     ltb (positive_part d) 636 && leb (need (positive_part d)) (height state) &&
     (eqb_ℤ base default-row || leb (floor (key base)) (height state))
 
@@ -39,7 +39,8 @@ abbrev Cell : ℕ → ℤ → ℤ → Bool
 Cell i col entry =
     let b = key (pos i -ℤ col) in
     let r = negative_part entry in
-    ltb_ℤ col (pos 0) || (leb (level (positive_part entry)) (ceiling b) &&
+    ltb_ℤ col (pos 0) || (cond (eqb_ℤ entry (pos 3)) (eqb_ℤ col (pos 0)) true &&
+        leb (level (positive_part entry)) (ceiling b) &&
         (eqb r 0 || eqb_ℤ entry syntax-error || (ltb r 636 && leb (need r) (floor b))))
 
 abbrev sweep : (ℕ → ℤ → ℤ → Bool) → ℕ → List ℤ → List ℤ → Bool
@@ -153,3 +154,31 @@ decrease u kind p r depth eq red room =
 
 pub shift : (depth u v : ℕ) → cost (depth + 1) v ≤ cost depth u + 39
 shift depth u v = grind only (bound v)
+
+abbrev Terminal : ℕ → ℤ → ℤ → Bool
+Terminal kind symbol _ = eqb kind 0 || ltb 0 (positive_part symbol)
+
+terminals : sweep Terminal 0 translate translate ≡ true
+terminals = refl
+
+terminal : (kind : ℕ) → lr.terminal kind ≡ 0 → kind ≡ 0
+terminal kind eq =
+    let k = cond (eqb kind 395) 291 (cond (eqb kind 396) 59 kind) in
+    let range : k < 413 = grind only (eq) in
+    let test = at-index Terminal 0 translate translate terminals k range in
+    grind only (test, eq)
+
+accept-cell : (base : ℤ) (col : ℕ) → lr.lookup base col ≡ Some (pos 3) → col ≡ 0
+accept-cell base col h =
+    let i = positive_part (base +ℤ pos col) in
+    let col-eq : (lr.cell i).0 ≡ pos col = grind only (h) in
+    let hit : (lr.cell i).1 ≡ pos 3 = grind only (h) in
+    grind only (cell i, col-eq, hit)
+
+pub accept : (u kind : ℕ) → positive_part (lr.action u kind) ≡ 3 → kind ≡ 0
+accept u kind h =
+    let range : u < 1205 = grind only (h) in
+    let row = state u range in
+    let base = get_or pact u (pos 0) in
+    let found : lr.lookup base (lr.terminal kind) ≡ Some (pos 3) = grind only (row, h) in
+    terminal kind (accept-cell base (lr.terminal kind) found)
