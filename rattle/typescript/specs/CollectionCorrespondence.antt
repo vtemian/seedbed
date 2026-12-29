@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod CollectionCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, expect
+from Rattle.seedbed_typescript.specs.CollectionDecision use decide
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.CollectionGrammar cap use start, Allowed, Group, missing, expression, group,
+    Item, invalid, member, omitted, spread, value, item, Prefix, open-list, comma, prefix, Items, done, last, failed, stalled, calls
+use Rattle.seedbed_typescript.specs.ItemRules cap as local
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.AtomStart as atom
+
+pub grouped : {k : ℕ} {a b : Parser} {r : Step} →
+    (d : expr.Group k a b r) → (h : Group k a b r) × group h ≡ local.GroupCalls d
+grouped (expr.bad-sequence _) = (missing, refl)
+grouped {k} {a} (expr.grouped {x} _ end) =
+    (expression {x = x} ((expect {k = k} {a = record x { no_in = a.no_in }}).0 end), refl)
+
+pub ungroup : {k : ℕ} {a b : Parser} {r : Step} →
+    (h : Group k a b r) → Children (group h) → (d : expr.Group k a b r) × local.GroupCalls d ≡ group h
+ungroup missing kids = (expr.bad-sequence (project (kids _ refl)), refl)
+ungroup {k} {a} (expression {x} end) kids =
+    (expr.grouped {x = x} (project (kids _ refl)) ((expect {k = k} {a = record x { no_in = a.no_in }}).1 end), refl)
+
+allow : (k : ℕ) (p : Parser) → atom.Allowed k p ↔ Allowed k p
+allow k p = (λ h. (h.0, (decide k p true).0 h.1), λ h. (h.0, (decide k p true).1 h.1))
+
+element : {k : ℕ} {p b : Parser} {r : Step} →
+    (d : local.Element k p b r) → (h : Item k p b r) × item h ≡ local.ElementCalls d
+element {k} {p} (local.bad-start live bad err) =
+    (invalid live ((decide k p false).0 bad) err.0 err.1, refl)
+element {k} {p} (local.object ok eq body) = (member ((allow k p).0 ok) eq body.0 body.1, refl)
+element {k} {p} (local.hole ok eq sep out) = (omitted ((allow k p).0 ok) eq sep out, refl)
+element {k} {p} (local.spread {q} {x} ok eq dots step v out) =
+    (spread {q = q} {x = x} ((allow k p).0 ok) eq dots ((advance {a = p} {b = q}).0 step) v out, refl)
+element {k} {p} (local.value ok eq sep dots v) = (value ((allow k p).0 ok) eq sep dots v, refl)
+
+back : {k : ℕ} {p b : Parser} {r : Step} →
+    (h : Item k p b r) → (d : local.Element k p b r) × local.ElementCalls d ≡ item h
+back {k} {p} (invalid live bad eq e) = (local.bad-start live ((decide k p false).1 bad) (eq, e), refl)
+back {k} {p} (member ok eq f depth) = (local.object ((allow k p).1 ok) eq (f, depth), refl)
+back {k} {p} (omitted ok eq sep out) = (local.hole ((allow k p).1 ok) eq sep out, refl)
+back {k} {p} (spread {q} {x} ok eq dots step v out) =
+    (local.spread {q = q} {x = x} ((allow k p).1 ok) eq dots ((advance {a = p} {b = q}).1 step) v out, refl)
+back {k} {p} (value ok eq sep dots v) = (local.value ((allow k p).1 ok) eq sep dots v, refl)
+
+forward : {k : ℕ} {a p : Parser} →
+    (d : local.Prefix k a p) → (h : Prefix k a p) × prefix h ≡ local.PrefixCalls d
+forward {k} {a} {p} (local.open-list ok step) =
+    (open-list ok ((advance {a = start k a} {b = p}).0 step), refl)
+forward (local.next-item {x = x} {b} pre d sep grows) =
+    let l = forward pre in let v = element d in
+    (comma l.0 v.0 sep.0 ((advance {a = x} {b = b}).0 sep.1) grows, rw (l.1, v.1) refl)
+
+reverse : {k : ℕ} {a p : Parser} →
+    (h : Prefix k a p) → (d : local.Prefix k a p) × local.PrefixCalls d ≡ prefix h
+reverse {k} {a} {p} (open-list ok step) =
+    (local.open-list ok ((advance {a = start k a} {b = p}).1 step), refl)
+reverse (comma {x = x} {b} pre h eq step grows) =
+    let l = reverse pre in let v = back h in
+    (local.next-item l.0 v.0 (eq, (advance {a = x} {b = b}).1 step) grows, rw (l.1, v.1) refl)
+
+pub extract : {k : ℕ} {a b : Parser} {r : Step} →
+    (d : local.Items k a b r) → (h : Items k a b r) × calls h ≡ local.ListCalls d
+extract {k} {a} (local.ended {p} pre stop end) =
+    let l = forward pre in (done l.0 stop ((expect {k = k} {a = record p { no_in = a.no_in }}).0 end), l.1)
+extract {k} {a} (local.final-item {x = x} pre d stop end) =
+    let l = forward pre in let v = element d in
+    (last l.0 v.0 stop ((expect {k = k} {a = record x { no_in = a.no_in }}).0 end), rw (l.1, v.1) refl)
+extract (local.failed-item pre d) =
+    let l = forward pre in let v = element d in (failed l.0 v.0, rw (l.1, v.1) refl)
+extract {b = b} (local.stalled-item {x = x} pre d sep stuck e) =
+    let l = forward pre in let v = element d in
+    (stalled l.0 v.0 sep.0 ((advance {a = x} {b = b}).0 sep.1) stuck e, rw (l.1, v.1) refl)
+
+pub restore : {k : ℕ} {a b : Parser} {r : Step} →
+    (h : Items k a b r) → (d : local.Items k a b r) × local.ListCalls d ≡ calls h
+restore {k} {a} (done {p} pre stop end) =
+    let l = reverse pre in (local.ended l.0 stop ((expect {k = k} {a = record p { no_in = a.no_in }}).1 end), l.1)
+restore {k} {a} (last {x = x} pre h stop end) =
+    let l = reverse pre in let v = back h in
+    (local.final-item l.0 v.0 stop ((expect {k = k} {a = record x { no_in = a.no_in }}).1 end), rw (l.1, v.1) refl)
+restore (failed pre h) =
+    let l = reverse pre in let v = back h in (local.failed-item l.0 v.0, rw (l.1, v.1) refl)
+restore {b = b} (stalled {x = x} pre h eq step stuck e) =
+    let l = reverse pre in let v = back h in
+    (local.stalled-item l.0 v.0 (eq, (advance {a = x} {b = b}).1 step) stuck e, rw (l.1, v.1) refl)

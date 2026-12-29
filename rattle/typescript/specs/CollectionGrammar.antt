@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, cond, eqb, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod CollectionGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, issue
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, Expected
+from Rattle.seedbed_typescript.specs.CollectionDecision use Begin
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Roots use Builds, Expression
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, property, operand-in, seq
+
+abbrev pub Finish : ℕ → Parser → Parser → Parser → Step → Type 0
+Finish k a x = Expected k (record x { no_in = a.no_in })
+
+pub data Group (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → Group k a b (Err e)
+    expression : {x b : Parser} {r : Step} → Finish k a x b r → Group k a b r
+
+abbrev pub group : {k : ℕ} {a b : Parser} {r : Step} → Group k a b r → Calls
+group {a} (missing {b} {e}) = one (seq true (record a { no_in = false }) b (Err e))
+group {a} (expression {x} _) = one (seq true (record a { no_in = false }) x (Ok tt))
+
+abbrev pub Inside : ℕ → Parser → Type 0
+Inside k p = ¬ (p.token.kind ≡ k) × ¬ (p.token.kind ≡ 1) × ¬ (k ≡ 22 × p.token.kind ≡ 27)
+
+abbrev pub Allowed : ℕ → Parser → Type 0
+Allowed k p = Inside k p × Begin k p true
+
+abbrev pub Code : ℕ → ℕ
+Code k = cond (eqb k 22) 1135 (cond (eqb k 20) 1136 1137)
+
+abbrev pub Value : Parser → Parser → Step → Type 0
+Value p b r = Frame p b × (r ≡ Ok tt → Builds Expression p b × b.depth ≡ p.depth)
+
+pub data Item (k : ℕ) (p : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → Inside k p → Begin k p false →
+        b ≡ p → e ≡ issue p.token (Code k) → Item k p b (Err e)
+    member : {b : Parser} {r : Step} → Allowed k p → k ≡ 20 →
+        Frame p b → (r ≡ Ok tt → b.depth ≡ p.depth) → Item k p b r
+    omitted : {b : Parser} → Allowed k p → k ≡ 24 → p.token.kind ≡ 28 →
+        b ≡ close (record (mark p) { start = p.end }) 233 p → Item k p b (Ok tt)
+    spread : {q x b : Parser} {r : Step} → Allowed k p → ¬ (k ≡ 20) → p.token.kind ≡ 26 →
+        q ≡ next p → Value q x r → (elim r [ | Ok _ ↦ b ≡ close (mark p) 231 x | Err _ ↦ b ≡ x ]) → Item k p b r
+    value : {b : Parser} {r : Step} → Allowed k p → ¬ (k ≡ 20) →
+        ¬ (p.token.kind ≡ 28) → ¬ (p.token.kind ≡ 26) → Value p b r → Item k p b r
+
+abbrev pub item : {k : ℕ} {p b : Parser} {r : Step} → Item k p b r → Calls
+item (invalid _ _ _ _) = empty
+item {p} {b} {r} (member _ _ _ _) = one (property p b r)
+item (omitted _ _ _ _) = empty
+item {r} (spread {q} {x} _ _ _ _ _ _) = one (operand-in true q x r)
+item {p} {b} {r} (value _ _ _ _ _) = one (operand-in true p b r)
+
+abbrev pub Opens : ℕ → Parser → Type 0
+Opens k a = (a.token.kind ≡ 19 × k ≡ 20) ⊎ (a.token.kind ≡ 21 × k ≡ 22) ⊎ (a.token.kind ≡ 23 × k ≡ 24)
+
+abbrev pub start : ℕ → Parser → Parser
+start k a = cond (eqb k 22) (record a { no_in = false }) a
+
+pub data Prefix (k : ℕ) (a : Parser) : Parser → Type 0 where
+    open-list : {p : Parser} → Opens k a → p ≡ next (start k a) → Prefix k a p
+    comma : {p x b : Parser} → Prefix k a p → Item k p x (Ok tt) →
+        x.token.kind ≡ 28 → b ≡ next x → p.token.start < b.token.start → Prefix k a b
+
+abbrev pub prefix : {k : ℕ} {a p : Parser} → Prefix k a p → Calls
+prefix (open-list _ _) = empty
+prefix (comma pre d _ _ _) = both (prefix pre) (item d)
+
+pub data Items (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    done : {p b : Parser} {r : Step} → Prefix k a p → ¬ (Inside k p) → Finish k a p b r → Items k a b r
+    last : {p x b : Parser} {r : Step} → Prefix k a p → Item k p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → Finish k a x b r → Items k a b r
+    failed : {p b : Parser} {e : Diagnostic} → Prefix k a p → Item k p b (Err e) → Items k a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Prefix k a p → Item k p x (Ok tt) →
+        x.token.kind ≡ 28 → b ≡ next x → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Items k a b (Err e)
+
+abbrev pub calls : {k : ℕ} {a b : Parser} {r : Step} → Items k a b r → Calls
+calls (done pre _ _) = prefix pre
+calls (last pre d _ _) = both (prefix pre) (item d)
+calls (failed pre d) = both (prefix pre) (item d)
+calls (stalled pre d _ _ _ _) = both (prefix pre) (item d)
