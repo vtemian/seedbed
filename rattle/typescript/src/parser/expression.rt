@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_sc
 ghost { use Rattle.seedbed_typescript.specs.ConstraintValueResult as constraint_result };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.TokenEvidence as token_evidence };
 ghost { use Rattle.seedbed_typescript.specs.UnaryDecision as unary_decision };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
@@ -662,6 +663,7 @@ fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
 #[total]
 fn follows_instantiation(p: &Parser) -> bool
     ensures prediction { predict.Instantiation p.now result }
+    ensures decision { token_evidence.Decision p.now result }
 {
     let k = p.kind();
     if k == IMPORT_KW && !p.line {

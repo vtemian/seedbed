@@ -4268,9 +4268,18 @@ any test it does not recognize. [TokenEvidence](specs/TokenEvidence.antt)
 compares each with the contracts of the functions that make the same
 decision here. For example, `modifier` accepts a keyword exactly when
 `nextTokenCanFollowModifier` does. Some results carry a side condition.
-`follows_instantiation` agrees with `canFollowTypeArgumentsInExpression`
-unless the closing angle was split from a longer operator, which the
-compiler rejects before that call.
+The [`follows_instantiation` contract](src/parser/expression.rt)
+combines `canFollowTypeArgumentsInExpression` with the compiler's
+earlier rejection of a longer operator. An adjacent `=`, `==`, `===`
+or `=>` after the closing angle prevents an instantiation. With trivia
+in between, the compiler's follower predicate alone decides. For
+same-line `import` the decision also depends on the next token.
+[ProbeDriver.choice](specs/ProbeDriver.antt) obtains the token domain
+from the closing angle of every successful list and proves both
+directions of this test. Heritage accepts a completed list without
+testing its follower. Moving the adjacency test by one byte or fixing
+the helper's result to false broke verification.
+
 `nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine` agrees outside an
 await reparse. The [report](CONTRACTS.md#terminal-helper-proofs)
 gives each scope. Seven changes to the extracted tests each failed the

@@ -1485,6 +1485,8 @@ test('terminal projections require the matching methods, compiler helpers and lo
   assert.throws(change('(BaseEnd k ↔ ((k ≡ 1) ⊎ (k ≡ 19) ⊎ ts.IsHeritageClause2 k))', 'BaseEnd k'),
     /Missing terminal proof isHeritageClause2/)
   assert.throws(change('abbrev pub IsBinaryOperator2 :', ''), /Missing token decision isBinaryOperator2/)
+  assert.throws(change('token_evidence.Decision p.now result', 'token_evidence.Decision p.now false'),
+    /Changed decision contract follows_instantiation/)
   assert.throws(change('predict.Instantiation p.now result', 'predict.Instantiation p.now true'),
     /Changed decision contract follows_instantiation/)
   assert.throws(change('pub mod SiteEvidence', ''), /Missing site evidence/)

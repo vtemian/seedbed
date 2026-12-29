@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Probe {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
+use Rattle.seedbed_typescript.specs.TokenEvidence as tokens
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.AngleScan as balance
@@ -13,6 +14,11 @@ from Rattle.seedbed_typescript.specs.Grammar use frame-compose
 from Rattle.seedbed_typescript.specs.FrameDriver use same
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, refl, true, false, Ok, Err, Some, None, ◌<◌, ◌≡◌
+
+pub parser-expression-follows_instantiation-returns-then-not-line-clause-decision :
+    needs.parser-expression-follows_instantiation-returns-then-not-line-clause-decision-goal
+parser-expression-follows_instantiation-returns-then-not-line-clause-decision known =
+    tokens.decide {p = known.args.p.now} (grind)
 
 pub parser-group_atom-returns-clause-atom : needs.parser-group_atom-returns-clause-atom-goal
 parser-group_atom-returns-clause-atom known = grind (missing.atom-rule known.args.k)
