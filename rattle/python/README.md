@@ -7,6 +7,40 @@ The [overview](../README.md) lists the platform and trust assumptions.
 
 [Bootstrap Rattle](../README.md#build) first.
 
+Run `make -C rattle/python verify-native` from the repository root to check the
+library, run the five test targets and verify a [separate caller](obligations/src/lib.rt)
+against the published contracts. With Rattle already bootstrapped this target
+needs only the Bazel workspace under `rattle/` and the Rattle toolchain. It
+does not read Seedbed's Rust crates, Lean files or translated proof libraries.
+
+The caller supplies arbitrary inputs to all eight entry points. The
+[tokenizer proofs](obligations/proofs/Lib.antt) show that the two tokenizers
+agree on the first invalid UTF-8 sequence or NUL, and on an unsupported
+encoding after text validation. They also give the exact tokens and byte
+ranges for an empty file and a file containing only a UTF-8 byte order mark.
+Both tokenizers now expose a history of individual steps. The
+[token stream proof](specs/TokenStream.antt) shows that a derivation fixing
+each step also fixes the result of either tokenizer on validated text with
+a supported encoding. The caller checks single identifiers and keywords,
+including their byte ranges and the implicit newline.
+
+The [operator proof](specs/OperatorToken.antt) uses three bytes of lookahead
+to select the longest matching spelling. The [delimiter rules](specs/Delimiters.antt)
+also track bracket depth and interpolation fields. For example, `:=` at
+field level emits a colon and begins the format spec. Inside parentheses
+it emits one assignment token spanning both bytes.
+The [batch proof](proofs/Lib.antt) shows that the fast paths for brackets
+and a single colon run outside interpolation and follow the same rules.
+[Token stream examples](specs/StreamExamples.antt) give every token and
+byte range for `if x( ):`, an unmatched bracket at byte 6 for `if x( ]`,
+and an unclosed bracket at byte 5 for `if x(`.
+
+The parser checks cover token entry requirements, module roots and file spans.
+The checked paths also enforce the integer digit limit.
+
+Full tokenizer agreement, grammar and tree semantics, and all seven post-parse
+checks still rely on the linked comparison in `make -C rattle/python verify`.
+
 From `rattle/python/`, build the examples and run the unit and grammar tests.
 
 ```sh

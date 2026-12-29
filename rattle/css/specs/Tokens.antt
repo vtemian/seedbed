@@ -1,0 +1,127 @@
+from Rattle.seedbed_css.types use lexer-Token as Token
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌
+from native.List use get_or, get_or-append
+from RattleGenerated.Prelude use ◌⊎◌, inl, inr, Bool
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_css.specs.Names use initial
+from Rattle.seedbed_css.specs.Lexeme use link, spaces, url, numeric, quoted, quoted-rule, url-rule, numeric-rule
+from Rattle.seedbed_css.specs.Scan use scan, consume-rule, ordinary, markers, word, punctuation, selectWith
+from Rattle.seedbed_css.specs.Iteration use run as iterate, preserve
+from Rattle.seedbed_css.specs.Tokenization use Trail, begin, next, Tokens, eof
+
+abbrev pub Real : ℕ → Type 0
+Real k = 2 ≤ k × k ≤ 28
+
+linkKind : (s : List ℕ) (i n : ℕ) → Real (iterate (link s) (12, i) n).0
+linkKind s i n = preserve (λ p. Real p.0) (link s) (12, i) n (grind) (λ p d. grind only (d))
+
+urlKind : (s : List ℕ) (i : ℕ) → Real (url s i).0
+urlKind s i = grind only (url-rule s i, linkKind s (spaces s i) (length s))
+
+numericKind : (s : List ℕ) (i : ℕ) (b : Bool) → Real (numeric s i b).0
+numericKind s i b = grind only (numeric-rule s i b)
+
+wordKind : (s : List ℕ) (i : ℕ) → Real (word s i).0
+wordKind s i = grind only (urlKind)
+
+punctKind : (b : ℕ) → Real (punctuation b)
+punctKind b = grind
+
+ordinaryKind : (s : List ℕ) (i : ℕ) → Real (ordinary s i).0
+ordinaryKind s i = grind only (numericKind, wordKind s i, punctKind)
+
+choose : (s : List ℕ) (i : ℕ) (named : Bool) (fallback : ℕ × ℕ) →
+    Real fallback.0 → Real (selectWith s i named fallback).0
+choose s i named fallback valid =
+    let text : Real (quoted s i).0 = grind only (quoted-rule s i) in
+    grind only (valid, text)
+
+scanKind : (s : List ℕ) (i : ℕ) → Real (scan s i).kind
+scanKind s i =
+    let marker : Real (markers s i).0 = grind only (ordinaryKind s i) in
+    rw (consume-rule s i) (choose s i (initial s (i + 1)) (markers s i) marker)
+
+abbrev pub at : List Token → ℕ → Token
+at xs j = get_or xs j record { kind = 0; start = 0; end = 0 }
+
+abbrev pub Run : List Token → ℕ → Type 0
+Run tokens stop =
+    length tokens ≤ stop × (length tokens ≡ 0 → stop ≡ 0) ×
+    ((j : ℕ) → j < length tokens →
+      let t = at tokens j in
+      Real t.kind × t.start < t.end × t.end ≤ stop ×
+      (j ≡ 0 → t.start ≡ 0) × (j + 1 ≡ length tokens → t.end ≡ stop) ×
+      (j + 1 < length tokens → t.end ≡ (at tokens (j + 1)).start))
+
+abbrev pub Stream : List Token → ℕ → Type 0
+Stream tokens size =
+    (body : List Token) × Run body size ×
+    tokens ≡ body ++ [ record { kind = 1; start = size; end = size } ]
+
+mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t.end) where
+  push : t.start ≡ i → Real t.kind → Run (xs ++ [ t ]) t.end
+  push start valid =
+      (grind with_elements, grind with_elements, λ j lt.
+        let cases : (j < length xs) ⊎ (length xs ≤ j) = grind in
+        elim cases [
+          | inl before ↦
+              let prev = run.2 j before in
+              let kept : at (xs ++ [ t ]) j ≡ at xs j = get_or-append xs [ t ] _ j before in
+              (rw kept prev.0, grind only (kept, prev.1),
+               grind only (kept, prev.2, progress), grind only (kept, prev.3),
+               grind only (before, with_elements), λ more.
+                 let inner : (j + 1 < length xs) ⊎ (length xs ≤ j + 1) = grind in
+                 elim inner [
+                   | inl early ↦ grind only (kept, prev.5 early, get_or-append xs [ t ] (at [] 0) (j + 1) early)
+                   | inr last ↦ grind only (kept, prev.4, start, before, last, with_elements)
+                 ])
+          | inr last ↦ grind with_elements
+        ])
+
+span : {s : List ℕ} {ts : List Token} {i : ℕ} → Trail s ts i → Run ts i
+span begin = grind with_elements
+span {s} (next {i = i} pre _ eq move) =
+    push _ _ (span pre) _ move (grind only (eq)) (rw eq (scanKind s i))
+
+pub stream : {s : List ℕ} {ts : List Token} → Tokens s ts → Stream ts (length s)
+stream (xs, d, eq) = (xs, span d, eq)
+
+abbrev pub Cursor : List Token → ℕ → Type 0
+Cursor ts i = i < length ts
+
+pub first : {ts : List Token} {n : ℕ} → Stream ts n → Cursor ts 0 × (at ts 0).start ≡ 0
+first (xs, body, eq) =
+    let cases : (0 < length xs) ⊎ (length xs ≡ 0) = grind in
+    (grind only (eq, with_elements), elim cases [
+      | inl nonempty ↦ grind only (eq, nonempty, (body.2 0 nonempty).3, with_elements)
+      | inr empty ↦ grind only (eq, empty, body.1, with_elements)
+    ])
+
+kept : {ts xs : List Token} {n i : ℕ} → ts ≡ xs ++ [ eof n ] → i < length xs → at ts i ≡ at xs i
+kept {xs = xs} {n} {i} eq lt = rw eq (get_or-append xs [ eof n ] _ i lt)
+
+abbrev pub Step : List Token → ℕ → ℕ → Type 0
+Step ts n i = let t = at ts i in
+    Real t.kind × t.start < t.end × t.end ≤ n × Cursor ts (i + 1) × t.end ≡ (at ts (i + 1)).start
+
+pub step : {ts : List Token} {n i : ℕ} → Stream ts n → i < length ts →
+    ¬ ((at ts i).kind ≡ 1) → Step ts n i
+step {i = i} (xs, body, eq) lt live =
+    let inside : i < length xs = grind only (lt, live, eq, with_elements) in
+    let t = body.2 i inside in
+    let cases : (i + 1 < length xs) ⊎ (i + 1 ≡ length xs) = grind only (inside) in
+    let same = kept eq inside in
+    (rw same t.0, rw same t.1, rw same t.2, grind only (eq, inside, with_elements),
+     elim cases [
+       | inl inner ↦ grind only (same, kept eq inner, t.5 inner)
+       | inr last ↦ grind only (same, eq, last, t.4 last, with_elements)
+     ])
+
+pub end : {ts : List Token} {n i : ℕ} → Stream ts n → Cursor ts i →
+    (at ts i).kind ≡ 1 → (at ts i).start ≡ n
+end {i = i} (xs, body, eq) lt stop =
+    let cases : (i < length xs) ⊎ (length xs ≤ i) = grind in
+    elim cases [
+      | inl inside ↦ absurd (grind only (kept eq inside, stop, (body.2 i inside).0))
+      | inr last ↦ grind only (eq, last, lt, with_elements)
+    ]

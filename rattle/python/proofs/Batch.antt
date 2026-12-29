@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Batch {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_python.crate.needs {𝓁} as needs
+use Rattle.seedbed_python.specs.BatchCursor as cursor
+from Rattle.seedbed_python.specs.Tokenization use Active
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use Ok, Err, false, refl
+from std.Path use subst, sym
+
+pub lexer-batch_step-returns-then-context_levels-ne0-clause-steps :
+    needs.lexer-batch_step-returns-then-context_levels-ne0-clause-steps-goal
+lexer-batch_step-returns-then-context_levels-ne0-clause-steps known =
+    let call = known.lex_step in
+    cursor.ordinary known.args.source.now known.args.state.old known.args.state.new call.result
+      known.requires.0 call.ensures.line call.ensures.stack call.ensures.progress
+
+pub lexer-batch_step-returns-in_err-lex_line_start-clause-steps :
+    needs.lexer-batch_step-returns-in_err-lex_line_start-clause-steps-goal
+lexer-batch_step-returns-in_err-lex_line_start-clause-steps known =
+    let call = known.lex_line_start.ensures in
+    cursor.line_error known.args.source.now known.args.state.old known.args.state.new known.in_err-lex_line_start.field-0
+      known.requires.0 (grind) (grind) (grind only (call.stack, known.end-state))
+      (grind only (call.exact, known.in_err-lex_line_start.is, known.end-state))
+      (grind only (call.line, known.in_err-lex_line_start.is, known.end-state))
+
+pub lexer-batch_step-returns-in_10-clause-steps :
+    needs.lexer-batch_step-returns-in_10-clause-steps-goal
+lexer-batch_step-returns-in_10-clause-steps known active =
+    let facts = known.lex_newline.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Ok tt)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements, λ _. (refl, facts.step), grind with_elements,
+       grind with_elements, grind with_elements, grind with_elements, grind with_elements)
+      (grind only (facts.frame, facts.column)) (λ _. facts.progress.0)
+
+pub lexer-batch_step-returns-then-is_quote-clause-steps :
+    needs.lexer-batch_step-returns-then-is_quote-clause-steps-goal
+lexer-batch_step-returns-then-is_quote-clause-steps known active =
+    let call = known.lex_token in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new call.result
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (call.ensures.comment, call.ensures.newline, call.ensures.name,
+       call.ensures.punctuation, call.ensures.special, call.ensures.number, call.ensures.quoted)
+      (grind only (call.ensures.frame, call.ensures.column)) call.ensures.progress
+
+pub lexer-batch_step-returns-else-byte-eq58-clause-steps :
+    needs.lexer-batch_step-returns-else-byte-eq58-clause-steps-goal
+lexer-batch_step-returns-else-byte-eq58-clause-steps known active =
+    let call = known.lex_token-else-byte-eq58 in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new call.result
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (call.ensures.comment, call.ensures.newline, call.ensures.name,
+       call.ensures.punctuation, call.ensures.special, call.ensures.number, call.ensures.quoted)
+      (grind only (call.ensures.frame, call.ensures.column)) call.ensures.progress
+
+pub lexer-batch_step-returns-in_9-clause-steps :
+    needs.lexer-batch_step-returns-in_9-clause-steps-goal
+lexer-batch_step-returns-in_9-clause-steps known active =
+    let call = known.lex_code in
+    let here = known.loop-state.invariant.3 active in
+    here.3 (grind) known.args.state.new call.result (call.ensures.stack here.1)
+      call.ensures.progress call.ensures.line.0
+
+pub lexer-batch_step-returns-in_err-open-clause-steps :
+    needs.lexer-batch_step-returns-in_err-open-clause-steps-goal
+lexer-batch_step-returns-in_err-open-clause-steps known active =
+    let facts = known.open.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Err known.in_err-open.field-0)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements) (grind only (known.end-state, facts.frame, facts.column)) (grind)
+
+pub lexer-batch_step-returns-in_err-open-2-clause-steps :
+    needs.lexer-batch_step-returns-in_err-open-2-clause-steps-goal
+lexer-batch_step-returns-in_err-open-2-clause-steps known active =
+    let facts = known.open-in_91.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Err known.in_err-open-2.field-0)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements) (grind only (known.end-state, facts.frame, facts.column)) (grind)
+
+pub lexer-batch_step-returns-in_err-open-3-clause-steps :
+    needs.lexer-batch_step-returns-in_err-open-3-clause-steps-goal
+lexer-batch_step-returns-in_err-open-3-clause-steps known active =
+    let facts = known.open-in_123.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Err known.in_err-open-3.field-0)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements) (grind only (known.end-state, facts.frame, facts.column)) (grind)
+
+pub lexer-batch_step-returns-in_err-close-clause-steps :
+    needs.lexer-batch_step-returns-in_err-close-clause-steps-goal
+lexer-batch_step-returns-in_err-close-clause-steps known active =
+    let facts = known.close.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Err known.in_err-close.field-0)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements) (grind only (known.end-state, facts.frame, facts.column)) (grind)
+
+pub lexer-batch_step-returns-in_err-close-2-clause-steps :
+    needs.lexer-batch_step-returns-in_err-close-2-clause-steps-goal
+lexer-batch_step-returns-in_err-close-2-clause-steps known active =
+    let facts = known.close-in_93.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Err known.in_err-close-2.field-0)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements) (grind only (known.end-state, facts.frame, facts.column)) (grind)
+
+pub lexer-batch_step-returns-in_err-close-3-clause-steps :
+    needs.lexer-batch_step-returns-in_err-close-3-clause-steps-goal
+lexer-batch_step-returns-in_err-close-3-clause-steps known active =
+    let facts = known.close-in_125.ensures in
+    cursor.token known.args.source.now known.loop-state.state known.args.state.new (Err known.in_err-close-3.field-0)
+      (known.loop-state.invariant.3 active) (grind) (grind with_elements)
+      (grind with_elements) (grind only (known.end-state, facts.frame, facts.column)) (grind)
+
+pub lexer-batch_step-returns-clause-steps :
+    needs.lexer-batch_step-returns-clause-steps-goal
+lexer-batch_step-returns-clause-steps known active =
+    let here = known.loop-state.invariant.3 active in
+    subst (Active false known.args.source.now) (sym known.end-state) (here.2 (grind))

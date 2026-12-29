@@ -3,6 +3,9 @@ mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.ConstructorText as ctor
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.IdentifierBlock as block
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.NameProof as names
 use Rattle.seedbed_typescript.specs.Utf8 as utf8
 use Rattle.seedbed_typescript.specs.Escapes as escapes
@@ -12,13 +15,54 @@ use Rattle.seedbed_typescript.specs.Quoted as quoted
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
 
-from RattleGenerated.Prelude use Bool, List, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
+from RattleGenerated.Prelude use Bool, List, false, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
 from native.Bool use leb
-from native.List use get_elem?
+from native.List use get_elem?, get_or
 from std.Option use some
 from std.Path use refl
+use Rattle.seedbed_typescript.specs.KeywordMatch as compare
+use Rattle.seedbed_typescript.specs.KeywordRows as table
+from native.List use take, get_or-take, length-take_of_le, drop-take
+from Prim.Native.Nat use ◌-◌
+
+use Rattle.seedbed_typescript.specs.Ascii as letters
+use Rattle.seedbed_typescript.specs.FastLook as fast
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.EscapeBlock as escapes-block
+
+pub parser-context-plain_name-returns-in-Some :
+    needs.parser-context-plain_name-returns-in-Some-goal
+parser-context-plain_name-returns-in-Some known =
+    let answer = escapes-block.hit known.args.s.now known.args.start known.args.end known.in-Some.field-0
+        (grind) (grind) (grind only (known.prove, known.first_set.ensures.first, known.in-Some.is)) in
+    (λ h. answer.0 (grind), λ h. grind only (answer.1 h))
+
+pub parser-context-plain_name-returns-then-end-add :
+    needs.parser-context-plain_name-returns-then-end-add-goal
+parser-context-plain_name-returns-then-end-add known =
+    (λ _. escapes-block.miss known.args.s.now known.args.start known.args.end
+        (grind) (grind) (grind only (known.prove, known.first_set.ensures.first, known.in-None.is)),
+     λ _. refl)
+
+pub ascii-part_block-returns-in-Some-clause-span :
+    needs.ascii-part_block-returns-in-Some-clause-span-goal
+ascii-part_block-returns-in-Some-clause-span known =
+    block.hit {s = known.args.s.now} {i = known.in-Some.field-0}
+        (λ i lt. grind with_elements) known.requires
+        (grind only (known.prove, known.first_set.ensures.first, known.in-Some.is))
+
+pub ascii-part_block-returns-clause-span :
+    needs.ascii-part_block-returns-clause-span-goal
+ascii-part_block-returns-clause-span known =
+    block.miss {s = known.args.s.now} (λ i lt. grind with_elements) known.requires
+        (grind only (known.prove, known.first_set.ensures.first, known.in-None.is))
+
+pub ascii-scan_part-prove : needs.ascii-scan_part-prove-goal
+ascii-scan_part-prove known =
+    block.advance {n = known.part_block-n.result} known.loop-pos.invariant (grind)
+        (grind only (known.index.ensures.value, known.part_block-n.ensures.span))
 
 pub name-decode-returns-then-b-le127-clause-decoded :
     needs.name-decode-returns-then-b-le127-clause-decoded-goal
@@ -268,3 +312,167 @@ pub name-constructor_text-returns-clause-spelling :
 name-constructor_text-returns-clause-spelling known =
     (λ h. known.loop-i.invariant.2.1 (ctor.finish (grind) (grind)),
      λ h. grind only ((ctor.finished known.loop-i-test.is (known.loop-i.invariant.2.0 h)).1))
+
+
+pub lexer-lookup-prove : needs.lexer-lookup-prove-goal
+lexer-lookup-prove known =
+    let n = known.args.len in
+    let s = known.args.s.now in
+    let count = length-take_of_le n s known.requires in
+    let hash : known.index.result ≡ table.hash (take n s) =
+        grind (count, get_or-take n s 0 0 (grind), get_or-take n s 1 0 (grind),
+            get_or-take n s (n - 1) 0 (grind), with_elements) in
+    (grind (hash, with_elements), grind (compare.bound known.index.result, with_elements))
+
+pub lexer-lookup-prove-2 : needs.lexer-lookup-prove-2-goal
+lexer-lookup-prove-2 known =
+    (grind with_elements, grind (compare.at-slot known.from-slot.result known.prove.1, with_elements))
+
+pub lexer-lookup-returns-then-len-gt11-clause-spelling :
+    needs.lexer-lookup-returns-then-len-gt11-clause-spelling-goal
+lexer-lookup-returns-then-len-gt11-clause-spelling known =
+    compare.small (take known.args.len known.args.s.now)
+        (grind (length-take_of_le known.args.len known.args.s.now known.requires))
+
+pub lexer-lookup-returns-then-from-len-clause-spelling :
+    needs.lexer-lookup-returns-then-from-len-clause-spelling-goal
+lexer-lookup-returns-then-from-len-clause-spelling known =
+    compare.wrong (take known.args.len known.args.s.now) known.element-value-2.value known.prove-2.0
+        (grind (length-take_of_le known.args.len known.args.s.now known.requires, with_elements))
+
+pub lexer-lookup-returns-then-i-len-clause-spelling :
+    needs.lexer-lookup-returns-then-i-len-clause-spelling-goal
+lexer-lookup-returns-then-i-len-clause-spelling known =
+    compare.different known.args.s.now known.element-value-2.value known.args.len known.in-Some.field-0
+        (grind) (grind) known.prove-2.1.0 known.prove-2.0 (grind)
+        (grind only (known.prove-3, known.first_set.ensures.first, known.in-Some.is))
+
+pub lexer-lookup-returns-clause-spelling : needs.lexer-lookup-returns-clause-spelling-goal
+lexer-lookup-returns-clause-spelling known =
+    let found = compare.matched known.args.s.now known.element-value-2.value known.args.len
+            (grind) (grind) (grind) known.prove-2.1 (grind with_elements)
+            (grind only (known.prove-3, known.first_set.ensures.first, known.after-match-first_set)) in
+    grind (found, with_elements)
+
+pub parser-impl-Parser-a-reset-prove-then-s-ne92 : needs.parser-impl-Parser-a-reset-prove-then-s-ne92-goal
+parser-impl-Parser-a-reset-prove-then-s-ne92 known =
+    (grind, grind with_elements,
+     rule.letter {i = known.after-if-j-len.j} {c = get_or known.args.self.old.source.now known.after-if-j-len.j 0}
+        {w = 1} {issue = 0} rule.empty-name (grind with_elements)
+        (inr (grind with_elements, rule.ascii (grind) (grind with_elements), grind))
+        (grind) (grind with_elements) (grind with_elements) (grind) (grind) (grind with_elements),
+     λ lt. inl (grind with_elements))
+
+pub parser-impl-Parser-a-reset-prove-then-s-ne92-2 :
+    needs.parser-impl-Parser-a-reset-prove-then-s-ne92-2-goal
+parser-impl-Parser-a-reset-prove-then-s-ne92-2 known =
+    (grind with_elements, grind with_elements, grind with_elements, grind, grind,
+     (grind, grind, λ lt.
+        (grind, grind, grind, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements,
+         λ _ _ _. (grind, λ _. (grind with_elements, λ _. (grind, inr (false,
+            grind with_elements, grind with_elements, grind with_elements,
+            grind (drop-take known.after-if-j-len.j known.scan_part-end.result known.args.self.old.source.now, with_elements))))),
+         grind with_elements, grind with_elements)))
+
+pub parser-impl-Parser-a-reset-prove-then-lead-eq80 :
+    needs.parser-impl-Parser-a-reset-prove-then-lead-eq80-goal
+parser-impl-Parser-a-reset-prove-then-lead-eq80 known =
+    let b = get_or known.args.self.old.source.now (known.after-if-j-len.j + 1) 0 in
+    let dot : known.from-k.result ≡ 25 → ¬ (b ≡ 46) × letters.digit b ≡ false =
+        grind only (known.after-if-k-ne25.branch, with_elements) in
+    grind only (known.check_bound-then-j-len.ensures, known.element-s.is, known.lead.ensures,
+        known.from-k.ensures, known.if-k-k.is, dot,
+        known.new-token-then-lead-eq80.ensures, with_elements)
+
+pub parser-impl-Parser-a-reset-prove-then-s-ne92-3 :
+    needs.parser-impl-Parser-a-reset-prove-then-s-ne92-3-goal
+parser-impl-Parser-a-reset-prove-then-s-ne92-3 known =
+    fast.direct known.prove known.prove-then-s-ne92-2
+
+pub parser-impl-Parser-a-reset-returns-then-s-ne92-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-then-s-ne92-clause-trace-goal
+parser-impl-Parser-a-reset-returns-then-s-ne92-clause-trace known =
+    (known.prove-then-s-ne92-3.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-ne92-3.0.1))
+
+pub parser-impl-Parser-a-reset-returns-then-s-ne92-clause-restart :
+    needs.parser-impl-Parser-a-reset-returns-then-s-ne92-clause-restart-goal
+parser-impl-Parser-a-reset-returns-then-s-ne92-clause-restart known =
+    doc.restart ((known.prove-then-s-ne92-3.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-ne92-3.0.1)))
+
+pub parser-impl-Parser-a-reset-prove-then-lead-eq80-2 :
+    needs.parser-impl-Parser-a-reset-prove-then-lead-eq80-2-goal
+parser-impl-Parser-a-reset-prove-then-lead-eq80-2 known =
+    fast.direct known.prove known.prove-then-lead-eq80
+
+pub parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-trace-goal
+parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-trace known =
+    (known.prove-then-lead-eq80-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-lead-eq80-2.0.1))
+
+pub parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-restart :
+    needs.parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-restart-goal
+parser-impl-Parser-a-reset-returns-then-lead-eq80-clause-restart known =
+    doc.restart ((known.prove-then-lead-eq80-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-lead-eq80-2.0.1)))
+
+pub parser-impl-Parser-a-reset-prove-then-s-s-2 :
+    needs.parser-impl-Parser-a-reset-prove-then-s-s-2-goal
+parser-impl-Parser-a-reset-prove-then-s-s-2 known =
+    fast.direct known.prove known.prove-then-s-s
+
+pub parser-impl-Parser-a-reset-returns-then-s-s-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-then-s-s-clause-trace-goal
+parser-impl-Parser-a-reset-returns-then-s-s-clause-trace known =
+    (known.prove-then-s-s-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-s-2.0.1))
+
+pub parser-impl-Parser-a-reset-returns-then-s-s-clause-restart :
+    needs.parser-impl-Parser-a-reset-returns-then-s-s-clause-restart-goal
+parser-impl-Parser-a-reset-returns-then-s-s-clause-restart known =
+    doc.restart ((known.prove-then-s-s-2.0.0,
+        grind only (known.end-self, known.if-i-end.branch, known.prove-then-s-s-2.0.1)))
+
+pub parser-impl-Parser-a-reset-returns-clause-trace :
+    needs.parser-impl-Parser-a-reset-returns-clause-trace-goal
+parser-impl-Parser-a-reset-returns-clause-trace known =
+    (known.significant_in-seen.ensures.scan.4.0,
+        grind only (known.end-self, known.if-i-end.branch, known.significant_in-seen.ensures.scan.4.1))
+
+pub lexer-scan-prove : needs.lexer-scan-prove-goal
+lexer-scan-prove known =
+    (grind, grind with_elements,
+     rule.letter {i = known.args.i} {c = get_or known.args.s.now known.args.i 0}
+        {w = 1} {issue = 0} rule.empty-name (grind with_elements)
+        (inr (grind with_elements, rule.ascii (grind) (grind with_elements), grind))
+        (grind) (grind with_elements) (grind with_elements) (grind) (grind) (grind with_elements),
+     λ lt. inl (grind with_elements))
+
+pub lexer-scan-prove-then-s-lt128 : needs.lexer-scan-prove-then-s-lt128-goal
+lexer-scan-prove-then-s-lt128 known =
+    scan.ascii-end (scan.narrow ((grind, grind with_elements, λ j lo hi.
+        grind (known.scan_space-end.ensures.value.0.2 j, with_elements)), grind)) (grind with_elements)
+
+pub lexer-scan-returns-then-s-ne92-clause-spelling :
+    needs.lexer-scan-returns-then-s-ne92-clause-spelling-goal
+lexer-scan-returns-then-s-ne92-clause-spelling known =
+    raw.exact (grind, grind, λ lt.
+        (grind, grind, grind, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements,
+         λ _ _ _. (grind, λ _. (grind with_elements, λ _. (grind, inr (false,
+            grind with_elements, grind with_elements, grind with_elements,
+            grind (drop-take known.args.i known.scan_part-end.result known.args.s.now, with_elements))))),
+         grind with_elements, grind with_elements))
+
+pub lexer-scan-returns-then-kind-lt80-clause-spelling :
+    needs.lexer-scan-returns-then-kind-lt80-clause-spelling-goal
+lexer-scan-returns-then-kind-lt80-clause-spelling known = raw.exact (grind with_elements)
+
+pub lexer-scan-returns-then-s-lt128-clause-spelling :
+    needs.lexer-scan-returns-then-s-lt128-clause-spelling-goal
+lexer-scan-returns-then-s-lt128-clause-spelling known = raw.exact (grind with_elements)

@@ -1,0 +1,123 @@
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token, ByteOrderMark, EndOfFile
+from Rattle.seedbed_python.specs.Declaration use Encoding, Initial, Marked, Ready, encoding_unique
+from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
+from Rattle.seedbed_python.specs.Indentation use Code, Valid
+from Rattle.seedbed_python.specs.Lines use InCode
+from Rattle.seedbed_python.specs.SourceText use FirstError, Valid as Text, first_unique
+from RattleGenerated.Prelude use
+    Bool, List, Result, None, Ok, Err, cond, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_encode
+from std.List use [], ◌∷◌, ◌++◌
+from native.List use replicate
+
+abbrev pub Startup : List ℕ → Result (List Token) LexError → Type 0
+Startup s r = elim r [
+  | Ok _ ↦ Text s 0 (length s) × Ready s
+  | Err e ↦ (¬ Text s 0 (length s) → FirstError s 0 e) ×
+      (Text s 0 (length s) → ¬ Ready s → Encoding s (Err e))
+]
+
+abbrev pub Rejected : List ℕ → Type 0
+Rejected s = (¬ Text s 0 (length s)) ⊎ (Text s 0 (length s) × ¬ Ready s)
+
+mod _ (s : List ℕ) (bad : Rejected s) where
+  conflict : Text s 0 (length s) × Ready s → ⊥
+  conflict ok = elim bad [
+      | inl invalid ↦ invalid ok.0
+      | inr unsupported ↦ unsupported.1 ok.1
+    ]
+
+  pub startup_agree : (a b : Result (List Token) LexError) → Startup s a → Startup s b → a ≡ b
+  startup_agree (Ok _) b left right = absurd (conflict left)
+  startup_agree (Err e) (Ok _) left right = absurd (conflict right)
+  startup_agree (Err e) (Err f) left right =
+      elim bad [
+        | inl invalid ↦ grind only (first_unique s e f (left.0 invalid) (right.0 invalid))
+        | inr unsupported ↦ grind only (encoding_unique s (Err e) (Err f)
+            (left.1 unsupported.0 unsupported.1) (right.1 unsupported.0 unsupported.1))
+      ]
+
+abbrev pub Dispatch : Bool → List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+Dispatch false s a b r = InCode a → Code s a b r
+Dispatch true s a b r = 0 < a.context_levels → InCode a → Code s a b r
+
+unfoldable pub History : Bool → List ℕ → List Lexer → Lexer → Type 0
+History batch s [] x = Initial s x
+History batch s (y ∷ past) x =
+    History batch s past y × Valid y × y.pos < length s × y.pos < x.pos × Dispatch batch s y x (Ok tt)
+
+abbrev pub Active : Bool → List ℕ → Lexer → Type 0
+Active batch s x = Valid x × (past : List Lexer) × History batch s past x
+
+abbrev pub Run : Bool → List ℕ → Result (List Token) LexError → Type 0
+Run batch s r = Text s 0 (length s) → Ready s → (x : Lexer) × Active batch s x ×
+    ((length s ≤ x.pos × (r ≡ endmarker s x)) ⊎
+      (x.pos < length s × (e : LexError) × (r ≡ Err e) ×
+        (y : Lexer) × Valid y × Dispatch batch s x y (Err e)))
+
+mod _ (batch : Bool) (s : List ℕ) (x : Lexer) where
+  pub start : Initial s x → Valid x → Active batch s x
+  unfolding History
+  start init valid = (valid, [], init)
+
+  pub next : Active batch s x → x.pos < length s → (y : Lexer) → Valid y →
+      x.pos < y.pos → Dispatch batch s x y (Ok tt) → Active batch s y
+  unfolding History
+  next h more y valid moved step = (valid, x ∷ h.1, (h.2, h.0, more, moved, step))
+
+  pub failed : Active batch s x → x.pos < length s → (e : LexError) → (y : Lexer) →
+      Valid y → Dispatch batch s x y (Err e) → Run batch s (Err e)
+  failed h more e y valid step _ _ = (x, h, inr (more, e, refl, y, valid, step))
+
+  pub done : Active batch s x → length s ≤ x.pos → (r : Result (List Token) LexError) →
+      (Valid x → r ≡ endmarker s x) → Run batch s r
+  done h end r finish _ _ = (x, h, inl (end, finish h.0))
+
+  mod _ (init : Initial s x) (end : length s ≤ x.pos) where
+    stayed : (past : List Lexer) (y : Lexer) → History batch s past y → y ≡ x
+    unfolding History
+    stayed [] y h =
+        let same : init.0 ≡ h.0 = grind only (init.1, h.1) in
+        grind only (init.2, h.2, same)
+    stayed (z ∷ past) y h = absurd (grind only (stayed past z h.0, h.2, end))
+
+    pub empty : (r : Result (List Token) LexError) → Run batch s r → Text s 0 (length s) → Ready s →
+        r ≡ Ok (x.tokens ++ [ marker EndOfFile (length s) ])
+    unfolding replicate
+    empty r run text ready =
+        let h = run text ready in
+        let same = stayed h.1.1 h.0 h.1.2 in
+        elim h.2 [
+          | inl ok ↦ grind only (ok.1, same, end, init.1, init.2)
+          | inr err ↦ absurd (grind only (err.0, same, end))
+        ]
+
+abbrev bom_token : Token
+bom_token = record { kind = ByteOrderMark; range = record { start = 0; end = 3 } }
+
+only_mark : (batch : Bool) (s : List ℕ) (bom : Bool) (r : Result (List Token) LexError) →
+    Run batch s r → Text s 0 (length s) → Marked s bom → length s ≡ cond bom 3 0 →
+    r ≡ Ok (cond bom [ bom_token ] [] ++ [ marker EndOfFile (length s) ])
+only_mark batch s bom r run text flag size =
+    let n = cond bom 3 0 in
+    let ready : Ready s = (bom, flag, (None, (n, grind only size, inr (
+          (n, grind only size, inl (inl (grind), refl)),
+          (true, (n, grind only size, grind only size), inl (inr (grind only size), refl)))), refl)) in
+    let x : Lexer = record {
+        pos = n; depth = 0; at_line_start = true; line_has_token = false;
+        indent = record { tab_to_eight = 0; tab_as_one = 0 }; outer_indents = []; levels = 0;
+        brackets = []; contexts = []; context_levels = 0; tokens = cond bom [ bom_token ] []
+    } in
+    empty batch s x (bom, flag, refl) (grind only size) r run text ready
+
+pub empty_file : (batch : Bool) (r : Result (List Token) LexError) → Run batch [] r →
+    r ≡ Ok [ marker EndOfFile 0 ]
+empty_file batch r run =
+    only_mark batch [] false r run (grind, grind, ([], tt, refl), grind) (grind) refl
+
+pub bom_file : (batch : Bool) (r : Result (List Token) LexError) → Run batch [ 239, 187, 191 ] r →
+    r ≡ Ok [ bom_token, marker EndOfFile 3 ]
+bom_file batch r run =
+    only_mark batch [ 239, 187, 191 ] true r run
+      (grind, grind, utf8_encode 65279 (grind), grind) (grind) refl

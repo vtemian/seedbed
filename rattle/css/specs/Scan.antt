@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_css.types use lexer-Token as Token
+from Rattle.seedbed_css.specs.Scalar use byte, space, read, letter
+from Rattle.seedbed_css.specs.Names use initial, name, spells
+from Rattle.seedbed_css.specs.Lexeme use quote, quoted, url, numeric, sign, spaces, comment
+
+abbrev pub punctuation : ℕ → ℕ
+punctuation b =
+    cond (eqb b 40) 23 (cond (eqb b 41) 24
+    (cond (eqb b 91) 25 (cond (eqb b 93) 26
+    (cond (eqb b 123) 27 (cond (eqb b 125) 28
+    (cond (eqb b 58) 20 (cond (eqb b 59) 21 (cond (eqb b 44) 22 14))))))))
+
+abbrev pub word : List ℕ → ℕ → ℕ × ℕ
+word s i =
+    let end = name s (letter s i).1 in
+    cond (ltb end (length s) && eqb (byte s end) 40)
+      (cond (spells s i end [ 117, 114, 108 ]) (url s (end + 1)) (6, end + 1))
+      (5, end)
+
+abbrev pub ordinary : List ℕ → ℕ → ℕ × ℕ
+ordinary s i =
+    let b = byte s i in
+    let j = cond (sign b) (i + 1) i in
+    let digit = ltb j (length s) && is_ascii_digit (byte s j) in
+    let dot = ltb (j + 1) (length s) && eqb (byte s j) 46 && is_ascii_digit (byte s (j + 1)) in
+    cond digit (numeric s j false)
+      (cond dot (numeric s (j + 1) true)
+        (cond (initial s i) (word s i) (punctuation b, (read s i).1)))
+
+abbrev pub markers : List ℕ → ℕ → ℕ × ℕ
+markers s i =
+    let b = byte s i in
+    let bom = eqb i 0 && leb 3 (length s) && eqb b 239 && eqb (byte s 1) 187 && eqb (byte s 2) 191 in
+    let cdo = eqb b 60 && leb (i + 4) (length s) && eqb (byte s (i + 1)) 33 &&
+        eqb (byte s (i + 2)) 45 && eqb (byte s (i + 3)) 45 in
+    let cdc = eqb b 45 && leb (i + 3) (length s) && eqb (byte s (i + 1)) 45 &&
+        eqb (byte s (i + 2)) 62 in
+    cond bom (4, 3) (cond cdo (18, i + 4) (cond cdc (19, i + 3) (ordinary s i)))
+
+abbrev pub selectWith : List ℕ → ℕ → Bool → ℕ × ℕ → ℕ × ℕ
+selectWith s i named fallback =
+    let b = byte s i in
+    let j = i + 1 in
+    let slash = eqb b 47 && ltb j (length s) && eqb (byte s j) 42 in
+    let hash = eqb b 35 && ltb j (name s j) in
+    cond (space b) (2, spaces s j)
+      (cond slash (3, comment s (j + 1))
+        (cond (quote b) (quoted s i)
+          (cond hash (cond named 9 8, name s j)
+            (cond (eqb b 64 && named) (7, name s j) fallback))))
+
+abbrev pub select : List ℕ → ℕ → ℕ × ℕ
+select s i = selectWith s i (initial s (i + 1)) (markers s i)
+
+unfoldable pub consume : List ℕ → ℕ → ℕ × ℕ
+consume s i = select s i
+
+pub consume-rule : (s : List ℕ) (i : ℕ) → consume s i ≡ select s i
+unfolding consume
+consume-rule s i = grind
+
+abbrev pub scan : List ℕ → ℕ → Token
+scan s i = let t = consume s i in record { kind = t.0; start = i; end = t.1 }

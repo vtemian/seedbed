@@ -1,11 +1,14 @@
 #![dialect(Rust)]
 
+use core::simd::prelude::{SimdPartialEq, u8x16};
 use crate::ascii::{byte_at, is_start, scan_digits};
 use crate::kind::*;
 use crate::name::{escaped, name};
 use crate::Token;
 
-ghost { from native.List use get_or };
+ghost { from native.List use get_or, take, drop };
+ghost { use Rattle.core.specs.Numbers.Simd as lanes };
+ghost { use Rattle.seedbed_typescript.specs.QuoteBlock as block };
 ghost { use Rattle.seedbed_typescript.specs.Quoted as rule };
 ghost { use Rattle.seedbed_typescript.specs.QuoteProof as quotes };
 ghost { use Rattle.seedbed_typescript.specs.Numbers as numbers };
@@ -258,6 +261,25 @@ pub(crate) fn quoted(s: &[u8], start: usize, tagged: bool) -> Token
         b'`' => NO_SUBSTITUTION_TEMPLATE_LITERAL,
         _ => STRING_LITERAL,
     };
+    // A block without a delimiter, escape or line break is ordinary string text.
+    if !template {
+        let mut j = start + 1;
+        while s.len() - j >= 16 {
+            let v = u8x16::from_slice(&s[j..]);
+            let stop = v.simd_eq(u8x16::splat(quote))
+                | v.simd_eq(u8x16::splat(b'\\'))
+                | v.simd_eq(u8x16::splat(b'\n'))
+                | v.simd_eq(u8x16::splat(b'\r'));
+            prove! { lanes.bools stop ≡ block.mask quote 16 (take 16 (drop j s.now)) };
+            if let Some(i) = stop.first_set() {
+                if s[j + i] == quote {
+                    return Token::new(STRING_LITERAL, start, j + 1 + i);
+                }
+                break;
+            }
+            j += 16;
+        }
+    }
     let mut t = Issue { code: 0, offset: 0 };
     let mut i = start + 1;
     while i < s.len() {
@@ -296,6 +318,37 @@ pub(crate) fn quoted(s: &[u8], start: usize, tagged: bool) -> Token
 #[cfg(test)]
 mod tests {
     use super::{number, quoted};
+
+    #[test]
+    fn string_block_stops_at_the_first_special_byte() {
+        let mut s = [b'a'; 72];
+        for q in [b'\'', b'"'] {
+            s[1] = q;
+            let mut j = 2;
+            while j < 50 {
+                s[j] = q;
+                let t = quoted(&s, 1, false);
+                assert_eq!(t.end, j + 1);
+                assert_eq!(t.code, 0);
+                for line in [b'\n', b'\r'] {
+                    s[j] = line;
+                    let t = quoted(&s, 1, false);
+                    assert_eq!(t.end, j);
+                    assert_eq!(t.code, 1002);
+                    assert_eq!(t.offset, j);
+                }
+                s[j] = b'\\';
+                s[j + 1] = q;
+                s[j + 2] = q;
+                assert_eq!(quoted(&s, 1, false).end, j + 3);
+                s[j] = b'a';
+                s[j + 1] = b'a';
+                s[j + 2] = b'a';
+                j += 1;
+            }
+        }
+        assert_eq!(quoted(b"`0123456789012345\n${abc}`", 0, true).end, 20);
+    }
 
     #[test]
     fn leading_digit_and_separators() {

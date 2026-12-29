@@ -1,0 +1,163 @@
+#![dialect(Rust)]
+
+use crate::ascii::{byte_at as at, scan_space};
+use crate::kind::*;
+use crate::literal::{Token, read};
+use crate::name::decode;
+
+fn spaces(s: &[u8], start: usize) -> usize {
+    let mut i = scan_space(s, start);
+    while i < s.len() && s[i] >= 128 {
+        let (c, width) = decode(s, i);
+        if !matches!(c, 0x85 | 0x200e | 0x200f | 0x2028 | 0x2029) { break; }
+        i = scan_space(s, i + width);
+    }
+    i
+}
+
+fn line_end(s: &[u8], start: usize) -> usize {
+    let mut i = start;
+    while i < s.len() && s[i] != b'\n' { i += 1; }
+    if i > start && i < s.len() && s[i - 1] == b'\r' { i - 1 } else { i }
+}
+
+fn trivia(s: &[u8], i: usize) -> Option<Token> {
+    let end = spaces(s, i);
+    if end > i { return Some(Token::new(SPACE, i, end)); }
+    if at(s, i) != b'/' { return None; }
+    let next = at(s, i + 1);
+    if next == b'/' {
+        let kind = match at(s, i + 2) {
+            b'!' => INNER_DOC,
+            b'/' if at(s, i + 3) != b'/' => OUTER_DOC,
+            _ => LINE_COMMENT,
+        };
+        return Some(Token::new(kind, i, line_end(s, i + 2)));
+    }
+    if next != b'*' { return None; }
+    let kind = match at(s, i + 2) {
+        b'!' => INNER_DOC,
+        b'*' if !matches!(at(s, i + 3), b'*' | b'/') => OUTER_DOC,
+        _ => BLOCK_COMMENT,
+    };
+    let mut depth = 1;
+    let mut j = i + 2;
+    while j < s.len() {
+        let b = s[j];
+        j += 1;
+        if b == b'/' && at(s, j) == b'*' {
+            j += 1;
+            depth += 1;
+        } else if b == b'*' && at(s, j) == b'/' {
+            j += 1;
+            depth -= 1;
+            if depth == 0 { return Some(Token::new(kind, i, j)); }
+        }
+    }
+    Some(Token::new(kind, i, j).fail(2, i))
+}
+
+fn shebang(s: &[u8], start: usize) -> bool {
+    let mut i = start + 2;
+    while let Some(t) = trivia(s, i) {
+        if t.kind == OUTER_DOC || t.kind == INNER_DOC { break; }
+        i = t.end;
+    }
+    at(s, i) != b'['
+}
+
+pub fn scan(s: &[u8], i: usize) -> Token {
+    if i >= s.len() { return Token::new(END_OF_FILE, s.len(), s.len()); }
+    if i == 0 && s.starts_with(b"\xef\xbb\xbf") {
+        return Token::new(BOM, 0, 3);
+    }
+    if s[i] == b'#' {
+        let b = at(s, i + 1);
+        if b == b'!' && (i == 0 || (i == 3 && s.starts_with(b"\xef\xbb\xbf"))) && shebang(s, i) {
+            return Token::new(SHEBANG, i, line_end(s, i + 2));
+        }
+        if b == b'#' || b == b'"' {
+            return Token::new(HASH, i, i + 1).fail(5, i);
+        }
+    }
+    if let Some(t) = trivia(s, i) { return t; }
+    if let Some(t) = read(s, i) { return t; }
+    let (kind, width) = punctuation(s, i);
+    if kind == UNKNOWN {
+        return Token::new(kind, i, i + decode(s, i).1).fail(1, i);
+    }
+    Token::new(kind, i, i + width)
+}
+
+pub fn tokenize(source: &[u8]) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    let mut i = 0;
+    while i < source.len() {
+        let token = scan(source, i);
+        tokens.push(token);
+        i = token.end;
+    }
+    tokens.push(Token::new(END_OF_FILE, i, i));
+    tokens
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn partition(s: &[u8]) -> Vec<Token> {
+        let tokens = tokenize(s);
+        let mut i = 0;
+        let mut j = 0;
+        while j < tokens.len() {
+            let t = tokens[j];
+            assert_eq!(t.start, i);
+            if j + 1 == tokens.len() {
+                assert_eq!(t.kind, END_OF_FILE);
+                assert_eq!((t.start, t.end), (s.len(), s.len()));
+            } else {
+                assert!(t.kind != END_OF_FILE && i < t.end && t.end <= s.len());
+            }
+            i = t.end;
+            j += 1;
+        }
+        assert!(!tokens.is_empty());
+        tokens
+    }
+
+    #[test]
+    fn complete_coverage() {
+        partition(b"");
+        let mut b = 0u8;
+        loop {
+            partition(&[b]);
+            if b == 255 { break; }
+            b += 1;
+        }
+        let ts = partition(b"\xf0\x9f\x98\x80\x00\xff##");
+        assert_eq!((ts[0].end, ts[0].code), (4, 1));
+        assert_eq!((ts[3].code, ts[3].offset), (5, 6));
+        let ts = partition(b"let \xce\x94 = 'x'..='z';");
+        assert_eq!((ts[2].kind, ts[2].end), (IDENT, 6));
+        assert_eq!(ts[7].kind, INCLUSIVE);
+    }
+
+    #[test]
+    fn preamble_and_comments() {
+        let ts = partition(b"\xef\xbb\xbf#!/bin/rust\r\n//! x\n///\n////\n");
+        assert_eq!(ts[0].kind, BOM);
+        assert_eq!((ts[1].kind, ts[1].end), (SHEBANG, 14));
+        assert_eq!(ts[3].kind, INNER_DOC);
+        assert_eq!(ts[5].kind, OUTER_DOC);
+        assert_eq!(ts[7].kind, LINE_COMMENT);
+        let ts = partition(b"#! /* x /* */ */ \n [test]");
+        assert_eq!((ts[0].kind, ts[3].kind), (HASH, BLOCK_COMMENT));
+        let ts = partition(b"/**//***/ /** a *//*!*/\xc2\x85 \xe2\x80\x8e/*/*/");
+        assert_eq!(ts[0].kind, BLOCK_COMMENT);
+        assert_eq!(ts[1].kind, BLOCK_COMMENT);
+        assert_eq!(ts[3].kind, OUTER_DOC);
+        assert_eq!(ts[4].kind, INNER_DOC);
+        assert_eq!(ts[5].kind, SPACE);
+        assert_eq!(ts[6].code, 2);
+    }
+}

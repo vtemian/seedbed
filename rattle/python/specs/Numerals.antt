@@ -1,0 +1,197 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.core.specs.Text.Char use is_ascii_digit, is_ascii_alphanumeric
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, UnexpectedByte, lexer-number-Radix as Radix, Decimal,
+    lexer-Lexer as Lexer, Number
+from Rattle.seedbed_python.specs.Numbers use starts, base, digit, Groups, GroupPrefix, Keyword, Matches, Word, Zeros
+from Rattle.seedbed_python.specs.Keywords use codes, matches, matches_iff
+from RattleGenerated.Prelude use
+    Bool, List, Err, Ok, None, Some, Result, cond, eqb, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+from native.List use get_or, get_or-eq_default
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev Offset : Type 0
+Offset = Result ℕ LexError
+
+unfoldable pub scan : List ℕ → Radix → ℕ → ℕ → Offset
+scan s r zero i = Ok i
+scan s r (suc n) i =
+    let b = get_or s i 0 in
+    cond (ltb i (length s))
+      (cond (digit r b || (eqb b 95 && digit r (get_or s (i + 1) 0)))
+        (scan s r n (i + 1)) (cond (eqb b 95) (Err (UnexpectedByte i)) (Ok i)))
+      (Ok i)
+
+abbrev pub groups : List ℕ → Radix → ℕ → Offset
+groups s r start = scan s r (suc (length s)) start
+
+mod _ (s : List ℕ) (r : Radix) (start stop : ℕ) (p : GroupPrefix s r start stop)
+    (last : get_or s stop 0 ≡ 95 → digit r (get_or s (stop + 1) 0) ≡ false) where
+  run : (n i : ℕ) → start ≤ i → i ≤ stop → stop < i + n →
+      scan s r n i ≡ cond (eqb (get_or s stop 0) 95) (Err (UnexpectedByte stop)) (Ok stop)
+  unfolding scan
+  run zero i lo hi room = absurd (grind only (hi, room))
+  run (suc n) i lo hi room =
+      grind only (hi, p.1, p.2, p.3 i lo, last, get_or-eq_default s 0 {n = stop},
+        run n (i + 1) (grind only lo), room)
+
+  at_stop : groups s r start ≡ cond (eqb (get_or s stop 0) 95) (Err (UnexpectedByte stop)) (Ok stop)
+  at_stop = run (suc (length s)) start (grind) p.0 (grind only p.1)
+
+pub groups_exact : (s : List ℕ) (r : Radix) (i : ℕ) (out : Offset) →
+    Groups s r i out → out ≡ groups s r i
+groups_exact s r i (Ok j) h =
+    grind only (h.1, at_stop s r i j h.0 (grind only h.1))
+groups_exact s r i (Err e) h =
+    grind only (h.2, h.4, at_stop s r i h.0 h.1 (λ _. h.3))
+
+abbrev delimiter : List ℕ → ℕ → Bool
+delimiter s i =
+    let b = get_or s i 0 in
+    cond (is_ascii_alphanumeric b || eqb b 95) false true
+
+abbrev prefix : List ℕ → ℕ → List ℕ → Bool
+prefix s i w =
+    let j = i + length w in
+    cond (ltb (length s) j) false (matches s i j w)
+
+abbrev word : List ℕ → ℕ → List ℕ → Bool
+word s i w =
+    let j = i + length w in
+    prefix s i w && ltb (get_or s j 0) 128 && delimiter s j
+
+unfoldable pub keyword : List ℕ → ℕ → Bool
+keyword s i =
+    let short = prefix s i (codes "if") || (prefix s i (codes "in") || prefix s i (codes "is")) in
+    let rest = word s i (codes "not") || (word s i (codes "or") || short) in
+    word s i (codes "and") || (word s i (codes "else") || (word s i (codes "for") || rest))
+
+either : {a b : Bool} {A B : Type 0} → ((a ≡ true) ↔ A) → ((b ≡ true) ↔ B) →
+    ((a || b) ≡ true) ↔ (A ⊎ B)
+either left right = grind only (left, right)
+
+mod _ (s : List ℕ) (i : ℕ) where
+  prefix_iff : (w : List ℕ) → (prefix s i w ≡ true) ↔ Matches s i w
+  prefix_iff w =
+      let same = matches_iff s i (i + length w) w (grind) in
+      (λ h. (grind only h, ((same (grind only h)).0 (grind only h)).3),
+       λ h. grind only (h.0, (same h.0).1 (grind, h.0, grind, h.1)))
+
+  word_iff : (w : List ℕ) → (word s i w ≡ true) ↔ Word s i w
+  word_iff w = grind only (prefix_iff w)
+
+  pub keyword_iff : (keyword s i ≡ true) ↔ Keyword s i
+  unfolding keyword
+  keyword_iff =
+      let short = either (prefix_iff (codes "if")) (either (prefix_iff (codes "in")) (prefix_iff (codes "is"))) in
+      let rest = either (word_iff (codes "not")) (either (word_iff (codes "or")) short) in
+      either (word_iff (codes "and")) (either (word_iff (codes "else")) (either (word_iff (codes "for")) rest))
+
+abbrev pub finish : List ℕ → ℕ → Offset
+finish s i = cond (delimiter s i || keyword s i) (Ok i) (Err (UnexpectedByte i))
+
+abbrev pub skip : List ℕ → ℕ → ℕ → ℕ → ℕ
+skip s i a b =
+    let c = get_or s i 0 in
+    cond (ltb i (length s) && (eqb c a || eqb c b)) (i + 1) i
+
+abbrev pub prefixed : List ℕ → ℕ → Radix → Offset
+prefixed s start r =
+    let i = skip s start 95 95 in
+    cond (digit r (get_or s i 0))
+      (elim (groups s r i) [
+        | Err e ↦ Err e
+        | Ok j ↦ cond (is_ascii_digit (get_or s j 0)) (Err (UnexpectedByte j)) (finish s j)
+      ]) (Err (UnexpectedByte i))
+
+abbrev pub imaginary : List ℕ → ℕ → Offset
+imaginary s i = finish s (skip s i 106 74)
+
+abbrev pub exponent : List ℕ → ℕ → Offset
+exponent s i =
+    let sign = skip s i 101 69 in
+    let j = skip s sign 43 45 in
+    cond (eqb sign i) (imaginary s i)
+      (cond (is_ascii_digit (get_or s j 0))
+        (elim (groups s Decimal j) [
+          | Err e ↦ Err e
+          | Ok k ↦ imaginary s k
+        ]) (cond (ltb sign j) (Err (UnexpectedByte j)) (finish s i)))
+
+abbrev pub fraction : List ℕ → ℕ → Offset
+fraction s i =
+    let digits = cond (is_ascii_digit (get_or s i 0)) (groups s Decimal i) (Ok i) in
+    elim digits [
+      | Err e ↦ Err e
+      | Ok j ↦ exponent s j
+    ]
+
+unfoldable pub zeros : List ℕ → ℕ → ℕ → Bool
+zeros s i zero = true
+zeros s i (suc n) =
+    let b = get_or s (i + n) 0 in
+    zeros s i n && (eqb b 48 || eqb b 95)
+
+pub zeros_iff : (s : List ℕ) (i n : ℕ) → (zeros s i n ≡ true) ↔ Zeros s i (i + n)
+unfolding zeros
+zeros_iff s i zero = grind
+zeros_iff s i (suc n) =
+    let prev = zeros_iff s i n in
+    (λ h j lo hi. grind only (h, lo, hi, prev.0 (grind only h) j lo),
+     λ all. grind only (prev.1 (λ j lo hi. all j lo (grind only hi)), all (i + n) (grind) (grind)))
+
+abbrev float_tail : ℕ → Bool
+float_tail b = eqb b 46 || eqb b 69 || eqb b 101 || eqb b 74 || eqb b 106
+
+abbrev pub decimal : List ℕ → ℕ → Offset
+decimal s i = elim (groups s Decimal (i + 1)) [
+  | Err e ↦ Err e
+  | Ok j ↦
+      let after = skip s j 46 46 in
+      let rest = cond (ltb j after) (fraction s after) (exponent s j) in
+      cond (eqb (get_or s i 0) 48) (cond (float_tail (get_or s j 0) || zeros s i (j - i))
+        rest (Err (UnexpectedByte i))) rest
+]
+
+abbrev pub read : List ℕ → ℕ → Offset
+read s i =
+    let b = get_or s i 0 in
+    let radix = cond (eqb b 48) (base (get_or s (i + 1) 0)) None in
+    cond (eqb b 46) (fraction s (i + 1))
+      (elim radix [
+        | Some r ↦ prefixed s (i + 2) r
+        | None ↦ decimal s i
+      ])
+
+abbrev pub Candidate : List ℕ → ℕ → Type 0
+Candidate s i = starts s i ≡ true
+
+abbrev pub emitted : Lexer → ℕ → Lexer
+emitted x j = record x {
+    pos = j; line_has_token = true;
+    tokens = x.tokens ++ [ record { kind = Number; range = record { start = x.pos; end = j } } ]
+}
+
+abbrev Action : Type 0
+Action = Result (Unit {0}) LexError
+
+abbrev outcome : Lexer → Offset → Lexer × Action
+outcome x (Ok j) = (emitted x j, Ok tt)
+outcome x (Err e) = (x, Err e)
+
+unfoldable pub Step : List ℕ → Lexer → Lexer → Action → Type 0
+Step s x y r = (y, r) ≡ outcome x (read s x.pos)
+
+mod _ (s : List ℕ) (x y : Lexer) (r : Action) where
+  pub token : (j : ℕ) → read s x.pos ≡ Ok j → y ≡ emitted x j → r ≡ Ok tt → Step s x y r
+  unfolding Step
+  token j hit write ok = grind only (hit, write, ok)
+
+  pub error : (e : LexError) → read s x.pos ≡ Err e → y ≡ x → r ≡ Err e → Step s x y r
+  unfolding Step
+  error e miss same bad = grind only (miss, same, bad)
+
+  pub unique : (z : Lexer) (t : Action) → Step s x y r → Step s x z t → y ≡ z × r ≡ t
+  unfolding Step
+  unique z t a b = grind only (a, b)

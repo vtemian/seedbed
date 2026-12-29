@@ -1,0 +1,160 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr, refl, ◌↔◌, Option, Some
+from std.Path use sym, subst
+from native.List use length-append
+from Rattle.seedbed_css.types use lexer-Token as Token, parser-Node as Node
+from Rattle.seedbed_css.specs.Actions use Prefix, begin, advance, Closing, stop, drain, Rows
+from Rattle.seedbed_css.specs.Actions use act, body, terminator, closer, before, group, after
+from Rattle.seedbed_css.specs.Frames use State, mark, emit, finish, leave
+from Rattle.seedbed_css.specs.Lookahead use close, trivia, important, classify, classify-rule, links
+from Rattle.seedbed_css.specs.Tokens use at, Stream, Cursor, Real, Step
+from Rattle.seedbed_css.specs.Marks use Valid, cast, loosen
+from Rattle.seedbed_css.specs.Updates use seal, finished, up
+from Rattle.seedbed_css.specs.Checked use Checked
+use Rattle.seedbed_css.specs.Segments as seg
+use Rattle.seedbed_css.specs.Marks as marks
+use Rattle.seedbed_css.specs.Tokens as tokens
+use Rattle.seedbed_css.specs.Spans as span
+use Rattle.seedbed_css.specs.File as raw
+use Rattle.seedbed_css.specs.Tree as tree
+use Rattle.seedbed_css.specs.Shape as shape
+
+choose : {size a slack : ℕ} (b : Bool) (x y : State) →
+    (b ≡ true → Valid size x a slack) → Valid size y a slack → Valid size (cond b x y) a slack
+choose true _ _ a _ = a refl
+choose false _ _ _ b = b
+
+item : {size : ℕ} (p : State) (start closing : Bool) (k a : ℕ) → Valid size p a 0 →
+    (start ≡ true → closing ≡ false) → 30 ≤ k × k ≤ 40 →
+    let f = cond start (seg.startItem p k a).0 p.0 in
+    let done = cond closing (finish f p.2 a false) (f, p.2) in
+    Valid size (done.0, p.1, done.1) a 1
+item _ true true _ _ _ bad _ = absurd (grind only (bad refl))
+item p true false k a d _ kind = marks.start {p = p} (loosen {p = p} d) k kind.0 kind.1
+item p false true _ a d _ _ = loosen {p = seg.flush p a false} (finished {p = p} d false)
+item p false false _ _ d _ _ = loosen {p = p} d
+
+priority : {size : ℕ} (p : State) (a : ℕ) (b : Bool) → Valid size p a 1 →
+    let rows = emit p.2 p.0.value a in
+    let f = record p.0 { value = mark 35 a (length rows) } in
+    Valid size (cond (eqb p.0.value.kind 34 && b) (f, p.1, rows) p) a 1
+priority p a b d =
+    let rows = emit p.2 p.0.value a in
+    let f = record p.0 { value = mark 35 a (length rows) } in
+    choose (eqb p.0.value.kind 34 && b) (f, p.1, rows) p (λ active.
+      let q = seg.endValue p a in
+      let eq : (f, p.1, rows) ≡ seg.startValue q 35 a = grind only (active) in
+      let done = seal {p = p} d (inr (grind only (active))) in
+      cast eq (marks.enter {p = q} done 35 (grind) (grind) (grind))) d
+
+prepare : (s : List ℕ) (ts : List Token) (i : ℕ) (p : State) (t : Token) →
+    Valid (length s) p t.start 0 → Valid (length s) (before s ts i p t) t.start 1
+prepare s ts i p t d =
+    let f = p.0 in
+    let semi = terminator f t in
+    let nested = eqb f.group.kind 32 in
+    let marker = eqb t.kind 18 || eqb t.kind 19 in
+    let start = eqb f.item.kind 0 && cond (trivia t.kind || semi) false
+        (nested || cond marker false true) in
+    let k = classify s ts (links ts) i nested in
+    let opened = cond start (seg.startItem p k t.start).0 f in
+    let closing = semi && cond (eqb opened.item.kind 30) false true in
+    let done = cond closing (finish opened p.2 t.start false) (opened, p.2) in
+    let q : State = (done.0, p.1, done.1) in
+    let kind : 30 ≤ k × k ≤ 40 = grind only (classify-rule s ts (links ts) i nested) in
+    let ready = item p start closing k t.start d (grind) kind in
+    choose (body f) _ p (λ _. priority q t.start (important s ts i) ready) (loosen {p = p} d)
+
+descend : {size : ℕ} (b : Bool) (p : State) (t : Token) →
+    Valid size p t.start 1 → Valid size (group b p t) t.start 1
+descend b p t d =
+    let brace = cond (b && cond (eqb p.0.item.kind 33) false true) 32 39 in
+    let k = cond (eqb t.kind 6) 36 (cond (eqb t.kind 23) 37 (cond (eqb t.kind 25) 38 brace)) in
+    choose (eqb (close t.kind) 0) p (seg.child p k t.start (close t.kind))
+        (λ _. d) (marks.descend {p = p} d k (close t.kind) (grind) (grind))
+
+openValue : {size : ℕ} (p : State) (b : Bool) (a : ℕ) → Valid size p a 0 →
+    Valid size (cond b (seg.startValue p 34 a).0 p.0, p.1, p.2) a 0
+openValue p true _ d = marks.enter {p = p} d 34 (grind) (grind) (grind)
+openValue _ false _ d = d
+
+maybeFinish : {size : ℕ} (p : State) (b : Bool) (a : ℕ) → Valid size p a 0 →
+    let done = cond b (finish p.0 p.2 a false) (p.0, p.2) in
+    Valid size (done.0, p.1, done.1) a 0
+maybeFinish p true _ d = finished {p = p} d false
+maybeFinish _ false _ d = d
+
+shifted : {size : ℕ} (semi : Bool) (p : State) (t : Token) →
+    Valid size p t.start 1 → Real t.kind → t.start < t.end → t.end ≤ size →
+    Valid size (after semi p t) t.end 0
+shifted semi p t d real more bound =
+    let q = seg.leaf p t.kind t.start t.end in
+    let b = eqb t.kind 20 && eqb p.0.item.kind 33 && eqb p.0.value.kind 0 in
+    let f = cond b (seg.startValue q 34 t.end).0 p.0 in
+    let start = openValue q b t.end (marks.leaf {p = p} d (grind) real more bound) in
+    maybeFinish (f, p.1, q.2) (semi && eqb f.item.kind 30) t.end start
+
+endGroup : {size : ℕ} (p : State) (t : Token) →
+    Valid size p t.start 0 → Real t.kind → t.start < t.end → t.end ≤ size →
+    eqb t.kind p.0.close ≡ true → Valid size (closer p t) t.end 0
+endGroup p t d real more bound matches =
+    let suffix = [ p.0.group, p.0.group ] in
+    let root = (d (p.2 ++ suffix) (suffix, refl) (grind only (length-append))).1.0 in
+    let nonempty : 0 < length p.1 = grind only (root, real, matches) in
+    let q = seg.flush p t.start false in
+    up {p = seg.leaf q t.kind t.start t.end}
+        (marks.leaf {p = q} (finished {p = p} d false) (grind) real more bound) nonempty
+
+step : (s : List ℕ) (ts : List Token) (i : ℕ) (p : State) →
+    Valid (length s) p (at ts i).start 0 → Step ts (length s) i →
+    Valid (length s) (act s ts i p) (at ts i).end 0
+step s ts i p d live =
+    let t = at ts i in
+    let q = before s ts i p t in
+    let r = group (body p.0) q t in
+    choose (eqb t.kind p.0.close) (closer p t) (after (terminator p.0 t) r t)
+        (endGroup p t d live.0 live.1 live.2)
+        (shifted (terminator p.0 t) r t (descend (body p.0) q t (prepare s ts i p t d)) live.0 live.1 live.2)
+
+prefix : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → Prefix s ts i p →
+    Stream ts (length s) → Cursor ts i × Valid (length s) p (at ts i).start 0
+prefix {s} begin stream =
+    let first = tokens.first stream in (first.0, rw first.1 (marks.initial (length s)))
+prefix {s} {ts} (advance {i} {p} pre lt more eq) stream =
+    let live = tokens.step stream lt more in
+    let d = step s ts i p (prefix pre stream).1 live in
+    (live.3, rw (← live.4) (cast (sym eq) d))
+
+closing : {s : List ℕ} {ts : List Token} {p : State} → Closing s ts p →
+    Stream ts (length s) → Valid (length s) p (length s) 0
+closing (stop pre (inl past)) stream = absurd (grind only (past, (prefix pre stream).0))
+closing {s} {p = p} (stop pre (inr eof)) stream =
+    let d = prefix pre stream in
+    subst (λ a. Valid (length s) p a 0) (tokens.end stream d.0 eof) d.1
+closing {s} (drain {p} pre nonempty eq) stream =
+    let done = finished {p = p} (closing pre stream) false in
+    let q = seg.flush p (length s) false in
+    cast (sym eq) (choose (eqb (length p.1) 0) p (leave q (length s))
+        (λ bad. absurd (grind only (bad, nonempty))) (up {p = q} done nonempty))
+
+rowsValid : {s : List ℕ} {ts : List Token} {rows : List Node} → Rows s ts rows →
+    Stream ts (length s) → span.Body (length s) rows
+rowsValid {s} (p, pre, _, eq) stream =
+    let done = finished {p = p} (closing pre stream) false in
+    rw eq (λ xs seen room. (done xs seen room).0)
+
+pub accepted : {s : List ℕ} {xs : List Node} → raw.File s xs → tree.File xs (length s)
+accepted {s} {xs} (ts, rows, lex, parse, eq) =
+    let file : raw.File s xs = (ts, rows, lex, parse, eq) in
+    let valid = rowsValid parse (tokens.stream lex) in
+    let view = shape.exact file in
+    rw eq (span.file {v = shape.stylesheet (length s) view.0} valid (rw (← eq) view.1))
+
+pub always : {s : List ℕ} {xs : List Node} {ok : Bool} →
+    raw.File s xs → ((ok ≡ true) ↔ tree.File xs (length s)) → ok ≡ true
+always file test = test.1 (accepted file)
+
+pub total : {s : List ℕ} {out : Option (List Node)} →
+    Checked s out → out ≡ Some (raw.parse s)
+total (_, file, inl (eq, _)) = grind only (eq, raw.agrees file)
+total (_, file, inr (_, bad)) = absurd (bad (accepted file))

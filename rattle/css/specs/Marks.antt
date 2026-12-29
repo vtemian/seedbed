@@ -1,0 +1,125 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, refl
+from std.Path use subst, sym
+from native.List use length-append
+from Rattle.seedbed_css.types use parser-Node as Node, parser-Frame as Frame
+from Rattle.seedbed_css.specs.Frames use State, root, mark, emit
+from Rattle.seedbed_css.specs.Segments use Hit, Seen, last
+use Rattle.seedbed_css.specs.Segments as seg
+use Rattle.seedbed_css.specs.Spans as span
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or-append_right, take-length, take-append_of_le
+from Rattle.seedbed_css.specs.Tokens use Real
+
+abbrev pub Mark : List Node → ℕ → ℕ → ℕ → Node → Type 0
+Mark xs i a limit n =
+    30 ≤ n.kind × n.kind ≤ 40 × n.first ≤ i × n.start ≤ a ×
+    span.Boundary xs n.first n.start × (¬ (n.kind ≡ 34) → n.first < limit)
+
+abbrev pub Focus : List Node → ℕ → ℕ → ℕ → ℕ → Frame → Type 0
+Focus xs i a limit depth f =
+    (depth ≡ 0 → f.close ≡ 0) ×
+    (0 < depth → Mark xs i a limit f.group) ×
+    (¬ (f.item.kind ≡ 0) → Mark xs i a limit f.item) ×
+    (¬ (f.value.kind ≡ 0) → Mark xs i a limit f.value)
+
+pub data Saved (xs : List Node) (i a limit : ℕ) : List Frame → Type 0 where
+    empty : Saved xs i a limit []
+    push : {stack : List Frame} {f : Frame} →
+        Saved xs i a limit stack → Focus xs i a limit (length stack) f →
+        Saved xs i a limit (stack ++ [ f ])
+
+abbrev pub Valid : ℕ → State → ℕ → ℕ → Type 0
+Valid size p a slack =
+    let i = length p.2 in
+    (xs : List Node) → Seen xs p.2 → i + 2 ≤ length xs →
+    span.Output xs size i a × Focus xs i a (i + slack) (length p.1) p.0 × Saved xs i a (i + slack) p.1
+
+pub cast : {size a slack : ℕ} {p q : State} → p ≡ q → Valid size q a slack → Valid size p a slack
+cast {size} {a} {slack} eq d = subst (λ x. Valid size x a slack) (sym eq) d
+
+pub initial : (size : ℕ) → Valid size root 0 0
+initial _ _ _ _ = (span.initial, grind, empty)
+
+advance : {xs : List Node} {i j a b h k : ℕ} {n : Node} →
+    Mark xs i a h n → i ≤ j → a ≤ b → h ≤ k → Mark xs j b k n
+advance d count byte cap =
+    (d.0, d.1, grind only (count, d.2), grind only (byte, d.3), d.4,
+     λ active. grind only (cap, d.5 active))
+
+pub grow : {xs : List Node} {i j a b h k depth : ℕ} {f : Frame} →
+    Focus xs i a h depth f → i ≤ j → a ≤ b → h ≤ k → Focus xs j b k depth f
+grow {f = f} d count byte cap =
+    (d.0, λ nested. advance {n = f.group} (d.1 nested) count byte cap,
+     λ active. advance {n = f.item} (d.2 active) count byte cap, λ active. advance {n = f.value} (d.3 active) count byte cap)
+
+pub extend : {xs : List Node} {i j a b h k : ℕ} {stack : List Frame} →
+    Saved xs i a h stack → i ≤ j → a ≤ b → h ≤ k → Saved xs j b k stack
+extend empty _ _ _ = empty
+extend (push {f = f} old current) count byte cap =
+    push {f = f} (extend old count byte cap) (grow {f = f} current count byte cap)
+
+pub loosen : {size a : ℕ} {p : State} → Valid size p a 0 → Valid size p a 1
+loosen {p = p} d xs seen room =
+    let old = d xs seen room in
+    (old.0, grow {f = p.0} old.1 (grind) (grind) (grind), extend old.2 (grind) (grind) (grind))
+
+pub pop : {xs : List Node} {i a cap : ℕ} {stack : List Frame} →
+    Saved xs i a cap stack → 0 < length stack → (f : Frame) →
+    Focus xs i a cap (length (seg.rest stack)) (seg.parent stack f) × Saved xs i a cap (seg.rest stack)
+pop empty bad _ = absurd (grind only (bad))
+pop (push {stack} {f = g} ctx current) _ f =
+    let size : length (stack ++ [ g ]) - 1 ≡ length stack = grind only (length-append) in
+    let top : seg.parent (stack ++ [ g ]) f ≡ g =
+        grind only (size, get_or-append_right stack [ g ] f (length stack) (grind)) in
+    let old : seg.rest (stack ++ [ g ]) ≡ stack =
+        grind only (size, take-append_of_le (length stack) stack [ g ] (grind), take-length stack) in
+    rw top (rw old (current, ctx))
+
+pub leaf : {size a b k slack : ℕ} {p : State} →
+    Valid size p a slack → slack ≤ 1 → Real k → a < b → b ≤ size →
+    Valid size (seg.leaf p k a b) b 0
+leaf {p = p} d fresh real more bound xs seen room =
+    let hit = last seen in
+    let old = d xs hit.0 (grind only (room, length-append)) in
+    let row = span.token old.0 (grind only (room, length-append)) real refl more bound in
+    (span.push old.0 hit.1 row (grind only (length-append)),
+     grow {f = p.0} old.1 (grind only (length-append)) (grind only (more)) (grind only (fresh, length-append)),
+     extend old.2 (grind only (length-append)) (grind only (more)) (grind only (fresh, length-append)))
+
+fresh : {xs : List Node} {i a k slack : ℕ} →
+    span.Boundary xs i a → 30 ≤ k → k ≤ 40 → (slack ≡ 0 → k ≡ 34) →
+    Mark xs i a (i + slack) (mark k a i)
+fresh d lo hi allowed = (lo, hi, grind, grind, d, λ other. grind only (other, allowed))
+
+pub start : {size a : ℕ} {p : State} → Valid size p a 1 →
+    (k : ℕ) → 30 ≤ k → k ≤ 40 → Valid size (seg.startItem p k a) a 1
+start d k lo hi xs seen room =
+    let old = d xs seen room in
+    (old.0, (old.1.0, old.1.1, λ _. fresh old.0.1 lo hi (grind), old.1.3), old.2)
+
+pub enter : {size a slack : ℕ} {p : State} → Valid size p a slack →
+    (k : ℕ) → 30 ≤ k → k ≤ 40 → (slack ≡ 0 → k ≡ 34) → Valid size (seg.startValue p k a) a slack
+enter d k lo hi allowed xs seen room =
+    let old = d xs seen room in
+    (old.0, (old.1.0, old.1.1, old.1.2, λ _. fresh old.0.1 lo hi allowed), old.2)
+
+pub descend : {size a : ℕ} {p : State} → Valid size p a 1 →
+    (k close : ℕ) → 30 ≤ k → k ≤ 40 → Valid size (seg.child p k a close) a 1
+descend {p = p} d k close lo hi xs seen room =
+    let old = d xs seen room in
+    (old.0, (grind only (length-append), λ _. fresh old.0.1 lo hi (grind), grind, grind),
+     push {f = p.0} old.2 old.1)
+
+pub closeRow : {xs : List Node} {size i j a slack : ℕ} {n : Node} →
+    span.Output xs size i a → Mark xs i a (i + slack) n → (slack ≡ 0 ⊎ n.kind ≡ 34) →
+    Hit xs i (record n { end = a }) → j ≡ i + 1 → j + 2 ≤ length xs →
+    span.Output xs size j a
+closeRow {i = i} {a = a} {n = n} old d ready hit eq room =
+    let emptyKind : ¬ (n.kind ≡ 34) → n.first < i = λ other.
+        elim ready [
+          | inl strict ↦ grind only (strict, d.5 other)
+          | inr value ↦ absurd (other value)
+        ] in
+    let row = span.inner {n = record n { end = a }} old (grind only (room, eq))
+        d.0 d.1 d.2 d.3 d.4 (grind only (emptyKind)) in
+    span.push old hit row eq

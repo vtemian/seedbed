@@ -1,0 +1,149 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_python.crate.needs {𝓁} as needs
+use Rattle.seedbed_python.specs.Identifier as ident
+use Rattle.seedbed_python.specs.NameToken as word
+use Rattle.seedbed_python.specs.XidData as xid
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use None, Some, inl, inr, refl
+from std.Path use subst
+
+pub lexer-name-start_width-returns-then-byte-lt128-clause-exact :
+    needs.lexer-name-start_width-returns-then-byte-lt128-clause-exact-goal
+lexer-name-start_width-returns-then-byte-lt128-clause-exact known =
+    inl (grind with_elements, grind only (with_elements, known.element-source.is, known.requires,
+      known.is_name_start.ensures.value, known.from.ensures.value))
+
+pub lexer-name-start_width-returns-else-decode-clause-exact :
+    needs.lexer-name-start_width-returns-else-decode-clause-exact-goal
+lexer-name-start_width-returns-else-decode-clause-exact known =
+    inr (grind with_elements, None,
+      subst (Decodes known.args.source.now known.args.pos) known.in-None.is known.decode-code.ensures.value, refl)
+
+pub lexer-name-start_width-returns-clause-exact :
+    needs.lexer-name-start_width-returns-clause-exact-goal
+lexer-name-start_width-returns-clause-exact known =
+    let p = known.in-Some.field-0 in
+    inr (grind with_elements, Some p,
+      subst (Decodes known.args.source.now known.args.pos) known.in-Some.is known.decode-code.ensures.value,
+      ident.lookup xid.Start p known.xid_start.result.now (xid.start p.0) known.in_ranges.result _
+        known.xid_start.ensures.selection (xid.start_sorted p.0) (xid.start_iff p.0)
+        known.in_ranges.ensures.membership (grind only known.if-in_ranges.branch))
+
+pub lexer-name-continue_width-returns-then-byte-lt128-clause-exact :
+    needs.lexer-name-continue_width-returns-then-byte-lt128-clause-exact-goal
+lexer-name-continue_width-returns-then-byte-lt128-clause-exact known =
+    inl (grind with_elements, grind only (with_elements, known.element-source.is, known.requires,
+      known.is_name_continue.ensures.value, known.from.ensures.value))
+
+pub lexer-name-continue_width-returns-else-decode-clause-exact :
+    needs.lexer-name-continue_width-returns-else-decode-clause-exact-goal
+lexer-name-continue_width-returns-else-decode-clause-exact known =
+    inr (grind with_elements, None,
+      subst (Decodes known.args.source.now known.args.pos) known.in-None.is known.decode-code.ensures.value, refl)
+
+pub lexer-name-continue_width-returns-clause-exact :
+    needs.lexer-name-continue_width-returns-clause-exact-goal
+lexer-name-continue_width-returns-clause-exact known =
+    let p = known.in-Some.field-0 in
+    inr (grind with_elements, Some p,
+      subst (Decodes known.args.source.now known.args.pos) known.in-Some.is known.decode-code.ensures.value,
+      ident.lookup xid.Continue p known.xid_continue.result.now (xid.continue p.0) known.in_ranges.result _
+        known.xid_continue.ensures.selection (xid.continue_sorted p.0) (xid.continue_iff p.0)
+        known.in_ranges.ensures.membership (grind only known.if-in_ranges.branch))
+
+pub lexer-name-scan_name-loop-pos-init :
+    needs.lexer-name-scan_name-loop-pos-init-goal
+lexer-name-scan_name-loop-pos-init known =
+    (grind, grind, λ j tail. tail)
+
+pub lexer-name-scan_name-loop-pos-preserved :
+    needs.lexer-name-scan_name-loop-pos-preserved-goal
+lexer-name-scan_name-loop-pos-preserved known =
+    (grind, grind with_elements, λ j tail. known.loop-pos.invariant.2 j
+      (ident.more {n = 1} (grind) (inl (grind with_elements)) (grind) (rw (← known.pos.is) tail)))
+
+pub lexer-name-scan_name-loop-pos-preserved-2 :
+    needs.lexer-name-scan_name-loop-pos-preserved-2-goal
+lexer-name-scan_name-loop-pos-preserved-2 known =
+    (grind, grind with_elements, λ j tail. known.loop-pos.invariant.2 j
+      (ident.more {n = known.continue_width-width.result} (grind)
+        known.continue_width-width.ensures.exact (grind) (rw (← known.pos.is) tail)))
+
+pub lexer-name-scan_name-returns-then-class-eq0-clause-exact :
+    needs.lexer-name-scan_name-returns-then-class-eq0-clause-exact-goal
+lexer-name-scan_name-returns-then-class-eq0-clause-exact known =
+    known.loop-pos.invariant.2 _ (ident.stop (grind) (inl (grind with_elements)))
+
+pub lexer-name-scan_name-returns-then-width-eq0-clause-exact :
+    needs.lexer-name-scan_name-returns-then-width-eq0-clause-exact-goal
+lexer-name-scan_name-returns-then-width-eq0-clause-exact known =
+    known.loop-pos.invariant.2 _ (ident.stop (grind)
+      (grind only (known.continue_width-width.ensures.exact, known.if-width-eq0.is)))
+
+pub lexer-name-scan_name-returns-clause-exact :
+    needs.lexer-name-scan_name-returns-clause-exact-goal
+lexer-name-scan_name-returns-clause-exact known =
+    known.loop-pos.invariant.2 _ (ident.eof (grind))
+
+pub lexer-name-lex_name-returns-then-width-eq0-clause-exact :
+    needs.lexer-name-lex_name-returns-then-width-eq0-clause-exact-goal
+lexer-name-lex_name-returns-then-width-eq0-clause-exact known =
+    (known.start_width-width.result, known.start_width-width.ensures.exact,
+      (grind only known.if-width-eq0.is, refl))
+
+pub lexer-name-lex_name-returns-clause-exact :
+    needs.lexer-name-lex_name-returns-clause-exact-goal
+lexer-name-lex_name-returns-clause-exact known =
+    (known.start_width-width.result, known.start_width-width.ensures.exact,
+      (grind only known.if-width-eq0.is, known.scan_name.ensures.exact))
+
+pub lexer-lex_token-returns-then-is_quote-clause-name :
+    needs.lexer-lex_token-returns-then-is_quote-clause-name-goal
+lexer-lex_token-returns-then-is_quote-clause-name known plain =
+    let prefix = known.scan_prefix-quote_at in
+    absurd (plain.1 prefix.result.0 prefix.result.1 prefix.ensures.value
+      (grind only (known.byte_at.ensures.value, known.is_quote.ensures.value, known.if-is_quote.is)))
+
+pub lexer-lex_token-returns-in_err-end-2-clause-name :
+    needs.lexer-lex_token-returns-in_err-end-2-clause-name-goal
+lexer-lex_token-returns-in_err-end-2-clause-name known plain =
+    word.error known.args.source.now known.args.state.old known.args.state.new known.in_err-end-2.field-0
+      (subst (ident.Lex known.args.source.now known.args.state.old.pos)
+        known.in_err-end-2.is known.lex_name-end.ensures.exact) known.end-state
+
+pub lexer-lex_token-returns-clause-name :
+    needs.lexer-lex_token-returns-clause-name-goal
+lexer-lex_token-returns-clause-name known plain =
+    let s = known.args.source.now in
+    let x = known.args.state.old in
+    let y = known.args.state.new in
+    elim known.after-if-byte-ge48.branch [
+      | inl numeric ↦ absurd (grind only (plain.0, numeric.after-if-byte-ge48-2.branch,
+          known.element-source.is, known.requires, with_elements))
+      | inr rest ↦ elim rest [
+          | inl hash ↦ absurd (grind only (plain.0, hash.in_35.is, known.element-source.is, known.requires, with_elements))
+          | inr other ↦ elim other [
+              | inl line ↦ absurd (grind only (plain.0, line.in_10.is, known.element-source.is, known.requires, with_elements))
+              | inr names ↦ elim names [
+                  | inl a ↦
+                      let bounds = a.scan_name-end.ensures.value in
+                      let tag = a.keyword.ensures.classification (grind only bounds.0)
+                            (bounds.1 (grind only known.requires)) in
+                      word.token s x y a.scan_name-end.result
+                        (word.ascii s x.pos _ plain.0
+                          (grind only (a.after-if-byte-ge97.branch, known.element-source.is, known.requires, with_elements))
+                          a.scan_name-end.ensures.exact)
+                        (grind only bounds.0) (bounds.1 (grind only known.requires))
+                        (grind only (tag, a.emit-then-byte-eq95.ensures.value))
+                  | inr u ↦
+                      let bounds = u.lex_name-end.ensures.progress _ u.in_ok-end-2.is in
+                      let tag = u.keyword-then-starts_name.ensures.classification (grind only bounds.0) bounds.1 in
+                      word.token s x y u.in_ok-end-2.field-0
+                        (subst (ident.Lex s x.pos) u.in_ok-end-2.is u.lex_name-end.ensures.exact)
+                        bounds.0 bounds.1 (grind only (tag, u.emit-then-starts_name.ensures.value))
+                ]
+            ]
+        ]
+    ]

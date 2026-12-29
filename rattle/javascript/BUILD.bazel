@@ -19,6 +19,7 @@ rattle_test(
         root = "examples/%s.rt" % example,
         srcs = ["examples/%s.rt" % example],
         o3 = True,
+        profile = "profile.txt",
         fallback = False,
         specs = [],
         proofs = [],

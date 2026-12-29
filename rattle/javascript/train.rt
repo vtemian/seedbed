@@ -1,0 +1,23 @@
+#![dialect(Rust)]
+
+// Training runs in the counting compiler's sandbox with a fresh counter table.
+use seedbed_javascript::{parse, parse_checked, tokenize};
+use std::hint::black_box;
+
+fn main() {
+    let source = std::fs::read("learn.js").unwrap();
+    drop(black_box(tokenize(&source)));
+    let output = black_box(parse(&source, true));
+    match output {
+        Ok(tree) => println!("total {}", tree.len()),
+        Err(e) => println!("rejection {} {}", e.code, e.offset),
+    }
+    drop(black_box(parse_checked(&source, true)));
+    let counts = base::counts::with_earlier("unused", true);
+    for (_, line) in base::counts::calls(&counts) {
+        println!("{}", line);
+    }
+    for (_, line) in base::counts::functions(&counts) {
+        println!("{}", line);
+    }
+}

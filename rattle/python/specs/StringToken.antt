@@ -1,0 +1,158 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-TokenKind as Kind,
+    lexer-interpolated_string-Interpolation as Interpolation, lexer-interpolated_string-Context as Context,
+    Format, Template, FstringStart, TstringStart, TooManyNestedStrings, String
+from Rattle.seedbed_python.specs.Strings use Fresh, Prefix, letter, mask, width, interpolation
+from Rattle.seedbed_python.specs.StringBody use Read, read_once
+use Rattle.seedbed_python.specs.StringBody as body
+from Rattle.seedbed_python.specs.NameToken use Candidate, Quote
+from Rattle.seedbed_python.specs.Identifier use Tail, eof, stop, more
+from Rattle.seedbed_python.specs.Names use starts
+from RattleGenerated.Prelude use
+    Bool, List, Err, None, Ok, Option, Result, Some, cond, eqb, false, inl, inr, length, ltb, refl, true, ℕ,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or, get_or-eq_default, set
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev Status : Type 0
+Status = Result (Unit {0}) LexError
+
+abbrev emit : Lexer → Kind → ℕ → Lexer
+emit x tag j = record x {
+    pos = j; line_has_token = true;
+    tokens = x.tokens ++ [
+        record { kind = tag; range = record { start = x.pos; end = j } }
+    ]
+}
+
+abbrev pub begin : List ℕ → Lexer → ℕ → Interpolation → Bool → Lexer × Status
+begin s x q kind raw =
+    let c : Context = record {
+        interpolation = kind; raw = raw; quote = get_or s q 0; triple = eqb (width s q) 3;
+        opening = q; depth = x.depth; fields = 0; part = rt.lexer-interpolated_string-Part.Text
+    } in
+    let n = x.context_levels in
+    let stack = cond (ltb n (length x.contexts)) (set x.contexts n c) (x.contexts ++ [ c ]) in
+    let tag : Kind = elim kind [ | Format ↦ FstringStart | Template ↦ TstringStart ] in
+    cond (ltb n 149)
+      (emit (record x { context_levels = n + 1; contexts = stack }) tag (q + width s q), Ok tt)
+      (x, Err (TooManyNestedStrings x.pos))
+
+abbrev pub outcome : Lexer → Result ℕ LexError → Lexer × Status
+outcome x (Ok j) = (emit x String j, Ok tt)
+outcome x (Err e) = (x, Err e)
+
+abbrev Select : List ℕ → Lexer → ℕ → ℕ → Option (Interpolation × Bool) → Lexer → Status → Type 0
+Select s x q p None y r = (out : Result ℕ LexError) × Read s x.pos q p out × (y, r) ≡ outcome x out
+Select s x q p (Some pair) y r = (y, r) ≡ begin s x q pair.0 pair.1
+
+abbrev pub Quoted : List ℕ → Lexer → ℕ → ℕ → Lexer → Status → Type 0
+Quoted s x q p = Select s x q p (interpolation p)
+
+abbrev pub Lead : ℕ → Type 0
+Lead b = Quote b ⊎ 0 < letter b
+
+unfoldable pub Step : List ℕ → Lexer → Lexer → Status → Type 0
+Step s x y r = Candidate s x.pos ⊎
+    ((q p : ℕ) × Prefix s x.pos q p × Quote (get_or s q 0) × Quoted s x q p y r)
+
+pub direct : (s : List ℕ) (x y : Lexer) (r : Status) → Quote (get_or s x.pos 0) →
+    Quoted s x x.pos 0 y r → Step s x y r
+unfolding Step mask
+direct s x y r quote read = inr (x.pos, 0, (grind), quote, read)
+
+pub prefixed : (s : List ℕ) (x y : Lexer) (r : Status) (q p : ℕ) → Prefix s x.pos q p →
+    Quote (get_or s q 0) → Quoted s x q p y r → Step s x y r
+unfolding Step
+prefixed s x y r q p pre quote read = inr (q, p, pre, quote, read)
+
+pub plain : (s : List ℕ) (x y : Lexer) (r : Status) → Candidate s x.pos → Step s x y r
+unfolding Step
+plain s x y r name = inl name
+
+pub same_prefix : (s : List ℕ) (i j p q t : ℕ) → Prefix s i j p → ¬ (Fresh s i j) →
+    Prefix s i q t → Quote (get_or s q 0) → j ≡ q × p ≡ t
+same_prefix s i j p q t a end b quote =
+    let left : ¬ (j < q) = λ h. end (b.3 j a.0 h) in
+    let right : ¬ (q < j) = λ h. absurd (grind only (quote, (a.3 q b.0 h).0)) in
+    grind only (left, right, a.2, b.2)
+
+select_once : (s : List ℕ) (x : Lexer) (q p : ℕ) (mode : Option (Interpolation × Bool)) →
+    (y z : Lexer) (r t : Status) → Select s x q p mode y r → Select s x q p mode z t → y ≡ z × r ≡ t
+select_once s x q p None y z r t a b =
+    grind only (a.2, b.2, read_once s x.pos q p a.0 b.0 a.1 b.1)
+select_once s x q p (Some pair) y z r t a b = grind only (a, b)
+
+pub at_quote : (s : List ℕ) (x y : Lexer) (r : Status) (q p : ℕ) → Step s x y r →
+    Prefix s x.pos q p → Quote (get_or s q 0) → Quoted s x q p y r
+unfolding Step
+at_quote s x y r q p (inl word) pre quote = absurd (word.1 q p pre quote)
+at_quote s x y r q p (inr hit) pre quote =
+    let same = same_prefix s x.pos hit.0 hit.1 q p hit.2 (λ fresh. absurd (grind only (fresh.0, hit.3))) pre quote in
+    grind only (same, hit.4)
+
+pub unique : (s : List ℕ) (x : Lexer) (q p : ℕ) (y z : Lexer) (r t : Status) →
+    Quoted s x q p y r → Quoted s x q p z t → y ≡ z × r ≡ t
+unique s x q p = select_once s x q p (interpolation p)
+
+pub decide : (s : List ℕ) (x y z : Lexer) (r t : Status) → Step s x y r → Step s x z t →
+    (Candidate s x.pos → y ≡ z × r ≡ t) → y ≡ z × r ≡ t
+unfolding Step
+decide s x y z r t (inl word) right name = name word
+decide s x y z r t (inr hit) right name =
+    unique s x hit.0 hit.1 y z r t hit.4 (at_quote s x z t hit.0 hit.1 right hit.2 hit.3)
+
+mod _ (s : List ℕ) (i q p : ℕ) (pre : Prefix s i q p) (quote : Quote (get_or s q 0)) where
+  through : {j end : ℕ} → Tail s j end → i ≤ j → j ≤ q → end ≡ q
+  through {j} (eof gone) lo hi = grind only (gone, hi, quote, get_or-eq_default s 0 {n = q})
+  through {j} (stop _ halted) lo hi = grind only (hi, pre.3 j lo, halted)
+  through {j} (more {n} _ step pos tail) lo hi =
+      through tail (grind only lo) (grind only (hi, pre.3 j lo, quote, step, pos))
+
+  after_first : ¬ (Quote (get_or s i 0)) → i < q
+  after_first absent = grind only (absent, quote, pre.0)
+
+pub not_letter : (s : List ℕ) (i : ℕ) → starts (get_or s i 0) ≡ true → letter (get_or s i 0) ≡ 0 →
+    Candidate s i
+not_letter s i name off = (name, λ q p pre quote.
+    let lt = after_first s i q p pre quote (grind only name) in
+    absurd (grind only (off, (pre.3 i (grind) lt).0)))
+
+pub no_quote : (s : List ℕ) (i j p : ℕ) → starts (get_or s i 0) ≡ true →
+    Prefix s i j p → ¬ (Fresh s i j) → ¬ (Quote (get_or s j 0)) → Candidate s i
+no_quote s i j p name a end absent = (name, λ q t b quote.
+    absent (grind only ((same_prefix s i j p q t a end b quote).0, quote)))
+
+pub fast_name : (s : List ℕ) (i j : ℕ) → starts (get_or s i 0) ≡ true →
+    Tail s (i + 1) j → ¬ (Quote (get_or s j 0)) → Candidate s i
+fast_name s i j name tail absent = (name, λ q p pre quote.
+    let lt = after_first s i q p pre quote (grind only name) in
+    let same = through s i q p pre quote tail (grind) (grind only lt) in
+    absent (grind only (same, quote)))
+
+mod _ (x y : Lexer) (r : Status) (start : x.pos ≡ 0) where
+  pub bytes : Step [ 98, 39, 39 ] x y r → y ≡ emit x String 3 × r ≡ Ok tt
+  unfolding mask
+  bytes step =
+      let s = [ 98, 39, 39 ] in
+      let pre : Prefix s 0 1 1 = (grind, grind, refl, λ i lo hi. grind only (lo, hi)) in
+      let hit = at_quote s x y r 1 1 step (rw start pre) (inl refl) in
+      unique s x 1 1 y (emit x String 3) r (Ok tt) hit (Ok 3, body.done refl, refl)
+
+  pub triple_format : Step [ 102, 34, 34, 34 ] x y r →
+      (y, r) ≡ begin [ 102, 34, 34, 34 ] x 1 Format false
+  unfolding mask
+  triple_format step =
+      let s = [ 102, 34, 34, 34 ] in
+      let pre : Prefix s 0 1 8 = (grind, grind, refl, λ i lo hi. grind only (lo, hi)) in
+      at_quote s x y r 1 8 step (rw start pre) (inr refl)
+
+  pub template_limit : Step [ 116, 39 ] x y r → 149 ≤ x.context_levels →
+      y ≡ x × r ≡ Err (TooManyNestedStrings 0)
+  unfolding mask
+  template_limit step full =
+      let s = [ 116, 39 ] in
+      let pre : Prefix s 0 1 16 = (grind, grind, refl, λ i lo hi. grind only (lo, hi)) in
+      let hit = at_quote s x y r 1 16 step (rw start pre) (inl refl) in
+      grind only (hit, start, full)

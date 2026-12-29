@@ -131,11 +131,54 @@ fn inspect(source: &[u8], nodes: &[Node], index: usize) -> Option<Diagnostic>
     }
 }
 
+// A row can cause a diagnostic on its own (1) or when visited as a child (2).
+// The kind numbers come from the shared SyntaxKind inventory. Check the
+// table against the named cases below whenever a new diagnostic is added.
+const ROLE: [u8; 321] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
+    0, 0, 0, 2, 2, 2, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 2, 0, 2, 0,
+    0, 2, 0, 0, 0, 0, 2, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2, 0, 2,
+    0, 0, 0, 2, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0,
+    0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 2, 0, 0, 1, 1, 1,
+    0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2,
+];
+
+#[total]
+fn role(kind: usize) -> u8
+    ensures { result ≤ 2 }
+{
+    if kind < ROLE.len() { ROLE[kind] } else { 0 }
+}
+
 #[total]
 pub fn syntax_issue(source: &[u8], nodes: &[Node]) -> Option<Diagnostic> {
     let mut i = 0;
+    let mut child_limit = 0;
     let mut best: Option<Diagnostic> = None;
     while i < nodes.len() {
+        // Each child of i lies in [first, i). Only walk that range if it
+        // contains a possible diagnostic or the node needs its own check.
+        let row = nodes[i];
+        let action = role(row.kind);
+        let visit = action == 1 || row.first < child_limit;
+        if action == 2 {
+            child_limit = i + 1;
+        }
+        if !visit {
+            i += 1;
+            continue;
+        }
         if let Some(issue) = inspect(source, nodes, i) {
             if let Some(old) = best {
                 if issue.offset <= old.offset {
@@ -175,6 +218,26 @@ pub fn parse_checked(source: &[u8], jsx: bool) -> Result<Vec<Node>, Diagnostic>
 #[cfg(test)]
 mod tests {
     use super::{kind::*, parse, parse_checked, parse_raw, tokenize};
+
+    #[test]
+    fn roles_cover_direct_and_child_diagnostics() {
+        for k in 0..=JSDOC_NAMEPATH_TYPE {
+            let direct = matches!(
+                k, IMPORT_EQUALS_DECLARATION | NON_NULL_EXPRESSION | TYPE_ASSERTION_EXPRESSION
+                    | IMPORT_SPECIFIER | EXPORT_SPECIFIER | EXPORT_DECLARATION | EXPORT_ASSIGNMENT
+                    | HERITAGE_CLAUSE | AS_EXPRESSION | SATISFIES_EXPRESSION | INTERFACE_DECLARATION
+                    | ENUM_DECLARATION | MODULE_DECLARATION | TYPE_ALIAS_DECLARATION
+                    | FUNCTION_DECLARATION | METHOD_DECLARATION | CONSTRUCTOR
+            );
+            let child = super::annotation(k) || matches!(
+                k, TYPE_PARAMETER | IMPORT_CLAUSE | QUESTION | ABSTRACT_KW | DECLARE_KW
+                    | PRIVATE_KW | PROTECTED_KW | PUBLIC_KW | READONLY_KW | OVERRIDE_KW
+            );
+            assert_eq!(super::role(k) == 1, direct);
+            assert_eq!(super::role(k) == 2, child);
+        }
+        assert_eq!(super::role(JSDOC_NAMEPATH_TYPE + 1), 0);
+    }
 
     fn rejects(source: &[u8], code: usize, offset: usize) {
         let Err(d) = parse_checked(source, true) else {

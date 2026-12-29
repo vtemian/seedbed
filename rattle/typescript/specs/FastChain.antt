@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, Ok, inl, inr, refl, ◌++◌, [],
+    ◌∷◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use start_char, part, End
+from Rattle.seedbed_typescript.specs.Identifier use NameRun, letter, empty-name, ascii
+from Rattle.seedbed_typescript.specs.Keywords use Classify, hit, total
+from Rattle.seedbed_typescript.specs.FastLook use Visible, Direct, direct
+from Rattle.seedbed_typescript.specs.Tokens use Significant
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Reset, scanned, advance, Skip, Emit
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.Atoms as rule
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Types as ty
+
+ordinary : {xs : List ℕ} → ¬ (Classify xs 81)
+ordinary (hit spelling) = elim spelling [ ]
+
+text : {xs : List ℕ} → ¬ (Classify xs 82)
+text (hit spelling) = elim spelling [ ]
+
+abbrev Plain : List ℕ → ℕ → ℕ → Type 0
+Plain s i j = i < length s × start_char (get_or s i 0) ≡ true × End part s (i + 1) j ×
+    (j < length s → get_or s j 0 < 128 × ¬ (get_or s j 0 ≡ 92))
+
+property : (s : List ℕ) (i j : ℕ) (mode : Bool) → Plain s i j →
+    (t : Token) × Direct s i mode t false × t.start ≡ i × t.end ≡ j × t.code ≡ 0 ×
+    ((t.kind ≡ 80) ⊎ (83 ≤ t.kind × t.kind ≤ 166))
+property s i j mode d =
+    let k = total (between s i j) in
+    let a : ¬ (k.0 ≡ 81) = λ eq. ordinary (rw eq at k.1) in
+    let b : ¬ (k.0 ≡ 82) = λ eq. text (rw eq at k.1) in
+    let h = d.1 in
+    let t : Token = record { kind = k.0; start = i; end = j; code = 0; offset = 0 } in
+    let bounds : i < j × j ≤ length s = grind only (d.0, d.2.0.0, d.2.0.1) in
+    let run : NameRun s i j 0 0 false =
+        (grind, bounds.1, letter {i = i} {c = get_or s i 0} {w = 1} {issue = 0}
+            empty-name d.0 (inr (grind, ascii refl (grind), refl)) (grind) (grind)
+            (grind) (grind) d.2 (grind), λ lt. inl (grind only (lt, bounds, d.3 lt, d.2.1 lt))) in
+    let vis : Visible s i t =
+        (d.0, grind, grind, grind, grind,
+          (refl, grind, λ lt.
+            (bounds.0, bounds.1, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind,
+             λ _ _ _. (grind, λ _. (grind, λ _. (refl, inr (false,
+                grind, grind, grind, grind only (k.1, k.2, k.3, h))))), grind, grind))) in
+    (t, direct (grind) vis, refl, refl, refl, grind only (a, b, k.2, k.3))
+
+abbrev pushed : Parser → ℕ → Parser
+pushed p j = record p { end = p.token.end; nodes = p.nodes ++
+    [ record { kind = 80; start = p.token.end; end = j; first = length p.nodes } ] }
+
+pub field : {p y : Parser} {j : ℕ} {m : Mark} → p.token.kind ≡ 25 → p.token.code ≡ 0 →
+    Plain p.source.now p.token.end j → Reset (pushed p j) j y →
+    Significant (length p.source.now) j y.token → (ctor heritage deco : Bool) →
+    links.Suffix m ctor heritage deco p (close m 212 y) (Ok tt)
+field {p} {y} {j} {m} dot clean d reset sig ctor heritage deco =
+    let name = property p.source.now p.token.end j (doc.mode p p.token.end) d in
+    let x = advance p name.0 false in
+    let width = d.2.0.0 in
+    let skip : Skip p x = ((name.1.1, scanned name.1.0 (grind only (dot))), refl) in
+    let same : doc.mode x x.token.end ≡ doc.mode (pushed p j) j = grind only (width, name.3) in
+    let emit : Emit 80 x y =
+        ((grind only (sig, name.3), scanned (grind only (same, name.3, reset.0)) (grind only (name.5))),
+         grind only (reset.1, name.2, name.3, name.4, width, dot, clean)) in
+    let read : rule.Read m.first false x y (Ok tt) =
+        inr (grind, grind only (name.5), inr (grind only (name.5), grind only (name.5, emit))) in
+    (rule.property {opt = false} {q = p} {x = x} {y = y}
+        (grind only (dot)) (grind only (dot)) (λ _. skip) (grind) read refl, tt)
+
+abbrev pub Stop : ℕ → Type 0
+Stop k = (k ≡ 22) ⊎ (k ≡ 28) ⊎ (k ≡ 27) ⊎ (k ≡ 24) ⊎ (k ≡ 20) ⊎ (k ≡ 59)
+
+pub done : {a p : Parser} {deco : Bool} → links.ChainPrefix false false deco a p →
+    Stop p.token.kind → links.Chain false false deco a p (Ok tt)
+done {a} {p} {deco} pre stop =
+    let miss : ty.Speculate false p p (Ok false) = ty.absent (grind only (stop)) refl in
+    let tail : links.Tail (mark a) false false false deco p p (Ok false) =
+        (rule.stop {args = false} ((grind, λ _. miss)) (grind only (stop)) refl refl (grind),
+         links.checked-probe miss tt) in
+    links.done {opt = false} {q = p} pre (grind only (stop)) tail refl

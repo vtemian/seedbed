@@ -1,0 +1,530 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, refl, inl, inr, ◌≡◌, ◌≤◌, ◌+◌, ◌⊎◌
+from Prim.Native.Nat use zero, ◌*◌, ◌-◌, ◌%◌
+from native.List use take, get_or
+use Rattle.seedbed_typescript.specs.Keywords as rule
+
+abbrev pub slots : List ℕ
+slots = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 84, 0, 0, 0, 47,
+    25, 0, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 48, 0, 0, 0, 17, 7, 0, 0, 0,
+    0, 0, 0, 73, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 57, 46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 81, 0, 0, 0,
+    0, 64, 58, 0, 77, 8, 0, 0, 0, 0, 0, 0, 0, 0, 49, 60, 5, 39, 0, 33, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50, 55, 0,
+    0, 0, 53, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 69, 0, 20, 14, 0,
+    0, 0, 71, 0, 0, 0, 28, 2, 0, 0, 0, 0, 68, 13, 0, 37, 0, 0, 0, 0, 0, 0, 0, 0, 52, 0, 70, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 26, 0, 65, 15, 0, 0, 51, 0, 0, 23, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 56,
+    0, 11, 0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    3, 0, 0, 0, 0, 16, 0, 0, 59, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 83, 61, 0, 0, 0, 0, 29, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0, 43, 0, 0, 0, 0, 0, 0, 62, 38, 0, 0, 0,
+    0, 67, 0, 0, 0, 44, 0, 0, 0, 0, 34, 0, 0, 0, 0, 0, 0, 0, 45, 0, 66, 0, 0, 0, 0, 0, 35, 0, 0, 0, 0, 31,
+    0, 22, 30, 42, 0, 0, 0, 41, 0, 0, 0, 0, 0, 0, 0, 76, 0, 0, 0, 0, 0, 0, 75, 0, 0, 0, 0, 82, 0, 0, 74, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 36, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 78, 72, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 80, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 79, 0, 0, 27, 10, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 54, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0
+]
+
+abbrev pub rows : List (List ℕ)
+rows = [
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80 ],
+    [ 98, 114, 101, 97, 107, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 83 ],
+    [ 99, 97, 115, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 84 ],
+    [ 99, 97, 116, 99, 104, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 85 ],
+    [ 99, 108, 97, 115, 115, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 86 ],
+    [ 99, 111, 110, 115, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 87 ],
+    [ 99, 111, 110, 116, 105, 110, 117, 101, 0, 0, 0, 0, 0, 0, 8, 88 ],
+    [ 100, 101, 98, 117, 103, 103, 101, 114, 0, 0, 0, 0, 0, 0, 8, 89 ],
+    [ 100, 101, 102, 97, 117, 108, 116, 0, 0, 0, 0, 0, 0, 0, 7, 90 ],
+    [ 100, 101, 108, 101, 116, 101, 0, 0, 0, 0, 0, 0, 0, 0, 6, 91 ],
+    [ 100, 111, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 92 ],
+    [ 101, 108, 115, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 93 ],
+    [ 101, 110, 117, 109, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 94 ],
+    [ 101, 120, 112, 111, 114, 116, 0, 0, 0, 0, 0, 0, 0, 0, 6, 95 ],
+    [ 101, 120, 116, 101, 110, 100, 115, 0, 0, 0, 0, 0, 0, 0, 7, 96 ],
+    [ 102, 97, 108, 115, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 97 ],
+    [ 102, 105, 110, 97, 108, 108, 121, 0, 0, 0, 0, 0, 0, 0, 7, 98 ],
+    [ 102, 111, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 99 ],
+    [ 102, 117, 110, 99, 116, 105, 111, 110, 0, 0, 0, 0, 0, 0, 8, 100 ],
+    [ 105, 102, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 101 ],
+    [ 105, 109, 112, 111, 114, 116, 0, 0, 0, 0, 0, 0, 0, 0, 6, 102 ],
+    [ 105, 110, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 103 ],
+    [ 105, 110, 115, 116, 97, 110, 99, 101, 111, 102, 0, 0, 0, 0, 10, 104 ],
+    [ 110, 101, 119, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 105 ],
+    [ 110, 117, 108, 108, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 106 ],
+    [ 114, 101, 116, 117, 114, 110, 0, 0, 0, 0, 0, 0, 0, 0, 6, 107 ],
+    [ 115, 117, 112, 101, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 108 ],
+    [ 115, 119, 105, 116, 99, 104, 0, 0, 0, 0, 0, 0, 0, 0, 6, 109 ],
+    [ 116, 104, 105, 115, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 110 ],
+    [ 116, 104, 114, 111, 119, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 111 ],
+    [ 116, 114, 117, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 112 ],
+    [ 116, 114, 121, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 113 ],
+    [ 116, 121, 112, 101, 111, 102, 0, 0, 0, 0, 0, 0, 0, 0, 6, 114 ],
+    [ 118, 97, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 115 ],
+    [ 118, 111, 105, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 116 ],
+    [ 119, 104, 105, 108, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 117 ],
+    [ 119, 105, 116, 104, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 118 ],
+    [ 105, 109, 112, 108, 101, 109, 101, 110, 116, 115, 0, 0, 0, 0, 10, 119 ],
+    [ 105, 110, 116, 101, 114, 102, 97, 99, 101, 0, 0, 0, 0, 0, 9, 120 ],
+    [ 108, 101, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 121 ],
+    [ 112, 97, 99, 107, 97, 103, 101, 0, 0, 0, 0, 0, 0, 0, 7, 122 ],
+    [ 112, 114, 105, 118, 97, 116, 101, 0, 0, 0, 0, 0, 0, 0, 7, 123 ],
+    [ 112, 114, 111, 116, 101, 99, 116, 101, 100, 0, 0, 0, 0, 0, 9, 124 ],
+    [ 112, 117, 98, 108, 105, 99, 0, 0, 0, 0, 0, 0, 0, 0, 6, 125 ],
+    [ 115, 116, 97, 116, 105, 99, 0, 0, 0, 0, 0, 0, 0, 0, 6, 126 ],
+    [ 121, 105, 101, 108, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 127 ],
+    [ 97, 98, 115, 116, 114, 97, 99, 116, 0, 0, 0, 0, 0, 0, 8, 128 ],
+    [ 97, 99, 99, 101, 115, 115, 111, 114, 0, 0, 0, 0, 0, 0, 8, 129 ],
+    [ 97, 115, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 130 ],
+    [ 97, 115, 115, 101, 114, 116, 115, 0, 0, 0, 0, 0, 0, 0, 7, 131 ],
+    [ 97, 115, 115, 101, 114, 116, 0, 0, 0, 0, 0, 0, 0, 0, 6, 132 ],
+    [ 97, 110, 121, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 133 ],
+    [ 97, 115, 121, 110, 99, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 134 ],
+    [ 97, 119, 97, 105, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 135 ],
+    [ 98, 111, 111, 108, 101, 97, 110, 0, 0, 0, 0, 0, 0, 0, 7, 136 ],
+    [ 99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114, 0, 0, 0, 11, 137 ],
+    [ 100, 101, 99, 108, 97, 114, 101, 0, 0, 0, 0, 0, 0, 0, 7, 138 ],
+    [ 103, 101, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 139 ],
+    [ 105, 110, 102, 101, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 140 ],
+    [ 105, 110, 116, 114, 105, 110, 115, 105, 99, 0, 0, 0, 0, 0, 9, 141 ],
+    [ 105, 115, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 142 ],
+    [ 107, 101, 121, 111, 102, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 143 ],
+    [ 109, 111, 100, 117, 108, 101, 0, 0, 0, 0, 0, 0, 0, 0, 6, 144 ],
+    [ 110, 97, 109, 101, 115, 112, 97, 99, 101, 0, 0, 0, 0, 0, 9, 145 ],
+    [ 110, 101, 118, 101, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 146 ],
+    [ 111, 117, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 147 ],
+    [ 114, 101, 97, 100, 111, 110, 108, 121, 0, 0, 0, 0, 0, 0, 8, 148 ],
+    [ 114, 101, 113, 117, 105, 114, 101, 0, 0, 0, 0, 0, 0, 0, 7, 149 ],
+    [ 110, 117, 109, 98, 101, 114, 0, 0, 0, 0, 0, 0, 0, 0, 6, 150 ],
+    [ 111, 98, 106, 101, 99, 116, 0, 0, 0, 0, 0, 0, 0, 0, 6, 151 ],
+    [ 115, 97, 116, 105, 115, 102, 105, 101, 115, 0, 0, 0, 0, 0, 9, 152 ],
+    [ 115, 101, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 153 ],
+    [ 115, 116, 114, 105, 110, 103, 0, 0, 0, 0, 0, 0, 0, 0, 6, 154 ],
+    [ 115, 121, 109, 98, 111, 108, 0, 0, 0, 0, 0, 0, 0, 0, 6, 155 ],
+    [ 116, 121, 112, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 156 ],
+    [ 117, 110, 100, 101, 102, 105, 110, 101, 100, 0, 0, 0, 0, 0, 9, 157 ],
+    [ 117, 110, 105, 113, 117, 101, 0, 0, 0, 0, 0, 0, 0, 0, 6, 158 ],
+    [ 117, 110, 107, 110, 111, 119, 110, 0, 0, 0, 0, 0, 0, 0, 7, 159 ],
+    [ 117, 115, 105, 110, 103, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 160 ],
+    [ 102, 114, 111, 109, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 161 ],
+    [ 103, 108, 111, 98, 97, 108, 0, 0, 0, 0, 0, 0, 0, 0, 6, 162 ],
+    [ 98, 105, 103, 105, 110, 116, 0, 0, 0, 0, 0, 0, 0, 0, 6, 163 ],
+    [ 111, 118, 101, 114, 114, 105, 100, 101, 0, 0, 0, 0, 0, 0, 8, 164 ],
+    [ 111, 102, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 165 ],
+    [ 100, 101, 102, 101, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 166 ]
+]
+
+abbrev pub hash : List ℕ → ℕ
+hash w = (7 * get_or w 0 0 + 4 * get_or w 1 0 + 26 * get_or w (length w - 1) 0 + 11 * length w) % 512
+
+abbrev pub pick : List ℕ → List ℕ
+pick w = get_or rows (get_or slots (hash w) 0) []
+
+abbrev pub Valid : List ℕ → Type 0
+Valid r = length r ≡ 16 × 80 ≤ get_or r 15 0 × get_or r 15 0 ≤ 166 ×
+    ((get_or r 14 0 ≡ 0) ⊎ rule.Spelling (take (get_or r 14 0) r) (get_or r 15 0))
+
+abbrev pub All : List (List ℕ) → Type 0
+All [] = zero ≡ zero
+All (r ∷ rs) = Valid r × All rs
+
+pub valid : All rows
+valid = ((refl, grind, grind, inl refl),
+    ((refl, grind, grind, inr (rule.kw-break (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-case (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-catch (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-class (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-const (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-continue (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-debugger (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-default (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-delete (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-do (refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-else (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-enum (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-export (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-extends (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-false (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-finally (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-for (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-function (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-if (refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-import (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-in (refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-instanceof (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-new (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-null (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-return (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-super (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-switch (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-this (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-throw (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-true (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-try (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-typeof (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-var (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-void (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-while (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-with (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-implements (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-interface (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-let (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-package (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-private (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-protected (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-public (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-static (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-yield (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-abstract (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-accessor (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-as (refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-asserts (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-assert (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-any (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-async (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-await (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-boolean (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-constructor (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-declare (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-get (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-infer (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-intrinsic (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-is (refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-keyof (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-module (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-namespace (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-never (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-out (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-readonly (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-require (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-number (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-object (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-satisfies (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-set (refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-string (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-symbol (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-type (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-undefined (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-unique (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-unknown (refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-using (refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-from (refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-global (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-bigint (refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-override (refl, refl, refl, refl, refl, refl, refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-of (refl, refl, refl))),
+    ((refl, grind, grind, inr (rule.kw-defer (refl, refl, refl, refl, refl, refl))),
+    refl)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+whole-0 : (w : List ℕ) → length w ≡ 0 →
+    w ≡ []
+whole-0 [] h = refl
+whole-0 (x ∷ xs) h = absurd (grind only (h))
+
+whole-1 : (w : List ℕ) → length w ≡ 1 →
+    w ≡ [ get_or w 0 0 ]
+whole-1 [] h = absurd (grind only (h))
+whole-1 (x ∷ xs) h = λ i. x ∷ whole-0 xs (grind only (h)) i
+
+whole-2 : (w : List ℕ) → length w ≡ 2 →
+    w ≡ [ get_or w 0 0, get_or w 1 0 ]
+whole-2 [] h = absurd (grind only (h))
+whole-2 (x ∷ xs) h = λ i. x ∷ whole-1 xs (grind only (h)) i
+
+whole-3 : (w : List ℕ) → length w ≡ 3 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0 ]
+whole-3 [] h = absurd (grind only (h))
+whole-3 (x ∷ xs) h = λ i. x ∷ whole-2 xs (grind only (h)) i
+
+whole-4 : (w : List ℕ) → length w ≡ 4 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0 ]
+whole-4 [] h = absurd (grind only (h))
+whole-4 (x ∷ xs) h = λ i. x ∷ whole-3 xs (grind only (h)) i
+
+whole-5 : (w : List ℕ) → length w ≡ 5 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0 ]
+whole-5 [] h = absurd (grind only (h))
+whole-5 (x ∷ xs) h = λ i. x ∷ whole-4 xs (grind only (h)) i
+
+whole-6 : (w : List ℕ) → length w ≡ 6 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0, get_or w 5 0 ]
+whole-6 [] h = absurd (grind only (h))
+whole-6 (x ∷ xs) h = λ i. x ∷ whole-5 xs (grind only (h)) i
+
+whole-7 : (w : List ℕ) → length w ≡ 7 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0, get_or w 5 0, get_or w 6 0 ]
+whole-7 [] h = absurd (grind only (h))
+whole-7 (x ∷ xs) h = λ i. x ∷ whole-6 xs (grind only (h)) i
+
+whole-8 : (w : List ℕ) → length w ≡ 8 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0, get_or w 5 0, get_or w 6 0, get_or w 7 0 ]
+whole-8 [] h = absurd (grind only (h))
+whole-8 (x ∷ xs) h = λ i. x ∷ whole-7 xs (grind only (h)) i
+
+whole-9 : (w : List ℕ) → length w ≡ 9 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0, get_or w 5 0, get_or w 6 0, get_or w 7 0, get_or w 8 0 ]
+whole-9 [] h = absurd (grind only (h))
+whole-9 (x ∷ xs) h = λ i. x ∷ whole-8 xs (grind only (h)) i
+
+whole-10 : (w : List ℕ) → length w ≡ 10 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0, get_or w 5 0, get_or w 6 0, get_or w 7 0, get_or w 8 0, get_or w 9 0 ]
+whole-10 [] h = absurd (grind only (h))
+whole-10 (x ∷ xs) h = λ i. x ∷ whole-9 xs (grind only (h)) i
+
+whole-11 : (w : List ℕ) → length w ≡ 11 →
+    w ≡ [ get_or w 0 0, get_or w 1 0, get_or w 2 0, get_or w 3 0, get_or w 4 0, get_or w 5 0, get_or w 6 0, get_or w 7 0, get_or w 8 0, get_or w 9 0, get_or w 10 0 ]
+whole-11 [] h = absurd (grind only (h))
+whole-11 (x ∷ xs) h = λ i. x ∷ whole-10 xs (grind only (h)) i
+
+pub located : {w : List ℕ} {k : ℕ} → rule.Spelling w k →
+    2 ≤ length w × length w ≤ 11 × get_or (pick w) 14 0 ≡ length w × take (length w) (pick w) ≡ w
+located {w} (rule.kw-break h) =
+    let exact : w ≡ [ 98, 114, 101, 97, 107 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-case h) =
+    let exact : w ≡ [ 99, 97, 115, 101 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-catch h) =
+    let exact : w ≡ [ 99, 97, 116, 99, 104 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-class h) =
+    let exact : w ≡ [ 99, 108, 97, 115, 115 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-const h) =
+    let exact : w ≡ [ 99, 111, 110, 115, 116 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-continue h) =
+    let exact : w ≡ [ 99, 111, 110, 116, 105, 110, 117, 101 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-debugger h) =
+    let exact : w ≡ [ 100, 101, 98, 117, 103, 103, 101, 114 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-default h) =
+    let exact : w ≡ [ 100, 101, 102, 97, 117, 108, 116 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-delete h) =
+    let exact : w ≡ [ 100, 101, 108, 101, 116, 101 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-do h) =
+    let exact : w ≡ [ 100, 111 ] = grind only (whole-2 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-else h) =
+    let exact : w ≡ [ 101, 108, 115, 101 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-enum h) =
+    let exact : w ≡ [ 101, 110, 117, 109 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-export h) =
+    let exact : w ≡ [ 101, 120, 112, 111, 114, 116 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-extends h) =
+    let exact : w ≡ [ 101, 120, 116, 101, 110, 100, 115 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-false h) =
+    let exact : w ≡ [ 102, 97, 108, 115, 101 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-finally h) =
+    let exact : w ≡ [ 102, 105, 110, 97, 108, 108, 121 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-for h) =
+    let exact : w ≡ [ 102, 111, 114 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-function h) =
+    let exact : w ≡ [ 102, 117, 110, 99, 116, 105, 111, 110 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-if h) =
+    let exact : w ≡ [ 105, 102 ] = grind only (whole-2 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-import h) =
+    let exact : w ≡ [ 105, 109, 112, 111, 114, 116 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-in h) =
+    let exact : w ≡ [ 105, 110 ] = grind only (whole-2 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-instanceof h) =
+    let exact : w ≡ [ 105, 110, 115, 116, 97, 110, 99, 101, 111, 102 ] = grind only (whole-10 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-new h) =
+    let exact : w ≡ [ 110, 101, 119 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-null h) =
+    let exact : w ≡ [ 110, 117, 108, 108 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-return h) =
+    let exact : w ≡ [ 114, 101, 116, 117, 114, 110 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-super h) =
+    let exact : w ≡ [ 115, 117, 112, 101, 114 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-switch h) =
+    let exact : w ≡ [ 115, 119, 105, 116, 99, 104 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-this h) =
+    let exact : w ≡ [ 116, 104, 105, 115 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-throw h) =
+    let exact : w ≡ [ 116, 104, 114, 111, 119 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-true h) =
+    let exact : w ≡ [ 116, 114, 117, 101 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-try h) =
+    let exact : w ≡ [ 116, 114, 121 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-typeof h) =
+    let exact : w ≡ [ 116, 121, 112, 101, 111, 102 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-var h) =
+    let exact : w ≡ [ 118, 97, 114 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-void h) =
+    let exact : w ≡ [ 118, 111, 105, 100 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-while h) =
+    let exact : w ≡ [ 119, 104, 105, 108, 101 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-with h) =
+    let exact : w ≡ [ 119, 105, 116, 104 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-implements h) =
+    let exact : w ≡ [ 105, 109, 112, 108, 101, 109, 101, 110, 116, 115 ] = grind only (whole-10 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-interface h) =
+    let exact : w ≡ [ 105, 110, 116, 101, 114, 102, 97, 99, 101 ] = grind only (whole-9 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-let h) =
+    let exact : w ≡ [ 108, 101, 116 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-package h) =
+    let exact : w ≡ [ 112, 97, 99, 107, 97, 103, 101 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-private h) =
+    let exact : w ≡ [ 112, 114, 105, 118, 97, 116, 101 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-protected h) =
+    let exact : w ≡ [ 112, 114, 111, 116, 101, 99, 116, 101, 100 ] = grind only (whole-9 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-public h) =
+    let exact : w ≡ [ 112, 117, 98, 108, 105, 99 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-static h) =
+    let exact : w ≡ [ 115, 116, 97, 116, 105, 99 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-yield h) =
+    let exact : w ≡ [ 121, 105, 101, 108, 100 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-abstract h) =
+    let exact : w ≡ [ 97, 98, 115, 116, 114, 97, 99, 116 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-accessor h) =
+    let exact : w ≡ [ 97, 99, 99, 101, 115, 115, 111, 114 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-as h) =
+    let exact : w ≡ [ 97, 115 ] = grind only (whole-2 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-asserts h) =
+    let exact : w ≡ [ 97, 115, 115, 101, 114, 116, 115 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-assert h) =
+    let exact : w ≡ [ 97, 115, 115, 101, 114, 116 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-any h) =
+    let exact : w ≡ [ 97, 110, 121 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-async h) =
+    let exact : w ≡ [ 97, 115, 121, 110, 99 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-await h) =
+    let exact : w ≡ [ 97, 119, 97, 105, 116 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-boolean h) =
+    let exact : w ≡ [ 98, 111, 111, 108, 101, 97, 110 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-constructor h) =
+    let exact : w ≡ [ 99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114 ] = grind only (whole-11 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-declare h) =
+    let exact : w ≡ [ 100, 101, 99, 108, 97, 114, 101 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-get h) =
+    let exact : w ≡ [ 103, 101, 116 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-infer h) =
+    let exact : w ≡ [ 105, 110, 102, 101, 114 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-intrinsic h) =
+    let exact : w ≡ [ 105, 110, 116, 114, 105, 110, 115, 105, 99 ] = grind only (whole-9 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-is h) =
+    let exact : w ≡ [ 105, 115 ] = grind only (whole-2 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-keyof h) =
+    let exact : w ≡ [ 107, 101, 121, 111, 102 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-module h) =
+    let exact : w ≡ [ 109, 111, 100, 117, 108, 101 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-namespace h) =
+    let exact : w ≡ [ 110, 97, 109, 101, 115, 112, 97, 99, 101 ] = grind only (whole-9 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-never h) =
+    let exact : w ≡ [ 110, 101, 118, 101, 114 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-out h) =
+    let exact : w ≡ [ 111, 117, 116 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-readonly h) =
+    let exact : w ≡ [ 114, 101, 97, 100, 111, 110, 108, 121 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-require h) =
+    let exact : w ≡ [ 114, 101, 113, 117, 105, 114, 101 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-number h) =
+    let exact : w ≡ [ 110, 117, 109, 98, 101, 114 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-object h) =
+    let exact : w ≡ [ 111, 98, 106, 101, 99, 116 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-satisfies h) =
+    let exact : w ≡ [ 115, 97, 116, 105, 115, 102, 105, 101, 115 ] = grind only (whole-9 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-set h) =
+    let exact : w ≡ [ 115, 101, 116 ] = grind only (whole-3 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-string h) =
+    let exact : w ≡ [ 115, 116, 114, 105, 110, 103 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-symbol h) =
+    let exact : w ≡ [ 115, 121, 109, 98, 111, 108 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-type h) =
+    let exact : w ≡ [ 116, 121, 112, 101 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-undefined h) =
+    let exact : w ≡ [ 117, 110, 100, 101, 102, 105, 110, 101, 100 ] = grind only (whole-9 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-unique h) =
+    let exact : w ≡ [ 117, 110, 105, 113, 117, 101 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-unknown h) =
+    let exact : w ≡ [ 117, 110, 107, 110, 111, 119, 110 ] = grind only (whole-7 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-using h) =
+    let exact : w ≡ [ 117, 115, 105, 110, 103 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-from h) =
+    let exact : w ≡ [ 102, 114, 111, 109 ] = grind only (whole-4 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-global h) =
+    let exact : w ≡ [ 103, 108, 111, 98, 97, 108 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-bigint h) =
+    let exact : w ≡ [ 98, 105, 103, 105, 110, 116 ] = grind only (whole-6 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-override h) =
+    let exact : w ≡ [ 111, 118, 101, 114, 114, 105, 100, 101 ] = grind only (whole-8 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-of h) =
+    let exact : w ≡ [ 111, 102 ] = grind only (whole-2 w h.0, h) in
+    rw exact (grind, grind, refl, refl)
+located {w} (rule.kw-defer h) =
+    let exact : w ≡ [ 100, 101, 102, 101, 114 ] = grind only (whole-5 w h.0, h) in
+    rw exact (grind, grind, refl, refl)

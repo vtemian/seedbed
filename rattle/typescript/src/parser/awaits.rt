@@ -2,6 +2,7 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary };
 ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
+ghost { use Rattle.seedbed_typescript.specs.AwaitAbsence as absence };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
 ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
@@ -210,6 +211,31 @@ fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) ->
     out
 }
 
+// An escaped name may spell "await" even if none of its letters are literal.
+// Otherwise every occurrence needs an 'a' immediately before a 'w'.
+#[total]
+fn may_await(s: &[u8]) -> bool
+    ensures absent { result ≡ false → absence.Clear s.now }
+{
+    if let Some(_) = core::slice::words::find_byte(b'\\', s) {
+        return true;
+    }
+    prove! { absence.Plain s.now };
+    let mut pos = 0;
+    while pos < s.len() {
+        let Some(n) = core::slice::words::find_byte(b'w', &s[pos..]) else {
+            return false;
+        };
+        let i = pos + n;
+        prove! { i < length s.now × absence.Prefix s.now i };
+        if i > 0 && s[i - 1] == b'a' {
+            return true;
+        }
+        pos = i + 1;
+    }
+    false
+}
+
 #[total]
 pub(super) fn plan(s: &[u8], probe: bool, nodes: &[Node]) -> Vec<(usize, bool)>
     ensures plan { replay.Answer (s.now, probe) nodes.now result }
@@ -218,6 +244,9 @@ pub(super) fn plan(s: &[u8], probe: bool, nodes: &[Node]) -> Vec<(usize, bool)>
         return Vec::new();
     }
     if !external::is_external(s, nodes) {
+        return Vec::new();
+    }
+    if !probe && !may_await(s) {
         return Vec::new();
     }
     let hi = nodes.len() - 2;
@@ -280,7 +309,7 @@ pub(super) fn activate(p: &mut Parser)
 #[cfg(test)]
 mod tests {
     use super::{
-        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, pass,
+        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, may_await, mode, node_flag, pass,
         passes, plan, preview, previous, schedule, significant, split_statement,
     };
 
@@ -541,6 +570,27 @@ mod tests {
             assert!(!child_role(b"x == await", parent, 80, true, 80, 1));
             assert!(!child_role(b"x = await", parent, 80, false, 80, 1));
             assert!(!child_role(b"await", parent, 80, true, 0, 0));
+        }
+    }
+
+    #[test]
+    fn await_filter_requires_no_escapes_and_no_literal_prefix() {
+        assert!(!may_await(b""));
+        assert!(!may_await(b"wow; what; w; a"));
+        assert!(may_await(b"await"));
+        assert!(may_await(b"waw"));
+        assert!(may_await(b"\\u0061wait"));
+        assert!(may_await(b"a\\u0077ait"));
+        assert!(may_await(b"/* unrelated */ \\"));
+        for pad in 0..65 {
+            let mut s = Vec::new();
+            for _ in 0..pad {
+                s.push(b'w');
+            }
+            s.push(b'a');
+            assert!(!may_await(&s));
+            s.push(b'w');
+            assert!(may_await(&s));
         }
     }
 

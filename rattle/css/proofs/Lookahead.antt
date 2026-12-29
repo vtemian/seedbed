@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ThisTarget, ℕ, List, length, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌
+mod Lookahead {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_css.crate.needs {𝓁} as needs
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_css.specs.Iteration as it
+from Rattle.seedbed_css.specs.Lookahead use classify-rule
+
+pub parser-links-loop-i-init : needs.parser-links-loop-i-init-goal
+parser-links-loop-i-init known =
+    (grind, grind, it.begin (grind))
+
+pub parser-links-loop-i-preserved : needs.parser-links-loop-i-preserved-goal
+parser-links-loop-i-preserved known =
+    (grind, grind with_elements, it.next known.loop-i.invariant.2 (grind) (grind with_elements))
+
+pub parser-links-returns-clause-exact : needs.parser-links-returns-clause-exact-goal
+parser-links-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.ts.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind with_elements
+
+pub parser-skip-loop-i-init : needs.parser-skip-loop-i-init-goal
+parser-skip-loop-i-init known =
+    (grind, it.begin (grind))
+
+pub parser-skip-loop-i-preserved : needs.parser-skip-loop-i-preserved-goal
+parser-skip-loop-i-preserved known =
+    (grind, it.next known.loop-i.invariant.1 (grind) (grind with_elements))
+
+pub parser-skip-returns-clause-exact : needs.parser-skip-returns-clause-exact-goal
+parser-skip-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.ts.now} known.loop-i.invariant.1 (grind) (grind with_elements) in
+    grind with_elements
+
+pub parser-classify-loop-i-init : needs.parser-classify-loop-i-init-goal
+parser-classify-loop-i-init known =
+    (grind, it.begin (grind))
+
+pub parser-classify-loop-i-preserved : needs.parser-classify-loop-i-preserved-goal
+parser-classify-loop-i-preserved known =
+    (grind, it.next known.loop-i.invariant.1 (grind) (grind with_elements))
+
+pub parser-classify-returns-clause-exact : needs.parser-classify-returns-clause-exact-goal
+parser-classify-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.ts.now} known.loop-i.invariant.1 (grind) (grind with_elements) in
+    grind (with_elements, classify-rule)
+
+pub parser-classify-returns-then-i-value-clause-exact : needs.parser-classify-returns-then-i-value-clause-exact-goal
+parser-classify-returns-then-i-value-clause-exact known =
+    let fixed = it.finish {n = length known.args.ts.now} known.loop-i.invariant.1 (grind) (grind with_elements) in
+    grind (with_elements, classify-rule)
+
+pub parser-classify-returns-then-not-important-clause-exact : needs.parser-classify-returns-then-not-important-clause-exact-goal
+parser-classify-returns-then-not-important-clause-exact known =
+    let fixed = it.finish {n = length known.args.ts.now} known.loop-i.invariant.1 (grind) (grind with_elements) in
+    grind (with_elements, classify-rule)

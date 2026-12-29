@@ -15,6 +15,23 @@ digit b = is_ascii_digit b
 abbrev pub space : ℕ → Bool
 space b = eqb b 9 || eqb b 11 || eqb b 12 || eqb b 32
 
+abbrev pub lead : ℕ → ℕ
+lead b =
+    cond (start_char b) 80 (cond (digit b) 255 (cond (space b) 5 (
+    cond (eqb b 10) 4 (
+    cond (eqb b 40) 21 (
+    cond (eqb b 41) 22 (
+    cond (eqb b 44) 28 (
+    cond (eqb b 46) 25 (
+    cond (eqb b 58) 59 (
+    cond (eqb b 59) 27 (
+    cond (eqb b 64) 60 (
+    cond (eqb b 91) 23 (
+    cond (eqb b 93) 24 (
+    cond (eqb b 123) 19 (
+    cond (eqb b 125) 20 (
+    cond (eqb b 126) 55 0)))))))))))))))
+
 abbrev pub newline : List ℕ → ℕ → ℕ
 newline s i = cond (eqb (get_or s i 0) 13 && eqb (get_or s (i + 1) 0) 10) 2
     (cond (eqb (get_or s i 0) 13 || eqb (get_or s i 0) 10) 1 0)

@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ℕ, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+
+pub run : {A : Type 0} → (A → A) → A → ℕ → A
+run _ x zero = x
+run step x (suc n) = step (run step x n)
+
+abbrev pub Reach : {A : Type 0} → (A → A) → A → ℕ → A → Type 0
+Reach step x bound y = (n : ℕ) × n ≤ bound × run step x n ≡ y
+
+pub begin : {A : Type 0} {step : A → A} {x : A} {i : ℕ} {y : A} → x ≡ y → Reach step x i y
+unfolding run
+begin eq = (0, grind, eq)
+
+pub next : {A : Type 0} {step : A → A} {x y z : A} {i j : ℕ} →
+    Reach step x i y → i < j → step y ≡ z → Reach step x j z
+unfolding run
+next {step} {x} (n, le, eq) lt change =
+    (suc n, grind only (le, lt), grind only (eq, change))
+
+fixed : {A : Type 0} {step : A → A} {x y : A} {n : ℕ} →
+    run step x n ≡ y → step y ≡ y → (m : ℕ) → run step x (n + m) ≡ y
+unfolding run
+fixed {step} {x} {n = n} eq halt zero = grind only (eq)
+fixed {step} {x} {y} {n = n} eq halt (suc m) =
+    let prev = fixed {step = step} {x = x} {n = n} eq halt m in
+    let at : run step x (suc (n + m)) ≡ y = grind only (prev, halt) in
+    grind only (at)
+
+pub finish : {A : Type 0} {step : A → A} {x y : A} {i n : ℕ} →
+    Reach step x i y → i ≤ n → step y ≡ y → run step x n ≡ y
+finish {n = n} (m, lo, eq) hi halt =
+    grind only (fixed eq halt (n - m), lo, hi)
+
+pub preserve : {A : Type 0} (P : A → Type 0) (step : A → A) (x : A) (n : ℕ) →
+    P x → ((y : A) → P y → P (step y)) → P (run step x n)
+unfolding run
+preserve _ _ _ zero initial _ = initial
+preserve P step x (suc n) initial nextStep =
+    nextStep (run step x n) (preserve P step x n initial nextStep)

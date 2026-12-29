@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌, ◌++◌
+from native.List use set, get_or
+from Rattle.seedbed_css.types use lexer-Token as Token
+from Rattle.seedbed_css.specs.Scalar use byte, letter
+from Rattle.seedbed_css.specs.Names use spells
+from Rattle.seedbed_css.specs.Tokens use at
+from Rattle.seedbed_css.specs.Iteration use run
+
+abbrev pub close : ℕ → ℕ
+close k = cond (eqb k 23 || eqb k 6) 24 (cond (eqb k 25) 26 (cond (eqb k 27) 28 0))
+
+abbrev pub link : List Token → ℕ × ℕ × List ℕ → ℕ × ℕ × List ℕ
+link ts p =
+    let i = p.0 in
+    let top = p.1 in
+    let k = (at ts i).kind in
+    let paired = ltb top i && eqb (close (at ts top).kind) k in
+    let parent = get_or p.2 top 0 in
+    cond (ltb i (length ts))
+      (cond (eqb (close k) 0)
+        (i + 1, cond paired parent top, (cond paired (set p.2 top (i + 1)) p.2) ++ [ i + 1 ])
+        (i + 1, i, p.2 ++ [ top ])) p
+
+abbrev pub links : List Token → List ℕ
+links ts = (run (link ts) (0, length ts, []) (length ts)).2
+
+abbrev pub trivia : ℕ → Bool
+trivia k = eqb k 2 || eqb k 3 || eqb k 4
+
+abbrev pub space : List Token → ℕ → ℕ
+space ts i = cond (ltb i (length ts) && trivia (at ts i).kind) (i + 1) i
+
+abbrev pub skip : List Token → ℕ → ℕ
+skip ts i = run (space ts) i (length ts)
+
+abbrev pub stop : List Token → ℕ → Bool
+stop ts i = let k = (at ts i).kind in
+    leb (length ts) i || eqb k 21 || eqb k 28 || eqb k 1
+
+abbrev pub priority : List ℕ → List Token → ℕ → Bool
+priority s ts i =
+    let t = at ts i in
+    let j = skip ts (i + 1) in
+    let word = at ts j in
+    ltb i (length ts) && eqb t.kind 14 && eqb (byte s t.start) 33 &&
+    ltb j (length ts) && eqb word.kind 5 &&
+    spells s word.start word.end [ 105, 109, 112, 111, 114, 116, 97, 110, 116 ] &&
+    stop ts (skip ts (j + 1))
+
+unfoldable pub important : List ℕ → List Token → ℕ → Bool
+important s ts i = priority s ts i
+
+pub important-rule : (s : List ℕ) (ts : List Token) (i : ℕ) → important s ts i ≡ priority s ts i
+unfolding important
+important-rule s ts i = grind
+
+abbrev pub custom : List ℕ → Token → Bool
+custom s t = let a = letter s t.start in
+    ltb t.start (length s) && eqb a.0 45 && ltb a.1 t.end &&
+    ltb a.1 (length s) && eqb (letter s a.1).0 45
+
+abbrev pub bound : List Token → ℕ → ℕ
+bound ts i = cond (ltb i (length ts)) i (length ts)
+
+abbrev pub jump : List Token → List ℕ → ℕ → ℕ
+jump ts jumps i =
+    let next = get_or jumps i 0 in
+    cond (stop ts i || eqb (at ts i).kind 27 || leb next i) i next
+
+abbrev pub valueKind : List ℕ → List Token → List ℕ → ℕ → ℕ → ℕ
+valueKind s ts jumps value i =
+    let next = get_or jumps i 0 in
+    let tail = skip ts next in
+    let whole = eqb value i && (leb next i || stop ts tail || important s ts tail) in
+    cond (stop ts i) 33 (cond (eqb (at ts i).kind 27) (cond whole 33 31) 33)
+
+abbrev pub item : List ℕ → List Token → List ℕ → ℕ → Bool → ℕ
+item s ts jumps i nested =
+    let head = at ts i in
+    let colon = skip ts (i + 1) in
+    let value = skip ts (colon + 1) in
+    let last = run (jump ts jumps) value (length ts) in
+    cond (eqb head.kind 7) 30
+      (cond (eqb head.kind 5 && ltb colon (length ts) && eqb (at ts colon).kind 20)
+        (cond (custom s head) (cond nested 33 40)
+          (cond nested (valueKind s ts jumps value last) 31)) 31)
+
+unfoldable pub classify : List ℕ → List Token → List ℕ → ℕ → Bool → ℕ
+classify s ts jumps i nested = item s ts jumps i nested
+
+pub classify-rule : (s : List ℕ) (ts : List Token) (jumps : List ℕ) (i : ℕ) (nested : Bool) → classify s ts jumps i nested ≡ item s ts jumps i nested
+unfolding classify
+classify-rule s ts jumps i nested = grind

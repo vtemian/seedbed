@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from Prim.Native.Nat use ◌-◌, ◌*◌
+from native.List use get_or
+from Rattle.seedbed_css.specs.Iteration use run, Reach
+
+abbrev pub byte : List ℕ → ℕ → ℕ
+byte s i = get_or s i 0
+
+abbrev pub between : ℕ → ℕ → ℕ → Bool
+between lo b hi = leb lo b && leb b hi
+
+abbrev pub valid : ℕ → ℕ → Bool
+valid min c = between min c 1114111 && (ltb c 55296 || ltb 57343 c)
+
+abbrev pub lead : ℕ → ℕ × ℕ × ℕ
+lead b =
+    cond (between 194 b 223) (2, b - 192, 128)
+      (cond (between 224 b 239) (3, b - 224, 2048) (4, b - 240, 65536))
+
+abbrev pub more : List ℕ → ℕ → ℕ → ℕ × ℕ → ℕ × ℕ
+more s i width p =
+    let b = byte s (i + p.0) in
+    cond (ltb p.0 width && between 128 b 191) (p.0 + 1, p.1 * 64 + (b - 128)) p
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Prefix s i width payload j value = Reach (more s i width) (1, payload) j (j, value)
+
+abbrev pub decode : List ℕ → ℕ → ℕ × ℕ
+decode s i =
+    let b = byte s i in
+    let bad : ℕ × ℕ = (65533, i + 1) in
+    let h = lead b in
+    let p = run (more s i h.0) (1, h.1) h.0 in
+    cond (between 1 b 127) (b, i + 1)
+      (cond (between 194 b 244 && leb (i + h.0) (length s) && eqb p.0 h.0 && valid h.2 p.1)
+          (p.1, i + h.0) bad)
+
+unfoldable pub read : List ℕ → ℕ → ℕ × ℕ
+read s i = decode s i
+
+pub read-rule : (s : List ℕ) (i : ℕ) → read s i ≡ decode s i
+unfolding read
+read-rule s i = grind
+
+abbrev pub newline : ℕ → Bool
+newline b = eqb b 10 || eqb b 12 || eqb b 13
+
+abbrev pub space : ℕ → Bool
+space b = eqb b 9 || eqb b 32 || newline b
+
+abbrev pub after : List ℕ → ℕ → ℕ
+after s i = cond (eqb (byte s i) 13 && eqb (byte s (i + 1)) 10) (i + 2) (i + 1)
+
+abbrev pub hex : ℕ → ℕ
+hex b = cond (between 48 b 57) (b - 48)
+    (cond (between 97 b 102) (b - 87) (cond (between 65 b 70) (b - 55) 16))
+
+abbrev pub digit : List ℕ → ℕ → ℕ × ℕ → ℕ × ℕ
+digit s i p =
+    let d = hex (byte s p.0) in
+    cond (ltb p.0 (length s) && leb p.0 (i + 6) && ltb d 16) (p.0 + 1, p.1 * 16 + d) p
+
+abbrev pub Escape : List ℕ → ℕ → ℕ → ℕ → Type 0
+Escape s i j value = Reach (digit s i) (i + 1, 0) j (j, value)
+
+abbrev pub escaped : List ℕ → ℕ → ℕ × ℕ
+escaped s i =
+    let j = i + 1 in
+    let p = run (digit s i) (j, 0) (length s) in
+    let end = cond (ltb p.0 (length s) && space (byte s p.0)) (after s p.0) p.0 in
+    cond (eqb (byte s i) 92)
+      (cond (eqb j (length s)) (65533, j)
+        (cond (eqb (hex (byte s j)) 16) (read s j) (cond (valid 1 p.1) p.1 65533, end)))
+      (read s i)
+
+unfoldable pub letter : List ℕ → ℕ → ℕ × ℕ
+letter s i = escaped s i
+
+pub letter-rule : (s : List ℕ) (i : ℕ) → letter s i ≡ escaped s i
+unfolding letter
+letter-rule s i = grind

@@ -1,8 +1,11 @@
-from Rattle.core.specs.Text.Utf8 use HasNo, IsFirst, IsUtf8
+from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after, utf8_ended
+from Rattle.core.specs.Text.Utf8 use AreScalars, HasNo, IsFirst, IsUtf8, encode, encode_all
 from Rattle.seedbed_python.types use NullByte, UnexpectedByte, error-LexError as LexError
 from RattleGenerated.Prelude use
-    List, drop, length, take, ℕ, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
-from native.List use get_or
+    List, [], drop, inl, inr, length, take, ℕ, ◌++◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-drop, lengths, take-add, take-append-drop
+from std.List use append_assoc
+from std.Path use subst
 
 abbrev pub Valid : List ℕ → ℕ → ℕ → Type 0
 Valid s start stop =
@@ -16,3 +19,43 @@ FailsAt s i e =
 
 abbrev pub FirstError : List ℕ → ℕ → LexError → Type 0
 FirstError s start e = (i : ℕ) × Valid s start i × FailsAt s i e
+
+after_scalars : (cs rest : List ℕ) → AreScalars cs → IsUtf8 (encode_all cs ++ rest) → IsUtf8 rest
+after_scalars [] rest _ whole = whole
+after_scalars (c ∷ cs) rest valid whole =
+    after_scalars cs rest valid.1
+      (utf8_after c (encode_all cs ++ rest) (valid.0, append_assoc (encode c) (encode_all cs) rest) whole)
+
+shorter : (s : List ℕ) (n : ℕ) → HasNo IsFirst s → HasNo IsFirst (take n s)
+shorter s n bad c tail first = bad c (tail ++ drop n s)
+    (first.0, grind only (first.1, take-append-drop n s, append_assoc (encode c) tail (drop n s)))
+
+nonzero : (s : List ℕ) → 0 < length s → HasNo IsFirst s → ¬ (get_or s 0 0 ≡ 0)
+nonzero [] inside _ _ = absurd (grind only inside)
+nonzero (b ∷ rest) _ bad eq = bad 0 rest (grind, grind only eq)
+
+pub error_bound : (s : List ℕ) (e : LexError) (h : FirstError s 0 e) (j : ℕ) → Valid s 0 j → j ≤ h.0
+error_bound s e (i, before, (inside, inl nul)) j good = grind only (nul.1, good.3 i)
+error_bound s e (i, before, (inside, inr bad)) j good =
+    let order : (j ≤ i) ⊎ (i < j) = grind in
+    elim order [
+      | inl done ↦ done
+      | inr later ↦
+          let rest = take (j - i) (drop i s) in
+          let parts : take (j - 0) (drop 0 s) ≡ encode_all before.2.0 ++ rest =
+              grind only (before.2.2, later, take-add i (j - i) s) in
+          let valid = after_scalars before.2.0 rest before.2.1 (subst IsUtf8 parts good.2) in
+          grind only (good.1, lengths, utf8_ended rest (shorter (drop i s) (j - i) bad.1) valid)
+    ]
+
+kind : (s : List ℕ) (i : ℕ) (e : LexError) → FailsAt s i e →
+    ((get_or s i 0 ≡ 0) → e ≡ NullByte i) × (¬ (get_or s i 0 ≡ 0) → e ≡ UnexpectedByte i)
+kind s i e (inside, inl nul) = grind only nul
+kind s i e (inside, inr bad) =
+    let nz = nonzero (drop i s) (grind only (lengths, inside)) bad.1 in
+    grind only (bad.0, nz, get_or-drop i s 0 0)
+
+pub first_unique : (s : List ℕ) (e f : LexError) → FirstError s 0 e → FirstError s 0 f → e ≡ f
+first_unique s e f a b =
+    let same : a.0 ≡ b.0 = grind only (error_bound s e a b.0 b.1, error_bound s f b a.0 a.1) in
+    grind only (same, kind s a.0 e a.2, kind s b.0 f b.2)

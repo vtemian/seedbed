@@ -1,0 +1,74 @@
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-TokenKind as Kind,
+    Comma, Dot, Equal, UnexpectedByte
+from Rattle.seedbed_python.specs.Names use starts as name
+from Rattle.seedbed_python.specs.Numbers use starts as number
+from Rattle.seedbed_python.specs.Operators use symbol
+from RattleGenerated.Prelude use
+    Err, List, None, Ok, Option, Result, Some, false, true, inl, inr, refl, ℕ,
+    ◌+◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from std.List use [], ◌∷◌, ◌++◌
+from std.Path use subst
+
+abbrev pub Plain : ℕ → Type 0
+Plain b = ¬ (b ≡ 40) × ¬ (b ≡ 91) × ¬ (b ≡ 123) × ¬ (b ≡ 41) ×
+    ¬ (b ≡ 93) × ¬ (b ≡ 125) × ¬ (b ≡ 58) × ¬ (b ≡ 33)
+
+abbrev pub Candidate : List ℕ → ℕ → Type 0
+Candidate s i =
+    let b = get_or s i 0 in
+    Plain b × name b ≡ false × number s i ≡ false ×
+    ¬ (b ≡ 35) × ¬ (b ≡ 10) × ¬ (b ≡ 13) × ¬ (b ≡ 34) × ¬ (b ≡ 39)
+
+unfoldable pub read : List ℕ → ℕ → Option (Kind × ℕ)
+read s i = symbol (get_or s i 0) (get_or s (i + 1) 0) (get_or s (i + 2) 0)
+
+abbrev pub emit : Lexer → Kind → ℕ → Lexer
+emit x k n = record x {
+    pos = x.pos + n; line_has_token = true;
+    tokens = x.tokens ++ [
+        record { kind = k; range = record { start = x.pos; end = x.pos + n } }
+    ]
+}
+
+abbrev ResultStep : Type 0
+ResultStep = Result (Unit {0}) LexError
+
+abbrev pub outcome : Lexer → Option (Kind × ℕ) → Lexer × ResultStep
+outcome x None = (x, Err (UnexpectedByte x.pos))
+outcome x (Some p) = (emit x p.0 p.1, Ok tt)
+
+abbrev pub Step : List ℕ → Lexer → Lexer → ResultStep → Type 0
+Step s x y r = (y, r) ≡ outcome x (read s x.pos)
+
+pub unique : (s : List ℕ) (x y z : Lexer) (r t : ResultStep) →
+    Step s x y r → Step s x z t → y ≡ z × r ≡ t
+unique s x y z r t a b = grind only (a, b)
+
+pub lookup : (s : List ℕ) (i a b c : ℕ) (found : Option (Kind × ℕ)) →
+    a ≡ get_or s i 0 → b ≡ get_or s (i + 1) 0 → c ≡ get_or s (i + 2) 0 →
+    found ≡ symbol a b c → found ≡ read s i
+unfolding read
+lookup s i a b c found first second third h =
+    subst (λ u. found ≡ symbol u (get_or s (i + 1) 0) (get_or s (i + 2) 0)) first
+      (subst (λ v. found ≡ symbol a v (get_or s (i + 2) 0)) second
+        (subst (λ w. found ≡ symbol a b w) third h))
+
+abbrev pub Fast : List ℕ → ℕ → Kind → Type 0
+Fast s i k =
+    let b = get_or s i 0 in
+    let second = get_or s (i + 1) 0 in
+    ((b ≡ 44) × (k ≡ Comma)) ⊎
+    ((b ≡ 46) × ¬ (second ≡ 46) × (k ≡ Dot)) ⊎
+    ((b ≡ 61) × ¬ (second ≡ 61) × (k ≡ Equal))
+
+fast_read : (s : List ℕ) (i : ℕ) (k : Kind) → Fast s i k → read s i ≡ Some (k, 1)
+unfolding read
+fast_read s i k (inl comma) = grind only comma
+fast_read s i k (inr (inl dot)) = grind only dot
+fast_read s i k (inr (inr equal)) = grind only equal
+
+pub fast : (s : List ℕ) (x y : Lexer) (k : Kind) → Fast s x.pos k → y ≡ emit x k 1 →
+    Step s x y (Ok tt)
+fast s x y k hit change = grind only (fast_read s x.pos k hit, change)

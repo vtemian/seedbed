@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ThisTarget, ℕ, List, length, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌
+mod Characters {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_css.crate.needs {𝓁} as needs
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_css.specs.Scalar use read-rule, letter-rule
+use Rattle.seedbed_css.specs.Iteration as it
+
+pub name-scalar-loop-j-init : needs.name-scalar-loop-j-init-goal
+name-scalar-loop-j-init known =
+    (grind, grind, grind, grind, grind, it.begin (grind))
+
+pub name-scalar-loop-j-preserved : needs.name-scalar-loop-j-preserved-goal
+name-scalar-loop-j-preserved known =
+    (grind, grind, grind, grind, grind, it.next known.loop-j.invariant.5 (grind) (grind with_elements))
+
+pub name-scalar-returns-then-not-matches-clause-decoded : needs.name-scalar-returns-then-not-matches-clause-decoded-goal
+name-scalar-returns-then-not-matches-clause-decoded known =
+    let fixed = it.finish {n = known.after-if-b-ge1.value-field-0} known.loop-j.invariant.5 (grind) (grind with_elements) in
+    grind (with_elements, read-rule)
+
+pub name-scalar-returns-then-matches-clause-decoded : needs.name-scalar-returns-then-matches-clause-decoded-goal
+name-scalar-returns-then-matches-clause-decoded known =
+    let fixed = it.finish {n = known.after-if-b-ge1.value-field-0} known.loop-j.invariant.5 (grind) (grind with_elements) in
+    grind (with_elements, read-rule)
+
+pub name-scalar-returns-clause-decoded : needs.name-scalar-returns-clause-decoded-goal
+name-scalar-returns-clause-decoded known =
+    let fixed = it.finish {n = known.after-if-b-ge1.value-field-0} known.loop-j.invariant.5 (grind) (grind with_elements) in
+    grind (with_elements, read-rule)
+
+pub name-letter-loop-j-init : needs.name-letter-loop-j-init-goal
+name-letter-loop-j-init known =
+    (grind, grind, grind, grind, grind, grind, grind, grind, it.begin (grind))
+
+pub name-letter-loop-j-preserved : needs.name-letter-loop-j-preserved-goal
+name-letter-loop-j-preserved known =
+    (grind, grind, grind, grind, grind, grind, grind, grind, it.next known.loop-j.invariant.8 (grind) (grind with_elements))
+
+pub name-letter-returns-clause-decoded : needs.name-letter-returns-clause-decoded-goal
+name-letter-returns-clause-decoded known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-j.invariant.8 (grind) (grind with_elements) in
+    grind (with_elements, letter-rule)
+
+pub name-name_end-loop-i-init : needs.name-name_end-loop-i-init-goal
+name-name_end-loop-i-init known =
+    (grind, grind, it.begin (grind))
+
+pub name-name_end-loop-i-preserved : needs.name-name_end-loop-i-preserved-goal
+name-name_end-loop-i-preserved known =
+    (grind, grind, it.next known.loop-i.invariant.2 (grind) (grind with_elements))
+
+pub name-name_end-returns-clause-maximal : needs.name-name_end-returns-clause-maximal-goal
+name-name_end-returns-clause-maximal known =
+    let end = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind
+
+pub name-spells-loop-j-init : needs.name-spells-loop-j-init-goal
+name-spells-loop-j-init known =
+    (grind, it.begin (grind))
+
+pub name-spells-loop-j-preserved : needs.name-spells-loop-j-preserved-goal
+name-spells-loop-j-preserved known =
+    (grind, it.next known.loop-j.invariant.1 (grind) (grind with_elements))
+
+pub name-spells-returns-then-i-len : needs.name-spells-returns-then-i-len-goal
+name-spells-returns-then-i-len known =
+    let fixed = it.finish {n = length known.args.word.now} known.loop-j.invariant.1 (grind) (grind with_elements) in
+    grind
+
+pub name-spells-returns-then-lower-from : needs.name-spells-returns-then-lower-from-goal
+name-spells-returns-then-lower-from known =
+    let fixed = it.finish {n = length known.args.word.now} known.loop-j.invariant.1 (grind) (grind with_elements) in
+    grind
+
+pub name-spells-returns : needs.name-spells-returns-goal
+name-spells-returns known =
+    let fixed = it.finish {n = length known.args.word.now} known.loop-j.invariant.1 (grind) (grind with_elements) in
+    grind

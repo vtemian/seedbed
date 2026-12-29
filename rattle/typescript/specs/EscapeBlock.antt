@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use
+    Bool, List, [], ◌∷◌, length, ℕ, true, false, cond, eqb, refl, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌↔◌
+from Prim.Native.Nat use ◌-◌
+from native.List use take, drop, length-take_of_le, length-drop, get_or, get_or-drop,
+    get_or-take, get_or-map_of_lt, length-map, replicate
+from std.List use map, zip_with
+from std.Option use some, none
+from Rattle.core.specs.Numbers.Simd use u8, any, leading_unset
+from Rattle.core.specs.Lemmas.Numbers.Simd use none_set, first_is_set, earlier_are_unset, leading_unset-lt
+from Rattle.seedbed_typescript.specs.KeywordEscape use Plain
+
+abbrev slash : ℕ → Bool
+slash x = eqb x 92
+
+abbrev pub mask : List ℕ → ℕ → List Bool
+mask s start = zip_with u8.eq (take 16 (drop start s)) (replicate 16 92)
+
+exact : (xs : List ℕ) → zip_with u8.eq xs (replicate (length xs) 92) ≡ map slash xs
+unfolding zip_with replicate
+exact [] = refl
+exact (_ ∷ xs) = grind only (exact xs)
+
+lane : (s : List ℕ) (start j : ℕ) → start + 16 ≤ length s → j < 16 →
+    get_or (mask s start) j false ≡ eqb (get_or s (start + j) 0) 92
+lane s start j room lt =
+    let xs = take 16 (drop start s) in
+    let size = length-take_of_le 16 (drop start s) (grind only (room, length-drop start s)) in
+    let same : mask s start ≡ map slash xs = rw size at (exact xs) in
+    grind only (same, get_or-map_of_lt xs 0 false j slash (grind only (size, lt)),
+        get_or-take 16 (drop start s) j 0 lt, get_or-drop start s j 0)
+
+clear : (s : List ℕ) (start end : ℕ) → start + 16 ≤ length s → end ≤ start + 16 →
+    ((j : ℕ) → start + j < end → get_or (mask s start) j false ≡ false) → Plain s start end
+clear s start end room limit clean i lo hi =
+    let j = i - start in
+    grind only (lo, clean j (grind only (lo, hi)), lane s start j room (grind only (lo, hi, limit)))
+
+pub hit : (s : List ℕ) (start end i : ℕ) → start + 16 ≤ length s → end ≤ start + 16 →
+    let bits = mask s start in
+    cond (any bits) (some (leading_unset bits)) none ≡ some i →
+    (end ≤ start + i) ↔ Plain s start end
+hit s start end i room limit found =
+    let bits = mask s start in
+    let yes-bit : any bits ≡ true = grind only (found) in
+    let at : i ≡ leading_unset bits = grind only (found, yes-bit) in
+    let xs = take 16 (drop start s) in
+    let size = length-take_of_le 16 (drop start s) (grind only (room, length-drop start s)) in
+    let same : bits ≡ map slash xs = rw size at (exact xs) in
+    let lt : i < 16 = grind only (at, leading_unset-lt bits yes-bit, same, length-map xs slash, size) in
+    (λ after. clear s start end room limit (λ j bound. earlier_are_unset bits j (grind only (at, after, bound))),
+     λ plain. grind only (plain (start + i) (grind), lane s start i room lt, first_is_set bits yes-bit, at))
+
+pub miss : (s : List ℕ) (start end : ℕ) → start + 16 ≤ length s → end ≤ start + 16 →
+    let bits = mask s start in
+    cond (any bits) (some (leading_unset bits)) none ≡ none → Plain s start end
+miss s start end room limit found =
+    clear s start end room limit (λ j _. none_set (mask s start) j (grind only (found)))
