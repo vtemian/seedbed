@@ -4,6 +4,7 @@ pub mod DelimiterExamples
 pub mod Delimiters
 pub mod EndOfInput
 pub mod Future
+pub mod Grammar
 pub mod Identifier
 pub mod Indentation
 pub mod IntDigits
@@ -32,6 +33,7 @@ pub mod PegRules
 pub mod PegRuleExamples
 pub mod PegStability
 pub mod PegSyntax
+pub mod PythonGrammar
 pub mod SourceText
 pub mod Statements
 pub mod StreamExamples

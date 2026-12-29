@@ -6,6 +6,7 @@ from pathlib import Path
 
 import gen_dispatch
 import gen_parser_frames
+import gen_python_peg
 import gen_tree
 import gen_xid
 
@@ -159,12 +160,14 @@ def outputs() -> dict[Path, str]:
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
     fields = gen_tree.FieldsRenderer(definitions).render(set())
     dispatch = ROOT / "src/parser/dispatch.rt"
+    routes = dispatch_contracts(dispatch)
     return {
         ROOT / "src/lexer/xid.rt": xid,
         ROOT / "specs/XidData.antt": xid_data,
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
-        dispatch: dispatch_contracts(dispatch),
+        dispatch: routes,
+        ROOT / "specs/PythonGrammar.antt": gen_python_peg.render(routes),
     }
 
 

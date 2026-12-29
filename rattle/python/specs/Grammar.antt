@@ -1,0 +1,27 @@
+from Rattle.seedbed_python.types use token-Token as Token, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Peg use Reply, Tree, timeout
+use Rattle.seedbed_python.specs.PegRules as rules
+from Rattle.seedbed_python.specs.PegSyntax use bodies, stable
+from Rattle.seedbed_python.specs.PythonGrammar use body, equal, left, leader
+from RattleGenerated.Prelude use List, ℕ, ◌≤◌, ◌≡◌
+
+abbrev pub Action : Type 0 → Type 0
+Action V = Rule → ℕ → ℕ → Tree V → V
+
+mod _ {V : Type 0} (s : List ℕ) (xs : List Token) (build : Action V) where
+  abbrev pub parse : ℕ → Rule → ℕ → Reply V
+  parse = rules.parse equal xs left leader (bodies s xs body) build
+
+  abbrev pub Answer : Rule → ℕ → Reply V → Type 0
+  Answer = rules.Answer equal xs left leader (bodies s xs body) build
+
+  pub parse_mono : (n m : ℕ) → n ≤ m → (r : Rule) (p : ℕ) →
+      ¬ (parse n r p ≡ timeout) → parse m r p ≡ parse n r p
+  parse_mono = rules.parse_mono equal xs left leader (bodies s xs body) build (stable s xs body)
+
+  pub of_fuel : (n : ℕ) (r : Rule) (p : ℕ) (result : Reply V) →
+      ¬ (result ≡ timeout) → parse n r p ≡ result → Answer r p result
+  of_fuel = rules.of_fuel equal xs left leader (bodies s xs body) build (stable s xs body)
+
+  pub unique : (r : Rule) (p : ℕ) (x y : Reply V) → Answer r p x → Answer r p y → x ≡ y
+  unique = rules.unique equal xs left leader (bodies s xs body) build

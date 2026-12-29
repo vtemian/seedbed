@@ -4,32 +4,17 @@ from Rattle.seedbed_python.specs.Peg use
     Tree, Reply, hit, miss, timeout, val, seq, nil, snoc, alt, tok,
     sequence, choice, drive, fatal, many, empty, absent
 from Rattle.seedbed_python.specs.Keywords use codes
-from Rattle.seedbed_python.specs.PegRules use
-    Bodies, Seeds, lookup, keep, reference, run, parse, Answer, of_fuel
+pub from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+pub from Rattle.seedbed_python.specs.PythonGrammar use
+    r_dotted_name as dotted, r_attr as attr, r_name_or_attr as name_or_attr
+from Rattle.seedbed_python.specs.PythonGrammar use equal
+from Rattle.seedbed_python.specs.Grammar use parse, Answer, of_fuel
+from Rattle.seedbed_python.specs.PegRules use Seeds, lookup, keep, reference, run
 from Rattle.seedbed_python.specs.PegSyntax use
-    Syntax, expr, atom, soft, ref, group, choose, next, end, alternative, none, bodies, stable, eval,
+    Syntax, expr, atom, soft, group, choose, next, end, alternative, none, eval,
     ahead, opt, loop, separated, commit
-from RattleGenerated.Prelude use Bool, List, Option, Some, true, false, refl, ℕ, ◌+◌, ◌≡◌
+from RattleGenerated.Prelude use List, true, false, refl, ℕ, ◌+◌, ◌≡◌
 from std.List use [], ◌∷◌, ◌++◌
-
-pub data Rule : Type 0 where
-    dotted : Rule
-    attr : Rule
-    name_or_attr : Rule
-
-abbrev equal : Rule → Rule → Bool
-equal dotted dotted = true
-equal attr attr = true
-equal name_or_attr name_or_attr = true
-equal _ _ = false
-
-abbrev left : Rule → Bool
-left name_or_attr = false
-left _ = true
-
-abbrev leader : Rule → Option Rule
-leader dotted = Some dotted
-leader _ = Some attr
 
 abbrev t : Kind → ℕ → Token
 t k i = record { kind = k; range = record { start = i; end = i + 1 } }
@@ -43,18 +28,6 @@ name = atom (λ token. elim token.kind [ | Name ↦ true | _ ↦ false ]) false
 abbrev dot : Syntax Rule expr
 dot = atom (λ token. elim token.kind [ | Dot ↦ true | _ ↦ false ]) false
 
-abbrev suffix : Rule → Syntax Rule expr
-suffix r = group (next (ref r) (next dot (next name end)))
-
-abbrev grammar : Rule → Syntax Rule expr
-grammar dotted = choose (alternative (suffix dotted) (alternative (group (next name end)) none))
-grammar attr = choose (alternative (suffix name_or_attr) none)
-grammar name_or_attr = choose (alternative (group (next (ref attr) end))
-    (alternative (group (next name end)) none))
-
-abbrev body : Bodies Rule (List ℕ)
-body = bodies [] xs grammar
-
 abbrev build : Rule → ℕ → ℕ → Tree (List ℕ) → List ℕ
 build _ _ _ (alt (suc zero) (seq (snoc nil (tok i)))) = [ i ]
 build _ _ _ (alt zero (seq (snoc nil (val prefix)))) = prefix
@@ -63,7 +36,7 @@ build _ _ _ (alt zero (seq (snoc (snoc (snoc nil (val prefix)) (tok _)) (tok j))
 build _ _ _ _ = []
 
 abbrev parse_name : ℕ → Rule → ℕ → Reply (List ℕ)
-parse_name = parse equal xs left leader body build
+parse_name = parse [] xs build
 
 pub direct : parse_name 1 dotted 0 ≡ hit [ 0, 2, 4 ] 5
 unfolding run lookup keep sequence choice drive eval
@@ -73,8 +46,8 @@ pub indirect : parse_name 2 attr 0 ≡ hit [ 0, 2, 4 ] 5
 unfolding run lookup keep sequence choice drive eval
 indirect = refl
 
-pub eventual : Answer equal xs left leader body build attr 0 (hit [ 0, 2, 4 ] 5)
-eventual = of_fuel equal xs left leader body build (stable [] xs grammar) 2 attr 0 _ (grind) indirect
+pub eventual : Answer [] xs build attr 0 (hit [ 0, 2, 4 ] 5)
+eventual = of_fuel [] xs build 2 attr 0 _ (grind) indirect
 
 pub depth_and_miss :
     (parse_name 0 dotted 0 ≡ timeout) × (parse_name 1 attr 0 ≡ timeout) ×
