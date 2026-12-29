@@ -312,6 +312,9 @@ literal-escape = record {
 
 abbrev pub literal-quoted {𝓁} : literal-quoted-given {𝓁, _}
 literal-quoted = record {
+  loop-s = λ now. now.args.start < now.j × now.j ≤ length now.s.now ×
+      QuotedPrefix now.s.now now.args.start now.args.tagged now.j 0 0;
+  loop-s-measure = λ now. length now.s - now.j;
   loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now ×
       (now.args.tagged ≡ true → now.t.code ≡ 0) ×
       QuotedPrefix now.s.now now.args.start now.args.tagged now.i now.t.code now.t.offset;

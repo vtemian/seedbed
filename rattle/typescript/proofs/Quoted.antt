@@ -6,6 +6,27 @@ use Rattle.seedbed_typescript.specs.QuoteProof as quotes
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use ◌≡◌, ◌+◌
 
+use Rattle.seedbed_typescript.specs.QuoteBlock as block
+
+pub literal-quoted-loop-s-init :
+    needs.literal-quoted-loop-s-init-goal
+literal-quoted-loop-s-init known =
+    (grind, grind, rw known.j.is (rule.begin (grind)))
+
+pub literal-quoted-loop-s-preserved :
+    needs.literal-quoted-loop-s-preserved-goal
+literal-quoted-loop-s-preserved known =
+    (grind, grind, rw known.j-2.is
+        (block.miss known.loop-s.invariant.2 (grind with_elements) (grind)
+            (grind (known.prove, known.first_set.ensures.first, with_elements))))
+
+pub literal-quoted-returns-then-s-quote-clause-trace :
+    needs.literal-quoted-returns-then-s-quote-clause-trace-goal
+literal-quoted-returns-then-s-quote-clause-trace known =
+    let prefix = block.hit known.loop-s.invariant.2 (grind with_elements) (grind) known.in-Some.field-0
+        (grind) (grind (known.prove, known.first_set.ensures.first, known.in-Some.is, with_elements)) in
+    quotes.exact (rule.closed prefix (grind) (grind with_elements) (grind with_elements) (grind) (grind))
+
 pub literal-escape-loop-i-init :
     needs.literal-escape-loop-i-init-goal
 literal-escape-loop-i-init known =
