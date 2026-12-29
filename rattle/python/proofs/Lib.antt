@@ -17,7 +17,13 @@ from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.StringToken as literals
+use Rattle.seedbed_python.specs.Interpolation as interpolated
 from Rattle.seedbed_python.crate.needs use
+    lexer-interpolated_string-scan_text-loop-pos-init-goal,
+    lexer-interpolated_string-scan_text-loop-pos-preserved-goal,
+    lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact-goal,
+    lexer-interpolated_string-scan_text-returns-clause-exact-goal,
+    lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact-goal,
     lexer-string-scan_single-loop-pos-init-goal,
     lexer-string-scan_single-loop-pos-preserved-goal,
     lexer-string-scan_single-returns-then-byte-quote-clause-exact-goal,
@@ -384,6 +390,34 @@ lexer-string-plain_block-loop-i-preserved known =
     (grind default_tactic, λ ok q k quote r h. known.loop-i.invariant.1 (grind default_tactic)
       q k quote r (body.more {j = known.args.pos + known.loop-i.i + 1}
         (grind default_tactic) (grind default_tactic) (grind)))
+
+pub lexer-interpolated_string-scan_text-loop-pos-init {𝓁} :
+    lexer-interpolated_string-scan_text-loop-pos-init-goal {𝓁}
+lexer-interpolated_string-scan_text-loop-pos-init known =
+    (grind default_tactic, λ _ h. h)
+
+pub lexer-interpolated_string-scan_text-loop-pos-preserved {𝓁} :
+    lexer-interpolated_string-scan_text-loop-pos-preserved-goal {𝓁}
+lexer-interpolated_string-scan_text-loop-pos-preserved known =
+    (grind default_tactic, λ r h. known.loop-pos.invariant.1 r
+      (interpolated.more (grind default_tactic)
+        (grind only (known.in_ok-pos.is, known.skip_text_character-pos.ensures.exact)) h))
+
+pub lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact {𝓁} :
+    lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact-goal {𝓁}
+lexer-interpolated_string-scan_text-returns-then-text_stops-clause-exact known =
+    known.loop-pos.invariant.1 _ (interpolated.done (grind default_tactic))
+
+pub lexer-interpolated_string-scan_text-returns-clause-exact {𝓁} :
+    lexer-interpolated_string-scan_text-returns-clause-exact-goal {𝓁}
+lexer-interpolated_string-scan_text-returns-clause-exact known =
+    known.loop-pos.invariant.1 _ (interpolated.done (grind default_tactic))
+
+pub lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact {𝓁} :
+    lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact-goal {𝓁}
+lexer-interpolated_string-scan_text-returns-in_err-pos-clause-exact known =
+    known.loop-pos.invariant.1 _ (interpolated.error (grind default_tactic)
+      (grind only (known.in_err-pos.is, known.skip_text_character-pos.ensures.exact)))
 
 pub lexer-cursor-scan_blanks-loop-pos-preserved {𝓁} : lexer-cursor-scan_blanks-loop-pos-preserved-goal {𝓁}
 lexer-cursor-scan_blanks-loop-pos-preserved known =

@@ -8420,8 +8420,10 @@ def lex_text(target):
 def scan_text(target):
     module = "Rattle.seedbed_python.specs.TextScan"
     invariant = target / "proofs/Invariants.antt"
-    old = "loop-pos = λ now. now.args.start ≤ now.pos;"
-    new = old[:-1] + " ×\n      WalkText now.source.now now.start now.context now.pos now.named;"
+    bound = "now.args.start ≤ now.pos"
+    native = " ×\n      interpolated.Prefix"
+    old = bound + native
+    new = f"({bound} ×\n      WalkText now.source.now now.start now.context now.pos now.named){native}"
     invariant.write_text(f"from {module} use Walk as WalkText\n" + link.replace_once(invariant.read_text(), old, new))
     signature = "fn scan_text(source: &[u8], start: usize, context: Context) -> Result<usize, LexError>"
     current = "known.loop-pos.pos known.loop-pos.named"
@@ -8430,7 +8432,7 @@ def scan_text(target):
         grind only (known.in_ok-pos.is, known.skip_text_character-pos.ensures.model))"""
     paths(target, "lexer/interpolated_string", "scan_text", signature, "TextScan", "Scan", "end_text",
           ("-then-text_stops", "-in_err-pos"), ("source.now", "start", "context"),
-          witnesses=("loop-pos.pos", "loop-pos.named", "loop-pos.invariant.1"), evidence={
+          witnesses=("loop-pos.pos", "loop-pos.named", "loop-pos.invariant.0.1"), evidence={
               "-then-text_stops": f"(inr (inl (grind default_tactic, {stop}, refl)))",
               "-in_err-pos": f"""(inr (inr (known.in_err-pos.field-0, (grind default_tactic, {stop},
         grind only (known.in_err-pos.is, known.skip_text_character-pos.ensures.model)), refl)))""",
@@ -8438,7 +8440,7 @@ def scan_text(target):
           })
     inputs = "known.args.source.now known.args.start known.args.context"
     init = f"begin_text {inputs}"
-    more = f"more_text {inputs} {current} known.in_ok-pos.field-0 known.loop-pos.invariant.1 {step}"
+    more = f"more_text {inputs} {current} known.in_ok-pos.field-0 known.loop-pos.invariant.0.1 {step}"
     scanner_invariants(target, "lexer-interpolated_string-scan_text", module, "text", init, more)
 
 
@@ -8694,15 +8696,7 @@ def scanner_invariants(target, function, module, name, init, more, loop="loop-po
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{name}, more_{name}\n{needs}")
     for ending, proof in (("init", init), ("preserved", more)):
-        goal = f"{function}-{loop}-{ending}"
-        if function.startswith("lexer-string-"):
-            text = extend_string_proof(text, goal, proof)
-            continue
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = (grind default_tactic, {proof})
-"""
+        text = extend_string_proof(text, f"{function}-{loop}-{ending}", proof)
     lib.write_text(text)
 
 
