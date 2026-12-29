@@ -32,6 +32,9 @@ pub mod LeafExamples
 pub mod LeafRules
 pub mod LexerStep
 pub mod Lines
+pub mod ListActions
+pub mod ListResults
+pub mod ListShapes
 pub mod Marks
 pub mod Memo
 pub mod MemoCorrect

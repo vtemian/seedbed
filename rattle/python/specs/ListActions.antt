@@ -1,0 +1,123 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Ast use Node, Value
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use
+    Capture, Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, true, false, ℕ, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev pub Items : Type 0
+Items = Capture Value true
+
+unfoldable pub gather : {A : Type 0} → (Tree Value → List A) → Items → List A → List A
+gather _ nil tail = tail
+gather take (snoc xs t) tail = gather take xs (take t ++ tail)
+
+abbrev pub single : Tree Value → List Node
+single (val (ast.node n)) = [ n ]
+single _ = []
+
+abbrev pub group : Tree Value → List Node
+group (val (ast.nodes ns)) = ns
+group _ = []
+
+abbrev pub middle : Tree Value → List Node
+middle (seq (snoc (snoc (snoc nil _) (val (ast.node n))) _)) = [ n ]
+middle _ = []
+
+abbrev pub key : Tree Value → List (Option Node)
+key (val (ast.pair k _)) = [ k ]
+key _ = []
+
+abbrev pub value : Tree Value → List Node
+value (val (ast.pair _ v)) = [ v ]
+value _ = []
+
+abbrev pub nodesOf : Items → List Node
+nodesOf xs = gather single xs []
+
+abbrev pub pairsOf : Items → Value
+pairsOf xs = ast.pairs (gather key xs []) (gather value xs [])
+
+pub data Plan : Type 0 where
+    repeated : Rule → Plan
+    separated : Rule → Bool → Plan
+    paired : Rule → Bool → Plan
+    slash : Rule → Bool → Plan
+    statements : Plan
+    decorators : Plan
+
+abbrev pub plan : Rule → Option Plan
+plan (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) =
+    Some statements
+plan (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) =
+    Some (separated py.r_import_from_as_name false)
+plan (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) =
+    Some (separated py.r_dotted_as_name false)
+plan (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) =
+    Some decorators
+plan (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) =
+    Some (slash py.r_param_no_default false)
+plan (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) =
+    Some (separated py.r_maybe_star_pattern true)
+plan (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) =
+    Some (paired py.r_key_value_pattern false)
+plan (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) =
+    Some (separated py.r_pattern false)
+plan (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) =
+    Some (paired py.r_keyword_pattern false)
+plan (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) =
+    Some (separated py.r_type_param true)
+plan (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) =
+    Some (separated py.r_star_named_expression true)
+plan (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) =
+    Some (slash py.r_lambda_param_no_default true)
+plan (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) =
+    Some (paired py.r_double_starred_kvpair true)
+plan (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) =
+    Some (repeated py.r_for_if_clause)
+plan (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) =
+    Some (separated py.r_star_target true)
+plan (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) =
+    Some (separated py.r_del_target true)
+plan _ = None
+
+abbrev plain : Bool → Tree Value → Option Items
+plain false (seq (snoc nil (many xs))) = Some xs
+plain true (seq (snoc (snoc nil (many xs)) absent)) = Some xs
+plain true (seq (snoc (snoc nil (many xs)) (present _))) = Some xs
+plain _ _ = None
+
+abbrev pub build : Plan → Tree Value → Value
+build (repeated _) (alt zero (seq (snoc nil (many xs)))) = ast.nodes (nodesOf xs)
+build (separated _ trailing) (alt zero t) = elim (plain trailing t) [
+  | Some xs ↦ ast.nodes (nodesOf xs)
+  | None ↦ ast.none
+]
+build (paired _ trailing) (alt zero t) = elim (plain trailing t) [
+  | Some xs ↦ pairsOf xs
+  | None ↦ ast.none
+]
+build (slash _ _) (alt zero (seq (snoc (snoc (snoc nil (many xs)) (tok _)) (tok _)))) = ast.nodes (nodesOf xs)
+build (slash _ _) (alt (suc zero) (seq (snoc (snoc (snoc nil (many xs)) (tok _)) empty))) = ast.nodes (nodesOf xs)
+build statements (alt zero (seq (snoc nil (many xs)))) = ast.nodes (gather group xs [])
+build decorators (alt zero (seq (snoc nil (many xs)))) = ast.nodes (gather middle xs [])
+build _ _ = ast.none
+
+abbrev pub actions : Action Value → Action Value
+actions next r p q t = elim (plan r) [
+  | Some a ↦ build a t
+  | None ↦ next r p q t
+]
+
+pub selected : (next : Action Value) (r : Rule) (a : Plan) → plan r ≡ Some a →
+    (p q : ℕ) (t : Tree Value) → actions next r p q t ≡ build a t
+selected next r a chosen p q t = grind only chosen
+
+pub unchanged : (next : Action Value) (r : Rule) → plan r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions next r p q t ≡ next r p q t
+unchanged next r other p q t = grind only other
