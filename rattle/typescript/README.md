@@ -2052,15 +2052,16 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty-seven of the 54 goal constructors have separate bodies
+statement series. Thirty-eight of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
-`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence` and `rejected-infix`.
-The other 17 use
+`field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`
+and `type-arguments`.
+The other 16 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2082,7 +2083,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 17 pending child bodies remain.
+structural check rules. The same 16 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4682,8 +4683,24 @@ relates the list run in both directions to an opening angle, a sequence
 of types separated by commas and a closing angle. Each type is checked
 in conditional mode. The grammar includes the empty list, a trailing
 comma, missing delimiters, type errors and the progress check.
-[ArgumentResult](specs/ArgumentResult.antt) covers all four exits of
-`parse_type_arguments`.
+
+[ArgumentGrammar](specs/ArgumentGrammar.antt) separates the list from
+the requested types. An empty list and a trailing comma both stop at
+the closing angle. Only the latter has an earlier type request.
+[ArgumentCorrespondence](specs/ArgumentCorrespondence.antt) preserves
+all requests in both directions. A failed type retains its diagnostic
+and conditional mode. A progress failure retains the successful type
+before the comma. The production proof supplies a conditional type
+derivation for each of these calls. Recovery of missing types in
+speculative expression lists belongs to the separate `probe` goal.
+
+All four exits of `parse_type_arguments` require both
+[ArgumentResult](specs/ArgumentResult.antt) and
+[PhraseResult.TypeArguments](specs/PhraseResult.antt). The second
+postcondition equates the returned state and result with a derivation
+in the recursive grammar at cap 256. Ordinary answers persist at
+larger caps. [Ready](specs/DepthRoom.antt) at phase 0 excludes depth
+exhaustion.
 
 [ReferenceOrigin](specs/ReferenceOrigin.antt) checks the optional keywords,
 import source, attributes and qualification. [ReferenceProduction](specs/ReferenceProduction.antt)
