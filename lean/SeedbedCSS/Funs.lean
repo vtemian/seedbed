@@ -21,6 +21,65 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
+/-- [seedbed_css::escape::whitespace]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 4:0-6:1 -/
+def escape.whitespace (c : Std.U32) : Result Bool := do
+  match c with
+  | 9#uscalar => ok true
+  | 10#uscalar => ok true
+  | 32#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_css::escape::hex_digit]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 8:0-15:1 -/
+def escape.hex_digit (c : Std.U32) : Result (Option Std.U32) := do
+  if 48#u32 <= c
+  then
+    if c <= 57#u32
+    then let i ← c - 48#u32
+         ok (some i)
+    else
+      if 65#u32 <= c
+      then
+        if c <= 70#u32
+        then let i ← c - 55#u32
+             ok (some i)
+        else
+          if 97#u32 <= c
+          then
+            if c <= 102#u32
+            then let i ← c - 87#u32
+                 ok (some i)
+            else ok none
+          else ok none
+      else
+        if 97#u32 <= c
+        then if c <= 102#u32
+             then let i ← c - 87#u32
+                  ok (some i)
+             else ok none
+        else ok none
+  else
+    if 65#u32 <= c
+    then
+      if c <= 70#u32
+      then let i ← c - 55#u32
+           ok (some i)
+      else
+        if 97#u32 <= c
+        then if c <= 102#u32
+             then let i ← c - 87#u32
+                  ok (some i)
+             else ok none
+        else ok none
+    else
+      if 97#u32 <= c
+      then if c <= 102#u32
+           then let i ← c - 87#u32
+                ok (some i)
+           else ok none
+      else ok none
+
 /-- [seedbed_css::input::normalize]:
     Source: 'crates/seedbed_css/src/input.rs', lines 90:0-96:1 -/
 def input.normalize (value : Std.U32) : Result Std.U32 := do
@@ -280,6 +339,77 @@ def identifier.peek
   match o with
   | none => ok { value := 0#u32, next := pos }
   | some s => ok s
+
+/-- [seedbed_css::escape::hex_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 19:4-27:5 -/
+@[rust_loop]
+def escape.hex_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (value : Std.U32)
+  (left : Std.Usize) :
+  Result (Std.Usize × Std.U32)
+  := do
+  if left > 0#usize
+  then
+    let s ← identifier.peek source pos
+    let o ← escape.hex_digit s.value
+    match o with
+    | none => ok (pos, value)
+    | some digit =>
+      let i ← value * 16#u32
+      let value1 ← i + digit
+      let left1 ← left - 1#usize
+      escape.hex_tail_loop source s.next value1 left1
+  else ok (pos, value)
+partial_fixpoint
+
+/-- [seedbed_css::escape::hex_tail]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 17:0-29:1 -/
+def escape.hex_tail
+  (source : Slice Std.U8) (pos : Std.Usize) (value : Std.U32) :
+  Result input.Scalar
+  := do
+  let (pos1, value1) ← escape.hex_tail_loop source pos value 5#usize
+  ok { value := value1, next := pos1 }
+
+/-- [seedbed_css::escape::escape_value]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 31:0-37:1 -/
+def escape.escape_value (c : Std.U32) : Result Std.U32 := do
+  if c = 0#u32
+  then ok 65533#u32
+  else
+    if c > 1114111#u32
+    then ok 65533#u32
+    else
+      let b ←
+        if 55296#u32 <= c
+        then if c <= 57343#u32
+             then ok true
+             else ok false
+        else ok false
+      if b
+      then ok 65533#u32
+      else ok c
+
+/-- [seedbed_css::escape::read_escaped]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 40:0-61:1
+    Visibility: public -/
+def escape.read_escaped
+  (source : Slice Std.U8) (pos : Std.Usize) : Result input.Scalar := do
+  let first ← identifier.peek source pos
+  let o ← escape.hex_digit first.value
+  match o with
+  | none =>
+    if first.value = 0#u32
+    then ok { value := 65533#u32, next := pos }
+    else ok first
+  | some d =>
+    let raw ← escape.hex_tail source first.next d
+    let last ← identifier.peek source raw.next
+    let i ← escape.escape_value raw.value
+    let b ← escape.whitespace last.value
+    if b
+    then ok { last with value := i }
+    else ok { raw with value := i }
 
 /-- [seedbed_css::identifier::between]:
     Source: 'crates/seedbed_css/src/identifier.rs', lines 13:0-15:1 -/

@@ -8,6 +8,7 @@ byte policy, recovery decisions and later grammar layers.
 | Raw bytes and preprocessing | `Spec.CSS.Input.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
 | Leading BOM as trivia | `Spec.CSS.initialBOM` | Open | Open | Lean examples |
 | Identifier lookahead | `Spec.CSS.Identifier` | `starts_identifier` | `peek_zero`, `peek_progress`, `startsIdentifier_live`, `starts_identifier_spec` | Hyphens, Unicode range boundaries, malformed sequences, escapes and EOF |
+| Escaped code points | `Spec.CSS.readEscaped` | `read_escaped` | `hexTail_bounds`, `readEscaped_progress`, `hex_tail_loop_spec`, `read_escaped_spec` | Hex classification for every byte, limits, CRLF, surrogates, malformed input, EOF |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -25,6 +26,11 @@ source NUL, so this sentinel cannot match a live scalar. A backslash at EOF
 starts a valid escape. A backslash before a normalized newline does not.
 The lookahead result precedes token selection. For example, `-->` passes
 the identifier test but the tokenizer must give the CDC token priority.
+
+`read_escaped` starts immediately after a valid backslash. It consumes
+one scalar or up to six hex digits with one optional CSS whitespace scalar.
+At EOF it returns U+FFFD at the same offset. The backslash has already
+advanced the caller. Six digits fit in 24 bits before scalar validation.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem
