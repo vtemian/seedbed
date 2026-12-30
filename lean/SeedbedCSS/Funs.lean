@@ -1087,6 +1087,110 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::scan::special_token]:
+    Source: 'crates/seedbed_css/src/scan.rs', lines 9:0-21:1 -/
+def scan.special_token
+  (source : Slice Std.U8) (start : Std.Usize) (c : Std.U32) :
+  Result (Option token.Token)
+  := do
+  if c = 47#u32
+  then comment.comment_token source start
+  else
+    let b ← quoted.is_quote c
+    if b
+    then quoted.string_token source start
+    else
+      if c = 35#u32
+      then prefixed.prefixed_token source start
+      else
+        if c = 64#u32
+        then prefixed.prefixed_token source start
+        else
+          if c = 45#u32
+          then marker.marker_token source start
+          else
+            if c = 60#u32
+            then marker.marker_token source start
+            else
+              if c = 65279#u32
+              then marker.marker_token source start
+              else ok none
+
+/-- [seedbed_css::scan::numeric_lead]:
+    Source: 'crates/seedbed_css/src/scan.rs', lines 23:0-25:1 -/
+def scan.numeric_lead (c : Std.U32) : Result Bool := do
+  if c = 43#u32
+  then ok true
+  else
+    if c = 45#u32
+    then ok true
+    else if c = 46#u32
+         then ok true
+         else run.digit c
+
+/-- [seedbed_css::token::punctuation]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 44:0-57:1 -/
+def token.punctuation (c : Std.U32) : Result token.CssKind := do
+  match c with
+  | 40#uscalar => ok token.CssKind.OpenParen
+  | 41#uscalar => ok token.CssKind.CloseParen
+  | 91#uscalar => ok token.CssKind.OpenBracket
+  | 93#uscalar => ok token.CssKind.CloseBracket
+  | 123#uscalar => ok token.CssKind.OpenBrace
+  | 125#uscalar => ok token.CssKind.CloseBrace
+  | 58#uscalar => ok token.CssKind.Colon
+  | 59#uscalar => ok token.CssKind.Semicolon
+  | 44#uscalar => ok token.CssKind.Comma
+  | _ => ok token.CssKind.Delim
+
+/-- [seedbed_css::token::fallback_token]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 60:0-81:1
+    Visibility: public -/
+def token.fallback_token
+  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
+  let first ← identifier.peek source start
+  if first.value = 0#u32
+  then
+    let i := Slice.len source
+    let i1 := Slice.len source
+    ok { kind := token.CssKind.Eof, start := i, stop := i1 }
+  else
+    let b ← escape.whitespace first.value
+    if b
+    then
+      let i ← run.run_end source first.next run.CssRun.Spaces
+      ok { kind := token.CssKind.Whitespace, start, stop := i }
+    else
+      let ck ← token.punctuation first.value
+      ok { kind := ck, start, stop := first.next }
+
+/-- [seedbed_css::scan::scan]:
+    Source: 'crates/seedbed_css/src/scan.rs', lines 28:0-42:1
+    Visibility: public -/
+def scan.scan
+  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
+  let s ← identifier.peek source start
+  let o ← scan.special_token source start s.value
+  match o with
+  | none =>
+    let b ← scan.numeric_lead s.value
+    if b
+    then
+      let o1 ← number.numeric_token source start
+      match o1 with
+      | none =>
+        let o2 ← ident.ident_like source start
+        match o2 with
+        | none => token.fallback_token source start
+        | some t => ok t
+      | some t => ok t
+    else
+      let o1 ← ident.ident_like source start
+      match o1 with
+      | none => token.fallback_token source start
+      | some t => ok t
+  | some t => ok t
+
 /-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
     Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
     Visibility: public -/
@@ -1159,41 +1263,5 @@ def token.Token.Insts.CoreCloneClone : core.clone.Clone token.Token := {
 def token.Token.Insts.CoreMarkerCopy : core.marker.Copy token.Token := {
   cloneInst := token.Token.Insts.CoreCloneClone
 }
-
-/-- [seedbed_css::token::punctuation]:
-    Source: 'crates/seedbed_css/src/token.rs', lines 44:0-57:1 -/
-def token.punctuation (c : Std.U32) : Result token.CssKind := do
-  match c with
-  | 40#uscalar => ok token.CssKind.OpenParen
-  | 41#uscalar => ok token.CssKind.CloseParen
-  | 91#uscalar => ok token.CssKind.OpenBracket
-  | 93#uscalar => ok token.CssKind.CloseBracket
-  | 123#uscalar => ok token.CssKind.OpenBrace
-  | 125#uscalar => ok token.CssKind.CloseBrace
-  | 58#uscalar => ok token.CssKind.Colon
-  | 59#uscalar => ok token.CssKind.Semicolon
-  | 44#uscalar => ok token.CssKind.Comma
-  | _ => ok token.CssKind.Delim
-
-/-- [seedbed_css::token::fallback_token]:
-    Source: 'crates/seedbed_css/src/token.rs', lines 60:0-81:1
-    Visibility: public -/
-def token.fallback_token
-  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
-  let first ← identifier.peek source start
-  if first.value = 0#u32
-  then
-    let i := Slice.len source
-    let i1 := Slice.len source
-    ok { kind := token.CssKind.Eof, start := i, stop := i1 }
-  else
-    let b ← escape.whitespace first.value
-    if b
-    then
-      let i ← run.run_end source first.next run.CssRun.Spaces
-      ok { kind := token.CssKind.Whitespace, start, stop := i }
-    else
-      let ck ← token.punctuation first.value
-      ok { kind := ck, start, stop := first.next }
 
 end seedbed_css
