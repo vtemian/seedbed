@@ -1,0 +1,202 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.AstMeaning as ast
+use Rattle.seedbed_python.specs.RuleAgreement as agreement
+use Rattle.seedbed_python.specs.Ast as syntax
+use Rattle.seedbed_python.specs.LanguageStep as step
+use Rattle.seedbed_python.specs.LanguageFile as file
+use Rattle.seedbed_python.specs.ListActions as lists
+from Rattle.seedbed_python.types use token-Token as Token, EndOfFile, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.types use tree-Tree as Arena, tree-NodeId as Id, parser-Hit as Hit
+from Rattle.seedbed_python.specs.Ast use Node, Value, nodes, node, children, moduleNode
+from Rattle.seedbed_python.specs.Grammar use fuel
+from Rattle.seedbed_python.specs.Language use parse, result, File, exact, accepted, agrees, ends_iff
+from Rattle.seedbed_python.specs.ParserInput use filtered, Has, Ends
+from Rattle.seedbed_python.specs.Peg use
+    Capture, Tree, Reader, Reply, hit, miss, fatal, timeout, cutMiss, many, nil, snoc,
+    drive, collected, repeat, sequence, choice, select, val
+from Rattle.seedbed_python.specs.ListActions use gather
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_file, r_statements, r_statement
+from RattleGenerated.Prelude use
+    Bool, List, false, true, Ok, Some, cond, ltb, length, ℕ, refl, ⊤, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from std.List use [], ◌∷◌
+from std.Path use subst, sym, ◌∙◌
+
+abbrev pub Repeated : {V : Type 0} → Reply (Tree V) → Type 0
+Repeated (hit (many (snoc _ _)) _) = ⊤
+Repeated (hit _ _) = ⊥
+Repeated _ = ⊤
+
+mod _ {V : Type 0} (f : Reader V) where
+  abbrev collect : ℕ → Capture V true → Reader V
+  collect = drive (λ _ i. f i) (λ a t _. snoc a t) (collected true)
+
+  collected_shape : (a : Capture V true) (p : ℕ) → Repeated (collected true a p)
+  collected_shape nil _ = tt
+  collected_shape (snoc _ _) _ = tt
+
+  advance : (b : Bool) {x y : Reply (Tree V)} →
+      Repeated x → Repeated y → Repeated (cond b x y)
+  advance true ok _ = ok
+  advance false _ done = done
+
+  next : (v : Reply (Tree V)) {k : Tree V → ℕ → Reply (Tree V)} {stop : Reply (Tree V)} →
+      ((t : Tree V) (q : ℕ) → Repeated (k t q)) → Repeated stop → Repeated (select v k stop stop)
+  next (hit t i) ok _ = ok t i
+  next miss _ done = done
+  next cutMiss _ done = done
+  next fatal _ _ = tt
+  next timeout _ _ = tt
+
+  collecting : (n : ℕ) (a : Capture V true) (p : ℕ) → Repeated (collect n a p)
+  unfolding drive
+  collecting zero _ _ = tt
+  collecting (suc n) a p =
+      let done = collected_shape a p in
+      next (f p) (λ t i. advance (ltb p i) (collecting n (snoc a t) i) done) done
+
+  pub repeated : (xs : List Token) (p : ℕ) → Repeated (repeat xs true f p)
+  repeated xs p = collecting (suc (length xs)) nil p
+
+abbrev pub rows : Reply (Tree Value) → Reply Value
+rows (hit (many ts) q) = hit (nodes (lists.gather lists.group ts [])) q
+rows (hit _ q) = hit syntax.none q
+rows miss = miss
+rows cutMiss = miss
+rows fatal = fatal
+rows timeout = timeout
+
+abbrev pub series : List Token → Reader Value → ℕ → Reply Value
+series xs f p = rows (repeat xs true f p)
+
+pub nonempty : (xs : List Token) (f : Reader Value) (p q : ℕ) (v : Value) →
+    series xs f p ≡ hit v q → (ts : lists.Items) × (last : Tree Value) ×
+      repeat xs true f p ≡ hit (many (snoc ts last)) q ×
+      v ≡ nodes (lists.gather lists.group (snoc ts last) [])
+nonempty xs f p q v h = shape (repeat xs true f p) (repeated f xs p) h
+  where
+    shape : (out : Reply (Tree Value)) → Repeated out → rows out ≡ hit v q →
+        (ts : lists.Items) × (last : Tree Value) × out ≡ hit (many (snoc ts last)) q ×
+        v ≡ nodes (lists.gather lists.group (snoc ts last) [])
+    shape (hit (many (snoc ts last)) i) _ seen = (ts, last, grind only seen, grind only seen)
+    shape (hit _ _) bad _ = absurd bad
+    shape _ _ bad = absurd (grind only bad)
+
+mod _ (s : List ℕ) (xs : List Token) where
+  reduce : (f : Rule → ℕ → Reply Value) (p : ℕ) →
+      step.expand s xs f r_statements p ≡ series xs (step.calls f r_statement) p
+  unfolding eval choice sequence
+  reduce f p = cases (repeat xs true (step.calls f r_statement) p) refl
+    where
+      cases : (out : Reply (Tree Value)) → repeat xs true (step.calls f r_statement) p ≡ out →
+          step.expand s xs f r_statements p ≡ rows out
+      cases (hit (many ts) q) h = grind only h
+      cases (hit t q) h = grind only h
+      cases miss h = grind only h
+      cases cutMiss h = grind only h
+      cases fatal h = grind only h
+      cases timeout h = grind only h
+
+  pub statements : (n p : ℕ) → parse s xs (suc n) r_statements p ≡
+      series xs (step.calls (parse s xs n) r_statement) p
+  statements n p = step.step s xs n r_statements p refl ∙ reduce (parse s xs n) p
+
+  pub settled : (p : ℕ) → p ≤ length xs →
+      result s xs r_statements p ≡ series xs (step.calls (result s xs) r_statement) p
+  settled p valid = step.settled s xs r_statements p valid refl ∙ reduce (result s xs) p
+
+  pub parsed : (n p : ℕ) (v : Value) (q : ℕ) →
+      parse s xs n r_statements p ≡ hit v q → (ns : List Node) × v ≡ nodes ns
+  unfolding run
+  parsed zero _ _ _ h = absurd (grind only h)
+  parsed (suc n) p v q h =
+      let f = step.calls (parse s xs n) r_statement in
+      let items = nonempty xs f p q v (sym (statements n p) ∙ h) in
+      (lists.gather lists.group (snoc items.0 items.1) [], items.3)
+
+  pub no_cut : (n p : ℕ) → ¬ (parse s xs n r_statements p ≡ cutMiss)
+  unfolding run
+  no_cut zero p h = absurd (grind only h)
+  no_cut (suc n) p h = absurd (grind only (h, statements n p))
+
+  pub exhausted : (n : ℕ) → parse s xs n r_statements 0 ≡ timeout → parse s xs n r_file 0 ≡ timeout
+  exhausted n h = step.less s xs n (suc n) r_file 0 grind (grind only (file.step s xs n, h))
+
+  pub matched : (n : ℕ) (v : Value) (q : ℕ) →
+      parse s xs n r_file 0 ≡ hit v q → (ns : List Node) × v ≡ node (moduleNode (children ns))
+  unfolding run children
+  matched zero _ _ h = absurd (grind only h)
+  matched (suc n) v q h =
+      let end = sym (file.step s xs n) ∙ h in
+      finish (parse s xs n r_statements 0) refl end
+    where
+      finish : (out : Reply Value) → parse s xs n r_statements 0 ≡ out → file.finish xs out ≡ hit v q →
+          (ns : List Node) × v ≡ node (moduleNode (children ns))
+      finish (hit value i) found eq =
+          let decoded = parsed n 0 value i found in
+          (decoded.0, grind only (decoded.1, eq))
+      finish miss _ eq = ([], grind only eq)
+      finish cutMiss bad _ = absurd (no_cut n 0 bad)
+      finish fatal _ eq = absurd (grind only eq)
+      finish timeout _ eq = absurd (grind only eq)
+
+  pub module_shape : (n : ℕ) (v : Node) (q : ℕ) →
+      parse s xs n r_file 0 ≡ hit (node v) q → (ns : List Node) × v ≡ moduleNode (children ns)
+  module_shape n v q h =
+      let m = matched n (node v) q h in
+      (m.0, grind only m.1)
+
+mod _ (s : List ℕ) (raw : List Token) where
+  pub normalized : (v : Value) (q : ℕ) → File s raw (hit v q) →
+      (ns : List Node) × v ≡ node (moduleNode (children ns))
+  normalized v q ok =
+      let xs = filtered raw in
+      matched s xs (fuel xs) v q (grind only ((exact s raw (hit v q)).0 ok))
+
+  abbrev pub Module : Arena → Hit Id → Type 0
+  Module a z =
+      let xs = filtered raw in
+      (ns : List Node) × File s raw (hit (node (moduleNode (children ns))) z.end) ×
+      ast.Means a z.value (moduleNode (children ns)) × z.value.field-0 < length a.nodes ×
+      0 < z.end × z.end ≤ length xs × Has xs (z.end - 1) EndOfFile
+
+  pub agreement_iff : (d : ℕ) (a : Arena) (z : Hit Id) → Ends (filtered raw) →
+      agreement.NodeAgrees s (filtered raw) (actions.action s (filtered raw)) r_file 0 d a (Ok (Some z)) ↔
+      Module a z
+  agreement_iff d a z last =
+      let xs = filtered raw in
+      let build = actions.action s xs in
+      let seen = (ends_iff xs).1 last in
+      (λ h.
+        let u = agreement.unpack s xs build r_file 0 d a z h in
+        let hitNode = hit (node u.0) z.end in
+        let found = (agrees s xs r_file 0 hitNode grind).0 u.1 in
+        let parsed = (exact s raw hitNode).1 (grind only (found, seen)) in
+        let bounds = accepted s raw (node u.0) z.end parsed in
+        let ns = module_shape s xs (fuel xs) u.0 z.end found in
+        (ns.0, subst (λ n. File s raw (hit (node n) z.end)) ns.1 parsed,
+          subst (ast.Means a z.value) ns.1 u.2, ast.in_bounds a z.value u.0 u.2,
+          bounds.1, bounds.2, bounds.3),
+       λ m.
+        let root = moduleNode (children m.0) in
+        let out = hit (node root) z.end in
+        let parsed = (exact s raw out).0 m.1 in
+        agreement.found s xs build r_file 0 d a z root
+          ((agrees s xs r_file 0 out grind).1 (grind only (parsed, seen))) m.2)
+
+abbrev batch : Node → Node → Node → Reply (Tree Value) → Reader Value
+batch a b _ _ zero = hit (val (nodes [ a, b ])) 1
+batch _ _ c _ (suc zero) = hit (val (nodes [ c ])) 2
+batch _ _ _ out _ = out
+
+pub batches : (x y : Token) (a b c : Node) →
+    let run = series [ x, y ] in
+    let read = batch a b c in
+    run (read miss) 0 ≡ hit (nodes [ a, b, c ]) 2 ×
+    run (read cutMiss) 0 ≡ hit (nodes [ a, b, c ]) 2 ×
+    run (read fatal) 0 ≡ fatal × run (read timeout) 0 ≡ timeout ×
+    run (read miss) 2 ≡ miss × run (λ i. hit (val (nodes [ a ])) i) 0 ≡ miss
+unfolding drive gather
+batches _ _ _ _ _ = (refl, refl, refl, refl, refl, refl)
