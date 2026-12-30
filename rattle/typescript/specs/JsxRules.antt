@@ -8,10 +8,11 @@ from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
 from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
 from Rattle.seedbed_typescript.specs.Prediction use Angle, TagAngle, Adjacent, overlap
 from Rattle.seedbed_typescript.specs.JsxOpeningError use Diagnosis
+use Rattle.seedbed_typescript.specs.JsxParent as parent
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
 from Rattle.seedbed_typescript.specs.JsxTokens use Opened, MissingDots, End, AttributeString, Priority, TagName, Stop,
-    list-mark, TextAt, TextEnd, TextStart, unclosed, ChildError, Closing, ArgumentError, leave, Finish
+    list-mark, TextAt, TextEnd, TextStart, unclosed, Closing, ArgumentError, leave, Finish
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty as absent-call, seq, jsx-element, type-arguments
 
 pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → Type 0 where
@@ -77,7 +78,7 @@ pub data Children (location : ℕ × ℕ × ℕ) (fragment : Bool) (a : Parser) 
         e ≡ unclosed location.0 fragment → Children location fragment a b (Err e)
     close-tag : {b : Parser} → Forest a b → Closing b → Children location fragment a b (Ok tt)
     child-error : {p b : Parser} {err e : Diagnostic} → Forest a p → Child p b (Err err) →
-        ChildError b (unclosed location.0 fragment) err e → Children location fragment a b (Err e)
+        parent.Error (unclosed location.0 fragment, location.1, location.2) p b err e → Children location fragment a b (Err e)
     text-eof : {p b : Parser} {problem : Option Diagnostic} {e : Diagnostic} → Forest a p → TextAt p →
         TextEnd p.source.now p.end (length p.source.now) problem → Reset p (length p.source.now) b →
         e ≡ unclosed location.0 fragment → Children location fragment a b (Err e)

@@ -489,6 +489,8 @@ fn children(p: &mut Parser, name: usize, fragment: bool, first: usize, last: usi
     let missing = Diagnostic { code: if fragment { 17014 } else { 17008 }, offset: name };
     loop {
         let start = p.end;
+        let child = Mark { first: p.nodes.len(), start };
+        let depth = p.depth;
         if start >= p.source.len() {
             return Err(missing);
         }
@@ -497,11 +499,11 @@ fn children(p: &mut Parser, name: usize, fragment: bool, first: usize, last: usi
                 return Ok(());
             }
             if let Err(error) = parse_jsx(p) {
-                return Err(child_error(p, missing, error));
+                return Err(nested_error(p, missing, first, last, child, depth, error));
             }
         } else if p.source[start] == b'{' {
             if let Err(error) = jsx_expression(p, false, false) {
-                return Err(child_error(p, missing, error));
+                return Err(nested_error(p, missing, first, last, child, depth, error));
             }
         } else {
             let (end, error) = text_end(p.source, start);

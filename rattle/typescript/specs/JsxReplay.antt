@@ -8,7 +8,8 @@ from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, same, j
 from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
 from Rattle.seedbed_typescript.specs.ArgumentReplay use list as arguments
 from Rattle.seedbed_typescript.specs.ItemReplay use body
-from Rattle.seedbed_typescript.specs.JsxTokens use Finish, child-failed, close-failed, closing
+use Rattle.seedbed_typescript.specs.JsxParent as parent
+from Rattle.seedbed_typescript.specs.JsxTokens use unclosed, Finish, child-failed, close-failed, closing
 from Rattle.seedbed_typescript.specs.JsxRules use Container, opening, vacant, ellipsis, absent, invalid, populated,
     Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key, bare, initialized, Prefix, empty, append,
     Attributes, failed, blocked, done, Child, nested, interpolation, content, Forest, start, more, Children, eof,
@@ -86,9 +87,11 @@ children : {lo hi : ℕ} {n : ℕ × ℕ × ℕ} {f : Bool} {a b : Parser} {r : 
     (u : Children hi n f a b r) × Carries (ChildrenCalls lo d) (ChildrenCalls hi u)
 children h _ (eof pre bound err) = let before = forest h pre in (eof before.0 bound err, before.1)
 children h _ (close-tag pre test) = let before = forest h pre in (close-tag before.0 test, before.1)
-children h clear (child-error {err = err} pre d answer) =
+children {n = n} {f = f} {b = b} h clear (child-error {p = p} {err = err} {e = e} pre d answer) =
     let ok : ¬ (err.code ≡ 2321) = λ limit.
-        let eq = answer.1 (λ u. u.0 limit) in clear (grind only (eq, limit)) in
+        let eq = parent.exhaustion {owner = (unclosed n.0 f, n.1, n.2)} {p = p} {b = b}
+            {err = err} {answer = e} answer limit in
+        clear (grind only (eq, limit)) in
     let before = forest h pre in let moved = child h ok d in
     (child-error before.0 moved.0 answer, join before.1 moved.1)
 children h _ (text-eof pre test run reset err) =

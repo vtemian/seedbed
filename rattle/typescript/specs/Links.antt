@@ -1,3 +1,4 @@
+use Rattle.seedbed_typescript.specs.JsxParent as jsx-parent
 pub from Rattle.seedbed_typescript.specs.Derivations 256 use Local, Needs, Run, node
 pub from Rattle.seedbed_typescript.specs.UnionRules 256 use ConstituentCalls, UnionCalls, TypeHeadCalls, TypeCalls
 pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Components, TypePrefixCalls, SeparatedCalls
@@ -389,7 +390,7 @@ jsx-paired h angle start kids finish =
     checked-jsx (jsx.paired-element h.0 angle start kids.0 finish) (h.1, kids.1)
 
 pub jsx-child-error : {n : ℕ × ℕ × ℕ} {f : Bool} {a p b : Parser} {err e : Diagnostic} → Forest a p →
-    JsxChild p b (Err err) → jsx.ChildError b (jsx.unclosed n.0 f) err e → JsxChildren n f a b (Err e)
+    JsxChild p b (Err err) → jsx-parent.Error (jsx.unclosed n.0 f, n.1, n.2) p b err e → JsxChildren n f a b (Err e)
 jsx-child-error pre child err = (jsx.child-error pre.0 child.0 err, (pre.1, child.1))
 
 pub jsx-stalled : {n : ℕ × ℕ × ℕ} {before : ℕ} {f : Bool} {a b : Parser} {e : Diagnostic} → JsxChildStep a before b →
