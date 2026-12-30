@@ -12,7 +12,7 @@ invalid fields, future features and complex patterns. In particular, the
 field check belongs between the literal checks and the two tree checks.
 The earlier six-check description omits this step.
 
-The current parser copies significant tokens into a second vector, reserves
+The reference parser copies significant tokens into a second vector, reserves
 `n + n / 8` full nodes for `n` significant tokens and initializes a 20-byte
 memo row at each position. The primary and expression slots occupy 16 bytes.
 The other 4 bytes select an optional 96-byte row for the remaining rules.
@@ -32,7 +32,7 @@ table is a requirement until the proof column identifies its witness.
 | Area | Required result | Rust | Lean proof | Tests and measurements |
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
-| Memo | Eight bytes per common row, lossless promotion and sharing | Original layout | Logical reads and writes, single-entry encoding model | Lean boundary examples, Rust packing open |
+| Memo | Eight bytes per common row, lossless promotion and sharing | Two 32-bit words with full rows for exceptions. Sharing remains a trial. | `direct_code_spec`, `decode_direct_spec`, `promote_spec`, `extra_index_spec`, `memo_get_exact`, `memo_put_frame` | Boundary and stack tests, differential runs, shadow table and timings below |
 | Token storage | Twelve bytes per common token, exact filter and wide spans | Open | Open | Open |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
@@ -236,15 +236,15 @@ batch scanner can test direct digit dispatch before the number parser.
 
 `LogicalRow` gives the result for each of the 14 memoized rules.
 `MemoTable.val` supplies the token position when decoding each row so
-that a future compact entry can store a relative length. The original
+that a compact entry can store a relative length. The original
 layout ignores this argument and keeps the absolute end.
 
 `memo_get_exact` still characterizes reads at any position, including
 out-of-bounds reads, without assuming valid storage. On a valid table
 `extra_index_spec` proves that allocating an extra row preserves all
 logical entries. `memo_put_stored` changes only the requested position
-and rule. These results cover the original 20-byte rows. Packing also
-requires proving that promotion copies the existing entries exactly.
+and rule. These statements apply to both layouts through their respective
+decoders.
 
 The [entry model](../lean/Proofs/Parser/MemoCode.lean) reserves zero
 for an unknown result and one for a failed match. A match uses
@@ -261,5 +261,260 @@ covers arbitrary words, including ones no encoder emits. In particular
 any decoded match has an end below 4,294,967,294, the limit for storing
 an end in the original slot. The examples check the last full block,
 the length boundary, an earlier end and out-of-range positions and IDs.
-These are Lean model results. The Rust bridge and promotion proof remain
-open.
+
+### Two-word trial
+
+The first Rust trial uses an eight-byte `MemoRow` for `Primary` and
+`Expression`. A high bit in the primary word switches the whole row to
+wide storage. The second word then holds a zero-based index into a vector
+of 112-byte rows. The new row receives both direct answers and twelve
+unknowns before the update. Each position can promote at most once.
+
+On Spark, Charon and Aeneas translated the trial in `py-aebc56-memorust`.
+The generated functions took 293 seconds to build. The focused build
+`py-aebc56-memoproof3` checked the following results with warnings as
+errors.
+
+* `direct_code_spec` and `decode_direct_spec` relate the translated
+  encoder and decoder to the entry model for arbitrary inputs.
+* `write_direct_spec` describes every successful inline write.
+  `stored_direct` rules out a loss when a direct answer moves to a slot.
+* `promote_spec` establishes equality of the complete logical rows.
+  `extra_index_spec` extends this to the table and preserves the
+  ownership and bounds of every link.
+* `memo_get_exact` and `memo_put_stored` establish reads and updates at
+  the boundary used by the grammar proofs. The original end limit applies
+  to the wide slots. No new limit applies to a file or a byte span.
+
+The 266 library tests passed, including a 1,027-token primary chain
+that grows through the spill boundary. Fresh rows exercise a high node
+ID, an earlier end and a length of 1,024 in either order of the two rules.
+
+An untimed differential build on Spark (`py-aebc56-memobuild2`) added
+only `Debug` derivations to private copies of the reference and candidate
+public types. It compared the complete printed representations of
+`tokenize`, `parse`, `check` on successful trees and `parse_checked`.
+This includes speculative nodes, list buffers, byte spans, error variants
+and offsets. They agreed on the six accepted file sets, all 2,940 Python
+fixtures and 368 adversarial cases. For tokenizable fixtures up to 4,096
+bytes the comparison also included `parse_rule` under all 199 rules.
+The adversarial cases include deep nesting, chain lengths around the
+relative length limit, malformed calls and decimal digit limits.
+
+A separate instrumented build checked all 14 reads at each updated
+position after each write and at every position after parsing. The flat
+reference stored an ordinary slot per rule. The 41,647,199 writes over
+43,788,502 significant positions agreed. The last column below simulates
+the sharing policy in `tools/perf/packed/memo.rt` in write order. It keeps
+a pending `BitwiseOr` in an empty second word if the code fits 30 bits
+and shares it with `Expression` only on complete equality. Later writes
+can still require promotion.
+
+| Corpus | Significant positions | Original wide rows | Two-word wide rows | Simulated with sharing |
+| --- | ---: | ---: | ---: | ---: |
+| CPython Lib | 6,073,369 | 222,107 | 222,107 | 119,592 |
+| Django | 2,801,577 | 98,786 | 98,786 | 69,445 |
+| pandas | 3,717,046 | 175,840 | 175,853 | 104,380 |
+| SymPy | 5,529,034 | 419,811 | 419,868 | 161,487 |
+| PyTorch | 12,179,552 | 529,909 | 529,954 | 303,393 |
+| Home Assistant | 13,487,924 | 819,022 | 819,108 | 470,327 |
+
+Across files, the final initialized lengths times element sizes total
+1,093,255,640 bytes for the reference and 604,063,728 for the two-word
+trial. Sharing would give 487,913,904 bytes. These totals exclude unused
+capacity and count each row once even when updated many times.
+
+On the four-file DHAT workload the trial kept 9,352 allocations and
+reduced the total from 12,562,052 bytes to 12,135,560. The streaming
+executable shrank from 740,512 to 740,112 bytes. Callgrind instructions
+on the streaming sample increased from 9,888,473 to 10,392,966.
+
+### Cost of writes
+
+`py-aebc56-memomatrix` compared untrained release builds on Spark CPU 19
+in the exclusive benchmark queue. Each of ten rounds rotated all five
+streaming executables in path order after one warmup. Add the times of
+the six corpora in each round, then divide by the reference for that round.
+The times include destruction. In the separate ABBA BAAB stage test on
+the standard library, the two-word trial raised median parse time on
+supplied tokens from 108.20 to 124.08 ms.
+
+| Variant | Median total ms | Median time change | Range of paired changes |
+| --- | ---: | ---: | ---: |
+| Reference | 1,515.89 | — | — |
+| Two words | 1,612.47 | +6.36% | +4.68% to +7.63% |
+| Reserve one wide row per eight positions | 1,621.83 | +6.68% | +5.19% to +8.64% |
+| Also inline five helpers | 1,533.06 | +1.25% | −0.68% to +1.92% |
+| Also move wide writes to a separate function | 1,531.26 | +1.00% | −0.90% to +2.20% |
+
+Only 313 files needed more than one wide row per eight positions.
+The five helpers were `memo_get`, `memo_put`, `direct_code`,
+`decode_direct` and `write_direct`. Forcing these calls inline reduced
+Callgrind instructions from 10,392,927 to 10,095,236. Median peak RSS
+with inlining fell on every corpus, including 31,680 to 28,724 KiB on
+PyTorch. Moving the wide write out of line increased the instruction
+count to 10,137,270. All three additional trials passed the 266 library
+tests in a separate copy of the Rust source.
+
+The next Spark run, `py-aebc56-memotrials`, rotated seven executables
+over seven rounds with the same scope. Each alternative started with
+the five inlined helpers and the smaller reservation. The fixed-rule
+trial also inlined `remember`, `left_recursive` and `grow`. The match-first
+trial tested for a code of at least two before testing for a failure.
+The cold trial moved `extra_index` out of line on top of that change.
+Sharing used the two tags for `BitwiseOr` and equal answers described
+above. The combined trial used all these changes.
+
+| Variant | Median total ms | Median time change | Range of paired changes |
+| --- | ---: | ---: | ---: |
+| Reference | 1,520.60 | — | — |
+| Five inlined helpers | 1,532.66 | +0.79% | −0.43% to +1.38% |
+| Fixed-rule calls | 1,517.94 | −0.15% | −1.21% to +0.36% |
+| Match first | 1,539.21 | +1.18% | +0.31% to +2.06% |
+| Match first and cold allocation | 1,525.03 | +0.18% | −0.55% to +1.07% |
+| Sharing | 1,538.19 | +1.16% | +0.48% to +1.84% |
+| Combined | 1,512.43 | −0.60% | −0.77% to +0.24% |
+
+The fixed-rule trial took 9,952,390 instructions in the same four-file
+sample. Its median peak RSS fell on all six corpora. Its elapsed time
+on pandas rose in every round, with a median increase of 2.09%.
+The combined trial also slowed pandas in all seven rounds. The totals
+alone do not establish a general speedup.
+
+### Choosing the reservation and inlining
+
+The eight-round follow-up, `py-aebc56-memotune`, used the same rotation
+and workloads. Forcing only `memo_put`, `grow` and `remember` inline
+cost 2.39% in the median paired total. Keeping this group and changing
+the initial wide reservation from one row per eight positions to one
+per four or sixteen cost 3.36% and 3.00% respectively. Omitting
+`remember` from the forced group cost 2.36%. Marking `extra_index` cold
+and keeping it out of line with the three forced calls cost 2.19%.
+
+The fixed-rule trial with all eight calls inlined measured +0.19%
+overall and −0.03% on pandas in this run. Keeping the eight calls and
+marking `extra_index` cold and out of line measured −0.09% overall
+(−1.28% to +0.73%) and −0.57% on pandas (−1.79% to +3.10%).
+This last version kept the original decoder order, reserved one extra
+row per eight positions and used no sharing. Its peak RSS medians fell
+on all six corpora. The small time differences varied between runs.
+
+### Stack check
+
+The first candidate used the fixed-rule calls with cold allocation. It
+kept the existing 14 rules and their indices.
+
+On Spark `py-aebc56-memoselected` regenerated the translation and built
+the read and write proofs. The generated functions took 273 seconds,
+and the six affected memo modules took 2.1 to 3.3 seconds each.
+`memo_put_frame` strengthens the write result by preserving the string
+opener cache exactly, along with the tokens, arena and pattern flag.
+`memo_put_stored` follows from this stronger result. The grammar uses
+the same statement as before.
+
+The untrained streaming executable was 739,736 bytes with SHA-256
+`c03ae5e42926ec01ec1b5c50b60ab48134405f20156ced8c30ec3548ae4af588`.
+The four-file DHAT workload used 9,352 allocations, 11,389,304 bytes
+and 30,649,108 instructions.
+
+The ordinary Rust suite passed, but the nested definition test overflowed
+a 1 MiB thread with the unoptimized debug profile. The reference and
+the first two-word trial passed the same test. In the disassembly on
+Spark, `parse_expression` needed 448 bytes in the reference and 1,408
+bytes with all eight calls forced inline. The eight-call trial passed
+with optimization level one. The candidate must still fit with the
+original profile. Leaving `remember` at ordinary `#[inline]` restored
+the 1 MiB test without a depth or profile change.
+
+### Three forced calls
+
+The revised implementation forces inlining only for `memo_put`,
+`left_recursive` and `grow`. It keeps `extra_index` cold and out of line.
+The reservation is one wide row per eight significant positions. On
+Spark, `py-aebc56-memolight` passed both workspace Clippy checks, ran
+all 266 library tests on 1 MiB threads and repeated the differential
+comparison without a difference. The 199 rule entries, all fixtures,
+the 368 adversarial cases and the same six file sets were included
+under the protocol above.
+
+Aeneas took 57.5 seconds and Lake rebuilt the generated functions in
+266 seconds. The six affected memo modules took 2.0 to 3.8 seconds
+each. These figures exclude the rest of the grammar proofs.
+
+The streaming executable was 739,736 bytes with SHA-256
+`89a28ea89d107942867d21595c998f287d1bdbd45615155e25ed9b9e78bd3d23`.
+The four-file streaming sample used 9,937,809 instructions. DHAT on
+the four stages counted 9,352 allocations, 11,389,304 bytes and
+30,625,162 instructions.
+
+On Spark CPU 19, `py-aebc56-memofinal` ran ten streaming rounds in
+path order with the untrained reference and three-call build. The time
+change is the median of the ten paired changes. The other columns are
+medians for each driver separately. RSS includes the process and input.
+
+| Corpus | Reference ms | Trial ms | Change | Trial MB/s | Reference KiB | Trial KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPython Lib | 208.43 | 209.92 | +0.48% | 176.24 | 15,564 | 14,540 |
+| Django | 103.66 | 102.08 | −1.36% | 175.84 | 10,460 | 9,574 |
+| pandas | 131.87 | 132.10 | +0.70% | 155.49 | 8,708 | 8,192 |
+| SymPy | 190.55 | 185.82 | −2.64% | 141.95 | 23,422 | 22,072 |
+| PyTorch | 435.44 | 440.37 | +1.22% | 171.51 | 31,680 | 28,724 |
+| Home Assistant | 462.52 | 459.94 | −0.48% | 196.96 | 10,436 | 9,564 |
+
+The six-corpus total changed by +0.21% (−0.81% to +6.60%), including
+one 276.89 ms SymPy run. The same comparison over four rounds each in
+reverse path, largest first, smallest first, alternating extremes and
+shuffle order (seed 17) gave +0.53%, +0.63%, −2.64%, +0.11% and +0.17%.
+Only smallest first improved in every round. The RSS decrease also
+depends on order. For example, pandas in reverse order rose from 8,128
+to 8,532 KiB. With the ABBA BAAB stage protocol, standard library parsing
+on supplied tokens went from 109.05 to 112.19 ms and the whole pipeline
+from 198.94 to 201.10 ms. The smaller table alone gave no reliable
+speedup.
+
+### Verification of the two-word implementation
+
+[e0b47819](https://github.com/vtemian/seedbed/commit/e0b47819a88b937517435139fbab2d4659c5723e)
+passed the full pre-commit hook in `py-aebc56-memocommit2` on Spark.
+The first attempt found two missing dependencies in the specialized
+grammar import list. After adding `MemoCode` and `MemoDirect`, all five
+import tests and the full `make check` passed. CPython 3.14.10 matched
+67 token fixtures and 1,915 trees. Both parsers rejected the same 74
+token and 884 tree fixtures. The 9,816 Lake jobs included
+`Proofs.Parser.Assembly`, `Proofs.Parser.File` and
+`Proofs.CheckedFileTokenize`. The two-CPU hook took 1 h 20 min 55 s
+with dependencies and the focused proofs cached.
+
+The optional linked Rattle replay has a separate dependency on the
+standard row fields and the standard logical model. The import test
+only checks that each import has a corresponding source module.
+The linked comparison needs a verified standard reference with its
+original inventory as well as a check of the public statements against
+the packed implementation. The native Rattle runtime and its benchmark
+variants are unchanged.
+
+### Sharing trials
+
+The three-call implementation is the starting point for the sharing
+trials. In a separate copy on Spark, `py-aebc56-memoortest` tested six
+variants on 1 MiB stacks. All passed the 266 library tests.
+`py-aebc56-memoorbench` rotated the reference, starting point and six
+variants over eight path-order rounds with the same untrained profile
+and CPU. The three-call implementation now measured −0.54% relative to
+the reference (−1.09% to +0.51%). The sign varies across runs.
+
+| Variant | Median paired change from reference | Range |
+| --- | ---: | ---: |
+| Rattle tag order for the second word | −0.80% | −1.37% to +0.05% |
+| Use 30 bits for every second-word code | −0.66% | −1.08% to +0.29% |
+| Also test for matches first | −0.39% | −1.06% to +0.61% |
+| Also inline the index lookup and isolate promotion | −1.49% | −2.17% to −0.59% |
+| Also reserve one row per sixteen positions | −0.96% | −1.31% to +4.16% |
+| Keep the smaller reservation but isolate the wide write | +0.18% | −0.64% to +1.14% |
+
+With 30-bit codes the tags in increasing order mean expression only,
+both and bitwise OR only. Sharing requires equality of the whole code.
+The best trial kept the one-in-eight reservation. Reducing the
+reservation raised standard library peak RSS from 14,548 to 18,642 KiB
+while reducing PyTorch peak RSS from 28,724 to 27,492 KiB. These
+trials select a candidate for a separate proof and comparison.
