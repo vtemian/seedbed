@@ -1410,6 +1410,215 @@ def prefixed.prefixed_token
       else ok none
     else ok none
 
+/-- [seedbed_css::priority::trivia]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 4:0-6:1 -/
+def priority.trivia (kind : token.CssKind) : Result Bool := do
+  match kind with
+  | token.CssKind.Bom => ok true
+  | token.CssKind.Whitespace => ok true
+  | token.CssKind.Comment => ok true
+  | token.CssKind.Ident => ok false
+  | token.CssKind.Function => ok false
+  | token.CssKind.AtKeyword => ok false
+  | token.CssKind.Hash => ok false
+  | token.CssKind.IdHash => ok false
+  | token.CssKind.String => ok false
+  | token.CssKind.BadString => ok false
+  | token.CssKind.Url => ok false
+  | token.CssKind.BadUrl => ok false
+  | token.CssKind.Delim => ok false
+  | token.CssKind.Number => ok false
+  | token.CssKind.Percentage => ok false
+  | token.CssKind.Dimension => ok false
+  | token.CssKind.Cdo => ok false
+  | token.CssKind.Cdc => ok false
+  | token.CssKind.Colon => ok false
+  | token.CssKind.Semicolon => ok false
+  | token.CssKind.Comma => ok false
+  | token.CssKind.OpenParen => ok false
+  | token.CssKind.CloseParen => ok false
+  | token.CssKind.OpenBracket => ok false
+  | token.CssKind.CloseBracket => ok false
+  | token.CssKind.OpenBrace => ok false
+  | token.CssKind.CloseBrace => ok false
+  | token.CssKind.Eof => ok false
+
+/-- [seedbed_css::priority::skip_trivia]: loop 0:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 9:4-11:5 -/
+@[rust_loop]
+def priority.skip_trivia_loop
+  (tokens : Slice token.Token) (i : Std.Usize) : Result Std.Usize := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let t ← Slice.index_usize tokens i
+    let b ← priority.trivia t.kind
+    if b
+    then let i2 ← i + 1#usize
+         priority.skip_trivia_loop tokens i2
+    else ok i
+  else ok i
+partial_fixpoint
+
+/-- [seedbed_css::priority::skip_trivia]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 8:0-13:1 -/
+@[reducible]
+def priority.skip_trivia
+  (tokens : Slice token.Token) (i : Std.Usize) : Result Std.Usize := do
+  priority.skip_trivia_loop tokens i
+
+/-- [seedbed_css::priority::item_end]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 15:0-21:1 -/
+def priority.item_end
+  (tokens : Slice token.Token) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len tokens
+  if i >= i1
+  then ok true
+  else
+    let t ← Slice.index_usize tokens i
+    match t.kind with
+    | token.CssKind.Bom => ok false
+    | token.CssKind.Whitespace => ok false
+    | token.CssKind.Comment => ok false
+    | token.CssKind.Ident => ok false
+    | token.CssKind.Function => ok false
+    | token.CssKind.AtKeyword => ok false
+    | token.CssKind.Hash => ok false
+    | token.CssKind.IdHash => ok false
+    | token.CssKind.String => ok false
+    | token.CssKind.BadString => ok false
+    | token.CssKind.Url => ok false
+    | token.CssKind.BadUrl => ok false
+    | token.CssKind.Delim => ok false
+    | token.CssKind.Number => ok false
+    | token.CssKind.Percentage => ok false
+    | token.CssKind.Dimension => ok false
+    | token.CssKind.Cdo => ok false
+    | token.CssKind.Cdc => ok false
+    | token.CssKind.Colon => ok false
+    | token.CssKind.Semicolon => ok true
+    | token.CssKind.Comma => ok false
+    | token.CssKind.OpenParen => ok false
+    | token.CssKind.CloseParen => ok false
+    | token.CssKind.OpenBracket => ok false
+    | token.CssKind.CloseBracket => ok false
+    | token.CssKind.OpenBrace => ok false
+    | token.CssKind.CloseBrace => ok true
+    | token.CssKind.Eof => ok true
+
+/-- [seedbed_css::priority::bang]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 23:0-25:1 -/
+def priority.bang (source : Slice Std.U8) (t : token.Token) : Result Bool := do
+  let b ←
+    match t.kind with
+    | token.CssKind.Bom => ok false
+    | token.CssKind.Whitespace => ok false
+    | token.CssKind.Comment => ok false
+    | token.CssKind.Ident => ok false
+    | token.CssKind.Function => ok false
+    | token.CssKind.AtKeyword => ok false
+    | token.CssKind.Hash => ok false
+    | token.CssKind.IdHash => ok false
+    | token.CssKind.String => ok false
+    | token.CssKind.BadString => ok false
+    | token.CssKind.Url => ok false
+    | token.CssKind.BadUrl => ok false
+    | token.CssKind.Delim => ok true
+    | token.CssKind.Number => ok false
+    | token.CssKind.Percentage => ok false
+    | token.CssKind.Dimension => ok false
+    | token.CssKind.Cdo => ok false
+    | token.CssKind.Cdc => ok false
+    | token.CssKind.Colon => ok false
+    | token.CssKind.Semicolon => ok false
+    | token.CssKind.Comma => ok false
+    | token.CssKind.OpenParen => ok false
+    | token.CssKind.CloseParen => ok false
+    | token.CssKind.OpenBracket => ok false
+    | token.CssKind.CloseBracket => ok false
+    | token.CssKind.OpenBrace => ok false
+    | token.CssKind.CloseBrace => ok false
+    | token.CssKind.Eof => ok false
+  if b
+  then let s ← identifier.peek source t.start
+       ok (s.value = 33#u32)
+  else ok false
+
+/-- [seedbed_css::priority::priority_word]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 27:0-29:1 -/
+def priority.priority_word
+  (source : Slice Std.U8) (t : token.Token) : Result Bool := do
+  let b ←
+    match t.kind with
+    | token.CssKind.Bom => ok false
+    | token.CssKind.Whitespace => ok false
+    | token.CssKind.Comment => ok false
+    | token.CssKind.Ident => ok true
+    | token.CssKind.Function => ok false
+    | token.CssKind.AtKeyword => ok false
+    | token.CssKind.Hash => ok false
+    | token.CssKind.IdHash => ok false
+    | token.CssKind.String => ok false
+    | token.CssKind.BadString => ok false
+    | token.CssKind.Url => ok false
+    | token.CssKind.BadUrl => ok false
+    | token.CssKind.Delim => ok false
+    | token.CssKind.Number => ok false
+    | token.CssKind.Percentage => ok false
+    | token.CssKind.Dimension => ok false
+    | token.CssKind.Cdo => ok false
+    | token.CssKind.Cdc => ok false
+    | token.CssKind.Colon => ok false
+    | token.CssKind.Semicolon => ok false
+    | token.CssKind.Comma => ok false
+    | token.CssKind.OpenParen => ok false
+    | token.CssKind.CloseParen => ok false
+    | token.CssKind.OpenBracket => ok false
+    | token.CssKind.CloseBracket => ok false
+    | token.CssKind.OpenBrace => ok false
+    | token.CssKind.CloseBrace => ok false
+    | token.CssKind.Eof => ok false
+  if b
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 9#usize [
+          105#u8, 109#u8, 112#u8, 111#u8, 114#u8, 116#u8, 97#u8, 110#u8, 116#u8
+          ]))
+    spelling.name_matches source t.start t.stop s
+  else ok false
+
+/-- [seedbed_css::priority::is_important]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 32:0-40:1
+    Visibility: public -/
+def priority.is_important
+  (source : Slice Std.U8) (tokens : Slice token.Token) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len tokens
+  if i >= i1
+  then ok false
+  else
+    let t ← Slice.index_usize tokens i
+    let b ← priority.bang source t
+    if b
+    then
+      let i2 ← i + 1#usize
+      let word ← priority.skip_trivia tokens i2
+      let i3 := Slice.len tokens
+      if word < i3
+      then
+        let t1 ← Slice.index_usize tokens word
+        let b1 ← priority.priority_word source t1
+        if b1
+        then
+          let i4 ← word + 1#usize
+          let i5 ← priority.skip_trivia tokens i4
+          priority.item_end tokens i5
+        else ok false
+      else ok false
+    else ok false
+
 /-- [seedbed_css::quoted::string_next]:
     Source: 'crates/seedbed_css/src/quoted.rs', lines 8:0-14:1 -/
 def quoted.string_next

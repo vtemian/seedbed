@@ -3,6 +3,7 @@ import Proofs.CSS.Components
 import Proofs.CSS.File
 import Proofs.CSS.Forest
 import Proofs.CSS.Links
+import Proofs.CSS.Priority
 import Proofs.CSS.Row
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
@@ -97,6 +98,11 @@ theorem coverage.component_end : ∀ (table : links.CssLinks) (i : Usize),
     links.component_end table i ⦃ r => r.val = Spec.CSS.componentEnd (specLinks table) i.val ⦄ :=
   @links.component_end_spec
 
+theorem coverage.is_important : ∀ (src : Slice U8) (ts : Slice token.Token) (i : Usize),
+    priority.is_important src ts i ⦃ b =>
+      b = Spec.CSS.important (specSource src) (ts.val.map specToken) i.val ⦄ :=
+  @priority.is_important_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -142,6 +148,8 @@ run_cmd do
       (``links.component_links, ``Spec.CSS.componentEnds, `Spec.CSS.Components,
         `Proofs.CSS.Links, ``coverage.component_links),
       (``links.component_end, ``Spec.CSS.componentEnd, `Spec.CSS.Links, `Proofs.CSS.Links, ``coverage.component_end),
+      (``priority.is_important, ``Spec.CSS.important, `Spec.CSS.Priority,
+        `Proofs.CSS.Priority, ``coverage.is_important),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -176,6 +184,7 @@ run_cmd do
       ``Spec.CSS.componentEnds_bounds, ``Spec.CSS.Pairing.Represents.opening,
       ``Spec.CSS.Pairing.Represents.plain, ``Spec.CSS.Pairing.Represents.closing,
       ``Spec.CSS.componentEnd_bounds, ``links.close_for_spec, ``links.closes_spec,
+      ``priority.skip_trivia_spec, ``priority.item_end_spec,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

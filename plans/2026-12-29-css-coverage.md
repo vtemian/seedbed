@@ -26,6 +26,7 @@ byte policy, recovery decisions and later grammar layers.
 | Body prefix and subtree boundaries | `Spec.CSS.BodyPrefix` | `check_body` | `Layout.children`, `children_spec`, `check_body_spec` | Crossing intervals that pass local checks, invalid indices, wide and deep forests |
 | Structural validation | `Spec.CSS.File` | `check` | `check_spec`, `File.interpret`, `File.trailer` | Empty and recovered files, duplicate and missing trailer rows, uncovered suffix, invalid ranges |
 | Component boundaries | `Spec.CSS.componentEnds`, `componentEnd` | `component_links`, `component_end` | `componentEnd_bounds`, `Pairing.Represents.opening`, `plain`, `closing`, `component_links_spec`, `component_end_spec` | Mismatches, implicit closes, balanced groups, 4,096 unfinished groups and out-of-range queries |
+| Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
@@ -212,3 +213,15 @@ token and no separate stack. Its translation proof covers arbitrary
 token slices. `component_end` reads an endpoint by token index, returning
 the list length for an out-of-range query. As for tokenization, the
 vector must fit and allocation must succeed.
+
+## Declaration lookahead
+
+`is_important` checks a possible priority starting at a token index.
+The delimiter must be a literal exclamation mark followed by a decoded
+identifier spelling `important` with ASCII case ignored. Trivia may
+separate the tokens or follow the name. The next significant token
+must be a semicolon, closing brace or EOF. Reaching the end of the
+slice also suffices. The specification uses the length of the longest
+trivia prefix. Rust skips that prefix only after finding a bang, then
+again after matching the word. The caller must choose the correct
+component depth before asking about priority.
