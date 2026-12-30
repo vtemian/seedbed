@@ -21,7 +21,8 @@ TypeScript coverage alone does not close it.
 | Expressions, patterns and JSX | Open | Open | Open | Open |
 | Statements, functions and classes | Open | Open | Open | Open |
 | Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
-| Early errors and diagnostic order | Open | Open | Open | Open |
+| Jump targets, switch, throw and return | `Checks.flow_exact`, `clean`, `minimum`, `cursor` | Open | Open | Nineteen Lean examples including error order, JSX and static blocks |
+| Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
 ## Filename API
@@ -208,6 +209,35 @@ for `import type X from 'm'` in a JavaScript module at depth 128 and
 walk limit 3, the translated entry reports priority 352 over bytes
 0 through 22 exclusive. The only other outcome requires evidence of
 arena or token capacity exhaustion. A walk limit of 2 fails in Rust.
+
+## Control flow and diagnostic order
+
+The [Lean checked entry](../lean/Spec/TypeScript/JavaScript/Checks.lean)
+uses the explicit Script or Module goal, even when there are no imports.
+It combines the eight type-only module restrictions with nine shared
+checks from [ECMA-262 clause 14](https://tc39.es/ecma262/2026/multipage/ecmascript-language-statements-and-declarations.html).
+The shared checks keep their original priorities.
+
+| Priority | Condition |
+|---:|---|
+| 8–10 | Unbound break, unbound continue or jump across a function or static block |
+| 12–13 | Missing break target or invalid continue target |
+| 14 | Second default clause |
+| 15 | Line terminator after throw |
+| 16–17 | Return outside a function or in a static block |
+
+These are checks on a raw parse. A parse error wins even if a check
+would have reported an earlier byte. The cursor visits nodes in preorder.
+`minimum` proves that the winning issue occurs at a reachable node, has
+the least start and priority, and precedes any other equal candidate.
+The [examples](../lean/Spec/TypeScript/JavaScript/FlowExamples.lean) include
+competing module and flow issues and a zero-width range after a multibyte
+prefix. A [setter](https://tc39.es/ecma262/2026/#sec-method-definitions)
+may return a value in JavaScript, so priority 18 stays specific to
+TypeScript. Duplicate labels at priority 11 need a separate rule because
+[static blocks](https://tc39.es/ecma262/2026/#sec-class-definitions-static-semantics-early-errors)
+start a fresh label scope. The Rust checked entry still runs only the
+module group.
 
 ## Project probes at the file-entry milestone
 
