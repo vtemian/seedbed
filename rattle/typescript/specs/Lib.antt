@@ -569,6 +569,7 @@ pub mod ObjectTypeCorrespondence
 pub mod ObjectTypeResult
 pub mod TypeDeclarationGrammar
 pub mod TypeDeclarationCorrespondence
+pub mod TypeDeclarationResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar

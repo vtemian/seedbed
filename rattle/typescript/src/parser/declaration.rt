@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.ModifiedResult as modified };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
+ghost { use Rattle.seedbed_typescript.specs.TypeDeclarationResult as type_decl };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.HeritageResult as ancestry };
@@ -94,6 +95,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 fn type_declaration(p: &mut Parser, mark: Mark) -> Step
     requires { (p.old.token.kind ≡ 120) ⊎ (p.old.token.kind ≡ 156) }
     ensures derivation { links.TypeDeclaration mark p.old p.new result }
+    ensures grammar { type_decl.Result 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond (eqb p.old.token.kind 156) 266 265) p.new }
