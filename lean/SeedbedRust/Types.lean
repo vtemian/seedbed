@@ -44,4 +44,30 @@ structure input.ByteStep where
   value : Std.U8
   next : Std.Usize
 
+/-- [seedbed_rust::token::TokenKind]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 3:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TokenKind where
+| Bom : token.TokenKind
+| Shebang : token.TokenKind
+| Whitespace : token.TokenKind
+| Line : line.CommentStyle → token.TokenKind
+| Block : line.CommentStyle → token.TokenKind
+| Word : token.TokenKind
+| OpenParen : token.TokenKind
+| CloseParen : token.TokenKind
+| OpenBracket : token.TokenKind
+| CloseBracket : token.TokenKind
+| OpenBrace : token.TokenKind
+| CloseBrace : token.TokenKind
+| Eof : token.TokenKind
+
+/-- [seedbed_rust::token::Token]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  stop : Std.U32
+
 end seedbed_rust

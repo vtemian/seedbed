@@ -5,6 +5,7 @@ import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
+import Proofs.Rust.Token
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
@@ -155,6 +156,17 @@ theorem coverage.source_prefix : ∀ (src : Slice U8),
       shebang.specPrefix r = Spec.Rust.sourcePrefix (specSource src) ⦄ :=
   @shebang.source_prefix_spec
 
+theorem coverage.pack_token : ∀ (kind : token.TokenKind) (stop : Usize),
+    token.pack_token kind stop ⦃ r =>
+      r.map token.specEntry = Spec.Rust.packToken (token.specKind kind) stop.val ⦄ :=
+  @token.pack_token_spec
+
+theorem coverage.token_span : ∀ (tokens : Slice token.Token) (index : Usize),
+    token.token_span tokens index ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) =
+        Spec.Rust.tokenSpan (tokens.val.map token.specEntry) index.val ⦄ :=
+  @token.token_span_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -282,7 +294,13 @@ def evidence : List Evidence := [
     ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩,
   ⟨"helper.trivia_end", ``Spec.Rust.triviaEnd,
     some ⟨``trivia.trivia_end, `Proofs.Rust.Trivia, ``coverage.trivia_end⟩,
-    ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩
+    ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩,
+  ⟨"helper.pack_token", ``Spec.Rust.packToken,
+    some ⟨``token.pack_token, `Proofs.Rust.Token, ``coverage.pack_token⟩,
+    ["token::tests::compact_offsets", "token::tests::original_ranges_from_ends"]⟩,
+  ⟨"helper.token_span", ``Spec.Rust.tokenSpan,
+    some ⟨``token.token_span, `Proofs.Rust.Token, ``coverage.token_span⟩,
+    ["token::tests::original_ranges_from_ends"]⟩
 ] ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,

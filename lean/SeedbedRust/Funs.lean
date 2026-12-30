@@ -693,4 +693,40 @@ def shebang.source_prefix
     ok (core.result.Result.Ok (start, i))
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
 
+/-- [seedbed_rust::token::pack_token]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 25:0-30:1
+    Visibility: public -/
+def token.pack_token
+  (kind : token.TokenKind) (stop : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from stop
+  match r with
+  | core.result.Result.Ok stop1 => ok (some { kind, stop := stop1 })
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_rust::token::token_span]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 33:0-47:1
+    Visibility: public -/
+def token.token_span
+  (tokens : Slice token.Token) (index : Std.Usize) :
+  Result (Option (Std.U32 × Std.U32))
+  := do
+  let i := Slice.len tokens
+  if index >= i
+  then ok none
+  else
+    let start ←
+      if index = 0#usize
+      then ok 0#u32
+      else
+        do
+        let i1 ← index - 1#usize
+        let t ← Slice.index_usize tokens i1
+        ok t.stop
+    let t ← Slice.index_usize tokens index
+    if start > t.stop
+    then ok none
+    else ok (some (start, t.stop))
+
 end seedbed_rust
