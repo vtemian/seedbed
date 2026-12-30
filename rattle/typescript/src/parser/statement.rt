@@ -10,6 +10,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
 ghost { use Rattle.seedbed_typescript.specs.SpecifierResult as specifier_result };
 ghost { use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import_clause_result };
+ghost { use Rattle.seedbed_typescript.specs.AliasResult as alias_result };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
@@ -1096,6 +1097,7 @@ pub(super) fn parse_attribute_list(p: &mut Parser, list: Mark) -> Step
 #[total]
 fn parse_alias(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Alias mark p.old p.new result }
+    ensures grammar { alias_result.Result 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 272 p.new }

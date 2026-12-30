@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.ModuleLookaheadProof as module-start
 use Rattle.seedbed_typescript.specs.SpecifierResult as specifier-result
 use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import-clause
+use Rattle.seedbed_typescript.specs.AliasResult as alias-result
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeOperandAgreement 256 as operands
 use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
@@ -707,6 +708,46 @@ pub parser-statement-parse_alias-returns-clause-derivation :
     needs.parser-statement-parse_alias-returns-clause-derivation-goal
 parser-statement-parse_alias-returns-clause-derivation known =
     (m.terminate {q = known.borrow-semi.new} known.prove.0 (grind) (grind), known.prove.1)
+
+pub parser-statement-parse_alias-returns-in_err-ident-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-ident-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-ident-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-ident-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-expect-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-expect-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-expect-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-in_err-expect-2-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-expect-2-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-expect-2-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-in_err-expect-3-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-expect-3-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-expect-3-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-in_err-entity_name-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-entity_name-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-entity_name-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-in_err-semi-clause-grammar :
+    needs.parser-statement-parse_alias-returns-in_err-semi-clause-grammar-goal
+parser-statement-parse_alias-returns-in_err-semi-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-in_err-semi-clause-derivation known)
+
+pub parser-statement-parse_alias-returns-clause-grammar :
+    needs.parser-statement-parse_alias-returns-clause-grammar-goal
+parser-statement-parse_alias-returns-clause-grammar known =
+    alias-result.conclude (parser-statement-parse_alias-returns-clause-derivation known)
 
 pub parser-statement-import_bindings-returns-then-not-eat-clause-derivation :
     needs.parser-statement-import_bindings-returns-then-not-eat-clause-derivation-goal

@@ -77,7 +77,7 @@ parse_module_specifier	composition	derivation=Modules.ModuleSpecifier,run=Links.
 parse_module_source	composition	derivation=Links.ModuleSource	SourceDriver.source
 attribute_name	terminal	transition=Modules.AttributeName	AttributeDriver.key
 parse_attribute_list	composition	derivation=Links.AttributeList	AttributeDriver.total
-parse_alias	composition	derivation=Links.Alias	SourceDriver.alias
+parse_alias	composition	derivation=Links.Alias,grammar=AliasResult.Result	SourceDriver.alias
 import_bindings	composition	derivation=Modules.Bindings,grammar=ImportClauseCorrespondence.Bindings	BindingsDriver.bindings
 import_clause	composition	derivation=Modules.Clause,grammar=ImportClauseCorrespondence.Clause	BindingsDriver.clause
 parse_import	composition	derivation=Links.Import	ImportDriver.total
