@@ -1,5 +1,4 @@
-import Proofs.PHP.Scan
-import Spec.PHP.Examples
+import Proofs.PHP.File
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -94,6 +93,52 @@ theorem coverage.scan : ∀ src : Slice U8,
     initial.scan src ⦃ r => r.map initial.specTokens = Spec.PHP.Initial.scan (specSource src) 0 false ⦄ :=
   @initial.scan_spec
 
+open initial.parser in
+theorem coverage.single : ∀ (start stop : Usize),
+    single start stop ⦃ r => r = decide (stop.val = start.val + 1) ⦄ :=
+  @single_spec
+
+open initial.parser in
+theorem coverage.after_value : ∀ (plus : Option Usize) (start : Usize) (t : initial.Token),
+    after_value plus start t ⦃ r => specTransition r =
+      Spec.PHP.Initial.transition (.value (plus.map (·.val))) (initial.specToken start.val t) ⦄ :=
+  @after_value_spec
+
+open initial.parser in
+theorem coverage.transition : ∀ (m : Mode) (start : Usize) (t : initial.Token),
+    transition m start t ⦃ r => specTransition r =
+      Spec.PHP.Initial.transition (specMode m) (initial.specToken start.val t) ⦄ :=
+  @transition_spec
+
+open initial.parser in
+theorem coverage.terminal : ∀ (raw : initial.Token) (pos : Nat),
+    terminal raw ⦃ r => r.map (initial.specToken pos) = Spec.PHP.Initial.terminal (initial.specToken pos raw) ⦄ :=
+  @terminal_spec
+
+open initial.parser in
+theorem coverage.append : ∀ (rs : alloc.vec.Vec Row) (emit : Emit),
+    rs.val.length + (specEmit emit).length ≤ Usize.max →
+    append rs emit ⦃ r => specRows r = specRows rs ++ specEmit emit ⦄ :=
+  @append_spec
+
+open initial.parser in
+theorem coverage.finish : ∀ (rows : alloc.vec.Vec Row) (m : Mode) (pos : Usize),
+    finish rows m pos ⦃ r => specResult r =
+      if specMode m = .top then .ok (specRows rows)
+      else .error (.unexpected (specMode m).expected (Spec.PHP.Initial.eof pos.val)) ⦄ :=
+  @finish_spec
+
+open initial.parser in
+theorem coverage.parse_tokens : ∀ ts : Slice initial.Token,
+    parse_tokens ts ⦃ r => specResult r =
+      (runTokens ⟨[], .top⟩ 0 ts.val).map Spec.PHP.Initial.encode ⦄ :=
+  @parse_tokens_spec
+
+open initial.parser in
+theorem coverage.parse : ∀ src : Slice U8,
+    parse src ⦃ r => specFile r = (Spec.PHP.Initial.parse (specSource src)).map Spec.PHP.Initial.encode ⦄ :=
+  @parse_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -127,7 +172,15 @@ run_cmd do
       (``initial.next_inside, ``coverage.next_inside, `Proofs.PHP.Inside),
       (``initial.next_token, ``coverage.next_token, `Proofs.PHP.Scan),
       (``initial.script_after, ``coverage.script_after, `Proofs.PHP.Scan),
-      (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan)] do
+      (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan),
+      (``initial.parser.single, ``coverage.single, `Proofs.PHP.Transition),
+      (``initial.parser.after_value, ``coverage.after_value, `Proofs.PHP.Transition),
+      (``initial.parser.transition, ``coverage.transition, `Proofs.PHP.Transition),
+      (``initial.parser.terminal, ``coverage.terminal, `Proofs.PHP.Driver),
+      (``initial.parser.append, ``coverage.append, `Proofs.PHP.Driver),
+      (``initial.parser.finish, ``coverage.finish, `Proofs.PHP.Driver),
+      (``initial.parser.parse_tokens, ``coverage.parse_tokens, `Proofs.PHP.Driver),
+      (``initial.parser.parse, ``coverage.parse, `Proofs.PHP.File)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -140,7 +193,13 @@ run_cmd do
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
-      ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds] do
+      ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds, ``Spec.PHP.Initial.parse_iff,
+      ``Spec.PHP.Initial.error_excludes, ``Spec.PHP.Initial.derives_unique, ``Spec.PHP.Initial.decode_iff,
+      ``Spec.PHP.Initial.encode_injective, ``Spec.PHP.Initial.encode_length, ``Spec.PHP.Initial.transition_bound,
+      ``Spec.PHP.Initial.transition_eq, ``Spec.PHP.Initial.transition_hit, ``Spec.PHP.Initial.transition_miss,
+      ``Spec.PHP.Initial.finish_mode, ``Spec.PHP.Initial.scan_ends, ``Spec.PHP.Initial.parse_encoded_iff,
+      ``initial.parser.parse_derives, ``initial.parser.parse_error_excludes, ``initial.parser.parse_mixed,
+      ``initial.parser.parse_echo_tag] do
     checkProof decl
 
 end seedbed_php
