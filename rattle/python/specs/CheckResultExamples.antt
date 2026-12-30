@@ -1,0 +1,51 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_python.types use
+    token-Token as Token, error-ParseError as Error, Number, InvalidSyntax, TooDeep, TooLarge
+from Rattle.seedbed_python.specs.IntDigits use count, short_span, TooLong, Valid, First
+from Rattle.seedbed_python.specs.CheckResult use
+    Out, Rejected, SyntaxOnly, Oversized, digit_rejection, follow
+from RattleGenerated.Prelude use
+    List, ℕ, Ok, Err, true, refl, inl, ◌≡◌, ◌≤◌, ◌<◌
+from native.List use replicate, get_or, get_or-replicate
+from std.List use [], ◌∷◌
+
+abbrev ones : ℕ → List ℕ
+ones n = replicate n 49
+
+abbrev number : ℕ → Token
+number n = record { kind = Number; range = record { start = 0; end = n } }
+
+one_at : (n i : ℕ) → i < n →
+    (is_ascii_digit (get_or (ones n) i 0) ≡ true) × ¬ (get_or (ones n) i 0 ≡ 48)
+one_at n i inside = grind only (get_or-replicate {A = ℕ} 49 0 {i = i} n inside)
+
+digits : (n m : ℕ) → m ≤ n → count (ones n) 0 m ≡ m
+unfolding count
+digits n zero _ = refl
+digits n (suc m) inside = grind only ((one_at n m inside).0, digits n m (grind only inside))
+
+pub long : (n : ℕ) → 4300 < n → Oversized (ones n) [ number n ]
+long n over =
+    let first = one_at n 0 (grind only over) in
+    (0, number n, grind, refl, (refl, first.1, λ j _ inside. inl (one_at n j inside).0,
+      grind only (over, digits n n grind), (0, grind, grind only over, first.0, first.1)))
+
+pub at_limit : ¬ TooLong (ones 4300) (number 4300)
+at_limit = short_span (ones 4300) (number 4300) grind
+
+pub above_limit : (out : Out) → SyntaxOnly out →
+    (out ≡ Ok tt → Valid (ones 4301) [ number 4301 ] 1) → Rejected out
+above_limit out syntax accepted =
+    digit_rejection (ones 4301) [ number 4301 ] out syntax accepted (long 4301 grind)
+
+pub digit_offset : (e : Error) → First (ones 4301) [ number 4301 ] e → e ≡ InvalidSyntax 0
+digit_offset e h = grind only (h.2, h.3, h.6)
+
+pub other_errors : ¬ SyntaxOnly {A = Unit {0}} (Err (TooDeep 0)) ×
+    ¬ SyntaxOnly {A = Unit {0}} (Err TooLarge)
+other_errors = (λ h. h, λ h. h)
+
+pub priority : (i j : ℕ) →
+    follow (Err (InvalidSyntax i)) (Err (InvalidSyntax j)) ≡ Err (InvalidSyntax i)
+priority i j = refl

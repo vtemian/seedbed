@@ -3,6 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
+    checks-returns-clause-oversized-goal,
     rule-returns-clause-keywords-goal,
     rule-returns-clause-generated-goal,
     rule-returns-clause-eventual-goal,
@@ -30,6 +31,7 @@ from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
+from Rattle.seedbed_python.specs.CheckResult use digit_rejection
 from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
 from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
 from Rattle.seedbed_python.specs.KeywordGrammar use action_for
@@ -49,6 +51,11 @@ from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file
 from Prim.Native.Nat use suc
 from RattleGenerated.Prelude use false, true, refl, ◌↔◌
 from std.Path use subst, sym
+
+pub checks-returns-clause-oversized {𝓁} : checks-returns-clause-oversized-goal {𝓁}
+checks-returns-clause-oversized known =
+    digit_rejection known.args.source.now known.args.tokens.now known.check.result
+      known.check.ensures.refusal known.check.ensures.digit_limit
 
 pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
 rule-returns-clause-keywords known k which ready fuel =

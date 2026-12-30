@@ -15,6 +15,7 @@ use crate::tree::{
 };
 
 ghost { from native.List use get_elem?, set };
+ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
@@ -121,6 +122,7 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
 #[total]
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     check_parsed(source, tokens, arena, true)
 }
@@ -133,6 +135,7 @@ fn check_parsed(
     scan: bool,
 ) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     check_tokens(source, tokens)?;
     check_future_imports(source, arena)?;
@@ -146,6 +149,7 @@ fn check_parsed(
 #[total]
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     if let Ok(()) = check_stream(source, tokens) {
         return Ok(());
@@ -229,6 +233,7 @@ fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, P
         (next : types.check-Fields) → result ≡ Ok next →
             next.level ≤ length next.saved × next.level ≤ fields.level + 1 × next.braces ≤ fields.braces + 1
     }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     if !is_significant(tok.kind) {
         return Ok(fields);
@@ -305,7 +310,9 @@ fn needs_field(source: &[u8], tok: Token, pending: bool) -> bool {
 }
 
 #[total]
-fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut fields = Fields {
         saved: Vec::new(),
         level: 0,
@@ -330,6 +337,7 @@ fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
 #[total]
 fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     check_mixed_bytes(source, tokens)?;
     check_conversions(source, tokens)?;
@@ -372,6 +380,7 @@ fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool
 #[total]
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     let mut run = Run {
         open: false,
@@ -479,7 +488,9 @@ fn is_bytes_literal(source: &[u8], tok: Token) -> bool {
 }
 
 #[total]
-fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError> {
+fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     if !is_significant(tok.kind) {
         return Ok(run);
     }
@@ -494,7 +505,9 @@ fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError> {
 }
 
 #[total]
-fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut run = Run {
         open: false,
         bytes: false,
@@ -543,7 +556,9 @@ fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
 }
 
 #[total]
-fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseError> {
+fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     if !is_significant(tok.kind) {
         return Ok(bang);
     }
@@ -566,7 +581,9 @@ fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseE
 }
 
 #[total]
-fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut bang = Bang {
         waiting: false,
         stop: 0,
@@ -769,7 +786,9 @@ fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize
 }
 
 #[total]
-fn scan_result(found: Scan) -> Result<(), ParseError> {
+fn scan_result(found: Scan) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     match found {
         Scan::Clean => Ok(()),
         Scan::Bad(offset) => Err(refuse(offset)),
@@ -777,7 +796,9 @@ fn scan_result(found: Scan) -> Result<(), ParseError> {
 }
 
 #[total]
-fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError> {
+fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let prefix = string_prefix(source, tok.range.start, tok.range.end);
     if prefix.raw {
         return Ok(());
@@ -824,7 +845,9 @@ fn top_is_raw(nest: &Nest) -> bool {
 }
 
 #[total]
-fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseError> {
+fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     if top_is_raw(nest) {
         return Ok(());
     }
@@ -835,6 +858,7 @@ fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseErr
 fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseError>
     requires { nest.old.depth < 18446744073709551615 }
     ensures { nest.new.depth ≤ nest.old.depth + 1 }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     let kind = tok.kind;
     if PartialEq::eq(&kind, &TokenKind::String) {
@@ -861,7 +885,9 @@ fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseE
 }
 
 #[total]
-fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut nest = Nest {
         raws: Vec::new(),
         depth: 0,
@@ -902,6 +928,7 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>
           | Err e ↦ digits.TooLong source.now tok × (e ≡ types.InvalidSyntax tok.range.start)
         ]
     }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     if !matches!(tok.kind, TokenKind::Number) {
         return Ok(());
@@ -933,6 +960,7 @@ fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
           | Err e ↦ digits.First source.now tokens.now e
         ]
     }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     let mut index = 0;
     while index < tokens.len() {
@@ -1367,7 +1395,9 @@ fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
 }
 
 #[total]
-fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
+fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     match alias_name(arena, id) {
         Some(name) => {
             if feature_name_ok(source, name) {
@@ -1381,7 +1411,9 @@ fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError
 }
 
 #[total]
-fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError> {
+fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut offset = 0;
     while offset < widen(names.len) {
         if let Some(id) = list_item(arena, names, offset) {
@@ -1393,7 +1425,9 @@ fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), Par
 }
 
 #[total]
-fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError> {
+fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     match stmt_view(arena, id) {
         StmtView::FromImport {
             module,
@@ -1424,7 +1458,9 @@ fn scan_future_imports(
     arena: &Tree,
     body: NodeList,
     from: usize,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut index = from;
     let mut more = true;
     while more {
@@ -1440,7 +1476,9 @@ fn scan_future_imports(
 }
 
 #[total]
-fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
+fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     match module_body(arena) {
         Some(body) => scan_future_imports(source, arena, body, future_prefix_start(arena, body)),
         None => Ok(()),
@@ -1480,7 +1518,9 @@ fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
 }
 
 #[total]
-fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
+fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     match expr_view(arena, id) {
         ExprView::Sum { left, right, start } => {
             if is_real_part(source, arena, left) && is_number_with(source, arena, right, true) {
@@ -1494,7 +1534,9 @@ fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), Pa
 }
 
 #[total]
-fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError> {
+fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     let mut offset = 0;
     while offset < widen(keys.len) {
         if let Some(id) = list_item(arena, keys, offset) {
@@ -1635,6 +1677,7 @@ fn visit_pattern(
     pattern: &Pattern,
 ) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     match pattern {
         Pattern::MatchValue { value } => check_complex_value(source, arena, *value),
@@ -1671,6 +1714,7 @@ fn visit_kind(
     kind: &NodeKind,
 ) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     match kind {
         NodeKind::Mod(module) => mark_module(arena, marks, module),
@@ -1699,6 +1743,7 @@ fn visit_marked(
     index: usize,
 ) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     match kind_at_index(arena, index) {
         Some(kind) => visit_kind(source, arena, marks, kind),
@@ -1740,6 +1785,7 @@ fn count_marked(marks: &[bool]) -> usize
 fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
     ensures grows { reach.tally marks.old ≤ reach.tally marks.new }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     let mut index = marks.len();
     while index > 0 {
@@ -1754,6 +1800,7 @@ fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Pa
 #[total]
 fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures refusal { check_result.SyntaxOnly result }
 {
     let mut before = count_marked(marks);
     let mut changed = true;
@@ -1779,7 +1826,9 @@ fn has_pattern(arena: &Tree) -> bool {
 }
 
 #[total]
-fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
+fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError>
+    ensures refusal { check_result.SyntaxOnly result }
+{
     if !has_pattern(arena) {
         return Ok(());
     }

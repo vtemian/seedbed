@@ -42,6 +42,13 @@ and an unclosed bracket at byte 5 for `if x(`.
 
 The parser checks cover token entry requirements, module roots and file spans.
 The checked paths also enforce the integer digit limit.
+Every failure of the standalone `check` function is an
+[`InvalidSyntax` error with a byte offset](specs/CheckResult.antt).
+This holds for arbitrary tokens and trees. The separate caller proves
+that any decimal token exceeding the digit limit forces rejection.
+The [boundary examples](specs/CheckResultExamples.antt) cover runs
+of 4,300 and 4,301 ones. The digit scan alone reports the first offending
+token's start. Another check can report an error before that scan runs.
 
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after

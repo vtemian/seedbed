@@ -1,0 +1,72 @@
+use Rattle.seedbed_python.specs.IntDigits as digits
+from Rattle.seedbed_python.types use
+    error-ParseError as Error, InvalidSyntax, TooLarge, TooDeep, token-Token as Token
+from RattleGenerated.Prelude use
+    Result, Ok, Err, List, Some, ℕ, length, refl, ⊤, ◌<◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+
+abbrev pub SyntaxOnly : {A : Type 0} → Result A Error → Type 0
+SyntaxOnly (Ok _) = ⊤
+SyntaxOnly (Err (InvalidSyntax _)) = ⊤
+SyntaxOnly (Err _) = ⊥
+
+pub refusal : {A : Type 0} (out : Result A Error) → SyntaxOnly out →
+    (e : Error) → out ≡ Err e → (i : ℕ) × e ≡ InvalidSyntax i
+refusal (Ok _) _ _ bad = absurd (grind only bad)
+refusal (Err (InvalidSyntax i)) _ e h = (i, grind only h)
+refusal (Err _) bad _ _ = absurd bad
+
+abbrev pub Out : Type 0
+Out = Result (Unit {0}) Error
+
+abbrev pub Rejected : Out → Type 0
+Rejected out = (i : ℕ) × out ≡ Err (InvalidSyntax i)
+
+abbrev pub Checked : Type 0 → Out → Type 0
+Checked bad out = (out ≡ Ok tt ↔ ¬ bad) × SyntaxOnly out
+
+pub rejects : (out : Out) → SyntaxOnly out → ¬ (out ≡ Ok tt) → Rejected out
+rejects (Ok tt) _ no_ok = absurd (no_ok refl)
+rejects (Err (InvalidSyntax i)) _ _ = (i, refl)
+rejects (Err _) bad _ = absurd bad
+
+pub reject_if : (bad : Type 0) (out : Out) → Checked bad out → bad → Rejected out
+reject_if bad out h witness = rejects out h.1 (λ ok. h.0.0 ok witness)
+
+abbrev pub follow : Out → Out → Out
+follow (Ok _) next = next
+follow (Err e) _ = Err e
+
+pub combine : (p q : Type 0) (first next : Out) →
+    Checked p first → (first ≡ Ok tt → Checked q next) → Checked (p ⊎ q) (follow first next)
+combine p q (Ok tt) next h later =
+    let tail = later refl in
+    ((λ ok issue. elim issue [
+        | inl x ↦ h.0.0 refl x
+        | inr y ↦ tail.0.0 ok y ],
+      λ clean. tail.0.1 (λ y. clean (inr y))), tail.1)
+combine p q (Err e) next h _ =
+    ((λ ok. absurd (grind only ok), λ clean. h.0.1 (λ x. clean (inl x))), h.1)
+
+mod _ (s : List ℕ) (xs : List Token) where
+  abbrev pub Oversized : Type 0
+  Oversized = (j : ℕ) × (t : Token) × (j < length xs) ×
+      (get_elem? xs j ≡ Some t) × digits.TooLong s t
+
+  pub valid : digits.Valid s xs (length xs) ↔ ¬ Oversized
+  valid = (λ h w. h w.0 w.2 w.1 w.3 w.4, λ h j bound t seen bad. h (j, t, bound, seen, bad))
+
+  pub digit_result : (out : Out) → SyntaxOnly out →
+      (out ≡ Ok tt ↔ digits.Valid s xs (length xs)) → Checked Oversized out
+  digit_result out syntax accepted =
+      ((λ ok. valid.0 (accepted.0 ok), λ clean. accepted.1 (valid.1 clean)), syntax)
+
+  pub digit_rejection : (out : Out) → SyntaxOnly out →
+      (out ≡ Ok tt → digits.Valid s xs (length xs)) → Oversized → Rejected out
+  digit_rejection out syntax accepted w = rejects out syntax (λ ok. valid.0 (accepted ok) w)
+
+pub no_size_error : (out : Out) → SyntaxOnly out → ¬ (out ≡ Err TooLarge)
+no_size_error out syntax h = absurd (grind only (refusal out syntax TooLarge h).1)
+
+pub no_depth_error : (out : Out) → SyntaxOnly out → (i : ℕ) → ¬ (out ≡ Err (TooDeep i))
+no_depth_error out syntax i h = absurd (grind only (refusal out syntax (TooDeep i) h).1)
