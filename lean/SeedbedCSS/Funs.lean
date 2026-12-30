@@ -1264,4 +1264,29 @@ def token.Token.Insts.CoreMarkerCopy : core.marker.Copy token.Token := {
   cloneInst := token.Token.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::tokenize::tokenize]: loop 0:
+    Source: 'crates/seedbed_css/src/tokenize.rs', lines 8:4-15:5
+    Visibility: public -/
+@[rust_loop]
+def tokenize.tokenize_loop
+  (source : Slice Std.U8) (tokens : alloc.vec.Vec token.Token)
+  (pos : Std.Usize) :
+  Result (alloc.vec.Vec token.Token)
+  := do
+  let token ← scan.scan source pos
+  let tokens1 ← alloc.vec.Vec.push tokens token
+  let i := Slice.len source
+  if pos >= i
+  then ok tokens1
+  else tokenize.tokenize_loop source tokens1 token.stop
+partial_fixpoint
+
+/-- [seedbed_css::tokenize::tokenize]:
+    Source: 'crates/seedbed_css/src/tokenize.rs', lines 5:0-16:1
+    Visibility: public -/
+@[reducible]
+def tokenize.tokenize
+  (source : Slice Std.U8) : Result (alloc.vec.Vec token.Token) := do
+  tokenize.tokenize_loop source (alloc.vec.Vec.new token.Token) 0#usize
+
 end seedbed_css
