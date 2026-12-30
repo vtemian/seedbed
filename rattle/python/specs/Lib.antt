@@ -49,6 +49,7 @@ pub mod FormatShapes
 pub mod ForwardActions
 pub mod ForwardExamples
 pub mod ForwardShapes
+pub mod ForwardSyntax
 pub mod FragmentActions
 pub mod FragmentResults
 pub mod FragmentShapes

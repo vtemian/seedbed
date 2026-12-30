@@ -1,0 +1,158 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, alternatives, choose, group, alternative, none, atom, ref, next, end, ahead, opt
+from RattleGenerated.Prelude use List, true, false, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev pub Exact : Rule → Syntax Rule expr → Type 0
+Exact r code = py.body r ≡ code
+
+abbrev kAt : Syntax Rule expr
+kAt = atom (λ t. elim t.kind [ | rt.token-TokenKind.At ↦ true | _ ↦ false ]) false
+abbrev kDef : Syntax Rule expr
+kDef = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwDef ↦ true | _ ↦ false ]) false
+abbrev kAsync : Syntax Rule expr
+kAsync = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAsync ↦ true | _ ↦ false ]) false
+abbrev kIf : Syntax Rule expr
+kIf = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwIf ↦ true | _ ↦ false ]) false
+abbrev kClass : Syntax Rule expr
+kClass = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwClass ↦ true | _ ↦ false ]) false
+abbrev kWith : Syntax Rule expr
+kWith = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwWith ↦ true | _ ↦ false ]) false
+abbrev kFor : Syntax Rule expr
+kFor = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFor ↦ true | _ ↦ false ]) false
+abbrev kTry : Syntax Rule expr
+kTry = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwTry ↦ true | _ ↦ false ]) false
+abbrev kWhile : Syntax Rule expr
+kWhile = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwWhile ↦ true | _ ↦ false ]) false
+abbrev kElse : Syntax Rule expr
+kElse = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwElse ↦ true | _ ↦ false ]) false
+abbrev kFinally : Syntax Rule expr
+kFinally = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFinally ↦ true | _ ↦ false ]) false
+abbrev kNewline : Syntax Rule expr
+kNewline = atom (λ t. elim t.kind [ | rt.token-TokenKind.Newline ↦ true | _ ↦ false ]) false
+abbrev kIndent : Syntax Rule expr
+kIndent = atom (λ t. elim t.kind [ | rt.token-TokenKind.Indent ↦ true | _ ↦ false ]) false
+abbrev kDedent : Syntax Rule expr
+kDedent = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dedent ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kRsqb : Syntax Rule expr
+kRsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rsqb ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kColonEqual : Syntax Rule expr
+kColonEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.ColonEqual ↦ true | _ ↦ false ]) false
+abbrev kDoubleStar : Syntax Rule expr
+kDoubleStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.DoubleStar ↦ true | _ ↦ false ]) false
+abbrev kEqual : Syntax Rule expr
+kEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]) false
+
+abbrev forcedColon : Syntax Rule expr
+forcedColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) true
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only a = choose (alternative (group a) none)
+
+abbrev pair : Syntax Rule items → Syntax Rule items → Syntax Rule expr
+pair a b = choose (alternative (group a) (alternative (group b) none))
+
+abbrev either : Syntax Rule expr → Syntax Rule expr → Syntax Rule expr
+either a b = choose (alternative a (alternative b none))
+
+abbrev call : Rule → Syntax Rule items
+call r = next (ref r) end
+
+unfoldable pub calls : List Rule → Syntax Rule alternatives
+calls [] = none
+calls (r ∷ rs) = alternative (group (call r)) (calls rs)
+
+abbrev guarded : Syntax Rule expr → Rule → Syntax Rule alternatives → Syntax Rule alternatives
+guarded token r rest = alternative (group (next (ahead true token) (call r))) rest
+
+abbrev compound : Syntax Rule expr
+compound =
+    let head = choose (alternative kDef (alternative kAt (alternative kAsync none))) in
+    choose (guarded head py.r_function_def
+        (guarded kIf py.r_if_stmt
+        (guarded (either kClass kAt) py.r_class_def
+        (guarded (either kWith kAsync) py.r_with_stmt
+        (guarded (either kFor kAsync) py.r_for_stmt
+        (guarded kTry py.r_try_stmt
+        (guarded kWhile py.r_while_stmt
+        (alternative (group (call py.r_match_stmt)) none))))))))
+
+pub delegates :
+    Exact py.r_annotated_rhs (choose (calls [ py.r_yield_expr, py.r_star_expressions ])) ×
+    Exact py.r_compare_op_bitwise_or_pair (choose (calls [
+        py.r_eq_bitwise_or, py.r_noteq_bitwise_or, py.r_lte_bitwise_or, py.r_lt_bitwise_or,
+        py.r_gte_bitwise_or, py.r_gt_bitwise_or, py.r_notin_bitwise_or, py.r_in_bitwise_or,
+        py.r_isnot_bitwise_or, py.r_is_bitwise_or ])) ×
+    Exact py.r_import_stmt (choose (calls [ py.r_import_name, py.r_import_from ])) ×
+    Exact py.r_compound_stmt compound ×
+    Exact py.r_pattern (choose (calls [ py.r_as_pattern, py.r_or_pattern ])) ×
+    Exact py.r_closed_pattern (choose (calls [
+        py.r_literal_pattern, py.r_capture_pattern, py.r_wildcard_pattern, py.r_value_pattern,
+        py.r_group_pattern, py.r_sequence_pattern, py.r_mapping_pattern, py.r_class_pattern ])) ×
+    Exact py.r_maybe_star_pattern (choose (calls [ py.r_star_pattern, py.r_pattern ]))
+unfolding calls
+delegates = (refl, refl, refl, refl, refl, refl, refl)
+
+abbrev parentheses : Syntax Rule expr → Syntax Rule expr
+parentheses term = only (next kLpar (next term (next kRpar end)))
+
+pub expressions :
+    Exact py.r_group (parentheses (either (ref py.r_yield_expr) (ref py.r_named_expression))) ×
+    Exact py.r_group_pattern (parentheses (ref py.r_pattern)) ×
+    Exact py.r_named_expression (pair (call py.r_assignment_expression)
+        (next (ref py.r_expression) (next (ahead false kColonEqual) end))) ×
+    Exact py.r_arguments (only (next (ref py.r_args) (next (opt kComma) (next (ahead true kRpar) end))))
+expressions = (refl, refl, refl, refl)
+
+abbrev after : Syntax Rule expr → Rule → Syntax Rule expr
+after token r = only (next token (call r))
+
+pub prefixed :
+    Exact py.r_annotation (after kColon py.r_expression) ×
+    Exact py.r_star_annotation (after kColon py.r_star_expression) ×
+    Exact py.r_default (after kEqual py.r_expression) ×
+    Exact py.r_type_param_bound (after kColon py.r_expression) ×
+    Exact py.r_type_param_default (after kEqual py.r_expression) ×
+    Exact py.r_type_param_starred_default (after kEqual py.r_star_expression) ×
+    Exact py.r_guard (after kIf py.r_named_expression) ×
+    Exact py.r_double_star_pattern (after kDoubleStar py.r_pattern_capture_target) ×
+    Exact py.r_kwds (after kDoubleStar py.r_param_no_default) ×
+    Exact py.r_lambda_kwds (after kDoubleStar py.r_lambda_param_no_default)
+prefixed = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)
+
+abbrev regular : Rule → Syntax Rule expr
+regular r = pair (next (ref r) (next kComma (next (opt (choose none)) end)))
+    (next (ref r) (next (opt (choose none)) (next (ahead true kRpar) end)))
+
+pub parameters :
+    Exact py.r_lambda_params (only (call py.r_lambda_parameters)) ×
+    Exact py.r_params (only (call py.r_parameters)) ×
+    Exact py.r_lambda_param_no_default (pair (next (ref py.r_lambda_param) (next kComma end))
+        (next (ref py.r_lambda_param) (next (ahead true kColon) end))) ×
+    Exact py.r_param_no_default (regular py.r_param) ×
+    Exact py.r_param_no_default_star_annotation (regular py.r_param_star_annotation) ×
+    Exact py.r_type_params (only (next kLsqb (next (ref py.r_type_param_seq) (next kRsqb end))))
+parameters = (refl, refl, refl, refl, refl, refl)
+
+abbrev suite : Syntax Rule expr → Syntax Rule expr
+suite lead = only (next lead (next forcedColon (call py.r_block)))
+
+pub blocks :
+    Exact py.r_else_block (suite kElse) ×
+    Exact py.r_finally_block (suite kFinally) ×
+    Exact py.r_block (pair (next kNewline (next kIndent (next (ref py.r_statements) (next kDedent end))))
+        (call py.r_simple_stmts))
+blocks = (refl, refl, refl)
