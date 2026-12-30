@@ -1,0 +1,52 @@
+use Rattle.seedbed_python.specs.RuleTrace as trace
+use Rattle.seedbed_python.specs.RuleObservation as rules
+use Rattle.seedbed_python.specs.Language as language
+from Rattle.seedbed_python.types use token-Token as Token, tree-Tree as Tree, TooDeep, TooLarge
+from Rattle.seedbed_python.specs.KeywordDispatch use Answer
+from Rattle.seedbed_python.specs.ParserInput use Ready
+from Rattle.seedbed_python.specs.Peg use
+    Reader, hit, miss, timeout, cutMiss, choice, empty, alt, read, sequence, nil
+from Rattle.seedbed_python.specs.PegObservation use Between, alternative, advance, exhausted
+from Rattle.seedbed_python.specs.PegStability use same, later
+from Rattle.seedbed_python.specs.RuleAgreement use Big
+from RattleGenerated.Prelude use List, Ok, Err, None, ℕ, true, ◌↔◌
+from std.List use [], ◌∷◌
+
+mod _ {V : Type 0} (f g : Reader V) (p : ℕ) where
+  pub first : Between (f p) (hit empty p) (g p) →
+      (xs ys : List (Reader V)) →
+      Between (choice (f ∷ xs) 0 p) (hit (alt 0 empty) p) (choice (g ∷ ys) 0 p)
+  first h xs ys = alternative f g xs ys 0 p h (same, same)
+
+  pub after_cut : Between (f p) miss (g p) →
+      Between (sequence [ read f ] true nil p) cutMiss (sequence [ read g ] true nil p)
+  after_cut h = advance f g [] [] true nil p h (same, same)
+
+  pub committed : Between (f p) cutMiss (g p) →
+      (xs ys : List (Reader V)) →
+      Between (choice (f ∷ xs) 0 p) miss (choice (g ∷ ys) 0 p)
+  committed h xs ys = alternative f g xs ys 0 p h (same, same)
+
+  pub retry : Between (f p) miss (g p) →
+      (x y : Reader V) → Between (x p) (hit empty p) (y p) →
+      Between (choice [ f, x ] 0 p) (hit (alt 1 empty) p) (choice [ g, y ] 0 p)
+  retry h x y second = alternative f g [ x ] [ y ] 0 p h
+      (alternative x y [] [] 1 p second (same, same))
+
+pub limits : (a : Tree) (i : ℕ) →
+    rules.Observed timeout miss a (Err (TooDeep i)) ×
+    rules.Observed timeout miss a (Ok None) ×
+    ¬ rules.Observed miss miss a (Err (TooDeep i)) ×
+    (rules.Observed miss miss a (Err TooLarge) ↔ Big a)
+limits a i = ((same, later), (later, same), λ h. absurd (grind only (exhausted h)), (λ h. h, λ h. h))
+
+pub public : (s : List ℕ) (raw : List Token) (k : trace.Key) (a : Answer) →
+    (h : trace.Public s raw (trace.rule k) a) (ok : Ready raw) →
+    let t = h ok in
+    let r = trace.rule k in
+    rules.Observed (language.parse s t.0.tokens 600 r 0) (language.result s t.0.tokens r 0)
+      t.1.arena t.2
+public s raw k a h ok =
+    let t = h ok in
+    (rules.exact s t.0.tokens (trace.rule k) 0 600 t.1.arena t.2 grind).0
+      (trace.dispatch s t.0 t.1 0 1200 t.2 k t.8)

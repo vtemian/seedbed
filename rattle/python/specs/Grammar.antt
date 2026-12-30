@@ -5,11 +5,13 @@ from Rattle.seedbed_python.specs.PegBounds use on_hit
 from Rattle.seedbed_python.specs.PegFuel use sufficient
 from Rattle.seedbed_python.specs.PegRank use check
 from Rattle.seedbed_python.specs.PegRunBounds use parse_safe
+from Rattle.seedbed_python.specs.PegStability use Ext
 use Rattle.seedbed_python.specs.PegRules as rules
 from Rattle.seedbed_python.specs.PegSyntax use bodies, stable
 from Rattle.seedbed_python.specs.PythonGrammar use
     body, equal, index, left, leader, advancing, rank, count, ranked
 from RattleGenerated.Prelude use Bool, List, false, true, length, ℕ, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from std.List use []
 
 checked : (r : Rule) (b : Bool) → check index left leader rank count body r b ≡ true
 checked r false = (ranked r).0
@@ -40,6 +42,10 @@ mod _ {V : Type 0} (s : List ℕ) (xs : List Token) (build : Action V) where
       Answer r p (hit v q) → p < q × q ≤ length xs
   answer_progress r p q v bound answer =
       parse_progress answer.1.0 r p q v bound (answer.1.1 answer.1.0 grind)
+
+  pub parse_ext : (n m : ℕ) → n ≤ m → (r : Rule) (p : ℕ) → Ext (parse n r p) (parse m r p)
+  parse_ext n m le = rules.run_ext equal xs left leader (bodies s xs body) build
+      (stable s xs body) n m le []
 
   pub parse_mono : (n m : ℕ) → n ≤ m → (r : Rule) (p : ℕ) →
       ¬ (parse n r p ≡ timeout) → parse m r p ≡ parse n r p

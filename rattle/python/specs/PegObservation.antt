@@ -1,0 +1,92 @@
+from Rattle.seedbed_python.specs.Peg use
+    Reply, hit, miss, cutMiss, fatal, timeout, select, Tree, alt, Reader, choice, action,
+    Capture, snoc, Item, read, sequence
+from Rattle.seedbed_python.specs.PegStability use Ext, same, later, fixed
+from RattleGenerated.Prelude use List, Bool, cond, true, ℕ, refl, ◌+◌, ◌≡◌
+from std.List use ◌∷◌
+from std.Path use subst, sym
+
+abbrev pub Between : {A : Type 0} → Reply A → Reply A → Reply A → Type 0
+Between low seen high = Ext low seen × Ext seen high
+
+trans : {A : Type 0} {x y z : Reply A} → Ext x y → Ext y z → Ext x z
+trans same h = h
+trans later _ = later
+
+pub widen : {A : Type 0} {lo low seen high hi : Reply A} →
+    Ext lo low → Between low seen high → Ext high hi → Between lo seen hi
+widen low h high = (trans low h.0, trans h.1 high)
+
+pub exhausted : {A : Type 0} {low high : Reply A} → Between low timeout high → low ≡ timeout
+exhausted (same, _) = refl
+exhausted (later, _) = refl
+
+pub completed : {A : Type 0} {low seen high : Reply A} →
+    Between low seen high → ¬ (seen ≡ timeout) → high ≡ seen
+completed h = fixed h.1
+
+mod _ {A B : Type 0} (f g : A → ℕ → Reply B) (a b c d : Reply B) where
+  abbrev pub Chosen : Reply A → Reply B → Type 0
+  Chosen (hit t q) v = Between (f t q) v (g t q)
+  Chosen miss v = Between a v b
+  Chosen cutMiss v = Between c v d
+  Chosen fatal v = v ≡ fatal
+  Chosen timeout v = v ≡ timeout
+
+  pub choose : {seen low high : Reply A} {v : Reply B} →
+      Between low seen high → Chosen seen v →
+      Between (select low f a c) v (select high g b d)
+  choose {seen = hit t q} (same, same) h = h
+  choose {seen = hit t q} (later, same) h = (later, h.1)
+  choose {seen = miss} (same, same) h = h
+  choose {seen = miss} (later, same) h = (later, h.1)
+  choose {seen = cutMiss} (same, same) h = h
+  choose {seen = cutMiss} (later, same) h = (later, h.1)
+  choose {seen = fatal} (same, same) h = subst (λ u. Between fatal u fatal) (sym h) (same, same)
+  choose {seen = fatal} (later, same) h = subst (λ u. Between timeout u fatal) (sym h) (later, same)
+  choose {seen = timeout} {high} (same, _) h =
+      subst (λ u. Between timeout u (select high g b d)) (sym h) (same, later)
+  choose {seen = timeout} {high} (later, _) h =
+      subst (λ u. Between timeout u (select high g b d)) (sym h) (same, later)
+
+pub map : {A B : Type 0} (f : A → ℕ → Reply B) (a b : Reply B) {low seen high : Reply A} →
+    Between low seen high → Between (select low f a b) (select seen f a b) (select high f a b)
+map f a b {seen = hit _ _} h = choose f f a a b b h (same, same)
+map f a b {seen = miss} h = choose f f a a b b h (same, same)
+map f a b {seen = cutMiss} h = choose f f a a b b h (same, same)
+map f a b {seen = fatal} h = choose f f a a b b h refl
+map f a b {seen = timeout} h = choose f f a a b b h refl
+
+mod _ {V : Type 0} (f g : Reader V) (xs ys : List (Reader V)) (i p : ℕ) where
+  abbrev pub Retry : Reply (Tree V) → Reply (Tree V) → Type 0
+  Retry seen v = Chosen (λ t q. hit (alt i t) q) (λ t q. hit (alt i t) q)
+      (choice xs (i + 1) p) (choice ys (i + 1) p) miss miss seen v
+
+  pub alternative : {seen v : Reply (Tree V)} →
+      Between (f p) seen (g p) → Retry seen v →
+      Between (choice (f ∷ xs) i p) v (choice (g ∷ ys) i p)
+  unfolding choice
+  alternative h next = choose (λ t q. hit (alt i t) q) (λ t q. hit (alt i t) q)
+      (choice xs (i + 1) p) (choice ys (i + 1) p) miss miss h next
+
+mod _ {V : Type 0} (f g : Reader V) (xs ys : List (Item V))
+    (committed : Bool) (acc : Capture V true) (p : ℕ) where
+  abbrev pub Next : Reply (Tree V) → Reply (Tree V) → Type 0
+  Next seen v =
+      let bad = cond committed cutMiss miss in
+      Chosen (λ t q. sequence xs committed (snoc acc t) q)
+        (λ t q. sequence ys committed (snoc acc t) q) bad bad bad bad seen v
+
+  pub advance : {seen v : Reply (Tree V)} →
+      Between (f p) seen (g p) → Next seen v →
+      Between (sequence (read f ∷ xs) committed acc p) v (sequence (read g ∷ ys) committed acc p)
+  unfolding sequence
+  advance h next =
+      let bad = cond committed cutMiss miss in
+      choose (λ t q. sequence xs committed (snoc acc t) q)
+        (λ t q. sequence ys committed (snoc acc t) q) bad bad bad bad h next
+
+pub build : {V A : Type 0} (make : ℕ → ℕ → Tree V → A) (f g : Reader V)
+    (p : ℕ) {seen : Reply (Tree V)} → Between (f p) seen (g p) →
+    Between (action make f p) (select seen (λ t q. hit (make p q t) q) miss miss) (action make g p)
+build make f g p h = map (λ t q. hit (make p q t) q) miss miss h

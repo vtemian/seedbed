@@ -115,6 +115,15 @@ offset, as [the EOF example](specs/RuleAgreementExamples.antt) shows.
 The contract also connects syntax errors to a committed grammar failure,
 depth errors to a timeout at depth 600 and storage errors to a full arena.
 
+[Rule observations](specs/RuleObservation.antt) give an equivalent way
+to prove agreement at any token position through EOF. The grammar can
+time out at the parser's depth limit even when the parser finishes.
+Every completed reply must match the grammar at full fuel. Conversely,
+a depth error requires a timeout at the smaller budget. A storage error
+still requires a full arena. The [choice and sequence proofs](specs/PegObservation.antt)
+need evidence only for the path taken. A miss after a cut skips the
+remaining alternatives, as the [examples](specs/ObservationExamples.antt) show.
+
 [File parsing](specs/LanguageFile.antt) filters trivia, checks the final
 token and reads optional statements followed by an endmarker.
 [StatementGrammar](specs/StatementGrammar.antt) proves that a successful
