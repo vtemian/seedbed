@@ -84,6 +84,18 @@ impl PackedTokens {
             None
         }
     }
+
+    #[must_use]
+    pub fn into_tokens(self) -> Vec<Token> {
+        if self.rows.is_empty() {
+            return self.wide;
+        }
+        let mut tokens = Vec::with_capacity(self.len());
+        while let Some(token) = self.get(tokens.len()) {
+            tokens.push(token);
+        }
+        tokens
+    }
 }
 
 #[cfg(test)]
@@ -105,6 +117,13 @@ mod tests {
         }
         assert!(packed.get(tokens.len()).is_none());
         assert!(packed.get(usize::MAX).is_none());
+        let restored = packed.into_tokens();
+        assert_eq!(restored.len(), tokens.len());
+        for (read, token) in restored.iter().zip(tokens) {
+            assert!(read.kind == token.kind);
+            assert_eq!(read.range.start, token.range.start);
+            assert_eq!(read.range.end, token.range.end);
+        }
     }
 
     #[test]

@@ -153,4 +153,57 @@ theorem round_trip (tokens : Slice token.Token) (i : Usize) :
   have hl : p.val.length ≤ Usize.max := by rw [hp]; scalar_tac
   exact ⟨by simpa [hp] using get_spec p i, by simpa [hp] using len_spec p hl⟩
 
+theorem into_tokens_loop_spec (p : PackedTokens) (out : alloc.vec.Vec token.Token)
+    (hl : p.val.length ≤ Usize.max) (hp : out.val ++ p.val.drop out.val.length = p.val) :
+    PackedTokens.into_tokens_loop p.rows p.wide out ⦃ v => v.val = p.val ⦄ := by
+  unfold PackedTokens.into_tokens_loop
+  step with get_spec p out.len as ⟨r, hr⟩
+  rw [hr]
+  simp only [alloc.vec.Vec.len_val, alloc.vec.Vec.length]
+  by_cases h : out.val.length < p.val.length
+  · rw [List.getElem?_eq_getElem h]
+    step as ⟨next, hn⟩
+    rw [List.drop_eq_getElem_cons h] at hp
+    exact into_tokens_loop_spec p next hl (by simpa [hn] using hp)
+  · rw [List.getElem?_eq_none (Nat.le_of_not_gt h)]
+    simpa [WP.spec_ok, List.drop_eq_nil_of_le (Nat.le_of_not_gt h)] using hp
+termination_by p.val.length - out.val.length
+decreasing_by
+  simp only [hn, List.length_append, List.length_singleton]
+  scalar_tac
+
+@[step]
+theorem into_tokens_spec (p : PackedTokens) (hl : p.val.length ≤ Usize.max) :
+    PackedTokens.into_tokens p ⦃ v => v.val = p.val ⦄ := by
+  unfold PackedTokens.into_tokens alloc.vec.Vec.with_capacity
+  simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
+  split
+  · rename_i hempty
+    have hr : p.rows.val = [] := by simpa using hempty
+    simp [WP.spec_ok, PackedTokens.val, hr]
+  · step with len_spec p hl
+    exact into_tokens_loop_spec p (alloc.vec.Vec.new token.Token) hl (by simp)
+
+theorem restore_spec (tokens : Slice token.Token) :
+    (do
+      let p ← PackedTokens.from_tokens tokens
+      PackedTokens.into_tokens p) ⦃ v => v.deref = tokens ⦄ := by
+  step with from_tokens_spec tokens as ⟨p, hp, _⟩
+  step with into_tokens_spec p (by rw [hp]; scalar_tac) as ⟨v, hv⟩
+  rw [Slice.eq_iff]
+  simpa [alloc.vec.Vec.deref] using hv.trans hp
+
+theorem restored_calls (source : Slice U8) (tokens : Slice token.Token)
+    (rule : parser.dispatch.Rule) (arena : tree.Tree) :
+    (do
+      let p ← PackedTokens.from_tokens tokens
+      PackedTokens.into_tokens p) ⦃ v =>
+        parser.parse source v.deref = parser.parse source tokens ∧
+        parser.parse_rule source v.deref rule = parser.parse_rule source tokens rule ∧
+        check.check source v.deref arena = check.check source tokens arena ∧
+        check.parse_checked source v.deref = check.parse_checked source tokens ⦄ := by
+  apply WP.spec_mono (restore_spec tokens)
+  intro v hv
+  simp only [hv, and_self]
+
 end seedbed_python.packed

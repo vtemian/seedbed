@@ -51574,6 +51574,37 @@ def packed.PackedTokens.get
       ok (some t)
     else ok none
 
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::into_tokens]: loop 0:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 94:8-96:9
+    Visibility: public -/
+@[rust_loop]
+def packed.PackedTokens.into_tokens_loop
+  (v : alloc.vec.Vec packed.TokenRow) (tokens : alloc.vec.Vec token.Token)
+  (tokens1 : alloc.vec.Vec token.Token) :
+  Result (alloc.vec.Vec token.Token)
+  := do
+  let i := alloc.vec.Vec.len tokens1
+  let o ← packed.PackedTokens.get { rows := v, wide := tokens } i
+  match o with
+  | none => ok tokens1
+  | some token =>
+    let tokens2 ← alloc.vec.Vec.push tokens1 token
+    packed.PackedTokens.into_tokens_loop v tokens tokens2
+partial_fixpoint
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::into_tokens]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 89:4-98:5
+    Visibility: public -/
+def packed.PackedTokens.into_tokens
+  (self : packed.PackedTokens) : Result (alloc.vec.Vec token.Token) := do
+  let b ← alloc.vec.Vec.is_empty self.rows
+  if b
+  then ok self.wide
+  else
+    let i ← packed.PackedTokens.len self
+    let tokens := alloc.vec.Vec.with_capacity token.Token i
+    packed.PackedTokens.into_tokens_loop self.rows self.wide tokens
+
 /-- [seedbed_python::parser::argument::{impl core::clone::Clone for seedbed_python::parser::argument::KeywordItem}::clone]:
     Source: 'crates/seedbed_python/src/parser/argument.rs', lines 12:9-12:14
     Visibility: public -/
