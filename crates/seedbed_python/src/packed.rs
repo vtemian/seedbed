@@ -31,22 +31,34 @@ fn narrow(token: Token) -> Option<TokenRow> {
 }
 
 impl PackedTokens {
+    pub(crate) fn empty(capacity: usize, compact: bool) -> Self {
+        if compact {
+            Self {
+                rows: Vec::with_capacity(capacity),
+                wide: Vec::new(),
+            }
+        } else {
+            Self {
+                rows: Vec::new(),
+                wide: Vec::with_capacity(capacity),
+            }
+        }
+    }
+
     #[must_use]
     pub fn from_tokens(tokens: &[Token]) -> Self {
-        let mut buffer = Self {
-            rows: Vec::with_capacity(tokens.len()),
-            wide: Vec::new(),
-        };
+        let mut buffer = Self::empty(tokens.len(), true);
         let mut index = 0;
         while index < tokens.len() {
-            buffer.push(tokens[index]);
+            buffer.push(tokens[index], true);
             index += 1;
         }
         buffer
     }
 
-    fn push(&mut self, token: Token) {
-        if self.wide.is_empty()
+    pub(crate) fn push(&mut self, token: Token, compact: bool) {
+        if compact
+            && self.wide.is_empty()
             && let Some(row) = narrow(token)
         {
             self.rows.push(row);
@@ -140,6 +152,41 @@ mod tests {
         Token {
             kind: TokenKind::Name,
             range: TextRange { start, end },
+        }
+    }
+
+    #[test]
+    fn full_width_output_returns_the_original_allocation() {
+        let mut buffer = PackedTokens::empty(3, false);
+        assert_eq!(buffer.rows.capacity(), 0);
+        assert!(buffer.wide.capacity() >= 3);
+        let original = buffer.wide.as_ptr();
+        buffer.push(name(0, 1), false);
+        buffer.push(name(usize::MAX, 1), false);
+        buffer.push(name(3, 5), false);
+        assert_eq!(buffer.rows.capacity(), 0);
+        let tokens = buffer.into_tokens();
+        assert_eq!(tokens.as_ptr(), original);
+        assert_eq!(tokens.len(), 3);
+        assert_eq!(tokens[1].range.start, usize::MAX);
+        assert_eq!(tokens[2].range.end, 5);
+    }
+
+    #[test]
+    fn switching_to_full_width_keeps_all_later_tokens_in_order() {
+        let mut buffer = PackedTokens::empty(3, true);
+        assert!(buffer.rows.capacity() >= 3);
+        assert_eq!(buffer.wide.capacity(), 0);
+        buffer.push(name(0, 1), true);
+        buffer.push(name(2, 3), false);
+        buffer.push(name(4, 5), true);
+        assert_eq!(buffer.rows.len(), 1);
+        assert_eq!(buffer.wide.len(), 2);
+        let tokens = buffer.into_tokens();
+        assert_eq!(tokens.len(), 3);
+        for (i, start) in [0, 2, 4].into_iter().enumerate() {
+            assert_eq!(tokens[i].range.start, start);
+            assert_eq!(tokens[i].range.end, start + 1);
         }
     }
 

@@ -13,6 +13,16 @@ def TokenRow.decode (row : TokenRow) : token.Token :=
 def PackedTokens.val (p : PackedTokens) : List token.Token :=
   p.rows.val.map TokenRow.decode ++ p.wide.val
 
+abbrev emptyTokens : PackedTokens :=
+  ⟨alloc.vec.Vec.new TokenRow, alloc.vec.Vec.new token.Token⟩
+
+theorem empty_eq (capacity : Usize) (compact : Bool) :
+    PackedTokens.empty capacity compact = ok emptyTokens := by
+  cases compact <;> rfl
+
+@[simp]
+theorem empty_val : emptyTokens.val = [] := rfl
+
 def Wide : List token.Token → Prop
   | [] => True
   | t :: _ => U32.max < t.range.start.val ∨ U32.max < t.range.«end».val
@@ -36,12 +46,12 @@ theorem narrow_spec (t : token.Token) :
   · rw [hbig (by scalar_tac)]
     exact (WP.spec_ok _).mpr (Or.inl (Nat.lt_of_not_ge hs))
 
-@[step]
 theorem push_spec (p : PackedTokens) (t : token.Token) (h : p.val.length < Usize.max) :
-    PackedTokens.push p t ⦃ q => q.val = p.val ++ [t] ∧ (Wide p.wide.val → Wide q.wide.val) ⦄ := by
+    PackedTokens.push p t true ⦃ q =>
+      q.val = p.val ++ [t] ∧ (Wide p.wide.val → Wide q.wide.val) ⦄ := by
   simp only [PackedTokens.val, List.length_append, List.length_map] at h
   unfold PackedTokens.push
-  simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
+  simp only [↓reduceIte, alloc.vec.Vec.is_empty, Std.bind_ok]
   split
   · rename_i hempty
     have hw : p.wide.val = [] := List.length_eq_zero_iff.mp (by simpa using hempty)
@@ -61,6 +71,25 @@ theorem push_spec (p : PackedTokens) (t : token.Token) (h : p.val.length < Usize
     cases he : p.wide.val with
     | nil => exact (hn he).elim
     | cons t ts => exact id
+
+theorem push_full_spec (p : PackedTokens) (t : token.Token) (h : p.val.length < Usize.max) :
+    PackedTokens.push p t false ⦃ q =>
+      q.rows = p.rows ∧ q.wide.val = p.wide.val ++ [t] ⦄ := by
+  simp only [PackedTokens.val, List.length_append, List.length_map] at h
+  unfold PackedTokens.push
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  step as ⟨v, hv⟩
+  exact hv
+
+@[step]
+theorem push_value (p : PackedTokens) (t : token.Token) (compact : Bool)
+    (h : p.val.length < Usize.max) :
+    PackedTokens.push p t compact ⦃ q => q.val = p.val ++ [t] ⦄ := by
+  cases compact
+  · apply WP.spec_mono (push_full_spec p t h)
+    rintro q ⟨hr, hw⟩
+    simp [PackedTokens.val, hr, hw]
+  · exact WP.spec_mono (push_spec p t h) (fun _ hp => hp.1)
 
 theorem from_tokens_loop_spec (tokens : Slice token.Token) (p : PackedTokens) (i : Usize)
     (hi : i.val ≤ tokens.length) (hp : p.val.length = i.val) :
@@ -83,11 +112,11 @@ decreasing_by scalar_decr_tac
 
 theorem from_tokens_spec (tokens : Slice token.Token) :
     PackedTokens.from_tokens tokens ⦃ p => p.val = tokens.val ∧ Wide p.wide.val ⦄ := by
-  unfold PackedTokens.from_tokens alloc.vec.Vec.with_capacity
-  step with from_tokens_loop_spec tokens
-    ⟨alloc.vec.Vec.new TokenRow, alloc.vec.Vec.new token.Token⟩ 0#usize
-    (by simp) (by simp [PackedTokens.val]) as ⟨q, hq, hw⟩
-  exact ⟨by simpa [PackedTokens.val] using hq, hw trivial⟩
+  unfold PackedTokens.from_tokens
+  simp only [empty_eq, Std.bind_ok]
+  step with from_tokens_loop_spec tokens emptyTokens 0#usize
+    (by simp) (by simp) as ⟨q, hq, hw⟩
+  exact ⟨by simpa using hq, hw trivial⟩
 
 theorem all_narrow (tokens : Slice token.Token) (h : ∀ t ∈ tokens.val,
     t.range.start.val ≤ U32.max ∧ t.range.«end».val ≤ U32.max) :
