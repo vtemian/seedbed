@@ -14,6 +14,7 @@
 | Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
 | Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
 | Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | Open | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
+| Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | Open | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
@@ -30,6 +31,12 @@ one tree. An unsupported lexical feature has its own error. A syntax error
 reports the unexpected projected token, its byte span and the expected category.
 For example `<?=+1?>` is valid PHP but unary plus has no initial derivation.
 These results concern the independent grammar. The Rust tree builder remains open.
+
+The initial encoding visits subexpressions before their operator. A product by a
+single digit stores the star and the right operand together. An echo has a header
+row before its expression and a terminator row after it. The decoder recovers a
+given tree if and only if its input is that tree's encoding. This includes all
+byte positions. The row count never exceeds the number of projected terminals.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,
