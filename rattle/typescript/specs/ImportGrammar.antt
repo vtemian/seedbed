@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty
+from Rattle.seedbed_typescript.specs.CompilerTokens use TokenAfterImportDefinitelyProducesImportDeclaration
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, Finish, next
+from Rattle.seedbed_typescript.specs.ModuleLookahead use Phase, one
+from Rattle.seedbed_typescript.specs.QualifiedGrammar use Allowed
+use Rattle.seedbed_typescript.specs.ImportClauseGrammar as clause
+use Rattle.seedbed_typescript.specs.AliasGrammar as rename
+use Rattle.seedbed_typescript.specs.ModuleSourceGrammar as source
+
+abbrev pub Start : Parser → Mark → Bool → Bool → Parser → Type 0
+Start a start def deferred x =
+    (p : Parser) × Expected 102 a p (Ok tt) × start ≡ mark p ×
+    (Phase p → x ≡ next p) × (¬ (Phase p) → x ≡ p) ×
+    ((deferred ≡ true) ↔ (Phase p × p.token.kind ≡ 166)) × ((def ≡ true) ↔ Allowed x)
+
+abbrev pub Follows : Parser → Type 0
+Follows x = ((one x).kind ≡ 28) ⊎ ((one x).kind ≡ 161)
+
+abbrev pub Ordinary : Bool → Bool → Parser → Type 0
+Ordinary def deferred x = def ≡ true → deferred ≡ false → Follows x
+
+abbrev pub Bound : Bool → Parser → Type 0
+Bound def x = (def ≡ true) ⊎ TokenAfterImportDefinitelyProducesImportDeclaration x.token.kind
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a p =
+    (x : Parser) × (start : Mark) × (def deferred : Bool) × Start a start def deferred x ×
+    Ordinary def deferred x × (Bound def x → clause.Match start def x p (Ok tt)) ×
+    (¬ (Bound def x) → p ≡ x)
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → Expected 102 a b (Err e) → Match m a b (Err e)
+    alias : {start : Mark} {x b : Parser} {r : Step} →
+        Start a start true false x → ¬ (Follows x) → rename.Match m x b r → Match m a b r
+    invalid : {start : Mark} {x b : Parser} {def deferred : Bool} {e : Diagnostic} →
+        Start a start def deferred x → Ordinary def deferred x → Bound def x →
+        clause.Match start def x b (Err e) → Match m a b (Err e)
+    failed : {p b : Parser} {e : Diagnostic} → Head a p → source.Match p b (Err e) → Match m a b (Err e)
+    complete : {p x y b : Parser} {r : Step} → Head a p → source.Match p x (Ok tt) →
+        Finish x y r → b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m 273 y ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (missing _) = empty
+calls (alias _ _ h) = rename.calls h
+calls (invalid _ _ _ _) = empty
+calls (failed _ h) = source.calls h
+calls (complete _ h _ _) = source.calls h
