@@ -33,7 +33,7 @@ table is a requirement until the proof column identifies its witness.
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
 | Memo | Eight bytes per common row, lossless promotion and sharing | Two 32-bit words, shared answers and full rows for exceptions | `direct_code_spec`, `decode_direct_spec`, `write_direct_spec`, `promote_spec`, `extra_index_spec`, `memo_get_exact`, `memo_put_frame` | Boundary and stack tests, differential runs, shadow table and timings below |
-| Token storage | Twelve bytes per common token, exact filter and wide spans | Open | Open | Open |
+| Token storage | Twelve bytes per common token, exact filter and wide spans | `PackedTokens` retains all tokens and falls back on either wide endpoint. Direct lexer and parser use remain open | `narrow_spec`, `push_spec`, `from_tokens_spec`, `all_narrow`, `get_spec`, `round_trip` in `Proofs.PackedTokens` | Boundary tests and 47,649,545 token comparisons. Conversion and parser trials below |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
 | Scanner | Exact token sequence, offsets and first error | Open | Open | Open |
@@ -625,3 +625,154 @@ with a warm build directory. CPython 3.14.10 matched 71 token fixtures
 and 1,922 trees. Both parsers rejected 74 token and 894 tree fixtures.
 The final Lake build completed 9,923 jobs including 385 seconds for
 `SeedbedPython.Funs` and 13 seconds for `Proofs.Parser.Assembly`.
+
+## Reading Python tokens
+
+[b8f96399](https://github.com/vtemian/seedbed/commit/b8f96399b3fc27e7684a990252ef093736c73a3a)
+routes span reads through `token_at`. Its theorem gives the exact
+token at every in-bounds position. [d80ce6ef](https://github.com/vtemian/seedbed/commit/d80ce6ef917f937d2dd090c61ea6a85ef2c0dc17)
+shares `at_discriminant_spec` and `at_kind_spec` across the grammar proofs.
+The physical significant-token vector is still full width.
+
+On Spark, `py-aebc56-readqual` compared with `c55d3e27` on 2,961
+fixtures, all 199 rule entries for fixtures up to 4,096 bytes, 368
+adversarial inputs and the six accepted sets. Another 6,030 cases
+changed a single caller-supplied token span or all spans in one of 21
+streams. Ten ranges covered reversed endpoints, the 32-bit boundary,
+larger offsets and `usize::MAX`. The inputs included interpolated strings
+with 64 fields and a final format specifier. The probe compared the
+raw parse, the checks on a successful tree, the checked parse and,
+below 40 tokens, all rule entries. Every compared result agreed.
+
+The four-file DHAT run reported 9,352 allocations, 11,389,304 bytes
+and 31,050,262 instructions. The streaming Callgrind run reported
+9,990,843 instructions. Spark jobs `py-aebc56-readcommit` and
+`py-aebc56-kindcommit` passed the full hooks in 1 h 28 min 20 s
+and 1 h 13 min 36 s respectively, including a focused proof build
+in the second job.
+
+### Significant-token trials
+
+These are isolated Rust trials from `b8f96399`. They replace the
+parser's copy of significant tokens. The lexer still produces a full
+vector. All comparisons use untrained release builds on Spark CPU 19,
+the same accepted files, path order, one warmup, rotating process order
+and destruction inside the timer. The percentages compare summed times
+per round against the full-width accessor in the same run.
+
+| Spark job | Rounds | Best trial | Median change | Range |
+| --- | ---: | --- | ---: | ---: |
+| `py-aebc56-tokpilotbench` | 10 | 12-byte rows and a separate loop for the wide suffix | +2.75% | +2.17% to +3.29% |
+| `py-aebc56-tokcoldbench` | 11 | Same 12-byte trial after varying cold paths and layout | +2.87% | +2.71% to +3.38% |
+| `py-aebc56-tokthinbench` | 14 | Eight-byte rows with a 32-bit start and 16-bit length | +2.27% | +0.67% to +5.95% |
+
+The two best layouts keep a kind in every row, including those with
+a separate range. Reading a range checks the distance from the end
+against the length of the wide suffix. The eight-byte version uses a
+wide range for a reversed span, a large start or a long token. Separating
+the kind and range into two vectors also increased time. The eight-byte
+trial lowered median peak RSS in all six sets, including 28,976 to
+26,516 KiB for PyTorch. The 12-byte trial raised PyTorch RSS to
+31,238 KiB in the same run.
+
+In the second comparison, separate loops over 6,073,369 significant
+standard library positions measured filtering, reading both endpoints
+and reading the kind. Each process repeated each loop five times.
+The median per pass went from 5.151 to 5.739 ms for filtering, from
+3.566 to 3.882 ms for endpoints and from 3.098 to 3.077 ms for kinds.
+All checksums agreed. The production parser retained its verified path.
+
+### A compact buffer for supplied tokens
+
+[beef1d2f](https://github.com/vtemian/seedbed/commit/beef1d2fa994e662667bf4593725e10453366356)
+adds `PackedTokens::from_tokens` and indexed access by value. A row
+contains the kind and two independent 32-bit endpoints. At the first
+endpoint that does not fit, the buffer stores that token and the
+remaining suffix at full width. It reserves row capacity for the input
+length, so an early exception can retain unused capacity. There is no
+new source size limit. Trivia and zero-width tokens survive.
+
+The Lean model concatenates the decoded prefix and the full suffix.
+`push_spec` preserves the old sequence, appends the exact token and
+maintains the invariant that any nonempty suffix starts with an
+exceptional span. `all_narrow` proves that every token occupies a
+compact row when all endpoints fit. `round_trip` gives the original
+length and exact optional lookup for every supplied slice and index.
+The 12-byte size is a Rust layout test on ARM64.
+
+`py-aebc56-packrename` passed 275 library tests with 1 MiB test stacks.
+Aeneas took 57 s and Lake built the translated functions in 318 s.
+`py-aebc56-packproof` rebuilt the storage proofs in 2.9 s with imports
+cached. Across 26,734 files and 267,981,606 bytes it compared the kind
+and both byte offsets of all 47,649,545 tokens, the length, emptiness
+and the first out-of-bounds read. All matched. The full Spark hook
+`py-aebc56-packcommit` passed in 1 h 24 min 31 s with 9,925 Lake jobs.
+CPython 3.14.10 fixture counts matched the depth-1,200 run above.
+
+`py-aebc56-packtimes` used the same six accepted sets, warmup and
+rotation on CPU 19, with nine rounds. The snapshot driver used
+`rustc -O -C codegen-units=1 -C lto=fat` and the streaming timer.
+It called `tokenize`, optionally constructed a second buffer, dropped
+the original if copied, then passed the retained buffer through
+`black_box` and dropped it. There was no parser or training in this test.
+
+| Retained tokens | Total time, min / median / max ms | Paired median from original | PyTorch peak KiB |
+| --- | ---: | ---: | ---: |
+| Original vector | 542.83 / 543.27 / 544.95 | — | 8,512 |
+| Full-width copy | 568.58 / 570.23 / 574.50 | +4.94% | 13,776 |
+| Packed copy | 678.90 / 687.12 / 691.53 | +26.48% | 11,016 |
+
+The packed copy used less peak memory than the full-width copy on
+every corpus. Its extra pass increased time by 24.97% to 27.20%
+against the original vector. Keep this operation optional and measure
+direct emission separately.
+
+The ordinary whole-parser driver still uses the original vector.
+At both `b8f96399` and `beef1d2f` its 1,002,232-byte executable had SHA-256
+`fb3f4f5af1555131277b824bcd9f13a20c60ae266375f06aabcd3e03e40cf95e`.
+The paired difference between these identical executables ranged from
+−0.43% to +0.63%. The median change from `c55d3e27` to `beef1d2f` was
+−0.42% (−1.52% to +0.07%). The 20% target remains open.
+
+### Direct lexer emission trials
+
+`py-aebc56-emitpilot` built isolated variants of `beef1d2f` on Spark.
+The same lexer wrote to the full-width vector or the compact buffer.
+It reserved the original token capacity in just the selected vector.
+The runtime variants tested the output mode first, checked for an
+empty wide suffix first, or switched a flag on the first exception.
+The compile-time variant used a Boolean constant parameter on the
+lexer. Each ran with and without forced inlining of the two packing
+helpers. All eight variants passed the 275 tests on 1 MiB stacks and
+matched the kind and both endpoints between output modes for all
+47,649,545 tokens. These trials have no separate Lean verification.
+
+`py-aebc56-emittimes` used the same compiler flags and six sets as the
+snapshot driver, with a warmup and a full rotation on CPU 19. For
+lexing alone it timed retaining and dropping the selected buffer.
+The whole driver called the original full-width API and `parse_checked`
+then dropped the tokens and tree. This tests the effect on existing
+callers. The packed result has yet to reach the parser in these trials.
+
+The original whole driver ranged from 1,529 to 1,902 ms. To check this
+variability, `py-aebc56-emitconfirm` repeated the original, the trial
+that tested the mode first and both compile-time variants for two
+rotations. The packed output comparison included the original copy
+and used the full-width lexer as the reference. This gave ten rounds
+for packed output and eight for the existing API. The table shows
+median paired changes
+and their ranges for compile-time selection without forced inlining.
+
+| Scope | First run | Repeat |
+| --- | ---: | ---: |
+| Full-width lexing | −0.18% (−6.96% to +15.87%) | +1.15% (−9.23% to +15.60%) |
+| Packed lexing | −0.85% (−9.13% to +7.59%) | −4.20% (−13.52% to +2.71%) |
+| Existing checked parser, including lexing | +0.12% (−4.54% to +5.97%) | −1.01% (−6.39% to +0.85%) |
+
+These runs do not establish a time improvement. In the repeat,
+median peak RSS for full-width versus direct packed lexing fell
+from 5,724 to 3,976 KiB on CPython, 3,660 to 2,976 on Django,
+3,944 to 2,934 on pandas, 7,104 to 4,644 on SymPy, 8,512 to 5,496
+on PyTorch and 4,264 to 3,204 on Home Assistant. The whole parser
+with runtime mode selection took 2.51% and 2.80% longer at the
+median. Investigate compile-time selection first.

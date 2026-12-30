@@ -48,6 +48,13 @@ the cost of decoding on the path consumers use.
    Retain full-width exceptional ranges and prove that decoding the whole
    vector gives exactly the former filter, including string opener indices.
    Apply size bounds on significant positions only.
+   [beef1d2f](https://github.com/vtemian/seedbed/commit/beef1d2fa994e662667bf4593725e10453366356)
+   verifies storage for the unfiltered stream. Keep the existing parser
+   until the integrated path is competitive. Measure writing rows directly
+   in the lexer, then prove the decoded output, including trivia, against
+   the original result. Treat filtering and counting discarded tokens as
+   a separate step. Preserve the first lexical error even if parsing or
+   a later check could fail on the prefix.
 5. Add a 32-byte common node representation. Preserve complete uncommon
    nodes, distinct spans and optional metadata in wide storage. Prove
    append, lookup, stable earlier reads, all sequence vectors, root and
@@ -79,6 +86,13 @@ Split these checkpoints further at independently verifiable interfaces.
 Keep each behavior change with its tests, translation and proofs. Run
 the repository hook on the exact staged tree and verify the resulting
 commit before the next change. Keep Rattle independent of production.
+
+The optional linked Rattle proof replay substitutes a model with the
+original memo fields. It also names the former home of `at_kind_spec`
+and lacks the Rust-only token buffer. Preserve the complete standard
+replay with a matching verified reference. Check the packed proofs
+and their public statements separately before integration. Keep
+the grammar, source inventories and native witness checks intact.
 
 ## Measurement protocol
 
