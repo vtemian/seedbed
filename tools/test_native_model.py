@@ -7076,25 +7076,43 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"{goal} known = finish_{name.lower()}_model", proof)
         self.assertEqual(proof.count("known.make_arguments-node.result known.make_arguments-node.ensures.model"), 4)
 
+    def test_model_modules_leave_native_specifications_intact(self):
+        project = native_model.link.RATTLE
+        modules, exports = native_model.model_modules(project / "specs", select_sign=True)
+        self.assertEqual(len(exports), len(set(exports)))
+        self.assertIn("ArenaListActions", exports)
+        for module in modules:
+            text = (project / "linked" / f"{module}.antt").read_text()
+            self.assertNotIn("specs.ListActions use Model-", text, module)
+        for module in ("Projection", "ListEqual", "ArenaListActions"):
+            path = self.root / f"{module}.antt"
+            path.touch()
+            with self.assertRaisesRegex(SystemExit, f"overwrite native specification {module}"):
+                native_model.model_modules(self.root, select_sign=False)
+            path.unlink()
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()
         source.write_text(original)
         specs = self.root / "specs"
         specs.mkdir()
+        native = (native_model.link.RATTLE / "specs/ListActions.antt").read_text()
+        (specs / "ListActions.antt").write_text(native)
         actions = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(actions)
         native_model.arena(self.root)
         native_model.actions(self.root)
         native_lists.attach(self.root, native_model.paths)
         linked = source.read_text()
-        models = (specs / "ListActions.antt").read_text()
+        self.assertEqual((specs / "ListActions.antt").read_text(), native)
+        models = (specs / "ArenaListActions.antt").read_text()
         proof = self.lib.read_text()
         for stem, field, equation in [
             ("list", "lists", "nodes"), ("identifiers", "identifiers", "identifiers"),
             ("optional_list", "optional_lists", "optional"), ("cmp_operators", "cmp_operators", "comparisons"),
         ]:
-            self.assertIn(f"listactions.Model-push_{stem} self.old self.new items.now result", linked)
+            self.assertIn(f"arenalistactions.Model-push_{stem} self.old self.new items.now result", linked)
             self.assertIn(f"impl.Tree-push-{stem.replace('_', '-')}-loop\n        t t.{field}", models)
             self.assertIn(f"loops.{equation}", models)
             self.assertEqual(proof.count(f"= push_{stem}_model known.args.self.old"), 4)

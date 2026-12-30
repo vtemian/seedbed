@@ -20,7 +20,7 @@ from Rattle.seedbed_python.specs.Collect use Names, Defaults, Slots
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Extend use Extend, code
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
-from Rattle.seedbed_python.specs.ListActions use Model-add_list, Model-add_optional_list
+from Rattle.seedbed_python.specs.ArenaListActions use Model-add_list, Model-add_optional_list
 from Rattle.seedbed_python.specs.Lists use Add as ListAdd
 from Rattle.seedbed_python.specs.Results use Word, Returns
 from Rattle.seedbed_python.specs.Setup use nil
