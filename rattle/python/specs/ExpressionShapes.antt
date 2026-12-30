@@ -1,0 +1,76 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, tree-BoolOperator as Boolean
+from Rattle.seedbed_python.specs.ExpressionActions use
+    Form, form, series, conditional, yieldExpr, star, starred, logic, comparison, wait
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, atom, ref, next, end, loop, opt
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+abbrev kIf : Syntax Rule expr
+kIf = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwIf ↦ true | _ ↦ false ]) false
+abbrev kElse : Syntax Rule expr
+kElse = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwElse ↦ true | _ ↦ false ]) false
+abbrev kYield : Syntax Rule expr
+kYield = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwYield ↦ true | _ ↦ false ]) false
+abbrev kFrom : Syntax Rule expr
+kFrom = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFrom ↦ true | _ ↦ false ]) false
+abbrev kAwait : Syntax Rule expr
+kAwait = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAwait ↦ true | _ ↦ false ]) false
+
+abbrev connective : Boolean → Syntax Rule expr
+connective rt.tree-BoolOperator.And = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAnd ↦ true | _ ↦ false ]) false
+connective rt.tree-BoolOperator.Or = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwOr ↦ true | _ ↦ false ]) false
+
+abbrev tail : Syntax Rule expr → Rule → Syntax Rule expr
+tail sep r = loop true (group (next sep (next (ref r) end)))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax (series r) = choose
+    (alternative (group (next (ref r) (next (tail kComma r) (next (opt kComma) end))))
+    (alternative (group (next (ref r) (next kComma end)))
+    (alternative (group (next (ref r) end)) none)))
+syntax conditional = choose
+    (alternative (group (next (ref py.r_disjunction) (next kIf
+        (next (ref py.r_disjunction) (next kElse (next (ref py.r_expression) end))))))
+    (alternative (group (next (ref py.r_disjunction) end))
+    (alternative (group (next (ref py.r_lambdef) end)) none)))
+syntax yieldExpr = choose
+    (alternative (group (next kYield (next kFrom (next (ref py.r_expression) end))))
+    (alternative (group (next kYield (next (opt (ref py.r_star_expressions)) end))) none))
+syntax (star r) = choose
+    (alternative (group (next kStar (next (ref py.r_bitwise_or) end)))
+    (alternative (group (next (ref r) end)) none))
+syntax starred = choose (alternative (group (next kStar (next (ref py.r_expression) end))) none)
+syntax (logic op r) = choose
+    (alternative (group (next (ref r) (next (tail (connective op) r) end)))
+    (alternative (group (next (ref r) end)) none))
+syntax comparison = choose
+    (alternative (group (next (ref py.r_bitwise_or) (next (loop true (ref py.r_compare_op_bitwise_or_pair)) end)))
+    (alternative (group (next (ref py.r_bitwise_or) end)) none))
+syntax wait = choose
+    (alternative (group (next kAwait (next (ref py.r_primary) end)))
+    (alternative (group (next (ref py.r_primary) end)) none))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub tuples :
+    Checked py.r_expressions (series py.r_expression) × Checked py.r_star_expressions (series py.r_star_expression) ×
+    Checked py.r_star_expression (star py.r_expression) ×
+    Checked py.r_star_named_expression (star py.r_named_expression) ×
+    Checked py.r_starred_expression starred
+tuples = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub booleans :
+    Checked py.r_disjunction (logic rt.tree-BoolOperator.Or py.r_conjunction) ×
+    Checked py.r_conjunction (logic rt.tree-BoolOperator.And py.r_inversion) ×
+    Checked py.r_comparison comparison × Checked py.r_expression conditional
+booleans = ((refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub suspension : Checked py.r_yield_expr yieldExpr × Checked py.r_await_primary wait
+suspension = ((refl, refl), (refl, refl))
