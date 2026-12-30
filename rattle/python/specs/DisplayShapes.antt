@@ -1,0 +1,92 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.DisplayActions use
+    Form, form, tuple, list, set, dict, entry, expansion, slices, slice, clause, listComp, setComp, dictComp, generator
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, separated, opt, ahead, loop, commit
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kRsqb : Syntax Rule expr
+kRsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rsqb ↦ true | _ ↦ false ]) false
+abbrev kLbrace : Syntax Rule expr
+kLbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lbrace ↦ true | _ ↦ false ]) false
+abbrev kRbrace : Syntax Rule expr
+kRbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rbrace ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+abbrev kDoubleStar : Syntax Rule expr
+kDoubleStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.DoubleStar ↦ true | _ ↦ false ]) false
+abbrev kColonEqual : Syntax Rule expr
+kColonEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.ColonEqual ↦ true | _ ↦ false ]) false
+abbrev kFor : Syntax Rule expr
+kFor = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFor ↦ true | _ ↦ false ]) false
+abbrev kAsync : Syntax Rule expr
+kAsync = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAsync ↦ true | _ ↦ false ]) false
+abbrev kIn : Syntax Rule expr
+kIn = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwIn ↦ true | _ ↦ false ]) false
+abbrev kIf : Syntax Rule expr
+kIf = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwIf ↦ true | _ ↦ false ]) false
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev enclosed : Syntax Rule expr → Syntax Rule expr → Syntax Rule expr → Syntax Rule expr
+enclosed l x r = only (next l (next x (next r end)))
+
+abbrev comp : Syntax Rule expr → Syntax Rule expr → Syntax Rule expr → Syntax Rule expr
+comp l x r = only (next l (next x (next (ref py.r_for_if_clauses) (next r end))))
+
+abbrev loopBody : Syntax Rule items
+loopBody =
+    let filter = group (next kIf (next (ref py.r_disjunction) end)) in
+    next kFor (next (ref py.r_star_targets) (next kIn
+        (commit (next (ref py.r_disjunction) (next (loop false filter) end)))))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax tuple = enclosed kLpar (opt (group (next (ref py.r_star_named_expression)
+    (next kComma (next (opt (ref py.r_star_named_expressions)) end))))) kRpar
+syntax list = enclosed kLsqb (opt (ref py.r_star_named_expressions)) kRsqb
+syntax set = enclosed kLbrace (ref py.r_star_named_expressions) kRbrace
+syntax dict = enclosed kLbrace (opt (ref py.r_double_starred_kvpairs)) kRbrace
+syntax entry = only (next (ref py.r_expression) (next kColon (next (ref py.r_expression) end)))
+syntax expansion = choose (alternative (group (next kDoubleStar (next (ref py.r_bitwise_or) end)))
+    (alternative (group (next (ref py.r_kvpair) end)) none))
+syntax slices =
+    let item = choose (alternative (ref py.r_slice) (alternative (ref py.r_starred_expression) none)) in
+    choose (alternative (group (next (ref py.r_slice) (next (ahead false kComma) end)))
+        (alternative (group (next (separated kComma item) (next (opt kComma) end))) none))
+syntax slice =
+    let maybe = opt (ref py.r_expression) in
+    let step = opt (group (next kColon (next maybe end))) in
+    choose (alternative (group (next maybe (next kColon (next maybe (next step end)))))
+        (alternative (group (next (ref py.r_named_expression) end)) none))
+syntax clause = choose (alternative (group (next kAsync loopBody)) (alternative (group loopBody) none))
+syntax listComp = comp kLsqb (ref py.r_named_expression) kRsqb
+syntax setComp = comp kLbrace (ref py.r_named_expression) kRbrace
+syntax dictComp = comp kLbrace (ref py.r_kvpair) kRbrace
+syntax generator =
+    let plain = group (next (ref py.r_expression) (next (ahead false kColonEqual) end)) in
+    comp kLpar (choose (alternative (ref py.r_assignment_expression) (alternative plain none))) kRpar
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub literals : Checked py.r_tuple tuple × Checked py.r_list list × Checked py.r_set set ×
+    Checked py.r_dict dict × Checked py.r_kvpair entry × Checked py.r_double_starred_kvpair expansion
+literals = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub indices : Checked py.r_slice slice × Checked py.r_slices slices
+indices = ((refl, refl), (refl, refl))
+
+pub comprehensions : Checked py.r_for_if_clause clause × Checked py.r_listcomp listComp ×
+    Checked py.r_setcomp setComp × Checked py.r_dictcomp dictComp × Checked py.r_genexp generator
+comprehensions = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))
