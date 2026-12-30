@@ -13,6 +13,7 @@ use crate::token::{Token, TokenKind};
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
 
 ghost { use Rattle.seedbed_python.specs.StringContent as content };
+ghost { use Rattle.seedbed_python.specs.StringPairs as pairs };
 
 #[derive(Clone, Copy)]
 struct Item {
@@ -728,6 +729,7 @@ fn concatenate_tstrings(
 fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool)
     requires { index < end × end ≤ length source.now }
     ensures progress { index < result.0 × result.0 ≤ end }
+    ensures exact { result ≡ pairs.escape source.now index end raw named }
 {
     let next = index + 1;
     if next >= end {
@@ -761,6 +763,7 @@ struct PairScan {
 fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan
     requires { scan.index < end × end ≤ length source.now }
     ensures progress { scan.index < result.index × result.index ≤ end }
+    ensures exact { result ≡ pairs.step source.now end raw scan }
 {
     let byte = source[scan.index];
     let closes_name = byte == b'}' && scan.named;

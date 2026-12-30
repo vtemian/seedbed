@@ -1,0 +1,96 @@
+from Prim.Native.Nat use min, suc, zero
+from Rattle.seedbed_python.types use text-TextRange as Span, parser-string-PairScan as Scan
+from Rattle.seedbed_python.specs.Ast use Node, constant
+from Rattle.seedbed_python.specs.StringContent use textIsEmpty
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, leb, length, ltb, true, ℕ, refl,
+    ◌&&◌, ◌||◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from std.List use [], ◌∷◌
+
+abbrev brace : ℕ → Bool
+brace b = eqb b 123 || eqb b 125
+
+abbrev pub escape : List ℕ → ℕ → ℕ → Bool → Bool → ℕ × Bool
+escape src i end raw named =
+    let b = get_or src (i + 1) 0 in
+    let name = cond raw false (eqb b 78 && ltb (i + 2) end && eqb (get_or src (i + 2) 0) 123) in
+    cond (leb end (i + 1)) (end, named)
+        (cond (brace b) (i + 1, named) (cond name (i + 3, true) (i + 2, named)))
+
+abbrev mark : ℕ → Bool → Scan
+mark j named = record { index = j; named = named; last = j }
+
+abbrev pub step : List ℕ → ℕ → Bool → Scan → Scan
+step src end raw s =
+    let i = s.index in
+    let b = get_or src i 0 in
+    let next = escape src i end raw s.named in
+    cond (eqb b 125 && s.named) (mark (i + 1) false)
+      (cond (brace b) (mark (min end (i + 2)) s.named)
+        (cond (eqb b 92) (record s { index = next.0; named = next.1 })
+            (record s { index = i + 1 })))
+
+mod _ (src : List ℕ) (end : ℕ) (raw : Bool) where
+  pub progress : (s : Scan) → s.index < end →
+      let t = step src end raw s in
+      s.index < t.index × t.index ≤ end × ((t.last ≡ s.last) ⊎ (t.last ≡ t.index))
+  progress s before = grind only before
+
+  pub boundary : (s : Scan) → s.last ≤ s.index → s.index < end →
+      let t = step src end raw s in s.last ≤ t.last × t.last ≤ t.index
+  boundary s valid before = grind only (valid, progress s before)
+
+abbrev pub addText : List ℕ → Bool → ℕ → ℕ → ℕ → ℕ
+addText src raw i j n = cond (ltb i j)
+    (cond (textIsEmpty src (record { start = i; end = j }) raw) n (min 2 (n + 1))) n
+
+mod _ (src : List ℕ) (end : ℕ) (raw : Bool) where
+  unfoldable pub loop : ℕ → Scan → ℕ → ℕ × ℕ
+  loop zero s n = (s.last, n)
+  loop (suc fuel) s n =
+      let t = step src end raw s in
+      cond (ltb s.index end && leb end (length src))
+        (loop fuel t (addText src raw s.last t.last n)) (s.last, n)
+
+  pub lastIndependent : (fuel : ℕ) (s : Scan) (n m : ℕ) →
+      (loop fuel s n).0 ≡ (loop fuel s m).0
+  unfolding loop
+  lastIndependent zero _ _ _ = refl
+  lastIndependent (suc fuel) s n m =
+      let t = step src end raw s in
+      let add = addText src raw s.last t.last in
+      grind only (lastIndependent fuel t (add n) (add m))
+
+  pub stable : (fuel : ℕ) (s : Scan) (n : ℕ) → end ≤ s.index + fuel →
+      loop (suc fuel) s n ≡ loop fuel s n
+  unfolding loop
+  stable zero s n enough = grind only enough
+  stable (suc fuel) s n enough =
+      let t = step src end raw s in
+      let induction = stable fuel t (addText src raw s.last t.last n) in
+      grind only (enough, induction, progress src end raw s)
+
+mod _ (src : List ℕ) (s : Span) (raw : Bool) where
+  abbrev pub scan : ℕ × ℕ
+  scan = loop src s.end raw (s.end + 1) (mark s.start false) 0
+
+  abbrev pub trimmedRange : Span
+  trimmedRange =
+      let last = scan.0 in
+      let tail : Span = record { start = last; end = s.end } in
+      cond (ltb s.start last && ltb last s.end && textIsEmpty src tail raw)
+          (record s { end = last }) s
+
+  abbrev pub pieceCount : ℕ
+  pieceCount = addText src raw scan.0 s.end scan.1
+
+  pub trimmed : trimmedRange.start ≡ s.start × trimmedRange.end ≤ s.end ×
+      (trimmedRange.end < s.end → s.start < trimmedRange.end ×
+        textIsEmpty src (record { start = trimmedRange.end; end = s.end }) raw ≡ true)
+  trimmed = grind
+
+unfoldable pub textPieces : List ℕ → Bool → List Node → ℕ → ℕ
+textPieces _ _ [] n = n
+textPieces src raw (constant _ s ∷ rest) n = textPieces src raw rest (min 2 (n + pieceCount src s raw))
+textPieces _ _ (_ ∷ _) _ = 0
