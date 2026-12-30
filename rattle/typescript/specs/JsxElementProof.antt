@@ -22,12 +22,12 @@ use Rattle.seedbed_typescript.specs.JsxOpeningError as repair
 abbrev Content : Parser → Bool → ℕ → ℕ → ℕ → Clause
 Content a f i j loc mode x b r =
     let p = close (mark a) (cond f 290 287) x in
-    (y : Parser) × (u : Step) × kids.Plan (unclosed (cond f a.end loc) f) mode p y u × Finish a f i j y u b r
+    (y : Parser) × (u : Step) × kids.Plan (unclosed (cond f a.end loc) f, i, j) mode p y u × Finish a f i j y u b r
 
 content : (a : Parser) (f : Bool) (i j loc : ℕ) → Agrees (Content a f i j loc)
 content a f i j loc x b c r s l u =
     let p = close (mark a) (cond f 290 287) x in
-    let eq = kids.agree (unclosed (cond f a.end loc) f) p l.0 u.0 l.1 u.1 l.2 u.2 in
+    let eq = kids.agree (unclosed (cond f a.end loc) f, i, j) p l.0 u.0 l.1 u.1 l.2 u.2 in
     end.finish a f i j l.0 l.1 b c r s l.3 (rw (eq.0, eq.1) u.3)
 
 abbrev Pair : Parser → Bool → ℕ → ℕ → ℕ → Clause

@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+mod JsxAttributeGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.PropertyGrammar use Marker
+from Rattle.seedbed_typescript.specs.JsxTokens use MissingDots, End, AttributeString, Priority, TagName, Stop, list-mark
+from Rattle.seedbed_typescript.specs.Prediction use Angle, Adjacent, overlap
+from Rattle.seedbed_typescript.specs.UnaryGrammar cap use Element
+from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, seq, jsx-element
+
+abbrev pub Open : Bool → Bool → Parser → Parser → Type 0
+Open attribute spread a x =
+    (p : Parser) × Expected 19 a p (Ok tt) ×
+    (spread ≡ true → Expected 26 p x (Ok tt)) ×
+    (spread ≡ false → ¬ (p.token.kind ≡ 20) ×
+        (attribute ≡ true → x ≡ p) × (attribute ≡ false → Marker 26 p x))
+
+pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → Type 0 where
+    opening : {b : Parser} {e : Diagnostic} → Expected 19 a b (Err e) → Container attribute spread a b (Err e)
+    vacant : {p x b : Parser} → spread ≡ false → Expected 19 a p (Ok tt) → Expected 20 p x (Ok tt) →
+        b ≡ close (mark a) 295 x → Container attribute spread a b (Ok tt)
+    ellipsis : {b : Parser} {e : Diagnostic} → spread ≡ true → Expected 19 a b (Ok tt) →
+        MissingDots b e → Container attribute spread a b (Err e)
+    absent : {b : Parser} {e : Diagnostic} → Open attribute spread a b → End b →
+        e ≡ record { code = 1109; offset = b.end } → Container attribute spread a b (Err e)
+    invalid : {x b : Parser} {e : Diagnostic} → Open attribute spread a x → ¬ (End x) →
+        Container attribute spread a b (Err e)
+    populated : {x y z b : Parser} {r : Step} → Open attribute spread a x → ¬ (End x) → Expected 20 y z r →
+        b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close (mark a) (cond spread 294 295) z ] → Container attribute spread a b r
+
+abbrev pub container : {attribute spread : Bool} {a b : Parser} {r : Step} → Container attribute spread a b r → Calls
+container (opening _) = empty
+container (vacant _ _ _ _) = empty
+container (ellipsis _ _ _) = empty
+container (absent _ _ _) = empty
+container (invalid {x} {b} {e} _ _) = one (seq true x b (Err e))
+container (populated {x} {y} _ _ _ _) = one (seq true x y (Ok tt))
+
+pub data Value (a : Parser) : Parser → Step → Type 0 where
+    braces : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true false a b r → Value a b r
+    element : {b : Parser} {r : Step} → Angle a → Element a b r →
+        (r ≡ Ok tt → Builds Jsx a b × ¬ (Adjacent a b)) → Value a b r
+    adjacent : {b : Parser} → Angle a → Adjacent a b → Element a b (Ok tt) → Builds Jsx a b → Value a b (Err (overlap a))
+    text : {b : Parser} {r : Step} → a.token.kind ≡ 11 → AttributeString a b r → Value a b r
+    bad-value : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → ¬ (Angle a) →
+        ¬ (a.token.kind ≡ 11) → Priority a 1145 e → b ≡ a → Value a b (Err e)
+
+abbrev pub value : {a b : Parser} {r : Step} → Value a b r → Calls
+value (braces _ h) = container h
+value {a} {b} {r} (element _ _ _) = one (jsx-element a b r)
+value {a} {b} (adjacent _ _ _ _) = one (jsx-element a b (Ok tt))
+value (text _ _) = empty
+value (bad-value _ _ _ _ _) = empty
+
+pub data Attribute (a : Parser) : Parser → Step → Type 0 where
+    spread : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true true a b r → Attribute a b r
+    bad-key : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → TagName false a b (Err e) → Attribute a b (Err e)
+    bare : {p b : Parser} → ¬ (a.token.kind ≡ 19) → TagName false a p (Ok tt) → ¬ (p.token.kind ≡ 64) →
+        b ≡ close (mark a) 292 p → Attribute a b (Ok tt)
+    initialized : {p q x b : Parser} {r : Step} → ¬ (a.token.kind ≡ 19) → TagName false a p (Ok tt) →
+        Expected 64 p q (Ok tt) → Value q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 292 x ] → Attribute a b r
+
+abbrev pub item : {a b : Parser} {r : Step} → Attribute a b r → Calls
+item (spread _ h) = container h
+item (bad-key _ _) = empty
+item (bare _ _ _ _) = empty
+item (initialized _ _ _ h _) = value h
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    start : Prefix a a
+    append : {p b : Parser} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
+        p.token.start < b.token.start → Prefix a b
+
+abbrev pub prefix : {a p : Parser} → Prefix a p → Calls
+prefix start = empty
+prefix (append pre _ h _) = both (prefix pre) (item h)
+
+pub data Attributes (a : Parser) : Parser → Step → Type 0 where
+    failed : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Err e) → Attributes a b (Err e)
+    blocked : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Attributes a b (Err e)
+    done : {p b : Parser} → Prefix a p → Stop p → b ≡ close (list-mark a) 293 p → Attributes a b (Ok tt)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Attributes a b r → Calls
+calls (failed pre _ h) = both (prefix pre) (item h)
+calls (blocked pre _ h _ _) = both (prefix pre) (item h)
+calls (done pre _ _) = prefix pre

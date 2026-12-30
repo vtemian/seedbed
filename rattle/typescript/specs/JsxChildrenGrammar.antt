@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, None, Some, Option, length, ◌+◌, ◌≡◌, ◌<◌, ◌≤◌
+from native.List use get_or
+mod JsxChildrenGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, jsx-element
+from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
+from Rattle.seedbed_typescript.specs.JsxTokens use TextAt, TextEnd, TextStart, Closing
+from Rattle.seedbed_typescript.specs.JsxParent use Owner
+from Rattle.seedbed_typescript.specs.JsxAttributeGrammar cap use Container, container
+from Rattle.seedbed_typescript.specs.UnaryGrammar cap use Element
+from Rattle.seedbed_typescript.specs.MovementDriver use reset
+use Rattle.seedbed_typescript.specs.JsxParent as parent
+
+pub data Child (a : Parser) : Parser → Step → Type 0 where
+    element : {b : Parser} {r : Step} → a.end < length a.source.now → get_or a.source.now a.end 0 ≡ 60 →
+        ¬ (get_or a.source.now (a.end + 1) 0 ≡ 47) → Element a b r → (r ≡ Ok tt → Builds Jsx a b) → Child a b r
+    braces : {b : Parser} {r : Step} → a.end < length a.source.now → get_or a.source.now a.end 0 ≡ 123 →
+        Container false false a b r → Child a b r
+    text : {end pos : ℕ} {b : Parser} → TextAt a → TextEnd a.source.now a.end end None →
+        end < length a.source.now → TextStart a.source.now a.end end pos →
+        b ≡ close (record (mark a) { start = pos }) 12 (reset a end).0 → Child a b (Ok tt)
+
+abbrev pub item : {a b : Parser} {r : Step} → Child a b r → Calls
+item {a} {b} {r} (element _ _ _ _ _) = one (jsx-element a b r)
+item (braces _ _ h) = container h
+item (text _ _ _ _ _) = empty
+
+pub data Forest (a : Parser) : Parser → Type 0 where
+    start : Forest a a
+    append : {p b : Parser} → Forest a p → Child p b (Ok tt) → p.end < b.end → Forest a b
+
+abbrev pub forest : {a b : Parser} → Forest a b → Calls
+forest start = empty
+forest (append pre h _) = both (forest pre) (item h)
+
+pub data Kids (owner : Owner) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → Forest a b → length b.source.now ≤ b.end →
+        e ≡ owner.0 → Kids owner a b (Err e)
+    done : {b : Parser} → Forest a b → Closing b → Kids owner a b (Ok tt)
+    failed : {p b : Parser} {err e : Diagnostic} → Forest a p → Child p b (Err err) →
+        parent.Error owner p b err e → Kids owner a b (Err e)
+    unfinished : {p b : Parser} {err : Option Diagnostic} {e : Diagnostic} → Forest a p → TextAt p →
+        TextEnd p.source.now p.end (length p.source.now) err → b ≡ (reset p (length p.source.now)).0 →
+        e ≡ owner.0 → Kids owner a b (Err e)
+    invalid : {p b : Parser} {end : ℕ} {e : Diagnostic} → Forest a p → TextAt p →
+        TextEnd p.source.now p.end end (Some e) → end < length p.source.now → b ≡ p → Kids owner a b (Err e)
+    blocked : {p b : Parser} {e : Diagnostic} → Forest a p → Child p b (Ok tt) → b.end ≤ p.end →
+        e ≡ issue b.token 1128 → Kids owner a b (Err e)
+
+abbrev pub calls : {owner : Owner} {a b : Parser} {r : Step} → Kids owner a b r → Calls
+calls (missing pre _ _) = forest pre
+calls (done pre _) = forest pre
+calls (failed pre h _) = both (forest pre) (item h)
+calls (unfinished pre _ _ _ _) = forest pre
+calls (invalid pre _ _ _ _) = forest pre
+calls (blocked pre h _ _) = both (forest pre) (item h)

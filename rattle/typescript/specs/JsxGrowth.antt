@@ -95,7 +95,7 @@ forest jsx.start _ = identity
 forest (jsx.more pre d _) next =
     compose (forest pre (λ g h. next g (inl h))) (child d (λ g h. next g (inr h)))
 
-kids : {cap n : ℕ} {f : Bool} {a b : Parser} → (d : jsx.Children cap n f a b (Ok tt)) →
+kids : {cap : ℕ} {n : ℕ × ℕ × ℕ} {f : Bool} {a b : Parser} → (d : jsx.Children cap n f a b (Ok tt)) →
     All (jsx.ChildrenCalls cap d) → Grows a b
 kids (jsx.close-tag pre _) next = forest pre next
 

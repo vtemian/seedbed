@@ -7,6 +7,7 @@ use crate::name::{allowed, decode, escaped};
 ghost { use Rattle.core.specs.Numbers.Simd as lanes };
 ghost { use Rattle.seedbed_typescript.specs.EscapeBlock as escape_block };
 ghost { use Rattle.seedbed_typescript.specs.JsxOpeningError as opening };
+ghost { use Rattle.seedbed_typescript.specs.JsxParent as jsx_parent };
 ghost { use Rattle.seedbed_typescript.specs.ClosingTag as closing_tag };
 ghost { use Rattle.seedbed_typescript.specs.InfixDecision as infix_decision };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
@@ -460,8 +461,26 @@ fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
 }
 
 #[total]
-fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
-    ensures derivation { links.JsxChildren name fragment p.old p.new result }
+fn nested_error(p: &Parser, missing: Diagnostic, first: usize, last: usize,
+    child: Mark, depth: usize, error: Diagnostic) -> Diagnostic
+    ensures choice { jsx_parent.Report p.now (missing, first, last) child depth error result }
+{
+    if error.code == 17002 && missing.code == 17008 && p.depth > depth && p.depth - 1 == depth
+        && child.start < error.offset && byte_at(p.source, child.start) == b'<' && child.first < p.nodes.len()
+    {
+        let root = p.nodes[p.nodes.len() - 1];
+        if root.end == p.end && child.first < root.first && root.first < p.nodes.len()
+            && error.offset <= p.nodes[root.first].start && same_tag(p, first, last, root.first)
+        {
+            return Diagnostic { code: 17008, offset: child.start + 1 };
+        }
+    }
+    child_error(p, missing, error)
+}
+
+#[total]
+fn children(p: &mut Parser, name: usize, fragment: bool, first: usize, last: usize) -> Step
+    ensures derivation { links.JsxChildren (name, first, last) fragment p.old p.new result }
     ensures compiler { result ≡ Ok tt → jsx_tree.Children p.old p.new }
     ensures closing { result ≡ Ok tt → jsx.Closing p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -470,6 +489,8 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
     let missing = Diagnostic { code: if fragment { 17014 } else { 17008 }, offset: name };
     loop {
         let start = p.end;
+        let child = Mark { first: p.nodes.len(), start };
+        let depth = p.depth;
         if start >= p.source.len() {
             return Err(missing);
         }
@@ -478,11 +499,11 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
                 return Ok(());
             }
             if let Err(error) = parse_jsx(p) {
-                return Err(child_error(p, missing, error));
+                return Err(nested_error(p, missing, first, last, child, depth, error));
             }
         } else if p.source[start] == b'{' {
             if let Err(error) = jsx_expression(p, false, false) {
-                return Err(child_error(p, missing, error));
+                return Err(nested_error(p, missing, first, last, child, depth, error));
             }
         } else {
             let (end, error) = text_end(p.source, start);
@@ -705,6 +726,7 @@ fn jsx_attribute_error(p: &Parser, name: usize, top: Mark, depth: usize, error: 
 #[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures derivation { links.JsxElement p.old p.new result }
+    ensures grammar { checked_phrase.JsxElement 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → jsx_tree.Meaning p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -748,7 +770,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
             JSX_OPENING_ELEMENT
         },
     );
-    children(p, if fragment { full_start } else { name }, fragment)?;
+    children(p, if fragment { full_start } else { name }, fragment, first, last)?;
     let close = Mark { first: p.nodes.len(), start: p.end };
     closing_name(p, fragment, first, last)?;
     p.expect(GREATER_THAN)?;
@@ -799,6 +821,24 @@ mod tests {
         check(b"const x = <A<T></A/>;", 1003, 15);
         check(b"const x = <A<T></A></A>;", 1003, 15);
         assert!(parse(b"const x = <A<T>></A>;", true).is_ok());
+    }
+
+    #[test]
+    fn only_a_direct_child_can_consume_the_parents_closing_name() {
+        let (p, _) = super::super::pass(b"<A><B></A>", true, false, &[], false);
+        let missing = Diagnostic { code: 17008, offset: 1 };
+        let mismatch = Diagnostic { code: 17002, offset: 8 };
+        let child = Mark { first: 2, start: 3 };
+        let depth = p.depth - 1;
+        let hit = super::nested_error(&p, missing, 0, 1, child, depth, mismatch);
+        assert_eq!(hit.code, 17008);
+        assert_eq!(hit.offset, 4);
+        let deeper = super::nested_error(&p, missing, 0, 1, child, depth - 1, mismatch);
+        assert_eq!(deeper.offset, 1);
+        let limit = Diagnostic { code: 2321, offset: 8 };
+        let answer = super::nested_error(&p, missing, 0, 1, child, depth, limit);
+        assert_eq!(answer.code, 2321);
+        assert_eq!(answer.offset, 8);
     }
 
     #[test]

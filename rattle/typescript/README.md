@@ -1222,7 +1222,7 @@ the left operand of `**` can start an update expression.
 [UnaryCorrespondence](specs/UnaryCorrespondence.antt) preserves these
 requests through both translations. Treating a nested operand as an
 outer one or replacing TS17007 with TS17006 for a type assertion broke
-both proofs. The type, JSX and chain children still have pending bodies.
+both proofs. The `typed` child still has a pending body.
 
 All 14 returns of [`parse_unary`](src/parser/expression.rt) require
 the [recursive grammar result](specs/PhraseResult.antt) for the actual
@@ -2191,8 +2191,9 @@ the child diagnostic and a missing closing tag. Elements and their recursive cal
 
 [JsxReplay](specs/JsxReplay.antt) carries nested expressions, generic tags, attribute lists and
 children through both kinds of closing tag. A child depth error survives the missing-tag rule.
-A failed type argument list can trigger the alternative diagnostic only on code 1005. Changing
-the protected child code to 1005 broke both the diagnostic and replay proofs.
+A failed type argument list can trigger the alternative diagnostic for TS1005 before a name
+or TS1110 before a comma, subject to the following tokens and remaining text.
+Changing the protected child code to 1005 broke both the diagnostic and replay proofs.
 
 [ReferenceReplay](specs/ReferenceReplay.antt) transports named types and import type expressions.
 It retains the option list, type arguments and each lookahead guard for qualified primitives,
@@ -2311,7 +2312,7 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Forty-nine of the 54 goal constructors have separate bodies
+statement series. Fifty of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2320,8 +2321,9 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in` and `chain`.
-The five remaining goals are `typed`, `constraint-body`, `jsx-element`,
+`doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in`, `chain`
+and `jsx-element`.
+The four remaining goals are `typed`, `constraint-body`,
 `import-statement` and `export-statement`. Each uses `pending`, which keeps
 its local derivation and checks its children recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2343,7 +2345,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same five pending child bodies remain.
+structural check rules. The same four pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -3331,6 +3333,24 @@ the entire state and result, with recursive calls supplied by the
 induction. Swapping the offsets for missing fragment and element
 closers in the parser broke four implementation obligations.
 
+[JsxElementGrammar](specs/JsxElementGrammar.antt) specifies the opening
+angle, tag and optional type arguments, [attributes](specs/JsxAttributeGrammar.antt),
+[children](specs/JsxChildrenGrammar.antt) and closing tag. A braced expression
+requests a sequence. A nested element requests its own JSX derivation. Text
+uses the byte after the previous child, and a successful child must advance
+that byte to continue. The error for a failed child or type argument list
+can differ from the diagnostic reported by the parent.
+[JsxElementCorrespondence](specs/JsxElementCorrespondence.antt) proves that
+these requests agree in both directions. Dropping a failed child or using the
+parent diagnostic in the type argument request broke both translations.
+
+All 12 returns of [`parse_jsx`](src/parser/context.rt) require
+[PhraseResult.JsxElement](specs/PhraseResult.antt). The grammar at depth
+limit 256 derives a proposed parser state and result if and only if the
+implementation returns that pair. An ordinary result persists at larger
+limits. On a valid, fresh entry, `Ready 256 2` rules out exhaustion. This
+bound depends on the current depth and the number of source bytes left.
+
 [ItemsProof](specs/ItemsProof.antt) compares argument lists,
 array elements and object members. It covers the lookahead for
 `import`, elisions, spreads, separator progress, restoration of the
@@ -4286,12 +4306,23 @@ For malformed JSX, TypeScript often reports 17008 at a tag it could not
 close, before the error inside it. The build at `d76267a98` matched 23 of the
 30 cases in `jsx-recovery`. Three rules in
 [JsxOpeningError](specs/JsxOpeningError.antt) and
-[ClosingTag](specs/ClosingTag.antt) now cover more of them. An error in a
-child yields 17008 (17014 in a fragment) when no `</` occurs at or after it.
+[ClosingTag](specs/ClosingTag.antt) now cover more of them. When a direct
+child consumes the parent's closing name, [JsxParent](specs/JsxParent.antt)
+reports TS17008 at the child. In `<A><B></A>` this is byte 4. The comparison
+checks the entire spelling and shape, including dots and namespaces.
+An incomplete `</A.>` cannot match. Otherwise, an ordinary child error
+yields TS17008 (TS17014 in a fragment) when no `</` occurs at or after it.
 In attributes, recovery that resumes at a `</` or at an angle with a later
 `</` gives 17008, and a second element there gives 2657 at the first one.
 A `</` directly after a tag name or an attribute's equals sign no longer
 starts type arguments or an element. The group has 52 cases with these.
+
+The `jsx-parent` group in [oracle.mjs](oracle.mjs) compares 65 TSX cases.
+Against TypeScript 5.9.3 and 6.0.3 the parent rule improved tree and first
+diagnostic matches from 29 to 65, with all 65 token lists matching.
+The separate `jsx-outer-recovery` group records eight remaining differences
+in first diagnostics. These include another unclosed ancestor in
+`<X><A><B></A>` and the adjacent root in `<A><B></A><Z/>`.
 
 Both groups now run in the main suite. The verified binary with these
 changes (tree SHA-256 `789999e95c0b…`) matched 22,036 of 22,036 fixtures,
@@ -5206,7 +5237,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 349 functions marked total, each with a
+The current library has 364 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every

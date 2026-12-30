@@ -40,8 +40,8 @@ parser-context-attributes = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
-abbrev pub parser-context-children-size : MutValue Parser → ℕ → Bool → ℕ
-parser-context-children-size p _ _ = (256 - p.old.depth) * 14 + 3
+abbrev pub parser-context-children-size : MutValue Parser → ℕ → Bool → ℕ → ℕ → ℕ
+parser-context-children-size p _ _ _ _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-context-children {𝓁} : given.parser-context-children-given {𝓁, _}
 parser-context-children = record {

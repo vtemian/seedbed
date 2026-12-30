@@ -1,0 +1,122 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod JsxAttributeCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take
+from Rattle.seedbed_typescript.specs.JsxTokens use Opened
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.PropertyGrammar use Marker
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.JsxAttributeGrammar cap use Open, Container, opening, vacant, ellipsis, absent,
+    invalid, populated, container, Value, braces, element, adjacent, text, bad-value, value, Attribute, spread,
+    bad-key, bare, initialized, item, Prefix, start, append, prefix, Attributes, failed, blocked, done, calls
+use Rattle.seedbed_typescript.specs.JsxRules cap as local
+
+marker : (p x : Parser) → Take 26 p x ↔ Marker 26 p x
+marker p x = grind only (emission {k = 26} {a = p} {b = x})
+
+intro : (attr dots : Bool) (a x : Parser) → Opened attr dots a x ↔ Open attr dots a x
+intro attr dots a x =
+    (λ h. (h.0, (expect {k = 19} {a = a} {b = h.0} {r = Ok tt}).0 h.1,
+        λ hit. (expect {k = 26} {a = h.0} {b = x} {r = Ok tt}).0 (h.2 hit),
+        λ miss. let d = h.3 miss in (d.0, d.1, λ t. (marker h.0 x).0 (d.2 t))),
+     λ h. (h.0, (expect {k = 19} {a = a} {b = h.0} {r = Ok tt}).1 h.1,
+        λ hit. (expect {k = 26} {a = h.0} {b = x} {r = Ok tt}).1 (h.2 hit),
+        λ miss. let d = h.3 miss in (d.0, d.1, λ t. (marker h.0 x).1 (d.2 t))))
+
+pub expression : {attr dots : Bool} {a b : Parser} {r : Step} →
+    (d : local.Container attr dots a b r) → (h : Container attr dots a b r) × container h ≡ local.ContainerCalls d
+expression {a = a} {b} (local.opening {e = e} err) = (opening ((expect {k = 19} {a = a} {b = b} {r = Err e}).0 err), refl)
+expression {a = a} (local.vacant {p} {x} test left right out) =
+    (vacant {p = p} {x = x} test ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).0 left)
+        ((expect {k = 20} {a = p} {b = x} {r = Ok tt}).0 right) out, refl)
+expression {a = a} {b} (local.ellipsis test left err) =
+    (ellipsis test ((expect {k = 19} {a = a} {b = b} {r = Ok tt}).0 left) err, refl)
+expression {attr} {dots} {a} {b} (local.absent d stop err) =
+    (absent ((intro attr dots a b).0 d) stop err, refl)
+expression {attr} {dots} {a} (local.invalid {x} d test _) =
+    (invalid {x = x} ((intro attr dots a x).0 d) test, refl)
+expression {attr} {dots} {a} {r = r} (local.populated {x} {y} {z} d test _ right out) =
+    (populated {x = x} {y = y} {z = z} ((intro attr dots a x).0 d) test
+        ((expect {k = 20} {a = y} {b = z} {r = r}).0 right) out, refl)
+
+pub rebuild : {attr dots : Bool} {a b : Parser} {r : Step} →
+    (h : Container attr dots a b r) → Children (container h) →
+    (d : local.Container attr dots a b r) × local.ContainerCalls d ≡ container h
+rebuild {a = a} {b} (opening {e = e} err) _ = (local.opening ((expect {k = 19} {a = a} {b = b} {r = Err e}).1 err), refl)
+rebuild {a = a} (vacant {p} {x} test left right out) _ =
+    (local.vacant {p = p} {x = x} test ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).1 left)
+        ((expect {k = 20} {a = p} {b = x} {r = Ok tt}).1 right) out, refl)
+rebuild {a = a} {b} (ellipsis test left err) _ =
+    (local.ellipsis test ((expect {k = 19} {a = a} {b = b} {r = Ok tt}).1 left) err, refl)
+rebuild {attr} {dots} {a} {b} (absent h stop err) _ =
+    (local.absent ((intro attr dots a b).1 h) stop err, refl)
+rebuild {attr} {dots} {a} (invalid {x} h test) kids =
+    (local.invalid {x = x} ((intro attr dots a x).1 h) test (project (kids _ refl)), refl)
+rebuild {attr} {dots} {a} {r = r} (populated {x} {y} {z} h test right out) kids =
+    (local.populated {x = x} {y = y} {z = z} ((intro attr dots a x).1 h) test (project (kids _ refl))
+        ((expect {k = 20} {a = y} {b = z} {r = r}).1 right) out, refl)
+
+arg : {a b : Parser} {r : Step} → (d : local.Value a b r) → (h : Value a b r) × value h ≡ local.ValueCalls d
+arg (local.braces k d) = let h = expression d in (braces k h.0, h.1)
+arg (local.element k v ok) = (element k v ok, refl)
+arg (local.adjacent k test v root) = (adjacent k test v root, refl)
+arg (local.text k d) = (text k d, refl)
+arg (local.bad-value x y z err out) = (bad-value x y z err out, refl)
+
+arg-back : {a b : Parser} {r : Step} → (h : Value a b r) → Children (value h) →
+    (d : local.Value a b r) × local.ValueCalls d ≡ value h
+arg-back (braces k h) kids = let d = rebuild h kids in (local.braces k d.0, d.1)
+arg-back (element k v ok) _ = (local.element k v ok, refl)
+arg-back (adjacent k test v root) _ = (local.adjacent k test v root, refl)
+arg-back (text k d) _ = (local.text k d, refl)
+arg-back (bad-value x y z err out) _ = (local.bad-value x y z err out, refl)
+
+field : {a b : Parser} {r : Step} →
+    (d : local.Attribute a b r) → (h : Attribute a b r) × item h ≡ local.JsxItemCalls d
+field (local.spread k d) = let h = expression d in (spread k h.0, h.1)
+field (local.bad-key k d) = (bad-key k d, refl)
+field (local.bare {p} k d stop out) = (bare {p = p} k d stop out, refl)
+field (local.initialized {p} {q} {x} k key eq d out) =
+    let h = arg d in (initialized {p = p} {q = q} {x = x} k key
+        ((expect {k = 64} {a = p} {b = q} {r = Ok tt}).0 eq) h.0 out, h.1)
+
+field-back : {a b : Parser} {r : Step} → (h : Attribute a b r) → Children (item h) →
+    (d : local.Attribute a b r) × local.JsxItemCalls d ≡ item h
+field-back (spread k h) kids = let d = rebuild h kids in (local.spread k d.0, d.1)
+field-back (bad-key k d) _ = (local.bad-key k d, refl)
+field-back (bare {p} k d stop out) _ = (local.bare {p = p} k d stop out, refl)
+field-back (initialized {p} {q} {x} k key eq h out) kids =
+    let d = arg-back h kids in (local.initialized {p = p} {q = q} {x = x} k key
+        ((expect {k = 64} {a = p} {b = q} {r = Ok tt}).1 eq) d.0 out, d.1)
+
+forward : {a p : Parser} → (d : local.Prefix a p) → (h : Prefix a p) × prefix h ≡ local.JsxPrefixCalls d
+forward local.empty = (start, refl)
+forward (local.append pre test d lt) = let l = forward pre in let v = field d in
+    (append l.0 test v.0 lt, rw (l.1, v.1) refl)
+
+back : {a p : Parser} → (h : Prefix a p) → Children (prefix h) →
+    (d : local.Prefix a p) × local.JsxPrefixCalls d ≡ prefix h
+back start _ = (local.empty, refl)
+back (append pre test h lt) kids =
+    let l = back pre (λ g i. kids g (inl i)) in let v = field-back h (λ g i. kids g (inr i)) in
+    (local.append l.0 test v.0 lt, rw (l.1, v.1) refl)
+
+pub extract : {a b : Parser} {r : Step} →
+    (d : local.Attributes a b r) → (h : Attributes a b r) × calls h ≡ local.JsxListCalls d
+extract (local.failed pre test d) = let l = forward pre in let v = field d in
+    (failed l.0 test v.0, rw (l.1, v.1) refl)
+extract (local.blocked pre test d stuck e) = let l = forward pre in let v = field d in
+    (blocked l.0 test v.0 stuck e, rw (l.1, v.1) refl)
+extract (local.done pre stop out) = let l = forward pre in (done l.0 stop out, l.1)
+
+pub restore : {a b : Parser} {r : Step} → (h : Attributes a b r) → Children (calls h) →
+    (d : local.Attributes a b r) × local.JsxListCalls d ≡ calls h
+restore (failed pre test h) kids =
+    let l = back pre (λ g i. kids g (inl i)) in let v = field-back h (λ g i. kids g (inr i)) in
+    (local.failed l.0 test v.0, rw (l.1, v.1) refl)
+restore (blocked pre test h stuck e) kids =
+    let l = back pre (λ g i. kids g (inl i)) in let v = field-back h (λ g i. kids g (inr i)) in
+    (local.blocked l.0 test v.0 stuck e, rw (l.1, v.1) refl)
+restore (done pre stop out) kids = let l = back pre kids in (local.done l.0 stop out, l.1)

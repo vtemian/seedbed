@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 363 |
+| Total with postcondition | 364 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 363 |
+| All | 364 |
 
 ## Grammar obligations
 
@@ -434,7 +434,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
-**Total with postcondition** — `suffix`, `closing_slash`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `closes`, `child_error`, `children`, `same_spelling`, `same_tag`, `closing_name`, `jsx_type_error`, `declared`, `nth_is`, `nth_operand`, `spread_angle`, `adjacent_jsx`, `jsx_follow`, `jsx_resume`, `jsx_attribute_error`, `parse_jsx`
+**Total with postcondition** — `suffix`, `closing_slash`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `closes`, `child_error`, `nested_error`, `children`, `same_spelling`, `same_tag`, `closing_name`, `jsx_type_error`, `declared`, `nth_is`, `nth_operand`, `spread_angle`, `adjacent_jsx`, `jsx_follow`, `jsx_resume`, `jsx_attribute_error`, `parse_jsx`
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
