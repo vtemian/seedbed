@@ -15,6 +15,7 @@ use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
 use Rattle.seedbed_typescript.specs.TypeSignatureResult as type-signature
+use Rattle.seedbed_typescript.specs.TypeMemberStartProof as type-start
 use Rattle.seedbed_typescript.specs.DecoratorAgreement 256 as decorators
 use Rattle.seedbed_typescript.specs.KeyAgreement 256 as key-fields
 use Rattle.seedbed_typescript.specs.GenericAgreement 256 as generic-fields
@@ -1030,6 +1031,21 @@ pub parser-types-type_member_start-loop-token-preserved :
     needs.parser-types-type_member_start-loop-token-preserved-goal
 parser-types-type_member_start-loop-token-preserved known =
     predict.type-modifier known.loop-token.invariant (grind) known.scan_at-next.ensures.trace
+
+pub parser-types-type_member_start-returns-then-kind-eq23-clause-lookahead :
+    needs.parser-types-type_member_start-returns-then-kind-eq23-clause-lookahead-goal
+parser-types-type_member_start-returns-then-kind-eq23-clause-lookahead known =
+    (type-start.start known.args.p.now _).0 (grind)
+
+pub parser-types-type_member_start-returns-then-matches-3-clause-lookahead :
+    needs.parser-types-type_member_start-returns-then-matches-3-clause-lookahead-goal
+parser-types-type_member_start-returns-then-matches-3-clause-lookahead known =
+    (type-start.start known.args.p.now _).0 (grind)
+
+pub parser-types-type_member_start-returns-clause-lookahead :
+    needs.parser-types-type_member_start-returns-clause-lookahead-goal
+parser-types-type_member_start-returns-clause-lookahead known =
+    (type-start.start known.args.p.now _).0 (grind)
 
 pub parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation-goal

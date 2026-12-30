@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ℕ, true, false, refl, ◌↔◌, ◌≡◌
+mod TypeMemberHead (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.TypeMemberStart use Signature, Verdict
+from Rattle.seedbed_typescript.specs.TypeMemberStartProof use start
+from Rattle.seedbed_typescript.specs.SignatureModifierGrammar use Match
+from Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence use extract, restore
+from Rattle.seedbed_typescript.specs.AtomDecision use following, look
+from Rattle.seedbed_typescript.specs.MemberChoice use Index, AccessorAs
+from Rattle.seedbed_typescript.specs.MemberChoiceProof cap use index, accessor-as
+from Rattle.seedbed_typescript.specs.TypeMembers cap use MemberHead, MemberName
+from Rattle.seedbed_typescript.specs.Prediction use Index as IndexTest
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a p = Verdict a true × ¬ Signature a.token.kind ×
+    (a.token.kind ≡ 105 → ¬ Signature (following a)) × Match true a p
+
+abbrev pub Name : Parser → Parser → ℕ → Type 0
+Name a q k = (p : Parser) × Head a p × ¬ Index p × AccessorAs 174 p q k
+
+pub head : (a p : Parser) → MemberHead a p ↔ Head a p
+head a p =
+    (λ d. ((start a true).0 d.0, d.1,
+        λ k. let n = d.2 k in rw ((look {p = a}).0 n.1) n.2, extract true a p d.3),
+     λ h. ((start a true).1 h.0, h.1,
+        λ k. (following a, (look {p = a}).1 refl, h.2 k), restore true a p h.3))
+
+pub indexed : (p : Parser) → IndexTest p true ↔ Index p
+indexed p = grind only (index p true)
+
+ordinary : (p : Parser) → IndexTest p false ↔ ¬ Index p
+ordinary p = grind only (index p false)
+
+pub name : (a q : Parser) (k : ℕ) → MemberName a q k ↔ Name a q k
+name a q k =
+    (λ d. (d.0, (head a d.0).0 d.1, (ordinary d.0).0 d.2,
+        (accessor-as 174 (grind) (grind) d.0 q k).0 d.3),
+     λ h. (h.0, (head a h.0).1 h.1, (ordinary h.0).1 h.2,
+        (accessor-as 174 (grind) (grind) h.0 q k).1 h.3))

@@ -48,6 +48,7 @@ ghost { use Rattle.seedbed_typescript.specs.TypeMemberAgreement as typed_members
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureAgreement as checked_signature };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureResult as type_signature };
+ghost { use Rattle.seedbed_typescript.specs.TypeMemberStart as type_member };
 ghost { use Rattle.seedbed_typescript.specs.GenericAgreement as generic_schema };
 ghost { use Rattle.seedbed_typescript.specs.GenericTailAgreement as tail_schema };
 ghost { from native.List use get_or };
@@ -1518,6 +1519,7 @@ fn type_follower(k: usize, line: bool) -> bool
 #[total]
 fn type_member_start(p: &Parser) -> bool
     ensures prediction { predict.TypeStart p.now result }
+    ensures lookahead { type_member.Verdict p.now result }
 {
     if matches!(p.kind(), COLON | QUESTION) {
         return false;

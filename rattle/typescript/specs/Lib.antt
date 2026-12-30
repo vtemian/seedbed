@@ -552,6 +552,9 @@ pub mod FieldGrammar
 pub mod FieldCorrespondence
 pub mod MemberStart
 pub mod MemberStartProof
+pub mod TypeMemberStart
+pub mod TypeMemberStartProof
+pub mod TypeMemberHead
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar
