@@ -1,0 +1,50 @@
+from Prim.Native.Nat use ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.DelegateRules as delegates
+use Rattle.seedbed_python.specs.StarRule as star
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-RuleValue as Raw, token-Token as Token
+from Rattle.seedbed_python.specs.DelegateRules use
+    Run, Child, children, imports, next, last, starred, taken, retry, exhausted
+from Rattle.seedbed_python.specs.PythonGrammar use
+    r_import_name, r_import_from, r_pattern, r_maybe_star_pattern
+from Rattle.seedbed_python.specs.RuleAgreement use Step, NodeAgrees, wrap
+from Rattle.seedbed_python.specs.Statements use Step as NodeStep
+from RattleGenerated.Prelude use List, ℕ, Ok, None, Some, Err, length, ◌-◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use subst
+
+pub import_retry : (child : Child) (a mid b : Parser) (out : Step Raw) →
+    child r_import_name a mid (Ok None) → child r_import_from mid b out →
+    Run child (children imports) a b out
+import_retry child a mid b out first second =
+    next mid first (last child r_import_from mid b out second)
+
+mod _ (s : List ℕ) (old mid : Parser) (p d : ℕ) where
+  abbrev Result : Parser → NodeStep → Type 0
+  Result new = NodeAgrees s old.tokens (actions.action s old.tokens) r_maybe_star_pattern p (d / 2) new.arena
+
+  pub first : (out : NodeStep) → p ≤ length old.tokens →
+      star.Checked s old mid p (d - 1) out → ¬ (out ≡ Ok None) → Result mid out
+  first out inside checked done =
+      let raw = wrap rt.parser-RuleValue.Node out in
+      let h = star.sound s old mid p (d - 1) out checked in
+      delegates.sound s old.tokens starred p d mid.arena raw inside (taken (grind only done) h.0)
+
+  abbrev Pattern : List Token → Parser → NodeStep → Type 0
+  Pattern xs new = NodeAgrees s xs (actions.action s xs) r_pattern p ((d - 1) / 2) new.arena
+
+  pub fallback : (new : Parser) (out : NodeStep) → p ≤ length old.tokens →
+      star.Checked s old mid p (d - 1) (Ok None) → Pattern mid.tokens new out → Result new out
+  fallback new out inside checked second =
+      let h = star.sound s old mid p (d - 1) (Ok None) checked in
+      let exact = subst (λ xs. Pattern xs new out) h.1.0 second in
+      let raw = wrap rt.parser-RuleValue.Node out in
+      delegates.sound s old.tokens starred p d new.arena raw inside (retry h.0 (final out exact))
+    where
+      final : (v : NodeStep) → Pattern old.tokens new v →
+          delegates.Attempts s old.tokens p ((d - 1) / 2) new.arena [ r_pattern ] (wrap rt.parser-RuleValue.Node v)
+      final (Ok None) miss = retry miss exhausted
+      final (Ok (Some _)) hit = taken grind hit
+      final (Err _) error = taken grind error

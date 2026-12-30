@@ -124,6 +124,16 @@ still requires a full arena. The [choice and sequence proofs](specs/PegObservati
 need evidence only for the path taken. A miss after a cut skips the
 remaining alternatives, as the [examples](specs/ObservationExamples.antt) show.
 
+For [six rules that return a child's result](specs/DelegateRules.antt),
+the proof checks every alternative against the generated grammar, in
+order. These are `annotated_rhs`, `compare_op_bitwise_or_pair`, `import_stmt`,
+`pattern`, `closed_pattern` and `maybe_star_pattern`. A miss passes the
+updated parser state to the next call at the same token. A hit or an
+error ends the search. The [examples](specs/DelegateExamples.antt) use
+the native `star_pattern` contract for the first branch of `maybe_star_pattern`.
+The transfer theorem requires agreement for each child actually called.
+These six rules still need complete proofs through the public entry point.
+
 [File parsing](specs/LanguageFile.antt) filters trivia, checks the final
 token and reads optional statements followed by an endmarker.
 [StatementGrammar](specs/StatementGrammar.antt) proves that a successful
