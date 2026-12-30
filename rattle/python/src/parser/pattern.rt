@@ -25,6 +25,7 @@ ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
 ghost { use Rattle.seedbed_python.specs.PrefixRules as prefix };
+ghost { use Rattle.seedbed_python.specs.StarRule as star_rule };
 
 pub(super) fn parse_match_stmt(
     source: &[u8],
@@ -1087,6 +1088,7 @@ pub(super) fn parse_star_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures starred { star_rule.Checked source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
@@ -1104,6 +1106,7 @@ pub(super) fn star_pattern_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures starred { star_rule.Raw source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
@@ -1119,6 +1122,7 @@ pub(super) fn star_pattern_raw(
 #[total]
 fn star_capture(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures starred { star_rule.Branch true source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
@@ -1139,6 +1143,7 @@ fn star_capture(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 #[total]
 fn star_wildcard(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures starred { star_rule.Branch false source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens

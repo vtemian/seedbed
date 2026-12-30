@@ -59,7 +59,7 @@ tree and proves that a successful decoding stays unique as the arena grows.
 It distinguishes a miss, a syntax error, depth exhaustion and storage overflow.
 
 The [separate caller](obligations/src/lib.rt) connects `parse_rule` to
-the semantic grammar for fourteen rules. Given tokens satisfying
+the semantic grammar for fifteen rules. Given tokens satisfying
 `ParserInput.Ready`, the caller proves that a proposed reply matches a
 successful result [if and only if](specs/RuleCall.antt) it is the grammar's
 answer with the end position converted to bytes. A hit ends just past the
@@ -90,6 +90,10 @@ last significant token consumed. A miss gives `Ok(None)`.
   then append a `MatchAs` node. The proof covers both writes. If the
   name takes the last slot, the parser retains it, sets the pattern
   flag and returns `TooLarge`.
+* [Star patterns](specs/StarRule.antt) try a capture before a wildcard.
+  The outer `MatchStar` spans both tokens. In `*x`, its name spans just
+  `x`. In `*_`, it has no name. The proof covers both writes and the
+  pattern flag even when the arena was already full.
 * [Double-star patterns](specs/PrefixRules.antt) require `**` and return
   the capture target parsed at the next token. The same proof transfers
   a child rule's agreement through ten grammar rules with a leading token.
@@ -99,10 +103,10 @@ last significant token consumed. A miss gives `Ok(None)`.
 [Language](specs/Language.antt) uses the complete set of AST actions.
 For each of the 199 rules, the [dispatcher](specs/PythonActions.antt) selects
 exactly one family and the [certificate](specs/PythonCertificates.antt)
-connects that family to the rule's grammar. The fourteen public rule proofs
+connects that family to the rule's grammar. The fifteen public rule proofs
 above use this same dispatcher.
 
-For those fourteen rules, the [public contract](specs/RuleTrace.antt)
+For those fifteen rules, the [public contract](specs/RuleTrace.antt)
 preserves the internal token position and the parser state on return.
 The [caller](obligations/src/lib.rt) can compare any successful result
 or miss with the grammar after [converting token positions to byte
@@ -119,7 +123,7 @@ nodes, in source order. The proof records the index of the endmarker
 actually consumed, even when the input contains more than one.
 
 Agreement between the executable parser and the grammar remains open
-for 185 rules, including the file entry point.
+for 184 rules, including the file entry point.
 
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use

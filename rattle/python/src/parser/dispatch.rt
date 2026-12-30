@@ -681,6 +681,7 @@ pub enum PatternRule2 {
     KeywordPattern,
 }
 
+ghost { use Rattle.seedbed_python.specs.StarRule as star_rule };
 ghost { use Rattle.seedbed_python.specs.PrefixRules as prefix };
 
 impl PatternRule2 {
@@ -692,6 +693,7 @@ impl PatternRule2 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures starred { star_rule.Routed (star_rule.pattern self) source.now state.old state.new pos budget result }
         ensures double_star { prefix.Routed (prefix.pattern self) source.now state.old state.new pos budget result }
         ensures guarded { guarded.Routed (guarded.second self) source.now state.old state.new pos budget result }
         total_if { ⊤ }
@@ -1012,6 +1014,7 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures starred { star_rule.Routed (star_rule.key self) source.now state.old state.new pos budget result }
         ensures capture { capture_rule.Routed (capture_rule.key self) source.now state.old state.new pos budget result }
         ensures double_star { prefix.Routed (prefix.key self) source.now state.old state.new pos budget result }
         ensures guarded { guarded.Routed (guarded.key self) source.now state.old state.new pos budget result }

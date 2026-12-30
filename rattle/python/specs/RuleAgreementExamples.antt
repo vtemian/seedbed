@@ -7,7 +7,8 @@ use Rattle.seedbed_python.specs.OneToken as one
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.GuardedRules as guarded
 use Rattle.seedbed_python.specs.PrefixRules as prefix
-from Rattle.seedbed_python.specs.PythonGrammar use r_double_star_pattern, r_capture_pattern
+use Rattle.seedbed_python.specs.StarRule as star
+from Rattle.seedbed_python.specs.PythonGrammar use r_double_star_pattern, r_capture_pattern, r_star_pattern
 from Rattle.seedbed_python.specs.Statements use Step
 from std.Path use ap, subst, ◌∙◌
 use Rattle.seedbed_python.specs.Language as language
@@ -25,7 +26,7 @@ from Rattle.seedbed_python.specs.PegRules use run, lookup, keep
 from Rattle.seedbed_python.specs.PegSyntax use eval
 from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead, r_fstring_conversion
 from Rattle.seedbed_python.specs.RuleAgreement use payload, Agrees
-from RattleGenerated.Prelude use List, ℕ, Option, Some, None, Err, Ok, refl, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, Option, Some, None, Err, Ok, refl, length, true, false, ◌≡◌
 from std.List use [], ◌∷◌, filter_map
 
 abbrev a : Id
@@ -228,3 +229,28 @@ capture_name a public =
     let done = subst (λ u. route.Finish new u a) hit t.9 in
     let end = done.1.0 (grind, grind only (t.4, seen)) in
     grind only (done.2, end, seen, t.4, t.3.3, added.1)
+
+abbrev single_star : List Token
+single_star = [
+    record { kind = rt.Star; range = record { start = 0; end = 1 } },
+    record { kind = rt.Name; range = record { start = 1; end = 2 } }, eof 2
+]
+
+pub star_names :
+    let full : Span = record { start = 0; end = 2 } in
+    let m : Span = record { start = 1; end = 2 } in
+    language.parse [ 42, 97 ] single_star 2 r_star_pattern 0 ≡
+      hit (ast.node (ast.matchStar (Some m) full)) 2 ×
+    language.parse [ 42, 95 ] single_star 2 r_star_pattern 0 ≡
+      hit (ast.node (ast.matchStar None full)) 2
+star_names =
+    let named = (star.generated [ 42, 97 ] single_star 0 0).1 refl in
+    let wild = (star.generated [ 42, 95 ] single_star 0 0).1 refl in
+    (named.0 grind, (wild.1 grind).0 grind)
+
+pub star_full : (old new : rt.parser-Parser) (out : Step) →
+    length old.arena.nodes ≡ 4294967296 →
+    (star.Write true old new 0 out → new ≡ old × out ≡ Err TooLarge) ×
+    (star.Write false old new 0 out → new ≡ record old { patterns = true } × out ≡ Err TooLarge)
+star_full old new out full =
+    (λ h. h.1 (grind only full), λ h. h.1 (grind only full))
