@@ -34,8 +34,7 @@ inductive initial.parser.Row where
 | Echo : Std.Usize → Std.Usize → initial.parser.Row
 
 /-- [seedbed_php::initial::parser::Mode]
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 15:0-19:1
-    Visibility: public -/
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 15:0-19:1 -/
 @[discriminant isize]
 inductive initial.parser.Mode where
 | Top : initial.parser.Mode
@@ -43,8 +42,7 @@ inductive initial.parser.Mode where
 | Value : Option Std.Usize → initial.parser.Mode
 
 /-- [seedbed_php::initial::parser::Emit]
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 21:0-25:1
-    Visibility: public -/
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 21:0-25:1 -/
 @[discriminant isize]
 inductive initial.parser.Emit where
 | Zero : initial.parser.Emit
@@ -91,6 +89,14 @@ structure initial.parser.Unexpected where
   expected : initial.parser.Expected
   start : Std.Usize
   token : initial.Token
+
+/-- [seedbed_php::initial::parser::Error]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 181:0-184:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Error where
+| Unsupported : initial.parser.Error
+| Unexpected : initial.parser.Unexpected → initial.parser.Error
 
 /-- [seedbed_php::tags::Opening]
     Source: 'crates/seedbed_php/src/tags.rs', lines 25:0-28:1

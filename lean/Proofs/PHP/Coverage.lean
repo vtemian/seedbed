@@ -1,4 +1,4 @@
-import Proofs.PHP.Driver
+import Proofs.PHP.File
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -134,6 +134,11 @@ theorem coverage.parse_tokens : ∀ ts : Slice initial.Token,
       (runTokens ⟨[], .top⟩ 0 ts.val).map Spec.PHP.Initial.encode ⦄ :=
   @parse_tokens_spec
 
+open initial.parser in
+theorem coverage.parse : ∀ src : Slice U8,
+    parse src ⦃ r => specFile r = (Spec.PHP.Initial.parse (specSource src)).map Spec.PHP.Initial.encode ⦄ :=
+  @parse_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -174,7 +179,8 @@ run_cmd do
       (``initial.parser.terminal, ``coverage.terminal, `Proofs.PHP.Driver),
       (``initial.parser.append, ``coverage.append, `Proofs.PHP.Driver),
       (``initial.parser.finish, ``coverage.finish, `Proofs.PHP.Driver),
-      (``initial.parser.parse_tokens, ``coverage.parse_tokens, `Proofs.PHP.Driver)] do
+      (``initial.parser.parse_tokens, ``coverage.parse_tokens, `Proofs.PHP.Driver),
+      (``initial.parser.parse, ``coverage.parse, `Proofs.PHP.File)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -191,7 +197,9 @@ run_cmd do
       ``Spec.PHP.Initial.error_excludes, ``Spec.PHP.Initial.derives_unique, ``Spec.PHP.Initial.decode_iff,
       ``Spec.PHP.Initial.encode_injective, ``Spec.PHP.Initial.encode_length, ``Spec.PHP.Initial.transition_bound,
       ``Spec.PHP.Initial.transition_eq, ``Spec.PHP.Initial.transition_hit, ``Spec.PHP.Initial.transition_miss,
-      ``Spec.PHP.Initial.finish_mode] do
+      ``Spec.PHP.Initial.finish_mode, ``Spec.PHP.Initial.scan_ends, ``Spec.PHP.Initial.parse_encoded_iff,
+      ``initial.parser.parse_derives, ``initial.parser.parse_error_excludes, ``initial.parser.parse_mixed,
+      ``initial.parser.parse_echo_tag] do
     checkProof decl
 
 end seedbed_php

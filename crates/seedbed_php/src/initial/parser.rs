@@ -12,13 +12,13 @@ pub enum Row {
     Echo(usize, usize),
 }
 
-pub enum Mode {
+enum Mode {
     Top,
     Operand(Option<usize>, Option<usize>),
     Value(Option<usize>),
 }
 
-pub enum Emit {
+enum Emit {
     Zero,
     One(Row),
     Two(Row, Row),
@@ -67,7 +67,7 @@ fn after_value(plus: Option<usize>, start: usize, token: &Token) -> Result<(Mode
     }
 }
 
-pub fn transition(mode: &Mode, start: usize, token: &Token) -> Result<(Mode, Emit), Expected> {
+fn transition(mode: &Mode, start: usize, token: &Token) -> Result<(Mode, Emit), Expected> {
     match *mode {
         Mode::Top => match token.kind {
             Kind::Html => Ok((Mode::Top, Emit::One(Row::Html(start, token.stop)))),
@@ -178,15 +178,83 @@ pub fn parse_tokens(tokens: &[Token]) -> Result<Vec<Row>, Unexpected> {
     finish(rows, &mode, start)
 }
 
+pub enum Error {
+    Unsupported,
+    Unexpected(Unexpected),
+}
+
+pub fn parse(source: &[u8]) -> Result<Vec<Row>, Error> {
+    let Some(tokens) = super::scan(source) else {
+        return Err(Error::Unsupported);
+    };
+    match parse_tokens(&tokens) {
+        Ok(rows) => Ok(rows),
+        Err(e) => Err(Error::Unexpected(e)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Emit, Expected, Kind, Mode, Row, Token, Unexpected, parse_tokens, transition};
+    use super::{
+        Emit, Error, Expected, Kind, Mode, Row, Token, Unexpected, parse, parse_tokens, transition,
+    };
     use crate::initial::scan;
+    use alloc::vec::Vec;
+
+    #[test]
+    fn file_errors() {
+        assert!(matches!(parse(b"<?=10?>"), Err(Error::Unsupported)));
+        assert!(matches!(parse(b"<?=* 10?>"), Err(Error::Unsupported)));
+        assert!(matches!(
+            parse(b"<?=1+*2?>"),
+            Err(Error::Unexpected(Unexpected {
+                expected: Expected::Integer,
+                start: 5,
+                token: Token {
+                    kind: Kind::Star,
+                    stop: 6
+                },
+            }))
+        ));
+        assert!(matches!(
+            parse(b"<?=+1?>"),
+            Err(Error::Unexpected(Unexpected {
+                expected: Expected::Integer,
+                start: 3,
+                token: Token {
+                    kind: Kind::Plus,
+                    stop: 4
+                },
+            }))
+        ));
+        assert!(matches!(
+            parse(b"<?=1 \r\n"),
+            Err(Error::Unexpected(Unexpected {
+                expected: Expected::OperatorOrEnd,
+                start: 7,
+                token: Token {
+                    kind: Kind::Eof,
+                    stop: 7
+                },
+            }))
+        ));
+    }
+
+    #[test]
+    fn long_flat_tree() {
+        let mut source = Vec::from(b"<?=1".as_slice());
+        for _ in 0..100_000 {
+            source.extend_from_slice(b"+2*3");
+        }
+        source.extend_from_slice(b"?>");
+        let rows = parse(&source).ok().unwrap();
+        assert_eq!(rows.len(), 300_003);
+        assert!(matches!(rows.last(), Some(Row::Echo(400_004, 400_006))));
+    }
 
     #[test]
     fn projected_terminals() {
-        let tokens = scan(b"A<?php echo 1 + 2 * 3; ?>B").unwrap();
-        let rows = parse_tokens(&tokens).ok().unwrap();
+        let rows = parse(b"A<?php echo 1 + 2 * 3; ?>B").ok().unwrap();
         assert!(matches!(
             rows.as_slice(),
             [
@@ -201,8 +269,7 @@ mod tests {
                 Row::Html(25, 26)
             ]
         ));
-        let tokens = scan(b"A<?=1+2*3?>\r\nB").unwrap();
-        let rows = parse_tokens(&tokens).ok().unwrap();
+        let rows = parse(b"A<?=1+2*3?>\r\nB").ok().unwrap();
         assert!(matches!(
             rows.as_slice(),
             [

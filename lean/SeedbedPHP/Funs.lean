@@ -84,8 +84,7 @@ def initial.parser.after_value
     ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
 
 /-- [seedbed_php::initial::parser::transition]:
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 70:0-101:1
-    Visibility: public -/
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 70:0-101:1 -/
 def initial.parser.transition
   (mode : initial.parser.Mode) (start : Std.Usize) (token : initial.Token) :
   Result (core.result.Result (initial.parser.Mode × initial.parser.Emit)
@@ -250,6 +249,58 @@ def initial.parser.parse_tokens
   initial.parser.parse_tokens_loop tokens (alloc.vec.Vec.new
     initial.parser.Row) initial.parser.Mode.Top 0#usize 0#usize
 
+/-- [seedbed_php::initial::script_after]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 150:0-163:1 -/
+def initial.script_after (kind : initial.Kind) : Result Bool := do
+  match kind with
+  | initial.Kind.Html => ok false
+  | initial.Kind.OpenTag => ok true
+  | initial.Kind.EchoTag => ok true
+  | initial.Kind.CloseTag => ok false
+  | initial.Kind.Whitespace => ok true
+  | initial.Kind.Echo => ok true
+  | initial.Kind.Integer => ok true
+  | initial.Kind.Plus => ok true
+  | initial.Kind.Star => ok true
+  | initial.Kind.Semicolon => ok true
+  | initial.Kind.Eof => ok true
+
+/-- [seedbed_php::whitespace::space]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 1:0-3:1 -/
+def whitespace.space (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 32#uscalar => ok true
+  | 9#uscalar => ok true
+  | 10#uscalar => ok true
+  | 13#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_php::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 7:4-12:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← whitespace.space i1
+    if b
+    then let pos1 ← pos + 1#usize
+         whitespace.whitespace_end_loop source pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 6:0-14:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop source pos
+
 /-- [seedbed_php::tags::byte_is]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
 def tags.byte_is
@@ -284,6 +335,186 @@ def tags.newline_width
   else
     let b1 ← tags.byte_is source pos 0#usize 10#u8
     ok (core.convert.num.FromUsizeBool.from b1)
+
+/-- [seedbed_php::tags::closing_width]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 17:0-23:1
+    Visibility: public -/
+def tags.closing_width
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 63#u8
+  if b
+  then
+    let b1 ← tags.byte_is source pos 1#usize 62#u8
+    if b1
+    then
+      let i ← pos + 2#usize
+      let i1 ← tags.newline_width source i
+      let i2 ← 2#usize + i1
+      ok (some i2)
+    else ok none
+  else ok none
+
+/-- [seedbed_php::initial::digit]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 92:0-94:1 -/
+def initial.digit (byte : Std.U8) : Result Bool := do
+  if 48#u8 <= byte
+  then if byte <= 57#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_php::read_byte]:
+    Source: 'crates/seedbed_php/src/lib.rs', lines 13:0-19:1
+    Visibility: public -/
+def read_byte
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
+  let i := Slice.len source
+  if pos < i
+  then let i1 ← Slice.index_usize source pos
+       ok (some i1)
+  else ok none
+
+/-- [seedbed_php::initial::paired]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 81:0-86:1 -/
+def initial.paired
+  (source : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) : Result Bool := do
+  let o ← read_byte source pos
+  match o with
+  | none => ok false
+  | some next => if next = byte
+                 then ok true
+                 else ok (next = 61#u8)
+
+/-- [seedbed_php::initial::letter]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 62:0-64:1 -/
+def initial.letter (byte : Std.U8) (lower : Std.U8) : Result Bool := do
+  let i ← lift (byte ||| 32#u8)
+  ok (i = lower)
+
+/-- [seedbed_php::initial::echo_word]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 66:0-74:1 -/
+def initial.echo_word
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 < 4#usize
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      let b ← initial.letter i3 101#u8
+      let i4 ← pos + 1#usize
+      let i5 ← Slice.index_usize source i4
+      let b1 ← initial.letter i5 99#u8
+      let i6 ← pos + 2#usize
+      let i7 ← Slice.index_usize source i6
+      let b2 ← initial.letter i7 104#u8
+      let i8 ← pos + 3#usize
+      let i9 ← Slice.index_usize source i8
+      let b3 ← initial.letter i9 111#u8
+      ok (((b && b1) && b2) && b3)
+
+/-- [seedbed_php::initial::boundary]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 51:0-60:1 -/
+def initial.boundary
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let i := Slice.len source
+  if pos >= i
+  then ok true
+  else
+    let b ← Slice.index_usize source pos
+    let b1 ← whitespace.space b
+    if b1
+    then ok true
+    else
+      let b2 ←
+        match b with
+        | 43#uscalar => ok true
+        | 42#uscalar => ok true
+        | 59#uscalar => ok true
+        | _ => ok false
+      if b2
+      then ok true
+      else
+        let o ← tags.closing_width source pos
+        ok (core.option.Option.is_some o)
+
+/-- [seedbed_php::initial::echo_keyword]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 77:0-79:1
+    Visibility: public -/
+def initial.echo_keyword
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let b ← initial.echo_word source pos
+  if b
+  then let i ← pos + 4#usize
+       initial.boundary source i
+  else ok false
+
+/-- [seedbed_php::initial::next_inside]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 97:0-140:1
+    Visibility: public -/
+def initial.next_inside
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option initial.Token)
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok (some { kind := initial.Kind.Eof, stop := pos })
+  else
+    let o ← tags.closing_width source pos
+    match o with
+    | none =>
+      let b ← Slice.index_usize source pos
+      let stop ← pos + 1#usize
+      if b = 43#u8
+      then
+        let b1 ← initial.paired source stop b
+        if b1
+        then ok none
+        else ok (some { kind := initial.Kind.Plus, stop })
+      else
+        if b = 42#u8
+        then
+          let b1 ← initial.paired source stop b
+          if b1
+          then ok none
+          else ok (some { kind := initial.Kind.Star, stop })
+        else
+          if b = 59#u8
+          then ok (some { kind := initial.Kind.Semicolon, stop })
+          else
+            let b1 ← whitespace.space b
+            if b1
+            then
+              let i1 ← whitespace.whitespace_end source pos
+              ok (some { kind := initial.Kind.Whitespace, stop := i1 })
+            else
+              let b2 ← initial.digit b
+              if b2
+              then
+                let b3 ← initial.boundary source stop
+                if b3
+                then ok (some { kind := initial.Kind.Integer, stop })
+                else
+                  let b4 ← initial.echo_keyword source pos
+                  if b4
+                  then
+                    let i1 ← pos + 4#usize
+                    ok (some { kind := initial.Kind.Echo, stop := i1 })
+                  else ok none
+              else
+                let b3 ← initial.echo_keyword source pos
+                if b3
+                then
+                  let i1 ← pos + 4#usize
+                  ok (some { kind := initial.Kind.Echo, stop := i1 })
+                else ok none
+    | some width =>
+      let i1 ← pos + width
+      ok (some { kind := initial.Kind.CloseTag, stop := i1 })
 
 /-- [seedbed_php::tags::tag_gap]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 36:0-45:1 -/
@@ -400,222 +631,6 @@ def initial.next_outside
         let i1 ← pos + width
         ok { kind := initial.Kind.EchoTag, stop := i1 }
 
-/-- [seedbed_php::whitespace::space]:
-    Source: 'crates/seedbed_php/src/whitespace.rs', lines 1:0-3:1 -/
-def whitespace.space (byte : Std.U8) : Result Bool := do
-  match byte with
-  | 32#uscalar => ok true
-  | 9#uscalar => ok true
-  | 10#uscalar => ok true
-  | 13#uscalar => ok true
-  | _ => ok false
-
-/-- [seedbed_php::tags::closing_width]:
-    Source: 'crates/seedbed_php/src/tags.rs', lines 17:0-23:1
-    Visibility: public -/
-def tags.closing_width
-  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
-  let b ← tags.byte_is source pos 0#usize 63#u8
-  if b
-  then
-    let b1 ← tags.byte_is source pos 1#usize 62#u8
-    if b1
-    then
-      let i ← pos + 2#usize
-      let i1 ← tags.newline_width source i
-      let i2 ← 2#usize + i1
-      ok (some i2)
-    else ok none
-  else ok none
-
-/-- [seedbed_php::initial::boundary]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 51:0-60:1 -/
-def initial.boundary
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
-  let i := Slice.len source
-  if pos >= i
-  then ok true
-  else
-    let b ← Slice.index_usize source pos
-    let b1 ← whitespace.space b
-    if b1
-    then ok true
-    else
-      let b2 ←
-        match b with
-        | 43#uscalar => ok true
-        | 42#uscalar => ok true
-        | 59#uscalar => ok true
-        | _ => ok false
-      if b2
-      then ok true
-      else
-        let o ← tags.closing_width source pos
-        ok (core.option.Option.is_some o)
-
-/-- [seedbed_php::initial::letter]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 62:0-64:1 -/
-def initial.letter (byte : Std.U8) (lower : Std.U8) : Result Bool := do
-  let i ← lift (byte ||| 32#u8)
-  ok (i = lower)
-
-/-- [seedbed_php::initial::echo_word]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 66:0-74:1 -/
-def initial.echo_word
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
-  let i := Slice.len source
-  if pos >= i
-  then ok false
-  else
-    let i1 := Slice.len source
-    let i2 ← i1 - pos
-    if i2 < 4#usize
-    then ok false
-    else
-      let i3 ← Slice.index_usize source pos
-      let b ← initial.letter i3 101#u8
-      let i4 ← pos + 1#usize
-      let i5 ← Slice.index_usize source i4
-      let b1 ← initial.letter i5 99#u8
-      let i6 ← pos + 2#usize
-      let i7 ← Slice.index_usize source i6
-      let b2 ← initial.letter i7 104#u8
-      let i8 ← pos + 3#usize
-      let i9 ← Slice.index_usize source i8
-      let b3 ← initial.letter i9 111#u8
-      ok (((b && b1) && b2) && b3)
-
-/-- [seedbed_php::initial::echo_keyword]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 77:0-79:1
-    Visibility: public -/
-def initial.echo_keyword
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
-  let b ← initial.echo_word source pos
-  if b
-  then let i ← pos + 4#usize
-       initial.boundary source i
-  else ok false
-
-/-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 13:0-19:1
-    Visibility: public -/
-def read_byte
-  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
-  let i := Slice.len source
-  if pos < i
-  then let i1 ← Slice.index_usize source pos
-       ok (some i1)
-  else ok none
-
-/-- [seedbed_php::initial::paired]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 81:0-86:1 -/
-def initial.paired
-  (source : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) : Result Bool := do
-  let o ← read_byte source pos
-  match o with
-  | none => ok false
-  | some next => if next = byte
-                 then ok true
-                 else ok (next = 61#u8)
-
-/-- [seedbed_php::initial::digit]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 92:0-94:1 -/
-def initial.digit (byte : Std.U8) : Result Bool := do
-  if 48#u8 <= byte
-  then if byte <= 57#u8
-       then ok true
-       else ok false
-  else ok false
-
-/-- [seedbed_php::whitespace::whitespace_end]: loop 0:
-    Source: 'crates/seedbed_php/src/whitespace.rs', lines 7:4-12:5
-    Visibility: public -/
-@[rust_loop]
-def whitespace.whitespace_end_loop
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  let i := Slice.len source
-  if pos < i
-  then
-    let i1 ← Slice.index_usize source pos
-    let b ← whitespace.space i1
-    if b
-    then let pos1 ← pos + 1#usize
-         whitespace.whitespace_end_loop source pos1
-    else ok pos
-  else ok pos
-partial_fixpoint
-
-/-- [seedbed_php::whitespace::whitespace_end]:
-    Source: 'crates/seedbed_php/src/whitespace.rs', lines 6:0-14:1
-    Visibility: public -/
-@[reducible]
-def whitespace.whitespace_end
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  whitespace.whitespace_end_loop source pos
-
-/-- [seedbed_php::initial::next_inside]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 97:0-140:1
-    Visibility: public -/
-def initial.next_inside
-  (source : Slice Std.U8) (pos : Std.Usize) :
-  Result (Option initial.Token)
-  := do
-  let i := Slice.len source
-  if pos >= i
-  then ok (some { kind := initial.Kind.Eof, stop := pos })
-  else
-    let o ← tags.closing_width source pos
-    match o with
-    | none =>
-      let b ← Slice.index_usize source pos
-      let stop ← pos + 1#usize
-      if b = 43#u8
-      then
-        let b1 ← initial.paired source stop b
-        if b1
-        then ok none
-        else ok (some { kind := initial.Kind.Plus, stop })
-      else
-        if b = 42#u8
-        then
-          let b1 ← initial.paired source stop b
-          if b1
-          then ok none
-          else ok (some { kind := initial.Kind.Star, stop })
-        else
-          if b = 59#u8
-          then ok (some { kind := initial.Kind.Semicolon, stop })
-          else
-            let b1 ← whitespace.space b
-            if b1
-            then
-              let i1 ← whitespace.whitespace_end source pos
-              ok (some { kind := initial.Kind.Whitespace, stop := i1 })
-            else
-              let b2 ← initial.digit b
-              if b2
-              then
-                let b3 ← initial.boundary source stop
-                if b3
-                then ok (some { kind := initial.Kind.Integer, stop })
-                else
-                  let b4 ← initial.echo_keyword source pos
-                  if b4
-                  then
-                    let i1 ← pos + 4#usize
-                    ok (some { kind := initial.Kind.Echo, stop := i1 })
-                  else ok none
-              else
-                let b3 ← initial.echo_keyword source pos
-                if b3
-                then
-                  let i1 ← pos + 4#usize
-                  ok (some { kind := initial.Kind.Echo, stop := i1 })
-                else ok none
-    | some width =>
-      let i1 ← pos + width
-      ok (some { kind := initial.Kind.CloseTag, stop := i1 })
-
 /-- [seedbed_php::initial::next_token]:
     Source: 'crates/seedbed_php/src/initial.rs', lines 142:0-148:1 -/
 def initial.next_token
@@ -626,22 +641,6 @@ def initial.next_token
   then initial.next_inside source pos
   else let t ← initial.next_outside source pos
        ok (some t)
-
-/-- [seedbed_php::initial::script_after]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 150:0-163:1 -/
-def initial.script_after (kind : initial.Kind) : Result Bool := do
-  match kind with
-  | initial.Kind.Html => ok false
-  | initial.Kind.OpenTag => ok true
-  | initial.Kind.EchoTag => ok true
-  | initial.Kind.CloseTag => ok false
-  | initial.Kind.Whitespace => ok true
-  | initial.Kind.Echo => ok true
-  | initial.Kind.Integer => ok true
-  | initial.Kind.Plus => ok true
-  | initial.Kind.Star => ok true
-  | initial.Kind.Semicolon => ok true
-  | initial.Kind.Eof => ok true
 
 /-- [seedbed_php::initial::scan]: loop 0:
     Source: 'crates/seedbed_php/src/initial.rs', lines 171:4-180:1
@@ -672,5 +671,24 @@ partial_fixpoint
 def initial.scan
   (source : Slice Std.U8) : Result (Option (alloc.vec.Vec initial.Token)) := do
   initial.scan_loop source (alloc.vec.Vec.new initial.Token) 0#usize false
+
+/-- [seedbed_php::initial::parser::parse]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 186:0-194:1
+    Visibility: public -/
+def initial.parser.parse
+  (source : Slice Std.U8) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Error)
+  := do
+  let o ← initial.scan source
+  match o with
+  | none => ok (core.result.Result.Err initial.parser.Error.Unsupported)
+  | some tokens =>
+    let s := alloc.vec.Vec.deref tokens
+    let r ← initial.parser.parse_tokens s
+    match r with
+    | core.result.Result.Ok rows => ok (core.result.Result.Ok rows)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (initial.parser.Error.Unexpected e))
 
 end seedbed_php

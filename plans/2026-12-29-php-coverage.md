@@ -13,10 +13,11 @@
 | Initial scan outside PHP | HTML, either opening tag or EOF | `initial::next_outside` | [Exact kind and span, progress and EOF equivalence](../lean/Proofs/PHP/Outside.lean) | Mixed HTML, binary prefix, EOF and maximum offset |
 | Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
 | Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
-| Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | Open | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
+| Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | `initial::parser` | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
 | Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | `initial::parser::Row` | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
 | Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | `initial::parser::transition` | [Exact mode, rows and errors](../lean/Proofs/PHP/Transition.lean), equivalence to each tree step and row count bound | Multiplication inside addition, repeated addition, semicolon, malformed spans and missing operands |
 | Initial token parser | Terminal projection and `Initial.run` | `initial::parser::parse_tokens` | [Exact encoded tree or diagnostic on every token slice, vector bounds and termination](../lean/Proofs/PHP/Driver.lean) | Both mixed files, closing tag as semicolon, EOF after trivia |
+| Initial file parser | [Byte length at EOF and encoded derivations](../lean/Spec/PHP/File.lean) | `initial::parser::parse` | [Exact result for all bytes, decoded tree iff derivable, exclusion on error and both mixed trees](../lean/Proofs/PHP/File.lean) | 73,989 Bison trees, four shared errors, two unary plus differences and a long chain |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
@@ -32,7 +33,6 @@ sum and statement with its prescribed grouping. A successful file has exactly
 one tree. An unsupported lexical feature has its own error. A syntax error
 reports the unexpected projected token, its byte span and the expected category.
 For example `<?=+1?>` is valid PHP but unary plus has no initial derivation.
-The source-level Rust entry point and composition with the scanner remain open.
 
 The initial encoding visits subexpressions before their operator. A product by a
 single digit stores the star and the right operand together. An echo has a header
@@ -53,6 +53,14 @@ the start offset even for ignored whitespace and long opening tags. It projects
 an echo tag to echo and a closing tag to a semicolon, keeping their full spans.
 The loop proof relates every remaining suffix to the independent parser with
 EOF at the last supplied end offset, or zero for an empty slice.
+
+The source entry point scans the whole input before parsing. Unsupported input
+therefore takes priority over an earlier syntax error. The proof identifies
+the end of the last raw token with the source length. For every byte slice
+and statement list, `parse_derives` proves that Rust returns rows decoding to
+that list exactly when the source derives it. The two concrete witnesses cover
+`A<?php echo 1 + 2 * 3; ?>B` and `A<?=1+2*3?>\r\nB`. A Rust stress test parses
+100,000 repetitions of `+2*3` after `<?=1` and releases all 300,003 rows without recursion.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,
@@ -103,8 +111,9 @@ The scanner stores one token per nonempty span. The Lean view recovers the
 start from the previous end and appends EOF at the final byte offset. The loop
 proof bounds the token count by the consumed byte count and shows that extending
 the vector preserves the entire decoded prefix for any continuation.
-The theorem uses the Aeneas vector model. It assumes allocation succeeds and
-does not account for the allocator's byte capacity limit.
+The scanner and parser proofs use the Aeneas vector model for tokens and
+rows. It assumes allocation succeeds and does not account for the allocator's
+byte capacity limit.
 
 Spark probe `php-aebc56-scan04` compared release Rust with PHP 8.5.3 by token
 name or punctuation, start and exclusive end. The 73,995 inputs include all
@@ -115,6 +124,18 @@ examples, adjacent tags, binary HTML, empty input, unary plus and syntax errors.
 PHP returned identical tokens in both modes for 73,991 inputs. Only the raw
 mode returned tokens for `<?=?>`, `<?=1* *2?>`, `<?php echo 1` and `<?=1+*2?>`.
 These comparisons exercise lexing. They do not establish parser acceptance.
+
+Spark probes `php-aebc56-fileoracle` and `php-aebc56-file06` replayed the same 73,995 PHP raw streams
+against the Bison XML automaton, checking the right-hand symbols on each
+reduction. It projected literal, multiplication, addition and statement
+reductions to the initial row format. Release Rust matched all 73,989
+in-fragment trees including operator positions, statement boundaries and
+empty statements. The four PHP errors above agreed on the unexpected
+semicolon, star or EOF. Rust matched the spans from the automaton. PHP
+reported line one and no byte range. Its missing terminator message also
+allows a comma. The two other files, `<?=+1?>` and `<?=1+ +2?>`, parsed in
+PHP and Bison. Rust expected an integer at the unary plus in each file.
+None of these probes executed the analyzed programs.
 
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each
@@ -158,8 +179,26 @@ raw scans including result destruction. RSS is the process peak in KiB.
 
 Rust returned 16-byte tokens in a vector with capacity 1,048,576 in both cases.
 PHP's `token_get_all` materialized text and arrays and supports the full language.
-The synthetic inputs exercise only the initial fragment. Project throughput,
-parsing, tree destruction and retained memory remain unmeasured.
+The synthetic inputs exercise only the initial fragment.
+
+## Initial file parser measurement
+
+Spark job `php-aebc56-filebench01` used the same release settings, inputs,
+exclusive lane, sampling and units. It ran the previous Rust scanner binary,
+then Rust `parse` and PHP 8.5.3 `token_get_all` with `TOKEN_PARSE` in separate
+processes, including destruction. Rust returns a flat tree after scanning.
+PHP parses the full language and returns token arrays with text.
+
+| Input | Rust scan MiB/s | Rust rows | Rust parse MiB/s | Rust parse RSS | PHP MiB/s | PHP RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mixed | 466.5 | 262,145 | 114.6 | 17,012 | 31.3 | 138,564 |
+| Dense | 1077.8 | 629,142 | 72.7 | 28,856 | 23.1 | 171,996 |
+
+Rust retained 24-byte rows with capacities of 524,288 and 1,048,576 respectively.
+The unchanged scan binary varied from 1113.2 to 466.5 MiB/s on mixed input
+between sessions. Runs were single-threaded without CPU affinity on the shared
+ARM64 host. These observations cannot isolate the cost of tree construction.
+Project throughput and retained memory on real files remain unmeasured.
 
 ## Reference inputs
 
