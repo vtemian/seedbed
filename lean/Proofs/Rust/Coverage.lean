@@ -1,0 +1,148 @@
+import Proofs.Rust.Character
+import Proofs.Rust.Input
+import Proofs.Rust.Source
+import Proofs.Rust.Utf8
+import Proofs.Rust.Validation
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_rust
+
+theorem coverage.read_byte : ∀ (src : Slice U8) (pos : Usize),
+    input.read_byte src pos ⦃ r =>
+      r.map specByteStep = Spec.Rust.readByte (specSource src) pos.val ⦄ :=
+  @input.read_byte_spec
+
+theorem coverage.normalized_byte : ∀ (src : Slice U8) (pos : Usize),
+    input.normalized_byte src pos ⦃ r =>
+      r.map specByteStep = Spec.Rust.normalizedByte (specSource src) pos.val ⦄ :=
+  @input.normalized_byte_spec
+
+theorem coverage.tail_byte : ∀ (src : Slice U8) (pos : Usize),
+    input.utf8.tail_byte src pos ⦃ r => r.val = Spec.Rust.tailByte (specSource src) pos.val ⦄ :=
+  @input.utf8.tail_byte_spec
+
+theorem coverage.continuation : ∀ (b : U8),
+    input.utf8.continuation b ⦃ r => r = true ↔ Spec.Rust.continuation b.val ⦄ :=
+  @input.utf8.continuation_spec
+
+theorem coverage.second_allowed : ∀ (a b : U8),
+    input.utf8.second_allowed a b ⦃ r => r = true ↔ Spec.Rust.secondAllowed a.val b.val ⦄ :=
+  @input.utf8.second_allowed_spec
+
+theorem coverage.decode_at : ∀ (src : Slice U8) (pos : Usize),
+    input.utf8.decode_at src pos ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) = Spec.Rust.decodeAt (specSource src) pos.val ⦄ :=
+  @input.utf8.decode_at_spec
+
+theorem coverage.validate_utf8_loop : ∀ (src : Slice U8) (pos : Usize),
+    input.utf8.validate_utf8_loop src pos ⦃ r =>
+      input.utf8.specValidation r = Spec.Rust.validateFrom (specSource src) pos.val ⦄ :=
+  @input.utf8.validate_utf8_loop_spec
+
+theorem coverage.validate_utf8 : ∀ (src : Slice U8),
+    input.utf8.validate_utf8 src ⦃ r =>
+      input.utf8.specValidation r = Spec.Rust.validateUtf8 (specSource src) ⦄ :=
+  @input.utf8.validate_utf8_spec
+
+theorem coverage.source_start : ∀ (src : Slice U8),
+    input.source_start src ⦃ r => input.specStart r = Spec.Rust.sourceStart (specSource src) ⦄ :=
+  @input.source_start_spec
+
+theorem coverage.read_character : ∀ (src : Slice U8) (pos : Usize),
+    input.read_character src pos ⦃ r =>
+      input.specCharacter r = Spec.Rust.readCharacter (specSource src) pos.val ⦄ :=
+  @input.read_character_spec
+
+structure Correspondence where
+  function : Lean.Name
+  proofModule : Lean.Name
+  witness : Lean.Name
+
+structure Evidence where
+  key : String
+  spec : Lean.Name
+  correspondence : Option Correspondence
+  tests : List String
+
+def evidence : List Evidence := [
+  ⟨"helper.read_byte", ``Spec.Rust.readByte,
+    some ⟨``input.read_byte, `Proofs.Rust.Input, ``coverage.read_byte⟩,
+    ["input::tests::only_a_crlf_pair_changes_the_first_byte"]⟩,
+  ⟨"helper.tail_byte", ``Spec.Rust.tailByte,
+    some ⟨``input.utf8.tail_byte, `Proofs.Rust.Utf8, ``coverage.tail_byte⟩,
+    ["input::utf8::tests::every_scalar_and_truncated_prefix"]⟩,
+  ⟨"helper.continuation", ``Spec.Rust.continuation,
+    some ⟨``input.utf8.continuation, `Proofs.Rust.Utf8, ``coverage.continuation⟩,
+    ["input::utf8::tests::fourth_byte_and_unaligned_offsets"]⟩,
+  ⟨"helper.second_allowed", ``Spec.Rust.secondAllowed,
+    some ⟨``input.utf8.second_allowed, `Proofs.Rust.Utf8, ``coverage.second_allowed⟩,
+    ["input::utf8::tests::malformed_leads_and_continuations"]⟩,
+  ⟨"helper.decode_at", ``Spec.Rust.decodeAt,
+    some ⟨``input.utf8.decode_at, `Proofs.Rust.Utf8, ``coverage.decode_at⟩,
+    ["input::utf8::tests::every_scalar_and_truncated_prefix",
+     "input::utf8::tests::malformed_leads_and_continuations",
+     "input::utf8::tests::fourth_byte_and_unaligned_offsets"]⟩,
+  ⟨"input.encoding.utf8", ``Spec.Rust.validateUtf8,
+    some ⟨``input.utf8.validate_utf8, `Proofs.Rust.Validation, ``coverage.validate_utf8⟩,
+    ["input::utf8::tests::validate_before_normalization_or_comments"]⟩,
+  ⟨"input.encoding.invalid", ``Spec.Rust.validateFrom,
+    some ⟨``input.utf8.validate_utf8_loop, `Proofs.Rust.Validation, ``coverage.validate_utf8_loop⟩,
+    ["input::utf8::tests::first_invalid_byte_after_mixed_width_prefix",
+     "input::utf8::tests::validate_before_normalization_or_comments"]⟩,
+  ⟨"input.byte-order-mark", ``Spec.Rust.sourceStart,
+    some ⟨``input.source_start, `Proofs.Rust.Source, ``coverage.source_start⟩,
+    ["input::tests::validate_then_skip_only_the_initial_bom"]⟩,
+  ⟨"input.crlf", ``Spec.Rust.normalizedByte,
+    some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
+    ["input::tests::only_a_crlf_pair_changes_the_first_byte",
+     "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩,
+  ⟨"CHAR.1", ``Spec.Rust.readCharacter,
+    some ⟨``input.read_character, `Proofs.Rust.Character, ``coverage.read_character⟩,
+    ["input::tests::normalized_scalars_keep_original_offsets"]⟩
+]
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let checkModule (decl expected : Name) : Elab.Command.CommandElabM Unit := do
+    let some i := env.getModuleIdxFor? decl | throwError "Missing import for {decl}"
+    unless env.header.moduleNames[i]! == expected do
+      throwError "Expected {decl} in {expected}"
+  let mut implemented : NameSet := {}
+  for entry in evidence do
+    let some i := env.getModuleIdxFor? entry.spec | throwError "Missing spec for {entry.key}"
+    unless (`Spec.Rust).isPrefixOf env.header.moduleNames[i]! do
+      throwError "Expected {entry.spec} in the Rust specification"
+    let .defnInfo _ ← getConstInfo entry.spec | throwError "Expected a definition for {entry.spec}"
+    let some ⟨fn, proofModule, witness⟩ := entry.correspondence | continue
+    implemented := implemented.insert fn
+    let proof := fn.appendAfter "_spec"
+    checkModule fn `SeedbedRust.Funs
+    checkModule proof proofModule
+    let .defnInfo d ← getConstInfo fn | throwError "Expected a definition for {fn}"
+    unless d.safety == .safe do throwError "Expected a safe definition for {fn}"
+    if let some (.defnInfo aux) := env.find? (Compiler.mkUnsafeRecName fn) then
+      unless aux.safety == .partial && aux.type.eqv d.type do
+        throwError "Unexpected recursion implementation for {fn}"
+      implemented := implemented.insert aux.name
+    let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
+    let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
+    for decl in [fn, entry.spec] do
+      unless (p.type.find? (·.isConstOf decl)).isSome do
+        throwError "{proof} must relate {fn} to {entry.spec}"
+    unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
+      throwError "Incorrect witness for {proof}"
+    for dep in ← collectAxioms witness do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
+        throwError "Unexpected assumption {dep} in {witness}"
+  let some idx := env.getModuleIdx? `SeedbedRust.Funs | throwError "Missing translation"
+  let ownedMatcher := fun n => Meta.isMatcherCore env n && implemented.contains n.getPrefix
+  for info in env.header.moduleData[idx]!.constants do
+    if let .defnInfo d := info then
+      if implemented.contains d.name || ownedMatcher d.name then continue
+      if isPrivateName d.name && d.safety == .safe then
+        if let .str matcher "splitter" := privateToUserName d.name then
+          if ownedMatcher matcher then continue
+      throwError "Missing Rust evidence for {d.name}"
+
+end seedbed_rust

@@ -15,11 +15,29 @@ TIMES = {RUST: Timing([1, 2, 1, 4], 9), RATTLE: Timing([2, 2, 1, 5], 9)}
 
 
 class Builds(unittest.TestCase):
+    def test_python_proof_sizes_exclude_other_languages(self):
+        for folder, group in (("Spec", "specification"), ("Proofs", "proofs")):
+            pattern = proof_size.GROUPS["Rust"][group]
+            paths = [f"lean/{folder}/{name}.lean" for name in (
+                "RustName", "Parser/Rust", "PHPName", "Parser/PHP",
+                "PHP", "PHP/Input", "Rust", "Rust/Input", "TypeScript", "TypeScript/Input",
+            )]
+            self.assertEqual([path for path in paths if re.fullmatch(pattern, path)], paths[:4])
+
     def test_workloads_are_valid_and_large_enough(self):
         for name, snippet in workloads.SNIPPETS.items():
             with self.subTest(name=name):
                 ast.parse(snippet * 2)
                 self.assertGreaterEqual(len(workloads.source(snippet).encode()), workloads.SIZE)
+
+    def test_python_proof_size_ignores_css_and_typescript(self):
+        for group, folder in (("specification", "Spec"), ("proofs", "Proofs")):
+            pattern = proof_size.GROUPS["Rust"][group]
+            for name in ("CSS", "TypeScript"):
+                self.assertIsNone(re.fullmatch(pattern, f"lean/{folder}/{name}.lean"))
+                self.assertIsNone(re.fullmatch(pattern, f"lean/{folder}/{name}/Input.lean"))
+            for name in ("CSSName", "Lexical/Input"):
+                self.assertIsNotNone(re.fullmatch(pattern, f"lean/{folder}/{name}.lean"))
 
     def test_proof_generators_cover_contract_and_measure_scripts(self):
         pattern = proof_size.GROUPS["Rattle"]["proof generators"]

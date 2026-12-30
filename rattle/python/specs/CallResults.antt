@@ -1,0 +1,118 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ForwardActions as forward
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.CallActions use
+    argument, stars, keywords, split, actions, build, primary, args, kwargs, single, double
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items
+from Rattle.seedbed_python.specs.ListResults use last
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Some, None, ℕ, refl, ◌+◌, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+pub star_order : (xs ys : List Node) → stars (xs ++ ys) ≡ stars xs ++ stars ys
+unfolding stars
+star_order [] ys = refl
+star_order (ast.starred n c s ∷ xs) ys = λ i. ast.starred n c s ∷ star_order xs ys i
+star_order (_ ∷ xs) ys = star_order xs ys
+
+pub keyword_order : (xs ys : List Node) → keywords (xs ++ ys) ≡ keywords xs ++ keywords ys
+unfolding keywords
+keyword_order [] ys = refl
+keyword_order (ast.keyword k n s ∷ xs) ys = λ i. ast.keyword k n s ∷ keyword_order xs ys i
+keyword_order (_ ∷ xs) ys = keyword_order xs ys
+
+pub ordered : (xs ys : List Node) →
+    split (xs ++ ys) ≡ ast.args (stars xs ++ stars ys) (keywords xs ++ keywords ys)
+ordered xs ys i = ast.args (star_order xs ys i) (keyword_order xs ys i)
+
+abbrev checked : Tree Value → Tree Value
+checked t = alt 1 (seq (snoc (snoc nil t) empty))
+
+abbrev plain : Node → Tree Value
+plain a = checked (checked (val (node a)))
+
+pub positional : (ts : Items) (n : Node) →
+    gather argument (snoc ts (alt 0 (val (node n)))) [] ≡ gather argument ts [] ++ [ n ] ×
+    gather argument (snoc ts (checked (alt 0 (val (node n))))) [] ≡ gather argument ts [] ++ [ n ] ×
+    gather argument (snoc ts (plain n)) [] ≡ gather argument ts [] ++ [ n ]
+positional ts n = (last argument ts (alt 0 (val (node n))),
+    last argument ts (checked (alt 0 (val (node n)))), last argument ts (plain n))
+
+abbrev call : Node → Tree Value → Tree Value
+call a t = alt 2 (seq (snoc (snoc (snoc (snoc nil (val (node a))) (tok 1)) t) (tok 10)))
+
+abbrev named : ℕ → Node → Tree Value
+named i n = alt 0 (seq (snoc (snoc (snoc nil (tok i)) (tok (i + 1))) (val (node n))))
+
+abbrev expansion : Node → Tree Value
+expansion n = alt 1 (seq (snoc (snoc nil (tok 0)) (val (node n))))
+
+mod _ (xs : List Token) (s : Span) where
+  pub suffixes : (a b : Node) (i : ℕ) (ps ks : List Node) →
+      build primary xs s (alt 0 (seq (snoc (snoc (snoc nil (val (node a))) (tok 1)) (tok i)))) ≡
+          node (ast.attribute a (tokenSpan xs i) rt.tree-ExprContext.Load s) ×
+      build primary xs s (alt 1 (seq (snoc (snoc nil (val (node a))) (val (node b))))) ≡
+          node (ast.call a (children [ b ]) ast.nil s) ×
+      build primary xs s (call a absent) ≡ node (ast.call a ast.nil ast.nil s) ×
+      build primary xs s (call a (present (val (ast.args ps ks)))) ≡ node (ast.call a (children ps) (children ks) s) ×
+      build primary xs s (alt 3 (seq (snoc (snoc (snoc (snoc nil (val (node a))) (tok 1)) (val (node b))) (tok 3)))) ≡
+          node (ast.subscript a b rt.tree-ExprContext.Load s) ×
+      build primary xs s (alt 4 (seq (snoc nil (val (node a))))) ≡ node a
+  suffixes _ _ _ _ _ = (refl, refl, refl, refl, refl, refl)
+
+  pub names : (i : ℕ) (n : Node) →
+      build single xs s (named i n) ≡ node (ast.keyword (Some (tokenSpan xs i)) n s) ×
+      build double xs s (named i n) ≡ node (ast.keyword (Some (tokenSpan xs i)) n s) ×
+      build double xs s (expansion n) ≡ node (ast.keyword None n s) ×
+      build single xs s (alt 1 (seq (snoc nil (val (node n))))) ≡ node n
+  names _ _ = (refl, refl, refl, refl)
+
+  pub mixed : (a b c d : Node) →
+      let u = ast.starred a rt.tree-ExprContext.Load s in
+      let v = ast.starred b rt.tree-ExprContext.Load s in
+      let k = ast.keyword (Some s) c s in
+      let z = ast.keyword None d s in
+      let left = snoc (snoc (snoc nil (val (node u))) (val (node k))) (val (node v)) in
+      let right = snoc (snoc nil empty) (val (node z)) in
+      build kwargs xs s (alt 0 (seq (snoc (snoc (snoc nil (many left)) (tok 3)) (many right)))) ≡
+          ast.args [ u, v ] [ k, z ]
+  unfolding gather stars keywords
+  mixed _ _ _ _ = refl
+
+  pub malformed : (n : Node) →
+      build primary xs s (call n (present (val (node n)))) ≡ ast.none ×
+      build args xs s (alt 1 (seq (snoc (snoc nil empty) (val (node n))))) ≡ ast.none ×
+      build args xs s (alt 0 (seq (snoc (snoc nil (many nil)) (present (val (node n)))))) ≡ ast.none ×
+      build double xs s (alt 1 (seq (snoc nil (val (node n))))) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl)
+
+abbrev invoke : List Token → Action Value → Node → Node → Node → Node → Value
+invoke xs next f a b c =
+    let run = forward.actions (actions xs next) in
+    let k = run py.r_kwarg_or_starred 4 7 (named 4 b) in
+    let star = node (ast.starred c rt.tree-ExprContext.Load (extra xs 8 10)) in
+    let tail = many (snoc (snoc nil (val k)) (val star)) in
+    let ks = run py.r_kwargs 4 10 (alt 1 (seq (snoc nil tail))) in
+    let suffix = present (seq (snoc (snoc nil (tok 3)) (val ks))) in
+    let head = many (snoc nil (plain a)) in
+    let ps = run py.r_args 2 10 (alt 0 (seq (snoc (snoc nil head) suffix))) in
+    let both = run py.r_arguments 2 10 (alt 0 (seq (snoc (snoc (snoc nil (val ps)) absent) empty))) in
+    run py.r_primary 0 11 (call f (present (val both)))
+
+pub composed : (xs : List Token) (next : Action Value) (f a b c : Node) →
+    invoke xs next f a b c ≡ node (ast.call f
+        (children [ a, ast.starred c rt.tree-ExprContext.Load (extra xs 8 10) ])
+        (children [ ast.keyword (Some (tokenSpan xs 4)) b (extra xs 4 7) ]) (extra xs 0 11))
+unfolding gather stars keywords
+composed _ _ _ _ _ _ = refl
+
+pub alternatives : (xs : List Token) (s : Span) (ts : Items) (v : Value) →
+    build kwargs xs s (alt 1 (seq (snoc nil (many ts)))) ≡ build kwargs xs s (alt 2 (seq (snoc nil (many ts)))) ×
+    build args xs s (alt 0 (seq (snoc (snoc nil (many ts)) absent))) ≡ ast.args (gather argument ts []) [] ×
+    build args xs s (alt 1 (seq (snoc nil (val v)))) ≡ v
+alternatives _ _ _ _ = (refl, refl, refl)

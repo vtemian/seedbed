@@ -1,6 +1,7 @@
+from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use token-Token as Token
 from RattleGenerated.Prelude use
-    Bool, List, None, Some, cond, false, true, ℕ, ◌+◌
+    Bool, List, None, Some, cond, false, true, length, ltb, ℕ, ◌+◌
 from native.List use get_elem?
 from std.List use [], ◌∷◌
 
@@ -10,6 +11,13 @@ pub data Reply (A : Type 0) : Type 0 where
     cutMiss : Reply A
     fatal : Reply A
     timeout : Reply A
+
+abbrev pub select : {A B : Type 0} → Reply A → (A → ℕ → Reply B) → Reply B → Reply B → Reply B
+select (hit t q) k _ _ = k t q
+select miss _ failure _ = failure
+select cutMiss _ _ committed = committed
+select fatal _ _ _ = fatal
+select timeout _ _ _ = timeout
 
 pub data Capture (V : Type 0) : Bool → Type 0 where
     tok : ℕ → Capture V false
@@ -44,32 +52,52 @@ pub data Item (V : Type 0) : Type 0 where
 unfoldable pub sequence : {V : Type 0} → List (Item V) → Bool → Capture V true → Reader V
 sequence [] _ acc p = hit (seq acc) p
 sequence (cut ∷ rest) _ acc p = sequence rest true (snoc acc empty) p
-sequence (read step ∷ rest) committed acc p = elim (step p) [
-  | hit t q ↦ sequence rest committed (snoc acc t) q
-  | miss ↦ cond committed cutMiss miss
-  | cutMiss ↦ cond committed cutMiss miss
-  | fatal ↦ fatal
-  | timeout ↦ timeout
-]
+sequence (read step ∷ rest) committed acc p =
+    let bad = cond committed cutMiss miss in
+    select (step p) (λ t q. sequence rest committed (snoc acc t) q) bad bad
 
 unfoldable pub choice : {V : Type 0} → List (Reader V) → ℕ → Reader V
 choice [] _ _ = miss
-choice (step ∷ rest) i p = elim (step p) [
-  | hit t q ↦ hit (alt i t) q
-  | miss ↦ choice rest (i + 1) p
-  | cutMiss ↦ miss
-  | fatal ↦ fatal
-  | timeout ↦ timeout
-]
+choice (step ∷ rest) i p = select (step p) (λ t q. hit (alt i t) q) (choice rest (i + 1) p) miss
 
 abbrev pub branch : {V : Type 0} → List (Item V) → Reader V
 branch items = sequence items false nil
 
 abbrev pub action : {V A : Type 0} → (ℕ → ℕ → Tree V → A) → Reader V → ℕ → Reply A
-action build body p = elim (body p) [
-  | hit t q ↦ hit (build p q t) q
-  | miss ↦ miss
-  | cutMiss ↦ miss
-  | fatal ↦ fatal
-  | timeout ↦ timeout
-]
+action build body p = select (body p) (λ t q. hit (build p q t) q) miss miss
+
+abbrev pub optional : {V : Type 0} → Reader V → Reader V
+optional step p = select (step p) (λ t q. hit (present t) q) (hit absent p) (hit absent p)
+
+abbrev pub look : {V : Type 0} → Bool → Reader V → Reader V
+look positive step p =
+    let bad = cond positive miss (hit empty p) in
+    select (step p) (λ _ _. cond positive (hit empty p) miss) bad bad
+
+unfoldable pub drive : {A S B : Type 0} → (S → ℕ → Reply A) → (S → A → ℕ → S) →
+    (S → ℕ → Reply B) → ℕ → S → ℕ → Reply B
+drive _ _ _ zero _ _ = timeout
+drive step add done (suc n) acc p =
+    let stop = done acc p in
+    select (step acc p)
+      (λ t q. cond (ltb p q) (drive step add done n (add acc t q) q) stop) stop stop
+
+abbrev pub collected : {V : Type 0} → Bool → Capture V true → Reader V
+collected true nil _ = miss
+collected _ acc p = hit (many acc) p
+
+abbrev pub repeat : {V : Type 0} → List Token → Bool → Reader V → Reader V
+repeat xs required step =
+    drive (λ _ p. step p) (λ acc t _. snoc acc t) (collected required) (suc (length xs)) nil
+
+abbrev pub separated : {V : Type 0} → Reader V → Reader V → Reader V
+separated sep step p = select (sep p) (λ _ q. step q) miss miss
+
+abbrev pub gather : {V : Type 0} → List Token → Reader V → Reader V → Reader V
+gather xs sep step p = select (step p)
+    (λ t q. drive (λ _ i. separated sep step i) (λ acc u _. snoc acc u) (collected false)
+      (suc (length xs)) (snoc nil t) q) miss miss
+
+abbrev pub grow : {A : Type 0} → List Token → (Reply A → Reply A) → ℕ → Reply A
+grow xs round p = drive (λ best _. round best) (λ _ t q. hit t q) (λ best _. best)
+    (suc (length xs)) miss p

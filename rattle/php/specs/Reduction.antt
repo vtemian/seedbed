@@ -1,0 +1,80 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    List, Ok, Err, cond, eqb, length, ℕ, [], ◌∷◌, ◌++◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from RattleIntegers.Integer use negative_part
+from native.List use get_or, take, length-append, length-take_of_le, get_or-append_right
+from Rattle.seedbed_php.types use parser-Frame as Frame, parser-Node as Node
+from Rattle.seedbed_php.specs.Modifiers use node, Verdict
+from Rattle.seedbed_php.specs.Encoding use malformed
+use Rattle.seedbed_php.specs.Tables as lr
+use Rattle.seedbed_php.specs.Actions as actions
+use Rattle.seedbed_php.specs.Rank as rank
+
+abbrev pub frame : ℕ → ℕ → Frame
+frame state first = record { state = state; first = first }
+
+abbrev pub slot : List Frame → ℕ → Frame
+slot fs i = get_or fs i (frame 0 0)
+
+abbrev pub top : List Frame → ℕ
+top fs = (slot fs (length fs - 1)).state
+
+abbrev pub weight : List Frame → ℕ
+weight fs = rank.cost (length fs) (top fs)
+
+abbrev pub cut : List Frame → ℕ → ℕ
+cut fs r = length fs - lr.arity r
+
+abbrev pub first : List Frame → List Node → ℕ → ℕ
+first fs ns r = cond (eqb (cut fs r) (length fs)) (length ns) (slot fs (cut fs r)).first
+
+abbrev pub branch : List Node → ℕ → ℕ → Node
+branch ns r i =
+    let end = cond (eqb (length ns) 0) 0 (node ns (length ns - 1)).end in
+    let start = cond (eqb i (length ns)) end (node ns i).start in
+    record { kind = 512 + r; start = start; end = end; first = i }
+
+abbrev pub push : List Frame → ℕ → ℕ → List Frame
+push fs r i =
+    let p = (slot fs (cut fs r - 1)).state in
+    take (cut fs r) fs ++ [ frame (lr.transition p r) i ]
+
+abbrev Valid : List Frame → List Node → ℕ → Type 0
+Valid fs ns r = 0 < r × r < 636 × lr.arity r < length fs × first fs ns r ≤ length ns
+
+abbrev Output : Type 0
+Output = List Frame × List Node × Verdict
+
+abbrev pub Read : List ℕ → List Frame → List Node → ℕ → Output → Type 0
+Read s fs ns r out =
+    let i = first fs ns r in
+    (¬ (Valid fs ns r) → out.2 ≡ Err (malformed s)) ×
+    (Valid fs ns r → actions.Check s ns r i out.2) ×
+    (out.2 ≡ Ok tt → out.0 ≡ push fs r i × out.1 ≡ ns ++ [ branch ns r i ]) ×
+    (¬ (out.2 ≡ Ok tt) → out.0 ≡ fs × out.1 ≡ ns)
+
+pub same : {s : List ℕ} {fs : List Frame} {ns : List Node} {r : ℕ} {a b : Output} →
+    Read s fs ns r a → Read s fs ns r b → a ≡ b
+same {fs = fs} {ns} {r} {a} {b} x y =
+    let good : Valid fs ns r → a.2 ≡ b.2 = λ h. actions.same (x.1 h) (y.1 h) in
+    grind only (good, x.0, y.0, x.2, y.2, x.3, y.3)
+
+pub snoc : (fs : List Frame) (q i : ℕ) → top (fs ++ [ frame q i ]) ≡ q
+snoc fs q i =
+    let f = frame q i in
+    let len = length-append fs [ f ] in
+    let last = get_or-append_right fs [ f ] (frame 0 0) (length fs) (grind) in
+    grind only (len, last)
+
+pub decreases : {s : List ℕ} {fs : List Frame} {ns : List Node} {r : ℕ} {out : Output} →
+    Read s fs ns r out → out.2 ≡ Ok tt → (kind : ℕ) →
+    r ≡ negative_part (lr.action (top fs) kind) → weight out.0 < weight fs
+decreases {fs = fs} {ns} {r} {out} read ok kind eq =
+    let valid : Valid fs ns r = grind only (read.0, ok) in
+    let p = (slot fs (cut fs r - 1)).state in
+    let q = lr.transition p r in
+    let i = first fs ns r in
+    let less = rank.decrease (top fs) kind p r (length fs) eq valid.0 valid.2 in
+    let size = length-take_of_le (cut fs r) fs (grind) in
+    grind only (less, (read.2 ok).0, size, length-append (take (cut fs r) fs) [ frame q i ],
+        snoc (take (cut fs r) fs) q i)

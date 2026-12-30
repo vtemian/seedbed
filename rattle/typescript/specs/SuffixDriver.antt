@@ -101,8 +101,11 @@ select m ctor h deco opt p q ready pre cur inputs =
           let end : (x.0.token.kind ≡ 24) ⊎ ¬ (x.0.token.kind ≡ 24) = grind only (cur.1) in
           elim end [
             | inl right ↦
-                inl (bad x.0 (issue x.0.token 1011) (empty ready br right (refl, refl)) (λ _ j. absurd j)
-                    (frame.compose p x.0 x.0 mid (fail cap 1011 x.0 x.3.0 (grind only (right)))))
+                let e : Diagnostic = record { code = 1011; offset = x.0.end } in
+                let err : Done cap x.0 x.0 (Err e) =
+                    (frame.same cap x.0, x.3.0.1, grind, λ ok. absurd (grind only (ok))) in
+                inl (bad x.0 e (empty ready br right (refl, refl)) (λ _ j. absurd j)
+                    (frame.compose p x.0 x.0 mid err))
             | inr present ↦
                 let d = groups.group 24 x.0 x.3 (λ a r lt. inputs.1.0.0 a r (grind only (lt, (x.2.3 refl).0))) in
                 inl (group m ctor h deco opt p q x.0 ready br present mid d)

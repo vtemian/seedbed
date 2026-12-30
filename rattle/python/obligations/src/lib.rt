@@ -5,15 +5,25 @@ use seedbed_python::{
     parse_checked_owned, parse_checked_reusing, parse_rule, tokenize, tokenize_batched,
 };
 
+ghost { from Prim.Native.Nat use suc };
 ghost { use Rattle.seedbed_python.types as python };
+ghost { use Rattle.seedbed_python.specs.Ast as ast };
+ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
+ghost { use Rattle.seedbed_python.specs.Grammar as full };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.KeywordDispatch as route };
+ghost { use Rattle.seedbed_python.specs.KeywordGrammar as grammar };
 ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
+ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
+ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.Peg as peg };
+ghost { from Rattle.seedbed_python.specs.PythonGrammar use r_augassign };
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.Tokenization as scan };
@@ -111,6 +121,52 @@ pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
 #[total]
 pub fn rule(source: &[u8], tokens: &[Token], which: Rule) -> Result<Option<RuleMatch>, ParseError>
     ensures entry { input.Entry tokens.now result }
+    ensures keywords {
+        (k : grammar.Key) → which ≡ route.rule_for k → input.Ready tokens.now →
+        (fuel : ℕ) → route.Matches result (grammar.run k (input.filtered tokens.now) (suc fuel) 0)
+    }
+    ensures generated {
+        (k : grammar.Key) → which ≡ route.rule_for k → input.Ready tokens.now →
+        (fuel : ℕ) → let xs = input.filtered tokens.now in
+            route.Matches result (full.parse source.now xs (grammar.action_for xs) (suc fuel) which 0)
+    }
+    ensures eventual {
+        (k : grammar.Key) → which ≡ route.rule_for k → input.Ready tokens.now →
+        let xs = input.filtered tokens.now in
+        (out : peg.Reply (Option python.tree-Node)) ×
+            full.Answer source.now xs (grammar.action_for xs) which 0 out × route.Matches result out
+    }
+    ensures exact {
+        (k : grammar.Key) → which ≡ route.rule_for k → input.Ready tokens.now →
+        (out : peg.Reply (Option python.tree-Node)) → let xs = input.filtered tokens.now in
+            route.Matches result out ↔ full.Answer source.now xs (grammar.action_for xs) which 0 out
+    }
+    ensures keyword_ast {
+        (k : grammar.Key) → which ≡ route.rule_for k → input.Ready tokens.now →
+        (next : full.Action ast.Value) (out : peg.Reply ast.Value) →
+        let xs = input.filtered tokens.now in
+        one_token.Matches xs result out ↔ full.Answer source.now xs (one_token.actions xs next) which 0 out
+    }
+    ensures leaf_result {
+        (k : leaves.Key) → which ≡ leaves.rule k → input.Ready tokens.now →
+        result ≡ one_token.returned (input.filtered tokens.now) k
+    }
+    ensures leaf_ast {
+        (k : leaves.Key) → which ≡ leaves.rule k → input.Ready tokens.now →
+        (next : full.Action ast.Value) (out : peg.Reply ast.Value) →
+        let xs = input.filtered tokens.now in
+        one_token.Matches xs result out ↔ full.Answer source.now xs (one_token.actions xs next) which 0 out
+    }
+    ensures augassign {
+        which ≡ r_augassign → input.Ready tokens.now →
+        result ≡ aug.returned (input.filtered tokens.now)
+    }
+    ensures augmented_ast {
+        which ≡ r_augassign → input.Ready tokens.now →
+        (next : full.Action ast.Value) (out : peg.Reply ast.Value) →
+        let xs = input.filtered tokens.now in
+        one_token.Matches xs result out ↔ full.Answer source.now xs (one_token.actions xs (aug.actions next)) which 0 out
+    }
 {
     parse_rule(source, tokens, which)
 }

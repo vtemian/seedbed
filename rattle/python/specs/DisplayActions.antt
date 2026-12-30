@@ -1,0 +1,113 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.BindingActions use optNode
+from Rattle.seedbed_python.specs.ExpressionActions use seconds
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    tuple : Form
+    list : Form
+    set : Form
+    dict : Form
+    entry : Form
+    expansion : Form
+    slices : Form
+    slice : Form
+    clause : Form
+    listComp : Form
+    setComp : Form
+    dictComp : Form
+    generator : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) = Some tuple
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) = Some list
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) = Some set
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) = Some dict
+form (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) = Some entry
+form (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) = Some expansion
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) = Some slices
+form (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) = Some slice
+form (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) = Some clause
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) = Some listComp
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) = Some setComp
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) = Some dictComp
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) = Some generator
+form _ = None
+
+abbrev pub altNode : Tree Value → List Node
+altNode (alt _ (val (node n))) = [ n ]
+altNode _ = []
+
+abbrev pub step : Tree Value → ast.Ast ast.optional
+step (present (seq (snoc (snoc nil _) d))) = optNode d
+step _ = ast.absent
+
+abbrev tupleOf : List Node → Span → Value
+tupleOf xs s = node (ast.tuple (children xs) rt.tree-ExprContext.Load s)
+
+abbrev enclosed : Form → Span → Tree Value → Value
+enclosed tuple s absent = tupleOf [] s
+enclosed tuple s (present (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) absent))) = tupleOf [ a ] s
+enclosed tuple s (present (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) (present (val (nodes ns)))))) =
+    tupleOf (a ∷ ns) s
+enclosed list s absent = node (ast.list ast.nil rt.tree-ExprContext.Load s)
+enclosed list s (present (val (nodes ns))) = node (ast.list (children ns) rt.tree-ExprContext.Load s)
+enclosed set s (val (nodes ns)) = node (ast.set (children ns) s)
+enclosed dict s absent = node (ast.dict ast.noSlots ast.nil s)
+enclosed dict s (present (val (ast.pairs ks vs))) = node (ast.dict (ast.optionalChildren ks) (children vs) s)
+enclosed _ _ _ = ast.none
+
+abbrev head : Form → Span → Tree Value → List Node → Value
+head listComp s (val (node n)) gs = node (ast.ext ast.listComp (children (n ∷ gs)) s)
+head setComp s (val (node n)) gs = node (ast.ext ast.setComp (children (n ∷ gs)) s)
+head dictComp s (val (ast.pair (Some k) v)) gs = node (ast.ext ast.dictComp (children (k ∷ v ∷ gs)) s)
+head generator s (alt zero (val (node n))) gs = node (ast.ext ast.generatorExp (children (n ∷ gs)) s)
+head generator s (alt (suc zero) (seq (snoc (snoc nil (val (node n))) empty))) gs =
+    node (ast.ext ast.generatorExp (children (n ∷ gs)) s)
+head _ _ _ _ = ast.none
+
+abbrev pub build : Form → Span → Tree Value → Value
+build entry _ (alt zero (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) (val (node b))))) =
+    ast.pair (Some a) b
+build expansion _ (alt zero (seq (snoc (snoc nil (tok _)) (val (node a))))) = ast.pair None a
+build expansion _ (alt (suc zero) t) = passOn t
+build slices _ (alt zero (seq (snoc (snoc nil (val v)) empty))) = v
+build slices s (alt (suc zero) (seq (snoc (snoc nil (many xs)) absent))) = tupleOf (gather altNode xs []) s
+build slices s (alt (suc zero) (seq (snoc (snoc nil (many xs)) (present _)))) = tupleOf (gather altNode xs []) s
+build slice s (alt zero (seq (snoc (snoc (snoc (snoc nil a) (tok _)) b) c))) =
+    node (ast.slice (optNode a) (optNode b) (step c) s)
+build slice _ (alt (suc zero) t) = passOn t
+build clause s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (node t))) (tok _)) empty) (val (node i))) (many xs)))) =
+    node (ast.comprehension t i (children (seconds xs)) 1 s)
+build clause s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node t))) (tok _)) empty) (val (node i))) (many xs)))) =
+    node (ast.comprehension t i (children (seconds xs)) 0 s)
+build f s (alt zero (seq (snoc (snoc (snoc nil (tok _)) t) (tok _)))) = enclosed f s t
+build f s (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) t) (val (nodes gs))) (tok _)))) = head f s t gs
+build _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

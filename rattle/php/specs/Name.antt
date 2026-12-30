@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, true, false, length, ℕ, [], ◌∷◌, ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, first, part, token, Matches, End, unique
+from Rattle.seedbed_php.specs.Word use Classify, classified
+use Rattle.seedbed_php.specs.Path as path
+use Rattle.seedbed_php.specs.Trivia as trivia
+
+abbrev pub link : List ℕ → ℕ → Bool
+link s i = eqb (byte s i) 92 && first (byte s (i + 1))
+
+abbrev Step : List ℕ → ℕ → ℕ → Type 0
+Step s i j = link s i ≡ true × End part s (i + 1) j
+
+abbrev Stop : List ℕ → ℕ → Type 0
+Stop s i = link s i ≡ false
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → Type 0
+Prefix s = path.Prefix (Step s) (Stop s)
+
+abbrev pub Tail : List ℕ → ℕ → ℕ → Type 0
+Tail s i j = path.Run (Step s) (Stop s) j i
+
+tail : {s : List ℕ} {i a b : ℕ} → Tail s i a → Tail s i b → a ≡ b
+tail {s} = path.unique {step = Step s} {halt = Stop s}
+    (λ i j k x y. unique {test = part} x.1 y.1) (λ i j h d. grind only (h, d.0))
+
+abbrev Choice : Type 0 → Token → Token → Token → Type 0
+Choice p hit miss t = (p → t ≡ hit) × (¬ p → t ≡ miss)
+
+choice : {p : Type 0} {y n a b : Token} → Choice p y n a → Choice p y n b → a ≡ b
+choice x y = grind only (x.0, x.1, y.0, y.1)
+
+abbrev From : List ℕ → ℕ → Type 0
+From s j = Matches s j [ 102, 114, 111, 109 ] × part s (j + 4) ≡ false
+
+abbrev Enum : List ℕ → ℕ → Type 0
+Enum s j =
+    first (byte s j) ≡ true × ¬ (Matches s j [ 101, 120, 116, 101, 110, 100, 115 ]) ×
+    ¬ (Matches s j [ 105, 109, 112, 108, 101, 109, 101, 110, 116, 115 ])
+
+abbrev Set : List ℕ → ℕ → ℕ → Type 0
+Set s k j = 324 ≤ k × k ≤ 326 × Matches s j [ 40, 115, 101, 116, 41 ]
+
+abbrev pub Context : List ℕ → ℕ → ℕ → ℕ → Token → Type 0
+Context s i end k t =
+    (k ≡ 281 → (j : ℕ) × trivia.Skip s end j × Choice (From s j) (token 282 i (j + 4)) (token k i end) t) ×
+    (k ≡ 339 → (j : ℕ) × trivia.Skip s end j × Choice (Enum s j) (token k i end) (token 262 i end) t) ×
+    (¬ (k ≡ 281) → ¬ (k ≡ 339) →
+        Choice (Set s k end) (token (k + 3) i (end + 5)) (token k i end) t)
+
+context : {s : List ℕ} {i j k : ℕ} {a b : Token} → Context s i j k a → Context s i j k b → a ≡ b
+context {k = k} {a} {b} x y =
+    let f : k ≡ 281 → a ≡ b = λ h.
+        let u = x.0 h in let v = y.0 h in
+        choice {b = b} u.2 (rw (trivia.same u.1 v.1) v.2) in
+    let e : k ≡ 339 → a ≡ b = λ h.
+        let u = x.1 h in let v = y.1 h in
+        choice {b = b} u.2 (rw (trivia.same u.1 v.1) v.2) in
+    let other : ¬ (k ≡ 281) → ¬ (k ≡ 339) → a ≡ b = λ h g. choice (x.2 h g) (y.2 h g) in
+    grind only (f, e, other)
+
+abbrev Relative : List ℕ → ℕ → ℕ → Type 0
+Relative s i j = j ≡ i + 9 × Matches s i [ 110, 97, 109, 101, 115, 112, 97, 99, 101 ]
+
+abbrev Name : List ℕ → ℕ → ℕ → ℕ → Token → Type 0
+Name s i j k t =
+    (i ≡ j → t ≡ cond (eqb i k) (token 403 i (i + 1)) (token 263 i k)) ×
+    (i < j → j < k → Choice (Relative s i j) (token 264 i k) (token 265 i k) t) ×
+    (i < j → j ≡ k → (v : ℕ × Bool) × Classify s i j false v × Context s i j v.0 t)
+
+name : {s : List ℕ} {i j k : ℕ} {a b : Token} →
+    i ≤ j → j ≤ k → Name s i j k a → Name s i j k b → a ≡ b
+name {s} {i} {j} {k} {a} {b} lo hi x y =
+    let qualified : i < j → j < k → a ≡ b = λ h g. choice (x.1 h g) (y.1 h g) in
+    let plain : i < j → j ≡ k → a ≡ b = λ h g.
+        let u = x.2 h g in let v = y.2 h g in
+        let same = classified {s = s} {i = i} {j = j} {c = false} {a = u.0} {b = v.0} u.1 v.1 in
+        context {b = b} u.2 (rw same v.2) in
+    grind only (lo, hi, x.0, y.0, qualified, plain)
+
+abbrev pub Read : List ℕ → ℕ → Bool → Token → Type 0
+Read s i prop t =
+    (j : ℕ) × End part s i j ×
+    (prop ≡ true × i < j → t ≡ token 262 i j) ×
+    (¬ (prop ≡ true × i < j) → (k : ℕ) × Tail s j k × j ≤ k × Name s i j k t)
+
+pub same : {s : List ℕ} {i : ℕ} {p : Bool} {a b : Token} → Read s i p a → Read s i p b → a ≡ b
+same {s} {i} {p} {a} {b} x y =
+    let j = unique {test = part} x.1 y.1 in
+    let rest : ¬ (p ≡ true × i < x.0) → a ≡ b = λ h.
+        let u = x.3 h in
+        let v = y.3 (grind only (h, j)) in
+        let k = tail u.1 (rw (← j) at v.1) in
+        name {b = b} x.1.0.0 u.2 u.3 (rw (j, k) v.3) in
+    grind only (j, x.2, y.2, rest)

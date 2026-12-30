@@ -1,0 +1,177 @@
+from Rattle.seedbed_python.types use
+    tree-Operator as Operator, tree-UnaryOperator as UnaryOperator, tree-BoolOperator as BoolOperator,
+    tree-CmpOperator as CmpOperator, tree-ExprContext as Context, text-TextRange as Span
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Constant : Type 0 where
+    truth : Constant
+    falsity : Constant
+    noneLiteral : Constant
+    ellipsis : Constant
+    number : Constant
+    string : Constant
+    bytes : Constant
+
+pub data Extension : Type 0 where
+    listComp : Extension
+    setComp : Extension
+    dictComp : Extension
+    generatorExp : Extension
+    yieldExpr : Extension
+    yieldFrom : Extension
+    joinedStr : Extension
+    templateStr : Extension
+
+pub data Shape : Type 0 where
+    one : Shape
+    optional : Shape
+    many : Shape
+    slots : Shape
+
+pub data Ast : Shape → Type 0 where
+    absent : Ast optional
+    present : Ast one → Ast optional
+    nil : Ast many
+    cons : Ast one → Ast many → Ast many
+    noSlots : Ast slots
+    slot : Ast optional → Ast slots → Ast slots
+    moduleNode : Ast many → Ast one
+    expr : Ast one → Span → Ast one
+    pass : Span → Ast one
+    raise : Ast optional → Ast optional → Span → Ast one
+    returnStmt : Ast optional → Span → Ast one
+    breakStmt : Span → Ast one
+    continueStmt : Span → Ast one
+    assign : Ast many → Ast one → Span → Ast one
+    augAssign : Ast one → Operator → Ast one → Span → Ast one
+    annAssign : Ast one → Ast one → Ast optional → ℕ → Span → Ast one
+    globalStmt : ℕ → Span → Ast one
+    nonlocalStmt : ℕ → Span → Ast one
+    deleteStmt : Ast many → Span → Ast one
+    assertStmt : Ast one → Ast optional → Span → Ast one
+    typeAlias : Ast one → Ast many → Ast one → Span → Ast one
+    boolOp : BoolOperator → Ast many → Span → Ast one
+    namedExpr : Ast one → Ast one → Span → Ast one
+    binOp : Ast one → Operator → Ast one → Span → Ast one
+    unaryOp : UnaryOperator → Ast one → Span → Ast one
+    ifExp : Ast one → Ast one → Ast one → Span → Ast one
+    await : Ast one → Span → Ast one
+    compare : Ast one → List CmpOperator → Ast many → Span → Ast one
+    call : Ast one → Ast many → Ast many → Span → Ast one
+    constant : Constant → Span → Ast one
+    attribute : Ast one → Span → Context → Span → Ast one
+    subscript : Ast one → Ast one → Context → Span → Ast one
+    starred : Ast one → Context → Span → Ast one
+    name : Context → Span → Ast one
+    tuple : Ast many → Context → Span → Ast one
+    list : Ast many → Context → Span → Ast one
+    set : Ast many → Span → Ast one
+    slice : Ast optional → Ast optional → Ast optional → Span → Ast one
+    dict : Ast slots → Ast many → Span → Ast one
+    comprehension : Ast one → Ast one → Ast many → ℕ → Span → Ast one
+    keyword : Option Span → Ast one → Span → Ast one
+    ext : Extension → Ast many → Span → Ast one
+    formatted : Ast one → ℕ → Ast optional → Span → Ast one
+    interpolation : Ast one → ℕ → Ast optional → Span → Ast one
+    arg : Ast optional → Span → Ast one
+    arguments : Ast many → Ast many → Ast optional → Ast many → Ast slots → Ast optional →
+        Ast many → Span → Ast one
+    lambda : Ast one → Ast one → Span → Ast one
+    importAlias : Span → Option Span → Span → Ast one
+    importStmt : Ast many → Span → Ast one
+    importFrom : Option Span → Ast many → ℕ → Span → Ast one
+    ifStmt : Ast one → Ast many → Ast many → Span → Ast one
+    whileStmt : Ast one → Ast many → Ast many → Span → Ast one
+    forStmt : Ast one → Ast one → Ast many → Ast many → Span → Ast one
+    asyncForStmt : Ast one → Ast one → Ast many → Ast many → Span → Ast one
+    withItem : Ast one → Ast optional → Span → Ast one
+    withStmt : Ast many → Ast many → Span → Ast one
+    asyncWithStmt : Ast many → Ast many → Span → Ast one
+    tryStmt : Ast many → Ast many → Ast many → Ast many → Span → Ast one
+    tryStarStmt : Ast many → Ast many → Ast many → Ast many → Span → Ast one
+    exceptHandler : Ast optional → Option Span → Ast many → Span → Ast one
+    functionDef : Span → Ast one → Ast many → Ast many → Ast optional → Ast many → Span → Ast one
+    asyncFunctionDef : Span → Ast one → Ast many → Ast many → Ast optional → Ast many → Span → Ast one
+    classDef : Span → Ast many → Ast many → Ast many → Ast many → Ast many → Span → Ast one
+    typeVar : Span → Ast optional → Ast optional → Span → Ast one
+    typeVarTuple : Span → Ast optional → Span → Ast one
+    paramSpec : Span → Ast optional → Span → Ast one
+    matchValue : Ast one → Span → Ast one
+    matchSingleton : Constant → Span → Ast one
+    matchStmt : Ast one → Ast many → Span → Ast one
+    matchCase : Ast one → Ast optional → Ast many → Span → Ast one
+    matchSequence : Ast many → Span → Ast one
+    matchAs : Ast optional → Option Span → Span → Ast one
+    matchOr : Ast many → Span → Ast one
+    matchStar : Option Span → Span → Ast one
+    matchMapping : Ast many → Ast many → Option Span → Span → Ast one
+    matchClass : Ast one → Ast many → List Span → Ast many → Span → Ast one
+
+abbrev pub Node : Type 0
+Node = Ast one
+
+pub data Value : Type 0 where
+    node : Node → Value
+    nodes : List Node → Value
+    cmp : CmpOperator → Node → Value
+    op : Operator → Value
+    args : List Node → List Node → Value
+    pair : Option Node → Node → Value
+    pairs : List (Option Node) → List Node → Value
+    param : Node → Option Node → Value
+    slashDefaults : List Node → List (Node × Option Node) → Value
+    starEtc : Option Node → List (Node × Option Node) → Option Node → Value
+    none : Value
+
+abbrev pub pack : Option Node → Ast optional
+pack None = absent
+pack (Some n) = present n
+
+abbrev pub unpack : Ast optional → Option Node
+unpack absent = None
+unpack (present n) = Some n
+
+pub unpack_pack : (n : Option Node) → unpack (pack n) ≡ n
+unpack_pack None = refl
+unpack_pack (Some _) = refl
+
+pub pack_unpack : (n : Ast optional) → pack (unpack n) ≡ n
+pack_unpack absent = refl
+pack_unpack (present _) = refl
+
+unfoldable pub children : List Node → Ast many
+children [] = nil
+children (n ∷ ns) = cons n (children ns)
+
+unfoldable pub elements : Ast many → List Node
+elements nil = []
+elements (cons n ns) = n ∷ elements ns
+
+pub elements_children : (ns : List Node) → elements (children ns) ≡ ns
+unfolding children elements
+elements_children [] = refl
+elements_children (n ∷ ns) = λ i. n ∷ elements_children ns i
+
+pub children_elements : (ns : Ast many) → children (elements ns) ≡ ns
+unfolding children elements
+children_elements nil = refl
+children_elements (cons n ns) = λ i. cons n (children_elements ns i)
+
+unfoldable pub optionalChildren : List (Option Node) → Ast slots
+optionalChildren [] = noSlots
+optionalChildren (n ∷ ns) = slot (pack n) (optionalChildren ns)
+
+unfoldable pub entries : Ast slots → List (Option Node)
+entries noSlots = []
+entries (slot n ns) = unpack n ∷ entries ns
+
+pub entries_optionalChildren : (ns : List (Option Node)) → entries (optionalChildren ns) ≡ ns
+unfolding entries optionalChildren
+entries_optionalChildren [] = refl
+entries_optionalChildren (n ∷ ns) = λ i. unpack_pack n i ∷ entries_optionalChildren ns i
+
+pub optionalChildren_entries : (ns : Ast slots) → optionalChildren (entries ns) ≡ ns
+unfolding entries optionalChildren
+optionalChildren_entries noSlots = refl
+optionalChildren_entries (slot n ns) = λ i. slot (pack_unpack n i) (optionalChildren_entries ns i)

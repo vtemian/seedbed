@@ -1,0 +1,217 @@
+from Prim.Native.Nat use zero, suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.KeywordGrammar as keyword
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.RuleAgreement as result
+use Rattle.seedbed_python.specs.MemoCorrect as memo
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span,
+    parser-Parser as Parser, token-Token as Token, TooDeep, TooLarge
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends, push, unchanged
+from Rattle.seedbed_python.specs.ArenaRead use meaning
+from Rattle.seedbed_python.specs.Ast use Node, Value
+from Rattle.seedbed_python.specs.AstMeaning use Means
+from Rattle.seedbed_python.specs.AstSpans use extra, extra_of_solid
+from Rattle.seedbed_python.specs.Grammar use Action, Answer, parse, of_fuel
+from Rattle.seedbed_python.specs.KeywordGrammar use
+    Key, pass, brk, cont, accept, accept_iff, expected, leaf, rule, run, Checked
+from Rattle.seedbed_python.specs.ParserInput use layout
+from Rattle.seedbed_python.specs.Peg use
+    Tree as Capture, action, sequence, choice, alt, seq, snoc, nil, tok, hit, miss, timeout
+from Rattle.seedbed_python.specs.PegRules use run as run_rules
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.Statements use Step, Append
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, true, false, length, ℕ, refl,
+    ◌≡◌, ◌+◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr
+from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append
+from std.List use [], ◌∷◌, ◌++◌
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub node : Key → Span → Node
+node pass = ast.pass
+node brk = ast.breakStmt
+node cont = ast.continueStmt
+
+abbrev pub construct : Key → Span → Capture Value → Value
+construct k span (alt zero (seq (snoc nil (tok _)))) = ast.node (node k span)
+construct _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (route.key r) [
+  | Some k ↦ construct k (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub unchanged_action : (xs : List Token) (next : Action Value) (r : rt.parser-dispatch-Rule) →
+    route.key r ≡ None → (p q : ℕ) (t : Capture Value) → actions xs next r p q t ≡ next r p q t
+unchanged_action xs next r other p q t = grind only other
+
+abbrev add : Tree → Raw → Tree
+add a x = record a { nodes = a.nodes ++ [ x ] }
+
+abbrev fresh : Tree → Id
+fresh a = record { field-0 = length a.nodes }
+
+last : (a : Tree) (x : Raw) → get_elem? (add a x).nodes (fresh a).field-0 ≡ Some x
+last a x =
+    let size = length-append a.nodes [ x ] in
+    let at = get_or-append_right a.nodes [ x ] x (length a.nodes) (grind) in
+    grind only (size, at, get_elem?-eq-get_or (a.nodes ++ [ x ]) x)
+
+pub appended : (a : Tree) (k : Key) (t : Token) →
+    Means (add a (leaf k t)) (fresh a) (node k t.range)
+unfolding meaning
+appended a pass t = (1, grind only (last a (leaf pass t)))
+appended a brk t = (1, grind only (last a (leaf brk t)))
+appended a cont t = (1, grind only (last a (leaf cont t)))
+
+solid : (k : Key) → layout (expected k) ≡ false
+solid pass = refl
+solid brk = refl
+solid cont = refl
+
+pub generated : (s : List ℕ) (xs : List Token) (next : Action Value) (k : Key) (p n : ℕ) →
+    parse s xs (actions xs next) (suc n) (rule k) p ≡
+      action (λ i j. construct k (extra xs i j)) (keyword.body k xs) p
+unfolding run_rules eval
+generated s xs next pass p n = refl
+generated s xs next brk p n = refl
+generated s xs next cont p n = refl
+
+mod _ (s : List ℕ) (xs : List Token) (next : Action Value) (k : Key) (p : ℕ) where
+  pub absent : ((t : Token) → get_elem? xs p ≡ Some t → ¬ (t.kind ≡ expected k)) →
+      Answer s xs (actions xs next) (rule k) p miss
+  unfolding choice sequence
+  absent missing = of_fuel s xs (actions xs next) 1 (rule k) p miss grind
+      (generated s xs next k p 0 ∙ decide (get_elem? xs p) refl)
+    where
+      decide : (o : Option Token) → get_elem? xs p ≡ o →
+          action (λ i j. construct k (extra xs i j)) (keyword.body k xs) p ≡ miss
+      decide None empty = grind only empty
+      decide (Some t) seen = grind only (seen, missing t seen, (accept_iff k t.kind).0)
+
+  pub present : (t : Token) → get_elem? xs p ≡ Some t → t.kind ≡ expected k →
+      Answer s xs (actions xs next) (rule k) p (hit (ast.node (node k t.range)) (p + 1))
+  unfolding choice sequence
+  present t seen right =
+      let range : extra xs p (p + 1) ≡ t.range =
+            grind only (seen, extra_of_solid xs p p t seen (ap layout right ∙ solid k)) in
+      of_fuel s xs (actions xs next) 1 (rule k) p _ grind
+        (generated s xs next k p 0 ∙ grind only (seen, range, (accept_iff k t.kind).1 right))
+
+abbrev pub Effect : Key → Parser → Parser → Type 0
+Effect k old new = (new ≡ old) ⊎
+    ((t : Token) × new ≡ record old { arena = add old.arena (leaf k t) })
+
+pub frame : (k : Key) (old new : Parser) → Effect k old new →
+    (new.tokens ≡ old.tokens) × (new.memo ≡ old.memo) × Extends old.arena new.arena
+frame k old new (inl same) =
+    (grind only same, grind only same,
+      subst (λ u. Extends old.arena u.arena) (sym same) (unchanged old.arena))
+frame k old new (inr (t, appended)) =
+    (grind only appended, grind only appended,
+      subst (λ u. Extends old.arena u.arena) (sym appended) (push old.arena (leaf k t)))
+
+pub preserve : (s : List ℕ) (next : Action Value) (k : Key) (old new : Parser) (ss : memo.Seeds) →
+    Effect k old new → memo.Correct s old.tokens (actions old.tokens next) ss old.arena old.memo →
+    memo.Correct s old.tokens (actions old.tokens next) ss new.arena new.memo
+preserve s next k old new ss h correct =
+    let f = frame k old new h in
+    let build = actions old.tokens next in
+    subst (memo.Correct s old.tokens build ss new.arena) (sym f.1)
+      (memo.extend s old.tokens build ss old.arena new.arena old.memo f.2 correct)
+
+mod _ (s : List ℕ) (next : Action Value) (k : Key) (old : Parser) (p budget : ℕ) where
+  abbrev pub Post : Parser → Step → Type 0
+  Post new out = Effect k old new ×
+      result.NodeAgrees s old.tokens (actions old.tokens next) (rule k) p (budget / 2) new.arena out
+
+  transfer : (new after : Parser) (out step : Step) →
+      new ≡ after → out ≡ step → Post after step → Post new out
+  transfer new after out step same eq proof =
+      subst (Post new) (sym eq) (subst (λ u. Post u step) (sym same) proof)
+
+  matched : (new : Parser) (out : Step) (t : Token) → get_elem? old.tokens p ≡ Some t →
+      t.kind ≡ expected k → Append old new (leaf k t) (p + 1) out → Post new out
+  matched new out t seen right h =
+      let n = length old.arena.nodes in
+      let cases : n < 4294967296 ⊎ 4294967296 ≤ n = grind in
+      elim cases [
+        | inl room ↦
+            let hit = h.0 room in
+            let a = add old.arena (leaf k t) in
+            let z : rt.parser-Hit Id = record { value = fresh old.arena; end = p + 1 } in
+            transfer new (record old { arena = a }) out (Ok (Some z)) hit.1 hit.0
+              (inr (t, refl), result.found s old.tokens (actions old.tokens next) (rule k) p (budget / 2)
+                a z (node k t.range) (present s old.tokens next k p t seen right) (appended old.arena k t))
+        | inr full ↦ transfer new old out (Err TooLarge) (h.1 full).1 (h.1 full).0
+            (inl refl, inl full)
+      ]
+
+  missed : (new : Parser) (out : Step) →
+      ((t : Token) → get_elem? old.tokens p ≡ Some t → ¬ (t.kind ≡ expected k)) →
+      keyword.Agrees old new out miss → Post new out
+  missed new out not_here h = transfer new old out (Ok None) h.1 h.0
+      (inl refl, absent s old.tokens next k p not_here)
+
+  exhausted : (new : Parser) (out : Step) → budget ≡ 0 → Checked k old new p budget out → Post new out
+  unfolding run_rules
+  exhausted new out zero_budget checked =
+      let fails = checked.0 zero_budget in
+      let offset : ℕ = elim (get_elem? old.tokens p) [
+        | None ↦ 0
+        | Some t ↦ t.range.start
+      ] in
+      let err : out ≡ Err (TooDeep offset) = grind only fails.2 in
+      let timeout_at_zero : parse s old.tokens (actions old.tokens next) (budget / 2) (rule k) p ≡ timeout =
+            ap (λ d. parse s old.tokens (actions old.tokens next) (d / 2) (rule k) p) zero_budget in
+      transfer new old out (Err (TooDeep offset)) fails.1 err (inl refl, timeout_at_zero)
+
+  pub sound : (new : Parser) (out : Step) → Checked k old new p budget out → Post new out
+  unfolding choice sequence
+  sound new out checked =
+      let cases : (budget ≡ 0) ⊎ 0 < budget = grind in
+      elim cases [
+        | inl eq ↦ exhausted new out eq checked
+        | inr pos ↦ decide (get_elem? old.tokens p) refl (checked.1 pos 0)
+      ]
+    where
+      decide : (o : Option Token) → get_elem? old.tokens p ≡ o →
+          keyword.Agrees old new out (run k old.tokens 1 p) → Post new out
+      decide None empty h =
+          let gone : run k old.tokens 1 p ≡ miss = grind only empty in
+          missed new out (λ t seen. absurd (grind only (empty, seen)))
+            (subst (keyword.Agrees old new out) gone h)
+      decide (Some t) seen h =
+          let split : (accept k t.kind ≡ true) ⊎ (accept k t.kind ≡ false) = grind in
+          elim split [
+            | inl same ↦
+                let ok : run k old.tokens 1 p ≡ hit (Some (leaf k t)) (p + 1) = grind only (seen, same) in
+                matched new out t seen ((accept_iff k t.kind).0 same)
+                  (subst (keyword.Agrees old new out) ok h)
+            | inr other ↦
+                let bad : run k old.tokens 1 p ≡ miss = grind only (seen, other) in
+                missed new out (λ u eq. grind only (seen, eq, other, (accept_iff k t.kind).1))
+                  (subst (keyword.Agrees old new out) bad h)
+          ]
+
+  pub dispatch : (new : Parser) (out : route.Out) →
+      route.Routed (route.key (rule k)) old new p budget out →
+      Effect k old new × result.Agrees s old.tokens (actions old.tokens next) (rule k) p (budget / 2) new.arena out
+  dispatch new out routed = go (route.project out) refl
+      (subst (λ j. route.Routed j old new p budget out) (route.selects k) routed)
+    where
+      agrees : route.Out → Type 0
+      agrees = result.Agrees s old.tokens (actions old.tokens next) (rule k) p (budget / 2) new.arena
+
+      go : (o : Option Step) → route.project out ≡ o → elim o [
+        | None ↦ ⊥
+        | Some step ↦ Checked k old new p budget step
+      ] → Effect k old new × agrees out
+      go None _ bad = absurd bad
+      go (Some step) seen checked =
+          let ok = sound new step checked in
+          let eq : out ≡ result.wrap rt.parser-RuleValue.Node step = grind only seen in
+          (ok.0, subst agrees (sym eq) ok.1)

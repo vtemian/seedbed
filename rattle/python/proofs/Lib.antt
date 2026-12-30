@@ -19,7 +19,19 @@ use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.StringToken as literals
 use Rattle.seedbed_python.specs.Interpolation as interpolated
 use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
+use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
+use Rattle.seedbed_python.specs.OneToken as one_token
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
 from Rattle.seedbed_python.crate.needs use
+    parser-parse_rule-returns-in_err-state-clause-augassign-goal,
+    parser-parse_rule-returns-in_err-found-clause-augassign-goal,
+    parser-parse_rule-returns-clause-augassign-goal,
+    parser-parse_rule-returns-in_err-state-clause-leaves-goal,
+    parser-parse_rule-returns-in_err-found-clause-leaves-goal,
+    parser-parse_rule-returns-clause-leaves-goal,
+    parser-parse_rule-returns-in_err-state-clause-keywords-goal,
+    parser-parse_rule-returns-in_err-found-clause-keywords-goal,
+    parser-parse_rule-returns-clause-keywords-goal,
     parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal,
     parser-statement-parse_pass_stmt-returns-then-pos-len-clause-grammar-goal,
     parser-statement-parse_pass_stmt-returns-then-not-matches-clause-grammar-goal,
@@ -112,6 +124,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-tokenize_batched-returns-in_err-state-clause-declaration-goal,
     lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration-goal, lexer-tokenize_batched-returns-clause-declaration-goal,
     lexer-encoding-declared_name-loop-pos-preserved-goal,
+    lexer-encoding-names_utf8-loop-pos-init-goal, lexer-encoding-names_utf8-loop-pos-preserved-goal,
     check-mark-returns-clause-keeps-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
@@ -159,7 +172,7 @@ from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.Strings use mask
 from Rattle.seedbed_python.specs.IntDigits use count, short_span, skipped_span
 from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
-from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
+from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty, phase, phase_next
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_none, write_row, initial_valid, no_panic, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use
@@ -172,6 +185,69 @@ from std.Path use subst, sym, ◌≡◌, ◌∙◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-parse_rule-returns-in_err-state-clause-augassign {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-augassign-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-augassign known which ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-augassign {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-augassign-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-augassign known =
+    aug.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.augassign
+
+pub parser-parse_rule-returns-clause-augassign {𝓁} : parser-parse_rule-returns-clause-augassign-goal {𝓁}
+parser-parse_rule-returns-clause-augassign known =
+    aug.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.augassign
+
+pub parser-parse_rule-returns-in_err-state-clause-leaves {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-leaves-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-leaves known k which ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-leaves {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-leaves-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-leaves known =
+    one_token.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.leaves
+
+pub parser-parse_rule-returns-clause-leaves {𝓁} : parser-parse_rule-returns-clause-leaves-goal {𝓁}
+parser-parse_rule-returns-clause-leaves known =
+    one_token.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.leaves
+
+pub parser-parse_rule-returns-in_err-state-clause-keywords {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-keywords known k which ready fuel =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-keywords {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-keywords known =
+    keyword_route.dispatch known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.grammar
+
+pub parser-parse_rule-returns-clause-keywords {𝓁} : parser-parse_rule-returns-clause-keywords-goal {𝓁}
+parser-parse_rule-returns-clause-keywords known =
+    keyword_route.dispatch known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.grammar
 
 pub parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar {𝓁} : parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar-goal {𝓁}
 parser-statement-parse_pass_stmt-returns-in_err-descend-clause-grammar known =
@@ -974,6 +1050,17 @@ pub lexer-keywords-word_is-returns {𝓁} : lexer-keywords-word_is-returns-goal 
 lexer-keywords-word_is-returns known =
     let args = known.args in
     grind (matches_iff args.source.now args.start args.end args.word.now known.requires.0 known.requires.1)
+
+pub lexer-encoding-names_utf8-loop-pos-init {𝓁} : lexer-encoding-names_utf8-loop-pos-init-goal {𝓁}
+unfolding phase
+lexer-encoding-names_utf8-loop-pos-init known = grind
+
+pub lexer-encoding-names_utf8-loop-pos-preserved {𝓁} : lexer-encoding-names_utf8-loop-pos-preserved-goal {𝓁}
+lexer-encoding-names_utf8-loop-pos-preserved known =
+    let inv = known.loop-pos.invariant in
+    (grind, grind, known.alias_step-state.ensures.value ∙
+        phase_next known.args.source.now known.args.begin known.loop-pos.pos known.pos.result
+            known.loop-pos.state known.element-source.value inv.0 known.pos.is inv.2 (grind with_elements))
 
 pub lexer-encoding-declared_name-loop-pos-preserved {𝓁} :
     lexer-encoding-declared_name-loop-pos-preserved-goal {𝓁}

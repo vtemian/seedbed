@@ -1,0 +1,92 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+pub data Form : Type 0 where
+    primary : Form
+    args : Form
+    kwargs : Form
+    single : Form
+    double : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) = Some primary
+form (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) = Some args
+form (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) = Some kwargs
+form (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) = Some single
+form (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) = Some double
+form _ = None
+
+abbrev pub argument : Tree Value → List Node
+argument (alt zero (val (node n))) = [ n ]
+argument (alt (suc zero) (seq (snoc (snoc nil (alt zero (val (node n)))) empty))) = [ n ]
+argument (alt (suc zero) (seq (snoc (snoc nil (alt (suc zero)
+    (seq (snoc (snoc nil (val (node n))) empty)))) empty))) = [ n ]
+argument _ = []
+
+unfoldable pub stars : List Node → List Node
+stars [] = []
+stars (ast.starred n c s ∷ xs) = ast.starred n c s ∷ stars xs
+stars (_ ∷ xs) = stars xs
+
+unfoldable pub keywords : List Node → List Node
+keywords [] = []
+keywords (ast.keyword k n s ∷ xs) = ast.keyword k n s ∷ keywords xs
+keywords (_ ∷ xs) = keywords xs
+
+abbrev pub split : List Node → Value
+split ns = ast.args (stars ns) (keywords ns)
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build primary ts s (alt zero (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) (tok i)))) =
+    node (ast.attribute a (tokenSpan ts i) rt.tree-ExprContext.Load s)
+build primary _ s (alt (suc zero) (seq (snoc (snoc nil (val (node a))) (val (node b))))) =
+    node (ast.call a (children [ b ]) ast.nil s)
+build primary _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc nil
+    (val (node a))) (tok _)) absent) (tok _)))) = node (ast.call a ast.nil ast.nil s)
+build primary _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc nil
+    (val (node a))) (tok _)) (present (val (ast.args xs ks)))) (tok _)))) =
+    node (ast.call a (children xs) (children ks) s)
+build primary _ s (alt (suc (suc (suc zero))) (seq (snoc (snoc (snoc (snoc nil
+    (val (node a))) (tok _)) (val (node b))) (tok _)))) =
+    node (ast.subscript a b rt.tree-ExprContext.Load s)
+build primary _ _ (alt (suc (suc (suc (suc zero)))) t) = passOn t
+build args _ _ (alt zero (seq (snoc (snoc nil (many xs)) absent))) = ast.args (gather argument xs []) []
+build args _ _ (alt zero (seq (snoc (snoc nil (many xs))
+    (present (seq (snoc (snoc nil (tok _)) (val (ast.args ss ks)))))))) = ast.args (gather argument xs [] ++ ss) ks
+build args _ _ (alt (suc zero) (seq (snoc nil (val v)))) = v
+build kwargs _ _ (alt zero (seq (snoc (snoc (snoc nil (many a)) (tok _)) (many b)))) =
+    split (nodesOf a ++ nodesOf b)
+build kwargs _ _ (alt (suc zero) (seq (snoc nil (many a)))) = split (nodesOf a)
+build kwargs _ _ (alt (suc (suc zero)) (seq (snoc nil (many a)))) = split (nodesOf a)
+build single ts s (alt zero (seq (snoc (snoc (snoc nil (tok i)) (tok _)) (val (node b))))) =
+    node (ast.keyword (Some (tokenSpan ts i)) b s)
+build single _ _ (alt (suc zero) t) = passOn t
+build double ts s (alt zero (seq (snoc (snoc (snoc nil (tok i)) (tok _)) (val (node b))))) =
+    node (ast.keyword (Some (tokenSpan ts i)) b s)
+build double _ s (alt (suc zero) (seq (snoc (snoc nil (tok _)) (val (node a))))) = node (ast.keyword None a s)
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

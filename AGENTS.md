@@ -63,7 +63,7 @@ make ts-bench TS_CORPUS=<folder>   # time the full parser and checks beside crea
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
-make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs, seedbed_python_ast/src/children.rs and node_type.rs (tools/gen_tree.py),
+make generate   # rewrite lexer/xid.rs, check/unicode.rs, tree.rs, examples/tree/fields.rs, seedbed_python_ast/src/children.rs and node_type.rs,
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
@@ -87,7 +87,7 @@ make bench-rules   # time a release seedbed check on the three projects, best of
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
 with warnings denied, Rust tests and the release driver unit tests, `tools/check_core.py`,
 `make grammar`, `make generated`, which runs
-`make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs`,
+`make generate` and fails if `lexer/xid.rs`, `check/unicode.rs`, their Rattle tables, `tree.rs`, `examples/tree/fields.rs`,
 `children.rs` or `node_type.rs` of `crates/seedbed_python_ast/src`, or `lean/Spec/Grammar.lean` then differs
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
@@ -2673,15 +2673,15 @@ belong to a later file of the table).
   this way: there a lone `\r` does end a line (below).
   The line must hold, after blanks, `#`, and then the first `coding` followed by `:` or `=`, any
   spaces or tabs, and at least one ASCII letter, digit, `-`, `_` or `.` gives the name, which is
-  CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. Accepted names are the ones
-  CPython reads as UTF-8 under the plan's spelling: `utf-8` or `utf_8` in any case, alone or
-  followed by `-` or `_` and anything (`utf-8-unix`, `utf_8_sig`, as CPython's `get_normal_name`
-  folds them), and `utf8` in any case. After a byte order mark only the first form is accepted,
-  because CPython refuses `utf8` there ("encoding problem: utf8 with BOM"). Any other name is
-  `UnsupportedEncoding` at its first byte. That is by design, seedbed reads UTF-8 only: CPython
-  accepts `latin-1`, `ascii` and the UTF-8 aliases `u8`, `utf`, `utf-`, `utf--8`, `cp65001`,
-  `utf8_ucs2` and `utf8_ucs4`, which are refused here. Those cases are unit tests in `lexer.rs`, not fixtures,
-  since `tokens_reject/` holds only files both refuse.
+  CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. CPython's `get_normal_name`
+  folds `utf-8` or `utf_8` in any case to UTF-8, alone or followed by `-` or `_` and anything
+  (`utf-8-unix`, `utf_8_sig`). This is the only form allowed after a byte order mark.
+  Without a mark the codec aliases include `u8`, `utf`, `utf8`, `cp65001`, `utf8_ucs2`,
+  `utf8_ucs4`, `utf_8` and `utf_8_sig`. Alias matching ignores ASCII case, trims runs of
+  hyphens and underscores at both ends and merges internal runs into one underscore.
+  A single period can also separate `utf8` from `ucs2` or `ucs4`. All other names give
+  `UnsupportedEncoding` at the first byte. Seedbed reads UTF-8 only, so `latin-1` and
+  `ascii` are refused even when CPython could decode them.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
@@ -2748,7 +2748,25 @@ belong to a later file of the table).
   and no rule but `file` steps past `EndOfFile`. `start_parser` also refuses a token list with
   more than `MAX_TOKENS` (1431655765) significant tokens with `TooLarge`, the third conjunct of
   `Room` (`3 * tokens.length <= U32.max`). It keeps the dot count of `import_from` inside `u32`.
-- `MAX_DEPTH` is 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
+- `MAX_DEPTH` is 1200. The whole-file tests accept 60 nested parentheses, 56 list displays,
+  70 calls, 53 comparisons, 49 f-strings or t-strings and 588 unary minus operators. The
+  limits depend on the surrounding syntax and which rules already have a memo entry.
+  At 200 open brackets the lexer can reach its own limit before the parser runs out of depth.
+  The Lean bound for `TooDeep` remains half the budget, now 600.
+- The workspace dev profile sets `opt-level = 1` for `seedbed_python` to keep recursive
+  frames small with debug assertions and debug information enabled. The release profile is
+  unchanged. With rustc 1.96 on Linux ARM64 the library suite first passed in 16 KiB steps
+  at 320 KiB per thread with this profile and 1232 KiB with optimization disabled. Build
+  with `cargo test -p seedbed_python --lib --no-run` before setting
+  `RUST_MIN_STACK=1048576` for the test run so the limit applies to the tests alone.
+  An unoptimized build can exceed that stack size. A downstream workspace controls its own
+  profiles and should check its stack allowance separately.
+
+#### Historical stack measurements at the previous budget
+
+The following measurements predate the current dev profile and depth limit.
+
+- `MAX_DEPTH` was 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
   debug, a level of plain parentheses costs 20 budget units and 21.6 KiB of stack (1106 bytes a
   unit); the costliest cycle is a comparison around parentheses, `x < (x < (...))`, with `not in`
@@ -2935,9 +2953,18 @@ The six checks in error priority order are as follows.
 3. `check_escapes` (`escape`): the source bytes of every non-raw `String`, `FstringMiddle` and
    `TstringMiddle` token, with no decoding. A backslash hides the next byte (`\\x` is fine). In a
    str, `\x` needs 2 hex digits, `\u` 4, `\U` 8 with a value at most `0x10FFFF`, and `\N` must be
-   followed by `{`, a non-empty name and `}` (structure only); in bytes only `\x` is checked. The
+   followed by a Unicode character name or alias in braces. In bytes only `\x` is checked. The
    raw-ness of a middle comes from the prefix of the enclosing `FstringStart` or `TstringStart`,
    kept on a stack of flags with a depth index (`Nest`, no `Vec::pop`).
+   `tools/unicode_names.py` combines the pinned Python name database, the two ranges of
+   algorithmic Tangut names and Unicode 16.0.0 [NameAliases.txt](https://www.unicode.org/Public/16.0.0/ucd/NameAliases.txt).
+   The test enumerates every accepting path of the resulting automaton and checks all 155,475
+   lowercased spellings against the Unicode escape decoder. Named sequences are excluded.
+   `tools/gen_unicode_names.py` packs five 25-bit transitions per word in 128 pages. States with
+   identical continuations share an entry. Each state owns a distinct base offset, and the low byte
+   of the entry at base plus input must match the uppercased byte. A missing edge returns zero.
+   `Spec.UnicodeName` reads the translated pages. The proofs cover the lookup and scan for arbitrary
+   spans. The equality between the table's language and the Python database is tested at generation time.
 4. `check_int_digits` (`intTooLong`): a `Number` token that is a decimal integer (only digits and
    single underscores) with more than 4300 digits, underscores not counted. A number starting
    with `0` is exempt. All-zero integers are unlimited, and CPython 3.14.10 reads a nonzero
@@ -2945,10 +2972,12 @@ The six checks in error priority order are as follows.
    cannot exceed that many digits, so only longer tokens need a digit scan.
 5. `check_future_imports` (`futureFeature`, a tree check): walks from `tree.root` to the `Module`
    body prefix CPython's future scan reads (an optional leading docstring statement, an `Expr` of
-   a str `Constant`, then consecutive `ImportFrom` statements). An `ImportFrom` whose module text
-   is exactly `__future__` at level 0 with an alias that is not one of the ten features is
-   refused (`*`, `braces` and `nope` included). The module and alias text are read from the source
-   through their spans.
+   a str `Constant`, then consecutive `ImportFrom` statements). For a level-zero import from
+   `__future__`, each imported name must match one of the ten features. The check reads the
+   module and imported names through their source spans. It compares ASCII bytes directly.
+   For other names it maps the Unicode identifier characters that can normalize to part of a
+   recognized spelling, including the two-letter expansions `iv`, `vi` and `st`. The target of
+   an `as` clause has no effect on the check.
 6. `check_complex_parts` (`complexPart`, a tree check): a `MatchValue`, and each key of a
    `MatchMapping`, whose value is a `BinOp` with `Add` or `Sub` must have a real left part (a
    number that is not imaginary, or a `USub` of one) and an imaginary right part. Imaginary-ness is
@@ -2999,11 +3028,6 @@ about `parse` are unchanged and add no hypothesis.
 
 Left as documented differences, none of which the pass can refuse:
 
-- `\N{name}` is checked for its structure only: `'\N{foo}'` is accepted here and refused by CPython,
-  because the lookup needs the Unicode name database, which a `no_std` crate with no dependency
-  does not have.
-- Non-ASCII names in a `__future__` import are accepted without normalization. CPython
-  applies NFKC and can refuse the result, as in `from __future__ import é`.
 - `barry_as_FLUFL`: `from __future__ import barry_as_FLUFL` is accepted as a feature, but it does
   not switch the `<>` check; `<>` stays refused and `!=` stays accepted. seedbed does not support
   `barry_as_FLUFL` by design.
@@ -4304,8 +4328,8 @@ A comparison reuses its first operand if no comparison pair follows. With at mos
 one unit of budget, it still attempts the pair to preserve the depth error. A conditional
 expression reuses the body if its tail fails to match. The body calls `disjunction_raw`
 after descending. Other uses of `parse_disjunction`, including the condition after `if`,
-still use the memo table. All 15 deepest accepted input tests pass with a 1 MiB debug
-thread stack and the same `MAX_DEPTH` of 800.
+still use the memo table. The deepest accepted input tests pass with a 1 MiB debug
+thread stack at `MAX_DEPTH` 1200 using the workspace dev profile.
 
 `simple_stmt_raw` skips directly to the keyword statements when the current token
 cannot start an assignment, a type alias or a starred expression. The 19 possible
@@ -4538,16 +4562,13 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   where pegen would loop forever. No repetition in `python.gram` can match empty, so it never
   shows.
 - Rejections made by actions are not modelled by the grammar: an alternative matches whenever its
-  items do. The check pass (Check pass) makes the ones that `ast.parse` makes and that need no
-  name database: `_PyPegen_concatenate_strings` (`b"a" "a"`), the conversion character of
+  items do. The check pass covers `_PyPegen_concatenate_strings` (`b"a" "a"`), the conversion character of
   `_PyPegen_formatted_value`, the escape errors of string decoding, `_PyPegen_checked_future_import`
   and `_PyPegen_ensure_real` and `_PyPegen_ensure_imaginary`, and the limit of 4300 digits in an
   integer literal. `_PyPegen_check_barry_as_flufl` refuses a `NOTEQUAL` token spelled `<>` (and
   `!=` under `barry_as_FLUFL`); `<>` is refused here by the grammar and `barry_as_FLUFL` is not
   supported.
-- What the check pass leaves accepted is listed at the end of Check pass: the `\N{name}` lookup,
-  non-ASCII names in a `__future__` import (NFKC), `barry_as_FLUFL`, and what only
-  `compile` refuses.
+- Check pass lists the remaining exceptions for `barry_as_FLUFL` and what only `compile` refuses.
 - The import rules (`import_from` above all) leave the refusal of `from __future__ import <name>`
   to the check pass (`check_future_imports`). A relative level has no limit here beyond `u32`
   (`TooLarge`).
@@ -5203,13 +5224,14 @@ may stay in `Spec` namespaces for dot notation.
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
 - The example calls `parse_checked`, so the fixtures of the check pass go through `check` as well:
-  `resources/reject/checks/<kind>__<n>.py` (120 files, kinds `strings_mixed`, `conversion`,
+  `resources/reject/checks/<kind>__<n>.py` (146 files, kinds `strings_mixed`, `conversion`,
   `escape`, `int_digits`, `future`, `complex_part`) are refused by `ast.parse` and by seedbed, and
-  `resources/ast/checks/<kind>__<n>.py` (143 files, the same kinds) are valid near-misses compared
+  `resources/ast/checks/<kind>__<n>.py` (160 files, the same kinds) are valid near-misses compared
   tree for tree. `make ast ONLY=checks` runs both. `check.rs` has unit tests, and the specification
   has its examples (Check pass).
-- Known gaps that no fixture may cover yet: nested parentheses beyond 38 to 40, nested brackets beyond 36 to 37 or comprehension target parentheses beyond 39, the count depending on the position (`MAX_DEPTH`; CPython
-  accepts 200); decoded string values, `\N{name}` lookups and what only `compile` refuses (see Check
+- Known gaps that no fixture may cover yet: nesting beyond the parser budget, such as more than
+  60 parentheses or 56 list displays at statement level, depending on position (`MAX_DEPTH`; CPython
+  accepts 200); decoded string values and what only `compile` refuses (see Check
   pass).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
@@ -5664,8 +5686,8 @@ What is only tested, not proved:
 
 Where seedbed differs from CPython (details in the Tokens, Check pass and Known differences sections):
 
-- Nesting. `MAX_DEPTH` is 800, which accepts 38 nested parentheses (CPython 3.14: 200), 35 nested
-  comparisons, 36 nested `yield` expressions, 45 nested calls, and an `elif` chain of at most 771 links. The limit comes from the
+- Nesting. `MAX_DEPTH` is 1200, which accepts 60 nested parentheses (CPython 3.14: 200), 53 nested
+  comparisons, 70 nested calls, and a multiline `elif` chain of at most 1171 links. The limit comes from the
   stack, measured on a 2 MiB thread in a debug build, not from the proofs. GitHub issue 4 on the
   repository tracks raising it; the preferred option there is a depth budget that the caller passes to
   `parse`.
@@ -5675,8 +5697,6 @@ Where seedbed differs from CPython (details in the Tokens, Check pass and Known 
   only in `compile`), and a token list of more than 1431655765 significant tokens (`TooLarge`). The
   encoding declaration is read on lines that end at `\n` only, as `tokenize.detect_encoding` does, where
   the interpreter also ends a line at a lone `\r`.
-- Accepted here, refused by CPython's `ast.parse`: `\N{name}` with an unknown name and non-ASCII names in
-  a `__future__` import (the check pass lacks the Unicode name database and general NFKC).
 - Accepted by both, refused only by `compile`: duplicate parameter names, `case [*a, *b]`, duplicate
   mapping keys and the other symbol-table errors.
 - A few inputs that `tokenize` lets through and only `compile` refuses are refused by the tokenizer here
@@ -5958,8 +5978,8 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   (the loop as a `findSome?` over the positions of the line), `declared_name_eq` against
   `encoding_declaration`, `blank_or_comment_eq` against `comment_only_line`,
   `second_line_name_eq`, and `check_name_eq` against `normal_utf_8` and `utf8_alias`
-  (`DeclarationName.lean`; `normal_utf_8_accepts` and `utf8_alias_accepts` in
-  `DeclarationLists.lean` give both as tests on the first bytes). The Rust reads the source past
+  in `DeclarationName.lean`. The first spelling depends on at most six bytes. The alias
+  proof follows the state after each byte of the declared name. The Rust reads the source past
   the end of the line in `at_coding` and the scans; `coding_at_line` shows `coding_at` reads
   nothing past a line feed. `start_state_eq` (`StartState.lean`): `start_state source` steps as
   `match encodings s with | some e => .error e | none => .ok (start s)`, so its state maps
@@ -6214,7 +6234,7 @@ Differential runs of `ast.parse` against `parse_checked` (release build): 36075 
 stdlib and the fixtures (three seeds, 15 percent of the mutations replace a string with one of a list of string
 literals with escape, conversion and mixing errors) and 25000 programs from the targeted generator of
 `__future__` imports and complex literal patterns (`match` nested in every compound statement): no
-difference except the documented ones (`\N{foo}` names, and a leading U+FEFF character, which seedbed
+difference except the two gaps at the time (unknown `\N{foo}` names, since fixed, and a leading U+FEFF character, which seedbed
 reads as a byte order mark). Cost, release build, Apple silicon, a machine shared with
 other work (load average 30 to 50 at the time, minimum of 7 runs a file, the whole standard library
 without `site-packages`, 1863 files, 36.5 MB, 6.4 million tokens, tokens computed once): `parse` 1250 to

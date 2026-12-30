@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Ident, Take
+from Rattle.seedbed_typescript.specs.AtomStart use Constructor, Name, Reserved, Unsupported, Leaf, Import
+from Rattle.seedbed_typescript.specs.AtomDecision use following, peek, look, same
+from Rattle.seedbed_typescript.specs.AnnotationRules 0 use SameLine
+from Rattle.seedbed_typescript.specs.PropertyGrammar use Marker
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Bindable
+
+abbrev pub New : Parser → Type 0
+New a = a.token.kind ≡ 105 × ¬ (following a ≡ 25)
+
+pub constructor : (a : Parser) → Constructor a ↔ New a
+constructor a =
+    (λ h. (h.0, grind only ((look {p = a} {k = h.1}).0 h.2, h.3)),
+     λ h. (h.0, following a, (look {p = a} {k = following a}).1 refl, h.1))
+
+abbrev pub Function : Parser → Type 0
+Function a = (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × 100 ≡ peek a)
+
+pub function : (a : Parser) → ((a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100)) ↔ Function a
+function a = grind only (same {p = a} {k = 100})
+
+pub modifier : (a p : Parser) → Take 134 a p ↔ Marker 134 a p
+modifier a p = grind only (emission {k = 134} {a = a} {b = p})
+
+abbrev pub Word : Parser → Type 0
+Word a = Bindable a.token.kind × a.token.kind ≤ 166 × ¬ (Reserved a) ×
+    (a.token.kind ≡ 134 → ¬ (peek a ≡ 100))
+
+pub name : {a b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r →
+    Word a × b ≡ leaf 80 a × r ≡ Ok tt
+name {a} {b} {r = Ok _} {n} d h =
+    (grind only (d.0, d.1, same {p = a} {k = n}), (emission {k = 80} {a = a} {b = b}).0
+        (grind only (d.0, h.1)), refl)
+name {r = Err _} d h = absurd (grind only (d.0, h.0))
+
+pub word : {a b : Parser} → Word a → b ≡ leaf 80 a → Name a (peek a) × Ident a b (Ok tt)
+word {a} {b} d eq =
+    ((grind only (d), λ hit. ((same {p = a} {k = peek a}).1 refl, d.3 hit)),
+     (grind only (d), grind only (d, (emission {k = 80} {a = a} {b = b}).1 eq)))
+
+abbrev pub Other : Bool → Parser → Type 0
+Other ctor a =
+    let k = a.token.kind in
+    ¬ (Leaf k) × ¬ (Bindable k × k ≤ 166) × ¬ (k ≡ 108) × ¬ (k ≡ 105) × ¬ (k ≡ 21) × ¬ (k ≡ 23) ×
+    ¬ (k ≡ 19) × ¬ (k ≡ 100) × ¬ (k ≡ 86) × ¬ (k ≡ 44) × ¬ (k ≡ 69) × ¬ (k ≡ 16) ×
+    ¬ (k ≡ 15) × ¬ (k ≡ 60) ×
+    (k ≡ 102 → ctor ≡ false × ¬ (Import (following a)) × ¬ (following a ≡ 25))
+
+pub other : {ctor : Bool} {a : Parser} {n : ℕ} → Unsupported ctor a n → Other ctor a
+other {a = a} {n} d = grind only (d, look {p = a} {k = n})
+
+pub unsupported : {ctor : Bool} {a : Parser} → Other ctor a → Unsupported ctor a (following a)
+unsupported {a = a} d = grind only (d, (look {p = a} {k = following a}).1 refl)

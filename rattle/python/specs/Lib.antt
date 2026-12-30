@@ -1,38 +1,104 @@
+pub mod ArenaExamples
+pub mod ArenaGrowth
+pub mod ArenaRead
+pub mod Ast
+pub mod AstExamples
+pub mod AstMeaning
+pub mod AstSpans
+pub mod AugmentedAssignment
+pub mod AugmentedExamples
 pub mod BatchCursor
+pub mod BindingActions
+pub mod BindingResults
+pub mod BindingShapes
+pub mod CallActions
+pub mod CallResults
+pub mod CallShapes
 pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters
+pub mod DisplayActions
+pub mod DisplayResults
+pub mod DisplayShapes
 pub mod EndOfInput
+pub mod ExpressionActions
+pub mod ExpressionResults
+pub mod ExpressionShapes
+pub mod ForwardActions
+pub mod ForwardExamples
+pub mod ForwardShapes
 pub mod Future
+pub mod Grammar
 pub mod Identifier
+pub mod ImportActions
+pub mod ImportResults
+pub mod ImportShapes
 pub mod Indentation
 pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
 pub mod InterpolationExamples
+pub mod KeywordAgreement
+pub mod KeywordDispatch
+pub mod KeywordExamples
 pub mod KeywordGrammar
 pub mod Keywords
+pub mod LeafExamples
+pub mod LeafRules
 pub mod LexerStep
 pub mod Lines
+pub mod ListActions
+pub mod ListResults
+pub mod ListShapes
+pub mod LiteralActions
+pub mod LiteralResults
+pub mod LiteralShapes
 pub mod Marks
+pub mod MatchActions
+pub mod MatchResults
+pub mod MatchShapes
 pub mod Memo
+pub mod MemoCorrect
+pub mod MemoExamples
 pub mod NameFile
 pub mod Names
 pub mod NameToken
 pub mod Numbers
 pub mod NumeralExamples
 pub mod Numerals
+pub mod OneToken
+pub mod OperatorActions
+pub mod OperatorResults
 pub mod Operators
+pub mod OperatorShapes
 pub mod OperatorToken
 pub mod ParserInput
 pub mod Peg
+pub mod PegBounds
 pub mod PegExamples
+pub mod PegFuel
+pub mod PegRank
+pub mod PegRules
+pub mod PegRuleExamples
+pub mod PegRunBounds
+pub mod PegStability
+pub mod PegSyntax
+pub mod PegTermination
+pub mod PythonGrammar
+pub mod RuleAgreement
+pub mod RuleAgreementExamples
 pub mod SourceText
+pub mod StatementActions
+pub mod StatementResults
 pub mod Statements
+pub mod StatementShapes
 pub mod StreamExamples
 pub mod StringBody
 pub mod Strings
 pub mod StringToken
+pub mod StructuralActions
+pub mod StructuralResults
+pub mod StructuralShapes
 pub mod Tokenization
 pub mod TokenStream
 pub mod Utf8
@@ -51,6 +117,7 @@ from Rattle.core.specs.Sequences.Slice use between
 from Rattle.core.specs.Text.Str use IsAscii
 from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
 from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token, Dedent
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends
 from Rattle.seedbed_python.specs.Memo use Valid, empty_row, no_panic, row
 from Rattle.seedbed_python.specs.ParserInput use Started, started_valid
 from native.List use
@@ -102,6 +169,9 @@ Grow old new =
     IsPrefix old.arena.cmp_operators new.arena.cmp_operators ×
     IsPrefix old.arena.optional_lists new.arena.optional_lists ×
     IsPrefix old.arena.identifiers new.arena.identifiers
+
+pub arena_grows : (old new : Parser) → Grow old new → Extends old.arena new.arena
+arena_grows old new h = (h.1, h.2, h.3, h.4, h.5)
 
 pub grows : (old new : Parser) → Preserves old new → Grow old new
 grows old new h =

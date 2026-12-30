@@ -1,0 +1,86 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children, pairs, pair
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌-◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    mapping : Form
+    keyValue : Form
+    classPattern : Form
+    keyword : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) = Some mapping
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) = Some keyValue
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) = Some classPattern
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) = Some keyword
+form _ = None
+
+unfoldable pub presentNodes : List (Option Node) → List Node
+presentNodes [] = []
+presentNodes (Some n ∷ ns) = n ∷ presentNodes ns
+presentNodes (None ∷ ns) = presentNodes ns
+
+unfoldable pub keywordNames : List (Option Node) → List Span
+keywordNames [] = []
+keywordNames (Some (ast.name _ m) ∷ ns) = m ∷ keywordNames ns
+keywordNames (_ ∷ ns) = keywordNames ns
+
+abbrev pub restIndex : Tree Value → ℕ → ℕ
+restIndex (present (tok c)) _ = c - 1
+restIndex _ r = r - 1
+
+abbrev optional : Tree Value → Value → Value
+optional absent v = v
+optional (present _) v = v
+optional _ _ = ast.none
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build mapping _ s (alt zero (seq (snoc (snoc nil (tok _)) (tok _)))) =
+    node (ast.matchMapping ast.nil ast.nil None s)
+build mapping xs s (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node _))) o) (tok r)))) =
+    node (ast.matchMapping ast.nil ast.nil (Some (tokenSpan xs (restIndex o r))) s)
+build mapping xs s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (pairs ks vs))) (tok _)) (val (node _))) o) (tok r)))) =
+    node (ast.matchMapping (children (presentNodes ks)) (children vs) (Some (tokenSpan xs (restIndex o r))) s)
+build mapping _ s (alt (suc (suc (suc zero))) (seq (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (pairs ks vs))) o) (tok _)))) =
+    optional o (node (ast.matchMapping (children (presentNodes ks)) (children vs) None s))
+build keyValue _ _ (alt zero (seq (snoc (snoc (snoc nil (alt _ (val (node k)))) (tok _)) (val (node p))))) =
+    pair (Some k) p
+build classPattern _ s (alt zero (seq (snoc (snoc (snoc nil (val (node c))) (tok _)) (tok _)))) =
+    node (ast.matchClass c ast.nil [] ast.nil s)
+build classPattern _ s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc nil
+    (val (node c))) (tok _)) (val (nodes ps))) o) (tok _)))) =
+    optional o (node (ast.matchClass c (children ps) [] ast.nil s))
+build classPattern _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc (snoc nil
+    (val (node c))) (tok _)) (val (pairs ks vs))) o) (tok _)))) =
+    optional o (node (ast.matchClass c ast.nil (keywordNames ks) (children vs) s))
+build classPattern _ s (alt (suc (suc (suc zero))) (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (val (node c))) (tok _)) (val (nodes ps))) (tok _)) (val (pairs ks vs))) o) (tok _)))) =
+    optional o (node (ast.matchClass c (children ps) (keywordNames ks) (children vs) s))
+build keyword xs _ (alt zero (seq (snoc (snoc (snoc nil (tok i)) (tok _)) (val (node p))))) =
+    pair (Some (ast.name rt.tree-ExprContext.Load (tokenSpan xs i))) p
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

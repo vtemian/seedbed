@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.HeritageAgreement 256 as checked-bases
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
+use Rattle.seedbed_typescript.specs.TemplatePiece as template-piece
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.FastChain as quick
 from RattleGenerated.Prelude use ◌≡◌
@@ -370,6 +371,56 @@ parser-expression-parse_chain-returns-clause-derivation known =
     links.done {opt = known.take-optional.result} {q = known.borrow-take.new} {x = known.borrow-parse_tail.new}
         known.loop-constructor.invariant.3 (grind) (grind) (grind)
 
+pub parser-expression-parse_chain-returns-then-matches-clause-grammar :
+    needs.parser-expression-parse_chain-returns-then-matches-clause-grammar-goal
+parser-expression-parse_chain-returns-then-matches-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-then-matches-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-parse_primary-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-parse_primary-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-parse_primary-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-then-at-clause-grammar :
+    needs.parser-expression-parse_chain-returns-then-at-clause-grammar-goal
+parser-expression-parse_chain-returns-then-at-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-then-at-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-chain_name-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-chain_name-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-chain_name-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-chain_name-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-then-at-2-clause-grammar :
+    needs.parser-expression-parse_chain-returns-then-at-2-clause-grammar-goal
+parser-expression-parse_chain-returns-then-at-2-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-then-at-2-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-grouped-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-grouped-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-grouped-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-grouped-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-parse_tail-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-parse_tail-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-parse_tail-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-parse_tail-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-progress-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-progress-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-progress-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-progress-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-progress-2-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-progress-2-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-progress-2-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-progress-2-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-clause-grammar :
+    needs.parser-expression-parse_chain-returns-clause-grammar-goal
+parser-expression-parse_chain-returns-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-clause-derivation known).1
+
 pub parser-expression-items-prove :
     needs.parser-expression-items-prove-goal
 parser-expression-items-prove known =
@@ -673,6 +724,11 @@ pub parser-context-template_value-returns-clause-derivation :
 parser-context-template_value-returns-clause-derivation known =
     ((known.borrow-parse_sequence.new, grind, grind), grind)
 
+pub parser-context-template_value-returns-clause-grammar :
+    needs.parser-context-template_value-returns-clause-grammar-goal
+parser-context-template_value-returns-clause-grammar known =
+    checked-phrase.substitution {q = known.borrow-parse_sequence.new} (grind) (grind)
+
 pub parser-context-parse_template-loop-p-init :
     needs.parser-context-parse_template-loop-p-init-goal
 parser-context-parse_template-loop-p-init known =
@@ -724,6 +780,31 @@ parser-context-parse_template-returns-in_err-progress-clause-derivation known =
         (known.borrow-rescan_template.new, known.borrow-template_token-2.new, grind, grind, grind, grind, grind) (grind) (grind))
         (pre.1, value.1)
 
+pub parser-context-parse_template-returns-then-simple-clause-grammar :
+    needs.parser-context-parse_template-returns-then-simple-clause-grammar-goal
+parser-context-parse_template-returns-then-simple-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-then-simple-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-in_err-template_value-clause-grammar :
+    needs.parser-context-parse_template-returns-in_err-template_value-clause-grammar-goal
+parser-context-parse_template-returns-in_err-template_value-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-in_err-template_value-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-then-not-at-clause-grammar :
+    needs.parser-context-parse_template-returns-then-not-at-clause-grammar-goal
+parser-context-parse_template-returns-then-not-at-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-then-not-at-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-then-tail-clause-grammar :
+    needs.parser-context-parse_template-returns-then-tail-clause-grammar-goal
+parser-context-parse_template-returns-then-tail-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-then-tail-clause-derivation known) (grind)
+
+pub parser-context-parse_template-returns-in_err-progress-clause-grammar :
+    needs.parser-context-parse_template-returns-in_err-progress-clause-grammar-goal
+parser-context-parse_template-returns-in_err-progress-clause-grammar known =
+    checked-phrase.template-result (parser-context-parse_template-returns-in_err-progress-clause-derivation known) (grind)
+
 pub parser-context-parse_regex-loop-i-init :
     needs.parser-context-parse_regex-loop-i-init-goal
 parser-context-parse_regex-loop-i-init known =
@@ -750,6 +831,11 @@ pub parser-context-parse_regex-returns-clause-derivation :
     needs.parser-context-parse_regex-returns-clause-derivation-goal
 parser-context-parse_regex-returns-clause-derivation known =
     rule.unterminated known.loop-i.invariant.1 (grind) (grind) (grind)
+
+pub parser-context-template_token-returns-clause-computed :
+    needs.parser-context-template_token-returns-clause-computed-goal
+parser-context-template_token-returns-clause-computed known =
+    (template-piece.exact known.args.tagged known.args.p.old known.args.p.new).0 (grind with_elements)
 
 pub parser-context-template_token-returns-clause-direct :
     needs.parser-context-template_token-returns-clause-direct-goal

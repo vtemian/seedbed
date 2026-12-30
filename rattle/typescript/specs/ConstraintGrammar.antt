@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+mod ConstraintGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, enter, depth-limit
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unary-expression, precedence, rejected-infix
+from Rattle.seedbed_typescript.specs.InfixGrammar cap use Initial
+from Rattle.seedbed_typescript.specs.CompilerOperators use rank
+
+pub data Value (a : Parser) : Parser → Step → Type 0 where
+    depth : cap ≤ a.depth → Value a a (Err (depth-limit a))
+    bad-left : {b : Parser} {e : Diagnostic} → a.depth < cap → Value a b (Err e)
+    unary : {p : Parser} → Initial a p → ¬ (p.token.kind ≡ 43) →
+        Value a (record p { depth = a.depth }) (Ok tt)
+    bad-right : {p q b : Parser} {e : Diagnostic} →
+        Initial a p → p.token.kind ≡ 43 → Emit 43 p q → Value a b (Err e)
+    power : {p q x : Parser} → Initial a p → p.token.kind ≡ 43 → Emit 43 p q →
+        Value a (record (close (mark a) 227 x) { depth = a.depth }) (Ok tt)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Value a b r → Calls
+calls (depth _) = empty
+calls {a} (bad-left {b} {e} _) = one (unary-expression (enter a) b (Err e))
+calls {a} (unary {p} _ _) = one (unary-expression (enter a) p (Ok tt))
+calls {a} (bad-right {p} {q} {b} {e} _ _ _) =
+    both (one (unary-expression (enter a) p (Ok tt))) (one (rejected-infix (rank 43) q b e))
+calls {a} (power {p} {q} {x} _ _ _) =
+    both (one (unary-expression (enter a) p (Ok tt))) (one (precedence (rank 43) q x))

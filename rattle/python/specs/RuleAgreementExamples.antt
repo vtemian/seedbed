@@ -1,0 +1,102 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-RuleValue as Raw, tree-NodeId as Id, tree-Tree as Tree, text-TextRange as Span,
+    token-Token as Token, token-TokenKind as Kind, TooDeep, TooLarge, InvalidSyntax
+from Rattle.seedbed_python.specs.ArenaRead use meaning, each
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.AstMeaning use meaning as descend
+from Rattle.seedbed_python.specs.Grammar use Action, of_fuel, unique
+from Rattle.seedbed_python.specs.Peg use sequence, choice, fatal, hit, miss
+from Rattle.seedbed_python.specs.PegRules use run, lookup, keep
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead
+from Rattle.seedbed_python.specs.RuleAgreement use payload, Agrees
+from RattleGenerated.Prelude use List, Option, Some, None, Err, Ok, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev a : Id
+a = record { field-0 = 0 }
+
+abbrev b : Id
+b = record { field-0 = 1 }
+
+abbrev span : Span
+span = record { start = 2; end = 6 }
+
+abbrev arena : Tree
+arena = record {
+    nodes = [ record { kind = rt.Stmt rt.tree-Stmt.Pass; range = span },
+              record { kind = rt.Stmt rt.tree-Stmt.Break; range = span } ];
+    lists = []; identifiers = []; optional_lists = []; cmp_operators = []; root = a
+}
+
+abbrev x : ast.Node
+x = ast.pass span
+
+abbrev y : ast.Node
+y = ast.breakStmt span
+
+abbrev value : Raw → Option Value
+value r = (payload r).run arena (descend arena 1)
+
+pub basic :
+    (value (rt.parser-RuleValue.Node b) ≡ Some (ast.node y)) ×
+    (value (rt.parser-RuleValue.Nodes [ b, a, b ]) ≡ Some (ast.nodes [ y, x, y ])) ×
+    (value (rt.parser-RuleValue.Comparison rt.tree-CmpOperator.Lt a) ≡ Some (ast.cmp rt.tree-CmpOperator.Lt x)) ×
+    (value (rt.parser-RuleValue.Operator rt.tree-Operator.Add) ≡ Some (ast.op rt.tree-Operator.Add)) ×
+    (value rt.parser-RuleValue.Lookahead ≡ Some ast.none)
+unfolding meaning each
+basic = (refl, refl, refl, refl, refl)
+
+pub groups :
+    (value (rt.parser-RuleValue.Arguments [ a, b ] [ b ]) ≡ Some (ast.args [ x, y ] [ y ])) ×
+    (value (rt.parser-RuleValue.Pair None b) ≡ Some (ast.pair None y)) ×
+    (value (rt.parser-RuleValue.Pairs [ None, Some a ] [ a, b ]) ≡
+      Some (ast.pairs [ None, Some x ] [ x, y ])) ×
+    (value (rt.parser-RuleValue.Pair (Some (record { field-0 = 2 })) b) ≡ None)
+unfolding meaning each
+groups = (refl, refl, refl, refl)
+
+abbrev arg : rt.parser-NameDefaultPair
+arg = record { arg = a; value = Some b }
+
+pub parameters :
+    (value (rt.parser-RuleValue.Parameter arg) ≡ Some (ast.param x (Some y))) ×
+    (value (rt.parser-RuleValue.SlashDefaults (record { plain_names = [ b ]; names_with_defaults = [ arg ] })) ≡
+      Some (ast.slashDefaults [ y ] [ (x, Some y) ])) ×
+    (value (rt.parser-RuleValue.StarParameters (record {
+      vararg = Some b; kwonlyargs = [ arg, record { arg = b; value = None } ]; kwarg = None
+    })) ≡ Some (ast.starEtc (Some y) [ (x, Some y), (y, None) ] None))
+unfolding meaning each
+parameters = (refl, refl, refl)
+
+abbrev tokens : Kind → List Token
+tokens k = [ record { kind = k; range = span },
+             record { kind = rt.EndOfFile; range = record { start = 6; end = 6 } } ]
+
+abbrev build : Action Value
+build _ _ _ _ = ast.none
+
+pub delimiter : Agrees [] (tokens rt.Dot) build r_t_lookahead 0 1 arena
+    (Ok (Some record { value = rt.parser-RuleValue.Lookahead; end = 1 }))
+unfolding run lookup keep sequence choice eval
+delimiter = (ast.none, of_fuel [] (tokens rt.Dot) build 1 r_t_lookahead 0 _ grind refl, (0, refl))
+
+pub no_colon : (f : Action Value) →
+    Agrees [] (tokens rt.KwElse) f r_else_block 0 1 arena (Err (InvalidSyntax 6))
+unfolding run lookup keep sequence choice eval
+no_colon f = of_fuel [] (tokens rt.KwElse) f 1 r_else_block 0 fatal grind refl
+
+pub cannot_backtrack : (f : Action Value) → ¬ Agrees [] (tokens rt.KwElse) f r_else_block 0 1 arena (Ok None)
+cannot_backtrack f h =
+    absurd (grind only (unique [] (tokens rt.KwElse) f r_else_block 0 fatal miss (no_colon f) h))
+
+pub limited : (f : Action Value) →
+    Agrees [] (tokens rt.Dot) f r_else_block 0 0 arena (Err (TooDeep 2)) ×
+    Agrees [] (tokens rt.Dot) f r_else_block 0 1 arena (Ok None)
+unfolding run lookup keep sequence choice eval
+limited f = (refl, of_fuel [] (tokens rt.Dot) f 1 r_else_block 0 miss grind refl)
+
+pub small : ¬ Agrees [] (tokens rt.Dot) build r_else_block 0 1 arena (Err TooLarge)
+small h = absurd (grind only h)

@@ -1,12 +1,33 @@
 import re
+import tempfile
 import unittest
+from pathlib import Path
 
+import check_grammar
 import port_examples
 import port_grammar
 import port_proofs
 
 
 class ProofExamples(unittest.TestCase):
+    def test_python_checks_and_export_use_the_same_lean_files(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            lean = root / "lean"
+            for prefix in ("Spec", "Proofs"):
+                for module in ("PHP", "PHP/File", "TypeScript", "TypeScript/File", "Parser/File", "PHPName"):
+                    path = lean / prefix / f"{module}.lean"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    name = module.replace("/", "_")
+                    path.write_text(f"namespace {prefix}.{name}\nexample : True := by trivial\n"
+                                    f"theorem {name} : True := by trivial\nend {prefix}.{name}\n")
+            self.assertEqual(check_grammar.python_theorems(lean / "Proofs"), {"Parser_File", "PHPName"})
+            self.assertEqual(set(port_examples.inventory(lean)), {"Spec.Parser.File", "Spec.PHPName"})
+            self.assertEqual(set(port_proofs.proof_sources(root)), {
+                "lean/Spec/Parser/File.lean", "lean/Spec/PHPName.lean",
+                "lean/Proofs/Parser/File.lean", "lean/Proofs/PHPName.lean",
+            })
+
     def test_keep_the_original_statements(self):
         text = '''namespace Spec.Lexical.Examples
 
@@ -26,7 +47,7 @@ end Spec.Lexical.Examples
         lean = port_proofs.LEAN
         examples = port_examples.inventory(lean)
         roots = {name for names in examples.values() for name in names}
-        self.assertEqual(len(roots), 472)
+        self.assertEqual(len(roots), 498)
         port_proofs.check_examples(roots, [])
         with self.assertRaisesRegex(SystemExit, "case_TokenExamples_35"):
             port_proofs.check_examples(roots - {"Spec.Lexical.Examples.case_TokenExamples_35"}, [])

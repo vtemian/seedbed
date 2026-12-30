@@ -3,13 +3,18 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.ObjectAgreement as checked_properties };
 ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_schema };
+ghost { use Rattle.seedbed_typescript.specs.ConstraintValueResult as constraint_result };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.TokenEvidence as token_evidence };
+ghost { use Rattle.seedbed_typescript.specs.UnaryDecision as unary_decision };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
+ghost { use Rattle.seedbed_typescript.specs.ArrowTrialResult as trial_result };
+ghost { use Rattle.seedbed_typescript.specs.ArrowRecovery as recovery };
 ghost { use Rattle.seedbed_typescript.specs.SequenceFields as sequence_fields };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.CallFields as call_fields };
@@ -72,6 +77,7 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
 pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures derivation { assign.Derive (assign.assignment-in allow_return_type) p.old p.new result }
     ensures run { links.Run (links.operand-in allow_return_type p.old p.new result) }
+    ensures grammar { checked_phrase.Assignment 256 allow_return_type p.old p.new result }
     ensures fields { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → operand_schema.Meaning 256 p.old p.new }
     ensures live { result ≡ Ok tt → ¬ (p.old.token.kind ≡ 1) }
@@ -138,6 +144,7 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
 #[total]
 fn contextual_operand(p: &mut Parser) -> bool
     ensures prediction { predict.Operand p.old result }
+    ensures decision { unary_decision.Decision p.old result }
     ensures state { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
@@ -216,8 +223,68 @@ fn exclude_arrow(p: &Parser) -> bool
 }
 
 #[total]
+fn arrow_next(p: &Parser, t: Token) -> Token
+    ensures token { result ≡ recovery.next p.now t }
+{
+    p.scan_at(t.end).0
+}
+
+#[total]
+fn member_colon(p: &Parser) -> bool
+    ensures boundary { (result ≡ true) ↔ recovery.Member p.now }
+{
+    if !matches!(p.kind(), DOT | QUESTION_DOT) {
+        return false;
+    }
+    let name = arrow_next(p, p.token);
+    if !is_name(name.kind) {
+        return false;
+    }
+    let tail = arrow_next(p, name);
+    if tail.kind == OPEN_PAREN {
+        let close = arrow_next(p, tail);
+        return close.kind == CLOSE_PAREN && arrow_next(p, close).kind == COLON;
+    }
+    tail.kind == COLON
+}
+
+// Only cross a closing delimiter if the attempted body owns its opener.
+#[total]
+fn await_colon(p: &Parser, body: Token) -> bool
+    ensures recovered { (result ≡ true) ↔ recovery.Recovered body p.now }
+{
+    if body.kind == AWAIT_KW {
+        let second = arrow_next(p, body);
+        if p.at(CLOSE_PAREN) {
+            return second.kind == OPEN_PAREN && second.end == p.end && arrow_next(p, p.token).kind == COLON;
+        }
+        let prefix = matches!(second.kind, PLUS_PLUS | MINUS_MINUS) && second.end == p.end;
+        return (body.end == p.end || prefix) && member_colon(p);
+    }
+    if body.kind == OPEN_BRACE && p.at(CLOSE_BRACE) {
+        let second = arrow_next(p, body);
+        let third = arrow_next(p, second);
+        return second.kind == RETURN_KW && third.kind == AWAIT_KW && third.end == p.end
+            && arrow_next(p, p.token).kind == COLON;
+    }
+    false
+}
+
+#[total]
+fn arrow_colon(p: &Parser, body: Token, asynchronous: bool, attempt: Step) -> bool
+    ensures boundary { (result ≡ true) ↔ recovery.Colon asynchronous body p.now attempt }
+{
+    if let Err(error) = attempt {
+        return p.at(COLON) || (asynchronous && p.in_async && error.code == 1109
+            && error.offset == p.token.start && await_colon(p, body));
+    }
+    p.at(COLON)
+}
+
+#[total]
 fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic>
     ensures derivation { links.ArrowDecision allow_return_type p.old p.new result }
+    ensures grammar { trial_result.Trial 256 allow_return_type p.old p.new result }
     ensures rollback { result ≡ Ok false → p.new ≡ p.old }
     ensures form {
         result ≡ Ok true → forms.Root (grammar.mark p.old) 220 p.new × length p.old.nodes < length p.new.nodes
@@ -234,13 +301,14 @@ fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic
     let point = p.save();
     let m = p.mark();
     if let Some(head) = arrow_start(p)? {
+        let body = p.token;
         let result = parse_arrow(p, m, head.0, allow_return_type || head.1);
         if let Err(error) = result {
             if error.code == 2321 {
                 return Err(error);
             }
         }
-        if !allow_return_type && !head.1 && head.2 && !p.at(COLON) {
+        if !allow_return_type && !head.1 && head.2 && !arrow_colon(p, body, head.0, result) {
             p.restore(point);
             return Ok(false);
         }
@@ -485,6 +553,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
 #[total]
 pub(super) fn constraint_value(p: &mut Parser) -> Step
     ensures derivation { links.ConstraintValue p.old p.new result }
+    ensures grammar { constraint_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → constraint_schema.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -504,6 +573,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
 #[total]
 fn parse_unary(p: &mut Parser, outer: bool) -> Step
     ensures derivation { links.Unary outer p.old p.new result }
+    ensures grammar { checked_phrase.Unary 256 outer p.old p.new result }
     ensures fields { result ≡ Ok tt → unary_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → unary_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
@@ -578,6 +648,7 @@ fn parse_unary(p: &mut Parser, outer: bool) -> Step
 #[total]
 pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
     ensures derivation { links.Chain false false decorated p.old p.new result }
+    ensures grammar { checked_phrase.Left 256 decorated p.old p.new result }
     ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → chain_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Left p.old p.new }
@@ -613,6 +684,7 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
     ensures derivation { ty.Speculate heritage p.old p.new result }
     ensures run { links.Run (links.probe heritage p.old p.new result) }
+    ensures grammar { checked_phrase.Instantiation 256 heritage p.old p.new result }
     ensures fields { result ≡ Ok true → argument_fields.Meaning 256 p.old p.new }
     ensures rollback { result ≡ Ok false → p.new ≡ p.old }
     ensures form {
@@ -657,6 +729,7 @@ fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
 #[total]
 fn follows_instantiation(p: &Parser) -> bool
     ensures prediction { predict.Instantiation p.now result }
+    ensures decision { token_evidence.Decision p.now result }
 {
     let k = p.kind();
     if k == IMPORT_KW && !p.line {
@@ -901,6 +974,7 @@ fn take_property(p: &mut Parser, m: Mark) -> bool
 #[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
+    ensures grammar { checked_phrase.Chain 256 constructor heritage decorated p.old p.new result }
     ensures target { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_fields.New 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_schema.Target 256 p.old p.new }
     ensures form {
@@ -931,7 +1005,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
         } else if eat_index(p, decorated, optional) {
             if p.at(CLOSE_BRACKET) {
-                return Err(p.fail(1011));
+                return Err(Diagnostic { code: 1011, offset: p.end });
             }
             grouped(p, CLOSE_BRACKET)?;
             p.finish(m, ELEMENT_ACCESS_EXPRESSION);
@@ -1054,6 +1128,7 @@ fn items(p: &mut Parser, close: usize) -> Step
 fn parse_property(p: &mut Parser, m: Mark) -> Step
     requires { m ≡ grammar.mark p.old }
     ensures derivation { links.Property p.old p.new result }
+    ensures grammar { checked_phrase.ObjectProperty 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → checked_properties.Meaning 256 p.old p.new }
     ensures fields { result ≡ Ok tt → object_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -1262,7 +1337,7 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
 #[cfg(test)]
 mod tests {
     use super::{
-        doc_return, optional_receiver, parse, parse_primary, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
+        arrow_colon, Diagnostic, doc_return, optional_receiver, parse, parse_primary, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
     };
 
     fn initial(source: &[u8]) -> Parser<'_> {
@@ -1377,6 +1452,36 @@ mod tests {
             assert_eq!(p.token.start, 0);
             assert_eq!(p.end, 0);
         }
+    }
+
+    #[test]
+    fn ambiguous_async_boundary() {
+        fn check(source: &[u8], consumed: usize, recovered: bool) {
+            let mut p = initial(source);
+            p.in_async = true;
+            let body = p.token;
+            for _ in 0..consumed {
+                p.bump();
+            }
+            let error = Diagnostic { code: 1109, offset: p.token.start };
+            assert_eq!(arrow_colon(&p, body, true, Err(error)), recovered);
+            assert!(!arrow_colon(&p, body, true, Ok(())));
+            assert!(!arrow_colon(&p, body, false, Err(error)));
+            let depth = Diagnostic { code: 2321, offset: p.token.start };
+            assert!(!arrow_colon(&p, body, true, Err(depth)));
+        }
+        check(b"await.foo : z", 1, true);
+        check(b"await?.f /*gap*/ () : z", 1, true);
+        check(b"await++.x : z", 2, true);
+        check(b"await() : z", 2, true);
+        check(b"{ return await } : z", 3, true);
+        check(b"await.foo;", 1, false);
+        check(b"await = n : z", 1, false);
+        check(b"await) : z", 1, false);
+        check(b"await} : z", 1, false);
+        check(b"{ return (await) } : z", 4, false);
+        check(b"await.foo(x) : z", 1, false);
+        check(b"await.foo( : z", 1, false);
     }
 
     #[test]

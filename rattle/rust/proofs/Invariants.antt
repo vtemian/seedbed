@@ -1,12 +1,24 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
+pub mod Termination
+pub from Rattle.seedbed_rust.crate.invariants.Termination use *
+from RattleGenerated.Prelude use ◌≡◌
+from RattleOwnership.References use MutValue
+from Rattle.seedbed_rust.types use parser-Parser as Parser
+use Rattle.seedbed_rust.crate.given as given
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌, ◌+◌
 from Rattle.seedbed_rust.crate.given use
-    name-decode-given, name-contains-given,
+    name-decode-given, name-contains-given, name-word-given,
+    literal-digits-given, literal-number-given, literal-escape-given,
+    literal-quoted-given, literal-read-given,
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_rust.specs.Ascii use Prefix, digit, part, space
 from native.List use length
+from Rattle.seedbed_rust.crate.given use
+    lexer-spaces-given, lexer-line_end-given, lexer-trivia-given, lexer-shebang-given,
+    lexer-tokenize-given
+from Rattle.seedbed_rust.specs.Tokens use Run
 from Rattle.seedbed_rust.crate.given use check-spans-given
 from Rattle.seedbed_rust.specs.Tree use Prefix as TreePrefix
 
@@ -47,4 +59,113 @@ abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
 check-spans = record {
   loop-i = λ now. TreePrefix now.nodes.now now.size now.i;
   loop-i-measure = λ now. length now.nodes - now.i;
+}
+
+abbrev pub name-word {𝓁} : name-word-given {𝓁, _}
+name-word = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-digits {𝓁} : literal-digits-given {𝓁, _}
+literal-digits = record {
+  loop-s = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-s-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-number {𝓁} : literal-number-given {𝓁, _}
+literal-number = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-s = λ now. now.args.start < now.exponent × now.exponent ≤ length now.s.now;
+  loop-s-measure = λ now. length now.s - now.exponent;
+}
+
+abbrev pub literal-escape {𝓁} : literal-escape-given {𝓁, _}
+literal-escape = record {
+  loop-j = λ now. now.i < now.j × now.j ≤ length now.s.now × now.digits ≤ 6 ×
+      (now.digits ≤ 0 → now.value < 1) ×
+      (now.digits ≤ 1 → now.value < 16) ×
+      (now.digits ≤ 2 → now.value < 256) ×
+      (now.digits ≤ 3 → now.value < 4096) ×
+      (now.digits ≤ 4 → now.value < 65536) ×
+      (now.digits ≤ 5 → now.value < 1048576) × now.value < 16777216;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub literal-quoted {𝓁} : literal-quoted-given {𝓁, _}
+literal-quoted = record {
+  loop-i = λ now. now.args.quote < now.i × now.i ≤ length now.s.now × now.units ≤ now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-j = λ now. now.j ≤ now.hashes × now.i + 1 + now.j ≤ length now.s.now;
+  loop-j-measure = λ now. now.hashes - now.j;
+}
+
+abbrev pub literal-read {𝓁} : literal-read-given {𝓁, _}
+literal-read = record {
+  loop-s = λ now. now.prefix ≤ now.j × now.j ≤ length now.s.now;
+  loop-s-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-spaces {𝓁} : lexer-spaces-given {𝓁, _}
+lexer-spaces = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-line_end {𝓁} : lexer-line_end-given {𝓁, _}
+lexer-line_end = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-trivia {𝓁} : lexer-trivia-given {𝓁, _}
+lexer-trivia = record {
+  loop-j = λ now. now.i < now.j × now.j ≤ length now.s.now ×
+      0 < now.depth × now.depth ≤ now.j;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub lexer-shebang {𝓁} : lexer-shebang-given {𝓁, _}
+lexer-shebang = record {
+  loop-i = λ now. now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i;
+  loop-i-measure = λ now. length now.source - now.i;
+}
+
+abbrev pub parser-impl-Parser-a-path {𝓁} : given.parser-impl-Parser-a-path-given {𝓁, _}
+parser-impl-Parser-a-path = record {
+  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-impl-Parser-a-group-size : MutValue Parser → ℕ
+parser-impl-Parser-a-group-size p = 256 - p.old.depth
+
+abbrev pub parser-impl-Parser-a-group {𝓁} : given.parser-impl-Parser-a-group-given {𝓁, _}
+parser-impl-Parser-a-group = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-impl-Parser-a-use_tree-size : MutValue Parser → ℕ
+parser-impl-Parser-a-use_tree-size p = 256 - p.old.depth
+
+abbrev pub parser-impl-Parser-a-use_tree {𝓁} : given.parser-impl-Parser-a-use_tree-given {𝓁, _}
+parser-impl-Parser-a-use_tree = record {
+  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-measure = λ now. 18446744073709551616 - now.self.end;
+  loop-self-then-eat = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-then-eat-measure = λ now. 18446744073709551616 - now.self.end;
+}
+
+abbrev pub parser-significant {𝓁} : given.parser-significant-given {𝓁, _}
+parser-significant = record {
+  loop-i = λ now. now.i ≤ length now.raw;
+  loop-i-measure = λ now. length now.raw - now.i;
 }

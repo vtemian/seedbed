@@ -32,6 +32,7 @@ from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.UnicodeName use Name, check_name
 from RattleGenerated.Prelude use List, cond
 from native.Decide use dec_le, dec_lt
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
@@ -128,58 +129,49 @@ abbrev pub Named : List ℕ → ℕ → ℕ → Escape → Type 0
 Named xs i e out = (src : Bytes) (p q : Count) → xs ≡ source src → i ≡ count p → e ≡ count q →
     Gives (named-escape src p q) out
 
-abbrev Ended : ℕ → ℕ → ℕ → Escape → Type 0
-Ended i e z out = ((z < e) × (i + 1 < z) × (out ≡ rt.check-Escape.Next (z + 1))) ⊎
-    ((¬ ((z < e) × (i + 1 < z))) × (out ≡ rt.check-Escape.Invalid))
+abbrev Ended : List ℕ → ℕ → ℕ → ℕ → Escape → Type 0
+Ended xs j e z out = ((z < e) × (j < z) × (b : Bool) × Name xs j z b × (out ≡ fixed b z 1)) ⊎
+    ((¬ ((z < e) × (j < z))) × (out ≡ rt.check-Escape.Invalid))
 
 abbrev Opened : List ℕ → ℕ → ℕ → Escape → Type 0
 Opened xs i e out = ((e ≤ i) × (out ≡ rt.check-Escape.Invalid)) ⊎ ((i < e) × (b : ℕ) × ByteAt xs i b ×
     (((¬ (b ≡ 123)) × (out ≡ rt.check-Escape.Invalid)) ⊎
-        ((b ≡ 123) × (z : ℕ) × Closed xs (i + 1) e z × Ended i e z out)))
+        ((b ≡ 123) × (z : ℕ) × Closed xs (i + 1) e z × Ended xs (i + 1) e z out)))
 
-mod _ (p q : Count) where
+mod _ (src : Bytes) (j q : Count) where
   abbrev finish : Count → Op
-  finish z = add z one next
+  finish z = bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Escape-coded⦄ (check_name src j z) (λ b. fixed_escape b z one)
 
-  abbrev compare : Count → Count → Op
-  compare z j = pick (Nat-Ltᵖ (count j) (count z)) (Nat-dec_lt (count j) (count z)) (below j z) (finish z) bad
+  abbrev compare : Count → Op
+  compare z = pick (Nat-Ltᵖ (count j) (count z)) (Nat-dec_lt (count j) (count z)) (below j z) (finish z) bad
 
   abbrev shut : Count → Op
-  shut z = pick (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q) (add p one (compare z)) bad
+  shut z = pick (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q) (compare z) bad
 
-  invalid : count q < 18446744073709551616 → count p < count q → (z : Count) (out : Escape) → ¬ ((count z < count q) × (count p + 1 < count z)) →
-      out ≡ rt.check-Escape.Invalid → Gives (shut z) out
-  invalid big small z out f eq = elim (dec_lt (count z) (count q)) [
+  ended : count q < 18446744073709551616 → (z : Count) (out : Escape) →
+      Ended (source src) (count j) (count q) (count z) out → Gives (shut z) out
+  ended big z out (inl h) =
+      let u = h.3 src j z refl refl refl in
+      let last = λ (b : Bool). fixed_escape b z one in
+      let r = fixed_run h.2 z one (λ _. grind only (h.0, big)) in
+      (r.0, taken (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q) (compare z) bad h.0 ∙
+          taken (Nat-Ltᵖ (count j) (count z)) (Nat-dec_lt (count j) (count z)) (below j z) (finish z) bad h.1 ∙
+          advance Bool-coded model.Escape-coded _ u.0 last u.1 ∙ ap last (sym u.2) ∙ r.1, h.4 ∙ r.2)
+  ended big z out (inr h) = elim (dec_lt (count z) (count q)) [
     | no g ↦ (model.Escape-invalid-con, other (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q)
-        (add p one (compare z)) bad g, eq)
+        (compare z) bad g, h.1)
     | yes g ↦
-        let j = shift p one (grind only (small, big)) in
         (model.Escape-invalid-con, taken (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q)
-            (add p one (compare z)) bad g ∙ advance index_code model.Escape-coded _ j.0 (compare z) j.1 ∙
-            other (Nat-Ltᵖ (count j.0) (count z)) (Nat-dec_lt (count j.0) (count z)) (below j.0 z) (finish z) bad
-                (λ t. f (g, grind only (t, j.2))), eq)
+            (compare z) bad g ∙
+            other (Nat-Ltᵖ (count j) (count z)) (Nat-dec_lt (count j) (count z)) (below j z) (finish z) bad
+                (λ t. h.0 (g, t)), h.1)
   ]
-
-  valid : count q < 18446744073709551616 → count p < count q → (z : Count) (out : Escape) → count z < count q → count p + 1 < count z →
-      out ≡ rt.check-Escape.Next (count z + 1) → Gives (shut z) out
-  valid big small z out g t eq =
-      let j = shift p one (grind only (small, big)) in
-      let k = shift z one (grind only (g, big)) in
-      (model.Escape-next-con k.0, taken (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q)
-          (add p one (compare z)) bad g ∙ advance index_code model.Escape-coded _ j.0 (compare z) j.1 ∙
-          taken (Nat-Ltᵖ (count j.0) (count z)) (Nat-dec_lt (count j.0) (count z)) (below j.0 z) (finish z) bad
-              (grind only (t, j.2)) ∙ advance index_code model.Escape-coded _ k.0 next k.1,
-          eq ∙ ap rt.check-Escape.Next k.2)
-
-  ended : count q < 18446744073709551616 → count p < count q → (z : Count) (out : Escape) → Ended (count p) (count q) (count z) out → Gives (shut z) out
-  ended big small z out (inl h) = valid big small z out h.0 h.1 h.2
-  ended big small z out (inr h) = invalid big small z out h.0 h.1
 
 pub named_escape_model : (xs : List ℕ) (i e : ℕ) (out : Escape) → e < 18446744073709551616 → Opened xs i e out → Named xs i e out
 unfolding ByteAt
 named_escape_model xs i e out big h src p q text pos stop =
     let brace = U8-of_nat 123 escape-end-proof_1 in
-    let seek = λ (j : Count). bind ⦃cα = index_code⦄ ⦃cβ = model.Escape-coded⦄ (named-escape-loop src q j) (shut p q) in
+    let seek = λ (j : Count). bind ⦃cα = index_code⦄ ⦃cβ = model.Escape-coded⦄ (named-escape-loop src q j) (shut src j q) in
     let test = λ (x : Byte). when model.Escape-coded (unequal x brace) bad (add p one seek) in
     let P = Nat-Leᵖ (count q) (count p) in
     let d = Nat-dec_le (count q) (count p) in
@@ -196,13 +188,14 @@ named_escape_model xs i e out big h src p q text pos stop =
                 (unequal_eq x.0 brace true (λ _ t. a.0 (x.2 ∙ t)) (λ _. refl)), a.1)
             | inr a ↦
                 let j = shift p one (grind only (small, large)) in
-                let z = a.2 src j.0 q text (ap (λ k. k + 1) pos ∙ j.2) stop in
-                let r = ended p q large small z.0 out (subst (λ k. Ended (count p) (count q) k out) z.2
-                    (subst (λ k. Ended (count p) k a.1 out) stop (subst (λ k. Ended k e a.1 out) pos a.3))) in
+                let start = ap (λ k. k + 1) pos ∙ j.2 in
+                let z = a.2 src j.0 q text start stop in
+                let r = ended src j.0 q large z.0 out (subst (λ P. P)
+                    (λ t. Ended (text t) (start t) (stop t) (z.2 t) out) a.3) in
                 (r.0, ap (λ b. when model.Escape-coded b bad (add p one seek))
                     (unequal_eq x.0 brace false (λ t. absurd (grind only t)) (λ t. absurd (t (sym x.2 ∙ a.0)))) ∙
                   advance index_code model.Escape-coded _ j.0 seek j.1 ∙
-                  advance index_code model.Escape-coded _ z.0 (shut p q) z.1 ∙ r.1, r.2)
+                  advance index_code model.Escape-coded _ z.0 (shut src j.0 q) z.1 ∙ r.1, r.2)
           ])
     ]
 

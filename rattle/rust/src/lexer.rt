@@ -5,7 +5,13 @@ use crate::kind::*;
 use crate::literal::{Token, read};
 use crate::name::decode;
 
-fn spaces(s: &[u8], start: usize) -> usize {
+ghost { use Rattle.seedbed_rust.specs.Tokens as stream };
+
+#[total]
+fn spaces(s: &[u8], start: usize) -> usize
+    requires { start ≤ length s.now }
+    ensures { start ≤ result × result ≤ length s.now }
+{
     let mut i = scan_space(s, start);
     while i < s.len() && s[i] >= 128 {
         let (c, width) = decode(s, i);
@@ -15,13 +21,24 @@ fn spaces(s: &[u8], start: usize) -> usize {
     i
 }
 
-fn line_end(s: &[u8], start: usize) -> usize {
+#[total]
+fn line_end(s: &[u8], start: usize) -> usize
+    requires { start ≤ length s.now }
+    ensures { start ≤ result × result ≤ length s.now }
+{
     let mut i = start;
     while i < s.len() && s[i] != b'\n' { i += 1; }
     if i > start && i < s.len() && s[i - 1] == b'\r' { i - 1 } else { i }
 }
 
-fn trivia(s: &[u8], i: usize) -> Option<Token> {
+#[total]
+fn trivia(s: &[u8], i: usize) -> Option<Token>
+    requires { i ≤ length s.now }
+    ensures {
+        (t : types.literal-Token) → result ≡ Some t →
+            t.start ≡ i × i < t.end × t.end ≤ length s.now × ¬ (t.kind ≡ 1)
+    }
+{
     let end = spaces(s, i);
     if end > i { return Some(Token::new(SPACE, i, end)); }
     if at(s, i) != b'/' { return None; }
@@ -40,7 +57,7 @@ fn trivia(s: &[u8], i: usize) -> Option<Token> {
         b'*' if !matches!(at(s, i + 3), b'*' | b'/') => OUTER_DOC,
         _ => BLOCK_COMMENT,
     };
-    let mut depth = 1;
+    let mut depth = 1usize;
     let mut j = i + 2;
     while j < s.len() {
         let b = s[j];
@@ -57,23 +74,44 @@ fn trivia(s: &[u8], i: usize) -> Option<Token> {
     Some(Token::new(kind, i, j).fail(2, i))
 }
 
-fn shebang(s: &[u8], start: usize) -> bool {
+#[total]
+fn shebang(s: &[u8], start: usize) -> bool
+    requires { start + 2 ≤ length s.now }
+{
     let mut i = start + 2;
-    while let Some(t) = trivia(s, i) {
+    while i < s.len() {
+        let Some(t) = trivia(s, i) else { break; };
         if t.kind == OUTER_DOC || t.kind == INNER_DOC { break; }
         i = t.end;
     }
     at(s, i) != b'['
 }
 
-pub fn scan(s: &[u8], i: usize) -> Token {
+#[total]
+fn bom(s: &[u8]) -> bool
+    ensures { result ≡ true → 3 ≤ length s.now }
+{
+    s.len() >= 3 && s[0] == 0xef && s[1] == 0xbb && s[2] == 0xbf
+}
+
+#[total]
+pub fn scan(s: &[u8], i: usize) -> Token
+    ensures {
+        i < length s.now → result.start ≡ i × i < result.end ×
+            result.end ≤ length s.now × ¬ (result.kind ≡ 1)
+    }
+    ensures eof {
+        length s.now ≤ i → result.kind ≡ 1 × result.start ≡ length s.now ×
+            result.end ≡ length s.now
+    }
+{
     if i >= s.len() { return Token::new(END_OF_FILE, s.len(), s.len()); }
-    if i == 0 && s.starts_with(b"\xef\xbb\xbf") {
+    if i == 0 && bom(s) {
         return Token::new(BOM, 0, 3);
     }
     if s[i] == b'#' {
         let b = at(s, i + 1);
-        if b == b'!' && (i == 0 || (i == 3 && s.starts_with(b"\xef\xbb\xbf"))) && shebang(s, i) {
+        if b == b'!' && (i == 0 || (i == 3 && bom(s))) && shebang(s, i) {
             return Token::new(SHEBANG, i, line_end(s, i + 2));
         }
         if b == b'#' || b == b'"' {
@@ -89,7 +127,10 @@ pub fn scan(s: &[u8], i: usize) -> Token {
     Token::new(kind, i, i + width)
 }
 
-pub fn tokenize(source: &[u8]) -> Vec<Token> {
+#[total]
+pub fn tokenize(source: &[u8]) -> Vec<Token>
+    ensures { stream.Stream result (length source.now) }
+{
     let mut tokens = Vec::new();
     let mut i = 0;
     while i < source.len() {
@@ -128,6 +169,11 @@ mod tests {
     #[test]
     fn complete_coverage() {
         partition(b"");
+        let eof = scan(b"abc", 9);
+        assert_eq!((eof.kind, eof.start, eof.end), (END_OF_FILE, 3, 3));
+        partition(b"/* x /* y */ z */ fn f(){}#!");
+        partition(b"#! /* /// */ [allow(test)]");
+        partition(b"/* /* /* */");
         let mut b = 0u8;
         loop {
             partition(&[b]);

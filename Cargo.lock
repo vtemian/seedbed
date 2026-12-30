@@ -163,6 +163,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "seedbed_css"
+version = "0.0.0"
+
+[[package]]
+name = "seedbed_php"
+version = "0.0.0"
+
+[[package]]
 name = "seedbed_project"
 version = "0.0.0"
 dependencies = [
@@ -201,6 +209,10 @@ dependencies = [
  "seedbed_python_ast",
  "seedbed_python_semantic",
 ]
+
+[[package]]
+name = "seedbed_rust"
+version = "0.0.0"
 
 [[package]]
 name = "seedbed_typescript"

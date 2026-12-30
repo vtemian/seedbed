@@ -1,25 +1,28 @@
 from Prim.Native.Nat use ℕ
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-U32-con, UScalar-eq_of_val_eq
-from ml.Base.Data use Bool-coded, true, false
+from ml.Base.Data use Bool-coded, true, false, Prod-coded
+from ml.Base.Iter use Coded
 from ml.Base.Explicit use Eqᵖ, El, ≡ᵖ_elim, ≡ᵖ_intro
 from ml.Base.Primitives use Eq-ndrec-coe
 from ml.Init.Core use dite-eq_left, dite-eq_right
 from ml.Init.Prelude use dite', Eq-ndrec_symm, BitVec, BitVec-coded, BitVec-of_nat, BitVec-to_nat,
     inst_decidable_eq_bit_vec
 from ml.SeedbedPython.FunsPart001 use conversion_scalar
-from ml.SeedbedPython.FunsPart022 use constant_scalar
+from ml.SeedbedPython.FunsPart022 use constant_scalar, future_scalar, future_pair
+from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte
 from Rattle.seedbed_python.specs.CheckTests use decided, holds, fails, recast, along
 from Rattle.seedbed_python.specs.Comments use byte_code
-from Rattle.seedbed_python.specs.ConversionKeys use ascii_keys, repr_keys, str_keys, constants
+from Rattle.seedbed_python.specs.ConversionKeys use ascii_keys, repr_keys, str_keys, constants, features, pairs
 from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
 from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use decide, tested
 use Rattle.seedbed_python.specs.Trace as trace
 from RattleGenerated.Prelude use List, [], ◌∷◌
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev key : ℕ → Word
 key n = record { bv = BitVec-of_nat 32 n }
@@ -115,30 +118,72 @@ scalar_model n f out cases w x same first =
               tested byte_code (select w str_keys) (give (symbol 115)) (give x) byte out (Member n str_keys)
                 (selection w n str_keys same) (λ c. (symbol 115, refl, v.0 c)) (λ not_s. (x, refl, v.1 not_s ∙ first))))
 
-abbrev Table : Type 0
-Table = List (ℕ × List ℕ)
+abbrev Pick : {K X : Type 0} → (K → X) → ℕ → X → Type 0 → List (K × List ℕ) → Type 0
+Pick emit n out fallback [] = fallback
+Pick emit n out fallback (t ∷ ts) = Choice n t.1 (out ≡ emit t.0) (Pick emit n out fallback ts)
 
-abbrev lookup : Word → Byte → Table → trace.Run byte_code
-lookup w x [] = conversion_scalar w x
-lookup w x (t ∷ ts) = decide byte_code (select w t.1) (give (symbol t.0)) (lookup w x ts)
+mod _ {K A X : Type 0} (a : Coded A) (view : A → X) (emit : K → A) where
+  abbrev lookup : Word → trace.Run a → List (K × List ℕ) → trace.Run a
+  lookup w other [] = other
+  lookup w other (t ∷ ts) =
+      decide a (select w t.1) (returned ⦃cα = a⦄ (emit t.0)) (lookup w other ts)
 
-abbrev Pick : ℕ → ℕ → ℕ → Table → Type 0
-Pick n f out [] = Scalar n f out
-Pick n f out (t ∷ ts) = Choice n t.1 (out ≡ byte (symbol t.0)) (Pick n f out ts)
-
-picked : (n f out : ℕ) (w : Word) (x : Byte) (ts : Table) → n ≡ word w → f ≡ byte x →
-    Pick n f out ts → Returns byte_code byte (lookup w x ts) out
-unfolding Scalar
-picked n f out w x [] same first h = h w x same first
-picked n f out w x (t ∷ ts) same first h =
-    let c = split n t.1 h in
-    tested byte_code (select w t.1) (give (symbol t.0)) (lookup w x ts) byte out (Member n t.1)
-        (selection w n t.1 same) (λ yes. (symbol t.0, refl, c.0 yes))
-        (λ no. picked n f out w x ts same first (c.1 no))
+  picked : (n : ℕ) (out : X) (w : Word) (other : trace.Run a) (fallback : Type 0)
+      (ts : List (K × List ℕ)) → n ≡ word w → (fallback → Returns a view other out) →
+      Pick (λ k. view (emit k)) n out fallback ts → Returns a view (lookup w other ts) out
+  picked n out w other fallback [] same rest h = rest h
+  picked n out w other fallback (t ∷ ts) same rest h =
+      let c = split n t.1 h in
+      tested a (select w t.1) (returned ⦃cα = a⦄ (emit t.0)) (lookup w other ts) view out (Member n t.1)
+          (selection w n t.1 same) (λ yes. (emit t.0, refl, c.0 yes))
+          (λ no. picked n out w other fallback ts same rest (c.1 no))
 
 abbrev pub Constant : ℕ → ℕ → ℕ → Type 0
 Constant n f out = (w : Word) (x : Byte) → n ≡ word w → f ≡ byte x →
     Returns byte_code byte (constant_scalar w x) out
 
-pub constant_scalar_model : (n f out : ℕ) → Pick n f out constants → Constant n f out
-constant_scalar_model n f out h w x same first = picked n f out w x constants same first h
+pub constant_scalar_model : (n f out : ℕ) →
+    Pick (λ k. byte (symbol k)) n out (Scalar n f out) constants → Constant n f out
+constant_scalar_model n f out h w x same first =
+    picked byte_code byte symbol n out w (conversion_scalar w x) (Scalar n f out) constants same
+        (λ rest. rest w x same first) h
+
+abbrev pub Future : ℕ → ℕ → ℕ → Type 0
+Future n f out = (w : Word) (x : Byte) → n ≡ word w → f ≡ byte x →
+    Returns byte_code byte (future_scalar w x) out
+
+pub future_scalar_model : (n f out : ℕ) →
+    Pick (λ k. byte (symbol k)) n out (Constant n f out) features → Future n f out
+future_scalar_model n f out h w x same first =
+    picked byte_code byte symbol n out w (constant_scalar w x) (Constant n f out) features same
+        (λ rest. rest w x same first) h
+
+abbrev pub triple : Coded (Byte × (Count × Byte))
+triple = Prod-coded Byte ⦃cα = byte_code⦄ (Count × Byte) ⦃cβ = Prod-coded Count ⦃cα = index_code⦄ Byte ⦃cβ = byte_code⦄⦄
+
+abbrev pub fields : Byte × (Count × Byte) → ℕ × ℕ × ℕ
+fields t = (byte t.0, count t.1.0, byte t.1.1)
+
+abbrev pub single : Count → Byte → Byte × (Count × Byte)
+single p x = (x, (p, symbol 0))
+
+abbrev both : Count → ℕ × ℕ → Byte × (Count × Byte)
+both p k = (symbol k.0, (p, symbol k.1))
+
+abbrev pub FuturePair : ℕ → ℕ → ℕ → ℕ × ℕ × ℕ → Type 0
+FuturePair n f d out = (w : Word) (x : Byte) (p : Count) → n ≡ word w → f ≡ byte x → d ≡ count p →
+    Returns triple fields (future_pair w x p) out
+
+abbrev Single : ℕ → ℕ → ℕ → ℕ × ℕ × ℕ → Type 0
+Single n f d out = (b : ℕ) × Future n f b × (out ≡ (b, d, 0))
+
+pub future_pair_model : (n f d : ℕ) (out : ℕ × ℕ × ℕ) →
+    Pick (λ (k : ℕ × ℕ). (byte (symbol k.0), d, byte (symbol k.1))) n out (Single n f d out) pairs → FuturePair n f d out
+future_pair_model n f d out h w x p same first width =
+    let give = λ (b : Byte). returned ⦃cα = triple⦄ (single p b) in
+    let fallback = bind ⦃cα = byte_code⦄ ⦃cβ = triple⦄ (future_scalar w x) give in
+    let path = λ (j : ℕ). Pick (λ (k : ℕ × ℕ). (byte (symbol k.0), j, byte (symbol k.1))) n out (Single n f d out) pairs in
+    picked triple fields (both p) n out w fallback (Single n f d out) pairs same
+        (λ rest. let b = rest.1 w x same first in
+            (single p b.0, follow byte_code triple (future_scalar w x) b.0 give _ b.1 refl,
+                rest.2 ∙ (λ i. (b.2 i, width i, 0)))) (subst path width h)

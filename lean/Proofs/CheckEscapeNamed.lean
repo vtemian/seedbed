@@ -1,4 +1,5 @@
 import Proofs.CheckEscapeStep
+import Proofs.CheckUnicodeName
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.checkpass
@@ -138,20 +139,17 @@ theorem named_escape_eq (source : Slice U8) (from_ e : Usize) :
       split
       next hp =>
         have hp' : p1.val < e.val := by scalar_tac
-        step as ⟨i1, hi1⟩
         split
         next hg =>
-          step as ⟨i2, hi2⟩
-          have c : p1.val < e.val ∧ pos.val < p1.val := ⟨hp', by scalar_tac⟩
-          simp only [c, EscEq]
-          scalar_tac
+          have nonempty : p1.val > pos.val := by scalar_tac
+          step with unicode_name_eq source pos p1 as ⟨b, hb⟩
+          simp only [hp', nonempty, decide_true, Bool.true_and, ← hb]
+          exact fixed_escape_eq b p1 1#usize (by intro; scalar_tac)
         next hg =>
-          simp only [WP.spec_ok]
-          have c : ¬ (p1.val < e.val ∧ p1.val > pos.val) := by scalar_tac
-          simp [c, EscEq]
+          have empty : ¬ p1.val > pos.val := by scalar_tac
+          simp [empty, EscEq]
       next hp =>
-        simp only [WP.spec_ok]
-        have c : ¬ (p1.val < e.val ∧ p1.val > pos.val) := by scalar_tac
-        simp [c, EscEq]
+        have missing : ¬ p1.val < e.val := by scalar_tac
+        simp [missing, EscEq]
 
 end seedbed_python.checkpass

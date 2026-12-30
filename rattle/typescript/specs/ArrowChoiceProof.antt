@@ -9,8 +9,8 @@ from Rattle.seedbed_typescript.specs.ArrowChoice cap use ResultOfChoice, Outcome
 abbrev pub Plan : Bool → Bool → Parser → Parser → ResultOfChoice → Type 0
 Plan allow mode a b r = (d : Choice allow a b r) × ((g : Goal) → Need (Required d) g → Evidence mode g)
 
-same : {allow : Bool} {h : ArrowHead} {a x b c : Parser} {r : Step} {s t : ResultOfChoice} →
-    Outcome allow h a x r b s → Outcome allow h a x r c t → b ≡ c × s ≡ t
+same : {allow : Bool} {h : ArrowHead} {a q x b c : Parser} {r : Step} {s t : ResultOfChoice} →
+    Outcome allow h a q x r b s → Outcome allow h a q x r c t → b ≡ c × s ≡ t
 same (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
 same (inr l) (inr u) = grind only (l.1, l.2, u.1, u.2)
 same (inl l) (inr u) = absurd (u.0 l.0)
@@ -31,5 +31,5 @@ agree {allow} {a} {b} {c} {r} {s}
     let eq = l _ (inl refl) p (Ok (Some k)) (u _ (inl refl)) in
     let flags : h ≡ k = grind only (eq.1) in
     let child = l _ (inr refl) y w (rw (eq.0, flags) (u _ (inr refl))) in
-    same {allow = allow} {h = h} {a = a} {x = x} {b = b} {c = c} {r = v} {s = r} {t = s}
-        d (rw (flags, child.0, child.1) f)
+    same {allow = allow} {h = h} {a = a} {q = q} {x = x} {b = b} {c = c} {r = v} {s = r} {t = s}
+        d (rw (eq.0, flags, child.0, child.1) f)

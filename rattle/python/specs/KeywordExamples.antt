@@ -1,0 +1,44 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span, parser-Parser as Parser
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.AstSpans use lastSolid
+from Rattle.seedbed_python.specs.Grammar use Action, parse
+from Rattle.seedbed_python.specs.KeywordAgreement use actions, construct, dispatch
+from Rattle.seedbed_python.specs.KeywordDispatch use Out, Routed, key
+from Rattle.seedbed_python.specs.KeywordGrammar use pass, brk, cont
+from Rattle.seedbed_python.specs.Peg use sequence, choice, alt, seq, nil, hit, miss, timeout
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_pass_stmt, r_break_stmt, r_continue_stmt
+from Rattle.seedbed_python.specs.RuleAgreement use Agrees
+from RattleGenerated.Prelude use List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev span : Span
+span = record { start = 8; end = 16 }
+
+abbrev tokens : List Token
+tokens = [
+    record { kind = rt.KwBreak; range = record { start = 2; end = 7 } },
+    record { kind = rt.KwContinue; range = span },
+    record { kind = rt.KwPass; range = record { start = 20; end = 24 } }
+]
+
+pub spans : (s : List ℕ) (next : Action Value) →
+    let read = parse s tokens (actions tokens next) in
+    (read 1 r_break_stmt 0 ≡ hit (ast.node (ast.breakStmt (record { start = 2; end = 7 }))) 1) ×
+    (read 1 r_continue_stmt 1 ≡ hit (ast.node (ast.continueStmt span)) 2) ×
+    (read 1 r_pass_stmt 2 ≡ hit (ast.node (ast.pass (record { start = 20; end = 24 }))) 3) ×
+    (read 1 r_pass_stmt 1 ≡ miss) × (read 0 r_continue_stmt 1 ≡ timeout)
+unfolding run eval sequence choice lastSolid
+spans _ _ = (refl, refl, refl, refl, refl)
+
+pub malformed : (construct pass span (alt 0 (seq nil)) ≡ ast.none) ×
+    (construct brk span (alt 1 (seq nil)) ≡ ast.none)
+malformed = (refl, refl)
+
+pub nested : (s : List ℕ) (next : Action Value) (old new : Parser) (out : Out) →
+    Routed (key r_continue_stmt) old new 1 7 out →
+    Agrees s old.tokens (actions old.tokens next) r_continue_stmt 1 3 new.arena out
+nested s next old new out h = (dispatch s next cont old 1 7 new out h).1

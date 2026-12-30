@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, length, refl, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Operand
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.CompilerTokens use NextTokenIsIdentifierOrKeywordOrLiteralOnSameLine
+from Rattle.seedbed_typescript.specs.TokenDomain use after
+from Rattle.seedbed_typescript.specs.UnaryRules use Choose
+from Rattle.seedbed_typescript.specs.UnaryStartDriver use choose
+
+abbrev pub Retry : Parser → ℕ → Type 0
+Retry a k =
+    a.token.kind ≡ 135 × a.reparsing ≡ true × length a.schedule.now ≡ 0 ×
+    ((k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 30) ⊎ (k ≡ 44) ⊎ (k ≡ 46) ⊎ (k ≡ 47) ⊎ (k ≡ 54) ⊎ (k ≡ 55) ⊎ (k ≡ 69))
+
+abbrev pub Context : Parser → Type 0
+Context a =
+    let q = next a in
+    NextTokenIsIdentifierOrKeywordOrLiteralOnSameLine q.token.kind q.line ⊎ Retry a q.token.kind
+
+abbrev pub Decision : Parser → Bool → Type 0
+Decision a answer = (answer ≡ true) ↔ Context a
+
+pub operand : (a : Parser) (answer : Bool) → Operand a answer ↔ Decision a answer
+operand a answer =
+    let d = (advance {a = a} {b = next a}).1 refl in
+    let valid = after {a = a} {b = next a} d in
+    (λ h. let same = (advance {a = a} {b = h.0}).0 h.1 in
+        grind only (valid, same, h.2),
+     λ h. (next a, d, grind only (valid, h)))
+
+pub decide : {a : Parser} {answer : Bool} → Operand a answer → Decision a answer
+decide {a} {answer} = (operand a answer).0
+
+abbrev pub operator : Parser → ℕ
+operator a =
+    let t = a.token.kind in
+    cond (eqb t 91) 221 (cond (eqb t 114) 222 (cond (eqb t 116) 223
+        (cond (eqb t 30) (cond a.tsx 0 217)
+            (cond (eqb t 40) 225 (cond (eqb t 41) 225 (cond (eqb t 46) 225
+                (cond (eqb t 47) 225 (cond (eqb t 54) 225 (cond (eqb t 55) 225 0)))))))))
+
+abbrev pub Route : Parser → ℕ → Type 0
+Route a k =
+    let await = a.token.kind ≡ 135 × (a.in_async ≡ true ⊎ Context a) in
+    (await → k ≡ 224) × (¬ await → k ≡ operator a)
+
+route : {cap : ℕ} (a : Parser) (k : ℕ) → Choose cap a k → Route a k
+route a k d =
+    let cases : (a.token.kind ≡ 135 × a.in_async ≡ false) ⊎ (a.token.kind ≡ 135 → a.in_async ≡ true) = grind in
+    elim cases [
+      | inl test ↦ elim (d.4 test.0 test.1) [
+          | inl accepted ↦
+              let hit = ((operand a true).0 accepted.1).0 refl in grind only (test, hit, accepted.0)
+          | inr rejected ↦
+              let miss : ¬ (Context a) = λ h. absurd (grind only (((operand a false).0 rejected.1).1 h)) in
+              grind only (test, miss, rejected.0)
+        ]
+      | inr simple ↦ grind only (simple, d.0, d.1, d.2, d.3, d.5, d.6, d.7)
+    ]
+
+pub exact : (cap : ℕ) (a : Parser) (k : ℕ) → Choose cap a k ↔ Route a k
+exact cap a k =
+    (route {cap = cap} a k, λ h.
+        let d = choose cap a in
+        let actual = route {cap = cap} a d.0 d.1 in
+        let eq : k ≡ d.0 = grind only (actual, h) in
+        rw eq d.1)

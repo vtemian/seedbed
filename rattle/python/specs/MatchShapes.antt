@@ -1,0 +1,72 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.MatchActions use
+    Form, form, statement, subject, caseBlock, patterns, alias, disjunction, sequence, openSequence, star
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, separated, opt, loop, soft
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+abbrev kNewline : Syntax Rule expr
+kNewline = atom (λ t. elim t.kind [ | rt.token-TokenKind.Newline ↦ true | _ ↦ false ]) false
+abbrev kIndent : Syntax Rule expr
+kIndent = atom (λ t. elim t.kind [ | rt.token-TokenKind.Indent ↦ true | _ ↦ false ]) false
+abbrev kDedent : Syntax Rule expr
+kDedent = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dedent ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kAs : Syntax Rule expr
+kAs = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAs ↦ true | _ ↦ false ]) false
+abbrev kVbar : Syntax Rule expr
+kVbar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Vbar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kRsqb : Syntax Rule expr
+kRsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rsqb ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev pair : Syntax Rule items → Syntax Rule items → Syntax Rule expr
+pair a b = choose (alternative (group a) (alternative (group b) none))
+
+abbrev comma : Rule → Rule → Syntax Rule items
+comma first rest = next (ref first) (next kComma (next (opt (ref rest)) end))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax statement = only (next (soft (codes "match")) (next (ref py.r_subject_expr) (next kColon
+    (next kNewline (next kIndent (next (loop true (ref py.r_case_block)) (next kDedent end)))))))
+syntax subject = pair (comma py.r_star_named_expression py.r_star_named_expressions)
+    (next (ref py.r_named_expression) end)
+syntax caseBlock = only (next (soft (codes "case")) (next (ref py.r_patterns)
+    (next (opt (ref py.r_guard)) (next kColon (next (ref py.r_block) end)))))
+syntax patterns = pair (next (ref py.r_open_sequence_pattern) end) (next (ref py.r_pattern) end)
+syntax alias = only (next (ref py.r_or_pattern) (next kAs (next (ref py.r_pattern_capture_target) end)))
+syntax disjunction = only (next (separated kVbar (ref py.r_closed_pattern)) end)
+syntax sequence = pair (next kLsqb (next (opt (ref py.r_maybe_sequence_pattern)) (next kRsqb end)))
+    (next kLpar (next (opt (ref py.r_open_sequence_pattern)) (next kRpar end)))
+syntax openSequence = only (comma py.r_maybe_star_pattern py.r_maybe_sequence_pattern)
+syntax star = pair (next kStar (next (ref py.r_pattern_capture_target) end))
+    (next kStar (next (ref py.r_wildcard_pattern) end))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub clauses : Checked py.r_match_stmt statement × Checked py.r_subject_expr subject × Checked py.r_case_block caseBlock
+clauses = ((refl, refl), (refl, refl), (refl, refl))
+
+pub choices : Checked py.r_patterns patterns × Checked py.r_as_pattern alias × Checked py.r_or_pattern disjunction
+choices = ((refl, refl), (refl, refl), (refl, refl))
+
+pub sequences : Checked py.r_sequence_pattern sequence × Checked py.r_open_sequence_pattern openSequence ×
+    Checked py.r_star_pattern star
+sequences = ((refl, refl), (refl, refl), (refl, refl))

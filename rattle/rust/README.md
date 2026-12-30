@@ -31,6 +31,19 @@ reference generation from native checking, run `python3 oracle.py --reference`
 on the compiler host and pipe its JSON to
 `python3 oracle.py --stdin /path/to/tokens /path/to/tree` on x86-64.
 
+The package check also runs `make -C rattle/rust boundaries` against the built
+tree driver. [These comparisons](grammar.py) pair grammar examples with
+near misses and exercise both sides of nine nesting limits. The labels refer
+to the [Reference inventory](../../crates/seedbed_rust/grammar/sources.tsv).
+They identify the rule under test, without certifying a derivation.
+
+The comparison reports each disagreement and fails if a compiler decision,
+known difference or limit changes. When fixing a case, remove its expected
+difference and keep the input. To require agreement on every case, run
+`python3 rattle/rust/grammar.py --strict rattle/bazel-bin/rust/tree`.
+Depth exhaustion is recorded separately and cannot satisfy an expected
+syntax rejection.
+
 ## Interface
 
 * `scan(source, offset)` reads one token. `tokenize(source)` keeps all bytes,
@@ -51,7 +64,7 @@ on the compiler host and pipe its JSON to
 Codes 1–5 cover unknown tokens, unterminated comments, numbers, quoted literals
 and reserved spellings. Code 6 indicates exhaustion of the 256-level nesting
 budget. Codes 7–13 cover expected tokens, identifiers, delimiters, items, types,
-patterns and expressions. Code 0 indicates an internal tree check failure.
+patterns and expressions. Code 0 indicates a failed internal cursor or tree check.
 Lexical errors are reported before parsing begins.
 
 ## Coverage and limits
@@ -63,8 +76,45 @@ macro bodies unexpanded and does no name resolution or type checking. It
 targets common stable syntax. Edition switching, recovery, all context-specific
 restrictions and exact rustc diagnostic parity are outside the current coverage.
 
-AnTT checks [ASCII runs](specs/Ascii.antt), bounds on Unicode decoding and
-table search, keyword and punctuation contracts, and the equivalence of
-`check` with [the structural tree predicate](specs/Tree.antt). Every successful
-`parse_checked` result satisfies that predicate. These proofs do not establish
-full grammar equivalence with rustc or termination of the whole parser.
+## Termination and correctness
+
+AnTT checks the Rattle totality contracts on `scan`, `tokenize`, `parse` and
+`parse_checked` for arbitrary byte slices. The [token stream](specs/Tokens.antt)
+covers the input with contiguous nonempty spans followed by one empty EOF.
+The parser checks lexical errors as it filters trivia. Each continuing grammar
+loop advances the end byte, even when splitting a compound token leaves the
+token index unchanged.
+
+The [recursive measures](proofs/Invariants/Termination.antt) order calls by
+remaining depth, then by the longest chain of calls possible before the next
+depth increase. Run `python3 termination.py` here to regenerate them after
+changing the call graph. AnTT checks each decrease against the actual code.
+The [other measures](proofs/Invariants.antt) cover tokenization, filtering,
+paths, macro groups, use trees and the final arena check.
+
+Every successful `parse_checked` result satisfies the
+[structural tree predicate](specs/Tree.antt). The totality contracts include
+diagnostic returns such as depth exhaustion. They assume adequate machine
+stack and heap. The comparison with rustc 1.96.0 tests Rust 2024 examples.
+Full grammar equivalence remains open. For example, rustc accepts
+`pub unsafe mod foo {}` and this parser currently rejects it.
+
+## Let expressions in conditions
+
+[Conditions.antt](specs/Conditions.antt) models the Rust 2024 placement of
+`let` in a subset of [rustc's condition visitor](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/expr.rs#L4238-L4446).
+An `&&` passes permission to both operands. Parentheses, calls, `||` and the
+right side of a binding forbid a direct `let`. A nested `if` starts a new
+condition. The model omits recovery, patterns and diagnostic selection.
+
+`run-emit` proves that a subtree leaves exactly one summary on top of the
+incoming stack before processing the rest of the events. `postorder` proves
+that this stack algorithm agrees with the top-down visitor for every modeled
+expression, both inside and outside a condition.
+
+With the tree driver built, put the pinned `antt` and `antt-core` binaries on
+`PATH` and run `make -C rattle/rust conditions`. Set `ANTT_STD` to the checkout's
+`antt/lib` for a separate installation. [The test](conditions.py) projects
+tree rows into the model, checks the decisions against rustc and rechecks the
+proofs with both kernels. The projection and its connection to rustc are
+tested on examples. The Rattle parser still accepts invalid let chains.

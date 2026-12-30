@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use List, Result, Ok, Err, ℕ, [], ◌∷◌, ◌≡◌, ◌↔◌, ◌⊎◌
+from Rattle.seedbed_php.types use parser-Node as Node, lexer-Token as Token,
+    parser-Diagnostic as Diagnostic, ResumeAt, Accepted, Rejected
+from Rattle.seedbed_php.specs.Reduction use frame
+from Rattle.seedbed_php.specs.Machine use State, Step
+use Rattle.seedbed_php.specs.Machine as machine
+use Rattle.seedbed_php.specs.Path as path
+use Rattle.seedbed_php.specs.Tokens as tokens
+
+abbrev pub Output : Type 0
+Output = Result (List Node) Diagnostic
+
+abbrev pub start : State
+start = ([ frame 0 0 ], [], ResumeAt 0)
+
+abbrev pub Next : List ℕ → List Token → State → State → Type 0
+Next s ts p q = (i : ℕ) × p.2 ≡ ResumeAt i × Step s ts i p.0 p.1 q
+
+abbrev pub Stop : State → Type 0
+Stop p = (i : ℕ) → ¬ (p.2 ≡ ResumeAt i)
+
+abbrev pub Prefix : List ℕ → List Token → State → Type 0
+Prefix s ts = path.Prefix (Next s ts) Stop start
+
+abbrev pub Finish : State → Output → Type 0
+Finish p out =
+    (p.2 ≡ Accepted × out ≡ Ok p.1) ⊎ ((e : Diagnostic) × p.2 ≡ Rejected e × out ≡ Err e)
+
+abbrev pub Read : List ℕ → List Token → Output → Type 0
+Read s ts out = (p : State) × path.Run (Next s ts) Stop p start × Finish p out
+
+abbrev pub Parse : List ℕ → Output → Type 0
+Parse s out = (ts : List Token) × tokens.Scan s ts × Read s ts out
+
+next : {s : List ℕ} {ts : List Token} → (p q r : State) → Next s ts p q → Next s ts p r → q ≡ r
+next p q r x y =
+    let eq : x.0 ≡ y.0 = grind only (x.1, y.1) in
+    machine.same x.2 (rw eq y.2)
+
+read : {s : List ℕ} {ts : List Token} {a b : Output} → Read s ts a → Read s ts b → a ≡ b
+read {s} {ts} x y =
+    let eq = path.unique {step = Next s ts} {halt = Stop} next (λ p q h d. h d.0 d.1) x.1 y.1 in
+    grind only (eq, x.2, y.2)
+
+pub same : {s : List ℕ} {a b : Output} → Parse s a → Parse s b → a ≡ b
+same x y = read x.2 (rw (tokens.same x.1 y.1) y.2)
+
+pub exact : {s : List ℕ} {a : Output} → Parse s a → (b : Output) → (a ≡ b) ↔ Parse s b
+exact p b = (λ h. rw (← h) p, λ q. same p q)

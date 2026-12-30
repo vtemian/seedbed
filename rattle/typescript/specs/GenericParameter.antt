@@ -102,6 +102,6 @@ Contract mode a = Then (λ _. head.Checked) (Then (λ _. Meaning mode) (Action a
 
 pub checked : {mode : Bool} {a b : Parser} {r : Step} →
     head.Active a → Contract mode a b r → Item mode a b r
-checked h (stop d) = stop (d h)
-checked h (next d (stop tail)) = next (d h) (stop tail)
-checked h (next d (next tail end)) = next (d h) (next tail end)
+checked h (stop d) = stop (d h).0
+checked h (next d (stop tail)) = next (d h).0 (stop tail)
+checked h (next d (next tail end)) = next (d h).0 (next tail end)

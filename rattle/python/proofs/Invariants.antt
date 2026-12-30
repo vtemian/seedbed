@@ -20,7 +20,7 @@ from Rattle.seedbed_python.specs.Indentation use Valid as Stack, level as column
 from Rattle.seedbed_python.specs.Tokenization use Active
 from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
-from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
+from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready, phase
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
@@ -173,6 +173,12 @@ check-hex_run = record {
   loop-offset-measure = λ now. now.args.count - now.offset;
 }
 
+abbrev pub check-unicode_name {𝓁} : parser_frames.check-unicode_name-given {𝓁, _}
+check-unicode_name = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
 abbrev pub check-named_escape {𝓁} : parser_frames.check-named_escape-given {𝓁, _}
 check-named_escape = record {
   loop-pos = λ _. Unit {0};
@@ -195,6 +201,12 @@ abbrev pub check-check_escapes {𝓁} : parser_frames.check-check_escapes-given 
 check-check_escapes = record {
   loop-index = λ now. now.nest.depth ≤ now.index;
   loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-future_name {𝓁} : parser_frames.check-future_name-given {𝓁, _}
+check-future_name = record {
+  loop-pos = λ now. length now.text ≤ 17;
+  loop-pos-measure = λ now. now.args.name.end - now.pos;
 }
 
 abbrev pub check-check_aliases {𝓁} : parser_frames.check-check_aliases-given {𝓁, _}
@@ -262,6 +274,13 @@ lexer-encoding-scan_run = record {
 abbrev pub lexer-encoding-declared_name {𝓁} : parser_frames.lexer-encoding-declared_name-given {𝓁, _}
 lexer-encoding-declared_name = record {
   loop-pos = λ now. now.hash < now.pos × now.pos ≤ now.args.end × Skipped now.source.now now.hash now.pos;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub lexer-encoding-names_utf8 {𝓁} : parser_frames.lexer-encoding-names_utf8-given {𝓁, _}
+lexer-encoding-names_utf8 = record {
+  loop-pos = λ now. now.args.begin ≤ now.pos × now.pos ≤ now.args.end ×
+      (now.state ≡ phase now.source.now now.args.begin (now.pos - now.args.begin));
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 

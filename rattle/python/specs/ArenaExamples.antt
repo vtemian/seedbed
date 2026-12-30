@@ -1,0 +1,132 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.specs.AstMeaning use decode, meaning, Means, grow
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, children, cons, nil, moduleNode, pass
+from Rattle.seedbed_python.specs.ArenaGrowth use slice, push
+from Rattle.seedbed_python.specs.ArenaRead use slots, each, meaning as descend
+from RattleGenerated.Prelude use Option, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev key : ℕ → Id
+key i = record { field-0 = i }
+
+abbrev span : Span
+span = record { start = 2; end = 6 }
+
+abbrev stmt : Raw
+stmt = record { kind = rt.Stmt rt.tree-Stmt.Pass; range = span }
+
+abbrev root : Raw
+root = record {
+    kind = rt.Mod (rt.tree-Mod.Module (record { start = 0; len = 1 }) (record { start = 1; len = 0 }));
+    range = span
+}
+
+abbrev arena : Tree
+arena = record {
+    nodes = [ stmt, root ]; lists = [ key 0 ]; identifiers = [];
+    optional_lists = [ None, Some (key 0) ]; cmp_operators = []; root = key 1
+}
+
+abbrev expected : Node
+expected = moduleNode (cons (pass span) nil)
+
+pub complete : Means arena (key 1) expected
+unfolding descend each children
+complete = (2, refl)
+
+pub missing_depth : meaning arena 1 (key 1) ≡ None
+unfolding descend each
+missing_depth = refl
+
+pub missing_id : meaning (record arena { lists = [ key 3 ] }) 2 (key 1) ≡ None
+unfolding descend each
+missing_id = refl
+
+pub short_list : slice arena.lists 0 2 ≡ None
+short_list = refl
+
+pub empty_slice : slice arena.lists 4 0 ≡ Some []
+empty_slice = refl
+
+pub optional_keys :
+    (slots (record { start = 0; len = 2 })).run arena (meaning arena 1) ≡
+      Some [ None, Some (pass span) ]
+unfolding descend each
+optional_keys = refl
+
+pub after_push : (n : Raw) →
+    Means (record arena { nodes = arena.nodes ++ [ n ] }) (key 1) expected
+after_push n = grow arena _ (push arena n) (key 1) expected complete
+
+abbrev first : rt.tree-NodeList
+first = record { start = 0; len = 1 }
+
+abbrev empty : rt.tree-NodeList
+empty = record { start = 4; len = 0 }
+
+abbrev sample : rt.tree-NodeKind → Tree → Option Node
+sample k a = (decode (record { kind = k; range = span })).run a (meaning a 1)
+
+pub missing_level : sample (rt.Stmt (rt.tree-Stmt.ImportFrom None first None)) arena ≡ None
+missing_level = refl
+
+pub level_zero : sample (rt.Stmt (rt.tree-Stmt.ImportFrom None first (Some 0))) arena ≡
+    Some (ast.importFrom None (cons (pass span) nil) 0 span)
+unfolding descend each children
+level_zero = refl
+
+pub invalid_names : sample (rt.Stmt (rt.tree-Stmt.Global (record { start = 0; len = 1 }))) arena ≡ None
+invalid_names = refl
+
+pub ignored_type_ignores : sample (rt.Mod (rt.tree-Mod.Module empty first))
+    (record arena { lists = [] }) ≡ Some (moduleNode nil)
+unfolding each children
+ignored_type_ignores = refl
+
+abbrev dict : rt.tree-NodeKind
+dict = rt.tree-NodeKind.Expr (rt.tree-Expr.Dict (record { start = 0; len = 2 }) first)
+
+pub missing_key : sample dict arena ≡
+    Some (ast.dict (ast.slot ast.absent (ast.slot (ast.present (pass span)) ast.noSlots))
+      (cons (pass span) nil) span)
+unfolding descend each children ast.optionalChildren
+missing_key = refl
+
+pub dangling_key : sample dict (record arena { optional_lists = [ None, Some (key 9) ] }) ≡ None
+unfolding descend each
+dangling_key = refl
+
+abbrev other : Span
+other = record { start = 9; end = 13 }
+
+abbrev pair : Tree
+pair = record arena {
+    nodes = [ stmt, record stmt { range = other } ];
+    lists = [ key 0, key 1 ]
+}
+
+pub comprehension_order :
+    sample (rt.tree-NodeKind.Expr (rt.tree-Expr.DictComp (key 0) (key 1) empty)) pair ≡
+    Some (ast.ext ast.dictComp (cons (pass span) (cons (pass other) nil)) span)
+unfolding descend each children
+comprehension_order = refl
+
+pub class_order :
+    sample (rt.Stmt (rt.tree-Stmt.ClassDef span empty empty first (record { start = 1; len = 1 }) empty))
+      pair ≡ Some (ast.classDef span nil nil (cons (pass span) nil) (cons (pass other) nil) nil span)
+unfolding descend each children
+class_order = refl
+
+pub cycle : meaning (record arena { lists = [ key 1 ] }) 3 (key 1) ≡ None
+unfolding descend each
+cycle = refl
+
+pub unsupported : (ignore : rt.tree-TypeIgnore) →
+    (sample (rt.Mod (rt.tree-Mod.Interactive first)) arena ≡ None) ×
+    (sample (rt.Mod (rt.tree-Mod.Expression (key 0))) arena ≡ None) ×
+    (sample (rt.Mod (rt.tree-Mod.FunctionType first (key 0))) arena ≡ None) ×
+    (sample (rt.tree-NodeKind.TypeIgnore ignore) arena ≡ None)
+unsupported _ = (refl, refl, refl, refl)

@@ -1,9 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Option, ⊤, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Result, Option, ⊤, refl, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
+from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, property, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
-    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments
+    arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
+    doc-value, doc-parameter, template, seq, unary-in, operand-in, chain, probe as attempt
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
@@ -18,12 +21,170 @@ use Rattle.seedbed_typescript.specs.NamespaceDriver as namespaces
 use Rattle.seedbed_typescript.specs.NamespaceFields as fields
 use Rattle.seedbed_typescript.specs.MemberBudget as members
 use Rattle.seedbed_typescript.specs.ExpressionBudget as expressions
+use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases
+use Rattle.seedbed_typescript.specs.InstantiationGrammar as inst
 use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
 use Rattle.seedbed_typescript.specs.TypeBudget as budget
 from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.TerminalProof use doc-path
+from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
+use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
+use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Chain : ℕ → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Chain cap ctor heritage deco a b r = Checked (chain ctor heritage deco) cap a b r (Ready cap 3 a)
+
+abbrev pub Left : ℕ → Bool → Parser → Parser → Step → Type 0
+Left cap = Chain cap false false
+
+pub chain-result : {cap : ℕ} {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
+    Run cap (chain ctor heritage deco a b r) → Chain cap ctor heritage deco a b r
+chain-result {cap} {ctor} {heritage} {deco} {a} {b} {r} d =
+    conclude (chain ctor heritage deco) a
+        (λ limit c s proof. agreement limit {g = chain ctor heritage deco a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 3 a} d
+        (expressions.left cap ctor heritage deco a)
+
+abbrev pub Assignment : ℕ → Bool → Parser → Parser → Step → Type 0
+Assignment cap allow a b r = Checked (operand-in allow) cap a b r (Ready cap 6 a)
+
+pub assignment : {cap : ℕ} {allow : Bool} {a b : Parser} {r : Step} →
+    Run cap (operand-in allow a b r) → Assignment cap allow a b r
+assignment {cap} {allow} {a} {b} {r} d =
+    conclude (operand-in allow) a
+        (λ limit c s proof. agreement limit {g = operand-in allow a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d
+        (expressions.assignment cap allow a)
+
+abbrev pub Instantiation : ℕ → Bool → Parser → Parser → Result Bool Diagnostic → Type 0
+Instantiation cap heritage a b r =
+    flag.Checked (attempt heritage) cap a b r (Ready cap 0 a) ×
+    inst.Outcome cap heritage a b r (phrases.Tree cap)
+
+pub instantiate : {cap : ℕ} {heritage : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    Run cap (attempt heritage a b r) → Instantiation cap heritage a b r
+instantiate {cap} {heritage} {a} {b} {r} d =
+    let full = phrases.open-tree cap (phrases.derive cap d) in
+    (flag.conclude (attempt heritage) a
+        (λ limit c s proof. agreement limit {g = attempt heritage a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d
+        (expressions.type-probe cap heritage a),
+     inst.outcome cap {heritage = heritage} {a = a} {b = b} {r = r} full.0 (phrases.Tree cap) full.1)
+
+abbrev pub Unary : ℕ → Bool → Parser → Parser → Step → Type 0
+Unary cap outer a b r = Checked (unary-in outer) cap a b r (Ready cap 4 a)
+
+pub unary : {cap : ℕ} {outer : Bool} {a b : Parser} {r : Step} →
+    Run cap (unary-in outer a b r) → Unary cap outer a b r
+unary {cap} {outer} {a} {b} {r} d =
+    conclude (unary-in outer) a
+        (λ limit c s proof. agreement limit {g = unary-in outer a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 4 a} d
+        (expressions.unary cap outer a)
+
+abbrev pub Template : ℕ → Bool → Parser → Parser → Step → Type 0
+Template cap tagged a b r = Checked (template tagged) cap a b r (Ready cap 0 a)
+
+pub template-result : {cap : ℕ} {tagged : Bool} {a b : Parser} {r : Step} →
+    Run cap (template tagged a b r) → Tag a → Template cap tagged a b r
+template-result {cap} {tagged} {a} {b} {r} d head =
+    conclude (template tagged) a
+        (λ limit c s proof. agreement limit {g = template tagged a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d
+        (expressions.literal cap tagged a head)
+
+abbrev pub Substitution : ℕ → Parser → Parser → Step → Type 0
+Substitution cap a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔
+        (q : Parser) × Spec (seq true) (start a) cap q s × c ≡ restore a q)) ×
+    ((q : Parser) × b ≡ restore a q × Checked (seq true) cap (start a) q r (Ready cap 6 (start a)))
+
+pub substitution : {cap : ℕ} {a b q : Parser} {r : Step} →
+    Run cap (seq true (start a) q r) → b ≡ restore a q → Substitution cap a b r
+substitution {cap} {a} {b} {q} {r} d end =
+    let h = conclude (seq true) (start a)
+        (λ limit c s proof. agreement limit {g = seq true (start a) c s} proof)
+        (λ _ _. (λ x. x, λ x. x)) {cap = cap} {b = q} {r = r} {room = Ready cap 6 (start a)} d
+        (expressions.sequence cap (start a)) in
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) (q, (h.0 q r).0 (refl, refl), end),
+        λ u. let same = (h.0 u.0 s).1 u.1 in (grind only (same.0, u.2, end), same.1)),
+     (q, end, h))
+
+abbrev pub DocValue : ℕ → Parser → Parser → Step → Type 0
+DocValue cap a b r = Checked doc-value cap a b r (Ready cap 3 a)
+
+pub doc-value-result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (doc-value a b r) → DocValue cap a b r
+doc-value-result {cap} {a} {b} {r} d =
+    conclude doc-value a
+        (λ limit c s proof. agreement limit {g = doc-value a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 3 a} d
+        (budget.value cap a)
+
+abbrev pub DocParameter : ℕ → Parser → Parser → Step → Type 0
+DocParameter cap a b r = Checked doc-parameter cap a b r (Ready cap 3 a)
+
+pub doc-parameter-result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (doc-parameter a b r) → DocParameter cap a b r
+doc-parameter-result {cap} {a} {b} {r} d =
+    conclude doc-parameter a
+        (λ limit c s proof. agreement limit {g = doc-parameter a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 3 a} d
+        (budget.doc cap a)
+
+abbrev pub DocPath : Parser → Parser → Step → Type 0
+DocPath a b r = a.token.kind ≡ 144 × Clear r ×
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Module a c s))
+
+path-status : {cap : ℕ} {a b : Parser} {r : Step} →
+    docs.DocPath cap a b r → a.token.kind ≡ 144 × Clear r
+path-status (docs.path-empty k _ _ _) = (k, tt)
+path-status (docs.path-space k _ _ eq) = (k, grind only (eq))
+path-status (docs.path-ok k _ _ _) = (k, tt)
+
+pub namepath : {cap : ℕ} {a b : Parser} {r : Step} → docs.DocPath cap a b r → DocPath a b r
+namepath {cap} {a} {b} {r} d =
+    let status = path-status d in
+    (status.0, status.1, λ c s.
+        (λ eq. rw (← eq.0, ← eq.1) (doc-path-proof.module-path cap d),
+         λ h. doc-path {cap = cap} a b c r s d (doc-path-proof.restore cap status.0 h)))
+
+abbrev pub Parameter : ℕ → Bool → Parser → Parser → Step → Type 0
+Parameter cap mode a b r = Checked (parameter mode) cap a b r (Ready cap 1 a)
+
+pub formal : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (parameter mode a b r) → Parameter cap mode a b r
+formal {cap} {mode} {a} {b} {r} d =
+    conclude (parameter mode) a
+        (λ limit c s proof. agreement limit {g = parameter mode a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (budget.argument cap mode a)
+
+abbrev pub Parameters : ℕ → Bool → Bool → Parser → Parser → Step → Type 0
+Parameters cap bracket mode a b r = Checked (parameters bracket mode) cap a b r (Ready cap 1 a)
+
+pub formals : {cap : ℕ} {bracket mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (parameters bracket mode a b r) → Parameters cap bracket mode a b r
+formals {cap} {bracket} {mode} {a} {b} {r} d =
+    conclude (parameters bracket mode) a
+        (λ limit c s proof. agreement limit {g = parameters bracket mode a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (budget.list cap bracket mode a)
+
+abbrev pub TypeParameters : ℕ → Bool → Parser → Parser → Step → Type 0
+TypeParameters cap mode a b r = Checked (type-parameters mode) cap a b r (Ready cap 0 a)
+
+pub generics : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (type-parameters mode a b r) → TypeParameters cap mode a b r
+generics {cap} {mode} {a} {b} {r} d =
+    conclude (type-parameters mode) a
+        (λ limit c s proof. agreement limit {g = type-parameters mode a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d
+        (budget.generics cap mode a)
 
 abbrev pub TypeArguments : ℕ → Parser → Parser → Step → Type 0
 TypeArguments cap a b r = Checked type-arguments cap a b r (Ready cap 0 a)
@@ -65,6 +226,16 @@ key {cap} {a} {b} {r} d =
     conclude property-name a
         (λ limit c s proof. agreement limit {g = property-name a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (binding.key cap a)
+
+abbrev pub ObjectProperty : ℕ → Parser → Parser → Step → Type 0
+ObjectProperty cap a b r = Checked property cap a b r (Ready cap 6 a)
+
+pub object-property : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (property a b r) → ObjectProperty cap a b r
+object-property {cap} {a} {b} {r} d =
+    conclude property a
+        (λ limit c s proof. agreement limit {g = property a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d (binding.member cap a)
 
 abbrev pub Binding : ℕ → Parser → Parser → Step → Type 0
 Binding cap a b r = Checked (destructure target) cap a b r (Ready cap 1 a)

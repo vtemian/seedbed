@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, Result, Bool, cond, eqb, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+mod PrimaryGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit, issue, mark, Root, IdentifierName
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Import, Super, SuperAngle, Reserved, Tag, Slash, Regex,
+    missing-expression, Delimiters, End
+from Rattle.seedbed_typescript.specs.AtomDecision use following
+from Rattle.seedbed_typescript.specs.PrimaryDecision use New, Word, Other, Function
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.PropertyGrammar use Marker
+from Rattle.seedbed_typescript.specs.CollectionGrammar cap use Group, Items
+from Rattle.seedbed_typescript.specs.UnaryGrammar cap use Element
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty
+use Rattle.seedbed_typescript.specs.CollectionGrammar cap as lists
+use Rattle.seedbed_typescript.specs.Goals as child
+
+abbrev pub report : Parser → Result Bool Diagnostic → Diagnostic
+report p (Ok false) = issue p.token 1034
+report p (Ok true) = record { code = 2754; offset = p.end }
+report p (Err e) = cond (eqb e.code 1110) (record { code = 2754; offset = p.end }) e
+
+abbrev pub nested : Parser → Step → Parser
+nested b r = elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]
+
+pub data Match (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} → Leaf a.token.kind → b ≡ leaf a.token.kind a → Match ctor a b (Ok tt)
+    base : {b : Parser} → a.token.kind ≡ 108 → b ≡ leaf 108 a →
+        Super ctor b.token.kind → ¬ (SuperAngle ctor b) → Match ctor a b (Ok tt)
+    bare-super : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → p ≡ leaf 108 a →
+        ¬ (Super ctor p.token.kind) → b ≡ p → e ≡ issue p.token 1034 → Match ctor a b (Err e)
+    super-trial : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → p ≡ leaf 108 a →
+        SuperAngle ctor p → (r : Result Bool Diagnostic) → e ≡ report p r → Match ctor a b (Err e)
+    import-target : {b : Parser} {e : Diagnostic} → ctor ≡ true → a.token.kind ≡ 102 →
+        b ≡ a → e ≡ issue a.token 1109 → Match ctor a b (Err e)
+    meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105) →
+        following a ≡ 25 → p ≡ next a → q ≡ next p → IdentifierName q x r → End a 237 x b r → Match ctor a b r
+    dynamic : {b : Parser} → a.token.kind ≡ 102 → ctor ≡ false → Import (following a) →
+        b ≡ leaf 102 a → Match ctor a b (Ok tt)
+    exhausted : {b : Parser} {e : Diagnostic} → New a ⊎ (a.token.kind ≡ 86) → cap ≤ a.depth →
+        b ≡ a → e ≡ depth-limit a → Match ctor a b (Err e)
+    construct : {p x b : Parser} {r : Step} → New a → a.depth < cap → p ≡ next (enter a) →
+        Element p x r → End a 215 x (nested b r) r → Match ctor a b r
+    parentheses : {p x b : Parser} {r : Step} → a.token.kind ≡ 21 → p ≡ next a →
+        Group 22 p x r → End a 218 x b r → Match ctor a b r
+    collection : {k : ℕ} {x b : Parser} {r : Step} → Delimiters a.token.kind k →
+        Items (cond (eqb k 210) 24 20) a x r → End a k x b r → Match ctor a b r
+    function : {p b : Parser} {r : Step} → Function a → Marker 134 a p → Element p b r →
+        (r ≡ Ok tt → Root (mark a) 219 b) → Match ctor a b r
+    decorated : {b : Parser} {r : Step} → a.token.kind ≡ 60 → Element a b r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Match ctor a b r
+    class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < cap →
+        Element (enter a) (nested b r) r → (r ≡ Ok tt → Root (mark a) 232 b) → Match ctor a b r
+    template : {b : Parser} {r : Step} → Tag a → Element a b r → Match ctor a b r
+    regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Match ctor a b r
+    reserved : {b : Parser} {e : Diagnostic} → Reserved a → b ≡ a → e ≡ issue a.token 1109 → Match ctor a b (Err e)
+    name : {b : Parser} → Word a → b ≡ leaf 80 a → Match ctor a b (Ok tt)
+    invalid : {b : Parser} {e : Diagnostic} → Other ctor a → b ≡ a → e ≡ missing-expression a → Match ctor a b (Err e)
+
+abbrev pub calls : Bool → {ctor : Bool} {a b : Parser} {r : Step} → Match ctor a b r → Calls
+calls _ (literal _ _) = empty
+calls _ (base _ _ _ _) = empty
+calls _ (bare-super _ _ _ _ _) = empty
+calls _ (super-trial {p} {b} _ _ _ r _) = one (child.probe false p b r)
+calls _ (import-target _ _ _ _) = empty
+calls _ (meta _ _ _ _ _ _) = empty
+calls _ (dynamic _ _ _ _) = empty
+calls _ (exhausted _ _ _ _) = empty
+calls deco (construct {p} {x} {r} _ _ _ _ _) = one (child.chain true false deco p x r)
+calls _ (parentheses _ _ h _) = lists.group h
+calls _ (collection _ h _) = lists.calls h
+calls _ {a = a} (function {p} {b} {r} _ _ _ _) =
+    one (child.function (mark a) true (eqb a.token.kind 134) false false p b r)
+calls _ {a = a} (decorated {b} {r} _ _ _) = one (child.decorated-class a b r)
+calls _ {a = a} (class {b} {r} _ _ _ _) = one (child.class (mark a) true false (enter a) (nested b r) r)
+calls _ {a = a} (template {b} {r} _ _) = one (child.template false a b r)
+calls _ (regex _ _) = empty
+calls _ (reserved _ _ _) = empty
+calls _ (name _ _) = empty
+calls _ (invalid _ _ _) = empty

@@ -14,12 +14,16 @@ BAZEL_FLAGS ?=
 PHP ?= php
 ORACLE = "$(PHP)" -n -d short_open_tag=0 -d error_reporting=E_ERROR -d display_errors=stderr oracle.php
 
-.PHONY: build check corpus
+.PHONY: build coverage check corpus
 
 build:
 	cd .. && $(BAZEL) build $(BAZEL_FLAGS) //php:tokens //php:tree
 
-check: build
+coverage:
+	python3 -B -m unittest test_contracts
+	python3 check_contracts.py
+
+check: coverage build
 	cd .. && $(BAZEL) test $(BAZEL_FLAGS) //php:unit
 	$(ORACLE) | python3 compare.py ../bazel-bin/php
 

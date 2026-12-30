@@ -1,0 +1,74 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.BindingActions use
+    Form, form, assignment, named, typeAlias, typeParam, param, starred, lambdaParam
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, loop, opt, ahead, commit, soft
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kEqual : Syntax Rule expr
+kEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]) false
+abbrev kColonEqual : Syntax Rule expr
+kColonEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.ColonEqual ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+abbrev kDoubleStar : Syntax Rule expr
+kDoubleStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.DoubleStar ↦ true | _ ↦ false ]) false
+
+abbrev annotation : Syntax Rule items
+annotation = next kColon (next (ref py.r_expression)
+    (next (opt (group (next kEqual (next (ref py.r_annotated_rhs) end)))) end))
+
+abbrev target : Syntax Rule expr
+target = choose (alternative (group (next kLpar (next (ref py.r_single_target) (next kRpar end))))
+    (alternative (ref py.r_single_subscript_attribute_target) none))
+
+abbrev chain : Syntax Rule items
+chain = next (loop true (group (next (ref py.r_star_targets) (next kEqual end))))
+    (next (ref py.r_annotated_rhs) (next (ahead false kEqual) (next (opt (choose none)) end)))
+
+abbrev augmented : Syntax Rule items
+augmented = next (ref py.r_single_target) (next (ref py.r_augassign) (commit (next (ref py.r_annotated_rhs) end)))
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax assignment = choose
+    (alternative (group (next kName annotation)) (alternative (group (next target annotation))
+    (alternative (group chain) (alternative (group augmented) none))))
+syntax named = only (next kName (next kColonEqual (commit (next (ref py.r_expression) end))))
+syntax typeAlias = only (next (soft (codes "type")) (next kName
+    (next (opt (ref py.r_type_params)) (next kEqual (next (ref py.r_expression) end)))))
+syntax typeParam =
+    let default = next (opt (ref py.r_type_param_default)) end in
+    let starredDefault = next (opt (ref py.r_type_param_starred_default)) end in
+    choose (alternative (group (next kName (next (opt (ref py.r_type_param_bound)) default)))
+        (alternative (group (next kStar (next kName starredDefault)))
+        (alternative (group (next kDoubleStar (next kName default))) none)))
+syntax param = only (next kName (next (opt (ref py.r_annotation)) end))
+syntax starred = only (next kName (next (ref py.r_star_annotation) end))
+syntax lambdaParam = only (next kName end)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub assignments : Checked py.r_assignment assignment × Checked py.r_assignment_expression named
+assignments = ((refl, refl), (refl, refl))
+
+pub types : Checked py.r_type_alias typeAlias × Checked py.r_type_param typeParam
+types = ((refl, refl), (refl, refl))
+
+pub arguments : Checked py.r_param param × Checked py.r_param_star_annotation starred ×
+    Checked py.r_lambda_param lambdaParam
+arguments = ((refl, refl), (refl, refl), (refl, refl))

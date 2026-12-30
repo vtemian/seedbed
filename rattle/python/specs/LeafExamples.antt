@@ -1,0 +1,39 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.KeywordAgreement as keyword
+from Rattle.seedbed_python.types use token-Token as Token, token-TokenKind as Kind, TooDeep
+from Rattle.seedbed_python.specs.Grammar use Action, parse
+from Rattle.seedbed_python.specs.LeafRules use
+    actions, reply, output, targetEnd, typeComment, generated, commute
+from Rattle.seedbed_python.specs.Peg use hit, miss
+from Rattle.seedbed_python.specs.PythonGrammar use r_t_lookahead
+from RattleGenerated.Prelude use Ok, Err, Some, None, List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use ap, sym, ◌∙◌
+
+abbrev t : Kind → Token
+t k = record { kind = k; range = record { start = 10; end = 11 } }
+
+pub look :
+    (reply targetEnd [ t rt.Lpar ] 0 ≡ hit ast.none 1) ×
+    (reply targetEnd [ t rt.Lsqb ] 0 ≡ hit ast.none 1) ×
+    (reply targetEnd [ t rt.Dot ] 0 ≡ hit ast.none 1) ×
+    (reply targetEnd [ t rt.Rpar ] 0 ≡ miss) ×
+    (reply targetEnd [] 0 ≡ miss)
+look = (refl, refl, refl, refl, refl)
+
+abbrev tokens : List Token
+tokens = [ t rt.Newline, t rt.Dot ]
+
+pub steps :
+    (output targetEnd tokens 1 1 ≡ Ok (Some record { value = rt.parser-RuleValue.Lookahead; end = 2 })) ×
+    (output targetEnd tokens 1 0 ≡ Err (TooDeep 10)) ×
+    (output typeComment tokens 0 1 ≡ Ok None) ×
+    (output typeComment tokens 2 0 ≡ Err (TooDeep 0))
+steps = (refl, refl, refl, refl)
+
+pub combined : (s : List ℕ) (next : Action ast.Value) →
+    parse s tokens (keyword.actions tokens (actions next)) 1 r_t_lookahead 1 ≡ hit ast.none 2
+combined s next =
+    ap (λ f. parse s tokens f 1 r_t_lookahead 1) (sym (commute tokens next)) ∙
+      generated s tokens (keyword.actions tokens next) targetEnd 1 0

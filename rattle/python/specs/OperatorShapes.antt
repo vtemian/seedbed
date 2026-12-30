@@ -1,0 +1,95 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, tree-Operator as Binary, tree-UnaryOperator as Unary,
+    tree-CmpOperator as Comparison, token-Token as Token
+from Rattle.seedbed_python.specs.OperatorActions use
+    Plan, binary, unary, signed, comparison, plan, twoWords
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, alternatives, choose, group, alternative, none, atom, ref, next, end
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, true, false, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev symbol : Binary → Token → Bool
+symbol rt.tree-Operator.Add t = elim t.kind [ | rt.token-TokenKind.Plus ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.Sub t = elim t.kind [ | rt.token-TokenKind.Minus ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.Mult t = elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.Div t = elim t.kind [ | rt.token-TokenKind.Slash ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.FloorDiv t = elim t.kind [ | rt.token-TokenKind.DoubleSlash ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.Mod t = elim t.kind [ | rt.token-TokenKind.Percent ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.MatMult t = elim t.kind [ | rt.token-TokenKind.At ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.Pow t = elim t.kind [ | rt.token-TokenKind.DoubleStar ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.LShift t = elim t.kind [ | rt.token-TokenKind.LeftShift ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.RShift t = elim t.kind [ | rt.token-TokenKind.RightShift ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.BitOr t = elim t.kind [ | rt.token-TokenKind.Vbar ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.BitXor t = elim t.kind [ | rt.token-TokenKind.Circumflex ↦ true | _ ↦ false ]
+symbol rt.tree-Operator.BitAnd t = elim t.kind [ | rt.token-TokenKind.Amper ↦ true | _ ↦ false ]
+
+abbrev prefix : Unary → Token → Bool
+prefix rt.tree-UnaryOperator.UAdd t = elim t.kind [ | rt.token-TokenKind.Plus ↦ true | _ ↦ false ]
+prefix rt.tree-UnaryOperator.USub t = elim t.kind [ | rt.token-TokenKind.Minus ↦ true | _ ↦ false ]
+prefix rt.tree-UnaryOperator.Invert t = elim t.kind [ | rt.token-TokenKind.Tilde ↦ true | _ ↦ false ]
+prefix rt.tree-UnaryOperator.Not t = elim t.kind [ | rt.token-TokenKind.KwNot ↦ true | _ ↦ false ]
+
+abbrev initial : Comparison → Token → Bool
+initial rt.tree-CmpOperator.Eq t = elim t.kind [ | rt.token-TokenKind.EqEqual ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.NotEq t = elim t.kind [ | rt.token-TokenKind.NotEqual ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.LtE t = elim t.kind [ | rt.token-TokenKind.LessEqual ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.Lt t = elim t.kind [ | rt.token-TokenKind.Less ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.GtE t = elim t.kind [ | rt.token-TokenKind.GreaterEqual ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.Gt t = elim t.kind [ | rt.token-TokenKind.Greater ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.Is t = elim t.kind [ | rt.token-TokenKind.KwIs ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.IsNot t = elim t.kind [ | rt.token-TokenKind.KwIs ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.In t = elim t.kind [ | rt.token-TokenKind.KwIn ↦ true | _ ↦ false ]
+initial rt.tree-CmpOperator.NotIn t = elim t.kind [ | rt.token-TokenKind.KwNot ↦ true | _ ↦ false ]
+
+abbrev fallback : Option Rule → Syntax Rule alternatives
+fallback (Some r) = alternative (group (next (ref r) end)) none
+fallback None = none
+
+unfoldable pub infixes : List Binary → Rule → Rule → Option Rule → Syntax Rule alternatives
+infixes [] _ _ f = fallback f
+infixes (op ∷ ops) l r f =
+    alternative (group (next (ref l) (next (atom (symbol op) false) (next (ref r) end))))
+        (infixes ops l r f)
+
+unfoldable pub prefixes : List Unary → Rule → Rule → Syntax Rule alternatives
+prefixes [] _ f = fallback (Some f)
+prefixes (op ∷ ops) r f =
+    alternative (group (next (atom (prefix op) false) (next (ref r) end))) (prefixes ops r f)
+
+abbrev comparisonTail : Comparison → Bool → Syntax Rule items
+comparisonTail _ false = next (ref py.r_bitwise_or) end
+comparisonTail rt.tree-CmpOperator.NotIn true =
+    next (atom (initial rt.tree-CmpOperator.In) false) (next (ref py.r_bitwise_or) end)
+comparisonTail rt.tree-CmpOperator.IsNot true =
+    next (atom (prefix rt.tree-UnaryOperator.Not) false) (next (ref py.r_bitwise_or) end)
+comparisonTail _ true = end
+
+abbrev pub syntax : Plan → Syntax Rule expr
+syntax (binary ops l r f) = choose (infixes ops l r f)
+syntax (unary ops r f) = choose (prefixes ops r f)
+syntax signed = choose (alternative (group (next (ref py.r_real_number) end))
+    (alternative (group (next (atom (prefix rt.tree-UnaryOperator.USub) false) (next (ref py.r_real_number) end))) none))
+syntax (comparison op) =
+    choose (alternative (group (next (atom (initial op) false) (comparisonTail op (twoWords op)))) none)
+
+abbrev pub Checked : Rule → Type 0
+Checked r = elim (plan r) [
+  | Some a ↦ py.body r ≡ syntax a
+  | None ↦ ⊥
+]
+
+pub arithmetic :
+    Checked py.r_bitwise_or × Checked py.r_bitwise_xor × Checked py.r_bitwise_and ×
+    Checked py.r_shift_expr × Checked py.r_sum × Checked py.r_term × Checked py.r_power ×
+    Checked py.r_complex_number × Checked py.r_factor × Checked py.r_inversion × Checked py.r_signed_real_number
+unfolding infixes prefixes
+arithmetic = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub comparisons :
+    Checked py.r_eq_bitwise_or × Checked py.r_noteq_bitwise_or × Checked py.r_lte_bitwise_or ×
+    Checked py.r_lt_bitwise_or × Checked py.r_gte_bitwise_or × Checked py.r_gt_bitwise_or ×
+    Checked py.r_notin_bitwise_or × Checked py.r_in_bitwise_or × Checked py.r_isnot_bitwise_or ×
+    Checked py.r_is_bitwise_or
+comparisons = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)

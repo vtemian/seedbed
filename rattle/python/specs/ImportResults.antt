@@ -1,0 +1,127 @@
+from Prim.Native.Nat use suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.ForwardActions as forward
+use Rattle.seedbed_python.specs.ListActions as lists
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use
+    token-Token as Token, text-TextRange as Span, tree-ExprContext as Context
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ImportActions use
+    actions, build, level, relative, targets, plainAlias, dottedAlias, dotted
+from Rattle.seedbed_python.specs.Peg use
+    Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub levels : (ds : lists.Items) (t : Tree Value) (i : ℕ) →
+    level (snoc ds (alt 0 t)) ≡ suc (level ds) ×
+    level (snoc ds (alt 1 t)) ≡ suc (suc (suc (level ds))) ×
+    level (snoc ds (alt (suc (suc i)) t)) ≡ level ds ×
+    level (snoc ds empty) ≡ level ds
+unfolding level
+levels _ _ _ = (refl, refl, refl, refl)
+
+abbrev renamed : ℕ → ℕ → Tree Value
+renamed i j = present (seq (snoc (snoc nil (tok i)) (tok j)))
+
+abbrev moduleName : lists.Items → Value → List Node → Tree Value
+moduleName ds name ns = alt 0 (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (many ds)) (val name)) (tok 2)) (val (nodes ns))))
+
+abbrev anonymous : lists.Items → Value → Tree Value
+anonymous ds names = alt 1 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (many ds)) (tok 3)) (val names)))
+
+mod _ (xs : List Token) (s : Span) where
+  pub modules : (ds : lists.Items) (ctx : Context) (m : Span) (ns : List Node) →
+      build relative xs s (moduleName ds (node (ast.name ctx m)) ns) ≡
+          node (ast.importFrom (Some m) (children ns) (level ds) s) ×
+      build relative xs s (anonymous ds (nodes ns)) ≡ node (ast.importFrom None (children ns) (level ds) s)
+  modules _ _ _ _ = (refl, refl)
+
+  pub symbol : (i j k : ℕ) →
+      build plainAlias xs s (alt 0 (seq (snoc (snoc nil (tok i)) absent))) ≡
+          node (ast.importAlias (tokenSpan xs i) None s) ×
+      build plainAlias xs s (alt 0 (seq (snoc (snoc nil (tok i)) (renamed j k)))) ≡
+          node (ast.importAlias (tokenSpan xs i) (Some (tokenSpan xs k)) s)
+  symbol _ _ _ = (refl, refl)
+
+  pub path : (ctx : Context) (m : Span) (i j : ℕ) →
+      build dottedAlias xs s (alt 0 (seq (snoc (snoc nil (val (node (ast.name ctx m)))) absent))) ≡
+          node (ast.importAlias m None s) ×
+      build dottedAlias xs s (alt 0 (seq (snoc (snoc nil (val (node (ast.name ctx m)))) (renamed i j)))) ≡
+          node (ast.importAlias m (Some (tokenSpan xs j)) s)
+  path _ _ _ _ = (refl, refl)
+
+  pub segments : (n : Node) (i j : ℕ) →
+      build dotted xs s (alt 0 (seq (snoc (snoc (snoc nil (val (node n))) (tok i)) (tok j)))) ≡
+          node (ast.name rt.tree-ExprContext.Load s) ×
+      build dotted xs s (alt 1 (seq (snoc nil (tok i)))) ≡ node (ast.name rt.tree-ExprContext.Load s)
+  segments _ _ _ = (refl, refl)
+
+  pub commas : (ns : List Node) (t : Tree Value) →
+      build targets xs s (alt 0 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (val (nodes ns))) absent) (tok 2)))) ≡
+          nodes ns ×
+      build targets xs s (alt 0 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (val (nodes ns))) (present t)) (tok 3)))) ≡
+          nodes ns ×
+      build targets xs s (alt 1 (seq (snoc (snoc nil (val (nodes ns))) empty))) ≡ nodes ns
+  commas _ _ = (refl, refl, refl)
+
+  pub malformed :
+      build relative xs s (moduleName nil (node (ast.pass s)) []) ≡ ast.none ×
+      build dottedAlias xs s (alt 0 (seq (snoc (snoc nil (val (node (ast.pass s)))) absent))) ≡ ast.none ×
+      build plainAlias xs s (alt 0 (seq (snoc (snoc nil (tok 0)) (present (tok 1))))) ≡ ast.none ×
+      build targets xs s (alt 1 (seq (snoc nil (val (nodes []))))) ≡ ast.none
+  malformed = (refl, refl, refl, refl)
+
+abbrev run : List Token → Action Value → Action Value
+run xs next = forward.actions (lists.actions (actions xs next))
+
+abbrev relativeStar : List Token → Action Value → Value
+relativeStar xs next =
+    let act = run xs next in
+    let dots = snoc (snoc nil (alt 1 (tok 1))) (alt 0 (tok 2)) in
+    let names = act py.r_import_from_targets 4 5 (alt 2 (seq (snoc nil (tok 4)))) in
+    let stmt = act py.r_import_from 0 5 (anonymous dots names) in
+    act py.r_import_stmt 0 5 (alt 1 (seq (snoc nil (val stmt))))
+
+pub wildcard : (xs : List Token) (next : Action Value) →
+    relativeStar xs next ≡ node (ast.importFrom None
+        (children [ ast.importAlias (tokenSpan xs 4) None (extra xs 4 5) ]) 4 (extra xs 0 5))
+unfolding level
+wildcard _ _ = refl
+
+abbrev dottedImport : List Token → Action Value → Value
+dottedImport xs next =
+    let act = run xs next in
+    let a = act py.r_dotted_name 1 2 (alt 1 (seq (snoc nil (tok 1)))) in
+    let ab = act py.r_dotted_name 1 4 (alt 0 (seq (snoc (snoc (snoc nil (val a)) (tok 2)) (tok 3)))) in
+    let c = act py.r_dotted_as_name 1 6 (alt 0 (seq (snoc (snoc nil (val ab)) (renamed 4 5)))) in
+    let ns = act py.r_dotted_as_names 1 6 (alt 0 (seq (snoc nil (many (snoc nil (val c)))))) in
+    let stmt = act py.r_import_name 0 6 (alt 0 (seq (snoc (snoc nil (tok 0)) (val ns)))) in
+    act py.r_import_stmt 0 6 (alt 0 (seq (snoc nil (val stmt))))
+
+pub spans : (xs : List Token) (next : Action Value) →
+    dottedImport xs next ≡ node (ast.importStmt
+        (children [ ast.importAlias (extra xs 1 4) (Some (tokenSpan xs 5)) (extra xs 1 6) ]) (extra xs 0 6))
+unfolding lists.gather
+spans _ _ = refl
+
+abbrev namedImport : List Token → Action Value → Value
+namedImport xs next =
+    let act = run xs next in
+    let a = act py.r_dotted_name 1 2 (alt 1 (seq (snoc nil (tok 1)))) in
+    let b = act py.r_import_from_as_name 3 6 (alt 0 (seq (snoc (snoc nil (tok 3)) (renamed 4 5)))) in
+    let ns = act py.r_import_from_as_names 3 6 (alt 0 (seq (snoc nil (many (snoc nil (val b)))))) in
+    let names = act py.r_import_from_targets 3 6 (alt 1 (seq (snoc (snoc nil (val ns)) empty))) in
+    let stmt = act py.r_import_from 0 6 (alt 0 (seq (snoc (snoc (snoc (snoc (snoc nil
+        (tok 0)) (many nil)) (val a)) (tok 2)) (val names)))) in
+    act py.r_import_stmt 0 6 (alt 1 (seq (snoc nil (val stmt))))
+
+pub from_module : (xs : List Token) (next : Action Value) →
+    namedImport xs next ≡ node (ast.importFrom (Some (extra xs 1 2))
+        (children [ ast.importAlias (tokenSpan xs 3) (Some (tokenSpan xs 5)) (extra xs 3 6) ]) 0 (extra xs 0 6))
+unfolding lists.gather level
+from_module _ _ = refl

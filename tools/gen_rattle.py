@@ -6,7 +6,9 @@ from pathlib import Path
 
 import gen_dispatch
 import gen_parser_frames
+import gen_python_peg
 import gen_tree
+import gen_unicode_names
 import gen_xid
 
 ROOT = Path(__file__).resolve().parent.parent / "rattle/python"
@@ -134,22 +136,54 @@ def tree_contracts(tree: str) -> str:
     {{{after}"""
 
 
+def dispatch_contracts(dispatch: Path) -> str:
+    text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
+    text = text.replace(
+        gen_parser_frames.CLAUSE,
+        gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
+    )
+    routes = (
+        ("StatementRule", "grammar", "keyword_route", "statement"),
+        ("Rule", "grammar", "keyword_route", "key"),
+        ("DefinitionRule", "leaves", "leaves", "definition"),
+        ("TargetRule", "leaves", "leaves", "target"),
+        ("Rule", "leaves", "leaves", "key"),
+        ("StatementRule", "augassign", "aug", "statement"),
+        ("Rule", "augassign", "aug", "key"),
+    )
+    for owner, label, module, selector in routes:
+        start = text.index(f"impl {owner} {{")
+        stop = text.index("\n}", start)
+        frame = text.index(gen_parser_frames.CLAUSE, start, stop) + len(gen_parser_frames.CLAUSE)
+        clause = (f"\n        ensures {label} {{ {module}.Routed ({module}.{selector} self)"
+                  " state.old state.new pos budget result }")
+        text = text[:frame] + clause + text[frame:]
+    text = text.replace(
+        "impl DefinitionRule {",
+        "ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };\n\nimpl DefinitionRule {",
+    )
+    return text.replace(
+        "impl StatementRule {",
+        "ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };\n"
+        "ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };\n\nimpl StatementRule {",
+    )
+
+
 def outputs() -> dict[Path, str]:
     xid, xid_data = xid_files()
     definitions = gen_tree.read_module(gen_tree.SOURCE.read_text())
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
     fields = gen_tree.FieldsRenderer(definitions).render(set())
     dispatch = ROOT / "src/parser/dispatch.rt"
-    dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
+    routes = dispatch_contracts(dispatch)
     return {
+        ROOT / "src/check/unicode.rt": gen_unicode_names.render(rattle=True),
         ROOT / "src/lexer/xid.rt": xid,
         ROOT / "specs/XidData.antt": xid_data,
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
-        dispatch: dispatch_text.replace(
-            gen_parser_frames.CLAUSE,
-            gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
-        ),
+        dispatch: routes,
+        ROOT / "specs/PythonGrammar.antt": gen_python_peg.render(routes),
     }
 
 

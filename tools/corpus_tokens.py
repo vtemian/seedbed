@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import io
 import sys
 import sysconfig
@@ -22,7 +23,6 @@ from diff_tokens import (
 
 STDLIB = Path(sysconfig.get_path("stdlib"))
 EXCLUDED = {"site-packages"}
-UTF8_NAMES = {"utf-8", "utf-8-sig", "utf8"}
 DECLARATION_LINES = 2
 MATCHING = "match"
 REFUSED_BY_BOTH = "refused by both"
@@ -43,7 +43,7 @@ def not_utf8(source: bytes) -> bool:
         encoding = tokenize.detect_encoding(io.BytesIO(source).readline)[0]
     except (SyntaxError, UnicodeDecodeError):
         return True
-    return encoding.lower() not in UTF8_NAMES
+    return codecs.lookup(encoding).name not in {"utf-8", "utf-8-sig"}
 
 
 def first_bad_byte(source: bytes) -> int | None:

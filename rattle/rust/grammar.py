@@ -1,0 +1,123 @@
+"""Audit Rust 2024 parse-only decisions and the checked tree driver's nesting limits."""
+
+import argparse
+import csv
+import tempfile
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+from oracle import compiler, read_rows, require, validate_tree
+
+INVENTORY = Path(__file__).resolve().parents[2] / "crates/seedbed_rust/grammar/sources.tsv"
+
+
+@dataclass(frozen=True)
+class Case:
+    rule: str
+    source: str
+    rustc_accepts: bool
+    difference: tuple[int, int] | str | None = None
+
+
+def syntax():
+    for rule, body in [("Module.1", ";"), ("Module.2", " {}")]:
+        for visibility in ("", "pub ", "pub(crate) "):
+            yield Case(rule, visibility + "mod foo" + body, True)
+            yield Case(rule, visibility + "unsafe mod foo" + body, True, (7, len(visibility) + 7))
+            yield Case(rule, visibility + "unsafe unsafe mod foo" + body, False)
+
+    for rule, template, offset in [
+        ("TypeParam.1", "trait X<T: %s> {}", 11),
+        ("TypeBoundWhereClauseItem.1", "fn f<T>() where T: %s {}", 20),
+        ("TypeAlias.1", "trait X {type T: %s;}", 17),
+        ("TypeParamBounds.1", "type T = A + %s;", 13),
+        ("TraitObjectType.1", "type T = dyn %s;", 13),
+    ]:
+        for bound in ("Send", "Send +", "for<'a> Fn(&'a i32) +"):
+            yield Case(rule, template % bound, True)
+        yield Case(rule, template % "?", False)
+        yield Case(rule, template % "", True, (11, offset))
+
+    for rule, template in [
+        ("IfExpression.1", "fn f(){ if %s {} }"),
+        ("PredicateLoopExpression.1", "fn f(){ while %s {} }"),
+        ("MatchArmGuard.1", "fn f(){ match t { p if %s => 0, _=>1 } }"),
+    ]:
+        for condition in ("let x=a", "let x=(a || b)", "a && let x=b", "let x=a && let y=b"):
+            yield Case(rule, template % condition, True)
+        for condition in ("(let x=a)", "a && (let x=b)", "f(let x=a)", "let x=a || b",
+                          "a || let x=b", "let x=a && b || c", "a || (b && let x=y)"):
+            yield Case(rule, template % condition, False, "accepted")
+    yield Case("LetStatement.1", "fn f(){ let _ = x; }", True)
+    yield Case("LetStatement.1", "fn f(){ let _ = let x=a; }", False, "accepted")
+    yield Case("LetStatement.1", "fn f(){ let _ = (let x=a); }", False, "accepted")
+
+
+def nesting():
+    for rule, limit, offset, prefix, opening, atom, closing, suffix in [
+        ("GroupedExpression.1", 253, 261, "fn f(){", "(", "x", ")", ";}"),
+        ("NegationExpression.2", 253, 261, "fn f(){", "!", "true", "", ";}"),
+        ("ReferenceType.1", 254, 262, "type T=", "&", "u8", "", ";"),
+        ("ReferencePattern.1", 254, 260, "fn f(", "&", "x", "", ":u8){}"),
+        ("GenericArgs.2", 127, 263, "type T=", "A<", "u8", ">", ";"),
+        ("BlockExpression.1", 127, 134, "fn f(){", "{", "", "}", "}"),
+        ("Module.2", 256, 1536, "", "mod m{", "", "}", ""),
+        ("DelimTokenTree.1", 254, 257, "m!{", "(", "", ")", "}"),
+        ("UseTree.2", 254, 259, "use ", "{", "a", "}", ";"),
+    ]:
+        for n in (limit, limit + 1):
+            source = prefix + opening * n + atom + closing * n + suffix
+            yield Case(rule, source, True, None if n == limit else (6, offset))
+
+
+def compare(case, driver, path):
+    ok = compiler(case.source, "-Zparse-crate-root-only") is not None
+    require(ok == case.rustc_accepts, ("unexpected rustc decision", case))
+    size = path.write_bytes(case.source.encode())
+    tree, diagnostic = read_rows(driver, path, 4)
+    if diagnostic is None:
+        validate_tree(tree, size)
+        return None if ok else "accepted"
+    if diagnostic[0] == 6 or ok:
+        return diagnostic
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tree")
+    parser.add_argument("--strict", action="store_true", help="fail on every disagreement")
+    args = parser.parse_args()
+    with INVENTORY.open(encoding="utf-8") as file:
+        rules = {row["id"] for row in csv.DictReader(file, delimiter="\t")}
+    counts = Counter()
+    seen = set()
+    with tempfile.TemporaryDirectory() as folder:
+        for case in [*syntax(), *nesting()]:
+            require(case.rule in rules, ("unknown Reference alternative", case.rule))
+            require(case.source not in seen, ("duplicate source", case))
+            seen.add(case.source)
+            difference = compare(case, args.tree, Path(folder) / "case.rs")
+            require(difference == case.difference, ("changed comparison", case, difference))
+            if difference is None:
+                counts["agree"] += 1
+                continue
+            example = repr(case.source)
+            if difference == "accepted":
+                counts["extra"] += 1
+            elif difference[0] == 6:
+                counts["depth"] += 1
+                example = f"{len(case.source.encode())} bytes"
+            else:
+                counts["missing"] += 1
+            print(f"{case.rule} rustc={'accept' if case.rustc_accepts else 'reject'} "
+                  f"tree={difference} {example}")
+    print(f"{len(seen)} cases, {counts['agree']} agree, {counts['extra']} accepted only by Rattle, "
+          f"{counts['missing']} rejected only by Rattle for syntax, {counts['depth']} depth limits")
+    if args.strict and counts["agree"] != len(seen):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

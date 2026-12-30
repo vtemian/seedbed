@@ -250,31 +250,4 @@ theorem normal_utf_8_accepts (w : List Nat) : normal_utf_8.accepts w =
     | nil => simp [Bool.and_assoc]
     | cons z r => simp [Bool.and_assoc]
 
-theorem char_nil (p : Nat → Bool) : (char p).accepts [] = false := rfl
-
-theorem char_cons (p : Nat → Bool) (x : Nat) (rest : List Nat) :
-    (char p).accepts (x :: rest) = (p x && rest.isEmpty) := by
-  rw [accepts_cons]
-  simp only [deriv]
-  cases hp : p x
-  · simp [accepts_nothing]
-  · simp [accepts_empty]
-
-theorem utf8_alias_accepts (w : List Nat) : utf8_alias.accepts w =
-    (w.length == 4 && low 117 (w.getD 0 0) && low 116 (w.getD 1 0) && low 102 (w.getD 2 0) &&
-      low 56 (w.getD 3 0)) := by
-  have e : utf8_alias = seq (char (low 117)) (seq (char (low 116)) (seq (char (low 102))
-      (char (low 56)))) := rfl
-  rw [e]
-  rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨x, rest⟩⟩⟩⟩
-  all_goals simp only [seq_char_cons, seq_char_nil, Bool.and_false]
-  · simp
-  · simp
-  · simp
-  · simp [char_nil]
-  · rw [char_cons]
-    cases rest with
-    | nil => simp [Bool.and_assoc]
-    | cons z r => simp
-
 end Proofs.Lexical.Lines

@@ -53,13 +53,21 @@ fn contains(ranges: &[(u32, u32)], c: u32) -> bool
     false
 }
 
-pub(crate) fn starts(s: &[u8], i: usize) -> bool {
+#[total]
+pub(crate) fn starts(s: &[u8], i: usize) -> bool
+    ensures { result ≡ true → i < length s.now }
+{
+    if i >= s.len() { return false; }
     let b = byte_at(s, i);
     is_start(b) || (b >= 128 && contains(&START, decode(s, i).0))
 }
 
-pub(crate) fn word(s: &[u8], start: usize) -> usize {
-    let mut i = scan_part(s, start);
+#[total]
+pub(crate) fn word(s: &[u8], start: usize) -> usize
+    requires { start < length s.now }
+    ensures { start < result × result ≤ length s.now }
+{
+    let mut i = scan_part(s, start + decode(s, start).1);
     while i < s.len() && s[i] >= 128 {
         let (c, width) = decode(s, i);
         if !contains(&PART, c) {
@@ -70,7 +78,11 @@ pub(crate) fn word(s: &[u8], start: usize) -> usize {
     i
 }
 
-pub(crate) fn suffix(s: &[u8], i: usize) -> usize {
+#[total]
+pub(crate) fn suffix(s: &[u8], i: usize) -> usize
+    requires { i ≤ length s.now }
+    ensures { i ≤ result × result ≤ length s.now }
+{
     if starts(s, i) { word(s, i) } else { i }
 }
 

@@ -29,6 +29,53 @@ class ImportTests(unittest.TestCase):
         self.write("Spec/TypeScript/Source.lean", "def size := 1")
         self.assertEqual(check_imports(self.root), [])
 
+    def test_php_imports_are_independent(self) -> None:
+        self.write(self.shared, "import Init")
+        self.write("Spec/TypeScript/File.lean", "import Init")
+        self.assertTrue(check_imports(self.root, "PHP"))
+        self.write("Spec/PHP.lean", "import Spec.PHP.Tags")
+        self.write("Spec/PHP/Tags.lean", "import Std")
+        self.assertEqual(check_imports(self.root, "PHP"), [])
+        for module in ("SeedbedPHP.Funs", "Proofs.PHP.Source", "Spec.Lexical.SourceCharacter",
+                       "Spec.TypeScript.File", "Spec.Rust.Input", "Aeneas", "Spec.PHP.Missing"):
+            self.write("Spec/PHP/Tags.lean", f"import {module}")
+            self.assertEqual(check_imports(self.root, "PHP"), [
+                f"Spec/PHP/Tags.lean: forbidden PHP spec import {module}",
+            ])
+        self.assertEqual(check_imports(self.root), [])
+
+    def test_rust_requires_its_own_specification_and_allows_shared_characters(self) -> None:
+        self.write(self.shared, "import Init")
+        self.write("Spec/TypeScript/Source.lean", "import Init")
+        self.assertEqual(check_imports(self.root, "Rust"), ["No Lean modules found for Spec.Rust"])
+        self.write("Spec/Rust.lean", "import Spec.Rust.Input")
+        self.write("Spec/Rust/Input.lean", "import Spec.Lexical.SourceCharacter\nimport Std")
+        self.assertEqual(check_imports(self.root, "Rust"), [])
+
+    def test_language_specifications_are_isolated(self) -> None:
+        self.write("Spec/TypeScript/Source.lean", "import Spec.Rust.Input")
+        imports = ["Spec.TypeScript.Source", "SeedbedRust.Funs", "Proofs.Rust.Input", "Aeneas"]
+        self.write("Spec/Rust/Input.lean", "\n".join(f"import {name}" for name in imports))
+        self.assertEqual(check_imports(self.root), [
+            "Spec/TypeScript/Source.lean: forbidden TypeScript spec import Spec.Rust.Input",
+        ])
+        self.assertCountEqual(check_imports(self.root, "Rust"), [
+            f"Spec/Rust/Input.lean: forbidden Rust spec import {name}" for name in imports
+        ])
+
+    def test_css_only_imports_shared_characters_builtins_and_its_own_spec(self) -> None:
+        self.write(self.shared, "import Init")
+        self.write("Spec/Rust/Input.lean", "import Init")
+        self.assertEqual(check_imports(self.root, "CSS"), ["No Lean modules found for Spec.CSS"])
+        self.write("Spec/CSS/Run.lean", "import Spec.CSS.Input")
+        self.write("Spec/CSS/Input.lean", "import Spec.Lexical.SourceCharacter\nimport Std")
+        self.assertEqual(check_imports(self.root, "CSS"), [])
+        imports = ["Proofs.CSS.Read", "SeedbedCSS.Funs", "Spec.Rust.Input", "Aeneas"]
+        self.write("Spec/CSS/Input.lean", "\n".join(f"import {name}" for name in imports))
+        self.assertCountEqual(check_imports(self.root, "CSS"), [
+            f"Spec/CSS/Input.lean: forbidden CSS spec import {name}" for name in imports
+        ])
+
     def test_only_shared_character_spec_is_allowed_and_must_exist(self) -> None:
         self.write("Spec/TypeScript/Source.lean", "import Spec.Lexical.SourceCharacter")
         self.assertIn("Spec.Lexical.SourceCharacter", check_imports(self.root)[0])

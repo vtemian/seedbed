@@ -9,14 +9,33 @@ from graphlib import CycleError
 from pathlib import Path
 from unittest.mock import patch
 
+import check_grammar
 import compare_witnesses
 import native_model
+import port_examples
 import port_grammar
 import port_proofs as port
 import port_replay
 
 
 class ProofImports(unittest.TestCase):
+    def test_python_proof_inputs_exclude_other_languages(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            lean = root / "lean"
+            for prefix in ("Spec", "Proofs"):
+                for module in ("Rust", "TypeScript", "RustName", "Parser/Rust", "Rust/Input", "TypeScript/Text"):
+                    path = lean / prefix / f"{module}.lean"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(f"theorem {module.replace('/', '_')}_spec : True := by trivial\n")
+                modules = dict(port_examples.python_modules(lean, prefix))
+                self.assertCountEqual(modules, [f"{prefix}.RustName", f"{prefix}.Parser.Rust"])
+            self.assertCountEqual(port.proof_sources(root), [
+                f"lean/{prefix}/{module}.lean"
+                for prefix in ("Spec", "Proofs") for module in ("RustName", "Parser/Rust")
+            ])
+            self.assertEqual(check_grammar.python_theorems(lean / "Proofs"), {"RustName_spec", "Parser_Rust_spec"})
+
     def test_build_dependencies_first(self):
         modules = {
             "Proofs.Result": "import Proofs.Left\nimport Proofs.Right",
@@ -54,6 +73,15 @@ class ProofImports(unittest.TestCase):
         done = []
         port.build_modules(modules, done.append, 2)
         self.assertCountEqual(done, port_grammar.MODULES)
+
+    def test_future_names_use_the_shared_matcher_in_both_grammars(self):
+        modules, iso = port_grammar.grammar(port.LEAN)
+        self.assertIn("Spec.FutureName", modules)
+        self.assertIn("Spec.UnicodeName", modules)
+        self.assertIn("unicodeName src", modules["Spec.Checks"])
+        self.assertRegex(iso, r"open Spec\.Check \([^)]*\bfutureMatches\b")
+        for text in (modules["Spec.Checks"], iso):
+            self.assertIn("level == 0 && futureMatches src m false", text)
 
 
 class CompletedProofs(unittest.TestCase):
@@ -138,6 +166,25 @@ class CompletedProofs(unittest.TestCase):
 
 
 class SpecializedProofs(unittest.TestCase):
+    def test_python_scope_excludes_other_languages(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        lean = root / "lean"
+        for prefix in ("Spec", "Proofs"):
+            for language in ("CSS", "TypeScript"):
+                folder = lean / prefix / language
+                folder.mkdir(parents=True)
+                folder.with_suffix(".lean").write_text("theorem parse_file_correct : True := by trivial")
+                (folder / "Input.lean").write_text(
+                    "theorem parse_file_spec : True := by trivial\nexample : True := by trivial\n"
+                )
+        (lean / "Proofs/CSSName.lean").write_text("theorem kept : True := by trivial")
+        (lean / "Spec/Input.lean").write_text("namespace Spec\nexample : True := by trivial\nend Spec\n")
+        with patch.object(port, "LEAN", lean):
+            self.assertCountEqual(port.modules(), ["Proofs.CSSName", "Spec.Input"])
+        self.assertEqual(port.port_examples.inventory(lean), {"Spec.Input": ["Spec.case_Input_1"]})
+        self.assertEqual(port.check_grammar.python_theorems(lean / "Proofs"), {"kept"})
+        self.assertCountEqual(port.proof_sources(root), ["lean/Proofs/CSSName.lean", "lean/Spec/Input.lean"])
+
     def test_require_the_exported_proof_sources(self):
         names = [
             "lean/Spec/Lexical/Names.lean", "lean/Proofs/Parser/Pass.lean",

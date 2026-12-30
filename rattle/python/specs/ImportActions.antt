@@ -1,0 +1,84 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use Items
+from Rattle.seedbed_python.specs.Peg use
+    Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    direct : Form
+    relative : Form
+    targets : Form
+    plainAlias : Form
+    dottedAlias : Form
+    dotted : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) = Some direct
+form (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) = Some relative
+form (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) = Some targets
+form (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) = Some plainAlias
+form (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) = Some dottedAlias
+form (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) = Some dotted
+form _ = None
+
+unfoldable pub level : Items → ℕ
+level nil = 0
+level (snoc xs (alt zero _)) = suc (level xs)
+level (snoc xs (alt (suc zero) _)) = suc (suc (suc (level xs)))
+level (snoc xs _) = level xs
+
+abbrev pub rename : List Token → Tree Value → Option (Option Span)
+rename _ absent = Some None
+rename xs (present (seq (snoc (snoc nil (tok _)) (tok j)))) = Some (Some (tokenSpan xs j))
+rename _ _ = None
+
+abbrev alias : List Token → Span → Span → Tree Value → Value
+alias xs s name t = elim (rename xs t) [
+  | Some a ↦ node (ast.importAlias name a s)
+  | None ↦ ast.none
+]
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build direct _ s (alt zero (seq (snoc (snoc nil (tok _)) (val (nodes ns))))) =
+    node (ast.importStmt (children ns) s)
+build relative _ s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (many ds)) (val (node (ast.name _ m)))) (tok _)) (val (nodes ns))))) =
+    node (ast.importFrom (Some m) (children ns) (level ds) s)
+build relative _ s (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil
+    (tok _)) (many ds)) (tok _)) (val (nodes ns))))) =
+    node (ast.importFrom None (children ns) (level ds) s)
+build targets _ _ (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) (val (nodes ns))) absent) (tok _)))) =
+    nodes ns
+build targets _ _ (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) (val (nodes ns))) (present _)) (tok _)))) =
+    nodes ns
+build targets _ _ (alt (suc zero) (seq (snoc (snoc nil (val (nodes ns))) empty))) = nodes ns
+build targets xs s (alt (suc (suc zero)) (seq (snoc nil (tok i)))) =
+    nodes [ ast.importAlias (tokenSpan xs i) None s ]
+build plainAlias xs s (alt zero (seq (snoc (snoc nil (tok i)) t))) = alias xs s (tokenSpan xs i) t
+build dottedAlias xs s (alt zero (seq (snoc (snoc nil (val (node (ast.name _ n)))) t))) = alias xs s n t
+build dotted _ s (alt zero (seq (snoc (snoc (snoc nil (val (node _))) (tok _)) (tok _)))) =
+    node (ast.name rt.tree-ExprContext.Load s)
+build dotted _ s (alt (suc zero) (seq (snoc nil (tok _)))) = node (ast.name rt.tree-ExprContext.Load s)
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

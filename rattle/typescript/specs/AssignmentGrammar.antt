@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod AssignmentGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, last, enter, issue, depth-limit
+from Rattle.seedbed_typescript.specs.UnaryDecision use Context
+from Rattle.seedbed_typescript.specs.YieldAgreement use More
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+from Rattle.seedbed_typescript.specs.CompilerKinds use Left
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, operand-in, precedence, rejected-infix
+use Rattle.seedbed_typescript.specs.ArrowTrial as trial
+
+abbrev pub Generator : Parser → Type 0
+Generator a = a.token.kind ≡ 127 × ((a.generator ≡ true) ⊎ Context (enter a))
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a p = a.depth < cap × Generator a × p ≡ next (enter a)
+
+abbrev pub Star : Parser → Parser → Type 0
+Star p q = (p.token.kind ≡ 42 × q ≡ leaf 42 p) ⊎ (¬ (p.token.kind ≡ 42) × q ≡ p)
+
+abbrev pub Ordinary : Parser → Type 0
+Ordinary a = a.depth < cap × ¬ Generator a
+
+abbrev pub Decline : Bool → Parser → Type 0
+Decline allow a = Ordinary a × trial.Match allow (enter a) (enter a) (Ok false)
+
+abbrev pub End : Parser → ℕ → Parser → Parser → Step → Type 0
+End a k x b r = elim r [ | Ok _ ↦ enter b ≡ close (mark a) k x | Err _ ↦ b ≡ x ]
+
+abbrev pub Question : Parser → Parser → Type 0
+Question p q = p.token.kind ≡ 58 × q ≡ leaf 58 p
+
+abbrev pub middle : Parser → Parser
+middle q = record q { no_in = false }
+
+abbrev pub resume : Parser → Parser → Parser
+resume q x = record x { no_in = q.no_in }
+
+pub data Match (allow : Bool) (a : Parser) : Parser → Step → Type 0 where
+    exhausted : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Match allow a b (Err e)
+    bare : {p b : Parser} → Start a p → ¬ More p → enter b ≡ close (mark a) 230 p → Match allow a b (Ok tt)
+    yield-value : {p q x b : Parser} {r : Step} →
+        Start a p → More p → Star p q → End a 230 x b r → Match allow a b r
+    arrow-error : {b : Parser} {e : Diagnostic} →
+        Ordinary a → trial.Match allow (enter a) b (Err e) → Match allow a b (Err e)
+    arrow-body : {b : Parser} →
+        Ordinary a → trial.Match allow (enter a) (enter b) (Ok true) → Match allow a b (Ok tt)
+    binary-error : {b : Parser} {e : Diagnostic} → Decline allow a → Match allow a b (Err e)
+    binary : {p b : Parser} → Decline allow a → ¬ (p.token.kind ≡ 58) → ¬ Assign p.token.kind →
+        enter b ≡ p → Match allow a b (Ok tt)
+    invalid-target : {p b : Parser} {e : Diagnostic} →
+        Decline allow a → Assign p.token.kind → ¬ Left (last p).kind → b ≡ p → e ≡ issue p.token 1005 →
+        Match allow a b (Err e)
+    write : {p q x b : Parser} {r : Step} →
+        Decline allow a → Assign p.token.kind → Left (last p).kind → q ≡ leaf p.token.kind p →
+        End a 227 x b r → Match allow a b r
+    middle-error : {p q b : Parser} {e : Diagnostic} →
+        Decline allow a → Question p q → Match allow a b (Err e)
+    missing-colon : {p q x b : Parser} {e : Diagnostic} →
+        Decline allow a → Question p q → ¬ (x.token.kind ≡ 59) → b ≡ resume q x →
+        e ≡ issue x.token 1005 → Match allow a b (Err e)
+    conditional : {p q x y z b : Parser} {r : Step} →
+        Decline allow a → Question p q → x.token.kind ≡ 59 → y ≡ leaf 59 (resume q x) →
+        End a 228 z b r → Match allow a b r
+
+abbrev pub calls : {allow : Bool} {a b : Parser} {r : Step} → Match allow a b r → Calls
+calls (exhausted _ _ _) = empty
+calls (bare _ _ _) = empty
+calls (yield-value {q = q} {x} {r = r} _ _ _ _) = one (operand-in true q x r)
+calls (arrow-error _ d) = trial.calls d
+calls (arrow-body _ d) = trial.calls d
+calls {a = a} (binary-error {b} {e} d) = both (trial.calls d.1) (one (rejected-infix 1 (enter a) b e))
+calls {a = a} (binary {p} d _ _ _) = both (trial.calls d.1) (one (precedence 1 (enter a) p))
+calls {a = a} (invalid-target {p} d _ _ _ _) = both (trial.calls d.1) (one (precedence 1 (enter a) p))
+calls {allow} {a} (write {p} {q} {x} {r = r} d _ _ _ _) =
+    both (trial.calls d.1) (both (one (precedence 1 (enter a) p)) (one (operand-in allow q x r)))
+calls {a = a} (middle-error {p} {q} {b} {e} d _) =
+    both (trial.calls d.1) (both (one (precedence 1 (enter a) p)) (one (operand-in false (middle q) b (Err e))))
+calls {a = a} (missing-colon {p} {q} {x} d _ _ _ _) =
+    both (trial.calls d.1) (both (one (precedence 1 (enter a) p)) (one (operand-in false (middle q) x (Ok tt))))
+calls {allow} {a} (conditional {p} {q} {x} {y} {z} {r = r} d _ _ _ _) =
+    both (trial.calls d.1) (both (one (precedence 1 (enter a) p))
+        (both (one (operand-in false (middle q) x (Ok tt))) (one (operand-in allow y z r))))

@@ -153,6 +153,8 @@ pub enum DefinitionRule {
     FuncTypeComment,
 }
 
+ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
+
 impl DefinitionRule {
     pub(super) fn parse(
         self,
@@ -162,6 +164,7 @@ impl DefinitionRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures leaves { leaves.Routed (leaves.definition self) state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -758,6 +761,9 @@ pub enum StatementRule {
     TypeAlias,
 }
 
+ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };
+ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
+
 impl StatementRule {
     pub(super) fn parse(
         self,
@@ -767,6 +773,8 @@ impl StatementRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures augassign { aug.Routed (aug.statement self) state.old state.new pos budget result }
+        ensures grammar { keyword_route.Routed (keyword_route.statement self) state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -903,6 +911,7 @@ impl TargetRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures leaves { leaves.Routed (leaves.target self) state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -988,6 +997,9 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures augassign { aug.Routed (aug.key self) state.old state.new pos budget result }
+        ensures leaves { leaves.Routed (leaves.key self) state.old state.new pos budget result }
+        ensures grammar { keyword_route.Routed (keyword_route.key self) state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
