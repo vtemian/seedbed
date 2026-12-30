@@ -29,6 +29,7 @@ byte policy, recovery decisions and later grammar layers.
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
+| Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
 | Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
@@ -251,3 +252,19 @@ before property or selector grammar checks.
 The jump loop terminates even for an unrelated table. With matching
 inputs, `firstBrace_step` proves that every nonterminal component
 other than a brace advances the search to its specified endpoint.
+
+## Row construction
+
+Each open branch has a mark recording its kind, byte start and first
+row index. The marks divide the emitted rows into completed forests.
+Closing a branch turns the innermost forest into a subtree and adds it
+to the enclosing forest. A qualified rule that finishes without a rule
+block becomes an invalid item.
+
+The Lean proofs separate three stages. `Built` allows newly opened
+marks at the current cursor. Emitting a token that advances the cursor
+gives `Full`, where every open branch spans bytes. `Ready` also permits
+a single fresh value mark at a positive cursor, with no children yet.
+Closing it immediately produces a legal empty value. Closing any mark
+preserves the token projection and the sum of open marks and rows.
+The proofs of these operations are independent of parser dispatch.
