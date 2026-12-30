@@ -27,6 +27,7 @@ byte policy, recovery decisions and later grammar layers.
 | Structural validation | `Spec.CSS.File` | `check` | `check_spec`, `File.interpret`, `File.trailer` | Empty and recovered files, duplicate and missing trailer rows, uncovered suffix, invalid ranges |
 | Component boundaries | `Spec.CSS.componentEnds`, `componentEnd` | `component_links`, `component_end` | `componentEnd_bounds`, `Pairing.Represents.opening`, `plain`, `closing`, `component_links_spec`, `component_end_spec` | Mismatches, implicit closes, balanced groups, 4,096 unfinished groups and out-of-range queries |
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
+| Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
@@ -225,3 +226,12 @@ slice also suffices. The specification uses the length of the longest
 trivia prefix. Rust skips that prefix only after finding a bang, then
 again after matching the word. The caller must choose the correct
 component depth before asking about priority.
+
+`declaration_head` looks for an identifier followed by a colon across
+trivia. The result gives the colon's token index and whether the name
+starts with two decoded hyphens. Both must fit entirely inside the name,
+including any whitespace consumed by a hex escape. For example,
+`-\2dx` starts with two hyphens, while the `a` in `-\2da` extends the
+escape. The index is strictly after the identifier and within the slice.
+A head alone leaves `b:hover{}` ambiguous until the caller checks the
+surrounding block and the top-level components following the colon.
