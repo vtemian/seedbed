@@ -81,7 +81,7 @@ forest h (more pre d advance) =
     let before = forest h pre in let moved = child h tt d in
     (more before.0 moved.0 advance, join before.1 moved.1)
 
-children : {lo hi : ℕ} {n : ℕ} {f : Bool} {a b : Parser} {r : Step} →
+children : {lo hi : ℕ} {n : ℕ × ℕ × ℕ} {f : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Children lo n f a b r) →
     (u : Children hi n f a b r) × Carries (ChildrenCalls lo d) (ChildrenCalls hi u)
 children h _ (eof pre bound err) = let before = forest h pre in (eof before.0 bound err, before.1)

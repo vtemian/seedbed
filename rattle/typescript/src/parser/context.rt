@@ -460,8 +460,8 @@ fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
 }
 
 #[total]
-fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
-    ensures derivation { links.JsxChildren name fragment p.old p.new result }
+fn children(p: &mut Parser, name: usize, fragment: bool, first: usize, last: usize) -> Step
+    ensures derivation { links.JsxChildren (name, first, last) fragment p.old p.new result }
     ensures compiler { result ≡ Ok tt → jsx_tree.Children p.old p.new }
     ensures closing { result ≡ Ok tt → jsx.Closing p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -748,7 +748,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
             JSX_OPENING_ELEMENT
         },
     );
-    children(p, if fragment { full_start } else { name }, fragment)?;
+    children(p, if fragment { full_start } else { name }, fragment, first, last)?;
     let close = Mark { first: p.nodes.len(), start: p.end };
     closing_name(p, fragment, first, last)?;
     p.expect(GREATER_THAN)?;

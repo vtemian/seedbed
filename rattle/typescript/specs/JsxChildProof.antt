@@ -105,8 +105,8 @@ forest m mode (jsx.more pre d lt) sub tail =
     forest m mode pre (λ g n. sub g (inl n))
         (loops.next (child m mode d (λ g n. sub g (inr n)) refl) lt tail)
 
-pub plan : (mode : Bool) {loc : ℕ} {f : Bool} {a b : Parser} {r : Step} → (d : Children loc f a b r) →
-    ((g : Goal) → Need (ChildrenCalls d) g → Evidence mode g) → Plan (unclosed loc f) mode a b r
+pub plan : (mode : Bool) {loc : ℕ × ℕ × ℕ} {f : Bool} {a b : Parser} {r : Step} → (d : Children loc f a b r) →
+    ((g : Goal) → Need (ChildrenCalls d) g → Evidence mode g) → Plan (unclosed loc.0 f) mode a b r
 plan mode (jsx.eof pre le eq) sub =
     forest _ mode pre sub (loops.fail (inl (le, refl, grind only (eq))))
 plan mode (jsx.close-tag pre h) sub =
