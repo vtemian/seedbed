@@ -753,6 +753,7 @@ pub mod SignatureModifierGrammar
 pub mod SignatureModifierCorrespondence
 pub mod FunctionLookahead
 pub mod FunctionLookaheadProof
+pub mod FunctionLookaheadResult
 pub mod TypeSignatureDriver
 pub mod TypeMemberDriver
 pub mod TypeBodyDriver

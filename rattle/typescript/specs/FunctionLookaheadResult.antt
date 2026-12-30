@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, Calls
+from Rattle.seedbed_typescript.specs.FunctionLookahead use Start, calls, Exhausted, failed
+from Rattle.seedbed_typescript.specs.FunctionLookaheadProof use extract, restore, error, recover
+from Rattle.seedbed_typescript.specs.CallableRules use FailedBinding, FailedTestCalls
+from Rattle.seedbed_typescript.specs.CallablePrediction use Test, total
+from Rattle.seedbed_typescript.specs.SignatureRows use Children
+from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.CallableReplay use test
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget use operands
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ValueLaw Bool use Step, Rule, Determined, Replay, Stable, Answer, actual
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+use Rattle.seedbed_typescript.specs.FunctionProbeProof as proof
+use Rattle.seedbed_typescript.specs.Links as links
+
+abbrev pub Match : ℕ → Parser → Step → Type 0
+Match cap a (Ok flag) = (h : Start cap a flag) × ((g : Goal) → Need (calls h) g → grammar.Tree cap g)
+Match cap a (Err e) = (h : Exhausted cap a e) ×
+    ((g : Goal) → Need (failed {cap = cap} {a = a} {e = e} h) g → grammar.Tree cap g)
+
+abbrev pub Language : Parser → Rule
+Language a cap b r = b ≡ a × Match cap a r
+
+abbrev Local : ℕ → Parser → Step → Type 0
+Local cap a (Ok flag) = Test cap a flag
+Local cap a (Err e) = (d : FailedBinding cap a e) × Children cap (FailedTestCalls cap {a = a} {e = e} d)
+
+change : {x y : Calls} → x ≡ y → (g : Goal) → Need x g → Need y g
+change eq g h = rw (← eq) h
+
+expand : (cap : ℕ) (a : Parser) (r : Step) → Local cap a r → Match cap a r
+expand cap a (Ok flag) (d, kids) =
+    let h = extract cap {a = a} {b = flag} d in (h.0, λ g i. grammar.derive cap (kids g (change h.1 g i)))
+expand cap a (Err e) (d, kids) =
+    let h = error cap a e d in (h.0, λ g i. grammar.derive cap (kids g (change h.1 g i)))
+
+collapse : (cap : ℕ) (a : Parser) (r : Step) → Match cap a r → Local cap a r
+collapse cap a (Ok flag) (h, kids) =
+    let d = restore cap h (λ _ i. grammar.replay cap (kids _ i)) in
+    (d.0, λ g i. grammar.replay cap (kids g (change d.1 g i)))
+collapse cap a (Err e) (h, kids) =
+    let d = recover cap a e h (λ _ i. grammar.replay cap (kids _ i)) in
+    (d.0, λ g i. grammar.replay cap (kids g (change d.1 g i)))
+
+left : (cap : ℕ) (a : Parser) (r : Step) → Local cap a r → proof.Plan cap true a r
+left cap a (Ok flag) d = proof.plan cap true d.0.0 (λ g i. agreement cap {g = g} (d.1 g i))
+left cap a (Err e) d = proof.failed cap true a e d.0 (λ g i. agreement cap {g = g} (d.1 g i))
+
+right : (cap : ℕ) (a : Parser) (r : Step) → Local cap a r → proof.Plan cap false a r
+right cap a (Ok flag) d = proof.plan cap false d.0.0 d.1
+right cap a (Err e) d = proof.failed cap false a e d.0 d.1
+
+unique : (a : Parser) → Determined (Language a)
+unique a cap b r l c s u =
+    (grind only (l.0, u.0), proof.agree cap a (left cap a r (collapse cap a r l.1))
+        (right cap a s (collapse cap a s u.1)))
+
+move : (a : Parser) → Replay (Language a)
+move a cap hi b (Err e) h clear le = absurd (clear h.1.0.5)
+move a cap hi b (Ok flag) h clear le =
+    let d = collapse cap a (Ok flag) h.1 in
+    let moved = test {a = a} {answer = flag} le d.0 in
+    let back = (read moved.1).0 in
+    (h.0, expand hi a (Ok flag) (moved.0, λ g i. run le (d.1 g (back g i).0) (back g i).1))
+
+pub answer : (a : Parser) (cap : ℕ) → Ready cap 1 a → Answer (Language a) cap
+answer a cap ready =
+    let d = total cap a ready (operands cap (cost cap 1 a) true) in
+    (a, Ok d.0, (refl, expand cap a (Ok d.0) d.1), tt)
+
+abbrev Input : Parser → Step → Type 0
+Input a r = elim r [ | Ok flag ↦ links.FunctionProbe a flag | Err e ↦ links.FailedBinding a e ]
+
+input : (a : Parser) (r : Step) → Input a r → Local 256 a r
+input a (Ok flag) d = (d.0, links.supply (FunctionTestCalls d.0.0) d.1)
+input a (Err e) d = (d.0, links.supply (FailedTestCalls 256 {a = a} {e = e} d.0) d.1)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Language a cap c s)) ×
+    (Clear r → Stable (Language a) cap b r) × (Ready cap 1 a → Clear r)
+
+pub conclude : {a b : Parser} {r : Step} → b ≡ a → Input a r → Result 256 a b r
+conclude {a} {b} {r} eq d =
+    let h : Language a 256 b r = (eq, expand 256 a r (input a r d)) in
+    let v = actual (Language a) (unique a) (move a) h (answer a 256) in
+    (λ c s. (λ same. rw (← same.0, ← same.1) h, v.0.1 c s), v.1, v.2)

@@ -16,6 +16,7 @@ ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
 ghost { use Rattle.seedbed_typescript.specs.QualifiedResult as qualified_result };
 ghost { use Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence as signature_moves };
+ghost { use Rattle.seedbed_typescript.specs.FunctionLookaheadResult as function_result };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
@@ -395,6 +396,7 @@ fn signature_modifiers(p: &mut Parser, emit: bool)
 
 #[total]
 fn function_type(p: &mut Parser) -> Result<bool, Diagnostic>
+    ensures grammar { function_result.Result 256 p.old p.new result }
     ensures derivation {
         elim result [
           | Ok answer ↦ links.FunctionProbe p.old answer
