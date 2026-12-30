@@ -567,6 +567,8 @@ pub mod MappedResult
 pub mod ObjectTypeGrammar
 pub mod ObjectTypeCorrespondence
 pub mod ObjectTypeResult
+pub mod TypeDeclarationGrammar
+pub mod TypeDeclarationCorrespondence
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar
