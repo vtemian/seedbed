@@ -24,6 +24,10 @@ pub struct Token {
 pub enum LexIssue {
     BareCr,
     Unterminated(CommentStyle),
+    InvalidUtf8,
+    Unsupported,
+    SourceTooLong,
+    TokenLimit,
 }
 
 pub struct LexError {

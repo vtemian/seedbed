@@ -1,15 +1,19 @@
 import Proofs.Rust.Block
 import Proofs.Rust.Character
+import Proofs.Rust.Collect
+import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
+import Proofs.Rust.Stream
 import Proofs.Rust.Token
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
 import Proofs.Rust.Whitespace
+import Proofs.Rust.Word
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -172,6 +176,50 @@ theorem coverage.token_span : ∀ (tokens : Slice token.Token) (index : Usize),
         Spec.Rust.tokenSpan (tokens.val.map token.specEntry) index.val ⦄ :=
   @token.token_span_spec
 
+theorem coverage.ascii_word_byte : ∀ (byte : U8) (first : Bool),
+    word.ascii_word_byte byte first ⦃ r => r = Spec.Rust.asciiWordByte byte.val first ⦄ :=
+  @word.ascii_word_byte_spec
+
+theorem coverage.ascii_word_end_loop : ∀ (src : Slice U8) (pos : Usize) (first : Bool),
+    word.ascii_word_end_loop src pos first ⦃ r =>
+      r.val = Spec.Rust.asciiWordEnd (specSource src) pos.val first ⦄ :=
+  @word.ascii_word_end_loop_spec
+
+theorem coverage.ascii_word_end : ∀ (src : Slice U8) (pos : Usize),
+    word.ascii_word_end src pos ⦃ r =>
+      r.val = Spec.Rust.asciiWordEnd (specSource src) pos.val true ⦄ :=
+  @word.ascii_word_end_spec
+
+theorem coverage.delimiter : ∀ (byte : U8),
+    initial.delimiter byte ⦃ r => r.map token.specKind = Spec.Rust.delimiter byte.val ⦄ :=
+  @initial.delimiter_spec
+
+theorem coverage.scan_initial : ∀ (src : Slice U8) (pos : Usize),
+    initial.scan_initial src pos ⦃ r =>
+      token.specScan pos r = Spec.Rust.scanInitial (specSource src) pos.val ⦄ :=
+  @initial.scan_initial_spec
+
+theorem coverage.stream_token : ∀ (src : Slice U8) (header : Usize × Usize) (pos : Usize),
+    pos.val ≤ src.length →
+    stream.stream_token src header pos ⦃ r =>
+      stream.specStep pos r = Spec.Rust.streamToken (specSource src) (stream.specHeader header)
+        pos.val ⦄ :=
+  @stream.stream_token_spec
+
+theorem coverage.tokenize_initial_loop : ∀ (src : Slice U8) (header : Usize × Usize)
+    (ts : stream.Tokens) (pos remaining : Usize), src.length ≤ 0xFFFF_FFFF →
+    header.1.val ≤ header.2.val ∧ header.2.val ≤ src.length →
+    pos.val ≤ src.length → ts.val.length + remaining.val ≤ Usize.max →
+    stream.tokenize_initial_loop src header ts pos remaining ⦃ r =>
+      stream.compact r = stream.appendStream ts (Spec.Rust.streamFrom (specSource src)
+        (stream.specHeader header) pos.val remaining.val) ⦄ :=
+  @stream.tokenize_initial_loop_spec
+
+theorem coverage.tokenize_initial : ∀ (src : Slice U8) (limit : Usize),
+    stream.tokenize_initial src limit ⦃ r =>
+      stream.specOutput r = Spec.Rust.tokenizeInitial (specSource src) Usize.max limit.val ⦄ :=
+  @stream.tokenize_initial_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -182,6 +230,13 @@ structure Evidence where
   spec : Lean.Name
   correspondence : Option Correspondence
   tests : List String
+
+def delimiters : List Evidence :=
+  ["PUNCTUATION.31", "PUNCTUATION.32", "PUNCTUATION.46", "PUNCTUATION.47",
+   "PUNCTUATION.49", "PUNCTUATION.51"].map fun key =>
+    ⟨key, ``Spec.Rust.delimiter,
+     some ⟨``initial.delimiter, `Proofs.Rust.Initial, ``coverage.delimiter⟩,
+     ["initial::tests::six_delimiters"]⟩
 
 def lineComments : List Evidence :=
   ["COMMENT.1", "COMMENT.2", "COMMENT.3",
@@ -308,8 +363,34 @@ def evidence : List Evidence := [
     ["token::tests::compact_offsets", "token::tests::original_ranges_from_ends"]⟩,
   ⟨"helper.token_span", ``Spec.Rust.tokenSpan,
     some ⟨``token.token_span, `Proofs.Rust.Token, ``coverage.token_span⟩,
-    ["token::tests::original_ranges_from_ends"]⟩
-] ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++ (List.range 11).map fun i =>
+    ["token::tests::original_ranges_from_ends"]⟩,
+  ⟨"helper.ascii_word_byte", ``Spec.Rust.asciiWordByte,
+    some ⟨``word.ascii_word_byte, `Proofs.Rust.Word, ``coverage.ascii_word_byte⟩,
+    ["word::tests::every_ascii_word_pair"]⟩,
+  ⟨"helper.ascii_word_end_loop", ``Spec.Rust.asciiWordEnd,
+    some ⟨``word.ascii_word_end_loop, `Proofs.Rust.Word, ``coverage.ascii_word_end_loop⟩,
+    ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩,
+  ⟨"helper.ascii_word_end", ``Spec.Rust.asciiWordEnd,
+    some ⟨``word.ascii_word_end, `Proofs.Rust.Word, ``coverage.ascii_word_end⟩,
+    ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩,
+  ⟨"helper.scan_initial", ``Spec.Rust.scanInitial,
+    some ⟨``initial.scan_initial, `Proofs.Rust.Initial, ``coverage.scan_initial⟩,
+    ["initial::tests::six_delimiters", "initial::tests::function_tokens_through_eof",
+     "initial::tests::misses_and_comment_errors"]⟩,
+  ⟨"helper.stream_token", ``Spec.Rust.streamToken,
+    some ⟨``stream.stream_token, `Proofs.Rust.Collect, ``coverage.stream_token⟩,
+    ["stream::tests::lossless_function_and_all_smaller_budgets",
+     "stream::tests::validation_and_first_failure"]⟩,
+  ⟨"helper.tokenize_initial_loop", ``Spec.Rust.streamFrom,
+    some ⟨``stream.tokenize_initial_loop, `Proofs.Rust.Collect, ``coverage.tokenize_initial_loop⟩,
+    ["stream::tests::lossless_function_and_all_smaller_budgets",
+     "stream::tests::eof_and_long_streams"]⟩,
+  ⟨"helper.tokenize_initial", ``Spec.Rust.tokenizeInitial,
+    some ⟨``stream.tokenize_initial, `Proofs.Rust.Collect, ``coverage.tokenize_initial⟩,
+    ["stream::tests::lossless_function_and_all_smaller_budgets",
+     "stream::tests::validation_and_first_failure", "stream::tests::eof_and_long_streams"]⟩
+] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
+  (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
