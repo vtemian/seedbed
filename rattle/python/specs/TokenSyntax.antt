@@ -1,0 +1,93 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, alternatives, choose, group, alternative, none, atom, next, end, ahead
+from RattleGenerated.Prelude use List, true, false, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev kPass : Syntax Rule expr
+kPass = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwPass ↦ true | _ ↦ false ]) false
+abbrev kBreak : Syntax Rule expr
+kBreak = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwBreak ↦ true | _ ↦ false ]) false
+abbrev kContinue : Syntax Rule expr
+kContinue = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwContinue ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kDot : Syntax Rule expr
+kDot = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dot ↦ true | _ ↦ false ]) false
+abbrev kNewline : Syntax Rule expr
+kNewline = atom (λ t. elim t.kind [ | rt.token-TokenKind.Newline ↦ true | _ ↦ false ]) false
+abbrev kIndent : Syntax Rule expr
+kIndent = atom (λ t. elim t.kind [ | rt.token-TokenKind.Indent ↦ true | _ ↦ false ]) false
+abbrev kPlusEqual : Syntax Rule expr
+kPlusEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.PlusEqual ↦ true | _ ↦ false ]) false
+abbrev kMinEqual : Syntax Rule expr
+kMinEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.MinEqual ↦ true | _ ↦ false ]) false
+abbrev kStarEqual : Syntax Rule expr
+kStarEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.StarEqual ↦ true | _ ↦ false ]) false
+abbrev kAtEqual : Syntax Rule expr
+kAtEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.AtEqual ↦ true | _ ↦ false ]) false
+abbrev kSlashEqual : Syntax Rule expr
+kSlashEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.SlashEqual ↦ true | _ ↦ false ]) false
+abbrev kPercentEqual : Syntax Rule expr
+kPercentEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.PercentEqual ↦ true | _ ↦ false ]) false
+abbrev kAmperEqual : Syntax Rule expr
+kAmperEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.AmperEqual ↦ true | _ ↦ false ]) false
+abbrev kVbarEqual : Syntax Rule expr
+kVbarEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.VbarEqual ↦ true | _ ↦ false ]) false
+abbrev kCircumflexEqual : Syntax Rule expr
+kCircumflexEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.CircumflexEqual ↦ true | _ ↦ false ]) false
+abbrev kLeftShiftEqual : Syntax Rule expr
+kLeftShiftEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.LeftShiftEqual ↦ true | _ ↦ false ]) false
+abbrev kRightShiftEqual : Syntax Rule expr
+kRightShiftEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.RightShiftEqual ↦ true | _ ↦ false ]) false
+abbrev kDoubleStarEqual : Syntax Rule expr
+kDoubleStarEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.DoubleStarEqual ↦ true | _ ↦ false ]) false
+abbrev kDoubleSlashEqual : Syntax Rule expr
+kDoubleSlashEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.DoubleSlashEqual ↦ true | _ ↦ false ]) false
+
+unfoldable pub choices : List (Syntax Rule expr) → Syntax Rule alternatives
+choices [] = none
+choices (t ∷ ts) = alternative (group (next t end)) (choices ts)
+
+abbrev tokens : List (Syntax Rule expr) → Syntax Rule expr
+tokens ts = choose (choices ts)
+
+abbrev comment : Syntax Rule expr
+comment =
+    let absent = choose none in
+    let suite = group (next kNewline (next kIndent end)) in
+    choose (alternative (group (next kNewline (next absent (next (ahead true suite) end))))
+        (alternative (group (next absent end)) none))
+
+abbrev pub Checked : Rule → Type 0
+Checked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) =
+    py.body py.r_pass_stmt ≡ tokens [ kPass ]
+Checked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) =
+    py.body py.r_break_stmt ≡ tokens [ kBreak ]
+Checked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) =
+    py.body py.r_continue_stmt ≡ tokens [ kContinue ]
+Checked (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) =
+    py.body py.r_t_lookahead ≡ tokens [ kLpar, kLsqb, kDot ]
+Checked (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) =
+    py.body py.r_func_type_comment ≡ comment
+Checked (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) =
+    py.body py.r_augassign ≡ tokens [ kPlusEqual, kMinEqual, kStarEqual, kAtEqual, kSlashEqual,
+        kPercentEqual, kAmperEqual, kVbarEqual, kCircumflexEqual, kLeftShiftEqual, kRightShiftEqual,
+        kDoubleStarEqual, kDoubleSlashEqual ]
+Checked _ = ⊥
+
+pub keywords : Checked py.r_pass_stmt × Checked py.r_break_stmt × Checked py.r_continue_stmt
+unfolding choices
+keywords = (refl, refl, refl)
+
+pub leaves : Checked py.r_t_lookahead × Checked py.r_func_type_comment
+unfolding choices
+leaves = (refl, refl)
+
+pub augmented : Checked py.r_augassign
+unfolding choices
+augmented = refl
