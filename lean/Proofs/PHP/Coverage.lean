@@ -1,5 +1,5 @@
+import Proofs.PHP.Echo
 import Proofs.PHP.Html
-import Proofs.PHP.Whitespace
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -48,6 +48,22 @@ theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
     whitespace.whitespace_end src pos ⦃ r => r.val = Spec.PHP.whitespaceEnd (specSource src) pos.val ⦄ :=
   @whitespace.whitespace_end_spec
 
+theorem coverage.boundary : ∀ (src : Slice U8) (pos : Usize),
+    initial.boundary src pos ⦃ r => r = Spec.PHP.Initial.boundary ((specSource src).drop pos.val) ⦄ :=
+  @initial.boundary_spec
+
+theorem coverage.letter : ∀ (b lower : U8),
+    initial.letter b lower ⦃ r => r = decide (b.val ||| 32 = lower.val) ⦄ :=
+  @initial.letter_spec
+
+theorem coverage.echo_word : ∀ (src : Slice U8) (pos : Usize),
+    initial.echo_word src pos ⦃ r => r = Spec.PHP.Initial.echoWord ((specSource src).drop pos.val) ⦄ :=
+  @initial.echo_word_spec
+
+theorem coverage.echo_keyword : ∀ (src : Slice U8) (pos : Usize),
+    initial.echo_keyword src pos ⦃ r => r = Spec.PHP.Initial.echoKeyword ((specSource src).drop pos.val) ⦄ :=
+  @initial.echo_keyword_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -70,7 +86,11 @@ run_cmd do
       (``tags.opening, ``coverage.opening, `Proofs.PHP.Opening),
       (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html),
       (``whitespace.space, ``coverage.space, `Proofs.PHP.Whitespace),
-      (``whitespace.whitespace_end, ``coverage.whitespace_end, `Proofs.PHP.Whitespace)] do
+      (``whitespace.whitespace_end, ``coverage.whitespace_end, `Proofs.PHP.Whitespace),
+      (``initial.boundary, ``coverage.boundary, `Proofs.PHP.Echo),
+      (``initial.letter, ``coverage.letter, `Proofs.PHP.Echo),
+      (``initial.echo_word, ``coverage.echo_word, `Proofs.PHP.Echo),
+      (``initial.echo_keyword, ``coverage.echo_keyword, `Proofs.PHP.Echo)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -82,7 +102,7 @@ run_cmd do
     checkProof witness
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
-      ``whitespace.whitespace_end_progress] do
+      ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span] do
     checkProof decl
 
 end seedbed_php
