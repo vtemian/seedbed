@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
 use Rattle.seedbed_typescript.specs.InferResult as infer-result
 use Rattle.seedbed_typescript.specs.SeriesResult as series-result
 use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
+from Rattle.seedbed_typescript.specs.Grammar use frame-compose
 use Rattle.seedbed_typescript.specs.QualifiedResult as qualified-result
 use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
 use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
@@ -225,6 +226,15 @@ parser-types-parse_reference-returns-clause-compiler known = λ _.
     let d = links.reference-run (parser-types-parse_reference-returns-clause-derivation known) in
     references.derive d.0 d.1
 
+pub parser-types-parse_reference-prove-then-imported-2 :
+    needs.parser-types-parse_reference-prove-then-imported-2-goal
+parser-types-parse_reference-prove-then-imported-2 known =
+    (known.borrow-parse_type.new, known.prove-then-imported,
+        elim known.if-eat.branch [
+          | inl attributes ↦ inr (known.borrow-eat-then-imported.new, grind, grind, grind)
+          | inr absent ↦ inl (grind, grind)
+        ])
+
 pub parser-types-parse_reference-prove-2 :
     needs.parser-types-parse_reference-prove-2-goal
 parser-types-parse_reference-prove-2 known =
@@ -242,15 +252,31 @@ parser-types-parse_reference-prove-3 known =
           | inr absent ↦ inl (grind)
         ])
 
+pub parser-types-parse_reference-prove-4 :
+    needs.parser-types-parse_reference-prove-4-goal
+parser-types-parse_reference-prove-4 known =
+    let a = known.args.p.old in
+    let start = frame-compose {cap = 256} {a = a} {b = known.borrow-eat.new} {c = known.borrow-eat-2.new}
+        known.eat-query.ensures.frame known.eat-imported.ensures.frame in
+    let source = frame-compose {cap = 256} {a = a} {b = known.borrow-eat-2.new} {c = known.if-imported.p}
+        start (grind only (known.if-imported.branch, with_elements)) in
+    frame-compose {cap = 256} {a = a} {b = known.if-imported.p} {c = known.after-if-not-imported.p}
+        source (grind only (known.after-if-not-imported.branch, with_elements))
+
 pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame :
     needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame-goal
 parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame known =
-    grind with_elements steps 8000000
+    rw known.end-p (frame-compose {cap = 256} {a = known.args.p.old} {b = known.after-if-not-imported.p}
+        {c = known.borrow-parse_type_arguments.new} known.prove-4 known.parse_type_arguments.ensures.frame)
 
 pub parser-types-parse_reference-returns-clause-frame :
     needs.parser-types-parse_reference-returns-clause-frame-goal
 parser-types-parse_reference-returns-clause-frame known =
-    grind with_elements steps 8000000
+    let a = known.args.p.old in
+    let args = frame-compose {cap = 256} {a = a} {b = known.after-if-not-imported.p} {c = known.after-if-not-line.p}
+        known.prove-4 (grind only (known.after-if-not-line.branch, with_elements)) in
+    frame-compose {cap = 256} {a = a} {b = known.after-if-not-line.p} {c = known.args.p.new}
+        args known.finish.ensures.frame
 
 pub parser-types-infer_bound-returns-then-not-eat-clause-derivation :
     needs.parser-types-infer_bound-returns-then-not-eat-clause-derivation-goal

@@ -1178,6 +1178,7 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step
         entity_name(p, false, if imported || !query { 1110 } else { 1003 })?;
     }
     prove! { modules.ReferenceBase links.NamedType args.p.old query imported p.old };
+    prove! { grammar.Frame args.p.old p.old };
     if !p.line && (p.at(LESS_THAN) || (imported || !query) && p.at(LESS_THAN_LESS_THAN)) {
         parse_type_arguments(p)?;
     }
