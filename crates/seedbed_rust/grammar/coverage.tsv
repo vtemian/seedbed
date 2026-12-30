@@ -268,9 +268,9 @@ OUTER_BLOCK_DOC.g2.2	Spec.Rust.blockComment	seedbed_rust.block.block_comment	see
 BLOCK_CHAR.1	Spec.Rust.blockComment	seedbed_rust.block.block_comment	seedbed_rust.block.block_comment_spec	block::tests::block_openers_and_doc_styles,block::tests::first_block_error,block::tests::nested_and_overlapping_pairs
 BLOCK_CHAR.g2.1	Spec.Rust.blockComment	seedbed_rust.block.block_comment	seedbed_rust.block.block_comment_spec	block::tests::block_openers_and_doc_styles,block::tests::first_block_error,block::tests::nested_and_overlapping_pairs
 BLOCK_CHAR.g2.2	Spec.Rust.blockComment	seedbed_rust.block.block_comment	seedbed_rust.block.block_comment_spec	block::tests::block_openers_and_doc_styles,block::tests::first_block_error,block::tests::nested_and_overlapping_pairs
-BLOCK_COMMENT_OR_DOC.1	-	-	-	-
-BLOCK_COMMENT_OR_DOC.2	-	-	-	-
-BLOCK_COMMENT_OR_DOC.3	-	-	-	-
+BLOCK_COMMENT_OR_DOC.1	Spec.Rust.blockEnd	seedbed_rust.block.block_end	seedbed_rust.block.block_end_spec	block::tests::resume_after_each_nested_style,block::tests::first_balanced_close
+BLOCK_COMMENT_OR_DOC.2	Spec.Rust.blockEnd	seedbed_rust.block.block_end	seedbed_rust.block.block_end_spec	block::tests::resume_after_each_nested_style,block::tests::first_balanced_close
+BLOCK_COMMENT_OR_DOC.3	Spec.Rust.blockEnd	seedbed_rust.block.block_end	seedbed_rust.block.block_end_spec	block::tests::resume_after_each_nested_style,block::tests::first_balanced_close
 CHAR.1	Spec.Rust.readCharacter	seedbed_rust.input.read_character	seedbed_rust.input.read_character_spec	input::tests::normalized_scalars_keep_original_offsets
 ASCII.1	-	-	-	-
 NUL.1	-	-	-	-

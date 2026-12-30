@@ -2,6 +2,7 @@ import Proofs.Rust.Block
 import Proofs.Rust.Character
 import Proofs.Rust.Input
 import Proofs.Rust.Line
+import Proofs.Rust.Nesting
 import Proofs.Rust.Source
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
@@ -160,6 +161,12 @@ def blockComments : List Evidence :=
      ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error",
       "block::tests::nested_and_overlapping_pairs"]⟩
 
+def nestedBlocks : List Evidence :=
+  ["BLOCK_COMMENT_OR_DOC.1", "BLOCK_COMMENT_OR_DOC.2", "BLOCK_COMMENT_OR_DOC.3"].map fun key =>
+    ⟨key, ``Spec.Rust.blockEnd,
+     some ⟨``block.block_end, `Proofs.Rust.Block, ``coverage.block_end⟩,
+     ["block::tests::resume_after_each_nested_style", "block::tests::first_balanced_close"]⟩
+
 def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
     some ⟨``input.read_byte, `Proofs.Rust.Input, ``coverage.read_byte⟩,
@@ -232,7 +239,7 @@ def evidence : List Evidence := [
   ⟨"helper.block_style", ``Spec.Rust.blockStyle,
     some ⟨``block.block_style, `Proofs.Rust.Block, ``coverage.block_style⟩,
     ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩
-] ++ lineComments ++ blockComments ++ (List.range 11).map fun i =>
+] ++ lineComments ++ blockComments ++ nestedBlocks ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩

@@ -88,6 +88,18 @@ mod tests {
     }
 
     #[test]
+    fn resume_after_each_nested_style() {
+        let src = b"/* /*!*/ /**x*/ /**/ */";
+        assert!(matches!(block_comment(src, 3), Ok(Some((Inner, 8)))));
+        assert!(matches!(block_comment(src, 9), Ok(Some((Outer, 15)))));
+        assert!(matches!(block_comment(src, 16), Ok(Some((Ordinary, 20)))));
+        for start in [2, 8, 15, 20] {
+            assert_eq!(block_end(src, start), Some(src.len()));
+            assert_eq!(block_end(&src[..21], start), None);
+        }
+    }
+
+    #[test]
     fn first_block_error() {
         for src in ["/*", "/***", "/*/", "/*/*/", "/* /* */"] {
             let result = block_comment(src.as_bytes(), 0);
