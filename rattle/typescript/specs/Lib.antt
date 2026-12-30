@@ -564,6 +564,9 @@ pub mod TypeBodyResult
 pub mod MappedGrammar
 pub mod MappedCorrespondence
 pub mod MappedResult
+pub mod ObjectTypeGrammar
+pub mod ObjectTypeCorrespondence
+pub mod ObjectTypeResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar
