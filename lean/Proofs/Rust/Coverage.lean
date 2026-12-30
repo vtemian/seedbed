@@ -1,5 +1,6 @@
 import Proofs.Rust.Block
 import Proofs.Rust.Character
+import Proofs.Rust.Collect
 import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
@@ -198,6 +199,27 @@ theorem coverage.scan_initial : ∀ (src : Slice U8) (pos : Usize),
       token.specScan pos r = Spec.Rust.scanInitial (specSource src) pos.val ⦄ :=
   @initial.scan_initial_spec
 
+theorem coverage.stream_token : ∀ (src : Slice U8) (header : Usize × Usize) (pos : Usize),
+    pos.val ≤ src.length →
+    stream.stream_token src header pos ⦃ r =>
+      stream.specStep pos r = Spec.Rust.streamToken (specSource src) (stream.specHeader header)
+        pos.val ⦄ :=
+  @stream.stream_token_spec
+
+theorem coverage.tokenize_initial_loop : ∀ (src : Slice U8) (header : Usize × Usize)
+    (ts : stream.Tokens) (pos remaining : Usize), src.length ≤ 0xFFFF_FFFF →
+    header.1.val ≤ header.2.val ∧ header.2.val ≤ src.length →
+    pos.val ≤ src.length → ts.val.length + remaining.val ≤ Usize.max →
+    stream.tokenize_initial_loop src header ts pos remaining ⦃ r =>
+      stream.compact r = stream.appendStream ts (Spec.Rust.streamFrom (specSource src)
+        (stream.specHeader header) pos.val remaining.val) ⦄ :=
+  @stream.tokenize_initial_loop_spec
+
+theorem coverage.tokenize_initial : ∀ (src : Slice U8) (limit : Usize),
+    stream.tokenize_initial src limit ⦃ r =>
+      stream.specOutput r = Spec.Rust.tokenizeInitial (specSource src) Usize.max limit.val ⦄ :=
+  @stream.tokenize_initial_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -355,9 +377,18 @@ def evidence : List Evidence := [
     some ⟨``initial.scan_initial, `Proofs.Rust.Initial, ``coverage.scan_initial⟩,
     ["initial::tests::six_delimiters", "initial::tests::function_tokens_through_eof",
      "initial::tests::misses_and_comment_errors"]⟩,
-  ⟨"helper.stream_token", ``Spec.Rust.streamToken, none, []⟩,
-  ⟨"helper.tokenize_initial_loop", ``Spec.Rust.streamFrom, none, []⟩,
-  ⟨"helper.tokenize_initial", ``Spec.Rust.tokenizeInitial, none, []⟩
+  ⟨"helper.stream_token", ``Spec.Rust.streamToken,
+    some ⟨``stream.stream_token, `Proofs.Rust.Collect, ``coverage.stream_token⟩,
+    ["stream::tests::lossless_function_and_all_smaller_budgets",
+     "stream::tests::validation_and_first_failure"]⟩,
+  ⟨"helper.tokenize_initial_loop", ``Spec.Rust.streamFrom,
+    some ⟨``stream.tokenize_initial_loop, `Proofs.Rust.Collect, ``coverage.tokenize_initial_loop⟩,
+    ["stream::tests::lossless_function_and_all_smaller_budgets",
+     "stream::tests::eof_and_long_streams"]⟩,
+  ⟨"helper.tokenize_initial", ``Spec.Rust.tokenizeInitial,
+    some ⟨``stream.tokenize_initial, `Proofs.Rust.Collect, ``coverage.tokenize_initial⟩,
+    ["stream::tests::lossless_function_and_all_smaller_budgets",
+     "stream::tests::validation_and_first_failure", "stream::tests::eof_and_long_streams"]⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

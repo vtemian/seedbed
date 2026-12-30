@@ -64,6 +64,10 @@ def specEntry (t : Token) : Spec.Rust.TokenKind × Nat := (specKind t.kind, t.st
 def specIssue : LexIssue → Spec.Rust.LexIssue
   | .BareCr => .bareCr
   | .Unterminated style => .unterminated (line.specStyle style)
+  | .InvalidUtf8 => .invalidUtf8
+  | .Unsupported => .unsupported
+  | .SourceTooLong => .sourceTooLong
+  | .TokenLimit => .tokenLimit
 
 def specError (e : LexError) : Spec.Rust.LexError :=
   ⟨specIssue e.issue, e.start.val, e.stop.val⟩

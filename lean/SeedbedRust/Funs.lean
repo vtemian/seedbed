@@ -854,8 +854,50 @@ def shebang.source_prefix
     ok (core.result.Result.Ok (start, i))
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
 
+/-- [seedbed_rust::stream::stream_token]:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 6:0-32:1 -/
+def stream.stream_token
+  (src : Slice Std.U8) (header : (Std.Usize × Std.Usize)) (pos : Std.Usize) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) token.LexError)
+  := do
+  let (i, i1) := header
+  if pos < i
+  then ok (core.result.Result.Ok (token.TokenKind.Bom, i))
+  else
+    if pos < i1
+    then ok (core.result.Result.Ok (token.TokenKind.Shebang, i1))
+    else
+      let r ← initial.scan_initial src pos
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          let r1 ← input.read_character src pos
+          match r1 with
+          | core.result.Result.Ok o =>
+            match o with
+            | none =>
+              let i2 ← pos + 1#usize
+              ok (core.result.Result.Err
+                { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2
+                })
+            | some p =>
+              let (_, stop) := p
+              ok (core.result.Result.Err
+                { issue := token.LexIssue.Unsupported, start := pos, stop })
+          | core.result.Result.Err _ =>
+            let i2 ← pos + 1#usize
+            ok (core.result.Result.Err
+              { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2 })
+        | some token => ok (core.result.Result.Ok token)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (token.TokenKind × Std.Usize) (core.convert.FromSame token.LexError)
+          residual
+
 /-- [seedbed_rust::token::pack_token]:
-    Source: 'crates/seedbed_rust/src/token.rs', lines 36:0-41:1
+    Source: 'crates/seedbed_rust/src/token.rs', lines 40:0-45:1
     Visibility: public -/
 def token.pack_token
   (kind : token.TokenKind) (stop : Std.Usize) :
@@ -866,8 +908,78 @@ def token.pack_token
   | core.result.Result.Ok stop1 => ok (some { kind, stop := stop1 })
   | core.result.Result.Err _ => ok none
 
+/-- [seedbed_rust::stream::tokenize_initial]: loop 0:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 60:4-82:5
+    Visibility: public -/
+@[rust_loop]
+def stream.tokenize_initial_loop
+  (src : Slice Std.U8) (header : (Std.Usize × Std.Usize))
+  (tokens : alloc.vec.Vec token.Token) (pos : Std.Usize)
+  (remaining : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec token.Token) token.LexError)
+  := do
+  if remaining = 0#usize
+  then
+    ok (core.result.Result.Err
+      { issue := token.LexIssue.TokenLimit, start := pos, stop := pos })
+  else
+    let r ← stream.stream_token src header pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (kind, stop) := val
+      let o ← token.pack_token kind stop
+      match o with
+      | none =>
+        let i := Slice.len src
+        ok (core.result.Result.Err
+          { issue := token.LexIssue.SourceTooLong, start := 0#usize, stop := i
+          })
+      | some token =>
+        let tokens1 ← alloc.vec.Vec.push tokens token
+        let i := Slice.len src
+        if pos = i
+        then ok (core.result.Result.Ok tokens1)
+        else
+          let remaining1 ← remaining - 1#usize
+          stream.tokenize_initial_loop src header tokens1 stop remaining1
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (alloc.vec.Vec token.Token) (core.convert.FromSame token.LexError)
+        residual
+partial_fixpoint
+
+/-- [seedbed_rust::stream::tokenize_initial]:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 34:0-83:1
+    Visibility: public -/
+def stream.tokenize_initial
+  (src : Slice Std.U8) (limit : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec token.Token) token.LexError)
+  := do
+  let i := Slice.len src
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+  match r with
+  | core.result.Result.Ok _ =>
+    let r1 ← shebang.source_prefix src
+    match r1 with
+    | core.result.Result.Ok «prefix» =>
+      let max_tokens ← core.num.Usize.MAX / 32#usize
+      let remaining ← if limit < max_tokens
+                        then ok limit
+                        else ok max_tokens
+      stream.tokenize_initial_loop src «prefix» (alloc.vec.Vec.new
+        token.Token) 0#usize remaining
+    | core.result.Result.Err start =>
+      let i1 ← start + 1#usize
+      ok (core.result.Result.Err
+        { issue := token.LexIssue.InvalidUtf8, start, stop := i1 })
+  | core.result.Result.Err _ =>
+    let i1 := Slice.len src
+    ok (core.result.Result.Err
+      { issue := token.LexIssue.SourceTooLong, start := 0#usize, stop := i1 })
+
 /-- [seedbed_rust::token::token_span]:
-    Source: 'crates/seedbed_rust/src/token.rs', lines 44:0-58:1
+    Source: 'crates/seedbed_rust/src/token.rs', lines 48:0-62:1
     Visibility: public -/
 def token.token_span
   (tokens : Slice token.Token) (index : Std.Usize) :

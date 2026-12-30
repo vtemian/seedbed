@@ -64,15 +64,19 @@ structure input.ByteStep where
   next : Std.Usize
 
 /-- [seedbed_rust::token::LexIssue]
-    Source: 'crates/seedbed_rust/src/token.rs', lines 24:0-27:1
+    Source: 'crates/seedbed_rust/src/token.rs', lines 24:0-31:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.LexIssue where
 | BareCr : token.LexIssue
 | Unterminated : line.CommentStyle → token.LexIssue
+| InvalidUtf8 : token.LexIssue
+| Unsupported : token.LexIssue
+| SourceTooLong : token.LexIssue
+| TokenLimit : token.LexIssue
 
 /-- [seedbed_rust::token::LexError]
-    Source: 'crates/seedbed_rust/src/token.rs', lines 29:0-33:1
+    Source: 'crates/seedbed_rust/src/token.rs', lines 33:0-37:1
     Visibility: public -/
 structure token.LexError where
   issue : token.LexIssue
