@@ -72,6 +72,8 @@ pub mod KeywordDispatch
 pub mod KeywordExamples
 pub mod KeywordGrammar
 pub mod Keywords
+pub mod Language
+pub mod LanguageFile
 pub mod LeafExamples
 pub mod LeafRules
 pub mod LexerStep
