@@ -716,6 +716,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.JavaScript.File, `seedbed_typescript.coverage.javascript_file_view⟩,
    ⟨none, `seedbed_typescript.parser.full.javascript.source.javascript_sufficient_depth_spec,
     `Proofs.TypeScript.JavaScript.File, `seedbed_typescript.coverage.javascript_sufficient_depth⟩,
+   ⟨none, `seedbed_typescript.parser.full.javascript.module_syntax.javascript_module_run_spec,
+    `Proofs.TypeScript.JavaScript.ModuleSyntax, `seedbed_typescript.coverage.javascript_module_run⟩,
    ⟨none, `seedbed_typescript.parser.full.pragma.issues_spec, `Proofs.TypeScript.Parser.FullPragma,
     `seedbed_typescript.coverage.issues⟩,
    ⟨none, `seedbed_typescript.parser.full.pragma.first_spec, `Proofs.TypeScript.Parser.FullPragma,

@@ -80,6 +80,7 @@ import Proofs.TypeScript.JavaScript.Annotation
 import Proofs.TypeScript.JavaScript.Driver
 import Proofs.TypeScript.JavaScript.File
 import Proofs.TypeScript.JavaScript.FileKind
+import Proofs.TypeScript.JavaScript.ModuleSyntax
 import Proofs.TypeScript.Parser.FullPragma
 import Proofs.TypeScript.Parser.FullFileModule
 import Proofs.TypeScript.Parser.FullFileReadSelected
@@ -805,6 +806,13 @@ theorem coverage.javascript_sufficient_depth : ∀ (src : Slice U8) (kind : File
     (_ : parser.driver.memory.sufficient_depth (Slice.len src) = ok (some depth)),
     source.parse_source_file src kind base depth ⦃ r => r ≠ .Err (.Parse .Exhausted) ⦄ :=
   @source.javascript_sufficient_depth_spec
+
+open parser.full.javascript parser.full.check_stack Spec.TypeScript in
+theorem coverage.javascript_module_run : ∀ (src : Slice U8) (x : source.SourceFile) (limit : Usize)
+    (root : Full.Node) (_ : x.tree (specSource src) = some root),
+    module_syntax.run x limit ⦃ r => PostFor JavaScript.checkAlternatives limit.val
+      (root.visits []) (JavaScript.ModuleSyntax.check root) r ⦄ :=
+  @module_syntax.javascript_module_run_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

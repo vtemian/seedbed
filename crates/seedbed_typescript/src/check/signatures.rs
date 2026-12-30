@@ -40,7 +40,7 @@ pub(super) fn parent(path: &Stack, distance: usize) -> Option<Handle> {
     None
 }
 
-pub(super) fn has(file: &SourceFile, node: Handle, key: usize) -> bool {
+pub(crate) fn has(file: &SourceFile, node: Handle, key: usize) -> bool {
     first(file, node, key).is_some()
 }
 

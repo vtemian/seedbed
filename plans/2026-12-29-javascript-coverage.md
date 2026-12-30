@@ -13,7 +13,7 @@ TypeScript coverage alone does not close it.
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
-| Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | Open | Open | Lean examples for eight forms, ordinary names, UTF-8 ranges, competing errors and TS/TSX |
+| Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | `module_syntax::run` | `javascript_module_run_spec` | Lean and Rust for eight forms, ordinary names, UTF-8 ranges and competing errors. Lean for TS/TSX and Rust for capacity |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
 | Expressions, patterns and JSX | Open | Open | Open | Open |
@@ -175,6 +175,14 @@ The [examples](../lean/Spec/TypeScript/JavaScript/ModuleExamples.lean)
 include both spellings of `type as`, a multibyte alias range, a later
 parse error and successful checked TypeScript files. Import-equals
 declarations, module placement and the remaining restrictions are open.
+
+Call [`javascript::module_syntax::run`](../crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs)
+on a parsed JavaScript file with a limit on the number of enclosing
+nodes. `Ok(None)` means this group found no violation. `Ok(Some(issue))`
+contains the priority and byte range. `Err(Limit::Capacity)` means a
+reachable path exceeded the limit, even if a shallower declaration
+already failed. The [proof](../lean/Proofs/TypeScript/JavaScript/ModuleSyntax.lean)
+relates the translated visitor to the minimum over the whole source tree.
 
 ## External evidence still needed
 

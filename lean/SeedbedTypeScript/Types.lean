@@ -3278,7 +3278,7 @@ structure parser.reader.Ahead where
   token : core.result.Result token.Token error.LexError
 
 /-- [seedbed_typescript::parser::full::javascript::SourceType]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 16:0-19:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:0-20:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.SourceType where
@@ -6348,8 +6348,13 @@ inductive parser.full.file.Next where
   parser.full.file.Next
 | End : text.Span → parser.full.file.Next
 
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::Modules]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 66:0-68:1 -/
+structure parser.full.javascript.module_syntax.Modules where
+  file : parser.full.source_file.SourceFile
+
 /-- [seedbed_typescript::parser::full::javascript::FileKind]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 22:0-27:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 23:0-28:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.FileKind where

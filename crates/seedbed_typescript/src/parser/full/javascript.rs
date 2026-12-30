@@ -8,6 +8,7 @@ use crate::scanner::utf8::validate_utf8;
 use crate::text::Span;
 use crate::token::Mode;
 
+pub mod module_syntax;
 mod source;
 
 pub use source::{SourceFile, parse_source_file};
