@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { decode, encode } from './batch.mjs'
+import { originalRange, outcome } from './test262.mjs'
 import { featureGroups, variants } from './test262_cases.mjs'
 
 const groups = featureGroups(`## Proposed language features
@@ -50,3 +52,30 @@ for (const header of ['flags: [onlyStrict, noStrict]', 'flags: [module, onlyStri
 }
 assert.throws(() => variants('missing', Buffer.from('1'), groups))
 assert.throws(() => variants('utf8', Buffer.from([255]), groups))
+
+const source = { id: 'case.js', goal: 'script', bytes: Buffer.from('π\n') }
+assert.equal(Buffer.concat(encode(source)).toString(), 'case.js\tscript\t3\nπ\n')
+assert.throws(() => encode({ ...source, id: 'case.ts' }))
+assert.throws(() => encode({ ...source, id: 'a\nb.js' }))
+assert.throws(() => encode({ ...source, goal: 'auto' }))
+assert.deepEqual(decode('ok\t3\t2\nsyntax\t2\n', [source, source]), [
+  { kind: 'ok', stop: 3, tokens: 2 }, { kind: 'syntax', start: 2 },
+])
+for (const line of ['ok\t3\t0\n', 'ok\t2\t1\n', 'syntax\t4\n', 'syntax\t2',
+  'check\t352\t2\t1\n', 'syntax\t1\nmiss\n', 'unknown\n', '']) {
+  assert.throws(() => decode(line, [source]))
+}
+for (const line of ['lexical\tinvalidUtf8\t1', 'syntax\t3', 'check\t352\t1\t2']) {
+  const [answer] = decode(line + '\n', [source])
+  assert.equal(outcome(original.negative, answer), 'rejected')
+  for (const phase of ['runtime', 'resolution']) assert.equal(outcome({ phase }, answer), 'unexpectedRejection')
+}
+for (const kind of ['driver', 'limit', 'miss', 'pending']) {
+  assert.equal(outcome(original.negative, { kind }), 'unresolved')
+  assert.equal(outcome(null, { kind }), 'unresolved')
+}
+assert.equal(outcome(original.negative, { kind: 'ok' }), 'unexpectedAcceptance')
+assert.equal(outcome({ phase: 'runtime' }, { kind: 'ok' }), 'accepted')
+assert.deepEqual(originalRange(14, { start: 16, stop: 17 }), [2, 3])
+assert.deepEqual(originalRange(14, { start: 14 }), [0, 0])
+assert.equal(originalRange(14, { start: 0 }), null)

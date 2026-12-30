@@ -241,8 +241,7 @@ allow JSX in JS mode. The 92 Preact JS files that Seedbed rejected all
 contained JSX and passed in Seedbed's JSX mode. In 73 files the syntax
 offset matched a JSX root's UTF-8 start. The other 19 offsets need review.
 These probes cover acceptance and compiler version differences. Exact
-Rust and Lean trees, committed tokens, later diagnostics and test262 remain
-separate work.
+Rust and Lean trees, committed tokens and later diagnostics remain separate work.
 
 ## Shared TypeScript performance
 
@@ -288,4 +287,39 @@ proposal variants and the 957 additional variants tagged
 The suite lists resource management as standard. Its declaration syntax
 appears in the [2027 draft](https://tc39.es/ecma262/multipage/ecmascript-language-statements-and-declarations.html)
 and is absent from the [2026 grammar](https://tc39.es/ecma262/2026/multipage/ecmascript-language-statements-and-declarations.html).
-No unknown feature tags occurred. These counts describe the inputs only.
+No unknown feature tags occurred.
+
+## Parsing test262
+
+After `make ts-tools`, run `make js-test262 TEST262=/path/to/test262`.
+Add `JS_REPORT=/path/to/new.jsonl` for one row per variant. The report
+includes the path, flags, feature tags, expected phase and type, actual
+stage, input length and outcome. Offsets in `result` index the parser
+input. The optional `range` refers to the original bytes before inserting
+a directive. A point error uses the same byte for both endpoints.
+
+The [runner](../tools/typescript/javascript/test262.mjs) measures agreement
+on acceptance. It reports differences and fails on unknown groups,
+malformed responses and unresolved cases. Lexical errors, syntax errors
+and later source checks can all satisfy a parse negative. A match does
+not establish that the refusal had the intended cause. The driver has a
+2 GiB address-space limit and a 90 second timeout per batch. A signal
+or timeout splits the batch down to individual cases with a 20 second
+timeout. No test source, fixture or harness code runs.
+
+The first Spark run used the release driver from `e1b67fab` and the
+test262 revision above. It produced 103,970 distinct path and variant
+pairs, without resource failures.
+
+| Group | Expected acceptance observed | Expected rejection observed | Unexpected acceptance | Unexpected rejection |
+|---|---:|---:|---:|---:|
+| Standard | 89,442 | 2,260 | 6,114 | 137 |
+| Proposal | 4,596 | 174 | 290 | 0 |
+| Later resource declarations | 830 | 14 | 113 | 0 |
+
+Of the 137 standard cases rejected unexpectedly, 40 failed lexically
+and 97 failed in the parser. The two class directories account for 72
+of these and 2,168 unexpected acceptances. Open cases include class
+fields named `get` before a line break, strict directives with non-simple
+parameters, assignment targets, regular expressions, Unicode 16 and 17
+identifier characters and HTML comments in Scripts.
