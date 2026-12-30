@@ -18,6 +18,9 @@ pub mod ControlActions
 pub mod ControlResults
 pub mod ControlShapes
 pub mod Declaration
+pub mod DefinitionActions
+pub mod DefinitionResults
+pub mod DefinitionShapes
 pub mod DelimiterExamples
 pub mod Delimiters
 pub mod DisplayActions
