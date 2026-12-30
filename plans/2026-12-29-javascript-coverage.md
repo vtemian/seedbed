@@ -12,7 +12,8 @@ TypeScript coverage alone does not close it.
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
-| Annotations and type-only imports | Open | Open | Open | Open |
+| Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
+| Type-only imports and exports | Open | Open | Open | Open |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
 | Expressions, patterns and JSX | Open | Open | Open | Open |
@@ -88,6 +89,26 @@ stack pushes and pops. The original TS and TSX entry still has its full
 Other typed syntax and the interaction between JSX attributes and generic
 arrow lookahead still need separate treatment. The file entry will supply
 the initial await context and require EOF.
+
+## Required type operands
+
+The JavaScript grammar declines the shared `type` rule. After an annotation
+colon, the enclosing rule requires a type, so the miss becomes a parse error
+at the byte after the colon. The same mechanism rejects the type operand of
+`as` and `satisfies`. A speculative arrow can still roll back. In
+`a ? b ? (x) : y => z : c` the arrow begins at byte 14 on the false side
+of the inner conditional. The tests also keep labels, object keys and
+binding renames distinct from annotations.
+
+The [Lean examples](../lean/Spec/TypeScript/JavaScript/AnnotationExamples.lean)
+and [Rust proofs](../lean/Proofs/TypeScript/JavaScript/Annotation.lean) cover
+the file rule on `const 𐐀: T = 1` for both JavaScript goals and scanner modes
+at depth 128. It reports byte 11 or a capacity failure. The TypeScript file
+rule accepts the 17 bytes. Both compiler versions in JS mode recover a tree
+and issue TS8010 later on the type at bytes 12–13. The compiler's diagnostic
+phase and range differ from the grammar's required-operand failure.
+Forms that require no type operand, including optional parameter markers
+and type-only module clauses, still need their own checks.
 
 ## External evidence still needed
 

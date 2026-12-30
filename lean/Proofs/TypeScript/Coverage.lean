@@ -76,6 +76,7 @@ import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.FullFileName
+import Proofs.TypeScript.JavaScript.Annotation
 import Proofs.TypeScript.JavaScript.Driver
 import Proofs.TypeScript.JavaScript.FileKind
 import Proofs.TypeScript.Parser.FullPragma
@@ -757,6 +758,31 @@ theorem coverage.typescript_call : ∀ (src : Slice U8) (s : parser.full.Parser)
     parser.driver.probe_incremental src s q (.Node .Expression) ⦃ r out =>
       parser.full.javascript.ExpressionView (specSource src) s r out JavaScript.Angle.call ⦄ :=
   @parser.full.javascript.typescript_call_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_typed_miss : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (k : parser.rule.Rule) (goal : parser.full.javascript.SourceType)
+    (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : parser.driver.EntryContext (specSource src) s (parser.rule.decode k) q.context ctx)
+    (_ : JavaScript.typedOnly (parser.rule.decode k) = true) (d : Nat) (_ : q.depth.val = d + 1)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q k goal ⦃ r out =>
+      parser.dispatch.CompletePost
+        (parser.driver.EntryRel (specSource src) q.pos.val (parser.rule.decode k)) s r out
+        (.fail .miss) ⦄ :=
+  @parser.full.javascript.javascript_typed_miss_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_binding_error : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (goal : parser.full.javascript.SourceType)
+    (_ : specSource src = JavaScript.Annotation.binding) (_ : q.pos.val = 0)
+    (_ : q.depth.val = 128) (_ : q.context = parser.full.project (.root (specMode s.mode)))
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q (.Items .File) goal ⦃ r out =>
+      (∃ p : Usize, r = .Err (.Parse (.SyntaxError p)) ∧ p.val = 11) ∨
+      (r = .Err (.Parse .TooLarge) ∧
+        (U32.max < out.nodes.val.length ∨ Usize.max ≤ out.log.slots.val.length)) ⦄ :=
+  @parser.full.javascript.javascript_binding_error_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

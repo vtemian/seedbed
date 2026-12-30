@@ -187415,26 +187415,34 @@ def parser.driver.conditional_type.Phase.Insts.CoreMarkerCopy :
 }
 
 /-- [seedbed_typescript::parser::driver::conditional_type::entry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 26:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 26:0-43:1 -/
 def parser.driver.conditional_type.entry
-  (inner : parser.full.Request) : Result parser.driver.Step := do
-  ok (parser.driver.Step.Call (parser.rule.Rule.Node
-    parser.rule.NodeRule.FunctionType)
-    {
-      inner
-        with
-        context :=
-          { inner.context with yield_context := false, await_context := false }
-    } (parser.driver.Frame.Retry
-    {
-      inner
-        with
-        context :=
-          { inner.context with yield_context := false, await_context := false }
-    } parser.driver.Next.ConstructorType))
+  (src : parser.reader.Input) (inner : parser.full.Request) :
+  Result parser.driver.Step
+  := do
+  let b := core.option.Option.is_some src.javascript
+  if b
+  then parser.driver.failed error.ParseError.Miss
+  else
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.FunctionType)
+      {
+        inner
+          with
+          context :=
+            { inner.context with yield_context := false, await_context := false
+            }
+      } (parser.driver.Frame.Retry
+      {
+        inner
+          with
+          context :=
+            { inner.context with yield_context := false, await_context := false
+            }
+      } parser.driver.Next.ConstructorType))
 
 /-- [seedbed_typescript::parser::driver::conditional_type::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 42:0-48:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 45:0-51:1 -/
 def parser.driver.conditional_type.start
   (state : parser.full.Parser) (inner : parser.full.Request) :
   Result parser.driver.Step
@@ -187445,7 +187453,7 @@ def parser.driver.conditional_type.start
     (parser.driver.TypeFrame.Check i inner)))
 
 /-- [seedbed_typescript::parser::driver::conditional_type::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 50:0-61:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 53:0-64:1 -/
 def parser.driver.conditional_type.child
   (head : parser.driver.conditional_type.Head)
   (phase : parser.driver.conditional_type.Phase) (pos : Std.Usize) :
@@ -187472,7 +187480,7 @@ def parser.driver.conditional_type.child
     }
 
 /-- [seedbed_typescript::parser::driver::conditional_type::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 63:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 66:0-81:1 -/
 def parser.driver.conditional_type.operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -187502,7 +187510,7 @@ def parser.driver.conditional_type.operand
       (parser.driver.TypeFrame.Conditional head phase)), state)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::separator]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 80:0-85:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 83:0-88:1 -/
 def parser.driver.conditional_type.separator
   (phase : parser.driver.conditional_type.Phase) : Result token.TokenKind := do
   match phase with
@@ -187511,7 +187519,7 @@ def parser.driver.conditional_type.separator
   | parser.driver.conditional_type.Phase.No _ _ => ok token.TokenKind.Colon
 
 /-- [seedbed_typescript::parser::driver::conditional_type::arm]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 87:0-105:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 90:0-108:1 -/
 def parser.driver.conditional_type.arm
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -187547,7 +187555,7 @@ def parser.driver.conditional_type.arm
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 107:0-120:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 110:0-123:1 -/
 def parser.driver.conditional_type.emit
   (state : parser.full.Parser) (head : parser.driver.conditional_type.Head)
   (bound : parser.full.NodeId) (yes : parser.full.NodeId)
@@ -187567,7 +187575,7 @@ def parser.driver.conditional_type.emit
     } no.stop
 
 /-- [seedbed_typescript::parser::driver::conditional_type::after_yes]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 122:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 125:0-146:1 -/
 def parser.driver.conditional_type.after_yes
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head) (bound : parser.full.NodeId)
@@ -187596,7 +187604,7 @@ def parser.driver.conditional_type.after_yes
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::after_bound]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 145:0-160:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 148:0-163:1 -/
 def parser.driver.conditional_type.after_bound
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -187625,7 +187633,7 @@ def parser.driver.conditional_type.after_bound
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 162:0-175:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 165:0-178:1 -/
 def parser.driver.conditional_type.body
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head) :
@@ -187653,7 +187661,7 @@ def parser.driver.conditional_type.body
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::after_check]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 177:0-216:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 180:0-219:1 -/
 def parser.driver.conditional_type.after_check
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (q : parser.full.Request)
@@ -187711,7 +187719,7 @@ def parser.driver.conditional_type.after_check
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 218:0-230:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 221:0-233:1 -/
 def parser.driver.conditional_type.advance
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -187728,7 +187736,7 @@ def parser.driver.conditional_type.advance
     parser.driver.conditional_type.emit state head bound yes item
 
 /-- [seedbed_typescript::parser::driver::conditional_type::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 232:0-250:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 235:0-253:1 -/
 def parser.driver.conditional_type.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -219694,7 +219702,7 @@ def parser.driver.enter_types
     | parser.rule.NodeRule.TupleType =>
       parser.driver.enter_statements src state request inner rule
     | parser.rule.NodeRule.Type =>
-      let s ← parser.driver.conditional_type.entry inner
+      let s ← parser.driver.conditional_type.entry src inner
       ok (s, state)
     | parser.rule.NodeRule.TypeAliasBody =>
       parser.driver.enter_statements src state request inner rule

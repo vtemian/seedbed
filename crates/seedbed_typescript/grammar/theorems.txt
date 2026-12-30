@@ -102,6 +102,8 @@ jsx_text	seedbed_typescript.scanner.jsx.scan_jsx_text_spec	Proofs.TypeScript.Lex
 -	seedbed_typescript.parser.full.javascript.javascript_probe_spec	Proofs.TypeScript.JavaScript.Driver	seedbed_typescript.coverage.javascript_probe
 -	seedbed_typescript.parser.full.javascript.javascript_comparisons_spec	Proofs.TypeScript.JavaScript.Driver	seedbed_typescript.coverage.javascript_comparisons
 -	seedbed_typescript.parser.full.javascript.typescript_call_spec	Proofs.TypeScript.JavaScript.Driver	seedbed_typescript.coverage.typescript_call
+-	seedbed_typescript.parser.full.javascript.javascript_typed_miss_spec	Proofs.TypeScript.JavaScript.Annotation	seedbed_typescript.coverage.javascript_typed_miss
+-	seedbed_typescript.parser.full.javascript.javascript_binding_error_spec	Proofs.TypeScript.JavaScript.Annotation	seedbed_typescript.coverage.javascript_binding_error
 -	seedbed_typescript.parser.full.pragma.issues_spec	Proofs.TypeScript.Parser.FullPragma	seedbed_typescript.coverage.issues
 -	seedbed_typescript.parser.full.pragma.first_spec	Proofs.TypeScript.Parser.FullPragma	seedbed_typescript.coverage.first
 -	seedbed_typescript.parser.full.file_module.select_spec	Proofs.TypeScript.Parser.FullFileModule	seedbed_typescript.coverage.select

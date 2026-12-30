@@ -3,7 +3,7 @@ import Spec.TypeScript.Full.ReadStage
 namespace Spec.TypeScript.Full.Read
 
 open Initial
-open JavaScript (specialize typedAngle)
+open JavaScript (specialize typedAngle typedOnly)
 
 def Input.entered (src : Input) (p : Nat) : Input :=
   { src with entry := jsdocEntry src.entry .jsdoc_parameter_type p }
@@ -57,22 +57,34 @@ theorem incremental_step (he : extra r = true) {body : Grammar.body Value r}
   simpa only [JavaScript.grammar, specialize, incremental, Graph.restrict, he, Bool.or_true,
     ↓reduceIte] using hb
 
-theorem run_angle {body : Grammar.body Out r} (hb : g r = some body) (angle : typedAngle r = true) :
+theorem run_typed {body : Grammar.body Out r} (hb : g r = some body) (typed : typedOnly r = true) :
     run g src (depth + 1) r ctx pos =
       if src.language.typed then Read.eval src (run g src depth) ctx pos body else .fail .miss := by
   have ordinary : r ≠ .jsdoc_parameter_type := by rintro rfl; contradiction
   cases ht : src.language.typed
-  · simp only [run, ite_eq_right ordinary, specialize, angle, ht, hb]
+  · simp only [run, ite_eq_right ordinary, specialize, typed, ht, hb]
     rfl
   · rw [ite_eq_left rfl]
     exact run_step (by simp [specialize, ht, hb]) ordinary
+
+theorem incremental_typed (he : extra r = true) {body : Grammar.body Value r}
+    (hb : grammar r = some body) (typed : typedOnly r = true) :
+    run (incremental extra) src (depth + 1) r ctx pos =
+      if src.language.typed then Read.eval src (run (incremental extra) src depth) ctx pos body
+      else .fail .miss :=
+  run_typed (by simp [incremental, Graph.restrict, he, hb]) typed
+
+theorem run_angle {body : Grammar.body Out r} (hb : g r = some body) (angle : typedAngle r = true) :
+    run g src (depth + 1) r ctx pos =
+      if src.language.typed then Read.eval src (run g src depth) ctx pos body else .fail .miss :=
+  run_typed hb (by simp [typedOnly, angle])
 
 theorem incremental_angle (he : extra r = true) {body : Grammar.body Value r}
     (hb : grammar r = some body) (angle : typedAngle r = true) :
     run (incremental extra) src (depth + 1) r ctx pos =
       if src.language.typed then Read.eval src (run (incremental extra) src depth) ctx pos body
       else .fail .miss :=
-  run_angle (by simp [incremental, Graph.restrict, he, hb]) angle
+  incremental_typed he hb (by simp [typedOnly, angle])
 
 theorem incremental_pending (ha : available r = false) (he : extra r = false) :
     run (incremental extra) src depth r ctx pos =

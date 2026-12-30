@@ -93,7 +93,7 @@ mod tests {
     use super::SourceType::{Module, Script};
     use super::{FileKind, Mode, SourceType, of_name, probe_incremental};
     use crate::full::{self, Context, Kind, Parser, Request, StageError, Value, file_name};
-    use crate::{DelimitedRule, Goal, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{DelimitedRule, Goal, ItemsRule, NodeRule, ParseError, Rule, TokenKind};
 
     fn request() -> Request {
         Request {
@@ -180,6 +180,82 @@ mod tests {
         for i in 0..s.log.checkpoint() {
             assert!(!matches!(s.log.token(i).unwrap().goal, Goal::TypeDelimiter));
         }
+    }
+
+    fn check_annotation(src: &str, mode: Mode, offset: usize) {
+        let bytes = src.as_bytes();
+        let rule = Rule::Items(ItemsRule::File);
+        let q = Request {
+            depth: 128,
+            ..request()
+        };
+        for goal in [Script, Module] {
+            let mut s = Parser::empty(mode);
+            let result = probe_incremental(bytes, &mut s, q, rule, goal);
+            assert!(
+                matches!(result, Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset),
+                "{src}"
+            );
+        }
+        let mut s = Parser::empty(mode);
+        let result = full::probe_incremental(bytes, &mut s, q, rule);
+        assert!(matches!(result, Ok(Value::Items(items)) if items.span.stop == bytes.len()));
+    }
+
+    #[test]
+    fn typed_operands_fail_at_the_required_type_in_javascript() {
+        for (src, offset) in [
+            ("const 𐐀: T = 1", 11),
+            ("let x: T", 6),
+            ("function f(x: T){}", 13),
+            ("function f(this: T){}", 16),
+            ("function f(): T{}", 13),
+            ("(x: T)=>x", 3),
+            ("(): T => 0", 3),
+            ("class C {x:T}", 11),
+            ("try{}catch(e:T){}", 13),
+            ("x as T", 4),
+            ("x satisfies T", 11),
+            ("type X = T", 8),
+        ] {
+            check_annotation(src, Mode::Ts, offset);
+            check_annotation(src, Mode::Tsx, offset);
+        }
+    }
+
+    #[test]
+    fn javascript_colons_keep_their_expression_and_binding_roles() {
+        let file = Rule::Items(ItemsRule::File);
+        for src in [
+            "x: y",
+            "const {x:y}=o",
+            "({x:y})",
+            "<A x={c ? (x) : y=>y}/>",
+        ] {
+            let mut s = Parser::empty(Mode::Tsx);
+            let result = probe_incremental(src.as_bytes(), &mut s, request(), file, Module);
+            assert!(matches!(result, Ok(Value::Items(items)) if items.span.stop == src.len()));
+        }
+        let src = b"a ? b ? (x) : y => z : c";
+        let mut s = Parser::empty(Mode::Ts);
+        let rule = Rule::Node(NodeRule::Expression);
+        let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(), rule, Script) else {
+            panic!("expected a nested conditional")
+        };
+        assert_eq!(n.span.stop, src.len());
+        let Kind::ConditionalExpression(_, _, inner, _, _) = s.node(n.id).unwrap().kind else {
+            panic!("expected an outer conditional")
+        };
+        let Kind::ConditionalExpression(_, _, yes, _, no) = s.node(inner).unwrap().kind else {
+            panic!("expected an inner conditional")
+        };
+        assert!(matches!(
+            s.node(yes).unwrap().kind,
+            Kind::ParenthesizedExpression(_)
+        ));
+        let arrow = s.node(no).unwrap();
+        assert!(matches!(arrow.kind, Kind::SimpleArrow { .. }));
+        assert_eq!(arrow.span.start, 14);
     }
 
     #[test]

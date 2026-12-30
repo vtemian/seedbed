@@ -22,6 +22,9 @@ theorem type_progress {src : Read.Input} {d pos stop : Nat} {ctx : Context} {v :
     | zero => cases hit
     | succ d =>
       rw [run_incremental_type d onType] at hit
+      split at hit
+      case isFalse => cases hit
+      rename_i typed
       cases d with
       | zero => cases hit
       | succ d =>
@@ -33,17 +36,8 @@ theorem type_progress {src : Read.Input} {d pos stop : Nat} {ctx : Context} {v :
             enclosedReply] at hit
           cases hs : Doc.Reader.scan ⟨(ctx.enter .type).mode, src.entry⟩ src.bytes pos .normal with
           | error =>
-            rw [hs] at hit
-            cases ht : src.language.typed with
-            | true => rw [ht] at hit; cases hit
-            | false =>
-              simp only [ht, Bool.false_eq_true, ↓reduceIte, functionAfterTypes, functionAfterLook,
-                functionTypeIssue, hs, markReply, choiceReply] at hit
-              cases on : extra .constructor_type with
-              | false => rw [Read.incremental_pending rfl on] at hit; cases hit
-              | true =>
-                rw [run_incremental_constructor_type _ on, constructorTypeReply, hs] at hit
-                cases hit
+            rw [hs, typed] at hit
+            cases hit
           | ok =>
             have bounds := (Read.scan_valid (src := src) hs).1.1.bounds
             exact Nat.le_trans bounds.1 bounds.2

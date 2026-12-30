@@ -403,7 +403,7 @@ private def beginRule (src : reader.Input) (s : full.Parser) (q : full.Request)
     let next ← conditional_type.start s q
     ok (next, s)
   | .type => do
-    let next ← conditional_type.entry q
+    let next ← conditional_type.entry src q
     ok (next, s)
   | .intersection_type => type_series.start src s q .Intersection
   | .union_type => type_series.start src s q .Union

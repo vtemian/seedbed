@@ -941,7 +941,7 @@ fn enter_types(
     match rule {
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
         Rule::Node(NodeRule::ConditionalType) => conditional_type::start(state, inner),
-        Rule::Node(NodeRule::Type) => conditional_type::entry(inner),
+        Rule::Node(NodeRule::Type) => conditional_type::entry(src, inner),
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::JsdocQuestionType) => type_doc::start(src, state, inner, true),
         Rule::Node(NodeRule::JsdocNonNullableType) => type_doc::start(src, state, inner, false),
