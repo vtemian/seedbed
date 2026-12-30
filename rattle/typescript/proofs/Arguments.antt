@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.TypeTemplateResult as template-result
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
+use Rattle.seedbed_typescript.specs.AssertionGrammarResult as assertion-grammar
 use Rattle.seedbed_typescript.specs.DocFunctionResult as doc-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
@@ -188,6 +189,21 @@ parser-types-parse_assertion-returns-clause-derivation known =
       | inr bare ↦ (rule.bare {p = known.borrow-emit.new}
             (known.borrow-leaf.new, grind, grind, grind) (grind) (grind), tt)
     ]
+
+pub parser-types-parse_assertion-returns-then-not-matches-clause-grammar :
+    needs.parser-types-parse_assertion-returns-then-not-matches-clause-grammar-goal
+parser-types-parse_assertion-returns-then-not-matches-clause-grammar known =
+    assertion-grammar.conclude (parser-types-parse_assertion-returns-then-not-matches-clause-derivation known) (grind)
+
+pub parser-types-parse_assertion-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_assertion-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_assertion-returns-in_err-parse_type-clause-grammar known =
+    assertion-grammar.conclude (parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation known) (grind)
+
+pub parser-types-parse_assertion-returns-clause-grammar :
+    needs.parser-types-parse_assertion-returns-clause-grammar-goal
+parser-types-parse_assertion-returns-clause-grammar known =
+    assertion-grammar.conclude (parser-types-parse_assertion-returns-clause-derivation known) (grind)
 
 pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-compiler :
     needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-compiler-goal
