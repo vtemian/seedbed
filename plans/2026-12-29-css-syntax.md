@@ -66,6 +66,24 @@ and use external implementations only as test or benchmark references.
 Translate and verify the exact candidate and review each staged diff before
 committing with the repository hook.
 
+## Tree checkpoints
+
+1. Define a forest of postorder rows and its recursive interpretation.
+   Prove uniqueness, re-encoding and equality of the token projections.
+2. Verify row ranges against preceding boundaries. Verify the backwards
+   walk over direct children and use it to check the file, with EOF and
+   the stylesheet root in two fixed trailer rows. Prove agreement with
+   the structural predicate for arbitrary tables.
+3. Match delimiters and functions. Use component boundaries for lookahead
+   when distinguishing nested rules, ordinary and custom declarations,
+   and trailing priorities.
+4. Verify row emission and the stack of open groups. Prove that marking
+   a group or item, finishing it and recovering unfinished groups at EOF
+   all preserve the completed forests and ordered token projection.
+5. Connect the translated tokenizer, raw parser and validator. Prove
+   whole-file acceptance, unique interpretation and reconstruction, then
+   compare ranges, subtrees, recovery and performance.
+
 ## Later grammar checks
 
 Structural validity includes recovered files. Add separate passes over

@@ -1,3 +1,4 @@
+import Proofs.CSS.Forest
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
 
@@ -135,6 +136,7 @@ run_cmd do
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
       ``Spec.CSS.Trace.ordered, ``Spec.CSS.Trace.covers, ``tokenize.tokenize_exact, ``tokenize.tokenize_lossless,
+      ``Spec.CSS.Means.unique, ``Spec.CSS.Means.encode, ``Spec.CSS.Means.full, ``Spec.CSS.Layout.forest,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

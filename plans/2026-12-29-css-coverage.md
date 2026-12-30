@@ -21,8 +21,9 @@ byte policy, recovery decisions and later grammar layers.
 | Identifiers, functions and URLs | `Spec.CSS.identLike` | `ident_like` | `urlSpaces_exact`, `urlForm_advances`, `identLike_advances`, `ident_like_spec` | Escaped names and parentheses, quoted arguments after CRLF, bad URLs, malformed bytes and EOF |
 | Token selection and recovery | `Spec.CSS.scan` | `scan` | `scan_advances`, `scan_eof_iff`, `scan_spec`, `scan_outcome` | Competing token families, malformed inputs, progress and EOF for every byte pair |
 | Token stream | `Spec.CSS.Tokenization`, `tokenize` | `tokenize` | `tokenization_unique`, `Trace.ordered`, `Trace.covers`, `tokenize_spec`, `tokenize_exact`, `tokenize_lossless` | Reconstruction for every byte pair and every prefix of selected experimental inputs, exact recovery ranges and EOF |
+| Postorder forests and recursive token projection | `Spec.CSS.Means`, `View.rows`, `View.tokens` | Open | `Means.unique`, `Means.encode`, `Means.full`, `Layout.forest` | Lean examples for the empty stylesheet and crossing subtrees |
 | Components, rules and declarations | Open | Open | Open | Open |
-| Flat and recursive tree token projections and byte reconstruction | Open | Open | Open | Open |
+| Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and structural checking | Open | Open | Open | Open |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
@@ -142,3 +143,17 @@ These comparisons cover tokenization only. CSSOM serialization, selector
 validity and computed property values are outside this layer.
 
 CSSTree comparisons, throughput and peak memory results are pending.
+
+## Postorder trees
+
+For a row at index `i`, the interval `[first, i)` contains its children
+and their descendants. Byte offsets are separate from these row indices.
+In a forest ending at `i + 1`, earlier siblings occupy the prefix before
+`first`. The two shorter intervals determine the recursive view uniquely.
+Re-encoding it recovers every row, including all subtree indices.
+Collecting tokens in the recursive view gives exactly the same list as
+reading leaf rows in order.
+
+This result concerns table layout. The row kind and range checks, the
+existence of a single stylesheet root and the correspondence of parser
+leaves to the input stream remain open.
