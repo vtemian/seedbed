@@ -1,5 +1,7 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.RuleCall as call
+from Rattle.seedbed_python.specs.ParserInput use Ready, filtered, eof
 from Rattle.seedbed_python.types use
     parser-RuleValue as Raw, tree-NodeId as Id, tree-Tree as Tree, text-TextRange as Span,
     token-Token as Token, token-TokenKind as Kind, TooDeep, TooLarge, InvalidSyntax
@@ -13,7 +15,7 @@ from Rattle.seedbed_python.specs.PegSyntax use eval
 from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead
 from Rattle.seedbed_python.specs.RuleAgreement use payload, Agrees
 from RattleGenerated.Prelude use List, Option, Some, None, Err, Ok, refl, ◌≡◌
-from std.List use [], ◌∷◌
+from std.List use [], ◌∷◌, filter_map
 
 abbrev a : Id
 a = record { field-0 = 0 }
@@ -100,3 +102,32 @@ limited f = (refl, of_fuel [] (tokens rt.Dot) f 1 r_else_block 0 miss grind refl
 
 pub small : ¬ Agrees [] (tokens rt.Dot) build r_else_block 0 1 arena (Err TooLarge)
 small h = absurd (grind only h)
+
+abbrev raw : List Token
+raw = [
+    record { kind = rt.Comment; range = record { start = 0; end = 1 } },
+    record { kind = rt.NonLogicalNewline; range = record { start = 1; end = 2 } },
+    record { kind = rt.Exclamation; range = record { start = 2; end = 3 } },
+    record { kind = rt.Name; range = record { start = 3; end = 6 } },
+    eof 6
+]
+
+pub shared_end : (v : Value) →
+    let xs = filtered raw in
+    Ready raw × call.bytes xs (hit v 1) ≡ hit v 3 ×
+      call.bytes xs (hit v 2) ≡ hit v 6 × call.bytes xs (hit v 3) ≡ hit v 6
+unfolding filter_map
+shared_end v = ((grind, refl), refl, refl, refl)
+
+abbrev public_hit : rt.parser-RuleMatch
+public_hit = record { tree = arena; value = rt.parser-RuleValue.Nodes [ a, b ]; end = 6 }
+
+pub projects_list :
+    call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 6) ×
+    ¬ call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 2) ×
+    ¬ call.Matches (Some public_hit) (hit (ast.nodes [ y, x ]) 6)
+unfolding meaning each
+projects_list =
+    let yes : call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 6) = (refl, (1, refl)) in
+    (yes, λ h. absurd (grind only h.0), λ h. absurd (grind only
+      (call.determined (Some public_hit) (hit (ast.nodes [ x, y ]) 6) (hit (ast.nodes [ y, x ]) 6) yes h)))

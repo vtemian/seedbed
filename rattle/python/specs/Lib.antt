@@ -130,6 +130,8 @@ pub mod PythonCertificates
 pub mod PythonGrammar
 pub mod RuleAgreement
 pub mod RuleAgreementExamples
+pub mod RuleCall
+pub mod RuleTrace
 pub mod ScalarRead
 pub mod SourceText
 pub mod StatementActions

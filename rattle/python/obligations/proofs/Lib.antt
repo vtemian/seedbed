@@ -14,6 +14,8 @@ from Rattle.python_obligations.crate.needs use
     rule-returns-clause-language-goal,
     rule-returns-clause-parameter_ast-goal,
     rule-returns-clause-numeric_ast-goal,
+    rule-returns-clause-trace-goal,
+    rule-returns-clause-bytes-goal,
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
     tokenizers-returns-clause-well_formed-goal,
@@ -34,6 +36,8 @@ from Rattle.seedbed_python.specs.KeywordGrammar use action_for
 use Rattle.seedbed_python.specs.Language as language
 use Rattle.seedbed_python.specs.LambdaParameter as param
 use Rattle.seedbed_python.specs.NumericRule as numeric
+use Rattle.seedbed_python.specs.RuleCall as calls
+use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.KeywordDispatch as route
 use Rattle.seedbed_python.specs.LeafRules as leaves
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
@@ -110,6 +114,22 @@ rule-returns-clause-augmented_ast known which ready next out =
     let build = one_token.actions xs (aug.actions next) in
     subst (λ r. one_token.Matches xs a out ↔ Answer s xs build r 0 out)
       (sym which) (aug.exact s xs next a seen out)
+
+pub rule-returns-clause-trace {𝓁} : rule-returns-clause-trace-goal {𝓁}
+rule-returns-clause-trace known k which ready =
+    let tokens = known.args.tokens.now in
+    let s = known.args.source.now in
+    let a = known.parse_rule in
+    let h = subst (λ r. trace.Public s tokens r a.result) which a.ensures.trace in
+    subst (λ r. trace.Verified s tokens r a.result) (sym which)
+      (trace.verify s tokens k a.result h ready)
+
+pub rule-returns-clause-bytes {𝓁} : rule-returns-clause-bytes-goal {𝓁}
+rule-returns-clause-bytes known k which ready z ok =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let v = rule-returns-clause-trace known k which ready in
+    subst (calls.Explains s xs known.args.which 600 v.0.1.arena) ok v.1
 
 pub rule-returns-clause-numeric_ast {𝓁} : rule-returns-clause-numeric_ast-goal {𝓁}
 rule-returns-clause-numeric_ast known k which ready =

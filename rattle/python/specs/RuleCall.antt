@@ -1,0 +1,87 @@
+from Rattle.seedbed_python.specs.Memo use Valid
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, parser-RuleMatch as Match,
+    tree-Tree as Tree, token-Token as Token, InvalidSyntax, TooDeep, TooLarge
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.KeywordDispatch use Out, Answer, Finish
+from Rattle.seedbed_python.specs.ParserInput use Started, Ready, filtered, stop
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, fatal, timeout
+from Rattle.seedbed_python.specs.RuleAgreement use Projects, payload, Agrees, Big
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, ℕ, refl, length, ⊤, ◌≡◌, ◌↔◌, ◌≤◌
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub bytes : List Token → Reply Value → Reply Value
+bytes xs (hit v q) = hit v (stop xs q)
+bytes _ other = other
+
+abbrev pub Matches : Option Match → Reply Value → Type 0
+Matches None miss = ⊤
+Matches (Some z) (hit v end) = (z.end ≡ end) × Projects (payload z.value) z.tree v
+Matches _ _ = ⊥
+
+pub determined : (z : Option Match) (x y : Reply Value) →
+    Matches z x → Matches z y → x ≡ y
+determined None miss miss _ _ = refl
+determined None miss _ _ bad = absurd bad
+determined (Some z) (hit v p) (hit w q) h g =
+    let same = result.unique (payload z.value) z.tree v w h.1 g.1 in
+    λ i. hit (same i) ((sym h.0 ∙ g.0) i)
+determined (Some _) (hit _ _) _ _ bad = absurd bad
+determined _ _ _ bad _ = absurd bad
+
+mod _ (s : List ℕ) (xs : List Token) (r : Rule) where
+  abbrev pub Observed : Option Match → Type 0
+  Observed z = (out : Reply Value) → Matches z out ↔ bytes xs (language.result s xs r 0) ≡ out
+
+  pub exact : (z : Option Match) (x : Reply Value) →
+      language.Answer s xs r 0 x → Matches z (bytes xs x) → Observed z
+  exact z x parsed seen out =
+      let eq = ap (bytes xs) ((language.agrees s xs r 0 x grind).0 parsed) in
+      (λ h. eq ∙ determined z (bytes xs x) out seen h,
+       λ h. subst (Matches z) (sym eq ∙ h) seen)
+
+  abbrev pub Explains : ℕ → Tree → Answer → Type 0
+  Explains _ _ (Ok z) = Observed z
+  Explains _ _ (Err (InvalidSyntax _)) = language.result s xs r 0 ≡ fatal
+  Explains d _ (Err (TooDeep _)) = language.parse s xs d r 0 ≡ timeout
+  Explains _ a (Err TooLarge) = Big a
+
+  pub finish : (d : ℕ) (new : Parser) (out : Out) (a : Answer) →
+      new.tokens ≡ xs → Finish new out a →
+      Agrees s xs (actions.action s xs) r 0 d new.arena out → Explains d new.arena a
+  finish d new (Ok None) a _ done h =
+      subst (Explains d new.arena) (sym done) (exact None miss h tt)
+  finish d new (Ok (Some z)) a same done h =
+      let found = hit h.0 z.end in
+      let inside = result.progress s xs (actions.action s xs) r 0 d new.arena z grind h in
+      let end = done.1.0 (inside.0, subst (λ ts. z.end ≤ length ts) (sym same) inside.1) ∙
+          ap (λ ts. stop ts z.end) same in
+      let m : Match = record { tree = new.arena; value = z.value; end = done.0 } in
+      subst (Explains d new.arena) (sym done.2) (exact (Some m) found h.1 (end, h.2))
+  finish d new (Err (InvalidSyntax i)) a _ done h =
+      subst (Explains d new.arena) (sym done) ((language.agrees s xs r 0 fatal grind).0 h)
+  finish d new (Err (TooDeep i)) a _ done h = subst (Explains d new.arena) (sym done) h
+  finish d new (Err TooLarge) a _ done h = subst (Explains d new.arena) (sym done) h
+
+mod _ (contract : Parser → Parser → ℕ → ℕ → Out → Type 0) (raw : List Token) (a : Answer) where
+  abbrev pub Trace : Type 0
+  Trace =
+      (old : Parser) × (new : Parser) × (out : Out) × Started raw old ×
+      (new.tokens ≡ old.tokens) × Extends old.arena new.arena ×
+      (length new.memo.rows ≡ length new.tokens) × Valid new.memo ×
+      contract old new 0 1200 out × Finish new out a
+
+  abbrev pub Public : Type 0
+  Public = Ready raw → Trace
+
+  pub sound : (s : List ℕ) (r : Rule) (t : Trace) →
+      Agrees s t.0.tokens (actions.action s t.0.tokens) r 0 600 t.1.arena t.2 →
+      Explains s (filtered raw) r 600 t.1.arena a
+  sound s r t h =
+      subst (λ xs. Explains s xs r 600 t.1.arena a) t.3.1
+        (finish s t.0.tokens r 600 t.1 t.2 a t.4 t.9 h)

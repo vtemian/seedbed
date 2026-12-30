@@ -26,6 +26,8 @@ ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
 ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Peg as peg };
+ghost { use Rattle.seedbed_python.specs.RuleCall as calls };
+ghost { use Rattle.seedbed_python.specs.RuleTrace as trace };
 ghost { from Rattle.seedbed_python.specs.PythonGrammar use r_augassign, r_lambda_param };
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
@@ -169,6 +171,17 @@ pub fn rule(source: &[u8], tokens: &[Token], which: Rule) -> Result<Option<RuleM
         (next : full.Action ast.Value) (out : peg.Reply ast.Value) →
         let xs = input.filtered tokens.now in
         one_token.Matches xs result out ↔ full.Answer source.now xs (one_token.actions xs (aug.actions next)) which 0 out
+    }
+    ensures trace {
+        (k : trace.Key) → which ≡ trace.rule k → input.Ready tokens.now →
+        (t : calls.Trace (trace.Routed source.now which) tokens.now result) ×
+        calls.Explains source.now (input.filtered tokens.now) which 600 t.1.arena result
+    }
+    ensures bytes {
+        (k : trace.Key) → which ≡ trace.rule k → input.Ready tokens.now →
+        (z : Option python.parser-RuleMatch) → result ≡ Ok z →
+        (out : peg.Reply ast.Value) → let xs = input.filtered tokens.now in
+        calls.Matches z out ↔ calls.bytes xs (language.result source.now xs which 0) ≡ out
     }
     ensures numeric {
         (k : numeric.Key) → which ≡ numeric.rule k → input.Ready tokens.now →
