@@ -11,6 +11,8 @@ use crate::error::ParseError;
 use crate::token::TokenKind;
 use crate::tree::NodeId;
 
+ghost { use Rattle.seedbed_python.specs.LambdaParameter as parameter };
+
 #[derive(Clone, Copy)]
 enum Follow {
     Comma,
@@ -683,6 +685,7 @@ pub(super) fn parse_lambda_param(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures checked { parameter.Checked state.old state.new pos budget result }
     ensures name {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             pos < length state.old.tokens

@@ -464,6 +464,8 @@ pub enum LambdaRule {
     LambdaParam,
 }
 
+ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };
+
 impl LambdaRule {
     pub(super) fn parse(
         self,
@@ -473,6 +475,7 @@ impl LambdaRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures parameter { param.Routed (param.parameter self) state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -997,6 +1000,7 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures parameter { param.Routed (param.key self) state.old state.new pos budget result }
         ensures augassign { aug.Routed (aug.key self) state.old state.new pos budget result }
         ensures leaves { leaves.Routed (leaves.key self) state.old state.new pos budget result }
         ensures grammar { keyword_route.Routed (keyword_route.key self) state.old state.new pos budget result }
