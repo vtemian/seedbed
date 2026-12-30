@@ -21,6 +21,16 @@ set_option maxRecDepth 2048
 
 namespace seedbed_rust
 
+/-- Trait implementation: [core::slice::cmp::{impl core::cmp::PartialEq<[U]> for [T]}]
+    Source: '/rustc/library/core/src/slice/cmp.rs', lines 14:0-16:28
+    Name pattern: [core::cmp::PartialEq<[@T], [@U]>] -/
+@[reducible, rust_trait_impl "core::cmp::PartialEq<[@T], [@U]>"]
+def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
+  (cmpPartialEqInst : core.cmp.PartialEq T U) : core.cmp.PartialEq (Slice T)
+  (Slice U) := {
+  eq := core.slice.cmp.PartialEqSlice.eq cmpPartialEqInst
+}
+
 /-- [seedbed_rust::line::after_byte]:
     Source: 'crates/seedbed_rust/src/line.rs', lines 22:0-28:1 -/
 def line.after_byte
@@ -905,6 +915,48 @@ def shebang.source_prefix
     let i ← shebang.shebang_end src start
     ok (core.result.Result.Ok (start, i))
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
+/-- [seedbed_rust::spelling::byte_index]:
+    Source: 'crates/seedbed_rust/src/spelling.rs', lines 1:0-7:1 -/
+def spelling.byte_index (offset : Std.U32) : Result Std.Usize := do
+  let b ← lift (core.num.U32.to_le_bytes offset)
+  let i ← Array.index_usize b 0#usize
+  let i1 ← lift (core.convert.num.FromUsizeU8.from i)
+  let i2 ← Array.index_usize b 1#usize
+  let i3 ← lift (core.convert.num.FromUsizeU8.from i2)
+  let i4 ← 256#usize * i3
+  let i5 ← i1 + i4
+  let i6 ← Array.index_usize b 2#usize
+  let i7 ← lift (core.convert.num.FromUsizeU8.from i6)
+  let i8 ← 65536#usize * i7
+  let i9 ← i5 + i8
+  let i10 ← Array.index_usize b 3#usize
+  let i11 ← lift (core.convert.num.FromUsizeU8.from i10)
+  let i12 ← 16777216#usize * i11
+  i9 + i12
+
+/-- [seedbed_rust::spelling::spells]:
+    Source: 'crates/seedbed_rust/src/spelling.rs', lines 10:0-14:1
+    Visibility: public -/
+def spelling.spells
+  (src : Slice Std.U8) (start : Std.U32) (stop : Std.U32) (key : Slice Std.U8)
+  :
+  Result Bool
+  := do
+  let lo ← spelling.byte_index start
+  let hi ← spelling.byte_index stop
+  if lo <= hi
+  then
+    let i := Slice.len src
+    if hi <= i
+    then
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
+          { start := lo, «end» := hi }
+      core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s key
+    else ok false
+  else ok false
 
 /-- [seedbed_rust::stream::stream_token]:
     Source: 'crates/seedbed_rust/src/stream.rs', lines 6:0-32:1 -/

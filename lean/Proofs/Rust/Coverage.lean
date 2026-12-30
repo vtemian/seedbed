@@ -8,6 +8,7 @@ import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
+import Proofs.Rust.Spelling
 import Proofs.Rust.Stream
 import Proofs.Rust.Token
 import Proofs.Rust.Trivia
@@ -235,6 +236,20 @@ theorem coverage.next_significant : ∀ (ts : Slice token.Token) (pos : Usize),
       r.val = Spec.Rust.nextSignificant (cursor.specTokens ts) pos.val ⦄ :=
   @cursor.next_significant_spec
 
+theorem coverage.byte_index : ∀ (offset : U32),
+    spelling.byte_index offset ⦃ r => r.val = Spec.Rust.byteIndex ⟨offset.bv⟩ ⦄ :=
+  @spelling.byte_index_spec
+
+theorem coverage.equal_bytes : ∀ (left right : Slice U8),
+    (Slice.Insts.CoreCmpPartialEqSlice core.cmp.PartialEqU8).eq left right ⦃ r =>
+      r = Spec.Rust.equalBytes (specSource left) (specSource right) ⦄ :=
+  @Slice.Insts.CoreCmpPartialEqSlice_spec
+
+theorem coverage.spells : ∀ (src : Slice U8) (start stop : U32) (key : Slice U8),
+    spelling.spells src start stop key ⦃ r =>
+      r = Spec.Rust.spells (specSource src) start.val stop.val (specSource key) ⦄ :=
+  @spelling.spells_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -414,7 +429,16 @@ def evidence : List Evidence := [
   ⟨"helper.next_significant", ``Spec.Rust.nextSignificant,
     some ⟨``cursor.next_significant, `Proofs.Rust.Cursor, ``coverage.next_significant⟩,
     ["cursor::tests::document_markers_and_delimiters_stay_visible",
-     "cursor::tests::empty_exhausted_and_past_end"]⟩
+     "cursor::tests::empty_exhausted_and_past_end"]⟩,
+  ⟨"helper.byte_index", ``Spec.Rust.byteIndex,
+    some ⟨``spelling.byte_index, `Proofs.Rust.Spelling, ``coverage.byte_index⟩,
+    ["spelling::tests::every_byte_of_an_offset"]⟩,
+  ⟨"helper.equal_bytes", ``Spec.Rust.equalBytes,
+    some ⟨``Slice.Insts.CoreCmpPartialEqSlice, `Proofs.Rust.Spelling, ``coverage.equal_bytes⟩,
+    ["spelling::tests::exact_original_range"]⟩,
+  ⟨"helper.spells", ``Spec.Rust.spells,
+    some ⟨``spelling.spells, `Proofs.Rust.Spelling, ``coverage.spells⟩,
+    ["spelling::tests::exact_original_range"]⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

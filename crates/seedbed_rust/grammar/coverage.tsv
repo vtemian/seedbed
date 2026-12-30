@@ -31,6 +31,9 @@ helper.tokenize_initial	Spec.Rust.tokenizeInitial	seedbed_rust.stream.tokenize_i
 helper.significant	Spec.Rust.significant	seedbed_rust.cursor.significant	seedbed_rust.cursor.significant_spec	cursor::tests::document_markers_and_delimiters_stay_visible
 helper.next_significant_loop	Spec.Rust.nextSignificant	seedbed_rust.cursor.next_significant_loop	seedbed_rust.cursor.next_significant_loop_spec	cursor::tests::document_markers_and_delimiters_stay_visible,cursor::tests::empty_exhausted_and_past_end
 helper.next_significant	Spec.Rust.nextSignificant	seedbed_rust.cursor.next_significant	seedbed_rust.cursor.next_significant_spec	cursor::tests::document_markers_and_delimiters_stay_visible,cursor::tests::empty_exhausted_and_past_end
+helper.byte_index	Spec.Rust.byteIndex	seedbed_rust.spelling.byte_index	seedbed_rust.spelling.byte_index_spec	spelling::tests::every_byte_of_an_offset
+helper.equal_bytes	Spec.Rust.equalBytes	seedbed_rust.Slice.Insts.CoreCmpPartialEqSlice	seedbed_rust.Slice.Insts.CoreCmpPartialEqSlice_spec	spelling::tests::exact_original_range
+helper.spells	Spec.Rust.spells	seedbed_rust.spelling.spells	seedbed_rust.spelling.spells_spec	spelling::tests::exact_original_range
 input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8	seedbed_rust.input.utf8.validate_utf8_spec	input::utf8::tests::validate_before_normalization_or_comments
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom
