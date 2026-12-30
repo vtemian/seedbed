@@ -76,8 +76,21 @@ the byte offset just past that token. A miss gives `Ok(None)`.
   [examples](specs/AugmentedExamples.antt) include `//=` after a comment
   and show why the public end offset still counts the skipped bytes.
 
-Agreement between the executable parser and the grammar for the remaining
-193 rules and the complete set of AST actions is still open.
+[Language](specs/Language.antt) uses the complete set of AST actions.
+For each of the 199 rules, the [dispatcher](specs/PythonActions.antt) selects
+exactly one family and the [certificate](specs/PythonCertificates.antt)
+connects that family to the rule's grammar. The six public rule proofs
+above use this same dispatcher.
+
+[File parsing](specs/LanguageFile.antt) filters trivia, checks the final
+token and reads optional statements followed by an endmarker.
+[StatementGrammar](specs/StatementGrammar.antt) proves that a successful
+grammar parse yields a module. Each statement can contribute several
+nodes, in source order. The proof records the index of the endmarker
+actually consumed, even when the input contains more than one.
+
+Agreement between the executable parser and the grammar remains open
+for 193 rules, including the file entry point.
 
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use

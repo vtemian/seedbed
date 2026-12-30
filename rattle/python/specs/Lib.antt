@@ -74,6 +74,7 @@ pub mod KeywordGrammar
 pub mod Keywords
 pub mod Language
 pub mod LanguageFile
+pub mod LanguageStep
 pub mod LeafExamples
 pub mod LeafRules
 pub mod LexerStep
@@ -126,6 +127,7 @@ pub mod RuleAgreementExamples
 pub mod ScalarRead
 pub mod SourceText
 pub mod StatementActions
+pub mod StatementGrammar
 pub mod StatementResults
 pub mod Statements
 pub mod StatementShapes
