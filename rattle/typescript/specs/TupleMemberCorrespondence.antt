@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, true, false, refl, ◌≡◌
+mod TupleMemberCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TupleDecision use agreement as decision
+from Rattle.seedbed_typescript.specs.TupleHeading use Site, test, name, colon
+from Rattle.seedbed_typescript.specs.TupleMember cap use heading
+from Rattle.seedbed_typescript.specs.TupleMemberGrammar cap use Match, missing, plain, named, calls
+use Rattle.seedbed_typescript.specs.TupleValueCorrespondence cap as value
+use Rattle.seedbed_typescript.specs.TupleRules cap as local
+
+pub extract : {a b : Parser} {r : Step} → Site a → (d : local.TupleMember a b r) →
+    (h : Match a b r) × calls h ≡ local.TupleMemberCalls d
+extract {a} site (local.bad-start d e) =
+    let absent = (test {p = a} {answer = false} site).0 d in
+    (missing (λ start. absurd (grind only (absent.1 start))) e.0 e.1, refl)
+extract {a} site (local.unnamed d n v) =
+    let absent = (decision {p = a} {answer = false}).0 n in
+    let h = value.extract v in
+    (plain (((test {p = a} {answer = true} site).0 d).0 refl)
+        (λ selected. absurd (grind only (absent.1 selected))) h.0, h.1)
+extract {a} site (local.bad-label {p} h e) =
+    let hit = ((decision {p = a} {answer = true}).0 h.1).0 refl in
+    absurd (grind only (e.0, name {a = a} {p = p} site hit h.2))
+extract {a} site (local.bad-colon {p} {q} {y} h id opt e) =
+    let hit = ((decision {p = a} {answer = true}).0 h.1).0 refl in
+    absurd (e.0 (colon {a = a} {p = p} {q = q} {y = y} site hit h.2 id opt))
+extract {a} site (local.named {x} {y} head v end) =
+    let h = value.extract v in (named {y = y} ((heading {a = a} {x = x} site).0 head) h.0 end, h.1)
+
+pub restore : {a b : Parser} {r : Step} → Site a → (h : Match a b r) →
+    (d : local.TupleMember a b r) × local.TupleMemberCalls d ≡ calls h
+restore {a} site (missing n p e) =
+    (local.bad-start ((test {p = a} {answer = false} site).1 (λ h. absurd (grind only (h)), λ h. absurd (n h)))
+        (p, e), refl)
+restore {a} site (plain start n v) =
+    let d = value.restore v in
+    (local.unnamed ((test {p = a} {answer = true} site).1 (λ _. start, λ _. refl))
+        ((decision {p = a} {answer = false}).1 (λ h. absurd (grind only (h)), λ h. absurd (n h))) d.0, d.1)
+restore {a} site (named {x} {y} h v end) =
+    let d = value.restore v in
+    (local.named {y = y} ((heading {a = a} {x = x} site).1 h) d.0 end, d.1)

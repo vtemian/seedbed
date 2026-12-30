@@ -577,6 +577,9 @@ pub mod EnumResult
 pub mod TupleValueGrammar
 pub mod TupleValueCorrespondence
 pub mod TupleValueResult
+pub mod TupleMemberGrammar
+pub mod TupleMemberCorrespondence
+pub mod TupleMemberGrammarResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar

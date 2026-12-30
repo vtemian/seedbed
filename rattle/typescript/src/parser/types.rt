@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
 ghost { use Rattle.seedbed_typescript.specs.TupleElementResult as tuple_element };
 ghost { use Rattle.seedbed_typescript.specs.TupleValueResult as tuple_value };
 ghost { use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple_member };
+ghost { use Rattle.seedbed_typescript.specs.TupleMemberGrammarResult as tuple_named };
 ghost { use Rattle.seedbed_typescript.specs.TupleResult as tuple_result };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
@@ -1300,6 +1301,7 @@ fn tuple_label(p: &Parser) -> bool
 fn parse_tuple_member(p: &mut Parser) -> Step
     ensures derivation { links.TupleMember p.old p.new result }
     ensures choice { tuple_member.Checked 256 p.old p.new result }
+    ensures grammar { tuple_named.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → tuple_fields.Item 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

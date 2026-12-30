@@ -16,6 +16,7 @@ use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
 use Rattle.seedbed_typescript.specs.TupleValueResult as tuple-value
 use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
+use Rattle.seedbed_typescript.specs.TupleMemberGrammarResult as tuple-named
 use Rattle.seedbed_typescript.specs.TupleResult as tuple-result
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
@@ -1165,6 +1166,36 @@ pub parser-types-parse_tuple_member-returns-clause-choice :
 parser-types-parse_tuple_member-returns-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-clause-derivation known in
     tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar-goal
+parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-grammar-goal
+parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-grammar-goal
+parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_tuple_member-returns-in_err-expect-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-in_err-expect-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-grammar-goal
+parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-clause-grammar-goal
+parser-types-parse_tuple_member-returns-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-clause-choice known)
 
 pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice :
     needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice-goal
