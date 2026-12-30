@@ -37,6 +37,9 @@ pub mod ExceptionShapes
 pub mod ExpressionActions
 pub mod ExpressionResults
 pub mod ExpressionShapes
+pub mod FieldActions
+pub mod FieldResults
+pub mod FieldShapes
 pub mod ForwardActions
 pub mod ForwardExamples
 pub mod ForwardShapes

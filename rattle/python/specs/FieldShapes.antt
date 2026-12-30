@@ -1,0 +1,32 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.FieldActions use Form, form, format, template, nested
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, atom, ref, next, end, opt
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kLbrace : Syntax Rule expr
+kLbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lbrace ↦ true | _ ↦ false ]) false
+abbrev kRbrace : Syntax Rule expr
+kRbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rbrace ↦ true | _ ↦ false ]) false
+abbrev kEqual : Syntax Rule expr
+kEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]) false
+
+abbrev field : Rule → Syntax Rule expr
+field spec = choose (alternative (group
+    (next kLbrace (next (ref py.r_annotated_rhs) (next (opt kEqual)
+        (next (opt (ref py.r_fstring_conversion)) (next (opt (ref spec)) (next kRbrace end))))))) none)
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax format = field py.r_fstring_full_format_spec
+syntax template = field py.r_tstring_full_format_spec
+syntax nested = field py.r_tstring_full_format_spec
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub replacements :
+    Checked py.r_fstring_replacement_field format × Checked py.r_tstring_replacement_field template ×
+    Checked py.r_tstring_format_spec_replacement_field nested
+replacements = ((refl, refl), (refl, refl), (refl, refl))

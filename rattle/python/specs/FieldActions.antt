@@ -1,0 +1,81 @@
+from Prim.Native.Nat use zero
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.BindingActions use optNode
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, present, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StringConversion use codeAt
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, false, length, ltb, true, ℕ, ◌+◌, ◌-◌, ◌≡◌
+
+pub data Form : Type 0 where
+    format : Form
+    template : Form
+    nested : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) = Some format
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) = Some template
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) = Some nested
+form _ = None
+
+abbrev pub start : Node → ℕ
+start (ast.name _ s) = s.start
+start (ast.ext _ _ s) = s.start
+start (ast.constant _ s) = s.start
+start _ = 0
+
+abbrev marked : Tree Value → Bool
+marked (present _) = true
+marked _ = false
+
+abbrev pub after : List ℕ → ℕ → ℕ
+after src i = cond (ltb i (length src)) (i + 1) i
+
+abbrev pub code : List ℕ → ast.Ast ast.optional → ast.Ast ast.optional → Bool → ℕ
+code src (ast.present c) _ _ = codeAt src (start c)
+code _ ast.absent (ast.present _) _ = 4294967295
+code _ ast.absent ast.absent debug = cond debug 114 4294967295
+
+abbrev pub debugEnd : List ℕ → List Token → ℕ → ast.Ast ast.optional → ast.Ast ast.optional → ℕ
+debugEnd _ _ _ (ast.present c) _ = start c
+debugEnd src _ _ ast.absent (ast.present f) = after src (start f)
+debugEnd _ xs close ast.absent ast.absent = (tokenSpan xs close).end
+
+abbrev payload : Form → Node → ℕ → ast.Ast ast.optional → Span → Node
+payload format = ast.formatted
+payload nested = ast.formatted
+payload template = ast.interpolation
+
+abbrev pub field : Form → List ℕ → List Token → Span → Node → Bool →
+    ast.Ast ast.optional → ast.Ast ast.optional → ℕ → Node
+field f src xs s v debug conv spec close =
+    let part = payload f v (code src conv spec debug) spec s in
+    let stop = debugEnd src xs close conv spec in
+    let prefix = ast.constant ast.string (record { start = after src s.start; end = stop - 1 }) in
+    cond debug (ast.ext ast.joinedStr (ast.cons prefix (ast.cons part ast.nil))
+        (record { start = s.start; end = stop })) part
+
+abbrev pub build : Form → List ℕ → List Token → Span → Tree Value → Value
+build f src xs s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc nil (tok _))
+    (val (node v))) eq) conv) spec) (tok close)))) =
+    node (field f src xs s v (marked eq) (optNode conv) (optNode spec) close)
+build _ _ _ _ _ = ast.none
+
+abbrev pub actions : List ℕ → List Token → Action Value → Action Value
+actions src xs next r p q t = elim (form r) [
+  | Some f ↦ build f src xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (src : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions src xs next r p q t ≡ build f src xs (extra xs p q) t
+selected src xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (src : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions src xs next r p q t ≡ next r p q t
+unchanged src xs next r other p q t = grind only other
