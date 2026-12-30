@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ℕ, inl, inr, refl, ◌+◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.ClosingTag use Remaining, decide
+from Rattle.seedbed_typescript.specs.JsxTokens use End
+from Rattle.seedbed_typescript.specs.JsxParent use Owner, Direct, Matches, Error, origin, closing
+from Rattle.seedbed_typescript.specs.JsxClosingDriver 0 use equivalent
+
+matches : (owner : Owner) (p b : Parser) (err : Diagnostic) →
+    Matches b owner (origin p) p.depth err ⊎ ¬ (Matches b owner (origin p) p.depth err)
+matches owner p b err =
+    let direct = Direct b owner.0 (origin p) p.depth err in
+    let cases : direct ⊎ ¬ direct = grind in
+    elim cases [
+      | inr out ↦ inr (λ d. out d.0)
+      | inl ok ↦ elim (equivalent b owner.1 owner.2 (closing b).first) [
+          | inl same ↦ inl (ok, same)
+          | inr diff ↦ inr (λ d. diff d.1)
+        ]
+    ]
+
+pub choose : (owner : Owner) (p b : Parser) (err : Diagnostic) →
+    (x : Diagnostic) × Error owner p b err x ×
+    ((y : Diagnostic) → Error owner p b err y → y ≡ x) ×
+    (¬ (owner.0.code ≡ 2321) → ¬ (err.code ≡ 2321) → ¬ (x.code ≡ 2321))
+choose owner p b err =
+    elim (matches owner p b err) [
+      | inl hit ↦
+          let x : Diagnostic = record { code = 17008; offset = p.end + 1 } in
+          (x, (λ _. refl, λ n. absurd (n hit)), λ _ d. d.0 hit, λ _ _ bad. absurd (grind only (bad)))
+      | inr miss ↦
+          let absent = ¬ (err.code ≡ 2321) × (End b ⊎ ¬ (Remaining b.source.now err.offset)) in
+          let cases : absent ⊎ ¬ absent = elim (decide b.source.now err.offset) [
+            | inl more ↦ grind only (more)
+            | inr none ↦ grind only (none)
+          ] in
+          elim cases [
+            | inl end ↦ (owner.0, (λ h. absurd (miss h), λ _. (λ _. refl, λ n. absurd (n end))),
+                λ _ d. (d.1 miss).0 end, λ safe _. safe)
+            | inr inside ↦ (err, (λ h. absurd (miss h), λ _. (λ h. absurd (inside h), λ _. refl)),
+                λ _ d. (d.1 miss).1 inside, λ _ safe. safe)
+          ]
+    ]
+
+pub unique : {owner : Owner} {p b : Parser} {err x y : Diagnostic} →
+    Error owner p b err x → Error owner p b err y → x ≡ y
+unique {owner} {p} {b} {err} {x} {y} l r =
+    let d = choose owner p b err in grind only (d.2 x l, d.2 y r)
