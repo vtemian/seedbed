@@ -1,0 +1,172 @@
+from Prim.Native.Nat use suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.GuardedRules as guarded
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LanguageStep as step
+use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NodeMeaning as store
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, token-Token as Token,
+    text-TextRange as Span, tree-NodeKind as Kind, TooDeep, TooLarge, Name
+from Rattle.seedbed_python.specs.AstSpans use extra, extra_of_solid
+from Rattle.seedbed_python.specs.Grammar use of_fuel
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, choice, sequence
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_capture_pattern
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, ℕ, refl, length, Bool, true, false, ⊤,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_elem?, length-append
+from std.List use [], ◌∷◌
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub Accepts : List ℕ → List Token → ℕ → Type 0
+Accepts = guarded.Accepts guarded.target
+
+abbrev pub span : List Token → ℕ → Span
+span = guarded.span guarded.target
+
+abbrev pub kind : Span → Kind
+kind m = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs None (Some m))
+
+abbrev pub node : Span → ast.Node
+node m = ast.matchAs ast.absent (Some m) m
+
+abbrev pub named : Parser → Span → Parser
+named old m = record old { arena = store.pushed old.arena
+    (record { kind = guarded.kind guarded.target m; range = m }) }
+
+abbrev pub Write : Parser → Parser → Span → ℕ → Step → Type 0
+Write old new m q out =
+    let n = length old.arena.nodes in
+    (n < 4294967296 → install.Finished (named old m) new (kind m) m q out) ×
+    (4294967296 ≤ n → (new ≡ old) × out ≡ Err TooLarge)
+
+abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Checked s old new p d out =
+    let xs = old.tokens in
+    (d < 2 → (new ≡ old) × out ≡ Err (TooDeep (begin xs p))) ×
+    (2 ≤ d → (¬ Accepts s xs p → (new ≡ old) × out ≡ Ok None) ×
+      (Accepts s xs p → Write old new (span xs p) (p + 1) out))
+
+mod _ (s : List ℕ) (xs : List Token) (p : ℕ) where
+  solid : Has xs p Name → extra xs p (p + 1) ≡ span xs p
+  solid has = cases (get_elem? xs p) refl
+    where
+      cases : (o : Option Token) → get_elem? xs p ≡ o → extra xs p (p + 1) ≡ span xs p
+      cases None gone = absurd (grind only (has, gone))
+      cases (Some t) seen =
+          grind only (has, seen, extra_of_solid xs p p t seen, store.single xs p t seen)
+
+  pub generated : (n : ℕ) →
+      let out = language.parse s xs (suc (suc n)) r_capture_pattern p in
+      (Accepts s xs p → out ≡ hit (ast.node (node (span xs p))) (p + 1)) ×
+      (¬ Accepts s xs p → out ≡ miss)
+  unfolding eval choice sequence
+  generated n =
+      let call = step.step s xs (suc n) r_capture_pattern p refl in
+      let child = guarded.generated s xs p guarded.target n in
+      (λ h. call ∙ (grind only (child.0 h, solid h.0)),
+       λ h. call ∙ (grind only (child.1 h)))
+
+mod _ (s : List ℕ) (old new : Parser) (p d : ℕ) where
+  abbrev pub Agrees : Step → Type 0
+  Agrees = result.NodeAgrees s old.tokens (actions.action s old.tokens) r_capture_pattern p (d / 2) new.arena
+
+  pub sound : (out : Step) → Checked s old new p d out → Agrees out
+  unfolding run
+  sound out checked =
+      let xs = old.tokens in
+      let build = actions.action s xs in
+      let cases : d < 2 ⊎ 2 ≤ d = grind in
+      elim cases [
+        | inl short ↦
+            let timeout : d / 2 ≡ 0 = grind only short in
+            subst Agrees (sym (checked.0 short).1)
+              (ap (λ i. language.parse s xs i r_capture_pattern p) timeout)
+        | inr enough ↦
+            let read = generated s xs p 0 in
+            elim (guarded.decide_guard s xs p guarded.target) [
+              | inr other ↦
+                  subst Agrees (sym ((checked.1 enough).0 other).1)
+                    (of_fuel s xs build 2 r_capture_pattern p miss grind (read.1 other))
+              | inl ok ↦
+                  let m = span xs p in
+                  let write = (checked.1 enough).1 ok in
+                  let n = length old.arena.nodes in
+                  let split : n < 4294967296 ⊎ 4294967296 ≤ n = grind in
+                  elim split [
+                    | inr full ↦
+                        let h = write.1 full in
+                        subst Agrees (sym h.1) (inl (grind only (full, h.0)))
+                    | inl room ↦
+                        let v = hit (ast.node (node m)) (p + 1) in
+                        store.confirms (named old m) new (kind m) m s build r_capture_pattern
+                          p (p + 1) (d / 2) (node m) out (write.0 room) (0, refl)
+                          (of_fuel s xs build 2 r_capture_pattern p v grind (read.0 ok))
+                  ]
+            ]
+      ]
+
+  pub retained : (out : Step) → Checked s old new p d out →
+      new.tokens ≡ old.tokens × new.memo ≡ old.memo × new.openers ≡ old.openers
+  retained out h =
+      let cases : d < 2 ⊎ 2 ≤ d = grind in
+      elim cases [
+        | inl short ↦ grind only (h.0 short).0
+        | inr enough ↦
+            elim (guarded.decide_guard s old.tokens p guarded.target) [
+              | inr other ↦ grind only ((h.1 enough).0 other).0
+              | inl ok ↦ let write = (h.1 enough).1 ok in grind only (write.0, write.1)
+            ]
+      ]
+
+pub last_slot : (old new : Parser) (m : Span) (q : ℕ) (out : Step) →
+    length old.arena.nodes ≡ 4294967295 → Write old new m q out →
+    new ≡ record (named old m) { patterns = true } × out ≡ Err TooLarge
+last_slot old new m q out size write =
+    let next = write.0 (grind only size) in
+    let x : rt.tree-Node = record { kind = guarded.kind guarded.target m; range = m } in
+    let full : 4294967296 ≤ length (named old m).arena.nodes =
+        grind only (size, length-append old.arena.nodes [ x ]) in
+    let failed = next.1 full in
+    (failed.1, failed.0)
+
+abbrev pub pattern : rt.parser-dispatch-PatternRule1 → Bool
+pattern rt.parser-dispatch-PatternRule1.CapturePattern = true
+pattern _ = false
+
+abbrev pub key : Rule → Bool
+key (rt.parser-dispatch-Rule.Pattern1 r) = pattern r
+key _ = false
+
+abbrev pub Routed : Bool → List ℕ → Parser → Parser → ℕ → ℕ → route.Out → Type 0
+Routed false _ _ _ _ _ _ = ⊤
+Routed true s old new p d out = elim (route.project out) [
+  | Some v ↦ Checked s old new p d v
+  | None ↦ ⊥
+]
+
+pub dispatch : (s : List ℕ) (old new : Parser) (p d : ℕ) (out : route.Out) →
+    Routed (key r_capture_pattern) s old new p d out →
+    result.Agrees s old.tokens (actions.action s old.tokens) r_capture_pattern p (d / 2) new.arena out
+dispatch s old new p d out routed = solve (route.project out) refl routed
+  where
+    agrees : route.Out → Type 0
+    agrees = result.Agrees s old.tokens (actions.action s old.tokens) r_capture_pattern p (d / 2) new.arena
+
+    solve : (u : Option Step) → route.project out ≡ u → elim u [
+      | None ↦ ⊥
+      | Some step ↦ Checked s old new p d step
+    ] → agrees out
+    solve None _ bad = absurd bad
+    solve (Some v) seen h =
+        let eq : out ≡ result.wrap rt.parser-RuleValue.Node v = grind only seen in
+        subst agrees (sym eq) (sound s old new p d v h)

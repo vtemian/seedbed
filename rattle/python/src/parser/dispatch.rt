@@ -601,6 +601,7 @@ pub enum PatternRule1 {
     PatternCaptureTarget,
 }
 
+ghost { use Rattle.seedbed_python.specs.CaptureRule as capture_rule };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
 ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
 
@@ -613,6 +614,7 @@ impl PatternRule1 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures capture { capture_rule.Routed (capture_rule.pattern self) source.now state.old state.new pos budget result }
         ensures guarded { guarded.Routed (guarded.first self) source.now state.old state.new pos budget result }
         ensures numeric { numeric.Routed (numeric.pattern self) source.now state.old state.new pos budget result }
         total_if { ⊤ }
@@ -1010,6 +1012,7 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures capture { capture_rule.Routed (capture_rule.key self) source.now state.old state.new pos budget result }
         ensures double_star { prefix.Routed (prefix.key self) source.now state.old state.new pos budget result }
         ensures guarded { guarded.Routed (guarded.key self) source.now state.old state.new pos budget result }
         ensures numeric { numeric.Routed (numeric.key self) source.now state.old state.new pos budget result }

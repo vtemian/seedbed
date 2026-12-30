@@ -1,12 +1,15 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.RuleCall as call
+use Rattle.seedbed_python.specs.CaptureRule as capture
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.OneToken as one
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.GuardedRules as guarded
 use Rattle.seedbed_python.specs.PrefixRules as prefix
-from Rattle.seedbed_python.specs.PythonGrammar use r_double_star_pattern
+from Rattle.seedbed_python.specs.PythonGrammar use r_double_star_pattern, r_capture_pattern
 from Rattle.seedbed_python.specs.Statements use Step
-from std.Path use ap, ◌∙◌
+from std.Path use ap, subst, ◌∙◌
 use Rattle.seedbed_python.specs.Language as language
 use Rattle.seedbed_python.specs.PythonActions as actions
 from Rattle.seedbed_python.specs.ParserInput use Ready, filtered, eof
@@ -193,3 +196,35 @@ pub star_depth : (s : List ℕ) (old new : rt.parser-Parser) (out : Step) →
 star_depth s old new out seen checked =
     let sub = (checked.1 grind).1 (grind only seen) in
     grind only (seen, sub.0 refl)
+
+abbrev captured : route.Answer
+captured =
+    let m : Span = record { start = 0; end = 1 } in
+    let name = rt.tree-NodeKind.Expr (rt.tree-Expr.Name m rt.tree-ExprContext.Store) in
+    let kind = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs None (Some m)) in
+    let tree = record one.empty { nodes = [
+        record { kind = name; range = m }, record { kind = kind; range = m }
+    ] } in
+    Ok (Some record { tree = tree; value = rt.parser-RuleValue.Node b; end = 1 })
+
+pub capture_name : (a : route.Answer) →
+    trace.Public [ 97, 58 ] (followed rt.Colon) r_capture_pattern a → a ≡ captured
+unfolding filter_map
+capture_name a public =
+    let s = [ 97, 58 ] in
+    let t = public (grind, refl) in
+    let old = t.0 in
+    let new = t.1 in
+    let out = t.2 in
+    let seen : old.tokens ≡ followed rt.Colon = t.3.1 in
+    let accepts : capture.Accepts s old.tokens 0 = grind only (seen, patterns.0) in
+    let fact : (v : Step) × (route.project out ≡ Some v) × capture.Checked s old new 0 1200 v =
+        grind only t.8.7 in
+    let write = (fact.2.1 grind).1 accepts in
+    let next = write.0 (grind only t.3.3) in
+    let added = next.0 (grind only t.3.3) in
+    let hit : out ≡ Ok (Some record { value = rt.parser-RuleValue.Node b; end = 1 }) =
+        grind only (fact.1, added.0, t.3.3) in
+    let done = subst (λ u. route.Finish new u a) hit t.9 in
+    let end = done.1.0 (grind, grind only (t.4, seen)) in
+    grind only (done.2, end, seen, t.4, t.3.3, added.1)

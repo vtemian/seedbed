@@ -1,5 +1,6 @@
 from Prim.Native.Nat use ◌/◌
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.CaptureRule as capture
 use Rattle.seedbed_python.specs.GuardedRules as guarded
 use Rattle.seedbed_python.specs.KeywordAgreement as keyword
 use Rattle.seedbed_python.specs.KeywordDispatch as route
@@ -14,7 +15,7 @@ from Rattle.seedbed_python.types use
     parser-Parser as Parser, parser-dispatch-Rule as Rule, token-Token as Token
 from Rattle.seedbed_python.specs.KeywordDispatch use Out, Answer
 from Rattle.seedbed_python.specs.ParserInput use Ready, filtered
-from Rattle.seedbed_python.specs.PythonGrammar use r_lambda_param
+from Rattle.seedbed_python.specs.PythonGrammar use r_lambda_param, r_capture_pattern
 from Rattle.seedbed_python.specs.RuleAgreement use Agrees
 from RattleGenerated.Prelude use List, ℕ
 from std.Path use subst
@@ -25,6 +26,7 @@ pub data Key : Type 0 where
     number : numeric.Key → Key
     guard : guarded.Key → Key
     doubleStar : Key
+    capturePattern : Key
 
 abbrev pub rule : Key → Rule
 rule (single k) = language.rule k
@@ -32,6 +34,7 @@ rule parameter = r_lambda_param
 rule (number k) = numeric.rule k
 rule (guard k) = guarded.rule k
 rule doubleStar = prefix.rule prefix.doubleStar
+rule capturePattern = r_capture_pattern
 
 abbrev pub Routed : List ℕ → Rule → Parser → Parser → ℕ → ℕ → Out → Type 0
 Routed s r old new p d out =
@@ -41,7 +44,8 @@ Routed s r old new p d out =
     param.Routed (param.key r) old new p d out ×
     numeric.Routed (numeric.key r) s old new p d out ×
     guarded.Routed (guarded.key r) s old new p d out ×
-    prefix.Routed (prefix.key r) s old new p d out
+    prefix.Routed (prefix.key r) s old new p d out ×
+    capture.Routed (capture.key r) s old new p d out
 
 mod _ (s : List ℕ) (old new : Parser) (p d : ℕ) (out : Out) where
   pub dispatch : (k : Key) → Routed s (rule k) old new p d out →
@@ -60,6 +64,7 @@ mod _ (s : List ℕ) (old new : Parser) (p d : ℕ) (out : Out) where
   dispatch (number k) h = numeric.dispatch k s old new p d out h.4
   dispatch (guard k) h = guarded.dispatch k s old new p d out h.5
   dispatch doubleStar h = prefix.dispatch s old new p d out h.6
+  dispatch capturePattern h = capture.dispatch s old new p d out h.7
 
 mod _ (s : List ℕ) (raw : List Token) (r : Rule) (a : Answer) where
   abbrev pub Public : Type 0

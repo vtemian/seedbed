@@ -5263,6 +5263,8 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         native_model.captures(self.root)
         linked = source.read_text()
+        self.assertEqual(linked.count(" as capture };"), 1)
+        self.assertIn("capture_rule.Checked source.now state.old state.new pos budget result", linked)
         self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
                          port_runtime.erase("parser/pattern", linked).split())
         for rule in ("Target", "Double"):
