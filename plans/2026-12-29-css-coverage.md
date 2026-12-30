@@ -30,7 +30,7 @@ byte policy, recovery decisions and later grammar layers.
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
 | Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
-| Component construction, rules and declarations | Open | Open | Open | Open |
+| Component, rule and declaration actions | `Spec.CSS.action`, `Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches, markers, semicolons, braces and empty values |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
 
@@ -268,3 +268,15 @@ a single fresh value mark at a positive cursor, with no children yet.
 Closing it immediately produces a legal empty value. Closing any mark
 preserves the token projection and the sum of open marks and rows.
 The proofs of these operations are independent of parser dispatch.
+
+The action for a non-EOF token uses the two innermost open branches.
+Component values recognize only their own closing delimiter. In a rule
+block, a semicolon closes a declaration before the semicolon leaf, while
+an at-rule includes the semicolon. A closing brace finishes any pending
+item, adds its own leaf and closes both the rule block and its owner.
+Priority lookahead runs only for a delimiter directly inside a value.
+
+Lean proves each action on an advancing token restores `Ready`, appends
+exactly that token to the projection and adds at most three to the sum
+of open marks and emitted rows. An item and a group may start on the
+same token. A mismatched closer inside a component adds just its leaf.

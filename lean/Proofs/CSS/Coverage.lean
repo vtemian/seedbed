@@ -1,3 +1,4 @@
+import Proofs.CSS.Action
 import Proofs.CSS.Body
 import Proofs.CSS.Build
 import Proofs.CSS.Classify
@@ -207,6 +208,8 @@ run_cmd do
       ``Spec.CSS.Build.Built.beginMark, ``Spec.CSS.Build.Built.leaf,
       ``Spec.CSS.Build.Full.value, ``Spec.CSS.Build.Ready.endMark,
       ``Spec.CSS.Build.count_endMark, ``Spec.CSS.Build.tokens_leaf, ``Spec.CSS.Build.tokens_endMark,
+      ``Spec.CSS.Build.Ready.act, ``Spec.CSS.Build.tokens_act, ``Spec.CSS.Build.count_act,
+      ``Spec.CSS.Build.act_close, ``Spec.CSS.Build.act_mismatch, ``Spec.CSS.Build.act_priority,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl
