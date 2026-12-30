@@ -21,6 +21,17 @@ pub struct Token {
     pub stop: u32,
 }
 
+pub enum LexIssue {
+    BareCr,
+    Unterminated(CommentStyle),
+}
+
+pub struct LexError {
+    pub issue: LexIssue,
+    pub start: usize,
+    pub stop: usize,
+}
+
 #[must_use]
 pub fn pack_token(kind: TokenKind, stop: usize) -> Option<Token> {
     let Ok(stop) = u32::try_from(stop) else {

@@ -70,4 +70,20 @@ structure token.Token where
   kind : token.TokenKind
   stop : Std.U32
 
+/-- [seedbed_rust::token::LexIssue]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 24:0-27:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.LexIssue where
+| BareCr : token.LexIssue
+| Unterminated : line.CommentStyle → token.LexIssue
+
+/-- [seedbed_rust::token::LexError]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 29:0-33:1
+    Visibility: public -/
+structure token.LexError where
+  issue : token.LexIssue
+  start : Std.Usize
+  stop : Std.Usize
+
 end seedbed_rust

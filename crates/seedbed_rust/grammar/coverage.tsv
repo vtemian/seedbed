@@ -15,6 +15,7 @@ helper.block_end	Spec.Rust.blockEnd	seedbed_rust.block.block_end	seedbed_rust.bl
 helper.first_bare_cr_loop	Spec.Rust.firstBareCr	seedbed_rust.line.first_bare_cr_loop	seedbed_rust.line.first_bare_cr_loop_spec	line::tests::bounded_bare_cr_uses_file_normalization
 helper.first_bare_cr	Spec.Rust.firstBareCr	seedbed_rust.line.first_bare_cr	seedbed_rust.line.first_bare_cr_spec	line::tests::bounded_bare_cr_uses_file_normalization
 helper.block_style	Spec.Rust.blockStyle	seedbed_rust.block.block_style	seedbed_rust.block.block_style_spec	block::tests::block_openers_and_doc_styles,block::tests::first_block_error
+helper.scan_trivia	Spec.Rust.triviaToken	seedbed_rust.trivia.scan_trivia	seedbed_rust.trivia.scan_trivia_spec	trivia::tests::individual_trivia_ranges,trivia::tests::committed_trivia_errors
 helper.trivia_step	Spec.Rust.triviaStep	seedbed_rust.trivia.trivia_step	seedbed_rust.trivia.trivia_step_spec	trivia::tests::ordinary_comments_across_lines
 helper.trivia_end_loop	Spec.Rust.triviaEnd	seedbed_rust.trivia.trivia_end_loop	seedbed_rust.trivia.trivia_end_loop_spec	trivia::tests::ordinary_comments_across_lines,trivia::tests::stop_before_documentation_or_error
 helper.trivia_end	Spec.Rust.triviaEnd	seedbed_rust.trivia.trivia_end	seedbed_rust.trivia.trivia_end_spec	trivia::tests::ordinary_comments_across_lines,trivia::tests::stop_before_documentation_or_error

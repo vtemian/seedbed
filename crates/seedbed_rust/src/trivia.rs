@@ -1,4 +1,35 @@
-use crate::{CommentStyle, block_comment, line_comment, whitespace_end};
+use crate::{
+    BlockError, CommentStyle, LexError, LexIssue, TokenKind, block_comment, line_comment,
+    whitespace_end,
+};
+
+pub fn scan_trivia(src: &[u8], pos: usize) -> Result<Option<(TokenKind, usize)>, LexError> {
+    let stop = whitespace_end(src, pos);
+    if stop != pos {
+        return Ok(Some((TokenKind::Whitespace, stop)));
+    }
+    let start = match line_comment(src, pos) {
+        Err(i) => i,
+        Ok(Some((style, next))) => return Ok(Some((TokenKind::Line(style), next))),
+        Ok(None) => match block_comment(src, pos) {
+            Err(BlockError::BareCr(i)) => i,
+            Err(BlockError::Unterminated(style, i)) => {
+                return Err(LexError {
+                    issue: LexIssue::Unterminated(style),
+                    start: i,
+                    stop: src.len(),
+                });
+            }
+            Ok(Some((style, next))) => return Ok(Some((TokenKind::Block(style), next))),
+            Ok(None) => return Ok(None),
+        },
+    };
+    Err(LexError {
+        issue: LexIssue::BareCr,
+        start,
+        stop: start + 1,
+    })
+}
 
 fn trivia_step(src: &[u8], pos: usize) -> usize {
     let stop = whitespace_end(src, pos);
@@ -27,7 +58,64 @@ pub fn trivia_end(src: &[u8], mut pos: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{trivia_end, trivia_step};
+    use super::CommentStyle::{Inner, Ordinary, Outer};
+    use super::LexIssue::{BareCr, Unterminated};
+    use super::TokenKind::{Block, Line, Whitespace};
+    use super::{LexError, scan_trivia, trivia_end, trivia_step};
+
+    #[test]
+    fn individual_trivia_ranges() {
+        let src = "x///λ\r\n\u{85}/*/*a*/*//*!*/ //z".as_bytes();
+        assert!(matches!(scan_trivia(src, 0), Ok(None)));
+        assert!(matches!(scan_trivia(src, 1), Ok(Some((Line(Outer), 6)))));
+        assert!(matches!(scan_trivia(src, 6), Ok(Some((Whitespace, 10)))));
+        assert!(matches!(
+            scan_trivia(src, 10),
+            Ok(Some((Block(Ordinary), 19)))
+        ));
+        assert!(matches!(scan_trivia(src, 19), Ok(Some((Block(Inner), 24)))));
+        assert!(matches!(scan_trivia(src, 24), Ok(Some((Whitespace, 25)))));
+        assert!(matches!(
+            scan_trivia(src, 25),
+            Ok(Some((Line(Ordinary), 28)))
+        ));
+        assert!(matches!(scan_trivia(src, 28), Ok(None)));
+        assert!(matches!(scan_trivia(src, usize::MAX), Ok(None)));
+        assert!(matches!(scan_trivia(b"/", 0), Ok(None)));
+    }
+
+    #[test]
+    fn committed_trivia_errors() {
+        for src in ["x///λ\r\r\n", "x//!λ\r", "x/*!λ\r*/", "x/**λ\r*/"] {
+            let result = scan_trivia(src.as_bytes(), 1);
+            assert!(matches!(
+                result,
+                Err(LexError {
+                    issue: BareCr,
+                    start: 6,
+                    stop: 7
+                })
+            ));
+        }
+        let result = scan_trivia(b"x/**\r/*z*/", 1);
+        assert!(matches!(
+            result,
+            Err(LexError {
+                issue: Unterminated(Outer),
+                start: 1,
+                stop: 10
+            })
+        ));
+        let result = scan_trivia(b"/*", 0);
+        assert!(matches!(
+            result,
+            Err(LexError {
+                issue: Unterminated(Ordinary),
+                start: 0,
+                stop: 2
+            })
+        ));
+    }
 
     #[test]
     fn ordinary_comments_across_lines() {

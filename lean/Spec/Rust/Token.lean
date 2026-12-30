@@ -17,6 +17,17 @@ structure Token where
   stop : Nat
   deriving DecidableEq, Repr
 
+inductive LexIssue where
+  | bareCr
+  | unterminated (style : CommentStyle)
+  deriving DecidableEq, Repr
+
+structure LexError where
+  issue : LexIssue
+  start : Nat
+  stop : Nat
+  deriving DecidableEq, Repr
+
 def packToken (kind : TokenKind) (stop : Nat) : Option (TokenKind × Nat) :=
   if stop ≤ 0xFFFF_FFFF then some (kind, stop) else none
 

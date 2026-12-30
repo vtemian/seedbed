@@ -61,6 +61,19 @@ def specKind : TokenKind → Spec.Rust.TokenKind
 
 def specEntry (t : Token) : Spec.Rust.TokenKind × Nat := (specKind t.kind, t.stop.val)
 
+def specIssue : LexIssue → Spec.Rust.LexIssue
+  | .BareCr => .bareCr
+  | .Unterminated style => .unterminated (line.specStyle style)
+
+def specError (e : LexError) : Spec.Rust.LexError :=
+  ⟨specIssue e.issue, e.start.val, e.stop.val⟩
+
+def specScan (pos : Usize) :
+    core.result.Result (Option (TokenKind × Usize)) LexError →
+    Except Spec.Rust.LexError (Option Spec.Rust.Token)
+  | .Err e => .error (specError e)
+  | .Ok item => .ok (item.map fun p => ⟨specKind p.1, pos.val, p.2.val⟩)
+
 @[step]
 theorem pack_token_spec (kind : TokenKind) (stop : Usize) :
     pack_token kind stop ⦃ r => r.map specEntry = Spec.Rust.packToken (specKind kind) stop.val ⦄ := by

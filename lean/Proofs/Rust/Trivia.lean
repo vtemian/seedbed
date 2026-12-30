@@ -1,9 +1,74 @@
 import Proofs.Rust.Block
+import Proofs.Rust.Token
 import Proofs.Rust.Whitespace
 import Spec.Rust.Trivia
 open Aeneas Aeneas.Std Result
 
 namespace Spec.Rust
+
+theorem triviaToken_bounds (src : Source) (pos : Nat) :
+    match triviaToken src pos with
+    | .ok none => True
+    | .ok (some t) => t.start = pos ∧ pos < t.stop ∧ t.stop ≤ src.length ∧ t.kind ≠ .eof
+    | .error e => pos ≤ e.start ∧ e.start < e.stop ∧ e.stop ≤ src.length := by
+  have hw := (whitespaceEnd_complete src pos).1.bounds
+  have hl := lineComment_bounds src pos
+  have hb := blockComment_bounds src pos
+  unfold triviaToken
+  dsimp only
+  by_cases he : whitespaceEnd src pos = pos
+  · rw [ite_eq_left he]
+    rcases h : lineComment src pos with i | (_ | ⟨style, stop⟩)
+    · rw [h] at hl
+      dsimp only at hl
+      simp
+      constructor <;> scalar_tac
+    · rcases hc : blockComment src pos with (⟨style, i⟩ | i) | (_ | ⟨style, stop⟩)
+      all_goals
+        rw [hc] at hb
+        dsimp only at hb
+        simp
+      all_goals constructor <;> scalar_tac
+    · rw [h] at hl
+      dsimp only at hl
+      simp
+      exact ⟨by scalar_tac, hl.2⟩
+  · rw [ite_eq_right he]
+    simp
+    exact ⟨by scalar_tac, hw.2 (by scalar_tac)⟩
+
+theorem triviaToken_miss (src : Source) (pos : Nat) :
+    triviaToken src pos = .ok none ↔ whitespaceEnd src pos = pos ∧
+      lineComment src pos = .ok none ∧ blockComment src pos = .ok none := by
+  unfold triviaToken
+  dsimp only
+  repeat' split
+  all_goals simp [*]
+
+theorem triviaStep_token (src : Source) (pos : Nat) :
+    triviaStep src pos =
+      match triviaToken src pos with
+      | .ok (some ⟨.whitespace, _, stop⟩)
+      | .ok (some ⟨.line .ordinary, _, stop⟩)
+      | .ok (some ⟨.block .ordinary, _, stop⟩) => stop
+      | _ => pos := by
+  unfold triviaStep triviaToken
+  dsimp only
+  by_cases hw : whitespaceEnd src pos = pos
+  · simp only [ite_eq_left hw]
+    by_cases hl : lineComment src pos = .ok none
+    · rw [hl]
+      rcases blockComment src pos with (_ | _) | (_ | ⟨(_ | _ | _), _⟩) <;> rfl
+    · have hp := (lineComment_miss src pos).not.mp hl
+      have hb : blockComment src pos = .ok none := by
+        rw [blockComment_miss]
+        simp [afterPair, (not_not.mp hp).2]
+      rw [hb]
+      rcases he : lineComment src pos with _ | (_ | ⟨(_ | _ | _), _⟩)
+      · rfl
+      · exact (hl he).elim
+      all_goals rfl
+  · simp [hw]
 
 theorem triviaStep_progress (src : Source) (pos : Nat) :
     triviaStep src pos = pos ∨ pos < triviaStep src pos ∧ triviaStep src pos ≤ src.length := by
@@ -94,6 +159,39 @@ end Spec.Rust
 namespace seedbed_rust.trivia
 
 open Spec.Rust
+
+@[step]
+theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :
+    scan_trivia src pos ⦃ r => token.specScan pos r = triviaToken (specSource src) pos.val ⦄ := by
+  unfold scan_trivia triviaToken
+  step as ⟨stop, hs⟩
+  rw [← hs]
+  by_cases hw : stop = pos
+  · subst stop
+    simp
+    step as ⟨entry, he⟩
+    have hl := lineComment_bounds (specSource src) pos.val
+    rw [← he] at hl
+    rw [← he]
+    rcases entry with (_ | ⟨style, next⟩) | i
+    · simp [line.specComment]
+      step as ⟨item, hi⟩
+      have hb := blockComment_bounds (specSource src) pos.val
+      rw [← hi] at hb
+      rw [← hi]
+      rcases item with (_ | ⟨style, next⟩) | (⟨style, start⟩ | i)
+      · simp [token.specScan, block.specBlock]
+      · simp [token.specScan, token.specKind, block.specBlock]
+      · simp [token.specScan, token.specError, token.specIssue, block.specBlock, specSource]
+      · simp [block.specBlock, specSource] at hb
+        step as ⟨last, heq⟩
+        simp [token.specScan, token.specError, token.specIssue, block.specBlock, heq]
+    · simp [token.specScan, token.specKind, line.specComment]
+    · simp [line.specComment, specSource] at hl
+      step as ⟨last, heq⟩
+      simp [token.specScan, token.specError, token.specIssue, line.specComment, heq]
+  · have hn : stop.val ≠ pos.val := fun h => hw (UScalar.eq_of_val_eq h)
+    simp [hw, hn, token.specScan, token.specKind]
 
 @[step]
 theorem trivia_step_spec (src : Slice U8) (pos : Usize) :

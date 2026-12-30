@@ -133,6 +133,11 @@ theorem coverage.block_comment : ∀ (src : Slice U8) (pos : Usize),
       block.specBlock r = Spec.Rust.blockComment (specSource src) pos.val ⦄ :=
   @block.block_comment_spec
 
+theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
+    trivia.scan_trivia src pos ⦃ r =>
+      token.specScan pos r = Spec.Rust.triviaToken (specSource src) pos.val ⦄ :=
+  @trivia.scan_trivia_spec
+
 theorem coverage.trivia_step : ∀ (src : Slice U8) (pos : Usize),
     trivia.trivia_step src pos ⦃ r => r.val = Spec.Rust.triviaStep (specSource src) pos.val ⦄ :=
   @trivia.trivia_step_spec
@@ -286,6 +291,9 @@ def evidence : List Evidence := [
   ⟨"helper.block_style", ``Spec.Rust.blockStyle,
     some ⟨``block.block_style, `Proofs.Rust.Block, ``coverage.block_style⟩,
     ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩,
+  ⟨"helper.scan_trivia", ``Spec.Rust.triviaToken,
+    some ⟨``trivia.scan_trivia, `Proofs.Rust.Trivia, ``coverage.scan_trivia⟩,
+    ["trivia::tests::individual_trivia_ranges", "trivia::tests::committed_trivia_errors"]⟩,
   ⟨"helper.trivia_step", ``Spec.Rust.triviaStep,
     some ⟨``trivia.trivia_step, `Proofs.Rust.Trivia, ``coverage.trivia_step⟩,
     ["trivia::tests::ordinary_comments_across_lines"]⟩,
