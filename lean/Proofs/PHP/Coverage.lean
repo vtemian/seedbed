@@ -1,8 +1,13 @@
 import Proofs.PHP.Embedding
+import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.project_kind : ∀ kind : U16,
+    project_kind kind ⦃ r => r.map (·.val) = Spec.PHP.Full.projectKind kind.val ⦄ :=
+  @project_kind_spec
 
 theorem coverage.read_byte : ∀ (source : Slice U8) (pos : Usize),
     read_byte source pos ⦃ r => r.map (·.val) = Spec.PHP.readByte (specSource source) pos.val ⦄ :=
@@ -153,6 +158,7 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``project_kind, ``coverage.project_kind, `Proofs.PHP.Projection),
       (``read_byte, ``coverage.read_byte, `Proofs.PHP.Source),
       (``tags.byte_is, ``coverage.byte_is, `Proofs.PHP.Boundaries),
       (``tags.newline_width, ``coverage.newline_width, `Proofs.PHP.Boundaries),

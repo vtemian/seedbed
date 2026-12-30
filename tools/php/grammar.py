@@ -1,8 +1,10 @@
 import argparse
+import subprocess
 
 from inventory import OUT, PRODUCTIONS, ROOT, SNAPSHOTS, SYMBOLS, pinned
 
 TARGET = ROOT / "lean/Spec/PHP/Full/Rules.lean"
+PROJECTION = ROOT / "crates/seedbed_php/src/projection.rs"
 WIDTH = 32
 
 
@@ -62,14 +64,33 @@ def render() -> str:
     ])
 
 
+def projection() -> bytes:
+    terminals = [row for row in table("symbols.tsv", SYMBOLS) if row["token"] != "-"]
+    codes = {row["name"]: int(row["token"]) for row in terminals}
+    ids = {row["name"]: int(row["id"]) for row in terminals}
+    symbols = [ids["ZENDUNDEF"]] * 413
+    for name, code in codes.items():
+        symbols[code] = ids[name]
+    for name in ("T_COMMENT", "T_DOC_COMMENT", "T_OPEN_TAG", "T_WHITESPACE"):
+        symbols[codes[name]] = 255
+    symbols[codes["T_OPEN_TAG_WITH_ECHO"]] = ids["T_ECHO"]
+    symbols[codes["T_CLOSE_TAG"]] = ids["';'"]
+    source = f"pub(super) const PROJECTED: [u8; {len(symbols)}] = {symbols};\n"
+    return subprocess.check_output(
+        ["rustfmt", "--edition", "2024", "--config-path", "rustfmt.toml", "--emit", "stdout"],
+        input=source.encode(), cwd=ROOT,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
-    data = render().encode()
-    if parser.parse_args().write:
-        TARGET.write_bytes(data)
-    elif TARGET.read_bytes() != data:
-        raise SystemExit("PHP grammar drift, run make php-generate")
+    write = parser.parse_args().write
+    for path, data in [(TARGET, render().encode()), (PROJECTION, projection())]:
+        if write:
+            path.write_bytes(data)
+        elif path.read_bytes() != data:
+            raise SystemExit(f"PHP grammar drift in {path.name}, run make php-generate")
 
 
 if __name__ == "__main__":
