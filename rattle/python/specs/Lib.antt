@@ -43,6 +43,9 @@ pub mod ExpressionShapes
 pub mod FieldActions
 pub mod FieldResults
 pub mod FieldShapes
+pub mod FormatActions
+pub mod FormatResults
+pub mod FormatShapes
 pub mod ForwardActions
 pub mod ForwardExamples
 pub mod ForwardShapes
