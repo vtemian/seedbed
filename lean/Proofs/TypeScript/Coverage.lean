@@ -77,6 +77,7 @@ import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.FullFileName
 import Proofs.TypeScript.JavaScript.Annotation
+import Proofs.TypeScript.JavaScript.Checked
 import Proofs.TypeScript.JavaScript.Driver
 import Proofs.TypeScript.JavaScript.File
 import Proofs.TypeScript.JavaScript.FileKind
@@ -813,6 +814,22 @@ theorem coverage.javascript_module_run : ∀ (src : Slice U8) (x : source.Source
     module_syntax.run x limit ⦃ r => PostFor JavaScript.checkAlternatives limit.val
       (root.visits []) (JavaScript.ModuleSyntax.check root) r ⦄ :=
   @module_syntax.javascript_module_run_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_read : ∀ (src : Slice U8) (kind : FileKind) (base : SourceType)
+    (depth limit : Usize) (_ : U32.max < Usize.max),
+    checked.read src kind base depth limit ⦃ r => checked.ReadPost src kind base depth limit r ⦄ :=
+  @checked.javascript_read_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_import_type : ∀ (src : Slice U8)
+    (_ : specSource src = Spec.TypeScript.JavaScript.ModuleExamples.importSource)
+    (_ : U32.max < Usize.max),
+    checked.read src .Js .Module 128#usize 3#usize ⦃ r =>
+      (∃ i, r = .Err (.Violation i) ∧ specSpan i.span = ⟨0, 22⟩ ∧ i.priority.val = 352) ∨
+      (r = .Err (.File (.Parse .TooLarge)) ∧
+        source.SourcePost src .Js .Module 128#usize (.Err (.Parse .TooLarge))) ⦄ :=
+  @checked.javascript_import_type_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

@@ -18,6 +18,35 @@ def read (s : String) (kind : FileKind := .js) : Outcome :=
 
 theorem import_type : read "import type X from 'm'" =
     .violation .import_clause "type" ⟨0, 22⟩ 352 := by decide +kernel
+
+def importSource := Spec.Lexical.utf8_text "import type X from 'm'"
+
+private def withinLimit : Initial.Reply File → Bool
+  | .fail _ => false
+  | .hit f _ _ => ((tree importSource f).visits []).all fun v => v.path.length ≤ 3
+
+private theorem violation {reply : CheckedReply}
+    (h : shape reply = .violation .import_clause "type" ⟨0, 22⟩ 352) :
+    ∃ i, reply = .violation i ∧ i.span = ⟨0, 22⟩ ∧ i.priority = 352 := by
+  cases reply with
+  | hit | fail => cases h
+  | violation i =>
+    obtain ⟨_, _, span, priority⟩ := Outcome.violation.inj h
+    exact ⟨i, rfl, span, priority⟩
+
+theorem import_result :
+    ∃ f stop tr i, parse importSource .js .module 128 = .hit f stop tr ∧
+      ModuleSyntax.read importSource .js .module 128 = .violation i ∧
+      i.span = ⟨0, 22⟩ ∧ i.priority = 352 ∧
+      ∀ v ∈ (tree importSource f).visits [], v.path.length ≤ 3 := by
+  have fits : withinLimit (parse importSource .js .module 128) = true := by decide +kernel
+  obtain ⟨i, later, span, priority⟩ := violation import_type
+  have raw : ModuleSyntax.read importSource .js .module 128 = .violation i := later
+  rw [ModuleSyntax.read, checked_violation] at raw
+  obtain ⟨f, stop, tr, hit, _⟩ := raw
+  rw [hit, withinLimit, List.all_eq_true] at fits
+  exact ⟨f, stop, tr, i, hit, later, span, priority, fun v h => of_decide_eq_true (fits v h)⟩
+
 example : read "import type {X} from 'm';" .jsx =
     .violation .import_clause "type" ⟨0, 25⟩ 352 := by decide +kernel
 example : read "import type * as X from 'm'" =

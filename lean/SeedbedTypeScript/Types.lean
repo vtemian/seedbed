@@ -3278,7 +3278,7 @@ structure parser.reader.Ahead where
   token : core.result.Result token.Token error.LexError
 
 /-- [seedbed_typescript::parser::full::javascript::SourceType]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:0-20:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 18:0-21:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.SourceType where
@@ -6348,13 +6348,19 @@ inductive parser.full.file.Next where
   parser.full.file.Next
 | End : text.Span → parser.full.file.Next
 
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::Modules]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 66:0-68:1 -/
-structure parser.full.javascript.module_syntax.Modules where
-  file : parser.full.source_file.SourceFile
+/-- [seedbed_typescript::parser::full::javascript::checked::Error]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 5:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.javascript.checked.Error where
+| File : parser.dispatch.StageError → parser.full.javascript.checked.Error
+| Capacity : parser.full.javascript.checked.Error
+| Violation :
+  parser.full.check_stack.Issue →
+  parser.full.javascript.checked.Error
 
 /-- [seedbed_typescript::parser::full::javascript::FileKind]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 23:0-28:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 24:0-29:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.FileKind where
@@ -6370,6 +6376,11 @@ structure parser.full.javascript.source.SourceFile where
   source_kind : parser.full.javascript.FileKind
   goal : parser.full.javascript.SourceType
   storage : parser.full.source_file.SourceFile
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::Modules]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 66:0-68:1 -/
+structure parser.full.javascript.module_syntax.Modules where
+  file : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1

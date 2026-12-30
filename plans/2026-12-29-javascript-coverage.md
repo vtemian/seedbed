@@ -14,6 +14,7 @@ TypeScript coverage alone does not close it.
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
 | Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | `module_syntax::run` | `javascript_module_run_spec` | Lean and Rust for eight forms, ordinary names, UTF-8 ranges and competing errors. Lean for TS/TSX and Rust for capacity |
+| Checked file with type-only module restrictions | `finishChecked`, `import_result` | `checked::read` | `javascript_read_spec`, `javascript_import_type_spec` | Parse precedence, preserved trace, type-only import at the traversal bound, TS and TSX acceptance |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
 | Expressions, patterns and JSX | Open | Open | Open | Open |
@@ -73,8 +74,10 @@ source and depth. The equality covers every rule, starting context and byte.
 The low-level Rust entry `javascript::probe_incremental` takes the bytes,
 a `full::Parser` initialized with the scanner mode, a `Request`, a `Rule` and
 the selected `SourceType`. The request supplies the starting context, byte
-and depth. A successful probe may leave a suffix. Whole-file validation
-requires a separate check for EOF, included in `javascript::parse_source_file`.
+and depth. A probe preserves the caller's `await_context` even in a module,
+since a nested function may disable it. A successful probe may leave a
+suffix. `javascript::parse_source_file` initializes the top-level await
+context from the effective source type and requires EOF.
 
 [The driver proof](../lean/Proofs/TypeScript/JavaScript/Driver.lean) connects
 the translated probe to the specialized grammar for every exposed rule. It
@@ -106,8 +109,8 @@ at depth 128. It reports byte 11 or a capacity failure. The TypeScript file
 rule accepts the 17 bytes. Both compiler versions in JS mode recover a tree
 and issue TS8010 later on the type at bytes 12–13. The compiler's diagnostic
 phase and range differ from the grammar's required-operand failure.
-Forms that require no type operand, including optional parameter markers
-and type-only module clauses, still need their own checks.
+Optional parameter markers and import-equals declarations still need
+their own checks. Type-only ES module clauses are checked on the raw tree.
 
 ## Raw file
 
@@ -183,6 +186,16 @@ contains the priority and byte range. `Err(Limit::Capacity)` means a
 reachable path exceeded the limit, even if a shallower declaration
 already failed. The [proof](../lean/Proofs/TypeScript/JavaScript/ModuleSyntax.lean)
 relates the translated visitor to the minimum over the whole source tree.
+
+For one call use [`javascript::checked::read`](../crates/seedbed_typescript/src/parser/full/javascript/checked.rs)
+with source bytes, kind, default source type, parser depth and walk limit.
+This first checked entry runs only the type-only ES module restrictions.
+Its [proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean) preserves
+the raw parser failures and the successful tree and trace. In particular,
+for `import type X from 'm'` in a JavaScript module at depth 128 and
+walk limit 3, the translated entry reports priority 352 over bytes
+0 through 22 exclusive. The only other outcome requires evidence of
+arena or token capacity exhaustion. A walk limit of 2 fails in Rust.
 
 ## External evidence still needed
 

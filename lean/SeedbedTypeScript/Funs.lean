@@ -232117,303 +232117,171 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.file_text.Glyph.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::IMPORT_TYPE]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 11:0-11:35
+/-- [seedbed_typescript::parser::full::javascript::probe_incremental]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 77:0-95:1
     Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.IMPORT_TYPE : Std.Usize := 352#usize
+def parser.full.javascript.probe_incremental
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (rule : parser.rule.Rule)
+  (source_type : parser.full.javascript.SourceType) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental_input
+    { src, entry := none, ahead := none, javascript := (some source_type) }
+    state request rule
 
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_STAR]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 12:0-12:35
+/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::scanner_mode]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 42:4-47:5
     Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.EXPORT_STAR : Std.Usize := 353#usize
+def parser.full.javascript.FileKind.scanner_mode
+  (self : parser.full.javascript.FileKind) : Result token.Mode := do
+  match self with
+  | parser.full.javascript.FileKind.Js => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Mjs => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Cjs => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Jsx => ok token.Mode.Tsx
 
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_NAMED]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 13:0-13:36
+/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::source_type]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 33:4-39:5
     Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.EXPORT_NAMED : Std.Usize := 354#usize
+def parser.full.javascript.FileKind.source_type
+  (self : parser.full.javascript.FileKind)
+  (default_type : parser.full.javascript.SourceType) :
+  Result parser.full.javascript.SourceType
+  := do
+  match self with
+  | parser.full.javascript.FileKind.Js => ok default_type
+  | parser.full.javascript.FileKind.Mjs =>
+    ok parser.full.javascript.SourceType.Module
+  | parser.full.javascript.FileKind.Cjs =>
+    ok parser.full.javascript.SourceType.Script
+  | parser.full.javascript.FileKind.Jsx => ok default_type
 
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_NAMESPACE]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 14:0-14:40
+/-- [seedbed_typescript::parser::full::source_file::javascript_tree]:
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 91:0-108:1 -/
+def parser.full.source_file.javascript_tree
+  (range : text.Span) (list : parser.full.Items) (eof : text.Span)
+  (state : parser.full.Parser) :
+  Result parser.full.source_file.SourceFile
+  := do
+  let (m, source_kind) ←
+    match state.mode with
+    | token.Mode.Ts => ok (token.Mode.Ts, parser.full.file.FileKind.Ts)
+    | token.Mode.Tsx => ok (token.Mode.Tsx, parser.full.file.FileKind.Tsx)
+  let h ← parser.full.file_hints.empty
+  ok
+    {
+      source_kind,
+      range,
+      list,
+      last := eof,
+      hints := h,
+      external := none,
+      module_kind := parser.full.file_module.Indicator.Script,
+      decision := none,
+      again := false,
+      parser := { state with mode := m }
+    }
+
+/-- [seedbed_typescript::parser::full::javascript::source::finish]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 60:0-89:1 -/
+def parser.full.javascript.source.finish
+  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
+  (goal : parser.full.javascript.SourceType) (list : parser.full.Items)
+  (state : parser.full.Parser) :
+  Result (core.result.Result parser.full.javascript.source.SourceFile
+    parser.dispatch.StageError)
+  := do
+  let r ← scanner.scan src list.span.stop token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok word =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind word.kind
+        token.TokenKind.Eof
+    if b
+    then
+      ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+        (error.ParseError.SyntaxError word.span.start)))
+    else
+      let (r1, t) ← trace.Trace.push state.log word
+      match r1 with
+      | core.result.Result.Ok _ =>
+        let i := Slice.len src
+        let sf ←
+          parser.full.source_file.javascript_tree
+            { start := 0#usize, stop := i } list word.span
+            { state with log := t }
+        ok (core.result.Result.Ok { source_kind := kind, goal, storage := sf })
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse e))
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      (error.ParseError.Lexical e)))
+
+/-- [seedbed_typescript::parser::full::javascript::source::parse_source_file]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 91:0-125:1
     Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.EXPORT_NAMESPACE : Std.Usize :=
-  355#usize
-
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::IMPORT_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 15:0-15:35
-    Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.IMPORT_NAME : Std.Usize := 356#usize
-
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::IMPORT_ALIAS]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 16:0-16:36
-    Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.IMPORT_ALIAS : Std.Usize := 357#usize
-
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 17:0-17:35
-    Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.EXPORT_NAME : Std.Usize := 358#usize
-
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_ALIAS]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 18:0-18:36
-    Visibility: public -/
-@[global_simps, irreducible]
-def parser.full.javascript.module_syntax.EXPORT_ALIAS : Std.Usize := 359#usize
-
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::namespace_clause]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 20:0-22:1 -/
-def parser.full.javascript.module_syntax.namespace_clause
-  (tag : parser.full.check_view.Tag) : Result Bool := do
-  match tag with
-  | parser.full.check_view.Tag.SourceFile => ok false
-  | parser.full.check_view.Tag.EndOfFileToken => ok false
-  | parser.full.check_view.Tag.ExpressionStatement => ok false
-  | parser.full.check_view.Tag.Block => ok false
-  | parser.full.check_view.Tag.EmptyStatement => ok false
-  | parser.full.check_view.Tag.ModuleBlock => ok false
-  | parser.full.check_view.Tag.ModuleDeclaration => ok false
-  | parser.full.check_view.Tag.EnumDeclaration => ok false
-  | parser.full.check_view.Tag.EnumMember => ok false
-  | parser.full.check_view.Tag.VariableStatement => ok false
-  | parser.full.check_view.Tag.VariableDeclarationList => ok false
-  | parser.full.check_view.Tag.VariableDeclaration => ok false
-  | parser.full.check_view.Tag.IfStatement => ok false
-  | parser.full.check_view.Tag.LabeledStatement => ok false
-  | parser.full.check_view.Tag.BreakStatement => ok false
-  | parser.full.check_view.Tag.ContinueStatement => ok false
-  | parser.full.check_view.Tag.ReturnStatement => ok false
-  | parser.full.check_view.Tag.ThrowStatement => ok false
-  | parser.full.check_view.Tag.WithStatement => ok false
-  | parser.full.check_view.Tag.DebuggerStatement => ok false
-  | parser.full.check_view.Tag.WhileStatement => ok false
-  | parser.full.check_view.Tag.DoStatement => ok false
-  | parser.full.check_view.Tag.ForStatement => ok false
-  | parser.full.check_view.Tag.ForInStatement => ok false
-  | parser.full.check_view.Tag.ForOfStatement => ok false
-  | parser.full.check_view.Tag.AwaitKeyword => ok false
-  | parser.full.check_view.Tag.SwitchStatement => ok false
-  | parser.full.check_view.Tag.CaseBlock => ok false
-  | parser.full.check_view.Tag.CaseClause => ok false
-  | parser.full.check_view.Tag.DefaultClause => ok false
-  | parser.full.check_view.Tag.TryStatement => ok false
-  | parser.full.check_view.Tag.CatchClause => ok false
-  | parser.full.check_view.Tag.ImportSpecifier => ok false
-  | parser.full.check_view.Tag.ExportSpecifier => ok false
-  | parser.full.check_view.Tag.NamedImports => ok false
-  | parser.full.check_view.Tag.NamedExports => ok false
-  | parser.full.check_view.Tag.NamespaceImport => ok false
-  | parser.full.check_view.Tag.NamespaceExport => ok true
-  | parser.full.check_view.Tag.ImportClause => ok false
-  | parser.full.check_view.Tag.ImportDeclaration => ok false
-  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
-  | parser.full.check_view.Tag.ExternalModuleReference => ok false
-  | parser.full.check_view.Tag.ExportDeclaration => ok false
-  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
-  | parser.full.check_view.Tag.ExportAssignment => ok false
-  | parser.full.check_view.Tag.Identifier => ok false
-  | parser.full.check_view.Tag.PrivateIdentifier => ok false
-  | parser.full.check_view.Tag.QuestionDotToken => ok false
-  | parser.full.check_view.Tag.QuestionToken => ok false
-  | parser.full.check_view.Tag.StringKeyword => ok false
-  | parser.full.check_view.Tag.VoidKeyword => ok false
-  | parser.full.check_view.Tag.DeclareKeyword => ok false
-  | parser.full.check_view.Tag.AbstractKeyword => ok false
-  | parser.full.check_view.Tag.AccessorKeyword => ok false
-  | parser.full.check_view.Tag.AsyncKeyword => ok false
-  | parser.full.check_view.Tag.ConstKeyword => ok false
-  | parser.full.check_view.Tag.DefaultKeyword => ok false
-  | parser.full.check_view.Tag.ExportKeyword => ok false
-  | parser.full.check_view.Tag.OutKeyword => ok false
-  | parser.full.check_view.Tag.OverrideKeyword => ok false
-  | parser.full.check_view.Tag.PrivateKeyword => ok false
-  | parser.full.check_view.Tag.ProtectedKeyword => ok false
-  | parser.full.check_view.Tag.PublicKeyword => ok false
-  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
-  | parser.full.check_view.Tag.StaticKeyword => ok false
-  | parser.full.check_view.Tag.NullKeyword => ok false
-  | parser.full.check_view.Tag.TrueKeyword => ok false
-  | parser.full.check_view.Tag.FalseKeyword => ok false
-  | parser.full.check_view.Tag.ThisKeyword => ok false
-  | parser.full.check_view.Tag.SuperKeyword => ok false
-  | parser.full.check_view.Tag.ImportKeyword => ok false
-  | parser.full.check_view.Tag.MetaProperty => ok false
-  | parser.full.check_view.Tag.NumericLiteral => ok false
-  | parser.full.check_view.Tag.BigIntLiteral => ok false
-  | parser.full.check_view.Tag.StringLiteral => ok false
-  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
-  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
-  | parser.full.check_view.Tag.TemplateHead => ok false
-  | parser.full.check_view.Tag.TemplateMiddle => ok false
-  | parser.full.check_view.Tag.TemplateTail => ok false
-  | parser.full.check_view.Tag.TemplateExpression => ok false
-  | parser.full.check_view.Tag.TemplateSpan => ok false
-  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
-  | parser.full.check_view.Tag.TemplateLiteralType => ok false
-  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
-  | parser.full.check_view.Tag.ElementAccessExpression => ok false
-  | parser.full.check_view.Tag.CallExpression => ok false
-  | parser.full.check_view.Tag.NewExpression => ok false
-  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
-  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
-  | parser.full.check_view.Tag.NonNullExpression => ok false
-  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
-  | parser.full.check_view.Tag.OmittedExpression => ok false
-  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
-  | parser.full.check_view.Tag.TupleType => ok false
-  | parser.full.check_view.Tag.NamedTupleMember => ok false
-  | parser.full.check_view.Tag.OptionalType => ok false
-  | parser.full.check_view.Tag.RestType => ok false
-  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
-  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
-  | parser.full.check_view.Tag.HeritageClause => ok false
-  | parser.full.check_view.Tag.ClassDeclaration => ok false
-  | parser.full.check_view.Tag.ClassExpression => ok false
-  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
-  | parser.full.check_view.Tag.SemicolonClassElement => ok false
-  | parser.full.check_view.Tag.Constructor => ok false
-  | parser.full.check_view.Tag.PropertyDeclaration => ok false
-  | parser.full.check_view.Tag.AnyKeyword => ok false
-  | parser.full.check_view.Tag.UnknownKeyword => ok false
-  | parser.full.check_view.Tag.NumberKeyword => ok false
-  | parser.full.check_view.Tag.BigIntKeyword => ok false
-  | parser.full.check_view.Tag.SymbolKeyword => ok false
-  | parser.full.check_view.Tag.BooleanKeyword => ok false
-  | parser.full.check_view.Tag.UndefinedKeyword => ok false
-  | parser.full.check_view.Tag.NeverKeyword => ok false
-  | parser.full.check_view.Tag.ObjectKeyword => ok false
-  | parser.full.check_view.Tag.ThisType => ok false
-  | parser.full.check_view.Tag.LiteralType => ok false
-  | parser.full.check_view.Tag.ParenthesizedType => ok false
-  | parser.full.check_view.Tag.TypePredicate => ok false
-  | parser.full.check_view.Tag.AssertsKeyword => ok false
-  | parser.full.check_view.Tag.TypeReference => ok false
-  | parser.full.check_view.Tag.QualifiedName => ok false
-  | parser.full.check_view.Tag.TypeQuery => ok false
-  | parser.full.check_view.Tag.ImportType => ok false
-  | parser.full.check_view.Tag.ImportAttribute => ok false
-  | parser.full.check_view.Tag.ImportAttributes => ok false
-  | parser.full.check_view.Tag.UnionType => ok false
-  | parser.full.check_view.Tag.IntersectionType => ok false
-  | parser.full.check_view.Tag.ConditionalType => ok false
-  | parser.full.check_view.Tag.InferType => ok false
-  | parser.full.check_view.Tag.TypeParameter => ok false
-  | parser.full.check_view.Tag.FunctionType => ok false
-  | parser.full.check_view.Tag.ConstructorType => ok false
-  | parser.full.check_view.Tag.ArrayType => ok false
-  | parser.full.check_view.Tag.IndexedAccessType => ok false
-  | parser.full.check_view.Tag.TypeOperator => ok false
-  | parser.full.check_view.Tag.JSDocNullableType => ok false
-  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
-  | parser.full.check_view.Tag.JSDocAllType => ok false
-  | parser.full.check_view.Tag.JSDocUnknownType => ok false
-  | parser.full.check_view.Tag.JSDocOptionalType => ok false
-  | parser.full.check_view.Tag.JSDocVariadicType => ok false
-  | parser.full.check_view.Tag.JSDocFunctionType => ok false
-  | parser.full.check_view.Tag.JSDocNamepathType => ok false
-  | parser.full.check_view.Tag.FunctionDeclaration => ok false
-  | parser.full.check_view.Tag.FunctionExpression => ok false
-  | parser.full.check_view.Tag.MethodDeclaration => ok false
-  | parser.full.check_view.Tag.ArrowFunction => ok false
-  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
-  | parser.full.check_view.Tag.Parameter => ok false
-  | parser.full.check_view.Tag.Decorator => ok false
-  | parser.full.check_view.Tag.CallSignature => ok false
-  | parser.full.check_view.Tag.ConstructSignature => ok false
-  | parser.full.check_view.Tag.PropertySignature => ok false
-  | parser.full.check_view.Tag.MethodSignature => ok false
-  | parser.full.check_view.Tag.IndexSignature => ok false
-  | parser.full.check_view.Tag.GetAccessor => ok false
-  | parser.full.check_view.Tag.SetAccessor => ok false
-  | parser.full.check_view.Tag.TypeLiteral => ok false
-  | parser.full.check_view.Tag.MappedType => ok false
-  | parser.full.check_view.Tag.JsxElement => ok false
-  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
-  | parser.full.check_view.Tag.JsxOpeningElement => ok false
-  | parser.full.check_view.Tag.JsxClosingElement => ok false
-  | parser.full.check_view.Tag.JsxAttributes => ok false
-  | parser.full.check_view.Tag.JsxText => ok false
-  | parser.full.check_view.Tag.JsxNamespacedName => ok false
-  | parser.full.check_view.Tag.JsxAttribute => ok false
-  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
-  | parser.full.check_view.Tag.JsxExpression => ok false
-  | parser.full.check_view.Tag.JsxFragment => ok false
-  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
-  | parser.full.check_view.Tag.JsxClosingFragment => ok false
-  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
-  | parser.full.check_view.Tag.BinaryExpression => ok false
-  | parser.full.check_view.Tag.ConditionalExpression => ok false
-  | parser.full.check_view.Tag.ColonToken => ok false
-  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
-  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
-  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
-  | parser.full.check_view.Tag.AsExpression => ok false
-  | parser.full.check_view.Tag.SatisfiesExpression => ok false
-  | parser.full.check_view.Tag.DeleteExpression => ok false
-  | parser.full.check_view.Tag.TypeOfExpression => ok false
-  | parser.full.check_view.Tag.VoidExpression => ok false
-  | parser.full.check_view.Tag.AwaitExpression => ok false
-  | parser.full.check_view.Tag.YieldExpression => ok false
-  | parser.full.check_view.Tag.SpreadElement => ok false
-  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
-  | parser.full.check_view.Tag.ComputedPropertyName => ok false
-  | parser.full.check_view.Tag.PropertyAssignment => ok false
-  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
-  | parser.full.check_view.Tag.SpreadAssignment => ok false
-  | parser.full.check_view.Tag.ExclamationToken => ok false
-  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
-  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
-  | parser.full.check_view.Tag.BindingElement => ok false
-  | parser.full.check_view.Tag.DotDotDotToken => ok false
-  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
-  | parser.full.check_view.Tag.AsteriskToken => ok false
-  | parser.full.check_view.Tag.SlashToken => ok false
-  | parser.full.check_view.Tag.PercentToken => ok false
-  | parser.full.check_view.Tag.PlusToken => ok false
-  | parser.full.check_view.Tag.MinusToken => ok false
-  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
-  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
-  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
-    ok false
-  | parser.full.check_view.Tag.LessThanToken => ok false
-  | parser.full.check_view.Tag.GreaterThanToken => ok false
-  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
-  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
-  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
-  | parser.full.check_view.Tag.InKeyword => ok false
-  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
-  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
-  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
-  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
-  | parser.full.check_view.Tag.AmpersandToken => ok false
-  | parser.full.check_view.Tag.CaretToken => ok false
-  | parser.full.check_view.Tag.BarToken => ok false
-  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
-  | parser.full.check_view.Tag.BarBarToken => ok false
-  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
-  | parser.full.check_view.Tag.CommaToken => ok false
-  | parser.full.check_view.Tag.EqualsToken => ok false
-  | parser.full.check_view.Tag.PlusEqualsToken => ok false
-  | parser.full.check_view.Tag.MinusEqualsToken => ok false
-  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
-  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
-  | parser.full.check_view.Tag.SlashEqualsToken => ok false
-  | parser.full.check_view.Tag.PercentEqualsToken => ok false
-  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
-  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
-  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
-    ok false
-  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
-  | parser.full.check_view.Tag.BarEqualsToken => ok false
-  | parser.full.check_view.Tag.CaretEqualsToken => ok false
-  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
-  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
-  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+def parser.full.javascript.source.parse_source_file
+  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
+  (default_type : parser.full.javascript.SourceType) (depth : Std.Usize) :
+  Result (core.result.Result parser.full.javascript.source.SourceFile
+    parser.dispatch.StageError)
+  := do
+  let r ← scanner.utf8.validate_utf8 src 0#usize
+  match r with
+  | core.result.Result.Ok _ =>
+    let goal ← parser.full.javascript.FileKind.source_type kind default_type
+    let m ← parser.full.javascript.FileKind.scanner_mode kind
+    let state ← parser.full.Parser.empty m
+    let context ← parser.full.Context.root
+    let b ←
+      match goal with
+      | parser.full.javascript.SourceType.Script => ok false
+      | parser.full.javascript.SourceType.Module => ok true
+    let (r1, state1) ←
+      parser.full.javascript.probe_incremental src state
+        { pos := 0#usize, depth, context := { context with await_context := b }
+        } (parser.rule.Rule.Items parser.rule.ItemsRule.File) goal
+    match r1 with
+    | core.result.Result.Ok v =>
+      match v with
+      | parser.dispatch.Value.Node _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Items list =>
+        parser.full.javascript.source.finish src kind goal list state1
+      | parser.dispatch.Value.Delimited _ _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.At _ _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Access _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Chain _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Terminator _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+    | core.result.Result.Err se =>
+      match se with
+      | parser.dispatch.StageError.Parse pe =>
+        match pe with
+        | error.ParseError.Miss =>
+          ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+            (error.ParseError.SyntaxError 0#usize)))
+        | error.ParseError.Lexical _ => ok (core.result.Result.Err se)
+        | error.ParseError.SyntaxError _ => ok (core.result.Result.Err se)
+        | error.ParseError.Exhausted => ok (core.result.Result.Err se)
+        | error.ParseError.TooLarge => ok (core.result.Result.Err se)
+      | parser.dispatch.StageError.Pending _ => ok (core.result.Result.Err se)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      (error.ParseError.Lexical e)))
 
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::import_name]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 24:0-26:1 -/
@@ -232664,6 +232532,323 @@ def parser.full.javascript.module_syntax.import_name
   | parser.full.check_view.Tag.BarBarEqualsToken => ok false
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_ALIAS]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 18:0-18:36
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.EXPORT_ALIAS : Std.Usize := 359#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_NAME]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 17:0-17:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.EXPORT_NAME : Std.Usize := 358#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::IMPORT_ALIAS]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 16:0-16:36
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.IMPORT_ALIAS : Std.Usize := 357#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::IMPORT_NAME]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 15:0-15:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.IMPORT_NAME : Std.Usize := 356#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::specifier]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 42:0-50:1 -/
+def parser.full.javascript.module_syntax.specifier
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag) :
+  Result Std.Usize
+  := do
+  let «alias» ← check.signatures.has file node 46#usize
+  let b ← parser.full.javascript.module_syntax.import_name tag
+  if b
+  then
+    if «alias»
+    then ok parser.full.javascript.module_syntax.IMPORT_ALIAS
+    else ok parser.full.javascript.module_syntax.IMPORT_NAME
+  else
+    if «alias»
+    then ok parser.full.javascript.module_syntax.EXPORT_ALIAS
+    else ok parser.full.javascript.module_syntax.EXPORT_NAME
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::namespace_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 20:0-22:1 -/
+def parser.full.javascript.module_syntax.namespace_clause
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok true
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_NAMESPACE]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 14:0-14:40
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.EXPORT_NAMESPACE : Std.Usize :=
+  355#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_NAMED]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 13:0-13:36
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.EXPORT_NAMED : Std.Usize := 354#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::EXPORT_STAR]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 12:0-12:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.EXPORT_STAR : Std.Usize := 353#usize
+
+/-- [seedbed_typescript::parser::full::javascript::module_syntax::IMPORT_TYPE]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 11:0-11:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.javascript.module_syntax.IMPORT_TYPE : Std.Usize := 352#usize
+
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::declaration]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 28:0-40:1 -/
 def parser.full.javascript.module_syntax.declaration
@@ -232684,25 +232869,6 @@ def parser.full.javascript.module_syntax.declaration
       if b1
       then ok parser.full.javascript.module_syntax.EXPORT_NAMESPACE
       else ok parser.full.javascript.module_syntax.EXPORT_NAMED
-
-/-- [seedbed_typescript::parser::full::javascript::module_syntax::specifier]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 42:0-50:1 -/
-def parser.full.javascript.module_syntax.specifier
-  (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag) :
-  Result Std.Usize
-  := do
-  let «alias» ← check.signatures.has file node 46#usize
-  let b ← parser.full.javascript.module_syntax.import_name tag
-  if b
-  then
-    if «alias»
-    then ok parser.full.javascript.module_syntax.IMPORT_ALIAS
-    else ok parser.full.javascript.module_syntax.IMPORT_NAME
-  else
-    if «alias»
-    then ok parser.full.javascript.module_syntax.EXPORT_ALIAS
-    else ok parser.full.javascript.module_syntax.EXPORT_NAME
 
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::issue]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 52:0-64:1 -/
@@ -232785,6 +232951,34 @@ def parser.full.javascript.module_syntax.run
     parser.full.javascript.module_syntax.Modules.Insts.Seedbed_typescriptParserFullCheck_stackView
     { file := file.storage } limit
 
+/-- [seedbed_typescript::parser::full::javascript::checked::read]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 11:0-27:1
+    Visibility: public -/
+def parser.full.javascript.checked.read
+  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
+  (default_type : parser.full.javascript.SourceType) (depth : Std.Usize)
+  (limit : Std.Usize) :
+  Result (core.result.Result parser.full.javascript.source.SourceFile
+    parser.full.javascript.checked.Error)
+  := do
+  let r ←
+    parser.full.javascript.source.parse_source_file src kind default_type depth
+  match r with
+  | core.result.Result.Ok file =>
+    let r1 ← parser.full.javascript.module_syntax.run file limit
+    match r1 with
+    | core.result.Result.Ok o =>
+      match o with
+      | none => ok (core.result.Result.Ok file)
+      | some issue =>
+        ok (core.result.Result.Err
+          (parser.full.javascript.checked.Error.Violation issue))
+    | core.result.Result.Err _ =>
+      ok (core.result.Result.Err parser.full.javascript.checked.Error.Capacity)
+  | core.result.Result.Err error =>
+    ok (core.result.Result.Err (parser.full.javascript.checked.Error.File
+      error))
+
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::kind]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 20:4-22:5
     Visibility: public -/
@@ -232858,174 +233052,8 @@ def parser.full.javascript.source.SourceFile.trace
   (self : parser.full.javascript.source.SourceFile) : Result trace.Trace := do
   parser.full.source_file.SourceFile.trace self.storage
 
-/-- [seedbed_typescript::parser::full::source_file::javascript_tree]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 91:0-108:1 -/
-def parser.full.source_file.javascript_tree
-  (range : text.Span) (list : parser.full.Items) (eof : text.Span)
-  (state : parser.full.Parser) :
-  Result parser.full.source_file.SourceFile
-  := do
-  let (m, source_kind) ←
-    match state.mode with
-    | token.Mode.Ts => ok (token.Mode.Ts, parser.full.file.FileKind.Ts)
-    | token.Mode.Tsx => ok (token.Mode.Tsx, parser.full.file.FileKind.Tsx)
-  let h ← parser.full.file_hints.empty
-  ok
-    {
-      source_kind,
-      range,
-      list,
-      last := eof,
-      hints := h,
-      external := none,
-      module_kind := parser.full.file_module.Indicator.Script,
-      decision := none,
-      again := false,
-      parser := { state with mode := m }
-    }
-
-/-- [seedbed_typescript::parser::full::javascript::source::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 60:0-89:1 -/
-def parser.full.javascript.source.finish
-  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
-  (goal : parser.full.javascript.SourceType) (list : parser.full.Items)
-  (state : parser.full.Parser) :
-  Result (core.result.Result parser.full.javascript.source.SourceFile
-    parser.dispatch.StageError)
-  := do
-  let r ← scanner.scan src list.span.stop token.Goal.Normal state.mode
-  match r with
-  | core.result.Result.Ok word =>
-    let b ←
-      core.cmp.PartialEq.ne.trait_default
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind word.kind
-        token.TokenKind.Eof
-    if b
-    then
-      ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-        (error.ParseError.SyntaxError word.span.start)))
-    else
-      let (r1, t) ← trace.Trace.push state.log word
-      match r1 with
-      | core.result.Result.Ok _ =>
-        let i := Slice.len src
-        let sf ←
-          parser.full.source_file.javascript_tree
-            { start := 0#usize, stop := i } list word.span
-            { state with log := t }
-        ok (core.result.Result.Ok { source_kind := kind, goal, storage := sf })
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse e))
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-      (error.ParseError.Lexical e)))
-
-/-- [seedbed_typescript::parser::full::javascript::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 76:0-94:1
-    Visibility: public -/
-def parser.full.javascript.probe_incremental
-  (src : Slice Std.U8) (state : parser.full.Parser)
-  (request : parser.full.Request) (rule : parser.rule.Rule)
-  (source_type : parser.full.javascript.SourceType) :
-  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
-    × parser.full.Parser)
-  := do
-  parser.driver.probe_incremental_input
-    { src, entry := none, ahead := none, javascript := (some source_type) }
-    state request rule
-
-/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::scanner_mode]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 41:4-46:5
-    Visibility: public -/
-def parser.full.javascript.FileKind.scanner_mode
-  (self : parser.full.javascript.FileKind) : Result token.Mode := do
-  match self with
-  | parser.full.javascript.FileKind.Js => ok token.Mode.Ts
-  | parser.full.javascript.FileKind.Mjs => ok token.Mode.Ts
-  | parser.full.javascript.FileKind.Cjs => ok token.Mode.Ts
-  | parser.full.javascript.FileKind.Jsx => ok token.Mode.Tsx
-
-/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::source_type]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 32:4-38:5
-    Visibility: public -/
-def parser.full.javascript.FileKind.source_type
-  (self : parser.full.javascript.FileKind)
-  (default_type : parser.full.javascript.SourceType) :
-  Result parser.full.javascript.SourceType
-  := do
-  match self with
-  | parser.full.javascript.FileKind.Js => ok default_type
-  | parser.full.javascript.FileKind.Mjs =>
-    ok parser.full.javascript.SourceType.Module
-  | parser.full.javascript.FileKind.Cjs =>
-    ok parser.full.javascript.SourceType.Script
-  | parser.full.javascript.FileKind.Jsx => ok default_type
-
-/-- [seedbed_typescript::parser::full::javascript::source::parse_source_file]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 91:0-125:1
-    Visibility: public -/
-def parser.full.javascript.source.parse_source_file
-  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
-  (default_type : parser.full.javascript.SourceType) (depth : Std.Usize) :
-  Result (core.result.Result parser.full.javascript.source.SourceFile
-    parser.dispatch.StageError)
-  := do
-  let r ← scanner.utf8.validate_utf8 src 0#usize
-  match r with
-  | core.result.Result.Ok _ =>
-    let goal ← parser.full.javascript.FileKind.source_type kind default_type
-    let m ← parser.full.javascript.FileKind.scanner_mode kind
-    let state ← parser.full.Parser.empty m
-    let context ← parser.full.Context.root
-    let b ←
-      match goal with
-      | parser.full.javascript.SourceType.Script => ok false
-      | parser.full.javascript.SourceType.Module => ok true
-    let (r1, state1) ←
-      parser.full.javascript.probe_incremental src state
-        { pos := 0#usize, depth, context := { context with await_context := b }
-        } (parser.rule.Rule.Items parser.rule.ItemsRule.File) goal
-    match r1 with
-    | core.result.Result.Ok v =>
-      match v with
-      | parser.dispatch.Value.Node _ =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.SyntaxError 0#usize)))
-      | parser.dispatch.Value.Items list =>
-        parser.full.javascript.source.finish src kind goal list state1
-      | parser.dispatch.Value.Delimited _ _ =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.SyntaxError 0#usize)))
-      | parser.dispatch.Value.At _ _ =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.SyntaxError 0#usize)))
-      | parser.dispatch.Value.Access _ =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.SyntaxError 0#usize)))
-      | parser.dispatch.Value.Chain _ =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.SyntaxError 0#usize)))
-      | parser.dispatch.Value.Terminator _ =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.SyntaxError 0#usize)))
-    | core.result.Result.Err se =>
-      match se with
-      | parser.dispatch.StageError.Parse pe =>
-        match pe with
-        | error.ParseError.Miss =>
-          ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-            (error.ParseError.SyntaxError 0#usize)))
-        | error.ParseError.Lexical _ => ok (core.result.Result.Err se)
-        | error.ParseError.SyntaxError _ => ok (core.result.Result.Err se)
-        | error.ParseError.Exhausted => ok (core.result.Result.Err se)
-        | error.ParseError.TooLarge => ok (core.result.Result.Err se)
-      | parser.dispatch.StageError.Pending _ => ok (core.result.Result.Err se)
-  | core.result.Result.Err e =>
-    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-      (error.ParseError.Lexical e)))
-
 /-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 16:9-16:14
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:9-17:14
     Visibility: public -/
 def parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
   (self : parser.full.javascript.SourceType) :
@@ -233034,7 +233062,7 @@ def parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 16:9-16:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:9-17:14 -/
 @[reducible]
 def parser.full.javascript.SourceType.Insts.CoreCloneClone : core.clone.Clone
   parser.full.javascript.SourceType := {
@@ -233042,7 +233070,7 @@ def parser.full.javascript.SourceType.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::SourceType}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 16:16-16:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:16-17:20 -/
 @[reducible]
 def parser.full.javascript.SourceType.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.javascript.SourceType := {
@@ -233050,7 +233078,7 @@ def parser.full.javascript.SourceType.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 22:9-22:14
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 23:9-23:14
     Visibility: public -/
 def parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
   (self : parser.full.javascript.FileKind) :
@@ -233059,7 +233087,7 @@ def parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 22:9-22:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 23:9-23:14 -/
 @[reducible]
 def parser.full.javascript.FileKind.Insts.CoreCloneClone : core.clone.Clone
   parser.full.javascript.FileKind := {
@@ -233067,7 +233095,7 @@ def parser.full.javascript.FileKind.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::FileKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 22:16-22:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 23:16-23:20 -/
 @[reducible]
 def parser.full.javascript.FileKind.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.javascript.FileKind := {
@@ -233075,7 +233103,7 @@ def parser.full.javascript.FileKind.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::classify]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 49:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 50:0-63:1 -/
 def parser.full.javascript.classify
   (path : Slice parser.full.file_text.Glyph) :
   Result (Option parser.full.javascript.FileKind)
@@ -233110,7 +233138,7 @@ def parser.full.javascript.classify
         else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::of_name]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 65:0-74:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 66:0-75:1
     Visibility: public -/
 def parser.full.javascript.of_name
   (path : Slice Std.U8) : Result (Option parser.full.javascript.FileKind) := do
