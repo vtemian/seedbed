@@ -3,6 +3,7 @@ import Proofs.CSS.Body
 import Proofs.CSS.Build
 import Proofs.CSS.Classify
 import Proofs.CSS.Components
+import Proofs.CSS.Dispatch
 import Proofs.CSS.File
 import Proofs.CSS.Forest
 import Proofs.CSS.Head
@@ -118,6 +119,15 @@ theorem coverage.classify : ∀ (src : Slice U8) (ts : Slice token.Token) (table
       Spec.CSS.classify (specSource src) (ts.val.map specToken) (specLinks table) i.val nested ⦄ :=
   @classify.classify_spec
 
+theorem coverage.action : ∀ (top parent : row.CssBranch) (k : token.CssKind),
+    dispatch.action top parent k ⦃ r => specAction r =
+      Spec.CSS.action (specBranch top) (specBranch parent) (specKind k) ⦄ :=
+  @dispatch.action_spec
+
+theorem coverage.open_group : ∀ (top : row.CssBranch) (k : token.CssKind),
+    dispatch.open_group top k ⦃ r => r.map specBranch = Spec.CSS.openGroup (specBranch top) (specKind k) ⦄ :=
+  @dispatch.open_group_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -169,6 +179,9 @@ run_cmd do
         `Proofs.CSS.Head, ``coverage.declaration_head),
       (``classify.classify, ``Spec.CSS.classify, `Spec.CSS.Classify,
         `Proofs.CSS.Classify, ``coverage.classify),
+      (``dispatch.action, ``Spec.CSS.action, `Spec.CSS.Action, `Proofs.CSS.Dispatch, ``coverage.action),
+      (``dispatch.open_group, ``Spec.CSS.openGroup, `Spec.CSS.Action,
+        `Proofs.CSS.Dispatch, ``coverage.open_group),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"

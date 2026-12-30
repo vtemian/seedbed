@@ -119,4 +119,18 @@ structure input.Scalar where
   value : Std.U32
   next : Std.Usize
 
+/-- [seedbed_css::dispatch::CssAction]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 5:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dispatch.CssAction where
+| Shift : dispatch.CssAction
+| Close : dispatch.CssAction
+| CloseBlock : dispatch.CssAction
+| EndAtRule : dispatch.CssAction
+| Separator : dispatch.CssAction
+| Value : dispatch.CssAction
+| Priority : dispatch.CssAction
+| Start : dispatch.CssAction
+
 end seedbed_css

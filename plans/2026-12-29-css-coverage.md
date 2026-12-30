@@ -30,7 +30,8 @@ byte policy, recovery decisions and later grammar layers.
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
 | Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
-| Component, rule and declaration actions | `Spec.CSS.action`, `Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches, markers, semicolons, braces and empty values |
+| Component, rule and declaration decisions | `Spec.CSS.action`, `openGroup` | `action`, `open_group` | `component_close_spec`, `action_spec`, `open_group_spec` | Rust tests for mismatches, markers, semicolons, braces, value and priority candidates |
+| Applying an action | `Spec.CSS.Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches and empty values |
 | Parser token projection and byte reconstruction | `Spec.CSS.Tree` | Open | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode` | Lean examples for mismatches, nested rules and scoped priority |
 | Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | Open | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties` | Lean examples for empty input, unfinished rules, implicit closes and an empty value |
 
@@ -274,7 +275,11 @@ Component values recognize only their own closing delimiter. In a rule
 block, a semicolon closes a declaration before the semicolon leaf, while
 an at-rule includes the semicolon. A closing brace finishes any pending
 item, adds its own leaf and closes both the rule block and its owner.
-Priority lookahead runs only for a delimiter directly inside a value.
+A priority row may begin only at a delimiter directly inside a value.
+Use `Stylesheet` for missing ancestors when calling `action`. After
+starting an item, use its kind as the top branch when calling
+`open_group`. A brace opens a rule block in an at-rule, qualified rule
+or invalid item. It opens a curly component elsewhere.
 
 Lean proves each action on an advancing token restores `Ready`, appends
 exactly that token to the projection and adds at most three to the sum
@@ -297,4 +302,4 @@ Every result satisfies `File`. Its token projection equals `tokenize`
 including EOF. The recursive tree re-encodes to the same rows and
 reconstructs every byte. Total rows are bounded by three times the
 source length plus two, including the EOF and stylesheet root.
-The Rust storage, dispatch and whole-file proofs are still pending.
+The Rust storage, action execution and whole-file proofs are still pending.

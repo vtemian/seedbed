@@ -1217,6 +1217,263 @@ def comment.comment_token
     ok (some { kind := token.CssKind.Comment, start, stop := i1 })
   else ok none
 
+/-- [seedbed_css::dispatch::{impl core::clone::Clone for seedbed_css::dispatch::CssAction}::clone]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:9-4:14
+    Visibility: public -/
+def dispatch.CssAction.Insts.CoreCloneClone.clone
+  (self : dispatch.CssAction) : Result dispatch.CssAction := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::clone::Clone for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:9-4:14 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreCloneClone : core.clone.Clone
+  dispatch.CssAction := {
+  clone := dispatch.CssAction.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::marker::Copy for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:16-4:20 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreMarkerCopy : core.marker.Copy
+  dispatch.CssAction := {
+  cloneInst := dispatch.CssAction.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::dispatch::{impl core::cmp::PartialEq<seedbed_css::dispatch::CssAction> for seedbed_css::dispatch::CssAction}::eq]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:22-4:31
+    Visibility: public -/
+def dispatch.CssAction.Insts.CoreCmpPartialEqCssAction.eq
+  (self : dispatch.CssAction) (other : dispatch.CssAction) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::cmp::PartialEq<seedbed_css::dispatch::CssAction> for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:22-4:31 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreCmpPartialEqCssAction : core.cmp.PartialEq
+  dispatch.CssAction dispatch.CssAction := {
+  eq := dispatch.CssAction.Insts.CoreCmpPartialEqCssAction.eq
+}
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::marker::StructuralPartialEq for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:22-4:31 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq dispatch.CssAction := {
+}
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::cmp::Eq for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def dispatch.CssAction.Insts.CoreCmpEq : core.cmp.Eq dispatch.CssAction
+  := {
+  partialEqInst := dispatch.CssAction.Insts.CoreCmpPartialEqCssAction
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    dispatch.CssAction.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::dispatch::component_close]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 16:0-30:1 -/
+def dispatch.component_close
+  (top : row.CssBranch) : Result (Option token.CssKind) := do
+  match top with
+  | row.CssBranch.Stylesheet => ok none
+  | row.CssBranch.AtRule => ok none
+  | row.CssBranch.QualifiedRule => ok none
+  | row.CssBranch.Block => ok none
+  | row.CssBranch.Declaration => ok none
+  | row.CssBranch.Value => ok none
+  | row.CssBranch.Important => ok none
+  | row.CssBranch.FunctionValue => ok (some token.CssKind.CloseParen)
+  | row.CssBranch.Parens => ok (some token.CssKind.CloseParen)
+  | row.CssBranch.Brackets => ok (some token.CssKind.CloseBracket)
+  | row.CssBranch.Curly => ok (some token.CssKind.CloseBrace)
+  | row.CssBranch.Invalid => ok none
+
+/-- [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssBranch> for seedbed_css::row::CssBranch}::eq]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:22-3:31
+    Visibility: public -/
+def row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq
+  (self : row.CssBranch) (other : row.CssBranch) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [seedbed_css::dispatch::nested_body]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 32:0-37:1 -/
+def dispatch.nested_body
+  (top : row.CssBranch) (parent : row.CssBranch) : Result Bool := do
+  let b ←
+    match top with
+    | row.CssBranch.Stylesheet => ok false
+    | row.CssBranch.AtRule => ok false
+    | row.CssBranch.QualifiedRule => ok false
+    | row.CssBranch.Block => ok true
+    | row.CssBranch.Declaration => ok true
+    | row.CssBranch.Value => ok true
+    | row.CssBranch.Important => ok true
+    | row.CssBranch.FunctionValue => ok false
+    | row.CssBranch.Parens => ok false
+    | row.CssBranch.Brackets => ok false
+    | row.CssBranch.Curly => ok false
+    | row.CssBranch.Invalid => ok false
+  if b
+  then ok true
+  else
+    row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq parent row.CssBranch.Block
+
+/-- [seedbed_css::dispatch::action]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 40:0-73:1
+    Visibility: public -/
+def dispatch.action
+  (top : row.CssBranch) (parent : row.CssBranch) (kind : token.CssKind) :
+  Result dispatch.CssAction
+  := do
+  let o ← dispatch.component_close top
+  match o with
+  | none =>
+    let nested ← dispatch.nested_body top parent
+    let b ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind
+        token.CssKind.CloseBrace
+    let close_block ← if b
+                        then ok nested
+                        else ok false
+    let semi ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind
+        token.CssKind.Semicolon
+    let end_at_rule ←
+      if semi
+      then
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.AtRule
+      else ok false
+    let separator ← if semi
+                      then ok nested
+                      else ok false
+    let b1 ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Colon
+    let value ←
+      if b1
+      then
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.Declaration
+      else ok false
+    let b2 ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Delim
+    let candidate ←
+      if b2
+      then
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.Value
+      else ok false
+    let b3 ←
+      row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+        row.CssBranch.Stylesheet
+    let list ←
+      if b3
+      then ok true
+      else
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.Block
+    let b4 ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Cdo
+    let marker ←
+      if b4
+      then ok true
+      else
+        token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Cdc
+    let start ←
+      if list
+      then
+        do
+        let b5 ← priority.trivia kind
+        if b5
+        then ok false
+        else if nested
+             then ok true
+             else ok (¬ marker)
+      else ok false
+    if close_block
+    then ok dispatch.CssAction.CloseBlock
+    else
+      if end_at_rule
+      then ok dispatch.CssAction.EndAtRule
+      else
+        if separator
+        then ok dispatch.CssAction.Separator
+        else
+          if value
+          then ok dispatch.CssAction.Value
+          else
+            if candidate
+            then ok dispatch.CssAction.Priority
+            else
+              if start
+              then ok dispatch.CssAction.Start
+              else ok dispatch.CssAction.Shift
+  | some close =>
+    let b ← token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind close
+    if b
+    then ok dispatch.CssAction.Close
+    else ok dispatch.CssAction.Shift
+
+/-- [seedbed_css::dispatch::open_group]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 76:0-116:1
+    Visibility: public -/
+def dispatch.open_group
+  (top : row.CssBranch) (kind : token.CssKind) :
+  Result (Option row.CssBranch)
+  := do
+  match kind with
+  | token.CssKind.Bom => ok none
+  | token.CssKind.Whitespace => ok none
+  | token.CssKind.Comment => ok none
+  | token.CssKind.Ident => ok none
+  | token.CssKind.Function => ok (some row.CssBranch.FunctionValue)
+  | token.CssKind.AtKeyword => ok none
+  | token.CssKind.Hash => ok none
+  | token.CssKind.IdHash => ok none
+  | token.CssKind.String => ok none
+  | token.CssKind.BadString => ok none
+  | token.CssKind.Url => ok none
+  | token.CssKind.BadUrl => ok none
+  | token.CssKind.Delim => ok none
+  | token.CssKind.Number => ok none
+  | token.CssKind.Percentage => ok none
+  | token.CssKind.Dimension => ok none
+  | token.CssKind.Cdo => ok none
+  | token.CssKind.Cdc => ok none
+  | token.CssKind.Colon => ok none
+  | token.CssKind.Semicolon => ok none
+  | token.CssKind.Comma => ok none
+  | token.CssKind.OpenParen => ok (some row.CssBranch.Parens)
+  | token.CssKind.CloseParen => ok none
+  | token.CssKind.OpenBracket => ok (some row.CssBranch.Brackets)
+  | token.CssKind.CloseBracket => ok none
+  | token.CssKind.OpenBrace =>
+    let b ←
+      match top with
+      | row.CssBranch.Stylesheet => ok false
+      | row.CssBranch.AtRule => ok true
+      | row.CssBranch.QualifiedRule => ok true
+      | row.CssBranch.Block => ok false
+      | row.CssBranch.Declaration => ok false
+      | row.CssBranch.Value => ok false
+      | row.CssBranch.Important => ok false
+      | row.CssBranch.FunctionValue => ok false
+      | row.CssBranch.Parens => ok false
+      | row.CssBranch.Brackets => ok false
+      | row.CssBranch.Curly => ok false
+      | row.CssBranch.Invalid => ok true
+    if b
+    then ok (some row.CssBranch.Block)
+    else ok (some row.CssBranch.Curly)
+  | token.CssKind.CloseBrace => ok none
+  | token.CssKind.Eof => ok none
+
 /-- [seedbed_css::file::eof_row]:
     Source: 'crates/seedbed_css/src/file.rs', lines 4:0-9:1 -/
 def file.eof_row
@@ -1868,15 +2125,6 @@ def row.CssBranch.Insts.CoreCloneClone : core.clone.Clone row.CssBranch := {
 def row.CssBranch.Insts.CoreMarkerCopy : core.marker.Copy row.CssBranch := {
   cloneInst := row.CssBranch.Insts.CoreCloneClone
 }
-
-/-- [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssBranch> for seedbed_css::row::CssBranch}::eq]:
-    Source: 'crates/seedbed_css/src/row.rs', lines 3:22-3:31
-    Visibility: public -/
-def row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq
-  (self : row.CssBranch) (other : row.CssBranch) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
 
 /-- Trait implementation: [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssBranch> for seedbed_css::row::CssBranch}]
     Source: 'crates/seedbed_css/src/row.rs', lines 3:22-3:31 -/
