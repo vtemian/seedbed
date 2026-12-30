@@ -22,7 +22,7 @@
 | Full tree encoding | [Shifts and reductions in postorder](../lean/Spec/PHP/Full/Replay.lean) | Open | Exact decoding both ways, unique symbol and terminal yield per tree | Echo file, empty rule, missing and reversed children, extra roots, wrong symbols and unknown rule |
 | Full terminal projection | [External token numbers to parser symbols](../lean/Spec/PHP/Full/Projection.lean) | `project_kind` | [Exact result for every 16-bit ID](../lean/Proofs/PHP/Projection.lean), skips, EOF, symbol bound and retained leaf spans | All 65,536 IDs and PHP's 152 named tokens |
 | Initial trees in the full grammar | [Expansion into productions](../lean/Spec/PHP/Full/Embedding.lean) | Existing initial parser | [Every successful translated parse gives a full grammar derivation](../lean/Proofs/PHP/Embedding.lean) | Echo tag expansion matches the explicit full tree |
-| Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | Open | First marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
+| Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -73,6 +73,11 @@ whitespace, closing tags and both property operators. The first token at
 the probe must agree on comment kind and exclusive end or on absence.
 PHP recognizes `#[` as a line comment while waiting for a property and as
 an attribute opener in ordinary script. The caller supplies that context.
+Spark job `php-aebc56-croracle` also ran those probes directly against
+Rust, reconstructing each input including its PHP opening and optional
+property access. Rust agreed on presence, kind, end and unfinished flag.
+The reader leaves line endings and closing tags after line comments for
+the next token. It includes a block's closing delimiter in the span.
 
 Parse mode required identical token arrays on success and the exact PHP
 error for the 65,538 unfinished blocks. The 1,280 raw-only cases start the

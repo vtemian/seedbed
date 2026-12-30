@@ -20,6 +20,14 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::comment::Comment]
+    Source: 'crates/seedbed_php/src/comment.rs', lines 3:0-7:1
+    Visibility: public -/
+structure comment.Comment where
+  stop : Std.Usize
+  documentation : Bool
+  unfinished : Bool
+
 /-- [seedbed_php::initial::parser::Row]
     Source: 'crates/seedbed_php/src/initial/parser.rs', lines 5:0-13:1
     Visibility: public -/

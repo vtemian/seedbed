@@ -1,10 +1,28 @@
+import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
 import Proofs.PHP.Projection
-import Spec.PHP.Full.Comments
 import Spec.PHP.Full.Examples
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.marker : ∀ (src : Slice U8) (pos : Usize) (mode : Bool),
+    comment.marker src pos mode ⦃ r => r = Spec.PHP.Full.Comment.marker mode ((specSource src).drop pos.val) ⦄ :=
+  @comment.marker_spec
+
+theorem coverage.comment_boundary : ∀ (src : Slice U8) (pos : Usize) (mode : Bool),
+    comment.boundary src pos mode ⦃ r => r.val = Spec.PHP.Full.Comment.boundary mode (specSource src) pos.val ⦄ :=
+  @comment.boundary_spec
+
+theorem coverage.block : ∀ (src : Slice U8) (pos : Usize),
+    comment.block src pos ⦃ r => comment.specComment r =
+      Spec.PHP.Full.Comment.multi ((specSource src).drop pos.val) pos.val ⦄ :=
+  @comment.block_spec
+
+theorem coverage.read_comment : ∀ (src : Slice U8) (pos : Usize) (property : Bool),
+    comment.read_comment src pos property ⦃ r => r.map comment.specComment =
+      Spec.PHP.Full.Comment.read ((specSource src).drop pos.val) pos.val property ⦄ :=
+  @comment.read_comment_spec
 
 theorem coverage.project_kind : ∀ kind : U16,
     project_kind kind ⦃ r => r.map (·.val) = Spec.PHP.Full.projectKind kind.val ⦄ :=
@@ -159,6 +177,10 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``comment.marker, ``coverage.marker, `Proofs.PHP.Comments),
+      (``comment.boundary, ``coverage.comment_boundary, `Proofs.PHP.Comments),
+      (``comment.block, ``coverage.block, `Proofs.PHP.Comments),
+      (``comment.read_comment, ``coverage.read_comment, `Proofs.PHP.Comments),
       (``project_kind, ``coverage.project_kind, `Proofs.PHP.Projection),
       (``read_byte, ``coverage.read_byte, `Proofs.PHP.Source),
       (``tags.byte_is, ``coverage.byte_is, `Proofs.PHP.Boundaries),
@@ -198,7 +220,7 @@ run_cmd do
     unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
       throwError "Incorrect witness for {proof}"
     checkProof witness
-  for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
+  for decl in [``comment.read_comment_progress, ``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
       ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds, ``Spec.PHP.Initial.parse_iff,
