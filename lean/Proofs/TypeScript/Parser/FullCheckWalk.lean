@@ -32,13 +32,17 @@ def advance (ops : Operations) (limit : Usize) (loop : Loop) (t : Task) (s : Sta
 def Unroll (ops : Operations) (limit : Usize) (loop : Loop) : Prop :=
   ∀ t s b, loop t s b = advance ops limit loop t s b
 
-def Post (limit : Nat) (visits : List Full.Visit) (expected : Full.Best) : Reply → Prop
-  | .Ok answer => Winner answer expected ∧ ∀ v ∈ visits, v.path.length ≤ limit
+def PostFor (keys : Keys) (limit : Nat) (visits : List Full.Visit) (expected : Full.Best) : Reply → Prop
+  | .Ok answer => WinnerFor keys answer expected ∧ ∀ v ∈ visits, v.path.length ≤ limit
   | .Err .Capacity => ∃ v ∈ visits, limit < v.path.length
 
-theorem Post.cons {limit : Nat} {visits : List Full.Visit} {expected : Full.Best} {r : Reply}
-    (post : Post limit visits expected r) (v : Full.Visit) (small : v.path.length ≤ limit) :
-    Post limit (v :: visits) expected r := by
+abbrev Post := PostFor Full.checkAlternatives
+
+variable {keys : Keys}
+
+theorem PostFor.cons {limit : Nat} {visits : List Full.Visit} {expected : Full.Best} {r : Reply}
+    (post : PostFor keys limit visits expected r) (v : Full.Visit) (small : v.path.length ≤ limit) :
+    PostFor keys limit (v :: visits) expected r := by
   rcases r with r | ⟨⟩
   · refine ⟨post.1, ?_⟩
     intro w hw
@@ -48,15 +52,20 @@ theorem Post.cons {limit : Nat} {visits : List Full.Visit} {expected : Full.Best
   · obtain ⟨w, hw, large⟩ := post
     exact ⟨w, List.mem_cons_of_mem _ hw, large⟩
 
+theorem Post.cons {limit : Nat} {visits : List Full.Visit} {expected : Full.Best} {r : Reply}
+    (post : Post limit visits expected r) (v : Full.Visit) (small : v.path.length ≤ limit) :
+    Post limit (v :: visits) expected r :=
+  PostFor.cons post v small
+
 variable {ops : Operations} {p : Projection} {step : Full.Best → Full.Visit → Full.Best}
   {keep : alloc.vec.Vec Siblings → Prop} {loop : Loop} {limit : Usize}
 
-theorem Sound.iterate (sound : Sound ops p step keep) (unroll : Unroll ops limit loop)
+theorem Sound.iterate (sound : Sound ops p step keep keys) (unroll : Unroll ops limit loop)
     (fuel : Nat) {t : Task} {u : Full.CheckCursor.Task} {s : Stack}
     {xs : List Frame} {fs : List Full.CheckCursor.Frame} {b : Progress} {a : Full.Best}
     (size : cost fs u < fuel) (tasks : p.TaskRel t u) (space : s.Bounded xs limit)
-    (aligned : p.Aligned xs fs) (best : Winner b.best a) (kept : keep b.memo) :
-    loop t s b ⦃ r => Post limit.val (Full.Visit.walk (work fs u)) (run step fs u a) r ⦄ := by
+    (aligned : p.Aligned xs fs) (best : WinnerFor keys b.best a) (kept : keep b.memo) :
+    loop t s b ⦃ r => PostFor keys limit.val (Full.Visit.walk (work fs u)) (run step fs u a) r ⦄ := by
   induction fuel generalizing t u s xs fs b a with
   | zero => exact False.elim (Nat.not_lt_zero _ size)
   | succ fuel ih =>
@@ -75,7 +84,7 @@ theorem Sound.iterate (sound : Sound ops p step keep) (unroll : Unroll ops limit
       intro r post
       rw [expansion] at post
       rw [work, Full.Visit.walk, run]
-      apply Post.cons post
+      apply PostFor.cons post
       simpa only [path, List.length_map, ← len] using fit
     | @next h n c edges node suffix =>
       rw [advance]
@@ -88,7 +97,7 @@ theorem Sound.iterate (sound : Sound ops p step keep) (unroll : Unroll ops limit
         subst top
         cases aligned with
         | nil =>
-          change ok (.Ok b.best : Reply) ⦃ r => Post limit.val (Full.Visit.walk [])
+          change ok (.Ok b.best : Reply) ⦃ r => PostFor keys limit.val (Full.Visit.walk [])
             (run step [] (.next n []) a) r ⦄
           rw [WP.spec_ok, Full.Visit.walk, run]
           exact ⟨best, by simp⟩

@@ -12,26 +12,38 @@ variable {ops : Operations} {p : Projection} {loop : Loop} {limit : Usize}
 def start (loop : Loop) : Result Reply :=
   loop (.Enter .Source) ⟨alloc.vec.Vec.new Frame, 0#usize⟩ ⟨none, alloc.vec.Vec.new Siblings⟩
 
+theorem walk_for_spec {keys : Keys} {step : Full.Best → Full.Visit → Full.Best}
+    (unroll : Unroll ops limit loop) (sound : Sound ops p step keep keys)
+    (fresh : keep (alloc.vec.Vec.new Siblings)) (root : p.node .Source n) :
+    start loop ⦃ r => PostFor keys limit.val (n.visits [])
+      (Full.CheckCursor.run step [] (.enter n) none) r ⦄ := by
+  have runs := sound.iterate (b := ⟨none, alloc.vec.Vec.new Siblings⟩) unroll _
+    (Nat.lt_succ_self _) (.enter root) (Stack.empty_bounded _) .nil .none fresh
+  change start loop ⦃ r =>
+    PostFor keys limit.val (Full.Visit.walk [⟨n, []⟩])
+      (Full.CheckCursor.run step [] (.enter n) none) r ⦄ at runs
+  rw [Full.Visit.walk_singleton] at runs
+  exact runs
+
 theorem walk_spec (unroll : Unroll ops limit loop)
     (sound : Sound ops p (Full.visitBest (Full.rankedChecks active) env) keep)
     (fresh : keep (alloc.vec.Vec.new Siblings)) (root : p.node .Source n) :
     start loop ⦃ r => Post limit.val (n.visits []) (Full.checkActive active env n) r ⦄ := by
-  have runs := sound.iterate (b := ⟨none, alloc.vec.Vec.new Siblings⟩) unroll _
-    (Nat.lt_succ_self _) (.enter root) (Stack.empty_bounded _) .nil .none fresh
-  change start loop ⦃ r =>
-    Post limit.val (Full.Visit.walk [⟨n, []⟩])
-      (Full.CheckCursor.run (Full.visitBest (Full.rankedChecks active) env) [] (.enter n) none) r ⦄
-    at runs
-  rw [Full.Visit.walk_singleton, Full.CheckCursor.check] at runs
-  exact runs
+  rw [← Full.CheckCursor.check]
+  exact walk_for_spec unroll sound fresh root
 
-theorem Post.bounded {answer : Full.Best} {r : Reply} {vs : List Full.Visit} {bound : Nat}
-    (post : Post bound vs answer r) :
-    (∃ x, r = .Ok x ∧ Winner x answer) ↔ ∀ v ∈ vs, v.path.length ≤ bound := by
+theorem PostFor.bounded {keys : Keys} {answer : Full.Best} {r : Reply} {vs : List Full.Visit}
+    {bound : Nat} (post : PostFor keys bound vs answer r) :
+    (∃ x, r = .Ok x ∧ WinnerFor keys x answer) ↔ ∀ v ∈ vs, v.path.length ≤ bound := by
   rcases r with got | ⟨⟩
   · exact ⟨fun _ => post.2, fun _ => ⟨got, rfl, post.1⟩⟩
   · obtain ⟨v, hv, tooDeep⟩ := post
     exact ⟨by simp, fun fit => False.elim (Nat.not_lt_of_le (fit v hv) tooDeep)⟩
+
+theorem Post.bounded {answer : Full.Best} {r : Reply} {vs : List Full.Visit} {bound : Nat}
+    (post : Post bound vs answer r) :
+    (∃ x, r = .Ok x ∧ Winner x answer) ↔ ∀ v ∈ vs, v.path.length ≤ bound :=
+  PostFor.bounded post
 
 variable {src : Source} {kind : FileKind} {f : Full.SourceFile src kind}
 

@@ -6,14 +6,25 @@ namespace seedbed_typescript.parser.full.check_stack
 
 open Spec.TypeScript
 
-structure Issue.Rel (x : Issue) (i : Full.SyntaxIssue) : Prop where
+abbrev Keys := List (Rule × String)
+
+structure Issue.RelFor (keys : Keys) (x : Issue) (i : Full.SyntaxIssue) : Prop where
   priority : x.priority.val = i.priority
   span : specSpan x.span = i.span
-  key : Full.checkAlternatives[x.priority.val]? = some (i.rule, i.alternative.val)
+  key : keys[x.priority.val]? = some (i.rule, i.alternative.val)
 
-inductive Winner : Option Issue → Full.Best → Prop
-  | none : Winner none none
-  | some {x : Issue} {i : Full.SyntaxIssue} (hit : x.Rel i) : Winner (some x) (some i)
+inductive WinnerFor (keys : Keys) : Option Issue → Full.Best → Prop
+  | none : WinnerFor keys none none
+  | some {x : Issue} {i : Full.SyntaxIssue} (hit : x.RelFor keys i) : WinnerFor keys (some x) (some i)
+
+abbrev Issue.Rel := Issue.RelFor Full.checkAlternatives
+
+abbrev Winner := WinnerFor Full.checkAlternatives
+
+theorem Winner.none : Winner Option.none Option.none := WinnerFor.none
+
+theorem Winner.some {x : Issue} {i : Full.SyntaxIssue} (hit : x.Rel i) :
+    Winner (Option.some x) (Option.some i) := WinnerFor.some hit
 
 theorem Winner.hit {env : Full.CheckEnv} {v : Full.Visit} {p : Usize} {c : Full.SyntaxCheck}
     {s : text.Span} (index : Full.syntaxChecks[p.val]? = Option.some c)
@@ -24,14 +35,14 @@ theorem Winner.hit {env : Full.CheckEnv} {v : Full.Visit} {p : Usize} {c : Full.
   refine ⟨rfl, rfl, ?_⟩
   simp only [Full.checkAlternatives, List.getElem?_map, index, Option.map_some]
 
-theorem earlier_spec {l r : Option Issue} {a b : Full.Best}
-    (hl : Winner l a) (hr : Winner r b) :
-    earlier l r ⦃ best => Winner best (Full.earlier a b) ⦄ := by
+theorem earlier_for_spec {keys : Keys} {l r : Option Issue} {a b : Full.Best}
+    (hl : WinnerFor keys l a) (hr : WinnerFor keys r b) :
+    earlier l r ⦃ best => WinnerFor keys best (Full.earlier a b) ⦄ := by
   cases hl with
   | none => simpa [earlier, Full.earlier, WP.spec_ok] using hr
   | @some x i hx =>
     cases hr with
-    | none => simpa [earlier, Full.earlier, WP.spec_ok] using Winner.some hx
+    | none => simpa [earlier, Full.earlier, WP.spec_ok] using WinnerFor.some hx
     | @some y j hy =>
       have key : i.noLater j ↔ x.span.start.val < y.span.start.val ∨
           x.span.start.val = y.span.start.val ∧ x.priority.val ≤ y.priority.val := by
@@ -41,14 +52,19 @@ theorem earlier_spec {l r : Option Issue} {a b : Full.Best}
       split
       · split
         · rw [ite_eq_left (key.mpr (Or.inr ⟨by scalar_tac, by scalar_tac⟩)), WP.spec_ok]
-          exact Winner.some hx
+          exact WinnerFor.some hx
         · rw [ite_eq_right (mt key.mp (by rintro (h | ⟨_, h⟩) <;> scalar_tac)), WP.spec_ok]
-          exact Winner.some hy
+          exact WinnerFor.some hy
       · split
         · rw [ite_eq_left (key.mpr (Or.inl (by scalar_tac))), WP.spec_ok]
-          exact Winner.some hx
+          exact WinnerFor.some hx
         · rw [ite_eq_right (mt key.mp (by rintro (h | ⟨h, _⟩) <;> scalar_tac)), WP.spec_ok]
-          exact Winner.some hy
+          exact WinnerFor.some hy
+
+theorem earlier_spec {l r : Option Issue} {a b : Full.Best}
+    (hl : Winner l a) (hr : Winner r b) :
+    earlier l r ⦃ best => Winner best (Full.earlier a b) ⦄ :=
+  earlier_for_spec hl hr
 
 theorem record_spec {env : Full.CheckEnv} {v : Full.Visit} {p : Usize} {c : Full.SyntaxCheck}
     {s : Option text.Span} {best : Option Issue} {b : Full.Best}
