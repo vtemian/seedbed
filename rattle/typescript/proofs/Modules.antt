@@ -13,6 +13,7 @@ use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.ModuleLookaheadProof as module-start
 use Rattle.seedbed_typescript.specs.SpecifierResult as specifier-result
+use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import-clause
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeOperandAgreement 256 as operands
 use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
@@ -729,6 +730,26 @@ parser-statement-import_bindings-returns-clause-derivation known =
     m.namespace {p = known.borrow-eat.new} {q = known.borrow-expect.new} {x = known.borrow-entity_head.new}
         (grind) (grind) (grind) (grind)
 
+pub parser-statement-import_bindings-returns-then-not-eat-clause-grammar :
+    needs.parser-statement-import_bindings-returns-then-not-eat-clause-grammar-goal
+parser-statement-import_bindings-returns-then-not-eat-clause-grammar known =
+    import-clause.bindings (parser-statement-import_bindings-returns-then-not-eat-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-import_bindings-returns-in_err-expect-clause-grammar-goal
+parser-statement-import_bindings-returns-in_err-expect-clause-grammar known =
+    import-clause.bindings (parser-statement-import_bindings-returns-in_err-expect-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-in_err-entity_head-clause-grammar :
+    needs.parser-statement-import_bindings-returns-in_err-entity_head-clause-grammar-goal
+parser-statement-import_bindings-returns-in_err-entity_head-clause-grammar known =
+    import-clause.bindings (parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-clause-grammar :
+    needs.parser-statement-import_bindings-returns-clause-grammar-goal
+parser-statement-import_bindings-returns-clause-grammar known =
+    import-clause.bindings (parser-statement-import_bindings-returns-clause-derivation known)
+
 pub parser-statement-import_clause-returns-in_err-ident-clause-derivation :
     needs.parser-statement-import_clause-returns-in_err-ident-clause-derivation-goal
 parser-statement-import_clause-returns-in_err-ident-clause-derivation known =
@@ -743,6 +764,21 @@ pub parser-statement-import_clause-returns-clause-derivation :
     needs.parser-statement-import_clause-returns-clause-derivation-goal
 parser-statement-import_clause-returns-clause-derivation known =
     m.from-keyword known.prove-2 (grind)
+
+pub parser-statement-import_clause-returns-in_err-ident-clause-grammar :
+    needs.parser-statement-import_clause-returns-in_err-ident-clause-grammar-goal
+parser-statement-import_clause-returns-in_err-ident-clause-grammar known =
+    import-clause.clause (parser-statement-import_clause-returns-in_err-ident-clause-derivation known)
+
+pub parser-statement-import_clause-returns-in_err-import_bindings-clause-grammar :
+    needs.parser-statement-import_clause-returns-in_err-import_bindings-clause-grammar-goal
+parser-statement-import_clause-returns-in_err-import_bindings-clause-grammar known =
+    import-clause.clause (parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation known)
+
+pub parser-statement-import_clause-returns-clause-grammar :
+    needs.parser-statement-import_clause-returns-clause-grammar-goal
+parser-statement-import_clause-returns-clause-grammar known =
+    import-clause.clause (parser-statement-import_clause-returns-clause-derivation known)
 
 pub parser-statement-import_phase-returns-then-next-eq161-clause-decision :
     needs.parser-statement-import_phase-returns-then-next-eq161-clause-decision-goal

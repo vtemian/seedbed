@@ -729,6 +729,8 @@ pub mod ModuleSourceCorrespondence
 pub mod QualifiedGrammar
 pub mod QualifiedCorrespondence
 pub mod QualifiedResult
+pub mod ImportClauseGrammar
+pub mod ImportClauseCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver

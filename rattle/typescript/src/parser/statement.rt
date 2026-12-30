@@ -9,6 +9,7 @@ ghost { use Rattle.seedbed_typescript.specs.TagError as tags };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
 ghost { use Rattle.seedbed_typescript.specs.SpecifierResult as specifier_result };
+ghost { use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import_clause_result };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
@@ -1142,6 +1143,7 @@ fn import_phase(p: &Parser) -> bool
 #[total]
 fn import_bindings(p: &mut Parser) -> Step
     ensures derivation { modules.Bindings p.old p.new result }
+    ensures grammar { import_clause_result.Bindings p.old p.new result }
     ensures fields { result ≡ Ok tt → clauses.Group p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
@@ -1159,6 +1161,7 @@ fn import_bindings(p: &mut Parser) -> Step
 #[total]
 fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
     ensures derivation { modules.Clause clause default p.old p.new result }
+    ensures grammar { import_clause_result.Clause clause default p.old p.new result }
     ensures fields { result ≡ Ok tt → clauses.Meaning clause default p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }

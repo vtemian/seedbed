@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use Bool, true, false, cond, eqb, Ok, Err, inl, inr, refl, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Ident, close
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.QualifiedCorrespondence use head
+from Rattle.seedbed_typescript.specs.SpecifierResult use Rule, Exact, conclude
+from Rattle.seedbed_typescript.specs.ImportClauseGrammar use Name, Group, named, missing, star, Begin, Bound,
+    Match, invalid, failed, source
+use Rattle.seedbed_typescript.specs.SpecifierCorrespondence as list
+use Rattle.seedbed_typescript.specs.ModuleBindings as local
+use Rattle.seedbed_typescript.specs.ImportClauseProof as same
+use Rattle.seedbed_typescript.specs.BindingsDriver as driver
+
+pub name : (a b : Parser) (r : Step) → Ident a b r ↔ Name a b r
+name a b (Ok _) =
+    let h = emission {k = cond (eqb a.token.kind 81) 81 80} {a = a} {b = b} in
+    (λ d. (d.0, h.0 d.1), λ d. (d.0, h.1 d.1))
+name a b (Err _) = (λ d. (d.0, d.1.0, d.1.1), λ d. (d.0, (d.1, d.2)))
+
+group : {a b : Parser} {r : Step} → local.Bindings a b r → Group a b r
+group (local.listed test d) = named test (list.extract d)
+group {a} {b} (local.missing-keyword {p} {e = e} left err) =
+    missing {p = p} ((expect {k = 42} {a = a} {b = p} {r = Ok tt}).0 left)
+        ((expect {k = 130} {a = p} {b = b} {r = Err e}).0 err)
+group {a} {r = r} (local.namespace {p} {q} {x} left as-word key out) =
+    star {p = p} {q = q} {x = x} ((expect {k = 42} {a = a} {b = p} {r = Ok tt}).0 left)
+        ((expect {k = 130} {a = p} {b = q} {r = Ok tt}).0 as-word) ((head true 1003 q x r).0 key) out
+
+rebuild : {a b : Parser} {r : Step} → Group a b r → local.Bindings a b r
+rebuild (named test h) = local.listed test (list.restore h)
+rebuild {a} {b} (missing {p} {e = e} left err) =
+    local.missing-keyword {p = p} ((expect {k = 42} {a = a} {b = p} {r = Ok tt}).1 left)
+        ((expect {k = 130} {a = p} {b = b} {r = Err e}).1 err)
+rebuild {a} {r = r} (star {p} {q} {x} left as-word key out) =
+    local.namespace {p = p} {q = q} {x = x} ((expect {k = 42} {a = a} {b = p} {r = Ok tt}).1 left)
+        ((expect {k = 130} {a = p} {b = q} {r = Ok tt}).1 as-word) ((head true 1003 q x r).1 key) out
+
+begin : (def : Bool) (a x : Parser) → local.BindingStart def a x ↔ Begin def a x
+begin false a x = (λ d. d.0 refl, λ h. (λ _. h, λ bad. absurd (grind only (bad))))
+begin true a x =
+    (λ d. let p = d.1 refl in
+        (p.0, (name a p.0 (Ok tt)).0 p.1, (expect {k = 28} {a = p.0} {b = x} {r = Ok tt}).0 p.2),
+     λ h. (λ bad. absurd (grind only (bad)), λ _.
+        (h.0, (name a h.0 (Ok tt)).1 h.1, (expect {k = 28} {a = h.0} {b = x} {r = Ok tt}).1 h.2)))
+
+bound : (def : Bool) (a b : Parser) → local.Bound def a b ↔ Bound def a b
+bound def a b =
+    (λ d. elim d [
+        | inl v ↦ inl (v.0, (name a b (Ok tt)).0 v.1, v.2)
+        | inr v ↦ inr (v.0, (begin def a v.0).0 v.1, group v.2) ],
+     λ h. elim h [
+        | inl v ↦ inl (v.0, (name a b (Ok tt)).1 v.1, v.2)
+        | inr v ↦ inr (v.0, (begin def a v.0).1 v.1, rebuild v.2) ])
+
+pub extract : {m : Mark} {def : Bool} {a b : Parser} {r : Step} → local.Clause m def a b r → Match m def a b r
+extract {a = a} {b} (local.default-error {e = e} test err) = invalid test ((name a b (Err e)).0 err)
+extract {def = def} {a} (local.bindings-error {x} d err) = failed {x = x} ((begin def a x).0 d) (group err)
+extract {m} {def} {a} {b} {r} (local.from-keyword {x} d kw) =
+    source {x = x} ((bound def a x).0 d) ((expect {k = 161} {a = close m 274 x} {b = b} {r = r}).0 kw)
+
+pub restore : {m : Mark} {def : Bool} {a b : Parser} {r : Step} → Match m def a b r → local.Clause m def a b r
+restore {a = a} {b} (invalid {e = e} test err) = local.default-error test ((name a b (Err e)).1 err)
+restore {def = def} {a} (failed {x} h err) = local.bindings-error {x = x} ((begin def a x).1 h) (rebuild err)
+restore {m} {def} {a} {b} {r} (source {x} h kw) =
+    local.from-keyword {x = x} ((bound def a x).1 h) ((expect {k = 161} {a = close m 274 x} {b = b} {r = r}).1 kw)
+
+abbrev pub Bindings : Rule
+Bindings = Exact Group
+
+abbrev pub Clause : Mark → Bool → Rule
+Clause m def = Exact (Match m def)
+
+pub bindings : {a b : Parser} {r : Step} → local.Bindings a b r → Bindings a b r
+bindings d = conclude local.Bindings Group same.bindings (λ _ _ _. (group, rebuild)) driver.bindings d
+
+pub clause : {m : Mark} {def : Bool} {a b : Parser} {r : Step} → local.Clause m def a b r → Clause m def a b r
+clause {m} {def} d =
+    conclude (local.Clause m def) (Match m def) (same.unique m def) (λ _ _ _. (extract, restore))
+        (λ cap. driver.clause cap m def) d
