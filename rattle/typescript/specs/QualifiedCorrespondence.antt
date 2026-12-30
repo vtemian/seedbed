@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.QualifiedGrammar use Strict, Head, Break, R
     Prefix, first, append, Match, absent, angle, failed, stalled, end
 use Rattle.seedbed_typescript.specs.ModuleBindings as local
 
-identifier : (a b : Parser) (r : Step) → ContextIdentifier a b r ↔ Strict a b r
+pub identifier : (a b : Parser) (r : Step) → ContextIdentifier a b r ↔ Strict a b r
 identifier a b (Ok _) = grind only (emission {k = 80} {a = a} {b = b})
 identifier a b (Err _) = grind
 

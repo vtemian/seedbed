@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, summary, export
     import-statement, function, class, namespace-body
 from Rattle.seedbed_typescript.specs.CompilerLookahead use VariableHead, Exports, Imports, Ambient, Globals
 from Rattle.seedbed_typescript.specs.CompilerStatements use FunctionDeclaration, ClassDeclaration
-from Rattle.seedbed_typescript.specs.EnumRules cap use Enum, EnumCalls
+use Rattle.seedbed_typescript.specs.EnumGrammar as enums
 use Rattle.seedbed_typescript.specs.TypeDeclarationGrammar cap as types
 use Rattle.seedbed_typescript.specs.VariableStatement as variables
 
@@ -40,7 +40,7 @@ pub data Match (a : Parser) : Parser → Step → Type 0 where
     class-form : {p b : Parser} {f : Flags} {r : Step} → ClassDeclaration p.token.kind → Match a b r
     typed : {p b : Parser} {f : Flags} {r : Step} → TypeHead p.token.kind →
         types.Match (mark a) p b r → Match a b r
-    enumeration : {p b : Parser} {f : Flags} {r : Step} → p.token.kind ≡ 94 → Enum (mark a) p b r → Match a b r
+    enumeration : {p b : Parser} {f : Flags} {r : Step} → p.token.kind ≡ 94 → enums.Match (mark a) p b r → Match a b r
     namespace : {p x b : Parser} {f : Flags} {r : Step} → Scope f p x → Match a b r
     unnamed : {p b : Parser} {f : Flags} {e : Diagnostic} →
         Ambient p.token.kind → Skip p b → f.decorated ≡ false → b.token.kind ≡ 19 →
@@ -61,7 +61,7 @@ calls {a} (routine {p} {b} {f} {r} _) =
     both (prefix a p f) (one (function (mark a) false f.asynchronous f.defaulted f.exported p b r))
 calls {a} (class-form {p} {b} {f} {r} _) = both (prefix a p f) (one (class (mark a) false f.exported p b r))
 calls {a} (typed {p} {f} _ d) = both (prefix a p f) (types.calls d)
-calls {a} (enumeration {p} {f} _ d) = both (prefix a p f) (EnumCalls d)
+calls {a} (enumeration {p} {f} _ d) = both (prefix a p f) (enums.calls d)
 calls {a} (namespace {p} {x} {b} {f} {r} _) =
     both (prefix a p f) (one (namespace-body (mark a) p.token.kind x b r))
 calls {a} (unnamed {p} {f} _ _ _ _ _) = prefix a p f
