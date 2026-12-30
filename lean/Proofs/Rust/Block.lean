@@ -68,6 +68,48 @@ theorem blockEnd_step (src : Source) (pos depth : Nat) (hp : pos < src.length) :
   · have he := Nat.le_of_not_gt hn
     simp [List.getElem?_eq_none he, List.drop_eq_nil_of_le he, blockWidth]
 
+theorem outer_no_immediate_child {src : Source} {body : Nat}
+    (h : blockStyle src body = .outer) : afterPair src (body + 1) 47 42 = none := by
+  unfold blockStyle at h
+  split at h
+  · cases h
+  split at h
+  next ho => simp [afterPair, ho.2.2]
+  · cases h
+
+theorem blockComment_miss (src : Source) (pos : Nat) :
+    blockComment src pos = .ok none ↔ afterPair src pos 47 42 = none := by
+  unfold blockComment
+  repeat' split
+  all_goals simp [*]
+  all_goals split <;> simp
+
+theorem blockComment_bounds (src : Source) (pos : Nat) :
+    match blockComment src pos with
+    | .ok none => True
+    | .ok (some (_, stop)) => pos + 4 ≤ stop ∧ stop ≤ src.length
+    | .error (.unterminated _ start) => start = pos ∧ pos + 2 ≤ src.length
+    | .error (.bareCr i) => pos + 2 ≤ i ∧ i < src.length := by
+  unfold blockComment
+  cases ho : afterPair src pos 47 42 with
+  | none => trivial
+  | some body =>
+    obtain ⟨rfl, hl⟩ := afterPair_progress ho
+    dsimp only
+    cases he : blockEnd src (pos + 2) 0 with
+    | none => exact ⟨rfl, hl⟩
+    | some stop =>
+      have hb := blockEnd_bounds he
+      cases blockStyle src (pos + 2)
+      · exact hb
+      all_goals
+        dsimp only
+        cases hc : firstBareCr src (pos + 2) stop with
+        | none => exact hb
+        | some i =>
+          obtain ⟨lo, hi, _⟩ := (firstBareCr_some _ _ _ _).mp hc
+          exact ⟨lo, Nat.lt_of_lt_of_le hi hb.2⟩
+
 end Spec.Rust
 
 namespace seedbed_rust.block
@@ -133,5 +175,58 @@ decreasing_by all_goals scalar_tac
 theorem block_end_spec (src : Slice U8) (pos : Usize) :
     block_end src pos ⦃ r => r.map (·.val) = blockEnd (specSource src) pos.val 0 ⦄ :=
   block_end_loop_spec src pos 0#usize (Nat.zero_le _)
+
+@[step]
+theorem block_style_spec (src : Slice U8) (body : Usize) :
+    block_style src body ⦃ r => line.specStyle r = blockStyle (specSource src) body.val ⦄ := by
+  unfold block_style blockStyle
+  step as ⟨bang, hb⟩
+  cases bang with
+  | some _ => simp [line.specStyle, (line.afterByte_some hb).1]
+  | none =>
+    simp [line.afterByte_none hb]
+    step as ⟨star, hs⟩
+    cases star with
+    | none => simp [line.specStyle, line.afterByte_none hs]
+    | some next =>
+      obtain ⟨he, hn⟩ := line.afterByte_some hs
+      simp only [he, true_and, ← hn]
+      step as ⟨second, hr⟩
+      cases second with
+      | some _ => simp [line.specStyle, (line.afterByte_some hr).1]
+      | none =>
+        simp [line.afterByte_none hr]
+        step as ⟨slash, hl⟩
+        cases slash with
+        | none => simp [line.specStyle, line.afterByte_none hl]
+        | some _ => simp [line.specStyle, (line.afterByte_some hl).1]
+
+def specBlock : core.result.Result (Option (line.CommentStyle × Usize)) BlockError →
+    Except Spec.Rust.BlockError (Option (Spec.Rust.CommentStyle × Nat))
+  | .Ok item => .ok (item.map fun p => (line.specStyle p.1, p.2.val))
+  | .Err (.Unterminated style start) => .error (.unterminated (line.specStyle style) start.val)
+  | .Err (.BareCr pos) => .error (.bareCr pos.val)
+
+@[step]
+theorem block_comment_spec (src : Slice U8) (pos : Usize) :
+    block_comment src pos ⦃ r => specBlock r = blockComment (specSource src) pos.val ⦄ := by
+  unfold block_comment blockComment
+  step as ⟨opening, ho⟩
+  rw [← ho]
+  cases opening with
+  | none => simp [specBlock]
+  | some body =>
+    simp only [Option.map_some]
+    step as ⟨style, hs⟩
+    step as ⟨closing, hc⟩
+    rw [← hc, ← hs]
+    cases closing with
+    | none => simp [specBlock]
+    | some stop =>
+      cases style <;> simp [line.specStyle, specBlock]
+      all_goals
+        step as ⟨cr, he⟩
+        rw [← he]
+        cases cr <;> simp
 
 end seedbed_rust.block

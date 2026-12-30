@@ -119,6 +119,16 @@ theorem coverage.block_end : ∀ (src : Slice U8) (pos : Usize),
       r.map (·.val) = Spec.Rust.blockEnd (specSource src) pos.val 0 ⦄ :=
   @block.block_end_spec
 
+theorem coverage.block_style : ∀ (src : Slice U8) (body : Usize),
+    block.block_style src body ⦃ r =>
+      line.specStyle r = Spec.Rust.blockStyle (specSource src) body.val ⦄ :=
+  @block.block_style_spec
+
+theorem coverage.block_comment : ∀ (src : Slice U8) (pos : Usize),
+    block.block_comment src pos ⦃ r =>
+      block.specBlock r = Spec.Rust.blockComment (specSource src) pos.val ⦄ :=
+  @block.block_comment_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -138,6 +148,17 @@ def lineComments : List Evidence :=
     ⟨key, ``Spec.Rust.lineComment,
      some ⟨``line.line_comment, `Proofs.Rust.Line, ``coverage.line_comment⟩,
      ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
+
+def blockComments : List Evidence :=
+  ["COMMENT.4", "COMMENT.5", "COMMENT.6",
+   "BLOCK_COMMENT.1", "BLOCK_COMMENT.g1.1", "BLOCK_COMMENT.g1.2",
+   "INNER_BLOCK_DOC.1", "INNER_BLOCK_DOC.g1.1", "INNER_BLOCK_DOC.g1.2",
+   "OUTER_BLOCK_DOC.1", "OUTER_BLOCK_DOC.g1.1", "OUTER_BLOCK_DOC.g2.1", "OUTER_BLOCK_DOC.g2.2",
+   "BLOCK_CHAR.1", "BLOCK_CHAR.g2.1", "BLOCK_CHAR.g2.2"].map fun key =>
+    ⟨key, ``Spec.Rust.blockComment,
+     some ⟨``block.block_comment, `Proofs.Rust.Block, ``coverage.block_comment⟩,
+     ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error",
+      "block::tests::nested_and_overlapping_pairs"]⟩
 
 def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
@@ -207,8 +228,11 @@ def evidence : List Evidence := [
     ["block::tests::first_balanced_close"]⟩,
   ⟨"helper.block_end", ``Spec.Rust.blockEnd,
     some ⟨``block.block_end, `Proofs.Rust.Block, ``coverage.block_end⟩,
-    ["block::tests::first_balanced_close", "block::tests::nested_and_overlapping_pairs"]⟩
-] ++ lineComments ++ (List.range 11).map fun i =>
+    ["block::tests::first_balanced_close", "block::tests::nested_and_overlapping_pairs"]⟩,
+  ⟨"helper.block_style", ``Spec.Rust.blockStyle,
+    some ⟨``block.block_style, `Proofs.Rust.Block, ``coverage.block_style⟩,
+    ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩
+] ++ lineComments ++ blockComments ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
