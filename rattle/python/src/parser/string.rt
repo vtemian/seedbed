@@ -179,7 +179,9 @@ fn has_wide_format(tokens: &[Token], pos: usize) -> bool {
 }
 
 #[total]
-fn string_openers(tokens: &[Token]) -> Vec<usize> {
+fn string_openers(tokens: &[Token]) -> Vec<usize>
+    ensures exact { result ≡ context.table tokens.now }
+{
     let mut openers = Vec::with_capacity(tokens.len());
     let mut i = 0;
     let mut top = 0;
@@ -199,6 +201,7 @@ fn string_openers(tokens: &[Token]) -> Vec<usize> {
 #[total]
 fn prepare_format(state: &mut Parser, pos: usize)
     ensures frame { specs.Preserves state.old state.new }
+    ensures cache { context.Prepared state.old state.new }
 {
     if state.openers.is_empty() && has_wide_format(&state.tokens, pos) {
         state.openers = string_openers(&state.tokens);

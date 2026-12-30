@@ -4284,6 +4284,7 @@ class ImplementationLinks(unittest.TestCase):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
         source.write_text(original)
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         inv = self.root / "proofs/Invariants.antt"
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.openers(self.root)
@@ -4292,10 +4293,19 @@ class ImplementationLinks(unittest.TestCase):
                          port_runtime.erase("parser/string", linked).split())
         self.assertIn("openers.Wide tokens.now pos result", linked)
         self.assertIn("openers.Openers tokens.now result", linked)
+        self.assertIn("ensures exact { result ≡ context.table tokens.now }", linked)
+        self.assertIn("ensures cache { context.Prepared state.old state.new }", linked)
         self.assertIn("openers.Prepared state.old pos state.new", linked)
         self.assertIn("WalkWide now.tokens.now now.args.pos now.i", inv.read_text())
-        self.assertIn("WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
+        self.assertIn("context.Walk now.tokens.now now.i now.top now.openers ×\n"
+                      "      WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
         proof = self.lib.read_text()
+        self.assertIn("context.begin known.args.tokens.now),\n      begin_openers", proof)
+        self.assertIn("kept, next,\n      more_openers", proof)
+        self.assertIn("known.element-tokens.value known.loop-i.invariant.3", proof)
+        self.assertIn("known.loop-i.openers known.loop-i.invariant.4", proof)
+        self.assertIn("context.finish known.args.tokens.now", proof)
+        self.assertIn("known.loop-i.top known.loop-i.invariant.4", proof)
         for function in ("has_wide_format", "string_openers"):
             for label in ("loop-i-init", "loop-i-preserved", "returns-clause-model"):
                 self.assertEqual(1, proof.count(f"parser-string-{function}-{label} known ="))

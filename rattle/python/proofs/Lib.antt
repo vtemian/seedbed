@@ -22,7 +22,15 @@ use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
 use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
 use Rattle.seedbed_python.specs.OneToken as one_token
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.StringContext as context
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
+from native.List use get_elem?, length, get_or-append
+from std.List use [], ◌∷◌, ◌++◌
+from std.Option use some
 from Rattle.seedbed_python.crate.needs use
+    parser-string-string_openers-loop-i-init-goal,
+    parser-string-string_openers-loop-i-preserved-goal,
+    parser-string-string_openers-returns-clause-exact-goal,
     parser-parse_rule-returns-in_err-state-clause-augassign-goal,
     parser-parse_rule-returns-in_err-found-clause-augassign-goal,
     parser-parse_rule-returns-clause-augassign-goal,
@@ -1289,3 +1297,28 @@ parser-compact_tokens-returns known =
     let done = take_of_length-le known.args.tokens {i = known.loop-index.index} (grind) in
     let shorter = shrink _ known.loop-index.kept _ known.loop-index.used _ (grind) known.resize.ensures.value in
     grind only (known.loop-index.invariant.3, shorter, done)
+
+pub parser-string-string_openers-loop-i-init {𝓁} : parser-string-string_openers-loop-i-init-goal {𝓁}
+parser-string-string_openers-loop-i-init known =
+    (grind, grind, grind, grind (context.begin known.args.tokens.now))
+
+pub parser-string-string_openers-loop-i-preserved {𝓁} : parser-string-string_openers-loop-i-preserved-goal {𝓁}
+parser-string-string_openers-loop-i-preserved known =
+    let xs = known.loop-i.openers in
+    let t = known.loop-i.top in
+    let ys = known.borrow-push.new in
+    let grew : ys ≡ xs ++ [ t ] = grind default_tactic in
+    let kept : (j k : ℕ) → get_elem? ys j ≡ some k → k ≤ j = λ j k found.
+        grind only (known.loop-i.invariant.0, known.loop-i.invariant.1, known.loop-i.invariant.2 j k,
+          grew, found, with_elements, get_elem?-eq-none ys {n = j}, get_elem?-eq-get_or ys 0 {n = j},
+          get_elem?-eq-get_or xs 0 {n = j}, get_or-append xs [ t ] 0 j) in
+    let next = context.more known.args.tokens.now known.loop-i.i t xs known.i.result
+          known.if-is_string_start.top ys known.element-tokens.value known.loop-i.invariant.3
+          (grind default_tactic) known.element-tokens.is grew known.i.is (grind default_tactic) in
+    (grind with_elements, grind (with_elements, kept (t - 1) known.if-is_string_start.top), kept, next)
+
+pub parser-string-string_openers-returns-clause-exact {𝓁} :
+    parser-string-string_openers-returns-clause-exact-goal {𝓁}
+parser-string-string_openers-returns-clause-exact known =
+    context.finish known.args.tokens.now known.loop-i.i known.loop-i.top known.loop-i.openers
+        known.loop-i.invariant.3 (grind default_tactic)
