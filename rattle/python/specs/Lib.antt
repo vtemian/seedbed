@@ -39,6 +39,9 @@ pub mod ExpressionShapes
 pub mod ForwardActions
 pub mod ForwardExamples
 pub mod ForwardShapes
+pub mod FragmentActions
+pub mod FragmentResults
+pub mod FragmentShapes
 pub mod Future
 pub mod Grammar
 pub mod Identifier
@@ -109,6 +112,7 @@ pub mod Statements
 pub mod StatementShapes
 pub mod StreamExamples
 pub mod StringBody
+pub mod StringPrefix
 pub mod Strings
 pub mod StringToken
 pub mod StructuralActions
