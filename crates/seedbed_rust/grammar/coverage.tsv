@@ -25,6 +25,9 @@ helper.ascii_word_byte	Spec.Rust.asciiWordByte	seedbed_rust.word.ascii_word_byte
 helper.ascii_word_end_loop	Spec.Rust.asciiWordEnd	seedbed_rust.word.ascii_word_end_loop	seedbed_rust.word.ascii_word_end_loop_spec	word::tests::every_ascii_word_pair,word::tests::ascii_word_boundaries
 helper.ascii_word_end	Spec.Rust.asciiWordEnd	seedbed_rust.word.ascii_word_end	seedbed_rust.word.ascii_word_end_spec	word::tests::every_ascii_word_pair,word::tests::ascii_word_boundaries
 helper.scan_initial	Spec.Rust.scanInitial	seedbed_rust.initial.scan_initial	seedbed_rust.initial.scan_initial_spec	initial::tests::six_delimiters,initial::tests::function_tokens_through_eof,initial::tests::misses_and_comment_errors
+helper.stream_token	Spec.Rust.streamToken	-	-	-
+helper.tokenize_initial_loop	Spec.Rust.streamFrom	-	-	-
+helper.tokenize_initial	Spec.Rust.tokenizeInitial	-	-	-
 input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8	seedbed_rust.input.utf8.validate_utf8_spec	input::utf8::tests::validate_before_normalization_or_comments
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom

@@ -6,6 +6,7 @@ import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
+import Proofs.Rust.Stream
 import Proofs.Rust.Token
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
@@ -353,7 +354,10 @@ def evidence : List Evidence := [
   ⟨"helper.scan_initial", ``Spec.Rust.scanInitial,
     some ⟨``initial.scan_initial, `Proofs.Rust.Initial, ``coverage.scan_initial⟩,
     ["initial::tests::six_delimiters", "initial::tests::function_tokens_through_eof",
-     "initial::tests::misses_and_comment_errors"]⟩
+     "initial::tests::misses_and_comment_errors"]⟩,
+  ⟨"helper.stream_token", ``Spec.Rust.streamToken, none, []⟩,
+  ⟨"helper.tokenize_initial_loop", ``Spec.Rust.streamFrom, none, []⟩,
+  ⟨"helper.tokenize_initial", ``Spec.Rust.tokenizeInitial, none, []⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

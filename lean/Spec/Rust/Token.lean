@@ -20,6 +20,10 @@ structure Token where
 inductive LexIssue where
   | bareCr
   | unterminated (style : CommentStyle)
+  | invalidUtf8
+  | unsupported
+  | sourceTooLong
+  | tokenLimit
   deriving DecidableEq, Repr
 
 structure LexError where
