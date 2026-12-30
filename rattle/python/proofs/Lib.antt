@@ -25,12 +25,17 @@ use Rattle.seedbed_python.specs.AugmentedAssignment as aug
 use Rattle.seedbed_python.specs.LambdaParameter as param
 use Rattle.seedbed_python.specs.StringContext as context
 use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NumericLiteral as numeric
 from Rattle.seedbed_python.specs.AstSpans use solid_iff
 from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
 from native.List use get_elem?, length, get_or-append
 from std.List use [], ◌∷◌, ◌++◌
 from std.Option use some
 from Rattle.seedbed_python.crate.needs use
+    parser-action-has_float_mark-loop-index-init-goal,
+    parser-action-has_float_mark-loop-index-preserved-goal,
+    parser-action-has_float_mark-returns-then-byte-eq69-clause-exact-goal,
+    parser-action-has_float_mark-returns-clause-exact-goal,
     parser-parse_rule-returns-in_err-state-clause-parameter-goal,
     parser-parse_rule-returns-in_err-found-clause-parameter-goal,
     parser-parse_rule-returns-clause-parameter-goal,
@@ -1364,3 +1369,26 @@ parser-parse_rule-returns-clause-parameter known =
         | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
         | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
       ]) known.args.rule known.parse-found.ensures.parameter
+
+pub parser-action-has_float_mark-loop-index-init {𝓁} : parser-action-has_float_mark-loop-index-init-goal {𝓁}
+parser-action-has_float_mark-loop-index-init known =
+    refl
+
+pub parser-action-has_float_mark-loop-index-preserved {𝓁} :
+    parser-action-has_float_mark-loop-index-preserved-goal {𝓁}
+parser-action-has_float_mark-loop-index-preserved known =
+    numeric.skip known.args.source.now known.args.start known.args.end known.loop-index.index
+      known.loop-index.invariant known.index.result known.if-index-end.is
+      (grind default_tactic) (grind default_tactic) known.index.is
+
+pub parser-action-has_float_mark-returns-then-byte-eq69-clause-exact {𝓁} :
+    parser-action-has_float_mark-returns-then-byte-eq69-clause-exact-goal {𝓁}
+parser-action-has_float_mark-returns-then-byte-eq69-clause-exact known =
+    numeric.found known.args.source.now known.args.start known.args.end known.loop-index.index
+      known.loop-index.invariant known.if-index-end.is (grind default_tactic) (grind default_tactic)
+
+pub parser-action-has_float_mark-returns-clause-exact {𝓁} :
+    parser-action-has_float_mark-returns-clause-exact-goal {𝓁}
+parser-action-has_float_mark-returns-clause-exact known =
+    numeric.done known.args.source.now known.args.start known.args.end known.loop-index.index
+      known.loop-index.invariant (grind default_tactic)

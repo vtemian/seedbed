@@ -4997,29 +4997,32 @@ def float_mark(target):
     module = "Rattle.seedbed_python.specs.FloatMark"
     file = target / "proofs/Invariants.antt"
     old = """parser-action-has_float_mark = record {
-  loop-index = λ _. Unit {0};"""
-    new = """parser-action-has_float_mark = record {
-  loop-index = λ now. TrackMark now.args.source.now now.args.start now.args.end now.index;"""
+  loop-index = λ now. numeric.Track now.args.source.now now.args.start now.args.end now.index;"""
+    new = old[:-1] + """ ×
+      TrackMark now.args.source.now now.args.start now.args.end now.index;"""
     file.write_text(f"from {module} use Track as TrackMark\n" + link.replace_once(file.read_text(), old, new))
     args = ("source.now", "start", "end")
     paths(target, "parser/action", "has_float_mark", "fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool",
           "FloatMark", "Mark", "mark_model", ("-then-byte-eq69",), args,
-          witnesses=("loop-index.index", "loop-index.invariant"))
+          witnesses=("loop-index.index", "loop-index.invariant.1"))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use initial, skip\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
-    for ending, proof in (
-        ("init", f"initial {inputs}"),
-        ("preserved", f"""skip {inputs} known.loop-index.index known.index.result
-    known.loop-index.invariant (grind default_tactic)"""),
-    ):
-        goal = f"parser-action-has_float_mark-loop-index-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof}
-"""
+    existing = "known.loop-index.invariant"
+    parts = {
+        "loop-index-init": f"initial {inputs}",
+        "loop-index-preserved": f"""skip {inputs} known.loop-index.index known.index.result
+      known.loop-index.invariant.1 (grind default_tactic)""",
+        "returns-then-byte-eq69-clause-exact": None,
+        "returns-clause-exact": None,
+    }
+    for role, extra in parts.items():
+        goal = f"parser-action-has_float_mark-{role} known =\n    "
+        body = text.split(goal, 1)[1].split("\n\n", 1)[0].rstrip()
+        native = body if role == "loop-index-init" else link.replace_once(body, existing, existing + ".0")
+        proof = f"({native},\n     {extra})" if extra else native
+        text = link.replace_once(text, goal + body, goal + proof)
     lib.write_text(text)
 
 

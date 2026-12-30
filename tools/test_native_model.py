@@ -4572,20 +4572,33 @@ class ImplementationLinks(unittest.TestCase):
     def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         invariant = self.root / "proofs/Invariants.antt"
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.float_mark(self.root)
         self.assertEqual(port_runtime.erase("parser/action", source).split(),
                          port_runtime.erase("parser/action", self.source.read_text()).split())
         self.assertIn("floatmark.Mark source.now start end result", self.source.read_text())
+        self.assertIn("result ≡ numeric.marked source.now start end", self.source.read_text())
+        self.assertIn("numeric.Track now.args.source.now now.args.start now.args.end now.index ×", invariant.read_text())
         self.assertIn("TrackMark now.args.source.now now.args.start now.args.end now.index", invariant.read_text())
         proof = self.lib.read_text()
-        self.assertIn("has_float_mark-loop-index-init known = initial", proof)
-        self.assertIn("has_float_mark-loop-index-preserved known = skip", proof)
+        for role, branch in (("init", "initial"), ("preserved", "skip")):
+            goal = f"has_float_mark-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(goal))
+            body = proof.split(goal, 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"{branch} known.args.source.now", body)
+            if role == "preserved":
+                self.assertIn("numeric.skip", body)
+                self.assertIn("known.loop-index.invariant.0", body)
+                self.assertIn("known.loop-index.invariant.1", body)
         for suffix in ("-then-byte-eq69", ""):
+            native = f"has_float_mark-returns{suffix}-clause-exact known ="
+            self.assertEqual(1, proof.count(native))
+            self.assertIn("known.loop-index.invariant.0", proof.split(native, 1)[1].split("\n\n", 1)[0])
             clause = f"has_float_mark-returns{suffix}-clause-model known = mark_model"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.loop-index.index known.loop-index.invariant", body)
+            self.assertIn("known.loop-index.index known.loop-index.invariant.1", body)
 
     def test_number_kind_distinguishes_leading_zero_and_float_mark_branches(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()

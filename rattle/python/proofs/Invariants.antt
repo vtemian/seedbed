@@ -25,6 +25,7 @@ from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 use Rattle.seedbed_python.specs.StringContext as context
+use Rattle.seedbed_python.specs.NumericLiteral as numeric
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.Interpolation as interpolated
@@ -681,7 +682,7 @@ parser-target-repeat_star_target = record {
 
 abbrev pub parser-action-has_float_mark {𝓁} : parser_frames.parser-action-has_float_mark-given {𝓁, _}
 parser-action-has_float_mark = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. numeric.Track now.args.source.now now.args.start now.args.end now.index;
   loop-index-measure = λ now. now.end - now.index;
 }
 
