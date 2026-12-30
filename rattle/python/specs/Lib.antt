@@ -99,6 +99,9 @@ pub mod StringToken
 pub mod StructuralActions
 pub mod StructuralResults
 pub mod StructuralShapes
+pub mod TargetActions
+pub mod TargetResults
+pub mod TargetShapes
 pub mod Tokenization
 pub mod TokenStream
 pub mod Utf8
