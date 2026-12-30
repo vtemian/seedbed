@@ -13,6 +13,7 @@ use Rattle.seedbed_typescript.specs.ModeAgreement 256 as mode
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.TypeMemberResult as member-result
+use Rattle.seedbed_typescript.specs.TypeBodyResult as object-result
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
 use Rattle.seedbed_typescript.specs.TypeSignatureResult as type-signature
@@ -1283,6 +1284,21 @@ pub parser-types-parse_members-returns-clause-derivation :
 parser-types-parse_members-returns-clause-derivation known =
     (method.close-members known.loop-p.invariant.2.0 (grind) (grind), known.loop-p.invariant.2.1)
 
+pub parser-types-parse_members-returns-in_err-parse_member-clause-grammar :
+    needs.parser-types-parse_members-returns-in_err-parse_member-clause-grammar-goal
+parser-types-parse_members-returns-in_err-parse_member-clause-grammar known =
+    object-result.list-result (parser-types-parse_members-returns-in_err-parse_member-clause-derivation known)
+
+pub parser-types-parse_members-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_members-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_members-returns-in_err-progress-clause-grammar known =
+    object-result.list-result (parser-types-parse_members-returns-in_err-progress-clause-derivation known)
+
+pub parser-types-parse_members-returns-clause-grammar :
+    needs.parser-types-parse_members-returns-clause-grammar-goal
+parser-types-parse_members-returns-clause-grammar known =
+    object-result.list-result (parser-types-parse_members-returns-clause-derivation known)
+
 pub parser-types-parse_type_body-returns-in_err-expect-clause-derivation :
     needs.parser-types-parse_type_body-returns-in_err-expect-clause-derivation-goal
 parser-types-parse_type_body-returns-in_err-expect-clause-derivation known =
@@ -1293,6 +1309,16 @@ pub parser-types-parse_type_body-returns-clause-derivation :
 parser-types-parse_type_body-returns-clause-derivation known =
     (method.opened {p = known.borrow-expect.new} (grind) known.parse_members.ensures.derivation.0,
         known.parse_members.ensures.derivation.1)
+
+pub parser-types-parse_type_body-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_type_body-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_type_body-returns-in_err-expect-clause-grammar known =
+    object-result.conclude (parser-types-parse_type_body-returns-in_err-expect-clause-derivation known)
+
+pub parser-types-parse_type_body-returns-clause-grammar :
+    needs.parser-types-parse_type_body-returns-clause-grammar-goal
+parser-types-parse_type_body-returns-clause-grammar known =
+    object-result.conclude (parser-types-parse_type_body-returns-clause-derivation known)
 
 pub parser-types-parse_type_body-returns-clause-compiler :
     needs.parser-types-parse_type_body-returns-clause-compiler-goal

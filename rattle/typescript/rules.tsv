@@ -121,8 +121,8 @@ parse_tuple_type	composition	derivation=Links.TupleValue,compiler=TupleAgreement
 mapped_modifier	terminal	transition=Types.MappedModifier	MappedHeadDriver.modifier
 mapped_parameter	composition	derivation=Links.MappedParameter,compiler=MappedAgreement.Parameter	MappedHeadDriver.parameter
 parse_mapped	composition	derivation=Links.Mapped,compiler=MappedAgreement.Meaning	MappedDriver.total
-parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreement.Body	TypeBodyDriver.total
-parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
+parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreement.Body,grammar=TypeBodyResult.Result	TypeBodyDriver.total
+parse_members	composition	derivation=Links.Members,grammar=TypeBodyResult.ListResult	TypeBodyDriver.members
 parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed,grammar=IndexResult.Result	ParameterListDriver.index
 parse_member	composition	derivation=Links.TypeMember,compiler=TypeMemberAgreement.Meaning,grammar=TypeMemberResult.Result	TypeMemberDriver.total
 parse_signature	composition	derivation=Links.Signature,compiler=TypeSignatureAgreement.Meaning,grammar=TypeSignatureResult.Result	TypeSignatureDriver.total

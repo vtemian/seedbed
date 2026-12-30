@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need
+from Rattle.seedbed_typescript.specs.TypeBodyGrammar use Members, requests, Body, calls
+from Rattle.seedbed_typescript.specs.TypeBodyCorrespondence use collect, replay, extract, restore
+from Rattle.seedbed_typescript.specs.TypeMembers use MembersCalls, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.TypeBodyProof use body, agree-body, plan, agree
+from Rattle.seedbed_typescript.specs.TypeBodyDriver use ListRule, Body as BodyRule, members, total
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Stable, Answer, actual
+use Rattle.seedbed_typescript.specs.TypeMemberReplay as lift
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+use Rattle.seedbed_typescript.specs.Links as links
+
+abbrev pub ListLanguage : Parser → Rule
+ListLanguage a cap b r = (h : Members cap a b r) × ((g : Goal) → Need (requests cap h) g → grammar.Tree cap g)
+
+expand-list : {cap : ℕ} {a b : Parser} {r : Step} → ListRule cap a b r → ListLanguage a cap b r
+expand-list {cap} (d, kids) =
+    let h = collect cap d in (h.0, λ g i. grammar.derive cap (kids g (rw (← h.1) i)))
+
+collapse-list : {cap : ℕ} {a b : Parser} {r : Step} → ListLanguage a cap b r → ListRule cap a b r
+collapse-list {cap} (h, kids) =
+    let d = replay cap h (λ g i. grammar.replay cap (kids g i)) in
+    (d.0, λ g i. grammar.replay cap (kids g (rw (← d.1) i)))
+
+unique-list : (a : Parser) → Determined (ListLanguage a)
+unique-list a cap b r h c s k =
+    let d = collapse-list h in
+    let u = collapse-list k in
+    agree-body cap a b c r s (body cap true d.0 (λ g i. agreement cap {g = g} (d.1 g i))) (body cap false u.0 u.1)
+
+move-list : (a : Parser) → Replay (ListLanguage a)
+move-list a cap hi b r h clear le =
+    let d = collapse-list h in
+    let moved = lift.members le clear d.0 in
+    let back = (read moved.1).0 in
+    expand-list (moved.0, λ g i. run le (d.1 g (back g i).0) (back g i).1)
+
+pub list-answer : (a : Parser) (cap : ℕ) → Ready cap 1 a → Answer (ListLanguage a) cap
+list-answer a cap ready =
+    let d = members cap a ready (inputs cap (cost cap 7 a)) in
+    (d.0, d.1, expand-list (d.2.0, d.2.1), d.3.2)
+
+abbrev pub ListResult : ℕ → Parser → Parser → Step → Type 0
+ListResult cap a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ ListLanguage a cap c s)) ×
+    (Clear r → Stable (ListLanguage a) cap b r) × (Ready cap 1 a → Clear r)
+
+pub list-result : {a b : Parser} {r : Step} → links.Members a b r → ListResult 256 a b r
+list-result {a} {b} {r} d =
+    let h : ListLanguage a 256 b r = expand-list (d.0, links.supply (MembersCalls 256 d.0) d.1) in
+    let v = actual (ListLanguage a) (unique-list a) (move-list a) h (list-answer a 256) in
+    (λ c s. (λ same. rw (← same.0, ← same.1) h, v.0.1 c s), v.1, v.2)
+
+abbrev pub Language : Parser → Rule
+Language a cap b r = (h : Body cap a b r) × ((g : Goal) → Need (calls cap h) g → grammar.Tree cap g)
+
+expand : {cap : ℕ} {a b : Parser} {r : Step} → BodyRule cap a b r → Language a cap b r
+expand {cap} (d, kids) =
+    let h = extract cap d in (h.0, λ g i. grammar.derive cap (kids g (rw (← h.1) i)))
+
+collapse : {cap : ℕ} {a b : Parser} {r : Step} → Language a cap b r → BodyRule cap a b r
+collapse {cap} (h, kids) =
+    let d = restore cap h (λ g i. grammar.replay cap (kids g i)) in
+    (d.0, λ g i. grammar.replay cap (kids g (rw (← d.1) i)))
+
+unique : (a : Parser) → Determined (Language a)
+unique a cap b r h c s k =
+    let d = collapse h in
+    let u = collapse k in
+    agree cap a b c r s (plan cap true d.0 (λ g i. agreement cap {g = g} (d.1 g i))) (plan cap false u.0 u.1)
+
+move : (a : Parser) → Replay (Language a)
+move a cap hi b r h clear le =
+    let d = collapse h in
+    let moved = lift.body le clear d.0 in
+    let back = (read moved.1).0 in
+    expand (moved.0, λ g i. run le (d.1 g (back g i).0) (back g i).1)
+
+pub answer : (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Language a) cap
+answer a cap ready =
+    let d = total cap a ready (inputs cap (cost cap 8 a)) in
+    (d.0, d.1, expand (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Language a cap c s)) ×
+    (Clear r → Stable (Language a) cap b r) × (Ready cap 0 a → Clear r)
+
+pub conclude : {a b : Parser} {r : Step} → links.TypeBody a b r → Result 256 a b r
+conclude {a} {b} {r} d =
+    let h : Language a 256 b r = expand (d.0, links.supply (TypeBodyCalls 256 d.0) d.1) in
+    let v = actual (Language a) (unique a) (move a) h (answer a 256) in
+    (λ c s. (λ same. rw (← same.0, ← same.1) h, v.0.1 c s), v.1, v.2)

@@ -46,6 +46,7 @@ ghost { use Rattle.seedbed_typescript.specs.DocDecision as doc_test };
 ghost { use Rattle.seedbed_typescript.specs.DocValueAgreement as doc_values };
 ghost { use Rattle.seedbed_typescript.specs.TypeMemberAgreement as typed_members };
 ghost { use Rattle.seedbed_typescript.specs.TypeMemberResult as member_result };
+ghost { use Rattle.seedbed_typescript.specs.TypeBodyResult as object_result };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureAgreement as checked_signature };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureResult as type_signature };
@@ -1436,6 +1437,7 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
 #[total]
 pub(super) fn parse_type_body(p: &mut Parser) -> Step
     ensures derivation { links.TypeBody p.old p.new result }
+    ensures grammar { object_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → signatures.Body 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1447,6 +1449,7 @@ pub(super) fn parse_type_body(p: &mut Parser) -> Step
 #[total]
 fn parse_members(p: &mut Parser) -> Step
     ensures derivation { links.Members p.old p.new result }
+    ensures grammar { object_result.ListResult 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

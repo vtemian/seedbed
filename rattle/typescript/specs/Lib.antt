@@ -558,6 +558,9 @@ pub mod TypeMemberHead
 pub mod TypeMemberGrammar
 pub mod TypeMemberCorrespondence
 pub mod TypeMemberResult
+pub mod TypeBodyGrammar
+pub mod TypeBodyCorrespondence
+pub mod TypeBodyResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar
