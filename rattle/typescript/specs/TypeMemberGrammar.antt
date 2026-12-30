@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, cond, eqb, ◌≡◌
+mod TypeMemberGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, property-name, annotation, initialize
+from Rattle.seedbed_typescript.specs.TypeMemberStart use Signature, Verdict
+from Rattle.seedbed_typescript.specs.TypeMemberHead cap use Head, Name
+from Rattle.seedbed_typescript.specs.MemberChoice use Index
+from Rattle.seedbed_typescript.specs.AtomDecision use following
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+use Rattle.seedbed_typescript.specs.TypeSignatureGrammar cap as sig
+use Rattle.seedbed_typescript.specs.IndexSignatureGrammar as index
+
+abbrev pub optional : Parser → Parser
+optional x = cond (eqb x.token.kind 58) (leaf 58 x) x
+
+abbrev pub Key : Parser → Parser → Parser → Parser → Type 0
+Key a q x y = Name a q 174 × y ≡ optional x
+
+abbrev pub Property : Parser → Parser → Parser → Parser → Type 0
+Property a q x y = Key a q x y × ¬ Signature y.token.kind
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → Verdict a false → b ≡ a → e ≡ issue a.token 1131 → Match a b (Err e)
+    call : {b : Parser} {r : Step} → Verdict a true → Signature a.token.kind →
+        sig.Match (mark a) 180 a b r → Match a b r
+    construct : {p b : Parser} {r : Step} → Verdict a true → a.token.kind ≡ 105 → Signature (following a) →
+        p ≡ next a → sig.Match (mark a) 181 p b r → Match a b r
+    indexed : {p b : Parser} {r : Step} → Head a p → Index p → index.Match (mark a) p b r → Match a b r
+    bad-name : {q b : Parser} {k : ℕ} {e : Diagnostic} → Name a q k → Match a b (Err e)
+    accessor : {q x b : Parser} {k : ℕ} {r : Step} → Name a q k → sig.Accessor k →
+        sig.Match (mark a) k x b r → Match a b r
+    method : {q x y b : Parser} {r : Step} → Key a q x y → Signature y.token.kind →
+        sig.Match (mark a) 174 y b r → Match a b r
+    bad-type : {q x y b : Parser} {e : Diagnostic} → Property a q x y → Match a b (Err e)
+    bad-value : {q x y z b : Parser} {e : Diagnostic} → Property a q x y → Match a b (Err e)
+    property : {q x y z t b : Parser} {r : Step} → Property a q x y → index.Ending (mark a) 172 t b r → Match a b r
+
+abbrev pub fields : Parser → Parser → Parser → Parser → Parser → Step → Calls
+fields q x y z t r = both (one (property-name q x (Ok tt)))
+    (both (one (annotation true false y z (Ok tt))) (one (initialize z t r)))
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (invalid _ _ _) = empty
+calls (call _ _ d) = sig.calls d
+calls (construct _ _ _ _ d) = sig.calls d
+calls (indexed _ _ d) = index.calls d
+calls (bad-name {q} {b} {e = e} _) = one (property-name q b (Err e))
+calls (accessor {q} {x} _ _ d) = both (one (property-name q x (Ok tt))) (sig.calls d)
+calls (method {q} {x} _ _ d) = both (one (property-name q x (Ok tt))) (sig.calls d)
+calls (bad-type {q} {x} {y} {b} {e} _) =
+    both (one (property-name q x (Ok tt))) (one (annotation true false y b (Err e)))
+calls (bad-value {q} {x} {y} {z} {b} {e} _) = fields q x y z b (Err e)
+calls (property {q} {x} {y} {z} {t} _ _) = fields q x y z t (Ok tt)

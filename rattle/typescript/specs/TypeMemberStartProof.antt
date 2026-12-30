@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use ModifierKind, TypeStart, TypeFollower,
+    TypeScan, first-type, type-modifier
+from Rattle.seedbed_typescript.specs.TypeMemberStart use Walk, first, next, Invalid, Direct, Follower, Accept, Verdict
+from Rattle.seedbed_typescript.specs.ModifierStart use Keyword
+from Rattle.seedbed_typescript.specs.DocScan use Ahead, ahead
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+use Rattle.seedbed_typescript.specs.MemberPrediction as driver
+use Rattle.seedbed_typescript.specs.MemberLook as unique
+
+keyword : (k : ℕ) → ModifierKind k ↔ Keyword k
+keyword k = grind
+
+scan : {a : Parser} {t : Token} {line seen : Bool} → TypeScan a t line seen → Walk a t line seen
+scan first-type = first
+scan {a} (type-modifier {t} {u} {newline = nl} pre kw read) =
+    let eq = (ahead a t.end).3 u nl read in
+    rw (← eq.0, ← eq.1) (next (scan pre) ((keyword t.kind).0 kw))
+
+replay : {a : Parser} {t : Token} {line seen : Bool} → Walk a t line seen → TypeScan a t line seen
+replay first = first-type
+replay {a} (next {t} pre h) =
+    type-modifier (replay pre) ((keyword t.kind).1 h) (ahead a t.end).2
+
+abbrev ReadNext : Parser → Token → Bool → Type 0
+ReadNext a t b = (u : Token) × (line : Bool) × Ahead a t.end u line × ((b ≡ true) ↔ TypeFollower u.kind line)
+
+look : (a : Parser) (t : Token) (b : Bool) →
+    ReadNext a t b ↔ ((b ≡ true) ↔ Follower (ahead a t.end).0.kind (ahead a t.end).1)
+look a t b =
+    let u = ahead a t.end in
+    (λ h. grind only (u.3 h.0 h.1 h.2, h.3), λ h. (u.0, u.1, u.2, grind only (h)))
+
+abbrev Last : Parser → Token → Bool → Bool → Bool → Type 0
+Last a t line seen b =
+    let k = t.kind in
+    let name = (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) in
+    ¬ ModifierKind k × (k ≡ 23 → b ≡ true) × (name → ReadNext a t b) ×
+    (¬ (k ≡ 23) → ¬ name → ((b ≡ true) ↔ (seen ≡ true × TypeFollower k line)))
+
+last : (a : Parser) (t : Token) (line seen b : Bool) →
+    Last a t line seen b ↔ (¬ Keyword t.kind × (b ≡ true ↔ Accept a t line seen))
+last a t line seen b =
+    let step = look a t b in
+    (λ h. (λ kw. h.0 ((keyword t.kind).1 kw), grind only (h.1, h.2, h.3, step)),
+     λ h. (λ kw. h.0 ((keyword t.kind).0 kw), grind only (h.1),
+         λ name. step.1 (grind only (name, h.1)), grind only (h.1)))
+
+pub start : (a : Parser) (b : Bool) → TypeStart a b ↔ Verdict a b
+start a b =
+    let split : Invalid a.token.kind ⊎ Direct a.token.kind ⊎ (¬ Invalid a.token.kind × ¬ Direct a.token.kind) = grind in
+    (λ d. elim split [
+      | inl bad ↦ inl (bad, d.0 bad)
+      | inr (inl hit) ↦ inr (inl (hit, d.1 (grind only (hit))))
+      | inr (inr other) ↦
+          let p = d.2 other.0 (grind only (other.1)) in
+          let h = (last a p.0 p.1 p.2 b).0 p.4 in
+          inr (inr (other.0, other.1, p.0, p.1, p.2, scan p.3, h.0, h.1))
+    ], λ h. elim h [
+      | inl bad ↦ (λ _. bad.1, grind only (bad.0), λ n. absurd (n bad.0))
+      | inr (inl hit) ↦ (grind only (hit.0), λ _. hit.1, λ _ n. absurd (grind only (n, hit.0)))
+      | inr (inr p) ↦ (λ bad. absurd (p.0 bad), grind only (p.1), λ _ _.
+          (p.2, p.3, p.4, replay p.5, (last a p.2 p.3 p.4 b).1 (p.6, p.7)))
+    ])
+
+pub decide : (a : Parser) → State a → (b : Bool) × Verdict a b × ((c : Bool) → Verdict a c → b ≡ c)
+decide a cur =
+    let d = driver.type-start a cur in
+    (d.0, (start a d.0).0 d.1, λ c h. unique.type-start a d.1 ((start a c).1 h))

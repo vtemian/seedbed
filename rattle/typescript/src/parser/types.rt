@@ -45,8 +45,13 @@ ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params 
 ghost { use Rattle.seedbed_typescript.specs.DocDecision as doc_test };
 ghost { use Rattle.seedbed_typescript.specs.DocValueAgreement as doc_values };
 ghost { use Rattle.seedbed_typescript.specs.TypeMemberAgreement as typed_members };
+ghost { use Rattle.seedbed_typescript.specs.TypeMemberResult as member_result };
+ghost { use Rattle.seedbed_typescript.specs.TypeBodyResult as object_result };
+ghost { use Rattle.seedbed_typescript.specs.MappedResult as mapped_result };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureAgreement as checked_signature };
+ghost { use Rattle.seedbed_typescript.specs.TypeSignatureResult as type_signature };
+ghost { use Rattle.seedbed_typescript.specs.TypeMemberStart as type_member };
 ghost { use Rattle.seedbed_typescript.specs.GenericAgreement as generic_schema };
 ghost { use Rattle.seedbed_typescript.specs.GenericTailAgreement as tail_schema };
 ghost { from native.List use get_or };
@@ -1406,6 +1411,7 @@ fn mapped_parameter(p: &mut Parser) -> Step
 fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 19 }
     ensures derivation { links.Mapped mark p.old p.new result }
+    ensures grammar { mapped_result.Result 256 mark p.old p.new result }
     ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → mapped_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 201 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -1433,6 +1439,7 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
 #[total]
 pub(super) fn parse_type_body(p: &mut Parser) -> Step
     ensures derivation { links.TypeBody p.old p.new result }
+    ensures grammar { object_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → signatures.Body 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1444,6 +1451,7 @@ pub(super) fn parse_type_body(p: &mut Parser) -> Step
 #[total]
 fn parse_members(p: &mut Parser) -> Step
     ensures derivation { links.Members p.old p.new result }
+    ensures grammar { object_result.ListResult 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -1517,6 +1525,7 @@ fn type_follower(k: usize, line: bool) -> bool
 #[total]
 fn type_member_start(p: &Parser) -> bool
     ensures prediction { predict.TypeStart p.now result }
+    ensures lookahead { type_member.Verdict p.now result }
 {
     if matches!(p.kind(), COLON | QUESTION) {
         return false;
@@ -1546,6 +1555,7 @@ fn type_member_start(p: &Parser) -> bool
 #[total]
 fn parse_member(p: &mut Parser) -> Step
     ensures derivation { links.TypeMember p.old p.new result }
+    ensures grammar { member_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → typed_members.Meaning 256 p.old p.new }
     ensures form {
         (result ≡ Ok tt → expr.Builds ty.Member p.old p.new) ×
@@ -1588,6 +1598,7 @@ fn parse_member(p: &mut Parser) -> Step
 #[total]
 fn parse_signature(p: &mut Parser, mark: Mark, kind: usize) -> Step
     ensures derivation { links.Signature mark kind p.old p.new result }
+    ensures grammar { type_signature.Result 256 mark kind p.old p.new result }
     ensures compiler { result ≡ Ok tt → checked_signature.Meaning 256 mark kind p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark kind p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }

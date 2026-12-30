@@ -26,12 +26,15 @@ Keyed a p = Nonempty a × ¬ Block p × ¬ Missing a p
 abbrev pub Index : Parser → Type 0
 Index p = ts.IsIndexSignature p.generator p.in_async p.token.kind (one p).kind (two p).kind (three p).kind
 
-abbrev pub Accessor : Parser → Parser → ℕ → Type 0
-Accessor p q k =
+abbrev pub AccessorAs : ℕ → Parser → Parser → ℕ → Type 0
+AccessorAs fallback p q k =
     let getter = p.token.kind ≡ 139 × ts.CanFollowGetOrSetKeyword (following p) in
     let setter = p.token.kind ≡ 153 × ts.CanFollowGetOrSetKeyword (following p) in
     (getter × k ≡ 178 × q ≡ next p) ⊎ (setter × k ≡ 179 × q ≡ next p) ⊎
-    (¬ getter × ¬ setter × k ≡ 175 × q ≡ p)
+    (¬ getter × ¬ setter × k ≡ fallback × q ≡ p)
+
+abbrev pub Accessor : Parser → Parser → ℕ → Type 0
+Accessor = AccessorAs 175
 
 abbrev pub Named : Parser → Parser → Parser → ℕ → Type 0
 Named a p q k = Keyed a p × ¬ Index p × Accessor p q k

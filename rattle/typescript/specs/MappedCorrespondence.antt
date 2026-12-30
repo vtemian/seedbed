@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌≡◌
+mod MappedCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.MappedGrammar cap use Match, readonly, bracket, parameter, remap,
+    missing, optional, value, separator, members, calls
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, advance, semi
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.TypeDeclarations cap as local
+use Rattle.seedbed_typescript.specs.TypeBodyCorrespondence cap as list
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : local.Mapped m a b r) →
+    (h : Match m a b r) × calls h ≡ local.MappedCalls d
+extract {a = a} (local.bad-readonly {p} l d) =
+    (readonly ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).0 l) d, refl)
+extract {a = a} {b} (local.bad-left {p} {q} {e = e} l d h) =
+    (bracket ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).0 l) d
+        ((expect {k = 23} {a = q} {b = b} {r = Err e}).0 h), refl)
+extract {a = a} (local.bad-parameter {p} {q} {t} l d h u) =
+    (parameter ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).0 l) d
+        ((expect {k = 23} {a = q} {b = t} {r = Ok tt}).0 h) u, refl)
+extract (local.bad-remap {x} {p} h k step d) =
+    (remap {x = x} {p = p} h k ((advance {a = x} {b = p}).0 step) d, refl)
+extract {b = b} (local.bad-right {y} {e = e} h d) =
+    (missing {y = y} h ((expect {k = 24} {a = y} {b = b} {r = Err e}).0 d), refl)
+extract (local.bad-optional {y} {q} h token d) =
+    (optional {y = y} h ((expect {k = 24} {a = y} {b = q} {r = Ok tt}).0 token) d, refl)
+extract (local.bad-value {z} h _) = (value {z = z} h, refl)
+extract {b = b} (local.bad-separator {z} {p} {e = e} h _ d) =
+    (separator {z = z} {p = p} h ((semi {a = p} {b = b} {r = Err e}).0 d), refl)
+extract (local.mapped-members {z} {p} {q} h _ d items eq) =
+    let l = list.collect items in
+    (members {z = z} {p = p} h ((semi {a = p} {b = q} {r = Ok tt}).0 d) l.0 eq, rw l.1 refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : local.Mapped m a b r) × local.MappedCalls d ≡ calls h
+restore {a = a} (readonly {p} l d) _ =
+    (local.bad-readonly ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).1 l) d, refl)
+restore {a = a} {b} (bracket {p} {q} {e = e} l d h) _ =
+    (local.bad-left ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).1 l) d
+        ((expect {k = 23} {a = q} {b = b} {r = Err e}).1 h), refl)
+restore {a = a} (parameter {p} {q} {t} l d h u) _ =
+    (local.bad-parameter ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).1 l) d
+        ((expect {k = 23} {a = q} {b = t} {r = Ok tt}).1 h) u, refl)
+restore (remap {x} {p} h k step d) _ =
+    (local.bad-remap {x = x} {p = p} h k ((advance {a = x} {b = p}).1 step) d, refl)
+restore {b = b} (missing {y} {e = e} h d) _ =
+    (local.bad-right {y = y} h ((expect {k = 24} {a = y} {b = b} {r = Err e}).1 d), refl)
+restore (optional {y} {q} h token d) _ =
+    (local.bad-optional {y = y} h ((expect {k = 24} {a = y} {b = q} {r = Ok tt}).1 token) d, refl)
+restore (value {z} h) kids =
+    (local.bad-value {z = z} h (project (kids _ (inr refl))), refl)
+restore {b = b} (separator {z} {p} {e = e} h d) kids =
+    (local.bad-separator {z = z} {p = p} h (project (kids _ (inr refl)))
+        ((semi {a = p} {b = b} {r = Err e}).1 d), refl)
+restore (members {z} {p} {q} h d items eq) kids =
+    let l = list.replay items (λ g n. kids g (inr n)) in
+    (local.mapped-members {z = z} {p = p} h (project (kids _ (inl (inr refl))))
+        ((semi {a = p} {b = q} {r = Ok tt}).1 d) l.0 eq, rw l.1 refl)

@@ -5212,6 +5212,41 @@ rejected changes to the parser that consumed `as` in place of `is` or
 let the `asserts` lookahead cross a line break. The nested `typed` and
 `constraint-body` goals still use the pending grammar cases.
 
+[ObjectTypeGrammar](specs/ObjectTypeGrammar.antt) distinguishes mapped
+types from ordinary type literals. For a call of `parse_base` with the
+starting mark, [`object-selection`](proofs/Arguments.antt) proves that a
+proposed state and result have a [derivation](specs/ObjectTypeResult.antt)
+exactly when the first token is `{` and the pair equals the return value.
+The theorem uses the generated contract at cap 256. Ordinary answers
+persist at higher limits. Phase 0 of `Ready` excludes exhaustion.
+
+[MappedDecision](specs/MappedDecision.antt) looks past a sign or
+`readonly` to decide whether to parse a mapped type. For example,
+`{ [K in T as U]: V }` requests the constraint, remapped key and value
+type. [MappedGrammar](specs/MappedGrammar.antt) also requests any
+remaining members. A failed member propagates its state and diagnostic.
+Only success adds a mapped type node. An ordinary literal such as
+`{ [k: string]: V }` takes the other branch and builds a type literal
+node on success.
+
+| Parser | Exits | Grammar | Sufficient phase of `Ready` |
+| --- | ---: | --- | ---: |
+| `parse_signature` | 7 | [Signatures, accessor bodies and terminators](specs/TypeSignatureResult.antt) | 1 |
+| `parse_member` | 10 | [Member choice, optional names, annotations and initializers](specs/TypeMemberResult.antt) | 1 |
+| `parse_members` | 3 | [Member list and closing brace](specs/TypeBodyResult.antt) | 1 |
+| `parse_type_body` | 2 | [Opening brace and member list](specs/TypeBodyResult.antt) | 0 |
+| `parse_mapped` | 10 | [Mapped types and trailing members](specs/MappedResult.antt) | 0 |
+
+All 32 exits require grammar postconditions, including errors.
+[TypeMemberStart](specs/TypeMemberStart.antt) specifies how modifier
+lookahead treats line breaks and punctuation. [TypeBodyGrammar](specs/TypeBodyGrammar.antt)
+requires each successful member to advance the next token's start or
+report TS1128. AnTT rejected twelve deliberate changes, including using
+the class method kind for a type member, changing the annotation mode,
+expecting `]` instead of `}`, swapping `as` for `in` on a failed remap and
+creating a literal node after a failed body. Child derivations still
+use the pending cases for `typed` and `constraint-body`.
+
 [ReferenceSite](specs/ReferenceSite.antt) proves the optional argument
 operation at each reference or import site reached. Absence preserves
 the whole parser. A line break prevents the operation. On the same
@@ -6297,7 +6332,16 @@ timing between runs include host load.
 | 1 | 4.205 | 10.266 | 1.236 | 11.357 | 38.717 | 301.097 |
 | 2 | 4.254 | 10.272 | 1.234 | 11.330 | 38.864 | 281.220 |
 
-Both builds passed 127 unit tests. Both dumpers agreed on 32,221
+The object type proofs at `03dc35af6` produced the same optimized
+binaries. Two more six-round runs on the same 353 files on 2026-12-30
+gave these medians in milliseconds.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.314 | 10.385 | 1.263 | 11.491 | 39.182 | 296.965 |
+| 2 | 4.262 | 10.344 | 1.266 | 11.433 | 39.434 | 299.380 |
+
+All three builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose

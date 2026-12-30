@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 use Rattle.seedbed_typescript.crate.contracts {𝓁} as contracts
 use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.specs.NamedGrammarResult as named-grammar
+use Rattle.seedbed_typescript.specs.ObjectTypeResult as object-grammar
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.TypeTemplateResult as template-result
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
@@ -463,6 +464,14 @@ pub named-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call :
     m ≡ gram.mark p.old → named-grammar.Result 256 p.old p.new r
 named-selection ghost call p m r written eq =
     named-grammar.conclude (base-selection ghost call p m r written eq)
+
+pub object-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    m ≡ gram.mark p.old → object-grammar.Result 256 p.old p.new r
+object-selection _ _ p _ r written eq =
+    let d = rw eq at written in
+    object-grammar.conclude {a = p.old} {b = p.new} {r = r} d.grammar
 
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal

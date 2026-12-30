@@ -12,8 +12,13 @@ use Rattle.seedbed_typescript.specs.IndexResult as indexed
 use Rattle.seedbed_typescript.specs.ModeAgreement 256 as mode
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
+use Rattle.seedbed_typescript.specs.TypeMemberResult as member-result
+use Rattle.seedbed_typescript.specs.TypeBodyResult as object-result
+use Rattle.seedbed_typescript.specs.MappedResult as mapped-result
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
+use Rattle.seedbed_typescript.specs.TypeSignatureResult as type-signature
+use Rattle.seedbed_typescript.specs.TypeMemberStartProof as type-start
 use Rattle.seedbed_typescript.specs.DecoratorAgreement 256 as decorators
 use Rattle.seedbed_typescript.specs.KeyAgreement 256 as key-fields
 use Rattle.seedbed_typescript.specs.GenericAgreement 256 as generic-fields
@@ -1030,6 +1035,21 @@ pub parser-types-type_member_start-loop-token-preserved :
 parser-types-type_member_start-loop-token-preserved known =
     predict.type-modifier known.loop-token.invariant (grind) known.scan_at-next.ensures.trace
 
+pub parser-types-type_member_start-returns-then-kind-eq23-clause-lookahead :
+    needs.parser-types-type_member_start-returns-then-kind-eq23-clause-lookahead-goal
+parser-types-type_member_start-returns-then-kind-eq23-clause-lookahead known =
+    (type-start.start known.args.p.now _).0 (grind)
+
+pub parser-types-type_member_start-returns-then-matches-3-clause-lookahead :
+    needs.parser-types-type_member_start-returns-then-matches-3-clause-lookahead-goal
+parser-types-type_member_start-returns-then-matches-3-clause-lookahead known =
+    (type-start.start known.args.p.now _).0 (grind)
+
+pub parser-types-type_member_start-returns-clause-lookahead :
+    needs.parser-types-type_member_start-returns-clause-lookahead-goal
+parser-types-type_member_start-returns-clause-lookahead known =
+    (type-start.start known.args.p.now _).0 (grind)
+
 pub parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation known =
@@ -1076,6 +1096,41 @@ parser-types-parse_signature-returns-clause-derivation known =
     (method.signature-end {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
         (grind) (grind), (grind, (grind, grind)))
+
+pub parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation known)
+
+pub parser-types-parse_signature-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_parameters-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_parameters-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_parameters-clause-derivation known)
+
+pub parser-types-parse_signature-returns-then-at-clause-grammar :
+    needs.parser-types-parse_signature-returns-then-at-clause-grammar-goal
+parser-types-parse_signature-returns-then-at-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-then-at-clause-derivation known)
+
+pub parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation known)
+
+pub parser-types-parse_signature-returns-in_err-parse_block-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_block-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_block-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_block-clause-derivation known)
+
+pub parser-types-parse_signature-returns-then-at-2-clause-grammar :
+    needs.parser-types-parse_signature-returns-then-at-2-clause-grammar-goal
+parser-types-parse_signature-returns-then-at-2-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-then-at-2-clause-derivation known)
+
+pub parser-types-parse_signature-returns-clause-grammar :
+    needs.parser-types-parse_signature-returns-clause-grammar-goal
+parser-types-parse_signature-returns-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-clause-derivation known)
 
 pub parser-types-parse_member-returns-then-not-type_member_start-clause-derivation :
     needs.parser-types-parse_member-returns-then-not-type_member_start-clause-derivation-goal
@@ -1148,6 +1203,56 @@ parser-types-parse_member-returns-clause-derivation known =
         (((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind), grind)
         (grind) (grind) (grind), grind)
 
+pub parser-types-parse_member-returns-then-not-type_member_start-clause-grammar :
+    needs.parser-types-parse_member-returns-then-not-type_member_start-clause-grammar-goal
+parser-types-parse_member-returns-then-not-type_member_start-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-not-type_member_start-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-starts_signature-clause-grammar :
+    needs.parser-types-parse_member-returns-then-starts_signature-clause-grammar-goal
+parser-types-parse_member-returns-then-starts_signature-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-starts_signature-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-starts_signature-2-clause-grammar :
+    needs.parser-types-parse_member-returns-then-starts_signature-2-clause-grammar-goal
+parser-types-parse_member-returns-then-starts_signature-2-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-starts_signature-2-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-is_index_signature-clause-grammar :
+    needs.parser-types-parse_member-returns-then-is_index_signature-clause-grammar-goal
+parser-types-parse_member-returns-then-is_index_signature-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-is_index_signature-clause-derivation known)
+
+pub parser-types-parse_member-returns-in_err-parse_property_name-clause-grammar :
+    needs.parser-types-parse_member-returns-in_err-parse_property_name-clause-grammar-goal
+parser-types-parse_member-returns-in_err-parse_property_name-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-kind-ne174-clause-grammar :
+    needs.parser-types-parse_member-returns-then-kind-ne174-clause-grammar-goal
+parser-types-parse_member-returns-then-kind-ne174-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-kind-ne174-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-starts_signature-3-clause-grammar :
+    needs.parser-types-parse_member-returns-then-starts_signature-3-clause-grammar-goal
+parser-types-parse_member-returns-then-starts_signature-3-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-starts_signature-3-clause-derivation known)
+
+pub parser-types-parse_member-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-types-parse_member-returns-in_err-parse_annotation-clause-grammar-goal
+parser-types-parse_member-returns-in_err-parse_annotation-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-in_err-parse_annotation-clause-derivation known)
+
+pub parser-types-parse_member-returns-in_err-initializer-clause-grammar :
+    needs.parser-types-parse_member-returns-in_err-initializer-clause-grammar-goal
+parser-types-parse_member-returns-in_err-initializer-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-in_err-initializer-clause-derivation known)
+
+pub parser-types-parse_member-returns-clause-grammar :
+    needs.parser-types-parse_member-returns-clause-grammar-goal
+parser-types-parse_member-returns-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-clause-derivation known)
+
 pub parser-types-parse_members-loop-p-init :
     needs.parser-types-parse_members-loop-p-init-goal
 parser-types-parse_members-loop-p-init known =
@@ -1180,6 +1285,21 @@ pub parser-types-parse_members-returns-clause-derivation :
 parser-types-parse_members-returns-clause-derivation known =
     (method.close-members known.loop-p.invariant.2.0 (grind) (grind), known.loop-p.invariant.2.1)
 
+pub parser-types-parse_members-returns-in_err-parse_member-clause-grammar :
+    needs.parser-types-parse_members-returns-in_err-parse_member-clause-grammar-goal
+parser-types-parse_members-returns-in_err-parse_member-clause-grammar known =
+    object-result.list-result (parser-types-parse_members-returns-in_err-parse_member-clause-derivation known)
+
+pub parser-types-parse_members-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_members-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_members-returns-in_err-progress-clause-grammar known =
+    object-result.list-result (parser-types-parse_members-returns-in_err-progress-clause-derivation known)
+
+pub parser-types-parse_members-returns-clause-grammar :
+    needs.parser-types-parse_members-returns-clause-grammar-goal
+parser-types-parse_members-returns-clause-grammar known =
+    object-result.list-result (parser-types-parse_members-returns-clause-derivation known)
+
 pub parser-types-parse_type_body-returns-in_err-expect-clause-derivation :
     needs.parser-types-parse_type_body-returns-in_err-expect-clause-derivation-goal
 parser-types-parse_type_body-returns-in_err-expect-clause-derivation known =
@@ -1190,6 +1310,16 @@ pub parser-types-parse_type_body-returns-clause-derivation :
 parser-types-parse_type_body-returns-clause-derivation known =
     (method.opened {p = known.borrow-expect.new} (grind) known.parse_members.ensures.derivation.0,
         known.parse_members.ensures.derivation.1)
+
+pub parser-types-parse_type_body-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_type_body-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_type_body-returns-in_err-expect-clause-grammar known =
+    object-result.conclude (parser-types-parse_type_body-returns-in_err-expect-clause-derivation known)
+
+pub parser-types-parse_type_body-returns-clause-grammar :
+    needs.parser-types-parse_type_body-returns-clause-grammar-goal
+parser-types-parse_type_body-returns-clause-grammar known =
+    object-result.conclude (parser-types-parse_type_body-returns-clause-derivation known)
 
 pub parser-types-parse_type_body-returns-clause-compiler :
     needs.parser-types-parse_type_body-returns-clause-compiler-goal
@@ -1281,6 +1411,56 @@ parser-types-parse_mapped-returns-clause-derivation known =
     let members = links.members-result known.parse_members.ensures.derivation known.in_ok-parse_members.is in
     (method.mapped-members {p = known.borrow-parse_annotation.new} {q = known.borrow-semi.new}
         known.prove-3.0 (grind) (grind) members.0 (grind), ((known.prove-3.1, grind), members.1))
+
+pub parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-expect-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-expect-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-parse_type-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-parse_type-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-expect-2-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-expect-2-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-parse_annotation-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-parse_annotation-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-parse_annotation-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-semi-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-semi-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-semi-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-semi-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-parse_members-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-parse_members-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-parse_members-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-parse_members-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-clause-grammar :
+    needs.parser-types-parse_mapped-returns-clause-grammar-goal
+parser-types-parse_mapped-returns-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-clause-derivation known) (grind)
 
 pub parser-types-parse_mapped-returns-clause-compiler :
     needs.parser-types-parse_mapped-returns-clause-compiler-goal

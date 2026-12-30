@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, ◌≡◌
+mod ObjectTypeGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.Goals use Calls
+from Rattle.seedbed_typescript.specs.MappedDecision use Selected
+use Rattle.seedbed_typescript.specs.MappedGrammar cap as mapping
+use Rattle.seedbed_typescript.specs.TypeBodyGrammar cap as body
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    mapped : {b : Parser} {r : Step} → Selected a → mapping.Match m a b r → Match m a b r
+    literal : {x b : Parser} {r : Step} → ¬ Selected a → body.Body a x r →
+        b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (mapped _ h) = mapping.calls h
+calls (literal _ h _) = body.calls h
