@@ -830,6 +830,11 @@ pub mod GroupedGrammar
 pub mod GroupedCorrespondence
 pub mod LiteralProduction
 pub mod AtomicProduction
+pub mod AtomicGrammar
+pub mod AtomicCorrespondence
+pub mod BaseGrammar
+pub mod BaseCorrespondence
+pub mod BaseGrammarResult
 pub mod BaseProduction
 pub mod AtomBranch
 pub mod ReceiverSite

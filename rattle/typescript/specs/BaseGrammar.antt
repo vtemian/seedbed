@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌
+mod BaseGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, guarded, empty
+from Rattle.seedbed_typescript.specs.AtomicRules cap use Bang, bang-depth, bang-child
+use Rattle.seedbed_typescript.specs.AtomicGrammar cap as atom
+
+abbrev pub Match : Parser → Parser → Step → Type 0
+Match a b r = atom.Match a b r × (a.token.kind ≡ 54 → Bang atom.Match (mark a) a b r)
+
+abbrev pub bang : {m : Mark} {a b : Parser} {r : Step} → Bang atom.Match m a b r → Calls
+bang (bang-depth _ _ _ _) = empty
+bang (bang-child {p = p} _ _ d more _) =
+    both (atom.calls d) (guarded p.token.kind 54 (λ k. bang (more k)))
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} h = both (atom.calls h.0) (guarded a.token.kind 54 (λ k. bang (h.1 k)))
