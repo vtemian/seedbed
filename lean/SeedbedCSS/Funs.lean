@@ -645,6 +645,108 @@ def escape.read_escaped
     then ok { last with value := i }
     else ok { raw with value := i }
 
+/-- [seedbed_css::file::eof_row]:
+    Source: 'crates/seedbed_css/src/file.rs', lines 4:0-9:1 -/
+def file.eof_row
+  (n : row.Row) (size : Std.Usize) (i : Std.Usize) : Result Bool := do
+  let b ←
+    match n.kind with
+    | row.CssNodeKind.Leaf ck =>
+      match ck with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok false
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok true
+    | row.CssNodeKind.Branch _ => ok false
+  if b
+  then
+    if n.start = size
+    then if n.stop = size
+         then ok (n.first = i)
+         else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_css::file::root_row]:
+    Source: 'crates/seedbed_css/src/file.rs', lines 11:0-16:1 -/
+def file.root_row (n : row.Row) (size : Std.Usize) : Result Bool := do
+  let b ←
+    match n.kind with
+    | row.CssNodeKind.Leaf _ => ok false
+    | row.CssNodeKind.Branch cb =>
+      match cb with
+      | row.CssBranch.Stylesheet => ok true
+      | row.CssBranch.AtRule => ok false
+      | row.CssBranch.QualifiedRule => ok false
+      | row.CssBranch.Block => ok false
+      | row.CssBranch.Declaration => ok false
+      | row.CssBranch.Value => ok false
+      | row.CssBranch.Important => ok false
+      | row.CssBranch.FunctionValue => ok false
+      | row.CssBranch.Parens => ok false
+      | row.CssBranch.Brackets => ok false
+      | row.CssBranch.Curly => ok false
+      | row.CssBranch.Invalid => ok false
+  if b
+  then
+    if n.start = 0#usize
+    then if n.stop = size
+         then ok (n.first = 0#usize)
+         else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_css::file::check]:
+    Source: 'crates/seedbed_css/src/file.rs', lines 19:0-28:1
+    Visibility: public -/
+def file.check (rows : Slice row.Row) (size : Std.Usize) : Result Bool := do
+  let i := Slice.len rows
+  if i < 2#usize
+  then ok false
+  else
+    let i1 := Slice.len rows
+    let i2 ← i1 - 2#usize
+    let b ← body.check_body rows size i2
+    if b
+    then
+      let i3 ← row.boundary rows i2
+      if i3 = size
+      then
+        let r ← Slice.index_usize rows i2
+        let b1 ← file.eof_row r size i2
+        if b1
+        then
+          let i4 ← i2 + 1#usize
+          let r1 ← Slice.index_usize rows i4
+          file.root_row r1 size
+        else ok false
+      else ok false
+    else ok false
+
 /-- [seedbed_css::url::forbidden_url]:
     Source: 'crates/seedbed_css/src/url.rs', lines 5:0-7:1 -/
 def url.forbidden_url (c : Std.U32) : Result Bool := do
