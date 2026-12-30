@@ -656,4 +656,41 @@ def trivia.trivia_end
   (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   trivia.trivia_end_loop src pos
 
+/-- [seedbed_rust::shebang::shebang_end]:
+    Source: 'crates/seedbed_rust/src/shebang.rs', lines 5:0-19:1 -/
+def shebang.shebang_end
+  (src : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  let o ← block.after_pair src start 35#u8 33#u8
+  match o with
+  | none => ok start
+  | some body =>
+    let i ← trivia.trivia_end src body
+    let o1 ← line.after_byte src i 91#u8
+    let b := core.option.Option.is_some o1
+    if b
+    then ok start
+    else
+      let r ← line.line_end src body false
+      match r with
+      | core.result.Result.Ok stop =>
+        let o2 ← input.normalized_byte src stop
+        match o2 with
+        | none => ok stop
+        | some lf => ok lf.next
+      | core.result.Result.Err _ => ok start
+
+/-- [seedbed_rust::shebang::source_prefix]:
+    Source: 'crates/seedbed_rust/src/shebang.rs', lines 21:0-26:1
+    Visibility: public -/
+def shebang.source_prefix
+  (src : Slice Std.U8) :
+  Result (core.result.Result (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let r ← input.source_start src
+  match r with
+  | core.result.Result.Ok start =>
+    let i ← shebang.shebang_end src start
+    ok (core.result.Result.Ok (start, i))
+  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
 end seedbed_rust

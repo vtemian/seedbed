@@ -3,6 +3,7 @@ import Proofs.Rust.Character
 import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
+import Proofs.Rust.Shebang
 import Proofs.Rust.Source
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
@@ -144,6 +145,16 @@ theorem coverage.trivia_end : ∀ (src : Slice U8) (pos : Usize),
     trivia.trivia_end src pos ⦃ r => r.val = Spec.Rust.triviaEnd (specSource src) pos.val ⦄ :=
   @trivia.trivia_end_spec
 
+theorem coverage.shebang_end : ∀ (src : Slice U8) (start : Usize),
+    shebang.shebang_end src start ⦃ r =>
+      r.val = Spec.Rust.shebangEnd (specSource src) start.val ⦄ :=
+  @shebang.shebang_end_spec
+
+theorem coverage.source_prefix : ∀ (src : Slice U8),
+    shebang.source_prefix src ⦃ r =>
+      shebang.specPrefix r = Spec.Rust.sourcePrefix (specSource src) ⦄ :=
+  @shebang.source_prefix_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -181,6 +192,13 @@ def nestedBlocks : List Evidence :=
      some ⟨``block.block_end, `Proofs.Rust.Block, ``coverage.block_end⟩,
      ["block::tests::resume_after_each_nested_style", "block::tests::first_balanced_close"]⟩
 
+def shebangRules : List Evidence :=
+  ["SHEBANG.1", "SHEBANG.g2.1", "SHEBANG.g2.2", "SHEBANG.g2.3",
+   "SHEBANG.g3.1", "SHEBANG.g3.2"].map fun key =>
+    ⟨key, ``Spec.Rust.shebangEnd,
+     some ⟨``shebang.shebang_end, `Proofs.Rust.Shebang, ``coverage.shebang_end⟩,
+     ["shebang::tests::first_line_and_original_offsets", "shebang::tests::attribute_lookahead"]⟩
+
 def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
     some ⟨``input.read_byte, `Proofs.Rust.Input, ``coverage.read_byte⟩,
@@ -209,6 +227,9 @@ def evidence : List Evidence := [
   ⟨"input.byte-order-mark", ``Spec.Rust.sourceStart,
     some ⟨``input.source_start, `Proofs.Rust.Source, ``coverage.source_start⟩,
     ["input::tests::validate_then_skip_only_the_initial_bom"]⟩,
+  ⟨"input.shebang.removal", ``Spec.Rust.sourcePrefix,
+    some ⟨``shebang.source_prefix, `Proofs.Rust.Shebang, ``coverage.source_prefix⟩,
+    ["shebang::tests::first_line_and_original_offsets", "shebang::tests::attribute_lookahead"]⟩,
   ⟨"input.crlf", ``Spec.Rust.normalizedByte,
     some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
     ["input::tests::only_a_crlf_pair_changes_the_first_byte",
@@ -262,7 +283,7 @@ def evidence : List Evidence := [
   ⟨"helper.trivia_end", ``Spec.Rust.triviaEnd,
     some ⟨``trivia.trivia_end, `Proofs.Rust.Trivia, ``coverage.trivia_end⟩,
     ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩
-] ++ lineComments ++ blockComments ++ nestedBlocks ++ (List.range 11).map fun i =>
+] ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩

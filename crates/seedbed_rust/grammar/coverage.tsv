@@ -22,7 +22,7 @@ input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom
 input.crlf	Spec.Rust.normalizedByte	seedbed_rust.input.normalized_byte	seedbed_rust.input.normalized_byte_spec	input::tests::only_a_crlf_pair_changes_the_first_byte,input::tests::normalization_is_single_pass_and_keeps_raw_offsets
-input.shebang.removal	-	-	-	-
+input.shebang.removal	Spec.Rust.sourcePrefix	seedbed_rust.shebang.source_prefix	seedbed_rust.shebang.source_prefix_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
 input.tokenization	-	-	-	-
 Token.1	-	-	-	-
 Token.2	-	-	-	-
@@ -218,12 +218,12 @@ RESERVED_TOKEN_POUND.1	-	-	-	-
 RESERVED_TOKEN_LIFETIME.1	-	-	-	-
 RESERVED_GUARDED_STRING_LITERAL.1	-	-	-	-
 RESERVED_POUNDS.1	-	-	-	-
-SHEBANG.1	-	-	-	-
-SHEBANG.g2.1	-	-	-	-
-SHEBANG.g2.2	-	-	-	-
-SHEBANG.g2.3	-	-	-	-
-SHEBANG.g3.1	-	-	-	-
-SHEBANG.g3.2	-	-	-	-
+SHEBANG.1	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
+SHEBANG.g2.1	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
+SHEBANG.g2.2	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
+SHEBANG.g2.3	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
+SHEBANG.g3.1	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
+SHEBANG.g3.2	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
 IDENTIFIER_OR_KEYWORD.1	-	-	-	-
 IDENTIFIER_OR_KEYWORD.g1.1	-	-	-	-
 IDENTIFIER_OR_KEYWORD.g1.2	-	-	-	-
