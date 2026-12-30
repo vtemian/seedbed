@@ -14,6 +14,9 @@ pub mod BindingShapes
 pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters
+pub mod DisplayActions
+pub mod DisplayResults
+pub mod DisplayShapes
 pub mod EndOfInput
 pub mod ExpressionActions
 pub mod ExpressionResults

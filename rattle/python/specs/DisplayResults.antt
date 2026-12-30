@@ -1,0 +1,88 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children, optionalChildren
+from Rattle.seedbed_python.specs.DisplayActions use
+    build, tuple, list, set, dict, entry, expansion, slices, slice, clause, listComp, setComp, dictComp, generator
+from Rattle.seedbed_python.specs.ExpressionActions use seconds
+from Rattle.seedbed_python.specs.ListActions use Items, gather
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Some, None, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev bracket : Tree Value → Tree Value
+bracket t = alt 0 (seq (snoc (snoc (snoc nil (tok 0)) t) (tok 2)))
+
+abbrev comp : Tree Value → List Node → Tree Value
+comp t gs = alt 0 (seq (snoc (snoc (snoc (snoc nil (tok 0)) t) (val (nodes gs))) (tok 3)))
+
+abbrev rest : Node → Tree Value → Tree Value
+rest n t = bracket (present (seq (snoc (snoc (snoc nil (val (node n))) (tok 1)) t)))
+
+abbrev comma : Node → Tree Value → Tree Value
+comma n t = alt 1 (seq (snoc (snoc nil (many (snoc nil (alt 0 (val (node n)))))) t))
+
+mod _ (s : Span) where
+  pub empty_displays :
+      build tuple s (bracket absent) ≡ node (ast.tuple (children []) rt.tree-ExprContext.Load s) ×
+      build list s (bracket absent) ≡ node (ast.list ast.nil rt.tree-ExprContext.Load s) ×
+      build dict s (bracket absent) ≡ node (ast.dict ast.noSlots ast.nil s) × build set s (bracket absent) ≡ ast.none
+  unfolding children
+  empty_displays = (refl, refl, refl, refl)
+
+  pub elements : (a : Node) (ns : List Node) →
+      build tuple s (rest a absent) ≡ node (ast.tuple (children [ a ]) rt.tree-ExprContext.Load s) ×
+      build tuple s (rest a (present (val (nodes ns)))) ≡
+          node (ast.tuple (children (a ∷ ns)) rt.tree-ExprContext.Load s) ×
+      build list s (bracket (present (val (nodes ns)))) ≡ node (ast.list (children ns) rt.tree-ExprContext.Load s) ×
+      build set s (bracket (val (nodes ns))) ≡ node (ast.set (children ns) s)
+  elements _ _ = (refl, refl, refl, refl)
+
+  pub dictionary : (k a b : Node) →
+      build entry s (alt 0 (seq (snoc (snoc (snoc nil (val (node k))) (tok 1)) (val (node a))))) ≡
+          ast.pair (Some k) a ×
+      build expansion s (alt 0 (seq (snoc (snoc nil (tok 0)) (val (node b))))) ≡ ast.pair None b ×
+      build dict s (bracket (present (val (ast.pairs [ Some k, None ] [ a, b ])))) ≡
+          node (ast.dict (optionalChildren [ Some k, None ]) (children [ a, b ]) s)
+  dictionary _ _ _ = (refl, refl, refl)
+
+  pub index : (a : Node) →
+      build slices s (alt 0 (seq (snoc (snoc nil (val (node a))) empty))) ≡ node a ×
+      build slices s (comma a (present (tok 1))) ≡ node (ast.tuple (children [ a ]) rt.tree-ExprContext.Load s) ×
+      build slices s (comma a absent) ≡ node (ast.tuple (children [ a ]) rt.tree-ExprContext.Load s)
+  unfolding gather
+  index _ = (refl, refl, refl)
+
+  pub stride : (a b : Node) →
+      build slice s (alt 0 (seq (snoc (snoc (snoc (snoc nil (present (val (node a)))) (tok 1)) absent)
+          (present (seq (snoc (snoc nil (tok 2)) (present (val (node b))))))))) ≡
+          node (ast.slice (ast.present a) ast.absent (ast.present b) s)
+  stride _ _ = refl
+
+  pub generators : (a b : Node) (gs : List Node) →
+      build listComp s (comp (val (node a)) gs) ≡ node (ast.ext ast.listComp (children (a ∷ gs)) s) ×
+      build setComp s (comp (val (node a)) gs) ≡ node (ast.ext ast.setComp (children (a ∷ gs)) s) ×
+      build dictComp s (comp (val (ast.pair (Some a) b)) gs) ≡
+          node (ast.ext ast.dictComp (children (a ∷ b ∷ gs)) s) ×
+      build dictComp s (comp (val (ast.pair None b)) gs) ≡ ast.none ×
+      build generator s (comp (alt 0 (val (node a))) gs) ≡ node (ast.ext ast.generatorExp (children (a ∷ gs)) s) ×
+      build generator s (comp (alt 1 (seq (snoc (snoc nil (val (node a))) empty))) gs) ≡
+          node (ast.ext ast.generatorExp (children (a ∷ gs)) s)
+  generators _ _ _ = (refl, refl, refl, refl, refl, refl)
+
+  pub filters : (t i : Node) (xs : Items) →
+      build clause s (alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+          (tok 0)) (tok 1)) (val (node t))) (tok 3)) empty) (val (node i))) (many xs)))) ≡
+          node (ast.comprehension t i (children (seconds xs)) 1 s) ×
+      build clause s (alt 1 (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+          (tok 0)) (val (node t))) (tok 2)) empty) (val (node i))) (many xs)))) ≡
+          node (ast.comprehension t i (children (seconds xs)) 0 s)
+  filters _ _ _ = (refl, refl)
+
+  pub malformed : (n : Node) (ns : List Node) →
+      build slice s (comp (tok 1) ns) ≡ node (ast.slice ast.absent ast.absent ast.absent s) ×
+      build generator s (comp (alt 1 (val (node n))) ns) ≡ ast.none ×
+      build tuple s (bracket (present (val (nodes ns)))) ≡ ast.none ×
+      build list s (bracket (val (nodes ns))) ≡ ast.none ×
+      build dict s (bracket (present (val (ast.pair None n)))) ≡ ast.none
+  malformed _ _ = (refl, refl, refl, refl, refl)
