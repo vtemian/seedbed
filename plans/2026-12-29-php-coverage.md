@@ -15,6 +15,7 @@
 | Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
 | Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | Open | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
 | Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | Open | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
+| Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | Open | Equivalence to each tree step, error and final result, bound on rows emitted | Multiplication inside addition, repeated addition, semicolon and malformed span |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
@@ -37,6 +38,11 @@ single digit stores the star and the right operand together. An echo has a heade
 row before its expression and a terminator row after it. The decoder recovers a
 given tree if and only if its input is that tree's encoding. This includes all
 byte positions. The row count never exceeds the number of projected terminals.
+
+The compact parser needs only the phase and at most two pending operator offsets.
+It emits the pending addition when it sees the next plus or terminator. A pending
+addition reserves one row. Each step needs at most one new row after accounting
+for this reservation, even when the terminator emits both an addition and an echo.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,
