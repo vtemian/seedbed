@@ -12,6 +12,8 @@ use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
 
+ghost { use Rattle.seedbed_python.specs.StringContent as content };
+
 #[derive(Clone, Copy)]
 struct Item {
     node: NodeId,
@@ -96,6 +98,7 @@ fn content_range(source: &[u8], range: TextRange) -> TextRange
 fn continuation_width(source: &[u8], index: usize, end: usize) -> usize
     requires { index < end × end ≤ length source.now }
     ensures { index + result ≤ end × result ≤ 3 }
+    ensures exact { result ≡ content.continuation source.now index end }
 {
     if source[index] != b'\\' || index + 1 >= end {
         return 0;

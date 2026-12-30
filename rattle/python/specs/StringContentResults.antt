@@ -1,0 +1,58 @@
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.StringContent use
+    inside, contentRange, continuation, loop, textIsEmpty, plainIsEmpty
+from Rattle.seedbed_python.specs.StringPrefix use scan, contains
+from RattleGenerated.Prelude use List, false, true, ℕ, refl, length, ◌+◌, ◌-◌, ◌≡◌, ◌≤◌, ◌<◌
+from native.List use get_or
+from std.List use [], ◌∷◌
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+mod _ (src : List ℕ) (pos end : ℕ) where
+  pub invalid : length src < end → inside src pos end ≡ span end end
+  invalid beyond = grind only beyond
+
+  pub short : end ≤ length src → pos + 2 ≤ end → end < pos + 6 →
+      inside src pos end ≡ span (pos + 1) (end - 1)
+  short valid fits limit = grind only (valid, fits, limit)
+
+  pub triple : end ≤ length src → pos + 6 ≤ end →
+      get_or src (pos + 1) 0 ≡ get_or src pos 0 → get_or src (pos + 2) 0 ≡ get_or src pos 0 →
+      inside src pos end ≡ span (pos + 3) (end - 3)
+  triple valid fits second third = grind only (valid, fits, second, third)
+
+pub quotes :
+    contentRange [ 98, 39, 39 ] (span 0 3) ≡ span 2 2 ×
+    contentRange [ 34, 34, 34, 34, 34 ] (span 0 5) ≡ span 1 4 ×
+    contentRange [ 34, 34, 34, 34, 34, 34 ] (span 0 6) ≡ span 3 3 ×
+    contentRange [ 32, 82, 70, 39, 39, 39, 65, 39, 39, 39, 32 ] (span 1 10) ≡ span 6 7 ×
+    contentRange [ 39, 65, 39 ] (span 0 5) ≡ span 5 5 × contentRange [ 39 ] (span 0 1) ≡ span 1 1 ×
+    contentRange [ 82, 66 ] (span 0 2) ≡ span 2 2 × contentRange [] (span 3 2) ≡ span 2 2
+unfolding scan
+quotes = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub widths :
+    continuation [ 92, 10 ] 0 2 ≡ 2 × continuation [ 92, 13 ] 0 2 ≡ 2 ×
+    continuation [ 92, 13, 10 ] 0 3 ≡ 3 × continuation [ 92, 13, 10 ] 0 2 ≡ 2 ×
+    continuation [ 92, 10 ] 0 1 ≡ 0 × continuation [ 92, 110 ] 0 2 ≡ 0 ×
+    continuation [ 10, 13, 10 ] 0 3 ≡ 0
+widths = (refl, refl, refl, refl, refl, refl, refl)
+
+pub pieces :
+    let src = [ 10, 92, 13, 10, 92, 10, 92, 13, 120 ] in
+    textIsEmpty src (span 1 8) false ≡ true × textIsEmpty src (span 1 8) true ≡ false ×
+    textIsEmpty src (span 1 9) false ≡ false × textIsEmpty src (span 1 7) false ≡ false ×
+    textIsEmpty src (span 1 3) false ≡ true × textIsEmpty src (span 0 1) false ≡ false ×
+    textIsEmpty src (span 8 8) true ≡ true × textIsEmpty src (span 10 10) false ≡ false
+unfolding loop
+pieces = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub literals :
+    plainIsEmpty [ 39, 92, 10, 39 ] (span 0 4) ≡ true ×
+    plainIsEmpty [ 114, 39, 92, 10, 39 ] (span 0 5) ≡ false ×
+    plainIsEmpty [ 82, 39, 39 ] (span 0 3) ≡ true ×
+    plainIsEmpty [ 98, 34, 34, 34, 92, 13, 10, 34, 34, 34 ] (span 0 10) ≡ true ×
+    plainIsEmpty [ 39, 92, 110, 39 ] (span 0 4) ≡ false
+unfolding scan contains loop
+literals = (refl, refl, refl, refl, refl)
