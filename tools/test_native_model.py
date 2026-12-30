@@ -1956,6 +1956,10 @@ class ImplementationLinks(unittest.TestCase):
         for name in set(calls):
             body = linked.split(f"fn from_{name}(", 1)[1].split("\n}", 1)[0]
             model = name.title().replace("_", "")
+            self.assertEqual(body.count("ensures projection {"), 1)
+            if name not in {"node", "lookahead", "operator"}:
+                tag = model[0].lower() + model[1:]
+                self.assertIn(f"ensures projection {{ result ≡ rule_tag.encode rule_tag.{tag} step }}", body)
             self.assertIn(f"ensures model {{ rulevalues.{model} step result }}", body)
             for suffix in ("-in_err-step", ""):
                 goal = f"parser-from_{name}-returns{suffix}-clause-model"

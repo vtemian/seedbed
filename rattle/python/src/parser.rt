@@ -36,6 +36,7 @@ ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
 ghost { use Rattle.seedbed_python.specs.RuleTrace as trace };
+ghost { use Rattle.seedbed_python.specs.RuleTag as rule_tag };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -328,7 +329,9 @@ fn from_operator(step: Step<Operator>) -> Step<RuleValue>
 }
 
 #[total]
-fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
+fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.nodes step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Nodes(hit.value), hit.end),
         None => no_match(),
@@ -336,7 +339,9 @@ fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
+fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.comparison step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Comparison(hit.value.0, hit.value.1), hit.end),
         None => no_match(),
@@ -344,7 +349,9 @@ fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
+fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.arguments step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Arguments(hit.value.0, hit.value.1), hit.end),
         None => no_match(),
@@ -352,7 +359,9 @@ fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
+fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.pair step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Pair(hit.value.0, hit.value.1), hit.end),
         None => no_match(),
@@ -360,7 +369,9 @@ fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue> {
+fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.pairs step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Pairs(hit.value.0, hit.value.1), hit.end),
         None => no_match(),
@@ -368,7 +379,9 @@ fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue>
 }
 
 #[total]
-fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
+fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.parameter step }
+{
     match step? {
         Some(hit) => matched(RuleValue::Parameter(hit.value), hit.end),
         None => no_match(),
@@ -376,7 +389,9 @@ fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
+fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.slashDefaults step }
+{
     match step? {
         Some(hit) => matched(RuleValue::SlashDefaults(hit.value), hit.end),
         None => no_match(),
@@ -384,7 +399,9 @@ fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
 }
 
 #[total]
-fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
+fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue>
+    ensures projection { result ≡ rule_tag.encode rule_tag.starParameters step }
+{
     match step? {
         Some(hit) => matched(RuleValue::StarParameters(hit.value), hit.end),
         None => no_match(),

@@ -139,6 +139,8 @@ pub mod RuleAgreement
 pub mod RuleAgreementExamples
 pub mod RuleCall
 pub mod RuleObservation
+pub mod RuleTag
+pub mod RuleTagExamples
 pub mod RuleTrace
 pub mod ScalarRead
 pub mod SourceText
