@@ -776,6 +776,35 @@ def number.numeric_token
         ok (some { kind := token.CssKind.Percentage, start, stop := s.next })
       else ok (some { kind := token.CssKind.Number, start, stop })
 
+/-- [seedbed_css::prefixed::prefixed_token]:
+    Source: 'crates/seedbed_css/src/prefixed.rs', lines 5:0-25:1
+    Visibility: public -/
+def prefixed.prefixed_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let first ← identifier.peek source start
+  if first.value = 35#u32
+  then
+    let stop ← run.run_end source first.next run.CssRun.Name
+    if first.next < stop
+    then
+      let b ← identifier.starts_identifier source first.next
+      if b
+      then ok (some { kind := token.CssKind.IdHash, start, stop })
+      else ok (some { kind := token.CssKind.Hash, start, stop })
+    else ok none
+  else
+    if first.value = 64#u32
+    then
+      let b ← identifier.starts_identifier source first.next
+      if b
+      then
+        let i ← run.run_end source first.next run.CssRun.Name
+        ok (some { kind := token.CssKind.AtKeyword, start, stop := i })
+      else ok none
+    else ok none
+
 /-- [seedbed_css::quoted::is_quote]:
     Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
 def quoted.is_quote (c : Std.U32) : Result Bool := do
