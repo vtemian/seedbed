@@ -1,5 +1,7 @@
 #![no_std]
 
+extern crate alloc;
+
 mod comment;
 mod escape;
 mod ident;
@@ -10,8 +12,10 @@ mod number;
 mod prefixed;
 mod quoted;
 mod run;
+mod scan;
 mod spelling;
 mod token;
+mod tokenize;
 mod url;
 
 pub use crate::comment::comment_token;
@@ -24,6 +28,8 @@ pub use crate::number::{number_end, numeric_token};
 pub use crate::prefixed::prefixed_token;
 pub use crate::quoted::string_token;
 pub use crate::run::{CssRun, run_end};
+pub use crate::scan::scan;
 pub use crate::spelling::name_matches;
 pub use crate::token::{CssKind, Token, fallback_token};
+pub use crate::tokenize::tokenize;
 pub use crate::url::unquoted_url;

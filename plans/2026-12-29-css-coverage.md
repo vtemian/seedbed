@@ -19,8 +19,8 @@ byte policy, recovery decisions and later grammar layers.
 | Decoded name comparison | `Spec.CSS.Spelling`, `nameMatches` | `name_matches` | `Spelling.length_le`, `nameMatches_exact`, `name_matches_loop_spec`, `name_matches_spec` | ASCII case folding, escaped letters, truncated spans, invalid escapes and malformed bytes |
 | Unquoted URL body and recovery | `Spec.CSS.urlTail`, `unquotedUrl` | `unquoted_url` | `urlTail_bounds`, `urlTail_bad`, `urlTail_close`, `urlTail_eof`, `url_tail_loop_spec`, `unquoted_url_spec` | Trailing and internal whitespace, control characters, escapes, malformed bytes and EOF |
 | Identifiers, functions and URLs | `Spec.CSS.identLike` | `ident_like` | `urlSpaces_exact`, `urlForm_advances`, `identLike_advances`, `ident_like_spec` | Escaped names and parentheses, quoted arguments after CRLF, bad URLs, malformed bytes and EOF |
-| Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
-| Token selection and recovery | Open | Open | Open | Open |
+| Token selection and recovery | `Spec.CSS.scan` | `scan` | `scan_advances`, `scan_eof_iff`, `scan_spec`, `scan_outcome` | Competing token families, malformed inputs, progress and EOF for every byte pair |
+| Token stream | `Spec.CSS.Tokenization`, `tokenize` | `tokenize` | `tokenization_unique`, `Trace.ordered`, `Trace.covers`, `tokenize_spec`, `tokenize_exact`, `tokenize_lossless` | Reconstruction for every byte pair and every prefix of selected experimental inputs, exact recovery ranges and EOF |
 | Components, rules and declarations | Open | Open | Open | Open |
 | Flat and recursive tree token projections and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and structural checking | Open | Open | Open | Open |
@@ -97,9 +97,26 @@ uses the unquoted URL scanner.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem
-requires a proof of progress at every live byte. The concrete CSS scanner
-and its Rust correspondence are still open. No result here establishes
-agreement with external parsers or validates a selector or property.
+requires a proof of progress at every live byte. The translated `scan`
+agrees with the specification at every offset, returning EOF exactly at
+and beyond the source length. The progress proof now supplies existence
+and uniqueness for the CSS token stream on every byte list.
+
+`tokenize_exact` identifies the translated Rust vector with the unique
+stream accepted by `Trace`. The comparison uses each token's kind and
+half-open byte range. `tokenize_lossless` proves that ranges are ordered,
+every byte belongs to exactly one token, the original bytes concatenate
+back to the input, and only the final token is EOF. At most one non-EOF
+token is pushed per input byte. The loop terminates by the decreasing
+number of bytes left, including when a string or URL is malformed.
+
+The translated vector proof requires `source.len() < usize::MAX` so
+the final EOF fits in the element count. Aeneas models successful
+allocation. Running Rust also requires the actual vector capacities,
+including growth, to fit the platform allocation size limit and the
+allocator to supply that storage. The scanner uses no recursive Rust
+calls. No result here establishes agreement with external parsers or
+validates a selector or property.
 
 Differential tests, corpus counts and throughput and memory results are
 pending. Record divergences and resource limits with the relevant operation.
