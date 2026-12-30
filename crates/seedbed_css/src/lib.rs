@@ -2,6 +2,7 @@
 
 mod comment;
 mod escape;
+mod ident;
 mod identifier;
 mod input;
 mod marker;
@@ -15,6 +16,7 @@ mod url;
 
 pub use crate::comment::comment_token;
 pub use crate::escape::read_escaped;
+pub use crate::ident::ident_like;
 pub use crate::identifier::starts_identifier;
 pub use crate::input::{Scalar, read_scalar};
 pub use crate::marker::marker_token;

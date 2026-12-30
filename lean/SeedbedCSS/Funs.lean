@@ -472,6 +472,51 @@ def escape.read_escaped
     then ok { last with value := i }
     else ok { raw with value := i }
 
+/-- [seedbed_css::url::forbidden_url]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 5:0-7:1 -/
+def url.forbidden_url (c : Std.U32) : Result Bool := do
+  if 1#u32 <= c
+  then
+    if c <= 8#u32
+    then ok true
+    else
+      match c with
+      | 11#uscalar => ok true
+      | 34#uscalar => ok true
+      | 39#uscalar => ok true
+      | 40#uscalar => ok true
+      | 92#uscalar => ok true
+      | 127#uscalar => ok true
+      | _ =>
+        if 14#u32 <= c
+        then if c <= 31#u32
+             then ok true
+             else ok false
+        else ok false
+  else
+    match c with
+    | 11#uscalar => ok true
+    | 34#uscalar => ok true
+    | 39#uscalar => ok true
+    | 40#uscalar => ok true
+    | 92#uscalar => ok true
+    | 127#uscalar => ok true
+    | _ =>
+      if 14#u32 <= c
+      then if c <= 31#u32
+           then ok true
+           else ok false
+      else ok false
+
+/-- [seedbed_css::run::digit]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 12:0-14:1 -/
+def run.digit (c : Std.U32) : Result Bool := do
+  if 48#u32 <= c
+  then if c <= 57#u32
+       then ok true
+       else ok false
+  else ok false
+
 /-- [seedbed_css::identifier::between]:
     Source: 'crates/seedbed_css/src/identifier.rs', lines 13:0-15:1 -/
 def identifier.between
@@ -524,6 +569,16 @@ def identifier.name_start (c : Std.U32) : Result Bool := do
         else ok false
   else identifier.wide_start c
 
+/-- [seedbed_css::run::name_code]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 16:0-18:1 -/
+def run.name_code (c : Std.U32) : Result Bool := do
+  if c = 45#u32
+  then ok true
+  else let b ← run.digit c
+       if b
+       then ok true
+       else identifier.name_start c
+
 /-- [seedbed_css::identifier::valid_escape]:
     Source: 'crates/seedbed_css/src/identifier.rs', lines 41:0-43:1 -/
 def identifier.valid_escape
@@ -532,6 +587,206 @@ def identifier.valid_escape
   then let s ← identifier.peek source first.next
        ok (s.value != 10#u32)
   else ok false
+
+/-- [seedbed_css::run::run_point]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 20:0-36:1 -/
+def run.run_point
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
+  Result (Option input.Scalar)
+  := do
+  let s ← identifier.peek source pos
+  match kind with
+  | run.CssRun.Name =>
+    let b ← run.name_code s.value
+    if b
+    then ok (some s)
+    else
+      let b1 ← identifier.valid_escape source s
+      if b1
+      then let s1 ← escape.read_escaped source s.next
+           ok (some s1)
+      else ok none
+  | run.CssRun.Digits =>
+    let accept ← run.digit s.value
+    if accept
+    then ok (some s)
+    else ok none
+  | run.CssRun.Spaces =>
+    let accept ← escape.whitespace s.value
+    if accept
+    then ok (some s)
+    else ok none
+
+/-- [seedbed_css::run::run_end]: loop 0:
+    Source: 'crates/seedbed_css/src/run.rs', lines 40:4-42:5
+    Visibility: public -/
+@[rust_loop]
+def run.run_end_loop
+  (kind : run.CssRun) (source : Slice Std.U8) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let o ← run.run_point source pos kind
+  match o with
+  | none => ok pos
+  | some s => run.run_end_loop kind source s.next
+partial_fixpoint
+
+/-- [seedbed_css::run::run_end]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 39:0-44:1
+    Visibility: public -/
+@[reducible]
+def run.run_end
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
+  Result Std.Usize
+  := do
+  run.run_end_loop kind source pos
+
+/-- [seedbed_css::url::url_item]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 9:0-19:1 -/
+def url.url_item
+  (source : Slice Std.U8) (s : input.Scalar) : Result (Bool × Std.Usize) := do
+  let b ← escape.whitespace s.value
+  if b
+  then
+    let stop ← run.run_end source s.next run.CssRun.Spaces
+    let s1 ← identifier.peek source stop
+    if s1.value != 0#u32
+    then ok (s1.value != 41#u32, stop)
+    else ok (false, stop)
+  else
+    let b1 ← identifier.valid_escape source s
+    if b1
+    then let s1 ← escape.read_escaped source s.next
+         ok (false, s1.next)
+    else let b2 ← url.forbidden_url s.value
+         ok (b2, s.next)
+
+/-- [seedbed_css::url::url_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/url.rs', lines 23:4-35:1 -/
+@[rust_loop]
+def url.url_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (bad : Bool) :
+  Result (Bool × Std.Usize)
+  := do
+  let s ← identifier.peek source pos
+  if s.value = 0#u32
+  then ok (bad, pos)
+  else
+    if s.value = 41#u32
+    then ok (bad, s.next)
+    else
+      let (invalid, next) ← url.url_item source s
+      url.url_tail_loop source next (bad || invalid)
+partial_fixpoint
+
+/-- [seedbed_css::url::url_tail]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 21:0-35:1 -/
+@[reducible]
+def url.url_tail
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Bool × Std.Usize) := do
+  url.url_tail_loop source pos false
+
+/-- [seedbed_css::url::unquoted_url]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 38:0-42:1
+    Visibility: public -/
+def url.unquoted_url
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  let (bad, stop) ← url.url_tail source pos
+  if bad
+  then ok (token.CssKind.BadUrl, stop)
+  else ok (token.CssKind.Url, stop)
+
+/-- [seedbed_css::quoted::is_quote]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
+def quoted.is_quote (c : Std.U32) : Result Bool := do
+  match c with
+  | 34#uscalar => ok true
+  | 39#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_css::ident::url_form]: loop 0:
+    Source: 'crates/seedbed_css/src/ident.rs', lines 8:4-11:5 -/
+@[rust_loop]
+def ident.url_form_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (last : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  let o ← run.run_point source pos run.CssRun.Spaces
+  match o with
+  | none => ok (pos, last)
+  | some s => ident.url_form_loop source s.next pos
+partial_fixpoint
+
+/-- [seedbed_css::ident::url_form]:
+    Source: 'crates/seedbed_css/src/ident.rs', lines 6:0-21:1 -/
+def ident.url_form
+  (source : Slice Std.U8) (start : Std.Usize) (pos : Std.Usize) :
+  Result token.Token
+  := do
+  let (pos1, last) ← ident.url_form_loop source pos pos
+  let s ← identifier.peek source pos1
+  let b ← quoted.is_quote s.value
+  if b
+  then ok { kind := token.CssKind.Function, start, stop := last }
+  else
+    let (kind, stop) ← url.unquoted_url source pos1
+    ok { kind, start, stop }
+
+/-- [seedbed_css::spelling::ascii_lower]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 4:0-6:1 -/
+def spelling.ascii_lower (c : Std.U32) : Result Std.U32 := do
+  let b ←
+    if 65#u32 <= c
+    then if c <= 90#u32
+         then ok true
+         else ok false
+    else ok false
+  if b
+  then c + 32#u32
+  else ok c
+
+/-- [seedbed_css::spelling::name_matches]: loop 0:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 11:4-25:1
+    Visibility: public -/
+@[rust_loop]
+def spelling.name_matches_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len lowercase
+  if i < i1
+  then
+    if pos >= stop
+    then ok false
+    else
+      let o ← run.run_point source pos run.CssRun.Name
+      match o with
+      | none => ok false
+      | some s =>
+        let i2 ← spelling.ascii_lower s.value
+        let i3 ← Slice.index_usize lowercase i
+        let i4 ← lift (core.convert.num.FromU32U8.from i3)
+        if i2 != i4
+        then ok false
+        else
+          let i5 ← i + 1#usize
+          spelling.name_matches_loop source s.next stop lowercase i5
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::spelling::name_matches]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 9:0-25:1
+    Visibility: public -/
+@[reducible]
+def spelling.name_matches
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) :
+  Result Bool
+  := do
+  spelling.name_matches_loop source pos stop lowercase 0#usize
 
 /-- [seedbed_css::identifier::initial]:
     Source: 'crates/seedbed_css/src/identifier.rs', lines 45:0-47:1 -/
@@ -555,6 +810,30 @@ def identifier.starts_identifier
     then ok true
     else identifier.initial source second
   else identifier.initial source first
+
+/-- [seedbed_css::ident::ident_like]:
+    Source: 'crates/seedbed_css/src/ident.rs', lines 24:0-45:1
+    Visibility: public -/
+def ident.ident_like
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let b ← identifier.starts_identifier source start
+  if b
+  then
+    let stop ← run.run_end source start run.CssRun.Name
+    let s ← identifier.peek source stop
+    if s.value = 40#u32
+    then
+      let s1 ←
+        lift (Array.to_slice (Array.make 3#usize [ 117#u8, 114#u8, 108#u8 ]))
+      let b1 ← spelling.name_matches source start stop s1
+      if b1
+      then let t ← ident.url_form source start s.next
+           ok (some t)
+      else ok (some { kind := token.CssKind.Function, start, stop := s.next })
+    else ok (some { kind := token.CssKind.Ident, start, stop })
+  else ok none
 
 /-- [seedbed_css::input::{impl core::clone::Clone for seedbed_css::input::Scalar}::clone]:
     Source: 'crates/seedbed_css/src/input.rs', lines 1:9-1:14
@@ -631,78 +910,6 @@ def number.after_sign
   if b
   then ok s.next
   else ok pos
-
-/-- [seedbed_css::run::digit]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 12:0-14:1 -/
-def run.digit (c : Std.U32) : Result Bool := do
-  if 48#u32 <= c
-  then if c <= 57#u32
-       then ok true
-       else ok false
-  else ok false
-
-/-- [seedbed_css::run::name_code]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 16:0-18:1 -/
-def run.name_code (c : Std.U32) : Result Bool := do
-  if c = 45#u32
-  then ok true
-  else let b ← run.digit c
-       if b
-       then ok true
-       else identifier.name_start c
-
-/-- [seedbed_css::run::run_point]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 20:0-36:1 -/
-def run.run_point
-  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
-  Result (Option input.Scalar)
-  := do
-  let s ← identifier.peek source pos
-  match kind with
-  | run.CssRun.Name =>
-    let b ← run.name_code s.value
-    if b
-    then ok (some s)
-    else
-      let b1 ← identifier.valid_escape source s
-      if b1
-      then let s1 ← escape.read_escaped source s.next
-           ok (some s1)
-      else ok none
-  | run.CssRun.Digits =>
-    let accept ← run.digit s.value
-    if accept
-    then ok (some s)
-    else ok none
-  | run.CssRun.Spaces =>
-    let accept ← escape.whitespace s.value
-    if accept
-    then ok (some s)
-    else ok none
-
-/-- [seedbed_css::run::run_end]: loop 0:
-    Source: 'crates/seedbed_css/src/run.rs', lines 40:4-42:5
-    Visibility: public -/
-@[rust_loop]
-def run.run_end_loop
-  (kind : run.CssRun) (source : Slice Std.U8) (pos : Std.Usize) :
-  Result Std.Usize
-  := do
-  let o ← run.run_point source pos kind
-  match o with
-  | none => ok pos
-  | some s => run.run_end_loop kind source s.next
-partial_fixpoint
-
-/-- [seedbed_css::run::run_end]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 39:0-44:1
-    Visibility: public -/
-@[reducible]
-def run.run_end
-  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
-  Result Std.Usize
-  := do
-  run.run_end_loop kind source pos
 
 /-- [seedbed_css::number::with_digits]:
     Source: 'crates/seedbed_css/src/number.rs', lines 13:0-16:1 -/
@@ -805,14 +1012,6 @@ def prefixed.prefixed_token
       else ok none
     else ok none
 
-/-- [seedbed_css::quoted::is_quote]:
-    Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
-def quoted.is_quote (c : Std.U32) : Result Bool := do
-  match c with
-  | 34#uscalar => ok true
-  | 39#uscalar => ok true
-  | _ => ok false
-
 /-- [seedbed_css::quoted::string_next]:
     Source: 'crates/seedbed_css/src/quoted.rs', lines 8:0-14:1 -/
 def quoted.string_next
@@ -887,60 +1086,6 @@ def run.CssRun.Insts.CoreCloneClone : core.clone.Clone run.CssRun := {
 def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
-
-/-- [seedbed_css::spelling::ascii_lower]:
-    Source: 'crates/seedbed_css/src/spelling.rs', lines 4:0-6:1 -/
-def spelling.ascii_lower (c : Std.U32) : Result Std.U32 := do
-  let b ←
-    if 65#u32 <= c
-    then if c <= 90#u32
-         then ok true
-         else ok false
-    else ok false
-  if b
-  then c + 32#u32
-  else ok c
-
-/-- [seedbed_css::spelling::name_matches]: loop 0:
-    Source: 'crates/seedbed_css/src/spelling.rs', lines 11:4-25:1
-    Visibility: public -/
-@[rust_loop]
-def spelling.name_matches_loop
-  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
-  (lowercase : Slice Std.U8) (i : Std.Usize) :
-  Result Bool
-  := do
-  let i1 := Slice.len lowercase
-  if i < i1
-  then
-    if pos >= stop
-    then ok false
-    else
-      let o ← run.run_point source pos run.CssRun.Name
-      match o with
-      | none => ok false
-      | some s =>
-        let i2 ← spelling.ascii_lower s.value
-        let i3 ← Slice.index_usize lowercase i
-        let i4 ← lift (core.convert.num.FromU32U8.from i3)
-        if i2 != i4
-        then ok false
-        else
-          let i5 ← i + 1#usize
-          spelling.name_matches_loop source s.next stop lowercase i5
-  else ok (pos = stop)
-partial_fixpoint
-
-/-- [seedbed_css::spelling::name_matches]:
-    Source: 'crates/seedbed_css/src/spelling.rs', lines 9:0-25:1
-    Visibility: public -/
-@[reducible]
-def spelling.name_matches
-  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
-  (lowercase : Slice Std.U8) :
-  Result Bool
-  := do
-  spelling.name_matches_loop source pos stop lowercase 0#usize
 
 /-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
     Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
@@ -1050,98 +1195,5 @@ def token.fallback_token
     else
       let ck ← token.punctuation first.value
       ok { kind := ck, start, stop := first.next }
-
-/-- [seedbed_css::url::forbidden_url]:
-    Source: 'crates/seedbed_css/src/url.rs', lines 5:0-7:1 -/
-def url.forbidden_url (c : Std.U32) : Result Bool := do
-  if 1#u32 <= c
-  then
-    if c <= 8#u32
-    then ok true
-    else
-      match c with
-      | 11#uscalar => ok true
-      | 34#uscalar => ok true
-      | 39#uscalar => ok true
-      | 40#uscalar => ok true
-      | 92#uscalar => ok true
-      | 127#uscalar => ok true
-      | _ =>
-        if 14#u32 <= c
-        then if c <= 31#u32
-             then ok true
-             else ok false
-        else ok false
-  else
-    match c with
-    | 11#uscalar => ok true
-    | 34#uscalar => ok true
-    | 39#uscalar => ok true
-    | 40#uscalar => ok true
-    | 92#uscalar => ok true
-    | 127#uscalar => ok true
-    | _ =>
-      if 14#u32 <= c
-      then if c <= 31#u32
-           then ok true
-           else ok false
-      else ok false
-
-/-- [seedbed_css::url::url_item]:
-    Source: 'crates/seedbed_css/src/url.rs', lines 9:0-19:1 -/
-def url.url_item
-  (source : Slice Std.U8) (s : input.Scalar) : Result (Bool × Std.Usize) := do
-  let b ← escape.whitespace s.value
-  if b
-  then
-    let stop ← run.run_end source s.next run.CssRun.Spaces
-    let s1 ← identifier.peek source stop
-    if s1.value != 0#u32
-    then ok (s1.value != 41#u32, stop)
-    else ok (false, stop)
-  else
-    let b1 ← identifier.valid_escape source s
-    if b1
-    then let s1 ← escape.read_escaped source s.next
-         ok (false, s1.next)
-    else let b2 ← url.forbidden_url s.value
-         ok (b2, s.next)
-
-/-- [seedbed_css::url::url_tail]: loop 0:
-    Source: 'crates/seedbed_css/src/url.rs', lines 23:4-35:1 -/
-@[rust_loop]
-def url.url_tail_loop
-  (source : Slice Std.U8) (pos : Std.Usize) (bad : Bool) :
-  Result (Bool × Std.Usize)
-  := do
-  let s ← identifier.peek source pos
-  if s.value = 0#u32
-  then ok (bad, pos)
-  else
-    if s.value = 41#u32
-    then ok (bad, s.next)
-    else
-      let (invalid, next) ← url.url_item source s
-      url.url_tail_loop source next (bad || invalid)
-partial_fixpoint
-
-/-- [seedbed_css::url::url_tail]:
-    Source: 'crates/seedbed_css/src/url.rs', lines 21:0-35:1 -/
-@[reducible]
-def url.url_tail
-  (source : Slice Std.U8) (pos : Std.Usize) : Result (Bool × Std.Usize) := do
-  url.url_tail_loop source pos false
-
-/-- [seedbed_css::url::unquoted_url]:
-    Source: 'crates/seedbed_css/src/url.rs', lines 38:0-42:1
-    Visibility: public -/
-def url.unquoted_url
-  (source : Slice Std.U8) (pos : Std.Usize) :
-  Result (token.CssKind × Std.Usize)
-  := do
-  let (bad, stop) ← url.url_tail source pos
-  if bad
-  then ok (token.CssKind.BadUrl, stop)
-  else ok (token.CssKind.Url, stop)
 
 end seedbed_css
