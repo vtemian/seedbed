@@ -137,6 +137,7 @@ pub mod RuleCall
 pub mod RuleTrace
 pub mod ScalarRead
 pub mod SourceText
+pub mod StarRule
 pub mod StatementActions
 pub mod StatementGrammar
 pub mod StatementResults

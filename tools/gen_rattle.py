@@ -164,12 +164,14 @@ def dispatch_contracts(dispatch: Path) -> str:
         ("Rule", "double_star", "prefix", "key"),
         ("PatternRule1", "capture", "capture_rule", "pattern"),
         ("Rule", "capture", "capture_rule", "key"),
+        ("PatternRule2", "starred", "star_rule", "pattern"),
+        ("Rule", "starred", "star_rule", "key"),
     )
     for owner, label, module, selector in routes:
         start = text.index(f"impl {owner} {{")
         stop = text.index("\n}", start)
         frame = text.index(gen_parser_frames.CLAUSE, start, stop) + len(gen_parser_frames.CLAUSE)
-        source = " source.now" if label in {"numeric", "guarded", "double_star", "capture"} else ""
+        source = " source.now" if label in {"numeric", "guarded", "double_star", "capture", "starred"} else ""
         clause = (f"\n        ensures {label} {{ {module}.Routed ({module}.{selector} self){source}"
                   " state.old state.new pos budget result }")
         text = text[:frame] + clause + text[frame:]
@@ -189,6 +191,7 @@ def dispatch_contracts(dispatch: Path) -> str:
     )
     text = text.replace(
         "impl PatternRule2 {",
+        "ghost { use Rattle.seedbed_python.specs.StarRule as star_rule };\n"
         "ghost { use Rattle.seedbed_python.specs.PrefixRules as prefix };\n\nimpl PatternRule2 {",
     )
     return text.replace(
