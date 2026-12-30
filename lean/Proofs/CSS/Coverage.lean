@@ -1,3 +1,4 @@
+import Proofs.CSS.Body
 import Proofs.CSS.Forest
 import Proofs.CSS.Row
 import Proofs.CSS.Tokenize
@@ -76,6 +77,11 @@ theorem coverage.valid_body_row : ∀ (rows : Slice row.Row) (size i : Usize),
       b = true ↔ Spec.CSS.ValidBodyRow (rows.val.map specRow) size.val i.val ⦄ :=
   @row.valid_body_row_spec
 
+theorem coverage.check_body : ∀ (rows : Slice row.Row) (size stop : Usize),
+    body.check_body rows size stop ⦃ b =>
+      b = true ↔ Spec.CSS.BodyPrefix (rows.val.map specRow) size.val stop.val ⦄ :=
+  @body.check_body_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -116,6 +122,7 @@ run_cmd do
       (``scan.scan, ``Spec.CSS.scan, `Spec.CSS.Scan, `Proofs.CSS.Scan, ``coverage.scan),
       (``row.valid_body_row, ``Spec.CSS.ValidBodyRow, `Spec.CSS.Row,
         `Proofs.CSS.Row, ``coverage.valid_body_row),
+      (``body.check_body, ``Spec.CSS.BodyPrefix, `Spec.CSS.Body, `Proofs.CSS.Body, ``coverage.check_body),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -145,6 +152,7 @@ run_cmd do
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
       ``Spec.CSS.Trace.ordered, ``Spec.CSS.Trace.covers, ``tokenize.tokenize_exact, ``tokenize.tokenize_lossless,
       ``Spec.CSS.Means.unique, ``Spec.CSS.Means.encode, ``Spec.CSS.Means.full, ``Spec.CSS.Layout.forest,
+      ``Spec.CSS.Layout.children, ``body.children_spec,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

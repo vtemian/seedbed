@@ -23,6 +23,7 @@ byte policy, recovery decisions and later grammar layers.
 | Token stream | `Spec.CSS.Tokenization`, `tokenize` | `tokenize` | `tokenization_unique`, `Trace.ordered`, `Trace.covers`, `tokenize_spec`, `tokenize_exact`, `tokenize_lossless` | Reconstruction for every byte pair and every prefix of selected experimental inputs, exact recovery ranges and EOF |
 | Postorder forests and recursive token projection | `Spec.CSS.Means`, `View.rows`, `View.tokens` | Open | `Means.unique`, `Means.encode`, `Means.full`, `Layout.forest` | Lean examples for the empty stylesheet and crossing subtrees |
 | Body row kinds and ranges | `Spec.CSS.ValidBodyRow` | `valid_body_row` | `boundary_spec`, `shape_spec`, `valid_body_row_spec` | Byte gaps, bounds, trailer kinds, empty values and zero-width wrappers |
+| Body prefix and subtree boundaries | `Spec.CSS.BodyPrefix` | `check_body` | `Layout.children`, `children_spec`, `check_body_spec` | Crossing intervals that pass local checks, invalid indices, wide and deep forests |
 | Components, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and structural checking | Open | Open | Open | Open |
@@ -163,5 +164,17 @@ and follow some input bytes. A nonempty set of children must span bytes.
 This rejects a zero-width block around an empty value, which the Rattle
 checker permits.
 
-The child walk, the existence of a single stylesheet root and the
-correspondence of parser leaves to the input stream remain open.
+`check_body` checks the rows before a given row index. For each new
+parent, it walks backwards over complete child subtrees. Each jump
+strictly decreases the index because the earlier rows already passed
+validation. A jump past the parent's first row would cross a subtree
+boundary. The proof relates reaching the boundary exactly to the
+existence of a recursive forest for those children.
+
+The walk needs no extra allocation. Each successful jump removes one
+root from the current forest and each accepted row adds one. A failed
+walk stops at the first crossing, so the total work is linear in the
+number of rows inspected.
+
+The existence of a single stylesheet root and the correspondence of
+parser leaves to the input stream remain open.

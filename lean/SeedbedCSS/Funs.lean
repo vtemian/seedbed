@@ -21,6 +21,179 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
+/-- [seedbed_css::body::children]: loop 0:
+    Source: 'crates/seedbed_css/src/body.rs', lines 4:4-11:1 -/
+@[rust_loop]
+def body.children_loop
+  (rows : Slice row.Row) (lo : Std.Usize) (pos : Std.Usize) : Result Bool := do
+  if pos > lo
+  then
+    let i ← pos - 1#usize
+    let r ← Slice.index_usize rows i
+    if r.first < lo
+    then ok false
+    else body.children_loop rows lo r.first
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_css::body::children]:
+    Source: 'crates/seedbed_css/src/body.rs', lines 3:0-11:1 -/
+@[reducible]
+def body.children
+  (rows : Slice row.Row) (lo : Std.Usize) (pos : Std.Usize) : Result Bool := do
+  body.children_loop rows lo pos
+
+/-- [seedbed_css::row::shape]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 37:0-51:1 -/
+def row.shape
+  (n : row.Row) (i : Std.Usize) (cursor : Std.Usize) : Result Bool := do
+  match n.kind with
+  | row.CssNodeKind.Leaf k =>
+    let b ←
+      match k with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok false
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok true
+    if b
+    then ok false
+    else if n.first = i
+         then ok (n.start < n.stop)
+         else ok false
+  | row.CssNodeKind.Branch k =>
+    let b ←
+      match k with
+      | row.CssBranch.Stylesheet => ok true
+      | row.CssBranch.AtRule => ok false
+      | row.CssBranch.QualifiedRule => ok false
+      | row.CssBranch.Block => ok false
+      | row.CssBranch.Declaration => ok false
+      | row.CssBranch.Value => ok false
+      | row.CssBranch.Important => ok false
+      | row.CssBranch.FunctionValue => ok false
+      | row.CssBranch.Parens => ok false
+      | row.CssBranch.Brackets => ok false
+      | row.CssBranch.Curly => ok false
+      | row.CssBranch.Invalid => ok false
+    if b
+    then ok false
+    else
+      if n.stop != cursor
+      then ok false
+      else
+        if n.first = i
+        then
+          let b1 ←
+            match k with
+            | row.CssBranch.Stylesheet => ok false
+            | row.CssBranch.AtRule => ok false
+            | row.CssBranch.QualifiedRule => ok false
+            | row.CssBranch.Block => ok false
+            | row.CssBranch.Declaration => ok false
+            | row.CssBranch.Value => ok true
+            | row.CssBranch.Important => ok false
+            | row.CssBranch.FunctionValue => ok false
+            | row.CssBranch.Parens => ok false
+            | row.CssBranch.Brackets => ok false
+            | row.CssBranch.Curly => ok false
+            | row.CssBranch.Invalid => ok false
+          if b1
+          then ok (n.start > 0#usize)
+          else ok false
+        else ok (n.start < n.stop)
+
+/-- [seedbed_css::row::boundary]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 33:0-35:1 -/
+def row.boundary
+  (rows : Slice row.Row) (i : Std.Usize) : Result Std.Usize := do
+  if i = 0#usize
+  then ok 0#usize
+  else let i1 ← i - 1#usize
+       let r ← Slice.index_usize rows i1
+       ok r.stop
+
+/-- [seedbed_css::row::valid_body_row]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 54:0-63:1
+    Visibility: public -/
+def row.valid_body_row
+  (rows : Slice row.Row) (size : Std.Usize) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len rows
+  if i >= i1
+  then ok false
+  else
+    let n ← Slice.index_usize rows i
+    if n.first <= i
+    then
+      if n.stop <= size
+      then
+        let i2 ← row.boundary rows n.first
+        if n.start = i2
+        then let i3 ← row.boundary rows i
+             row.shape n i i3
+        else ok false
+      else ok false
+    else ok false
+
+/-- [seedbed_css::body::check_body]: loop 0:
+    Source: 'crates/seedbed_css/src/body.rs', lines 19:4-26:1
+    Visibility: public -/
+@[rust_loop]
+def body.check_body_loop
+  (rows : Slice row.Row) (size : Std.Usize) (stop : Std.Usize) (i : Std.Usize)
+  :
+  Result Bool
+  := do
+  if i < stop
+  then
+    let b ← row.valid_body_row rows size i
+    if b
+    then
+      let r ← Slice.index_usize rows i
+      let b1 ← body.children rows r.first i
+      if b1
+      then let i1 ← i + 1#usize
+           body.check_body_loop rows size stop i1
+      else ok false
+    else ok false
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_css::body::check_body]:
+    Source: 'crates/seedbed_css/src/body.rs', lines 14:0-26:1
+    Visibility: public -/
+def body.check_body
+  (rows : Slice row.Row) (size : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len rows
+  if stop > i
+  then ok false
+  else body.check_body_loop rows size stop 0#usize
+
 /-- [seedbed_css::comment::pair_at]:
     Source: 'crates/seedbed_css/src/comment.rs', lines 3:0-8:1 -/
 def comment.pair_at
@@ -1231,121 +1404,6 @@ def row.Row.Insts.CoreCloneClone : core.clone.Clone row.Row := {
 def row.Row.Insts.CoreMarkerCopy : core.marker.Copy row.Row := {
   cloneInst := row.Row.Insts.CoreCloneClone
 }
-
-/-- [seedbed_css::row::boundary]:
-    Source: 'crates/seedbed_css/src/row.rs', lines 33:0-35:1 -/
-def row.boundary
-  (rows : Slice row.Row) (i : Std.Usize) : Result Std.Usize := do
-  if i = 0#usize
-  then ok 0#usize
-  else let i1 ← i - 1#usize
-       let r ← Slice.index_usize rows i1
-       ok r.stop
-
-/-- [seedbed_css::row::shape]:
-    Source: 'crates/seedbed_css/src/row.rs', lines 37:0-51:1 -/
-def row.shape
-  (n : row.Row) (i : Std.Usize) (cursor : Std.Usize) : Result Bool := do
-  match n.kind with
-  | row.CssNodeKind.Leaf k =>
-    let b ←
-      match k with
-      | token.CssKind.Bom => ok false
-      | token.CssKind.Whitespace => ok false
-      | token.CssKind.Comment => ok false
-      | token.CssKind.Ident => ok false
-      | token.CssKind.Function => ok false
-      | token.CssKind.AtKeyword => ok false
-      | token.CssKind.Hash => ok false
-      | token.CssKind.IdHash => ok false
-      | token.CssKind.String => ok false
-      | token.CssKind.BadString => ok false
-      | token.CssKind.Url => ok false
-      | token.CssKind.BadUrl => ok false
-      | token.CssKind.Delim => ok false
-      | token.CssKind.Number => ok false
-      | token.CssKind.Percentage => ok false
-      | token.CssKind.Dimension => ok false
-      | token.CssKind.Cdo => ok false
-      | token.CssKind.Cdc => ok false
-      | token.CssKind.Colon => ok false
-      | token.CssKind.Semicolon => ok false
-      | token.CssKind.Comma => ok false
-      | token.CssKind.OpenParen => ok false
-      | token.CssKind.CloseParen => ok false
-      | token.CssKind.OpenBracket => ok false
-      | token.CssKind.CloseBracket => ok false
-      | token.CssKind.OpenBrace => ok false
-      | token.CssKind.CloseBrace => ok false
-      | token.CssKind.Eof => ok true
-    if b
-    then ok false
-    else if n.first = i
-         then ok (n.start < n.stop)
-         else ok false
-  | row.CssNodeKind.Branch k =>
-    let b ←
-      match k with
-      | row.CssBranch.Stylesheet => ok true
-      | row.CssBranch.AtRule => ok false
-      | row.CssBranch.QualifiedRule => ok false
-      | row.CssBranch.Block => ok false
-      | row.CssBranch.Declaration => ok false
-      | row.CssBranch.Value => ok false
-      | row.CssBranch.Important => ok false
-      | row.CssBranch.FunctionValue => ok false
-      | row.CssBranch.Parens => ok false
-      | row.CssBranch.Brackets => ok false
-      | row.CssBranch.Curly => ok false
-      | row.CssBranch.Invalid => ok false
-    if b
-    then ok false
-    else
-      if n.stop != cursor
-      then ok false
-      else
-        if n.first = i
-        then
-          let b1 ←
-            match k with
-            | row.CssBranch.Stylesheet => ok false
-            | row.CssBranch.AtRule => ok false
-            | row.CssBranch.QualifiedRule => ok false
-            | row.CssBranch.Block => ok false
-            | row.CssBranch.Declaration => ok false
-            | row.CssBranch.Value => ok true
-            | row.CssBranch.Important => ok false
-            | row.CssBranch.FunctionValue => ok false
-            | row.CssBranch.Parens => ok false
-            | row.CssBranch.Brackets => ok false
-            | row.CssBranch.Curly => ok false
-            | row.CssBranch.Invalid => ok false
-          if b1
-          then ok (n.start > 0#usize)
-          else ok false
-        else ok (n.start < n.stop)
-
-/-- [seedbed_css::row::valid_body_row]:
-    Source: 'crates/seedbed_css/src/row.rs', lines 54:0-63:1
-    Visibility: public -/
-def row.valid_body_row
-  (rows : Slice row.Row) (size : Std.Usize) (i : Std.Usize) : Result Bool := do
-  let i1 := Slice.len rows
-  if i >= i1
-  then ok false
-  else
-    let n ← Slice.index_usize rows i
-    if n.first <= i
-    then
-      if n.stop <= size
-      then
-        let i2 ← row.boundary rows n.first
-        if n.start = i2
-        then let i3 ← row.boundary rows i
-             row.shape n i i3
-        else ok false
-      else ok false
-    else ok false
 
 /-- [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}::clone]:
     Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14

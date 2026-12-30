@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod body;
 mod comment;
 mod escape;
 mod ident;
@@ -19,6 +20,7 @@ mod token;
 mod tokenize;
 mod url;
 
+pub use crate::body::check_body;
 pub use crate::comment::comment_token;
 pub use crate::escape::read_escaped;
 pub use crate::ident::ident_like;

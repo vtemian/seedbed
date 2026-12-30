@@ -54,30 +54,6 @@ inductive token.CssKind where
 | CloseBrace : token.CssKind
 | Eof : token.CssKind
 
-/-- [seedbed_css::token::Token]
-    Source: 'crates/seedbed_css/src/token.rs', lines 38:0-42:1
-    Visibility: public -/
-structure token.Token where
-  kind : token.CssKind
-  start : Std.Usize
-  stop : Std.Usize
-
-/-- [seedbed_css::input::Scalar]
-    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
-    Visibility: public -/
-structure input.Scalar where
-  value : Std.U32
-  next : Std.Usize
-
-/-- [seedbed_css::run::CssRun]
-    Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive run.CssRun where
-| Name : run.CssRun
-| Digits : run.CssRun
-| Spaces : run.CssRun
-
 /-- [seedbed_css::row::CssBranch]
     Source: 'crates/seedbed_css/src/row.rs', lines 4:0-17:1
     Visibility: public -/
@@ -112,5 +88,29 @@ structure row.Row where
   start : Std.Usize
   stop : Std.Usize
   first : Std.Usize
+
+/-- [seedbed_css::token::Token]
+    Source: 'crates/seedbed_css/src/token.rs', lines 38:0-42:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.CssKind
+  start : Std.Usize
+  stop : Std.Usize
+
+/-- [seedbed_css::input::Scalar]
+    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
+    Visibility: public -/
+structure input.Scalar where
+  value : Std.U32
+  next : Std.Usize
+
+/-- [seedbed_css::run::CssRun]
+    Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive run.CssRun where
+| Name : run.CssRun
+| Digits : run.CssRun
+| Spaces : run.CssRun
 
 end seedbed_css
