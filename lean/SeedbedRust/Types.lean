@@ -27,4 +27,13 @@ structure input.ByteStep where
   value : Std.U8
   next : Std.Usize
 
+/-- [seedbed_rust::line::CommentStyle]
+    Source: 'crates/seedbed_rust/src/line.rs', lines 16:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive line.CommentStyle where
+| Ordinary : line.CommentStyle
+| Inner : line.CommentStyle
+| Outer : line.CommentStyle
+
 end seedbed_rust

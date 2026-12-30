@@ -13,9 +13,85 @@ pub fn line_end(src: &[u8], mut pos: usize, doc: bool) -> Result<usize, usize> {
     Ok(pos)
 }
 
+pub enum CommentStyle {
+    Ordinary,
+    Inner,
+    Outer,
+}
+
+pub(crate) fn after_byte(src: &[u8], pos: usize, byte: u8) -> Option<usize> {
+    if pos < src.len() && src[pos] == byte {
+        Some(pos + 1)
+    } else {
+        None
+    }
+}
+
+fn line_style(src: &[u8], body: usize) -> CommentStyle {
+    if after_byte(src, body, b'!').is_some() {
+        return CommentStyle::Inner;
+    }
+    if let Some(next) = after_byte(src, body, b'/')
+        && after_byte(src, next, b'/').is_none()
+    {
+        return CommentStyle::Outer;
+    }
+    CommentStyle::Ordinary
+}
+
+pub fn line_comment(src: &[u8], pos: usize) -> Result<Option<(CommentStyle, usize)>, usize> {
+    let Some(next) = after_byte(src, pos, b'/') else {
+        return Ok(None);
+    };
+    let Some(body) = after_byte(src, next, b'/') else {
+        return Ok(None);
+    };
+    let style = line_style(src, body);
+    match line_end(src, body, !matches!(style, CommentStyle::Ordinary)) {
+        Ok(stop) => Ok(Some((style, stop))),
+        Err(at) => Err(at),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::line_end;
+    use super::CommentStyle::{Inner, Ordinary, Outer};
+    use super::{after_byte, line_comment, line_end};
+
+    #[test]
+    fn line_openers_and_empty_bodies() {
+        for pair in u16::MIN..=u16::MAX {
+            let src = pair.to_be_bytes();
+            assert_eq!(after_byte(&src, 0, src[0]), Some(1));
+            let result = line_comment(&src, 0);
+            if src == *b"//" {
+                assert!(matches!(result, Ok(Some((Ordinary, 2)))));
+            } else {
+                assert!(matches!(result, Ok(None)));
+            }
+        }
+        assert!(matches!(line_comment(b"//", usize::MAX), Ok(None)));
+        assert!(matches!(line_comment(b"//\n", 0), Ok(Some((Ordinary, 2)))));
+        assert!(matches!(line_comment(b"///", 0), Ok(Some((Outer, 3)))));
+        assert!(matches!(line_comment(b"//!", 0), Ok(Some((Inner, 3)))));
+        assert!(matches!(line_comment(b"////", 0), Ok(Some((Ordinary, 4)))));
+    }
+
+    #[test]
+    fn doc_cr_and_original_byte_ranges() {
+        let src = "x///λ\r\n//!😀\n".as_bytes();
+        assert!(matches!(line_comment(src, 1), Ok(Some((Outer, 6)))));
+        assert!(matches!(line_comment(src, 8), Ok(Some((Inner, 15)))));
+        assert!(matches!(line_comment("///λ\r\r\n".as_bytes(), 0), Err(5)));
+        assert!(matches!(line_comment(b"//!\rX\r", 0), Err(3)));
+        assert!(matches!(line_comment(b"///a\r", 0), Err(4)));
+        assert!(matches!(
+            line_comment(b"////\r", 0),
+            Ok(Some((Ordinary, 5)))
+        ));
+        let text = "//\r\u{85}\u{2028}\u{2029}\0\r\n".as_bytes();
+        assert!(matches!(line_comment(text, 0), Ok(Some((Ordinary, 12)))));
+    }
 
     #[test]
     fn only_lf_and_crlf_end_lines() {

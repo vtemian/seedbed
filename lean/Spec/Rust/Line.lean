@@ -13,4 +13,32 @@ example : lineEnd [33, 13, 13, 10] 0 true = .error 1 := by rfl
 
 example : lineEnd [33, 13, 13, 10] 0 false = .ok 2 := by rfl
 
+inductive CommentStyle where
+  | ordinary
+  | inner
+  | outer
+  deriving DecidableEq, Repr
+
+def afterByte (src : Source) (pos byte : Nat) : Option Nat :=
+  if src[pos]? = some byte then some (pos + 1) else none
+
+def lineStyle (src : Source) (body : Nat) : CommentStyle :=
+  if src[body]? = some 33 then .inner
+  else if src[body]? = some 47 ∧ src[body + 1]? ≠ some 47 then .outer
+  else .ordinary
+
+def lineComment (src : Source) (pos : Nat) : Except Nat (Option (CommentStyle × Nat)) :=
+  if src[pos]? = some 47 ∧ src[pos + 1]? = some 47 then
+    let style := lineStyle src (pos + 2)
+    match lineEnd src (pos + 2) (style != .ordinary) with
+    | .error i => .error i
+    | .ok stop => .ok (some (style, stop))
+  else .ok none
+
+example : lineComment [47, 47, 47, 13, 10] 0 = .ok (some (.outer, 3)) := by rfl
+
+example : lineComment [47, 47, 33, 13, 13, 10] 0 = .error 3 := by rfl
+
+example : lineComment [47, 47, 47, 47, 13] 0 = .ok (some (.ordinary, 5)) := by rfl
+
 end Spec.Rust

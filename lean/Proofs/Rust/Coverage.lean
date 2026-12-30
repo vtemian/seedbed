@@ -79,6 +79,19 @@ theorem coverage.line_end : ∀ (src : Slice U8) (pos : Usize) (doc : Bool),
       input.specStart r = Spec.Rust.lineEnd (specSource src) pos.val doc ⦄ :=
   @line.line_end_spec
 
+theorem coverage.after_byte : ∀ (src : Slice U8) (pos : Usize) (byte : U8),
+    line.after_byte src pos byte ⦃ r =>
+      r.map (·.val) = Spec.Rust.afterByte (specSource src) pos.val byte.val ⦄ :=
+  @line.after_byte_spec
+
+theorem coverage.line_style : ∀ (src : Slice U8) (body : Usize),
+    line.line_style src body ⦃ r => line.specStyle r = Spec.Rust.lineStyle (specSource src) body.val ⦄ :=
+  @line.line_style_spec
+
+theorem coverage.line_comment : ∀ (src : Slice U8) (pos : Usize),
+    line.line_comment src pos ⦃ r => line.specComment r = Spec.Rust.lineComment (specSource src) pos.val ⦄ :=
+  @line.line_comment_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -89,6 +102,15 @@ structure Evidence where
   spec : Lean.Name
   correspondence : Option Correspondence
   tests : List String
+
+def lineComments : List Evidence :=
+  ["COMMENT.1", "COMMENT.2", "COMMENT.3",
+   "LINE_COMMENT.1", "LINE_COMMENT.2", "LINE_COMMENT.3", "LINE_COMMENT.g1.1", "LINE_COMMENT.g1.2",
+   "INNER_LINE_DOC.1", "INNER_LINE_DOC.g1.1", "INNER_LINE_DOC.g1.2",
+   "OUTER_LINE_DOC.1", "OUTER_LINE_DOC.g1.1", "OUTER_LINE_DOC.g1.2"].map fun key =>
+    ⟨key, ``Spec.Rust.lineComment,
+     some ⟨``line.line_comment, `Proofs.Rust.Line, ``coverage.line_comment⟩,
+     ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
 
 def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
@@ -137,8 +159,14 @@ def evidence : List Evidence := [
     ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩,
   ⟨"LINE_DOC_COMMENT_CONTENT.1", ``Spec.Rust.lineEnd,
     some ⟨``line.line_end, `Proofs.Rust.Line, ``coverage.line_end⟩,
-    ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩
-] ++ (List.range 11).map fun i =>
+    ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩,
+  ⟨"helper.after_byte", ``Spec.Rust.afterByte,
+    some ⟨``line.after_byte, `Proofs.Rust.Line, ``coverage.after_byte⟩,
+    ["line::tests::line_openers_and_empty_bodies"]⟩,
+  ⟨"helper.line_style", ``Spec.Rust.lineStyle,
+    some ⟨``line.line_style, `Proofs.Rust.Line, ``coverage.line_style⟩,
+    ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
+] ++ lineComments ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
