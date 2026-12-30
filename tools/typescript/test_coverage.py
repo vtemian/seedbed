@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from tools.typescript.coverage import (
-    STAGES, Snapshot, baseline, certified, check, completed, implemented, rust_functions, snapshot,
+    STAGES, Snapshot, baseline, certified, check, completed, implemented, javascript_entries,
+    rust_functions, snapshot,
 )
 
 NAME = "primary_expression.name"
@@ -49,6 +50,30 @@ class ImplementationTests(unittest.TestCase):
         self.assertEqual(implemented(registry, {PRIMARY, helper}, rules), {NAME})
         with self.assertRaisesRegex(ValueError, "Unregistered Rust function"):
             implemented(registry, {PRIMARY, "seedbed_typescript.parser.types.parse_type"}, rules)
+
+    def test_javascript_file_needs_its_own_function_proof_and_witness(self) -> None:
+        js = "seedbed_typescript.parser.full.javascript.source.parse_source_file"
+        ts = "seedbed_typescript.parser.full.source_file.parse_source_file"
+        row = (
+            "-\tseedbed_typescript.parser.full.javascript.source.javascript_parse_source_file_spec\t"
+            "Proofs.TypeScript.JavaScript.File\tseedbed_typescript.coverage.javascript_parse_source_file"
+        )
+        entries = {ts, js}
+        proofs = frozenset({row})
+        actual = javascript_entries(entries, proofs)
+        self.assertEqual(actual, {js})
+        with self.assertRaisesRegex(ValueError, "Missing JavaScript function"):
+            javascript_entries({ts}, proofs)
+        with self.assertRaisesRegex(ValueError, "Unregistered JavaScript function"):
+            javascript_entries(entries | {js.replace(".source.", ".other.")}, proofs)
+        for bad in ["", row.replace(".source.", ".other."), row.replace(".File", ".Other"),
+                    row.replace("coverage.javascript_", "coverage."), row.replace("-", "source_file")]:
+            with self.subTest(row=bad), self.assertRaisesRegex(ValueError, "Missing JavaScript proof"):
+                javascript_entries(entries, frozenset({bad}))
+        registry = self.header + f"source_file.single\t{ts}\n"
+        self.assertEqual(implemented(registry, entries - actual, {"source_file"}), {"source_file.single"})
+        with self.assertRaisesRegex(ValueError, "Missing Rust function"):
+            implemented(registry.replace(ts, js), entries - actual, {"source_file"})
 
     def test_a_combined_check_covers_its_group(self) -> None:
         inner = "seedbed_typescript.check.labels.check_label_check"

@@ -78,6 +78,7 @@ import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.FullFileName
 import Proofs.TypeScript.JavaScript.Annotation
 import Proofs.TypeScript.JavaScript.Driver
+import Proofs.TypeScript.JavaScript.File
 import Proofs.TypeScript.JavaScript.FileKind
 import Proofs.TypeScript.Parser.FullPragma
 import Proofs.TypeScript.Parser.FullFileModule
@@ -783,6 +784,27 @@ theorem coverage.javascript_binding_error : ∀ (src : Slice U8) (s : parser.ful
       (r = .Err (.Parse .TooLarge) ∧
         (U32.max < out.nodes.val.length ∨ Usize.max ≤ out.log.slots.val.length)) ⦄ :=
   @parser.full.javascript.javascript_binding_error_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_parse_source_file : ∀ (src : Slice U8) (kind : FileKind)
+    (base : SourceType) (depth : Usize) (_ : U32.max < Usize.max),
+    source.parse_source_file src kind base depth ⦃ r => source.SourcePost src kind base depth r ⦄ :=
+  @source.javascript_parse_source_file_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_file_view : ∀ (src : Slice U8) (kind : FileKind) (base : SourceType)
+    (depth : Usize) (_ : U32.max < Usize.max) (x : source.SourceFile)
+    (_ : source.parse_source_file src kind base depth = ok (.Ok x)),
+    ∃ f tr, Spec.TypeScript.JavaScript.parseFile (specSource src) kind.spec base.spec =
+      .hit f (specSource src).length tr ∧ source.FileView (specSource src) kind base x f tr :=
+  @source.javascript_file_view_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_sufficient_depth : ∀ (src : Slice U8) (kind : FileKind)
+    (base : SourceType) (_ : U32.max < Usize.max) (depth : Usize)
+    (_ : parser.driver.memory.sufficient_depth (Slice.len src) = ok (some depth)),
+    source.parse_source_file src kind base depth ⦃ r => r ≠ .Err (.Parse .Exhausted) ⦄ :=
+  @source.javascript_sufficient_depth_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

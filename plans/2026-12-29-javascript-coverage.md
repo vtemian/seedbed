@@ -18,7 +18,7 @@ TypeScript coverage alone does not close it.
 | Lexical goals and Annex B | Open | Open | Open | Open |
 | Expressions, patterns and JSX | Open | Open | Open | Open |
 | Statements, functions and classes | Open | Open | Open | Open |
-| Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | Open | Open | Lean examples for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
+| Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
 | Early errors and diagnostic order | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -74,7 +74,7 @@ The low-level Rust entry `javascript::probe_incremental` takes the bytes,
 a `full::Parser` initialized with the scanner mode, a `Request`, a `Rule` and
 the selected `SourceType`. The request supplies the starting context, byte
 and depth. A successful probe may leave a suffix. Whole-file validation
-requires a separate check for EOF.
+requires a separate check for EOF, included in `javascript::parse_source_file`.
 
 [The driver proof](../lean/Proofs/TypeScript/JavaScript/Driver.lean) connects
 the translated probe to the specialized grammar for every exposed rule. It
@@ -127,6 +127,26 @@ one across the newline in `await\nx`. A later export cannot change a Script
 to a Module. The raw tree can represent a forbidden static export in Script
 or a forbidden identifier in a nested function. The source-type restrictions
 and other early errors remain open.
+
+The [Rust entry](../crates/seedbed_typescript/src/parser/full/javascript/source.rs)
+takes the bytes, a JavaScript file kind, the default source type and a depth.
+Use `full::sufficient_depth(src.len())` when available. It returns `None` if
+the bound does not fit. On success, inspect `file.source_type()` for the
+effective goal and `file.statements().values` for the top-level node IDs.
+Follow them with `file.node(id)`. The arena can also contain discarded parses.
+`file.trace()` exposes only the live token prefix through EOF.
+
+The [translation proof](../lean/Proofs/TypeScript/JavaScript/File.lean)
+relates the decoded arena and all public accessors to the same full-fuel
+file and derivation. A lexical or syntax error has the specification's
+byte offset. A raw miss or pending rule cannot reach the caller. The depth
+bound excludes exhaustion. A capacity error requires a matching execution
+of the file probe with a full arena or token log.
+
+The [coverage check](../tools/typescript/coverage.py) registers JavaScript
+parser entries separately. It requires the exact Rust path and the generated
+ledger row naming the proof, module and witness. A JavaScript entry cannot
+discharge either `source_file` alternative in the TypeScript inventory.
 
 ## External evidence still needed
 

@@ -232117,58 +232117,139 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.file_text.Glyph.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 11:9-11:14
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::kind]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 22:4-24:5
     Visibility: public -/
-def parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
-  (self : parser.full.javascript.SourceType) :
-  Result parser.full.javascript.SourceType
-  := do
-  ok self
-
-/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 11:9-11:14 -/
-@[reducible]
-def parser.full.javascript.SourceType.Insts.CoreCloneClone : core.clone.Clone
-  parser.full.javascript.SourceType := {
-  clone := parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::SourceType}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 11:16-11:20 -/
-@[reducible]
-def parser.full.javascript.SourceType.Insts.CoreMarkerCopy : core.marker.Copy
-  parser.full.javascript.SourceType := {
-  cloneInst := parser.full.javascript.SourceType.Insts.CoreCloneClone
-}
-
-/-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:9-17:14
-    Visibility: public -/
-def parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
-  (self : parser.full.javascript.FileKind) :
+def parser.full.javascript.source.SourceFile.kind
+  (self : parser.full.javascript.source.SourceFile) :
   Result parser.full.javascript.FileKind
   := do
-  ok self
+  ok self.source_kind
 
-/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:9-17:14 -/
-@[reducible]
-def parser.full.javascript.FileKind.Insts.CoreCloneClone : core.clone.Clone
-  parser.full.javascript.FileKind := {
-  clone := parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
-}
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::source_type]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 27:4-29:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.source_type
+  (self : parser.full.javascript.source.SourceFile) :
+  Result parser.full.javascript.SourceType
+  := do
+  ok self.goal
 
-/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::FileKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 17:16-17:20 -/
-@[reducible]
-def parser.full.javascript.FileKind.Insts.CoreMarkerCopy : core.marker.Copy
-  parser.full.javascript.FileKind := {
-  cloneInst := parser.full.javascript.FileKind.Insts.CoreCloneClone
-}
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::span]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 32:4-34:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.span
+  (self : parser.full.javascript.source.SourceFile) : Result text.Span := do
+  ok self.range
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::statements]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 37:4-39:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.statements
+  (self : parser.full.javascript.source.SourceFile) :
+  Result parser.full.Items
+  := do
+  ok self.list
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::eof]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 42:4-44:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.eof
+  (self : parser.full.javascript.source.SourceFile) : Result text.Span := do
+  ok self.last
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::state]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 47:4-49:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.state
+  (self : parser.full.javascript.source.SourceFile) :
+  Result parser.full.Parser
+  := do
+  ok self.parser
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::node]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 52:4-54:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.node
+  (self : parser.full.javascript.source.SourceFile) (id : parser.full.NodeId) :
+  Result (Option parser.full.Node)
+  := do
+  parser.full.Parser.node self.parser id
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::trace]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 57:4-59:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.trace
+  (self : parser.full.javascript.source.SourceFile) : Result trace.Trace := do
+  ok self.parser.log
+
+/-- [seedbed_typescript::parser::full::javascript::source::finish]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 62:0-93:1 -/
+def parser.full.javascript.source.finish
+  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
+  (goal : parser.full.javascript.SourceType) (list : parser.full.Items)
+  (state : parser.full.Parser) :
+  Result (core.result.Result parser.full.javascript.source.SourceFile
+    parser.dispatch.StageError)
+  := do
+  let r ← scanner.scan src list.span.stop token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok word =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind word.kind
+        token.TokenKind.Eof
+    if b
+    then
+      ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+        (error.ParseError.SyntaxError word.span.start)))
+    else
+      let (r1, t) ← trace.Trace.push state.log word
+      match r1 with
+      | core.result.Result.Ok _ =>
+        let i := Slice.len src
+        ok (core.result.Result.Ok
+          {
+            source_kind := kind,
+            goal,
+            range := { start := 0#usize, stop := i },
+            list,
+            last := word.span,
+            parser := { state with log := t }
+          })
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse e))
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      (error.ParseError.Lexical e)))
+
+/-- [seedbed_typescript::parser::full::javascript::probe_incremental]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 75:0-93:1
+    Visibility: public -/
+def parser.full.javascript.probe_incremental
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (rule : parser.rule.Rule)
+  (source_type : parser.full.javascript.SourceType) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental_input
+    { src, entry := none, ahead := none, javascript := (some source_type) }
+    state request rule
+
+/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::scanner_mode]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 40:4-45:5
+    Visibility: public -/
+def parser.full.javascript.FileKind.scanner_mode
+  (self : parser.full.javascript.FileKind) : Result token.Mode := do
+  match self with
+  | parser.full.javascript.FileKind.Js => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Mjs => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Cjs => ok token.Mode.Ts
+  | parser.full.javascript.FileKind.Jsx => ok token.Mode.Tsx
 
 /-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::source_type]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 27:4-33:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 31:4-37:5
     Visibility: public -/
 def parser.full.javascript.FileKind.source_type
   (self : parser.full.javascript.FileKind)
@@ -232183,19 +232264,121 @@ def parser.full.javascript.FileKind.source_type
     ok parser.full.javascript.SourceType.Script
   | parser.full.javascript.FileKind.Jsx => ok default_type
 
-/-- [seedbed_typescript::parser::full::javascript::{seedbed_typescript::parser::full::javascript::FileKind}::scanner_mode]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 36:4-41:5
+/-- [seedbed_typescript::parser::full::javascript::source::parse_source_file]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 95:0-129:1
     Visibility: public -/
-def parser.full.javascript.FileKind.scanner_mode
-  (self : parser.full.javascript.FileKind) : Result token.Mode := do
-  match self with
-  | parser.full.javascript.FileKind.Js => ok token.Mode.Ts
-  | parser.full.javascript.FileKind.Mjs => ok token.Mode.Ts
-  | parser.full.javascript.FileKind.Cjs => ok token.Mode.Ts
-  | parser.full.javascript.FileKind.Jsx => ok token.Mode.Tsx
+def parser.full.javascript.source.parse_source_file
+  (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
+  (default_type : parser.full.javascript.SourceType) (depth : Std.Usize) :
+  Result (core.result.Result parser.full.javascript.source.SourceFile
+    parser.dispatch.StageError)
+  := do
+  let r ← scanner.utf8.validate_utf8 src 0#usize
+  match r with
+  | core.result.Result.Ok _ =>
+    let goal ← parser.full.javascript.FileKind.source_type kind default_type
+    let m ← parser.full.javascript.FileKind.scanner_mode kind
+    let state ← parser.full.Parser.empty m
+    let context ← parser.full.Context.root
+    let b ←
+      match goal with
+      | parser.full.javascript.SourceType.Script => ok false
+      | parser.full.javascript.SourceType.Module => ok true
+    let (r1, state1) ←
+      parser.full.javascript.probe_incremental src state
+        { pos := 0#usize, depth, context := { context with await_context := b }
+        } (parser.rule.Rule.Items parser.rule.ItemsRule.File) goal
+    match r1 with
+    | core.result.Result.Ok v =>
+      match v with
+      | parser.dispatch.Value.Node _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Items list =>
+        parser.full.javascript.source.finish src kind goal list state1
+      | parser.dispatch.Value.Delimited _ _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.At _ _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Access _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Chain _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+      | parser.dispatch.Value.Terminator _ =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.SyntaxError 0#usize)))
+    | core.result.Result.Err se =>
+      match se with
+      | parser.dispatch.StageError.Parse pe =>
+        match pe with
+        | error.ParseError.Miss =>
+          ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+            (error.ParseError.SyntaxError 0#usize)))
+        | error.ParseError.Lexical _ => ok (core.result.Result.Err se)
+        | error.ParseError.SyntaxError _ => ok (core.result.Result.Err se)
+        | error.ParseError.Exhausted => ok (core.result.Result.Err se)
+        | error.ParseError.TooLarge => ok (core.result.Result.Err se)
+      | parser.dispatch.StageError.Pending _ => ok (core.result.Result.Err se)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      (error.ParseError.Lexical e)))
+
+/-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 15:9-15:14
+    Visibility: public -/
+def parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
+  (self : parser.full.javascript.SourceType) :
+  Result parser.full.javascript.SourceType
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::SourceType}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 15:9-15:14 -/
+@[reducible]
+def parser.full.javascript.SourceType.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.javascript.SourceType := {
+  clone := parser.full.javascript.SourceType.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::SourceType}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 15:16-15:20 -/
+@[reducible]
+def parser.full.javascript.SourceType.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.javascript.SourceType := {
+  cloneInst := parser.full.javascript.SourceType.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 21:9-21:14
+    Visibility: public -/
+def parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
+  (self : parser.full.javascript.FileKind) :
+  Result parser.full.javascript.FileKind
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::clone::Clone for seedbed_typescript::parser::full::javascript::FileKind}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 21:9-21:14 -/
+@[reducible]
+def parser.full.javascript.FileKind.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.javascript.FileKind := {
+  clone := parser.full.javascript.FileKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::javascript::{impl core::marker::Copy for seedbed_typescript::parser::full::javascript::FileKind}]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 21:16-21:20 -/
+@[reducible]
+def parser.full.javascript.FileKind.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.javascript.FileKind := {
+  cloneInst := parser.full.javascript.FileKind.Insts.CoreCloneClone
+}
 
 /-- [seedbed_typescript::parser::full::javascript::classify]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 44:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 48:0-61:1 -/
 def parser.full.javascript.classify
   (path : Slice parser.full.file_text.Glyph) :
   Result (Option parser.full.javascript.FileKind)
@@ -232230,7 +232413,7 @@ def parser.full.javascript.classify
         else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::of_name]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 60:0-69:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 64:0-73:1
     Visibility: public -/
 def parser.full.javascript.of_name
   (path : Slice Std.U8) : Result (Option parser.full.javascript.FileKind) := do
@@ -232243,20 +232426,6 @@ def parser.full.javascript.of_name
     let s := alloc.vec.Vec.deref v
     parser.full.javascript.classify s
   | core.result.Result.Err _ => ok none
-
-/-- [seedbed_typescript::parser::full::javascript::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 71:0-89:1
-    Visibility: public -/
-def parser.full.javascript.probe_incremental
-  (src : Slice Std.U8) (state : parser.full.Parser)
-  (request : parser.full.Request) (rule : parser.rule.Rule)
-  (source_type : parser.full.javascript.SourceType) :
-  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
-    × parser.full.Parser)
-  := do
-  parser.driver.probe_incremental_input
-    { src, entry := none, ahead := none, javascript := (some source_type) }
-    state request rule
 
 /-- [seedbed_typescript::parser::full::names::{impl core::clone::Clone for seedbed_typescript::parser::full::names::Status}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 4:9-4:14

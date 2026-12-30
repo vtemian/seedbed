@@ -3278,7 +3278,7 @@ structure parser.reader.Ahead where
   token : core.result.Result token.Token error.LexError
 
 /-- [seedbed_typescript::parser::full::javascript::SourceType]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 12:0-15:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 16:0-19:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.SourceType where
@@ -6349,7 +6349,7 @@ inductive parser.full.file.Next where
 | End : text.Span → parser.full.file.Next
 
 /-- [seedbed_typescript::parser::full::javascript::FileKind]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 18:0-23:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript.rs', lines 22:0-27:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.FileKind where
@@ -6357,6 +6357,17 @@ inductive parser.full.javascript.FileKind where
 | Mjs : parser.full.javascript.FileKind
 | Cjs : parser.full.javascript.FileKind
 | Jsx : parser.full.javascript.FileKind
+
+/-- [seedbed_typescript::parser::full::javascript::source::SourceFile]
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 11:0-18:1
+    Visibility: public -/
+structure parser.full.javascript.source.SourceFile where
+  source_kind : parser.full.javascript.FileKind
+  goal : parser.full.javascript.SourceType
+  range : text.Span
+  list : parser.full.Items
+  last : text.Span
+  parser : parser.full.Parser
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
