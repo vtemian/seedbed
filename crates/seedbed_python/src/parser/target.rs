@@ -234,7 +234,7 @@ fn attribute_target(
     if followed_by_lookahead(source, state, value.end + 2, budget)? {
         return no_match();
     }
-    let attr = state.tokens[value.end + 1].range;
+    let attr = super::token_at(state, value.end + 1).range;
     let kind = NodeKind::Expr(Expr::Attribute {
         value: value.value,
         attr,
@@ -475,7 +475,7 @@ fn t_primary_attribute(
     if !followed_by_lookahead(source, state, value.end + 2, budget)? {
         return no_match();
     }
-    let attr = state.tokens[value.end + 1].range;
+    let attr = super::token_at(state, value.end + 1).range;
     let kind = NodeKind::Expr(Expr::Attribute {
         value: value.value,
         attr,

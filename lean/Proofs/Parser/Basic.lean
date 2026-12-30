@@ -116,6 +116,12 @@ theorem Post.keep {toks : alloc.vec.Vec token.Token} {pos : Usize} {s s1 : Parse
   ⟨h.1, h.2.1, hr⟩
 
 @[step]
+theorem token_at_spec (s : Parser) (pos : Usize) (h : pos.val < s.tokens.val.length) :
+    token_at s pos ⦃ t => t = s.tokens.val[pos.val] ⦄ := by
+  unfold token_at
+  step*
+
+@[step]
 theorem at_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (kind : token.TokenKind) (hg : Good toks s) :
     parser.«at» s pos kind ⦃ b => b = true → pos.val < toks.val.length ⦄ := by

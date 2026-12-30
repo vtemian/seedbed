@@ -11,7 +11,7 @@ def attrTail : Hit tree.NodeId → RuleFn := fun left src s pos x => do
     let b1 ← parser.«at» s i token.TokenKind.Name
     if b1
     then
-      let t ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token) s.tokens i
+      let t ← token_at s i
       let i1 ← left.«end» + 2#usize
       parser.action.finish s (tree.NodeKind.Expr (tree.Expr.Attribute left.value t.range
         tree.ExprContext.Load)) pos i1

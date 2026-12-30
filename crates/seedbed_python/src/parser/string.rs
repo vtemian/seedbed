@@ -6,7 +6,9 @@ use super::action::{
     template_list, widen,
 };
 use super::statement::parse_annotated_rhs;
-use super::{Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, optional};
+use super::{
+    Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, optional, token_at,
+};
 use crate::error::ParseError;
 use crate::lexer::conversion_letter;
 use crate::text::TextRange;
@@ -181,7 +183,7 @@ fn format_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
     if pos < state.openers.len() {
         let top = state.openers[pos];
         if top > 0 && top <= state.tokens.len() {
-            return prefix_has(source, state.tokens[top - 1].range, b'r', b'R');
+            return prefix_has(source, token_at(state, top - 1).range, b'r', b'R');
         }
         return false;
     }
@@ -193,12 +195,12 @@ fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
     let mut depth: usize = 0;
     while index > 0 && index <= state.tokens.len() {
         index -= 1;
-        let kind = state.tokens[index].kind;
-        if is_string_end(kind) {
+        let token = token_at(state, index);
+        if is_string_end(token.kind) {
             depth += 1;
-        } else if is_string_start(kind) {
+        } else if is_string_start(token.kind) {
             if depth == 0 {
-                return prefix_has(source, state.tokens[index].range, b'r', b'R');
+                return prefix_has(source, token.range, b'r', b'R');
             }
             depth -= 1;
         }
@@ -451,7 +453,7 @@ pub(super) fn parse_string(
     if !at(state, pos, TokenKind::String) {
         return no_match();
     }
-    let range = state.tokens[pos].range;
+    let range = token_at(state, pos).range;
     let kind = string_kind(source, range);
     let literal = Literal { range, kind };
     let node = add_literal(state, literal, unicode_marker(source, range))?;
@@ -837,7 +839,7 @@ pub(super) fn parse_fstring(
     if !at(state, sequence.end, TokenKind::FstringEnd) {
         return no_match();
     }
-    let raw = prefix_has(source, state.tokens[pos].range, b'r', b'R');
+    let raw = prefix_has(source, token_at(state, pos).range, b'r', b'R');
     let values = joined_values(source, state, &sequence.items, raw)?;
     let list = add_list(state, &values)?;
     let kind = NodeKind::Expr(Expr::JoinedStr { values: list });
@@ -955,7 +957,7 @@ fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usiz
         Some(name) => node_start(state, name),
         None => match field.format {
             Some(format) => after(source, node_start(state, format)),
-            None => state.tokens[close].range.end,
+            None => token_at(state, close).range.end,
         },
     }
 }
@@ -979,7 +981,7 @@ fn build_field(
         return matched(formatted, end);
     }
     let stop = debug_end(source, state, close, field);
-    let start = state.tokens[pos].range.start;
+    let start = token_at(state, pos).range.start;
     let text_end = if stop > 0 { stop - 1 } else { stop };
     let text = TextRange {
         start: after(source, start),
@@ -1106,7 +1108,7 @@ pub(super) fn tstring_raw(
     if !at(state, sequence.end, TokenKind::TstringEnd) {
         return no_match();
     }
-    let raw = prefix_has(source, state.tokens[pos].range, b'r', b'R');
+    let raw = prefix_has(source, token_at(state, pos).range, b'r', b'R');
     let values = joined_values(source, state, &sequence.items, raw)?;
     let list = add_list(state, &values)?;
     let kind = NodeKind::Expr(Expr::TemplateStr { values: list });
@@ -1158,8 +1160,8 @@ struct Template {
 
 fn interpolation_text(state: &Parser, open: usize, delimiter: usize) -> TextRange {
     TextRange {
-        start: state.tokens[open].range.end,
-        end: state.tokens[delimiter].range.start,
+        start: token_at(state, open).range.end,
+        end: token_at(state, delimiter).range.start,
     }
 }
 
@@ -1237,7 +1239,7 @@ fn debug_pair(
     let pos = template.open;
     let close = template.close;
     let stop = debug_end(source, state, close, &template.field);
-    let start = state.tokens[pos].range.start;
+    let start = token_at(state, pos).range.start;
     let text_end = if stop > 0 { stop - 1 } else { stop };
     let literal = Literal {
         range: TextRange {

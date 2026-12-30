@@ -666,7 +666,7 @@ pub(super) fn attr_raw(
     if !at(state, value.end, TokenKind::Dot) || !at(state, value.end + 1, TokenKind::Name) {
         return no_match();
     }
-    let attr = state.tokens[value.end + 1].range;
+    let attr = super::token_at(state, value.end + 1).range;
     let kind = NodeKind::Expr(Expr::Attribute {
         value: value.value,
         attr,

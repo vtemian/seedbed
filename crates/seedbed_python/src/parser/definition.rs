@@ -79,7 +79,7 @@ fn function_with_decorators(
     if !at(state, def, TokenKind::KwDef) || !at(state, def + 1, TokenKind::Name) {
         return no_match();
     }
-    let name = state.tokens[def + 1].range;
+    let name = super::token_at(state, def + 1).range;
     let found = parse_type_params(source, state, def + 2, budget)?;
     let (type_params, lpar) = match found {
         Some(hit) => (hit.value, hit.end),
@@ -261,7 +261,7 @@ fn class_with_decorators(
     if !at(state, pos, TokenKind::KwClass) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
     }
-    let name = state.tokens[pos + 1].range;
+    let name = super::token_at(state, pos + 1).range;
     let found = parse_type_params(source, state, pos + 2, budget)?;
     let (type_params, lpar) = match found {
         Some(hit) => (hit.value, hit.end),

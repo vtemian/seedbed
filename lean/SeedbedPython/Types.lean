@@ -754,7 +754,7 @@ structure parser.SlashWithDefault where
   names_with_defaults : alloc.vec.Vec parser.NameDefaultPair
 
 /-- [seedbed_python::parser::string::Field]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 24:0-29:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 26:0-31:1 -/
 structure parser.string.Field where
   value : tree.NodeId
   debug : Bool
@@ -762,7 +762,7 @@ structure parser.string.Field where
   format : Option tree.NodeId
 
 /-- [seedbed_python::parser::string::Template]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1152:0-1157:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1154:0-1159:1 -/
 structure parser.string.Template where
   field : parser.string.Field
   text : text.TextRange
@@ -770,7 +770,7 @@ structure parser.string.Template where
   close : Std.Usize
 
 /-- [seedbed_python::parser::string::PairScan]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 637:0-641:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 639:0-643:1 -/
 structure parser.string.PairScan where
   index : Std.Usize
   named : Bool
@@ -785,7 +785,7 @@ inductive parser.action.Shape where
 | Other : parser.action.Shape
 
 /-- [seedbed_python::parser::string::Item]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 17:0-22:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 19:0-24:1 -/
 structure parser.string.Item where
   node : tree.NodeId
   literal : Option tree.Literal

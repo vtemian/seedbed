@@ -335,7 +335,7 @@ fn named_keyword(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -
     let Some(value) = found else {
         return no_match();
     };
-    let arg = state.tokens[pos].range;
+    let arg = super::token_at(state, pos).range;
     let kind = NodeKind::Keyword(Keyword {
         arg: Some(arg),
         value: value.value,

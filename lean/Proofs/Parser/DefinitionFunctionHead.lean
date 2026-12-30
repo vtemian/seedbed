@@ -13,8 +13,7 @@ def fnFromDef (source : Slice U8) (state : Parser) (pos x def_ : Usize) (is_asyn
     let b1 ← parser.«at» state i token.TokenKind.Name
     if b1
     then
-      let t ←
-        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token) state.tokens i
+      let t ← token_at state i
       let i1 ← def_ + 2#usize
       let (r, state1) ← type_param.parse_type_params source state i1 x
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r

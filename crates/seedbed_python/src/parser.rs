@@ -375,6 +375,11 @@ fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool {
     pos < state.tokens.len() && state.tokens[pos].kind == kind
 }
 
+#[inline]
+fn token_at(state: &Parser, pos: usize) -> Token {
+    state.tokens[pos]
+}
+
 fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
     if at(state, pos, kind) { pos + 1 } else { pos }
 }
@@ -395,12 +400,12 @@ fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
 }
 
 fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool {
-    at(state, pos, TokenKind::Name) && same_text(source, state.tokens[pos].range, word)
+    at(state, pos, TokenKind::Name) && same_text(source, token_at(state, pos).range, word)
 }
 
 fn start_offset(state: &Parser, pos: usize) -> usize {
     if pos < state.tokens.len() {
-        state.tokens[pos].range.start
+        token_at(state, pos).range.start
     } else {
         0
     }
@@ -408,7 +413,7 @@ fn start_offset(state: &Parser, pos: usize) -> usize {
 
 fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
     if start < end && end <= state.tokens.len() {
-        state.tokens[end - 1].range.end
+        token_at(state, end - 1).range.end
     } else {
         last_solid_end(state, end, start)
     }
@@ -433,7 +438,7 @@ fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
     if index == 0 {
         start_offset(state, start)
     } else {
-        state.tokens[index - 1].range.end
+        token_at(state, index - 1).range.end
     }
 }
 
@@ -948,6 +953,33 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn caller_spans_survive_filtering_and_rule_matches() {
+        let Ok(mut tokens) = tokenize(b"# ignored\nx") else {
+            panic!("lex error");
+        };
+        let Some(name) = tokens.iter().position(|t| t.kind == super::TokenKind::Name) else {
+            panic!("missing name");
+        };
+        let top = super::action::widen(u32::MAX);
+        for (start, end) in [(0, top), (usize::MAX, 1), (2, usize::MAX), (top, top)] {
+            tokens[name].range = super::TextRange { start, end };
+            let rule = Rule::Expression2(ExpressionRule2::Atom);
+            let Ok(Some(hit)) = parse_rule(b"", &tokens, rule) else {
+                panic!("expected an atom");
+            };
+            assert_eq!(hit.end, end);
+            let [node] = hit.tree.nodes.as_slice() else {
+                panic!("expected one node");
+            };
+            assert_eq!((node.range.start, node.range.end), (start, end));
+            let NodeKind::Expr(Expr::Name { id, .. }) = &node.kind else {
+                panic!("expected a name");
+            };
+            assert_eq!((id.start, id.end), (start, end));
+        }
+    }
 
     #[test]
     fn zeroed_memo_rows_preserve_both_end_boundaries() {

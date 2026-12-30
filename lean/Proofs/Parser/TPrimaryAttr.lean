@@ -18,7 +18,7 @@ def attrTailP : Hit tree.NodeId → RuleFn := fun value src state1 pos budget =>
       | core.ops.control_flow.ControlFlow.Continue val1 =>
         if val1
         then
-          let t ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token) state2.tokens i
+          let t ← token_at state2 i
           action.finish state2 (tree.NodeKind.Expr (tree.Expr.Attribute value.value t.range
             tree.ExprContext.Load)) pos i1
         else
