@@ -117,6 +117,7 @@ pub mod PegStability
 pub mod PegSyntax
 pub mod PegTermination
 pub mod PythonActions
+pub mod PythonCertificates
 pub mod PythonGrammar
 pub mod RuleAgreement
 pub mod RuleAgreementExamples
@@ -146,6 +147,7 @@ pub mod StructuralShapes
 pub mod TargetActions
 pub mod TargetResults
 pub mod TargetShapes
+pub mod TokenSyntax
 pub mod Tokenization
 pub mod TokenStream
 pub mod Utf8

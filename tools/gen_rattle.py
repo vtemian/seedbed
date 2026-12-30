@@ -7,6 +7,7 @@ from pathlib import Path
 import gen_dispatch
 import gen_parser_frames
 import gen_python_actions
+import gen_python_certificates
 import gen_python_peg
 import gen_tree
 import gen_unicode_names
@@ -186,6 +187,7 @@ def outputs() -> dict[Path, str]:
         dispatch: routes,
         ROOT / "specs/PythonGrammar.antt": gen_python_peg.render(routes),
         ROOT / "specs/PythonActions.antt": gen_python_actions.render(routes),
+        ROOT / "specs/PythonCertificates.antt": gen_python_certificates.render(routes),
     }
 
 

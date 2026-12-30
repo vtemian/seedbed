@@ -1,0 +1,617 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.LeafRules as leaf
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.TokenSyntax as tokens
+use Rattle.seedbed_python.specs.ForwardSyntax as forward
+use Rattle.seedbed_python.specs.ArgumentActions as actArgument
+use Rattle.seedbed_python.specs.ArgumentShapes as checkArgument
+use Rattle.seedbed_python.specs.BindingActions as actBinding
+use Rattle.seedbed_python.specs.BindingShapes as checkBinding
+use Rattle.seedbed_python.specs.CallActions as actCall
+use Rattle.seedbed_python.specs.CallShapes as checkCall
+use Rattle.seedbed_python.specs.ConcatActions as actConcat
+use Rattle.seedbed_python.specs.ConcatShapes as checkConcat
+use Rattle.seedbed_python.specs.ControlActions as actControl
+use Rattle.seedbed_python.specs.ControlShapes as checkControl
+use Rattle.seedbed_python.specs.DefinitionActions as actDefinition
+use Rattle.seedbed_python.specs.DefinitionShapes as checkDefinition
+use Rattle.seedbed_python.specs.DisplayActions as actDisplay
+use Rattle.seedbed_python.specs.DisplayShapes as checkDisplay
+use Rattle.seedbed_python.specs.ExceptionActions as actException
+use Rattle.seedbed_python.specs.ExceptionShapes as checkException
+use Rattle.seedbed_python.specs.ExpressionActions as actExpression
+use Rattle.seedbed_python.specs.ExpressionShapes as checkExpression
+use Rattle.seedbed_python.specs.FieldActions as actField
+use Rattle.seedbed_python.specs.FieldShapes as checkField
+use Rattle.seedbed_python.specs.FormatActions as actFormat
+use Rattle.seedbed_python.specs.FormatShapes as checkFormat
+use Rattle.seedbed_python.specs.ForwardActions as actForward
+use Rattle.seedbed_python.specs.ForwardShapes as checkForward
+use Rattle.seedbed_python.specs.FragmentActions as actFragment
+use Rattle.seedbed_python.specs.FragmentShapes as checkFragment
+use Rattle.seedbed_python.specs.ImportActions as actImport
+use Rattle.seedbed_python.specs.ImportShapes as checkImport
+use Rattle.seedbed_python.specs.JoinedActions as actJoined
+use Rattle.seedbed_python.specs.JoinedShapes as checkJoined
+use Rattle.seedbed_python.specs.ListActions as actList
+use Rattle.seedbed_python.specs.ListShapes as checkList
+use Rattle.seedbed_python.specs.LiteralActions as actLiteral
+use Rattle.seedbed_python.specs.LiteralShapes as checkLiteral
+use Rattle.seedbed_python.specs.MatchActions as actMatch
+use Rattle.seedbed_python.specs.MatchShapes as checkMatch
+use Rattle.seedbed_python.specs.OperatorShapes as checkOperator
+use Rattle.seedbed_python.specs.ParameterActions as actParameter
+use Rattle.seedbed_python.specs.ParameterShapes as checkParameter
+use Rattle.seedbed_python.specs.StatementActions as actStatement
+use Rattle.seedbed_python.specs.StatementShapes as checkStatement
+use Rattle.seedbed_python.specs.StructuralActions as actStructural
+use Rattle.seedbed_python.specs.StructuralShapes as checkStructural
+use Rattle.seedbed_python.specs.TargetActions as actTarget
+use Rattle.seedbed_python.specs.TargetShapes as checkTarget
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.PegSyntax use Syntax, expr, choose, none
+from RattleGenerated.Prelude use List, Some, None, true, false
+
+abbrev codeOf : (r : Rule) {code : Syntax Rule expr} → forward.Exact r code → Syntax Rule expr
+codeOf _ {code} _ = code
+
+abbrev forwardBody : Rule → Syntax Rule expr
+forwardBody (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) =
+    codeOf py.r_annotated_rhs forward.delegates.0
+forwardBody (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) =
+    codeOf py.r_compare_op_bitwise_or_pair forward.delegates.1
+forwardBody (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) =
+    codeOf py.r_import_stmt forward.delegates.2
+forwardBody (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) =
+    codeOf py.r_compound_stmt forward.delegates.3
+forwardBody (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) =
+    codeOf py.r_pattern forward.delegates.4
+forwardBody (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) =
+    codeOf py.r_closed_pattern forward.delegates.5
+forwardBody (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) =
+    codeOf py.r_maybe_star_pattern forward.delegates.6
+forwardBody (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) =
+    codeOf py.r_group forward.expressions.0
+forwardBody (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) =
+    codeOf py.r_group_pattern forward.expressions.1
+forwardBody (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) =
+    codeOf py.r_named_expression forward.expressions.2
+forwardBody (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) =
+    codeOf py.r_arguments forward.expressions.3
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) =
+    codeOf py.r_annotation forward.prefixed.0
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) =
+    codeOf py.r_star_annotation forward.prefixed.1
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) =
+    codeOf py.r_default forward.prefixed.2
+forwardBody (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) =
+    codeOf py.r_type_param_bound forward.prefixed.3
+forwardBody (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) =
+    codeOf py.r_type_param_default forward.prefixed.4
+forwardBody (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) =
+    codeOf py.r_type_param_starred_default forward.prefixed.5
+forwardBody (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) =
+    codeOf py.r_guard forward.prefixed.6
+forwardBody (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) =
+    codeOf py.r_double_star_pattern forward.prefixed.7
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) =
+    codeOf py.r_kwds forward.prefixed.8
+forwardBody (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) =
+    codeOf py.r_lambda_kwds forward.prefixed.9
+forwardBody (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) =
+    codeOf py.r_lambda_params forward.parameters.0
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) =
+    codeOf py.r_params forward.parameters.1
+forwardBody (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) =
+    codeOf py.r_lambda_param_no_default forward.parameters.2
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) =
+    codeOf py.r_param_no_default forward.parameters.3
+forwardBody (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) =
+    codeOf py.r_param_no_default_star_annotation forward.parameters.4
+forwardBody (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) =
+    codeOf py.r_type_params forward.parameters.5
+forwardBody (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) =
+    codeOf py.r_else_block forward.blocks.0
+forwardBody (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) =
+    codeOf py.r_finally_block forward.blocks.1
+forwardBody (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) =
+    codeOf py.r_block forward.blocks.2
+forwardBody _ = choose none
+
+abbrev pub Evidence : actions.Family → Rule → Type 0
+Evidence actions.fromKeyword r = elim (route.key r) [ | Some _ ↦ tokens.Checked r | None ↦ ⊥ ]
+Evidence actions.fromLeaf r = elim (leaf.key r) [ | Some _ ↦ tokens.Checked r | None ↦ ⊥ ]
+Evidence actions.fromAugmented r = elim (aug.key r) [ | true ↦ tokens.Checked r | false ↦ ⊥ ]
+Evidence actions.fromArgument r = elim (actArgument.form r) [
+  | Some f ↦ checkArgument.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromBinding r = elim (actBinding.form r) [
+  | Some f ↦ checkBinding.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromCall r = elim (actCall.form r) [
+  | Some f ↦ checkCall.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromConcat r = elim (actConcat.form r) [
+  | Some f ↦ checkConcat.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromControl r = elim (actControl.form r) [
+  | Some f ↦ checkControl.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromDefinition r = elim (actDefinition.form r) [
+  | Some f ↦ checkDefinition.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromDisplay r = elim (actDisplay.form r) [
+  | Some f ↦ checkDisplay.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromException r = elim (actException.form r) [
+  | Some f ↦ checkException.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromExpression r = elim (actExpression.form r) [
+  | Some f ↦ checkExpression.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromField r = elim (actField.form r) [
+  | Some f ↦ checkField.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromFormat r = elim (actFormat.form r) [
+  | Some f ↦ checkFormat.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromForward r = elim (actForward.form r) [
+  | Some f ↦ (calls : List (List Rule)) × checkForward.Checked r f calls ×
+      forward.Exact r (forwardBody r)
+  | None ↦ ⊥
+]
+Evidence actions.fromFragment r = elim (actFragment.form r) [
+  | Some f ↦ checkFragment.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromImport r = elim (actImport.form r) [
+  | Some f ↦ checkImport.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromJoined r = elim (actJoined.form r) [
+  | Some f ↦ checkJoined.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromList r = elim (actList.plan r) [
+  | Some f ↦ checkList.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromLiteral r = elim (actLiteral.form r) [
+  | Some f ↦ checkLiteral.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromMatch r = elim (actMatch.form r) [
+  | Some f ↦ checkMatch.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromOperator r = checkOperator.Checked r
+Evidence actions.fromParameter r = elim (actParameter.form r) [
+  | Some f ↦ checkParameter.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromStatement r = elim (actStatement.form r) [
+  | Some f ↦ checkStatement.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromStructural r = elim (actStructural.form r) [
+  | Some f ↦ checkStructural.Checked r f
+  | None ↦ ⊥
+]
+Evidence actions.fromTarget r = elim (actTarget.form r) [
+  | Some f ↦ checkTarget.Checked r f
+  | None ↦ ⊥
+]
+
+pub certified : (r : Rule) → Evidence (actions.owner r) r
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.File) =
+    checkStatement.entry.0
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statements) =
+    checkList.blocks.0
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Statement) =
+    checkStatement.entry.1
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmts) =
+    checkStatement.entry.2
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.SimpleStmt) =
+    checkStatement.entry.3
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.CompoundStmt) =
+    (_, checkForward.delegate_rules.3, forward.delegates.3)
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Assignment) =
+    checkBinding.assignments.0
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AnnotatedRhs) =
+    (_, checkForward.delegate_rules.0, forward.delegates.0)
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.Augassign) =
+    tokens.augmented
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ReturnStmt) =
+    checkStatement.keywords.0
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.RaiseStmt) =
+    checkStatement.keywords.1
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.PassStmt) =
+    tokens.keywords.0
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.BreakStmt) =
+    tokens.keywords.1
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ContinueStmt) =
+    tokens.keywords.2
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.GlobalStmt) =
+    checkStatement.keywords.2
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.NonlocalStmt) =
+    checkStatement.keywords.3
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.DelStmt) =
+    checkStatement.keywords.4
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.YieldStmt) =
+    checkStatement.keywords.5
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.AssertStmt) =
+    checkStatement.keywords.6
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.ImportStmt) =
+    (_, checkForward.delegate_rules.2, forward.delegates.2)
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportName) =
+    checkImport.imports.0
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFrom) =
+    checkImport.imports.1
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromTargets) =
+    checkImport.imports.2
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsNames) =
+    checkList.nodes.1
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.ImportFromAsName) =
+    checkImport.aliases.0
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsNames) =
+    checkList.nodes.2
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedAsName) =
+    checkImport.aliases.1
+certified (rt.parser-dispatch-Rule.Import rt.parser-dispatch-ImportRule.DottedName) =
+    checkImport.aliases.2
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Block) =
+    (_, checkForward.block_rules, forward.blocks.2)
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.Decorators) =
+    checkList.blocks.1
+certified (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) =
+    checkDefinition.classes.0
+certified (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) =
+    checkDefinition.classes.1
+certified (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) =
+    checkDefinition.functions.0
+certified (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) =
+    checkDefinition.functions.1
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Params) =
+    (_, checkForward.singleValue_rules.1, forward.parameters.1)
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Parameters) =
+    checkArgument.definitions.0
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashNoDefault) =
+    checkList.parameters.0
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) =
+    checkParameter.functions.2
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) =
+    checkParameter.functions.3
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Kwds) =
+    (_, checkForward.afterToken_rules.8, forward.prefixed.8)
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefault) =
+    (_, checkForward.parameter_rules.0, forward.parameters.3)
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamNoDefaultStarAnnotation) =
+    (_, checkForward.parameter_rules.1, forward.parameters.4)
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) =
+    checkParameter.functions.0
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) =
+    checkParameter.functions.1
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Param) =
+    checkBinding.arguments.0
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamStarAnnotation) =
+    checkBinding.arguments.1
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Annotation) =
+    (_, checkForward.afterToken_rules.0, forward.prefixed.0)
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarAnnotation) =
+    (_, checkForward.afterToken_rules.1, forward.prefixed.1)
+certified (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.Default) =
+    (_, checkForward.afterToken_rules.2, forward.prefixed.2)
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) =
+    checkControl.conditions.0
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) =
+    checkControl.conditions.1
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElseBlock) =
+    (_, checkForward.suite_rules.0, forward.blocks.0)
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) =
+    checkControl.loops.0
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) =
+    checkControl.loops.1
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) =
+    checkControl.contexts.0
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) =
+    checkControl.contexts.1
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) =
+    checkException.clauses.0
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) =
+    checkException.clauses.1
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) =
+    checkException.clauses.2
+certified (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.FinallyBlock) =
+    (_, checkForward.suite_rules.1, forward.blocks.1)
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) =
+    checkMatch.clauses.0
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) =
+    checkMatch.clauses.1
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) =
+    checkMatch.clauses.2
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Guard) =
+    (_, checkForward.afterToken_rules.6, forward.prefixed.6)
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) =
+    checkMatch.choices.0
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Pattern) =
+    (_, checkForward.delegate_rules.4, forward.delegates.4)
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) =
+    checkMatch.choices.1
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) =
+    checkMatch.choices.2
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ClosedPattern) =
+    (_, checkForward.delegate_rules.5, forward.delegates.5)
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) =
+    checkLiteral.atoms.2
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) =
+    checkLiteral.atoms.1
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ComplexNumber) =
+    checkOperator.arithmetic.7
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) =
+    checkLiteral.numbers.0
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedRealNumber) =
+    checkOperator.arithmetic.10
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) =
+    checkLiteral.numbers.1
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) =
+    checkLiteral.numbers.2
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) =
+    checkLiteral.names.0
+certified (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) =
+    checkLiteral.names.1
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) =
+    checkLiteral.names.2
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) =
+    checkLiteral.names.3
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) =
+    checkLiteral.names.4
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) =
+    checkLiteral.names.5
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.GroupPattern) =
+    (_, checkForward.parenthesized_rules, forward.expressions.1)
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) =
+    checkMatch.sequences.0
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) =
+    checkMatch.sequences.1
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeSequencePattern) =
+    checkList.nodes.8
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MaybeStarPattern) =
+    (_, checkForward.delegate_rules.6, forward.delegates.6)
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) =
+    checkMatch.sequences.2
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.MappingPattern) =
+    checkStructural.dictionaries.0
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ItemsPattern) =
+    checkList.pairs.0
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeyValuePattern) =
+    checkStructural.dictionaries.1
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.DoubleStarPattern) =
+    (_, checkForward.afterToken_rules.7, forward.prefixed.7)
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ClassPattern) =
+    checkStructural.classes.0
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.PositionalPatterns) =
+    checkList.nodes.3
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPatterns) =
+    checkList.pairs.1
+certified (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.KeywordPattern) =
+    checkStructural.classes.1
+certified (rt.parser-dispatch-Rule.Statement rt.parser-dispatch-StatementRule.TypeAlias) =
+    checkBinding.types.0
+certified (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParams) =
+    (_, checkForward.typeParameters_rules, forward.parameters.5)
+certified (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamSeq) =
+    checkList.nodes.5
+certified (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParam) =
+    checkBinding.types.1
+certified (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamBound) =
+    (_, checkForward.afterToken_rules.3, forward.prefixed.3)
+certified (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamDefault) =
+    (_, checkForward.afterToken_rules.4, forward.prefixed.4)
+certified (rt.parser-dispatch-Rule.TypeParam rt.parser-dispatch-TypeParamRule.TypeParamStarredDefault) =
+    (_, checkForward.afterToken_rules.5, forward.prefixed.5)
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) =
+    checkExpression.tuples.0
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) =
+    checkExpression.booleans.3
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) =
+    checkExpression.suspension.0
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) =
+    checkExpression.tuples.1
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) =
+    checkExpression.tuples.2
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpressions) =
+    checkList.nodes.4
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) =
+    checkExpression.tuples.3
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.AssignmentExpression) =
+    checkBinding.assignments.1
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NamedExpression) =
+    (_, checkForward.named_rules, forward.expressions.2)
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) =
+    checkExpression.booleans.0
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) =
+    checkExpression.booleans.1
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Inversion) =
+    checkOperator.arithmetic.9
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) =
+    checkExpression.booleans.2
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.CompareOpBitwiseOrPair) =
+    (_, checkForward.delegate_rules.1, forward.delegates.1)
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.EqBitwiseOr) =
+    checkOperator.comparisons.0
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NoteqBitwiseOr) =
+    checkOperator.comparisons.1
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LteBitwiseOr) =
+    checkOperator.comparisons.2
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.LtBitwiseOr) =
+    checkOperator.comparisons.3
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GteBitwiseOr) =
+    checkOperator.comparisons.4
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.GtBitwiseOr) =
+    checkOperator.comparisons.5
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.NotinBitwiseOr) =
+    checkOperator.comparisons.6
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.InBitwiseOr) =
+    checkOperator.comparisons.7
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsnotBitwiseOr) =
+    checkOperator.comparisons.8
+certified (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.IsBitwiseOr) =
+    checkOperator.comparisons.9
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseOr) =
+    checkOperator.arithmetic.0
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseXor) =
+    checkOperator.arithmetic.1
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.BitwiseAnd) =
+    checkOperator.arithmetic.2
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.ShiftExpr) =
+    checkOperator.arithmetic.3
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Sum) =
+    checkOperator.arithmetic.4
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Term) =
+    checkOperator.arithmetic.5
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Factor) =
+    checkOperator.arithmetic.8
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Power) =
+    checkOperator.arithmetic.6
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) =
+    checkExpression.suspension.1
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Primary) =
+    checkCall.calls.0
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Slices) =
+    checkDisplay.indices.1
+certified (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.SliceRule) =
+    checkDisplay.indices.0
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) =
+    checkLiteral.atoms.0
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Group) =
+    (_, checkForward.groupChoice_rules, forward.expressions.0)
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Lambdef) =
+    checkArgument.definitions.2
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParams) =
+    (_, checkForward.singleValue_rules.0, forward.parameters.0)
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParameters) =
+    checkArgument.definitions.1
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashNoDefault) =
+    checkList.parameters.1
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) =
+    checkParameter.lambdas.2
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) =
+    checkParameter.lambdas.3
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaKwds) =
+    (_, checkForward.afterToken_rules.9, forward.prefixed.9)
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamNoDefault) =
+    (_, checkForward.lambdaParameter_rules, forward.parameters.2)
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) =
+    checkParameter.lambdas.0
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) =
+    checkParameter.lambdas.1
+certified (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParam) =
+    checkBinding.arguments.2
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) =
+    checkFragment.formats.0
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringReplacementField) =
+    checkField.replacements.0
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) =
+    checkFragment.literals.1
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFullFormatSpec) =
+    checkFormat.formats.0
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) =
+    checkFragment.formats.1
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Fstring) =
+    checkJoined.strings.0
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpecReplacementField) =
+    checkField.replacements.2
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) =
+    checkFragment.templates.1
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFullFormatSpec) =
+    checkFormat.formats.1
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringReplacementField) =
+    checkField.replacements.1
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) =
+    checkFragment.templates.0
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Tstring) =
+    checkJoined.strings.1
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) =
+    checkFragment.literals.0
+certified (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) =
+    checkConcat.concatenation
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.List) =
+    checkDisplay.literals.1
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Tuple) =
+    checkDisplay.literals.0
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Set) =
+    checkDisplay.literals.2
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dict) =
+    checkDisplay.literals.3
+certified (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpairs) =
+    checkList.pairs.2
+certified (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.DoubleStarredKvpair) =
+    checkDisplay.literals.5
+certified (rt.parser-dispatch-Rule.Display rt.parser-dispatch-DisplayRule.Kvpair) =
+    checkDisplay.literals.4
+certified (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClauses) =
+    checkList.nodes.0
+certified (rt.parser-dispatch-Rule.Comprehension rt.parser-dispatch-ComprehensionRule.ForIfClause) =
+    checkDisplay.comprehensions.0
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Listcomp) =
+    checkDisplay.comprehensions.1
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Setcomp) =
+    checkDisplay.comprehensions.2
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Genexp) =
+    checkDisplay.comprehensions.4
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Dictcomp) =
+    checkDisplay.comprehensions.3
+certified (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Arguments) =
+    (_, checkForward.arguments_rules, forward.expressions.3)
+certified (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Args) =
+    checkCall.calls.1
+certified (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.Kwargs) =
+    checkCall.calls.2
+certified (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) =
+    checkExpression.tuples.4
+certified (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrStarred) =
+    checkCall.keywords.0
+certified (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.KwargOrDoubleStarred) =
+    checkCall.keywords.1
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargets) =
+    checkTarget.sequences.0
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsListSeq) =
+    checkList.nodes.6
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTargetsTupleSeq) =
+    checkTarget.sequences.1
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarTarget) =
+    checkTarget.sequences.2
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TargetWithStarAtom) =
+    checkTarget.assignments.0
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.StarAtom) =
+    checkTarget.assignments.1
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleTarget) =
+    checkTarget.assignments.2
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.SingleSubscriptAttributeTarget) =
+    checkTarget.assignments.3
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TPrimary) =
+    checkTarget.suffixes.0
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.TLookahead) =
+    tokens.leaves.0
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTargets) =
+    checkList.nodes.7
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTarget) =
+    checkTarget.suffixes.1
+certified (rt.parser-dispatch-Rule.Target rt.parser-dispatch-TargetRule.DelTAtom) =
+    checkTarget.suffixes.2
+certified (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FuncTypeComment) =
+    tokens.leaves.1
