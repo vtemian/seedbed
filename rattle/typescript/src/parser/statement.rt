@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
 ghost { use Rattle.seedbed_typescript.specs.SpecifierResult as specifier_result };
 ghost { use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import_clause_result };
 ghost { use Rattle.seedbed_typescript.specs.AliasResult as alias_result };
+ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
@@ -1183,6 +1184,7 @@ fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
 #[total]
 pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Import mark p.old p.new result }
+    ensures grammar { checked_phrase.Import 256 mark p.old p.new result }
     ensures fields { result ≡ Ok tt → import_fields.Meaning 256 mark p.old p.new }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
