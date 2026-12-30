@@ -2342,9 +2342,25 @@ them, including on failure. An ordinary result persists at larger limits.
 test from `defer` to `type` or discarding the alias child requests failed
 both translations.
 
+[ExportGrammar](specs/ExportGrammar.antt) distinguishes assignments,
+`export as namespace`, local lists and re-exports. The assignment and list
+paths enable `await`. The namespace path keeps the caller's context.
+[ExportBindingGrammar](specs/ExportBindingGrammar.antt) starts the namespace
+node at the star after an optional `type`. A star export requires `from`
+but leaves that keyword for the enclosing declaration.
+
+[ExportCorrespondence](specs/ExportCorrespondence.antt) preserves the
+assignment or module source requests on success and failure. It restores
+the outer await context only after a successful terminator. Restoring it
+on failure or omitting the failed assignment request broke both proofs.
+All eight [return proofs](proofs/Modules.antt) require
+[PhraseResult.Export](specs/PhraseResult.antt) at the implementation's
+limit of 256. The proof gives the same result at every larger limit for
+an ordinary answer and excludes exhaustion under `Ready cap 6 a`.
+
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Fifty-one of the 54 goal constructors have separate bodies
+statement series. Fifty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2354,10 +2370,9 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
 `doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in`, `chain`,
-`jsx-element` and `import-statement`.
-The three remaining goals are `typed`, `constraint-body` and `export-statement`.
-Each uses `pending`, which keeps
-its local derivation and checks its children recursively.
+`jsx-element`, `import-statement` and `export-statement`.
+The two remaining goals, `typed` and `constraint-body`, use `pending`.
+This keeps each local derivation and checks its children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
@@ -2377,7 +2392,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same three pending child bodies remain.
+structural check rules. The same two pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
