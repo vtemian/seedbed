@@ -1,0 +1,100 @@
+from Prim.Native.Nat use suc, ◌/◌
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LanguageStep as step
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.PegObservation as observe
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, parser-RuleValue as Raw, token-Token as Token,
+    tree-Tree as Tree, InvalidSyntax, TooDeep, TooLarge
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.Grammar use parse_ext, fuel, stable_at_bound
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, fatal, timeout, cutMiss, val, select
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegObservation use Between, widen, completed, exhausted
+from Rattle.seedbed_python.specs.PegStability use Ext, same, later
+from Rattle.seedbed_python.specs.PythonGrammar use left
+from Rattle.seedbed_python.specs.RuleAgreement use Step, Agrees, payload, Projects, Big
+from RattleGenerated.Prelude use
+    List, ℕ, length, Some, None, Ok, Err, false, refl, ◌≡◌, ◌-◌, ◌≤◌, ◌⊎◌, inl, inr, ◌↔◌
+from std.Path use subst, sym
+
+mod _ (low high : Reply Value) where
+  abbrev pub Observed : Tree → Step Raw → Type 0
+  Observed _ (Ok None) = Between low miss high
+  Observed a (Ok (Some z)) =
+      (v : Value) × Between low (hit v z.end) high × Projects (payload z.value) a v
+  Observed _ (Err (InvalidSyntax _)) = Between low fatal high
+  Observed _ (Err (TooDeep _)) = Between low timeout high
+  Observed a (Err TooLarge) = Big a
+
+mod _ (low high : Reply Value) where
+  pub relax : (lo hi : Reply Value) → Ext lo low → Ext high hi →
+      (a : Tree) (out : Step Raw) → Observed low high a out → Observed lo hi a out
+  relax _ _ l h _ (Ok None) x = widen l x h
+  relax _ _ l h _ (Ok (Some z)) x = (x.0, widen l x.1 h, x.2)
+  relax _ _ l h _ (Err (InvalidSyntax _)) x = widen l x h
+  relax _ _ l h _ (Err (TooDeep _)) x = widen l x h
+  relax _ _ _ _ _ (Err TooLarge) x = x
+
+mod _ (s : List ℕ) (xs : List Token) (r : Rule) (p n : ℕ) where
+  abbrev low : Reply Value
+  low = language.parse s xs n r p
+
+  abbrev high : Reply Value
+  high = language.result s xs r p
+
+  pub limits : p ≤ length xs → Ext low high
+  limits inside =
+      let build = actions.action s xs in
+      let compare : n ≤ fuel xs ⊎ fuel xs ≤ n = grind in
+      elim compare [
+        | inl short ↦ parse_ext s xs build n (fuel xs) short r p
+        | inr long ↦ subst (Ext low) (stable_at_bound s xs build n r p inside long) same
+      ]
+
+  pub definite : (v : Reply Value) → p ≤ length xs → ¬ (v ≡ timeout) →
+      language.Answer s xs r p v ↔ Between low v high
+  definite v inside done =
+      let eq = language.agrees s xs r p v inside in
+      (λ h. subst (λ u. Between low u high) (eq.0 h) (limits inside, same),
+       λ h. eq.1 (completed h done))
+
+  pub exact : (a : Tree) (out : Step Raw) → p ≤ length xs →
+      Agrees s xs (actions.action s xs) r p n a out ↔ Observed low high a out
+  exact _ (Ok None) inside = definite miss inside grind
+  exact a (Ok (Some z)) inside =
+      (λ h. (h.0, (definite (hit h.0 z.end) inside grind).0 h.1, h.2),
+       λ h. (h.0, (definite (hit h.0 z.end) inside grind).1 h.1, h.2))
+  exact _ (Err (InvalidSyntax _)) inside = definite fatal inside grind
+  exact _ (Err (TooDeep _)) _ =
+      (λ h. subst (λ u. Between u timeout high) (sym h) (same, later), exhausted)
+  exact _ (Err TooLarge) _ = (λ h. h, λ h. h)
+
+  pub call : (v : Reply Value) → Between low v high →
+      Between (step.calls (language.parse s xs n) r p)
+        (select v (λ t q. hit (val t) q) miss cutMiss) (step.calls (language.result s xs) r p)
+  call v = observe.map (λ t q. hit (val t) q) miss cutMiss
+
+pub no_depth : (s : List ℕ) (xs : List Token) (r : Rule) (p i : ℕ) (a : Tree) →
+    Agrees s xs (actions.action s xs) r p 0 a (Err (TooDeep i))
+unfolding run
+no_depth s xs r p i a = refl
+
+mod _ (s : List ℕ) (xs : List Token) (r : Rule) (p d : ℕ) where
+  abbrev pub Body : Tree → Step Raw → Type 0
+  Body = Observed
+      (step.expand s xs (language.parse s xs ((d - 1) / 2)) r p)
+      (step.expand s xs (language.result s xs) r p)
+
+  pub ordinary : (a : Tree) (out : Step Raw) → p ≤ length xs → left r ≡ false →
+      Body a out → Agrees s xs (actions.action s xs) r p (d / 2) a out
+  ordinary a out inside notLeft h =
+      let m = (d - 1) / 2 in
+      let lo = language.parse s xs (d / 2) r p in
+      let hi = language.result s xs r p in
+      let lower = step.expand s xs (language.parse s xs m) r p in
+      let upper = step.expand s xs (language.result s xs) r p in
+      let l : Ext lo lower = subst (Ext lo) (step.step s xs m r p notLeft)
+          (parse_ext s xs (actions.action s xs) (d / 2) (suc m) grind r p) in
+      let u : Ext upper hi = subst (λ x. Ext x hi) (step.settled s xs r p inside notLeft) same in
+      (exact s xs r p (d / 2) a out inside).1 (relax lower upper lo hi l u a out h)

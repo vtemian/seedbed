@@ -106,6 +106,7 @@ pub mod Numerals
 pub mod NumericLiteral
 pub mod NumericExamples
 pub mod NumericRule
+pub mod ObservationExamples
 pub mod OneToken
 pub mod OperatorActions
 pub mod OperatorResults
@@ -120,6 +121,7 @@ pub mod Peg
 pub mod PegBounds
 pub mod PegExamples
 pub mod PegFuel
+pub mod PegObservation
 pub mod PegRank
 pub mod PegRules
 pub mod PegRuleExamples
@@ -134,6 +136,7 @@ pub mod PythonGrammar
 pub mod RuleAgreement
 pub mod RuleAgreementExamples
 pub mod RuleCall
+pub mod RuleObservation
 pub mod RuleTrace
 pub mod ScalarRead
 pub mod SourceText
