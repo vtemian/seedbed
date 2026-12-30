@@ -83,7 +83,7 @@ mod _ (s : List ℕ) (xs : List Token) (p : ℕ) where
       cases None gone = grind only gone
       cases (Some t) seen = grind only (seen, accepts_iff s [ 95 ] t)
 
-  decide_guard : (k : Key) → Accepts k s xs p ⊎ ¬ Accepts k s xs p
+  pub decide_guard : (k : Key) → Accepts k s xs p ⊎ ¬ Accepts k s xs p
   decide_guard conversion = grind
   decide_guard target = grind only underscore
   decide_guard wildcard = grind only underscore

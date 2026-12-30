@@ -20,6 +20,7 @@ use crate::tree::{
     UnaryOperator,
 };
 
+ghost { use Rattle.seedbed_python.specs.CaptureRule as capture_rule };
 ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
@@ -719,6 +720,7 @@ pub(super) fn parse_capture_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures capture { capture_rule.Checked source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
