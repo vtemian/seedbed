@@ -204,4 +204,50 @@ def input.normalized_byte
                        else ok o
     else ok o
 
+/-- [seedbed_rust::input::source_start]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 35:0-45:1
+    Visibility: public -/
+def input.source_start
+  (src : Slice Std.U8) : Result (core.result.Result Std.Usize Std.Usize) := do
+  let r ← input.utf8.validate_utf8 src
+  match r with
+  | core.result.Result.Ok _ =>
+    let o ← input.utf8.decode_at src 0#usize
+    match o with
+    | none => ok (core.result.Result.Ok 0#usize)
+    | some p =>
+      let (value, width) := p
+      if value = 65279#u32
+      then ok (core.result.Result.Ok width)
+      else ok (core.result.Result.Ok 0#usize)
+  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
+/-- [seedbed_rust::input::read_character]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 47:0-62:1
+    Visibility: public -/
+def input.read_character
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (Std.U32 × Std.Usize)) Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos = i
+  then ok (core.result.Result.Ok none)
+  else
+    let o ← input.utf8.decode_at src pos
+    match o with
+    | none => ok (core.result.Result.Err pos)
+    | some p =>
+      let (value, width) := p
+      let next ← pos + width
+      if value = 13#u32
+      then
+        let o1 ← input.read_byte src next
+        match o1 with
+        | none => ok (core.result.Result.Ok (some (value, next)))
+        | some byte =>
+          if byte.value = 10#u8
+          then ok (core.result.Result.Ok (some (10#u32, byte.next)))
+          else ok (core.result.Result.Ok (some (value, next)))
+      else ok (core.result.Result.Ok (some (value, next)))
+
 end seedbed_rust

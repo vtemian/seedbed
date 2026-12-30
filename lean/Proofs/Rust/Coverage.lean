@@ -1,4 +1,6 @@
+import Proofs.Rust.Character
 import Proofs.Rust.Input
+import Proofs.Rust.Source
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
 open Aeneas Aeneas.Std Result
@@ -42,6 +44,15 @@ theorem coverage.validate_utf8 : ∀ (src : Slice U8),
       input.utf8.specValidation r = Spec.Rust.validateUtf8 (specSource src) ⦄ :=
   @input.utf8.validate_utf8_spec
 
+theorem coverage.source_start : ∀ (src : Slice U8),
+    input.source_start src ⦃ r => input.specStart r = Spec.Rust.sourceStart (specSource src) ⦄ :=
+  @input.source_start_spec
+
+theorem coverage.read_character : ∀ (src : Slice U8) (pos : Usize),
+    input.read_character src pos ⦃ r =>
+      input.specCharacter r = Spec.Rust.readCharacter (specSource src) pos.val ⦄ :=
+  @input.read_character_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -78,10 +89,16 @@ def evidence : List Evidence := [
     some ⟨``input.utf8.validate_utf8_loop, `Proofs.Rust.Validation, ``coverage.validate_utf8_loop⟩,
     ["input::utf8::tests::first_invalid_byte_after_mixed_width_prefix",
      "input::utf8::tests::validate_before_normalization_or_comments"]⟩,
+  ⟨"input.byte-order-mark", ``Spec.Rust.sourceStart,
+    some ⟨``input.source_start, `Proofs.Rust.Source, ``coverage.source_start⟩,
+    ["input::tests::validate_then_skip_only_the_initial_bom"]⟩,
   ⟨"input.crlf", ``Spec.Rust.normalizedByte,
     some ⟨``input.normalized_byte, `Proofs.Rust.Input, ``coverage.normalized_byte⟩,
     ["input::tests::only_a_crlf_pair_changes_the_first_byte",
-     "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩
+     "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩,
+  ⟨"CHAR.1", ``Spec.Rust.readCharacter,
+    some ⟨``input.read_character, `Proofs.Rust.Character, ``coverage.read_character⟩,
+    ["input::tests::normalized_scalars_keep_original_offsets"]⟩
 ]
 
 open Lean in
