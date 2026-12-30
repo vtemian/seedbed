@@ -1,4 +1,5 @@
 import Proofs.CSS.Forest
+import Proofs.CSS.Row
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
 
@@ -70,6 +71,11 @@ theorem coverage.tokenize : ∀ (src : Slice U8), src.length < Usize.max →
     tokenize.tokenize src ⦃ r => r.val.map specToken = Spec.CSS.tokenize (specSource src) ⦄ :=
   @tokenize.tokenize_spec
 
+theorem coverage.valid_body_row : ∀ (rows : Slice row.Row) (size i : Usize),
+    row.valid_body_row rows size i ⦃ b =>
+      b = true ↔ Spec.CSS.ValidBodyRow (rows.val.map specRow) size.val i.val ⦄ :=
+  @row.valid_body_row_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -108,6 +114,8 @@ run_cmd do
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
       (``scan.scan, ``Spec.CSS.scan, `Spec.CSS.Scan, `Proofs.CSS.Scan, ``coverage.scan),
+      (``row.valid_body_row, ``Spec.CSS.ValidBodyRow, `Spec.CSS.Row,
+        `Proofs.CSS.Row, ``coverage.valid_body_row),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"

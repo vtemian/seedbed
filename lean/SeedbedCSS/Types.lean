@@ -78,4 +78,39 @@ inductive run.CssRun where
 | Digits : run.CssRun
 | Spaces : run.CssRun
 
+/-- [seedbed_css::row::CssBranch]
+    Source: 'crates/seedbed_css/src/row.rs', lines 4:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive row.CssBranch where
+| Stylesheet : row.CssBranch
+| AtRule : row.CssBranch
+| QualifiedRule : row.CssBranch
+| Block : row.CssBranch
+| Declaration : row.CssBranch
+| Value : row.CssBranch
+| Important : row.CssBranch
+| FunctionValue : row.CssBranch
+| Parens : row.CssBranch
+| Brackets : row.CssBranch
+| Curly : row.CssBranch
+| Invalid : row.CssBranch
+
+/-- [seedbed_css::row::CssNodeKind]
+    Source: 'crates/seedbed_css/src/row.rs', lines 20:0-23:1
+    Visibility: public -/
+@[discriminant isize]
+inductive row.CssNodeKind where
+| Leaf : token.CssKind → row.CssNodeKind
+| Branch : row.CssBranch → row.CssNodeKind
+
+/-- [seedbed_css::row::Row]
+    Source: 'crates/seedbed_css/src/row.rs', lines 26:0-31:1
+    Visibility: public -/
+structure row.Row where
+  kind : row.CssNodeKind
+  start : Std.Usize
+  stop : Std.Usize
+  first : Std.Usize
+
 end seedbed_css

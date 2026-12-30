@@ -22,6 +22,7 @@ byte policy, recovery decisions and later grammar layers.
 | Token selection and recovery | `Spec.CSS.scan` | `scan` | `scan_advances`, `scan_eof_iff`, `scan_spec`, `scan_outcome` | Competing token families, malformed inputs, progress and EOF for every byte pair |
 | Token stream | `Spec.CSS.Tokenization`, `tokenize` | `tokenize` | `tokenization_unique`, `Trace.ordered`, `Trace.covers`, `tokenize_spec`, `tokenize_exact`, `tokenize_lossless` | Reconstruction for every byte pair and every prefix of selected experimental inputs, exact recovery ranges and EOF |
 | Postorder forests and recursive token projection | `Spec.CSS.Means`, `View.rows`, `View.tokens` | Open | `Means.unique`, `Means.encode`, `Means.full`, `Layout.forest` | Lean examples for the empty stylesheet and crossing subtrees |
+| Body row kinds and ranges | `Spec.CSS.ValidBodyRow` | `valid_body_row` | `boundary_spec`, `shape_spec`, `valid_body_row_spec` | Byte gaps, bounds, trailer kinds, empty values and zero-width wrappers |
 | Components, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and structural checking | Open | Open | Open | Open |
@@ -154,6 +155,13 @@ Re-encoding it recovers every row, including all subtree indices.
 Collecting tokens in the recursive view gives exactly the same list as
 reading leaf rows in order.
 
-This result concerns table layout. The row kind and range checks, the
-existence of a single stylesheet root and the correspondence of parser
-leaves to the input stream remain open.
+`valid_body_row` checks a single row before the final EOF and stylesheet
+root. Its start must match the preceding boundary of its subtree. A leaf
+has positive width and no children. A branch ends at its last child's
+boundary. Only a value can be childless, in which case it must be empty
+and follow some input bytes. A nonempty set of children must span bytes.
+This rejects a zero-width block around an empty value, which the Rattle
+checker permits.
+
+The child walk, the existence of a single stylesheet root and the
+correspondence of parser leaves to the input stream remain open.
