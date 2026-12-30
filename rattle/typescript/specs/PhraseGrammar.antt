@@ -641,11 +641,13 @@ expand (annotation-rule {mode} {returned} {a}) eq d kids =
           let x = d.1 k in
           let which : (returned ≡ true) ⊎ (returned ≡ false) = grind only in
           elim which [
-            | inr ordinary ↦ branch annotation-rule eq (annotations.written {q = x.0} ordinary k x.1 (x.3 ordinary))
+            | inr ordinary ↦ branch annotation-rule eq
+                (annotations.written {q = x.0} ordinary k ((terminal-step.advance {a = a}).0 x.1) (x.3 ordinary))
                 (λ g h. kids g (k, inr (ordinary, h)))
             | inl result ↦
                 let h = annotations.extract (x.2 result) in
-                branch annotation-rule eq (annotations.signature {q = x.0} result k x.1 h.0)
+                branch annotation-rule eq
+                    (annotations.signature {q = x.0} result k ((terminal-step.advance {a = a}).0 x.1) h.0)
                     (λ g path. kids g (k, inl (result, rw (← h.1) path)))
           ]
     ]
@@ -942,7 +944,8 @@ collapse annotation-rule (annotations.omitted n same ok) _ =
     node (λ _. (same, ok), λ k. absurd (n k)) (λ _ h. absurd (n h.0))
 collapse (annotation-rule {mode} {returned} {a} {b} {r}) (annotations.written {q} flag k step t) kids =
     let d : AnnotationMode mode returned a b r =
-        (λ n. absurd (n k), λ _. (q, step, λ bad. absurd (grind only (flag, bad)), λ _. t)) in
+        (λ n. absurd (n k), λ _.
+            (q, terminal-step.advance.1 step, λ bad. absurd (grind only (flag, bad)), λ _. t)) in
     node d (λ g h. elim h.1 [
       | inl bad ↦ absurd (grind only (flag, bad.0))
       | inr child ↦ kids g child.1
@@ -950,7 +953,8 @@ collapse (annotation-rule {mode} {returned} {a} {b} {r}) (annotations.written {q
 collapse (annotation-rule {mode} {returned} {a} {b} {r}) (annotations.signature {q} flag k step t) kids =
     let local = annotations.rebuild t in
     let d : AnnotationMode mode returned a b r =
-        (λ n. absurd (n k), λ _. (q, step, λ _. local.0, λ bad. absurd (grind only (flag, bad)))) in
+        (λ n. absurd (n k), λ _.
+            (q, terminal-step.advance.1 step, λ _. local.0, λ bad. absurd (grind only (flag, bad)))) in
     node d (λ g h. elim h.1 [
       | inl child ↦ kids g (rw (← local.1) child.1)
       | inr bad ↦ absurd (grind only (flag, bad.0))

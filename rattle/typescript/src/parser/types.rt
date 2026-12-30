@@ -28,6 +28,7 @@ ghost { use Rattle.seedbed_typescript.specs.SuffixDecision as suffix_test };
 ghost { use Rattle.seedbed_typescript.specs.GenericHead as generic_head };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.AnnotationProduction as typed_annotation };
+ghost { use Rattle.seedbed_typescript.specs.ReturnTypeResult as return_type_result };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.IndexResult as indexed };
 ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
@@ -125,6 +126,7 @@ fn predicate_prefix(p: &Parser) -> bool
 #[total]
 fn parse_return_type(p: &mut Parser) -> Step
     ensures derivation { links.Return p.old p.new result }
+    ensures grammar { return_type_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_fields.Returned 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

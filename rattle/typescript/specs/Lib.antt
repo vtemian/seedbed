@@ -754,6 +754,7 @@ pub mod SignatureModifierCorrespondence
 pub mod FunctionLookahead
 pub mod FunctionLookaheadProof
 pub mod FunctionLookaheadResult
+pub mod ReturnTypeResult
 pub mod TypeSignatureDriver
 pub mod TypeMemberDriver
 pub mod TypeBodyDriver
