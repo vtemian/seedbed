@@ -12,6 +12,7 @@ use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
 
+ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
 ghost { use Rattle.seedbed_python.specs.StringContent as content };
 ghost { use Rattle.seedbed_python.specs.StringContext as context };
 ghost { use Rattle.seedbed_python.specs.StringPairs as pairs };
@@ -1179,6 +1180,7 @@ pub(super) fn parse_fstring_conversion(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures guarded { guarded.Checked guarded.conversion _source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens

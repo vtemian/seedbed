@@ -602,6 +602,7 @@ pub enum PatternRule1 {
 }
 
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
+ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
 
 impl PatternRule1 {
     pub(super) fn parse(
@@ -612,6 +613,7 @@ impl PatternRule1 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures guarded { guarded.Routed (guarded.first self) source.now state.old state.new pos budget result }
         ensures numeric { numeric.Routed (numeric.pattern self) source.now state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
@@ -686,6 +688,7 @@ impl PatternRule2 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures guarded { guarded.Routed (guarded.second self) source.now state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -849,6 +852,7 @@ impl StringRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures guarded { guarded.Routed (guarded.string self) source.now state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -1003,6 +1007,7 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures guarded { guarded.Routed (guarded.key self) source.now state.old state.new pos budget result }
         ensures numeric { numeric.Routed (numeric.key self) source.now state.old state.new pos budget result }
         ensures parameter { param.Routed (param.key self) state.old state.new pos budget result }
         ensures augassign { aug.Routed (aug.key self) state.old state.new pos budget result }

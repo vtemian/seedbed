@@ -1,6 +1,10 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.RuleCall as call
+use Rattle.seedbed_python.specs.RuleTrace as trace
+use Rattle.seedbed_python.specs.GuardedRules as guarded
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.PythonActions as actions
 from Rattle.seedbed_python.specs.ParserInput use Ready, filtered, eof
 from Rattle.seedbed_python.types use
     parser-RuleValue as Raw, tree-NodeId as Id, tree-Tree as Tree, text-TextRange as Span,
@@ -12,9 +16,9 @@ from Rattle.seedbed_python.specs.Grammar use Action, of_fuel, unique
 from Rattle.seedbed_python.specs.Peg use sequence, choice, fatal, hit, miss
 from Rattle.seedbed_python.specs.PegRules use run, lookup, keep
 from Rattle.seedbed_python.specs.PegSyntax use eval
-from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead
+from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead, r_fstring_conversion
 from Rattle.seedbed_python.specs.RuleAgreement use payload, Agrees
-from RattleGenerated.Prelude use List, Option, Some, None, Err, Ok, refl, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, Option, Some, None, Err, Ok, refl, ◌≡◌
 from std.List use [], ◌∷◌, filter_map
 
 abbrev a : Id
@@ -131,3 +135,32 @@ projects_list =
     let yes : call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 6) = (refl, (1, refl)) in
     (yes, λ h. absurd (grind only h.0), λ h. absurd (grind only
       (call.determined (Some public_hit) (hit (ast.nodes [ x, y ]) 6) (hit (ast.nodes [ y, x ]) 6) yes h)))
+
+pub after_bang : (s : List ℕ) (z : Option rt.parser-RuleMatch) →
+    trace.Public s raw r_fstring_conversion (Ok z) →
+    call.Matches z (hit (ast.node (ast.name rt.tree-ExprContext.Load (record { start = 3; end = 6 }))) 6)
+unfolding filter_map
+after_bang s z h =
+    let k = guarded.conversion in
+    let xs = filtered raw in
+    let ok : guarded.Accepts k s xs 0 = (refl, refl) in
+    let checked = (trace.verify s raw (trace.guard k) (Ok z) h (shared_end ast.none).0).1 in
+    let v = ast.node (guarded.node k (guarded.span k xs 0)) in
+    let seen = of_fuel s xs (actions.action s xs) 1 r_fstring_conversion 0 (hit v 2)
+        grind ((guarded.generated s xs 0 k 0).0 ok) in
+    let eq = (language.agrees s xs r_fstring_conversion 0 (hit v 2) grind).0 seen in
+    (checked (hit v 6)).1 (grind only (eq, (shared_end v).2))
+
+abbrev followed : Kind → List Token
+followed k = [
+    record { kind = rt.Name; range = record { start = 0; end = 1 } },
+    record { kind = k; range = record { start = 1; end = 2 } }, eof 2
+]
+
+pub patterns :
+    guarded.Accepts guarded.target [ 97 ] (followed rt.Colon) 0 ×
+    ¬ guarded.Accepts guarded.target [ 97 ] (followed rt.Lpar) 0 ×
+    ¬ guarded.Accepts guarded.target [ 95 ] (followed rt.Colon) 0 ×
+    guarded.Accepts guarded.wildcard [ 95 ] (followed rt.Dot) 0 ×
+    ¬ guarded.Accepts guarded.wildcard [ 95 ] (followed rt.Equal) 0
+patterns = grind
