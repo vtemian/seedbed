@@ -25,7 +25,8 @@ byte policy, recovery decisions and later grammar layers.
 | Body row kinds and ranges | `Spec.CSS.ValidBodyRow` | `valid_body_row` | `boundary_spec`, `shape_spec`, `valid_body_row_spec` | Byte gaps, bounds, trailer kinds, empty values and zero-width wrappers |
 | Body prefix and subtree boundaries | `Spec.CSS.BodyPrefix` | `check_body` | `Layout.children`, `children_spec`, `check_body_spec` | Crossing intervals that pass local checks, invalid indices, wide and deep forests |
 | Structural validation | `Spec.CSS.File` | `check` | `check_spec`, `File.interpret`, `File.trailer` | Empty and recovered files, duplicate and missing trailer rows, uncovered suffix, invalid ranges |
-| Components, rules and declarations | Open | Open | Open | Open |
+| Component boundaries | `Spec.CSS.componentEnds` | Open | `componentEnds_bounds`, `Pairing.Represents.opening`, `plain`, `closing` | Lean examples for mismatches, implicit closes and balanced groups |
+| Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
 
@@ -187,3 +188,22 @@ The checker sees the byte count and rows. It cannot verify token
 spellings or decide whether a recovered file is valid CSS. The proofs
 that a raw parse always passes and that its leaves correspond to the
 input stream remain open.
+
+## Component boundaries
+
+The specification processes tokens in order with a stack of pending
+openers and expected closers. A function opens a parenthesized group.
+A matched opener points just past its closer. An unmatched opener
+points to the end of the token list. All other tokens, including
+mismatched closers, point to the following index. Lean proves every
+endpoint advances and stays within the list.
+
+For example, in `f([)])` the first closing parenthesis leaves the
+bracket open. The next two tokens close the bracket and function.
+In `f([)]` the function stays open until EOF.
+
+The representation proof relates this stack to a single table. Each
+pending opener holds its parent's index or the list length if outermost.
+Closing it replaces the parent index with a forward jump. Decoding the
+table yields the specified boundaries after each of the three operations.
+The Rust implementation and its translation proof remain open.

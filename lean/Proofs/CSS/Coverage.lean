@@ -1,4 +1,5 @@
 import Proofs.CSS.Body
+import Proofs.CSS.Components
 import Proofs.CSS.File
 import Proofs.CSS.Forest
 import Proofs.CSS.Row
@@ -160,6 +161,8 @@ run_cmd do
       ``Spec.CSS.Means.unique, ``Spec.CSS.Means.encode, ``Spec.CSS.Means.full, ``Spec.CSS.Layout.forest,
       ``Spec.CSS.Layout.children, ``body.children_spec,
       ``Spec.CSS.File.interpret, ``Spec.CSS.File.trailer,
+      ``Spec.CSS.componentEnds_bounds, ``Spec.CSS.Pairing.Represents.opening,
+      ``Spec.CSS.Pairing.Represents.plain, ``Spec.CSS.Pairing.Represents.closing,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl
