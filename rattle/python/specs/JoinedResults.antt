@@ -1,0 +1,110 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.StringContent as content
+use Rattle.seedbed_python.specs.StringPairs as pairs
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, constant, ext, elements, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.JoinedActions use actions, build, format, template, values, joinedValues
+from Rattle.seedbed_python.specs.ListActions use Items, gather, nodesOf
+from Rattle.seedbed_python.specs.ListResults use more
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StringPrefix use raw, contains, scan
+from RattleGenerated.Prelude use Bool, List, cond, false, true, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌, append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+mod _ (src : List ℕ) (literal : Bool) where
+  abbrev push : List Node → Node → List Node
+  push acc (constant k s) = cond (content.textIsEmpty src s literal) acc
+      (acc ++ [ constant k (pairs.trimmedRange src s literal) ])
+  push acc (ext ast.joinedStr ns _) = acc ++ elements ns
+  push acc n = acc ++ [ n ]
+
+  push_eq : (acc : List Node) (n : Node) → push acc n ≡ acc ++ values src literal n
+  push_eq acc (constant k s) = grind only (append-nil acc)
+  push_eq _ (ext ast.joinedStr _ _) = refl
+  push_eq _ _ = refl
+
+  unfoldable pub collect : List Node → List Node → List Node
+  collect [] acc = acc
+  collect (n ∷ ns) acc = collect ns (push acc n)
+
+  pub ordered : (ns acc : List Node) → collect ns acc ≡ acc ++ joinedValues src literal ns
+  unfolding collect joinedValues
+  ordered [] acc = sym (append-nil acc)
+  ordered (n ∷ ns) acc =
+      ordered ns (push acc n) ∙
+      ap (λ vs. vs ++ joinedValues src literal ns) (push_eq acc n) ∙
+      append_assoc acc (values src literal n) (joinedValues src literal ns)
+
+  pub append : (ns ms : List Node) →
+      joinedValues src literal (ns ++ ms) ≡ joinedValues src literal ns ++ joinedValues src literal ms
+  unfolding joinedValues
+  append [] ms = refl
+  append (n ∷ ns) ms =
+      ap (λ vs. values src literal n ++ vs) (append ns ms) ∙
+      sym (append_assoc (values src literal n) (joinedValues src literal ns) (joinedValues src literal ms))
+
+  pub captured : (items : Items) (n : Node) →
+      joinedValues src literal (nodesOf (snoc items (val (node n)))) ≡
+          joinedValues src literal (nodesOf items) ++ values src literal n
+  unfolding joinedValues
+  captured items n =
+      ap (joinedValues src literal) (more items n) ∙ append (nodesOf items) [ n ] ∙
+      ap (λ vs. joinedValues src literal (nodesOf items) ++ vs) (append-nil (values src literal n))
+
+abbrev body : ℕ → Items → ℕ → Tree Value
+body i items j = alt 0 (seq (snoc (snoc (snoc nil (tok i)) (many items)) (tok j)))
+
+pub roots : (src : List ℕ) (xs : List Token) (next : Action Value) (p q i j : ℕ) (items : Items) →
+    let run = actions src xs next in
+    let ns = collect src (raw src (tokenSpan xs i)) (nodesOf items) [] in
+    run py.r_fstring p q (body i items j) ≡ node (ext ast.joinedStr (children ns) (extra xs p q)) ×
+    run py.r_tstring p q (body i items j) ≡ node (ext ast.templateStr (children ns) (extra xs p q))
+roots src xs next p q i j items =
+    let h = sym (ordered src (raw src (tokenSpan xs i)) (nodesOf items) []) in
+    (λ k. node (ext ast.joinedStr (children (h k)) (extra xs p q)),
+     λ k. node (ext ast.templateStr (children (h k)) (extra xs p q)))
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev opening : ℕ → ℕ → Token
+opening i j = record { kind = rt.token-TokenKind.FstringStart; range = span i j }
+
+pub prefixes :
+    let src = [ 82, 102, 34, 102, 34, 92, 10, 125, 125, 92, 10 ] in
+    let xs = [ opening 0 3, opening 3 5 ] in
+    let a = constant ast.string (span 5 7) in
+    let b = constant ast.string (span 7 11) in
+    let items = snoc (snoc nil (val (node a))) (val (node b)) in
+    let s = span 2 12 in
+    build format src xs s (body 0 items 1) ≡ node (ext ast.joinedStr (children [ a, b ]) s) ×
+    build template src xs s (body 1 items 0) ≡
+        node (ext ast.templateStr (children [ constant ast.string (span 7 9) ]) s)
+unfolding scan contains gather children joinedValues content.loop pairs.loop
+prefixes = (refl, refl)
+
+pub flatten : (a b : Node) (s : Span) →
+    let child = ext ast.joinedStr (children [ a ]) s in
+    let untouched = ext ast.templateStr (children [ b ]) s in
+    let zero = constant ast.string (span 0 0) in
+    let inner = ext ast.joinedStr (children [ child, zero, a, b ]) s in
+    let items = snoc (snoc (snoc (snoc nil (val (node zero))) (val (node inner))) empty)
+        (val (node untouched)) in
+    let out = children [ child, zero, a, b, untouched ] in
+    build format [] [] s (body 0 items 1) ≡ node (ext ast.joinedStr out s) ×
+    build template [] [] s (body 1 items 0) ≡ node (ext ast.templateStr out s)
+unfolding scan contains gather children elements joinedValues content.loop
+flatten _ _ _ = (refl, refl)
+
+pub emptyAndMalformed : (src : List ℕ) (xs : List Token) (s : Span) →
+    build format src xs s (body 0 nil 1) ≡ node (ext ast.joinedStr ast.nil s) ×
+    build template src xs s (body 0 nil 1) ≡ node (ext ast.templateStr ast.nil s) ×
+    build format src xs s (alt 0 (seq (snoc (snoc nil (tok 0)) (many nil)))) ≡ ast.none ×
+    build template src xs s (alt 0 (seq (snoc (snoc (snoc nil empty) (many nil)) (tok 1)))) ≡ ast.none
+unfolding gather children joinedValues
+emptyAndMalformed _ _ _ = (refl, refl, refl, refl)
