@@ -1,5 +1,5 @@
 use crate::whitespace::space;
-use crate::{Opening, closing_width, html_end, opening};
+use crate::{Opening, closing_width, html_end, opening, read_byte, whitespace_end};
 
 pub enum Kind {
     Html,
@@ -74,9 +74,106 @@ pub fn echo_keyword(source: &[u8], pos: usize) -> bool {
     echo_word(source, pos) && boundary(source, pos + 4)
 }
 
+fn paired(source: &[u8], pos: usize, byte: u8) -> bool {
+    let Some(next) = read_byte(source, pos) else {
+        return false;
+    };
+    next == byte || next == b'='
+}
+
+#[expect(
+    clippy::manual_is_ascii_check,
+    reason = "Aeneas has no model for is_ascii_digit"
+)]
+fn digit(byte: u8) -> bool {
+    matches!(byte, b'0'..=b'9')
+}
+
+#[must_use]
+pub fn next_inside(source: &[u8], pos: usize) -> Option<Token> {
+    if pos >= source.len() {
+        return Some(Token {
+            kind: Kind::Eof,
+            stop: pos,
+        });
+    }
+    if let Some(width) = closing_width(source, pos) {
+        return Some(Token {
+            kind: Kind::CloseTag,
+            stop: pos + width,
+        });
+    }
+    let b = source[pos];
+    let stop = pos + 1;
+    let kind = if b == b'+' {
+        if paired(source, stop, b) {
+            return None;
+        }
+        Kind::Plus
+    } else if b == b'*' {
+        if paired(source, stop, b) {
+            return None;
+        }
+        Kind::Star
+    } else if b == b';' {
+        Kind::Semicolon
+    } else if space(b) {
+        return Some(Token {
+            kind: Kind::Whitespace,
+            stop: whitespace_end(source, pos),
+        });
+    } else if digit(b) && boundary(source, stop) {
+        Kind::Integer
+    } else if echo_keyword(source, pos) {
+        return Some(Token {
+            kind: Kind::Echo,
+            stop: pos + 4,
+        });
+    } else {
+        return None;
+    };
+    Some(Token { kind, stop })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Token, echo_keyword, echo_word, next_outside};
+    use super::{Kind, Token, echo_keyword, echo_word, next_inside, next_outside};
+
+    #[test]
+    fn script_lookahead() {
+        for pair in u16::MIN..=u16::MAX {
+            let [a, b] = pair.to_be_bytes();
+            let token = next_inside(&[0, a, b], 1);
+            match a {
+                b'+' | b'*' => assert_eq!(token.is_some(), a != b && b != b'='),
+                b'0'..=b'9' => assert_eq!(token.is_some(), b" \t\r\n+*;".contains(&b)),
+                b';' => assert!(matches!(token.unwrap().kind, Kind::Semicolon)),
+                b'?' if b == b'>' => assert_eq!(token.unwrap().stop, 3),
+                b' ' | b'\t' | b'\r' | b'\n' => {
+                    assert_eq!(
+                        token.unwrap().stop,
+                        2 + usize::from(b" \t\r\n".contains(&b))
+                    );
+                }
+                _ => assert!(token.is_none()),
+            }
+        }
+    }
+
+    #[test]
+    fn script_endpoints() {
+        let src = b"_EcHo 1+2*3?>\r\n";
+        let mut start = 1;
+        for stop in [5, 6, 7, 8, 9, 10, 11, 15] {
+            assert_eq!(next_inside(src, start).unwrap().stop, stop);
+            start = stop;
+        }
+        for pos in [src.len(), usize::MAX] {
+            let t = next_inside(src, pos).unwrap();
+            assert!(matches!(t.kind, Kind::Eof));
+            assert_eq!(t.stop, pos);
+        }
+    }
 
     #[test]
     fn outside_tokens_end_at_exact_byte_offsets() {

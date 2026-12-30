@@ -11,7 +11,8 @@
 | Script whitespace | Space, tab, CR and LF | `whitespace_end` | [Exact longest run, termination and progress](../lean/Proofs/PHP/Whitespace.lean) | All two-byte prefixes, vertical tab, form feed, EOF and maximum offset |
 | Initial echo keyword | ASCII spelling and fragment boundary | `initial::echo_keyword` | [Exact result and four-byte span](../lean/Proofs/PHP/Echo.lean) | All capitalizations, single-byte substitutions and two-byte suffixes |
 | Initial scan outside PHP | HTML, either opening tag or EOF | `initial::next_outside` | [Exact kind and span, progress and EOF equivalence](../lean/Proofs/PHP/Outside.lean) | Mixed HTML, binary prefix, EOF and maximum offset |
-| Initial scanner | Single digits, plus, star, semicolon, EOF and file scan | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
+| Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
+| Initial file scan | Repeated reads and mode changes | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
 | Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
@@ -60,6 +61,11 @@ The initial Rust token stores its kind and exclusive end. The caller supplies th
 start offset. A layout test bounds the token by two machine words. Outside PHP
 each read before EOF advances within the slice. At or beyond EOF the token has
 zero width at the requested offset.
+
+Of the 65,536 two-byte script inputs, 1,859 start with a token in the initial
+fragment. PHP 8.5.3 matched its expected raw kind and bytes in a separate probe.
+It kept `++`, `+=`, `**` and `*=` intact. The probe also checked each digit
+followed by addition or multiplication in 20 complete files in both modes.
 
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each

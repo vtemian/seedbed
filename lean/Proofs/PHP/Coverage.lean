@@ -1,5 +1,4 @@
-import Proofs.PHP.Echo
-import Proofs.PHP.Outside
+import Proofs.PHP.Inside
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -69,6 +68,19 @@ theorem coverage.next_outside : ∀ (src : Slice U8) (pos : Usize),
       Spec.PHP.Initial.nextOutside ((specSource src).drop pos.val) pos.val ⦄ :=
   @initial.next_outside_spec
 
+theorem coverage.paired : ∀ (src : Slice U8) (pos : Usize) (b : U8),
+    initial.paired src pos b ⦃ r => r = Spec.PHP.Initial.paired b.val ((specSource src).drop pos.val) ⦄ :=
+  @initial.paired_spec
+
+theorem coverage.digit : ∀ b : U8,
+    initial.digit b ⦃ r => r = Spec.PHP.Initial.digit b.val ⦄ :=
+  @initial.digit_spec
+
+theorem coverage.next_inside : ∀ (src : Slice U8) (pos : Usize),
+    initial.next_inside src pos ⦃ r => r.map (initial.specToken pos.val) =
+      Spec.PHP.Initial.nextInside ((specSource src).drop pos.val) pos.val ⦄ :=
+  @initial.next_inside_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -96,7 +108,10 @@ run_cmd do
       (``initial.letter, ``coverage.letter, `Proofs.PHP.Echo),
       (``initial.echo_word, ``coverage.echo_word, `Proofs.PHP.Echo),
       (``initial.echo_keyword, ``coverage.echo_keyword, `Proofs.PHP.Echo),
-      (``initial.next_outside, ``coverage.next_outside, `Proofs.PHP.Outside)] do
+      (``initial.next_outside, ``coverage.next_outside, `Proofs.PHP.Outside),
+      (``initial.paired, ``coverage.paired, `Proofs.PHP.Inside),
+      (``initial.digit, ``coverage.digit, `Proofs.PHP.Inside),
+      (``initial.next_inside, ``coverage.next_inside, `Proofs.PHP.Inside)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -109,7 +124,7 @@ run_cmd do
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
-      ``initial.next_outside_eof] do
+      ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds] do
     checkProof decl
 
 end seedbed_php

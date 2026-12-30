@@ -278,6 +278,26 @@ def read_byte
        ok (some i1)
   else ok none
 
+/-- [seedbed_php::initial::paired]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 77:0-82:1 -/
+def initial.paired
+  (source : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) : Result Bool := do
+  let o ← read_byte source pos
+  match o with
+  | none => ok false
+  | some next => if next = byte
+                 then ok true
+                 else ok (next = 61#u8)
+
+/-- [seedbed_php::initial::digit]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 88:0-90:1 -/
+def initial.digit (byte : Std.U8) : Result Bool := do
+  if 48#u8 <= byte
+  then if byte <= 57#u8
+       then ok true
+       else ok false
+  else ok false
+
 /-- [seedbed_php::whitespace::whitespace_end]: loop 0:
     Source: 'crates/seedbed_php/src/whitespace.rs', lines 7:4-12:5
     Visibility: public -/
@@ -303,5 +323,68 @@ partial_fixpoint
 def whitespace.whitespace_end
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   whitespace.whitespace_end_loop source pos
+
+/-- [seedbed_php::initial::next_inside]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 93:0-136:1
+    Visibility: public -/
+def initial.next_inside
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option initial.Token)
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok (some { kind := initial.Kind.Eof, stop := pos })
+  else
+    let o ← tags.closing_width source pos
+    match o with
+    | none =>
+      let b ← Slice.index_usize source pos
+      let stop ← pos + 1#usize
+      if b = 43#u8
+      then
+        let b1 ← initial.paired source stop b
+        if b1
+        then ok none
+        else ok (some { kind := initial.Kind.Plus, stop })
+      else
+        if b = 42#u8
+        then
+          let b1 ← initial.paired source stop b
+          if b1
+          then ok none
+          else ok (some { kind := initial.Kind.Star, stop })
+        else
+          if b = 59#u8
+          then ok (some { kind := initial.Kind.Semicolon, stop })
+          else
+            let b1 ← whitespace.space b
+            if b1
+            then
+              let i1 ← whitespace.whitespace_end source pos
+              ok (some { kind := initial.Kind.Whitespace, stop := i1 })
+            else
+              let b2 ← initial.digit b
+              if b2
+              then
+                let b3 ← initial.boundary source stop
+                if b3
+                then ok (some { kind := initial.Kind.Integer, stop })
+                else
+                  let b4 ← initial.echo_keyword source pos
+                  if b4
+                  then
+                    let i1 ← pos + 4#usize
+                    ok (some { kind := initial.Kind.Echo, stop := i1 })
+                  else ok none
+              else
+                let b3 ← initial.echo_keyword source pos
+                if b3
+                then
+                  let i1 ← pos + 4#usize
+                  ok (some { kind := initial.Kind.Echo, stop := i1 })
+                else ok none
+    | some width =>
+      let i1 ← pos + width
+      ok (some { kind := initial.Kind.CloseTag, stop := i1 })
 
 end seedbed_php
