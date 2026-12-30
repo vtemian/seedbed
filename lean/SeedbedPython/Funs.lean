@@ -51440,6 +51440,140 @@ def lexer.tokenize
       (alloc.vec.Vec token.Token) (core.convert.FromSame error.LexError)
       residual
 
+/-- [seedbed_python::packed::{impl core::clone::Clone for seedbed_python::packed::TokenRow}::clone]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 7:9-7:14
+    Visibility: public -/
+def packed.TokenRow.Insts.CoreCloneClone.clone
+  (self : packed.TokenRow) : Result packed.TokenRow := do
+  ok self
+
+/-- Trait implementation: [seedbed_python::packed::{impl core::clone::Clone for seedbed_python::packed::TokenRow}]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 7:9-7:14 -/
+@[reducible]
+def packed.TokenRow.Insts.CoreCloneClone : core.clone.Clone packed.TokenRow
+  := {
+  clone := packed.TokenRow.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_python::packed::{impl core::marker::Copy for seedbed_python::packed::TokenRow}]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 7:16-7:20 -/
+@[reducible]
+def packed.TokenRow.Insts.CoreMarkerCopy : core.marker.Copy packed.TokenRow
+  := {
+  cloneInst := packed.TokenRow.Insts.CoreCloneClone
+}
+
+/-- [seedbed_python::packed::narrow]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 19:0-31:1 -/
+def packed.narrow (token : token.Token) : Result (Option packed.TokenRow) := do
+  let r ←
+    core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from
+      token.range.start
+  match r with
+  | core.result.Result.Ok start =>
+    let r1 ←
+      core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from
+        token.range.end
+    match r1 with
+    | core.result.Result.Ok «end» =>
+      ok (some { kind := token.kind, start, «end» })
+    | core.result.Result.Err _ => ok none
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::push]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 48:4-56:5 -/
+def packed.PackedTokens.push
+  (self : packed.PackedTokens) (token : token.Token) :
+  Result packed.PackedTokens
+  := do
+  let b ← alloc.vec.Vec.is_empty self.wide
+  if b
+  then
+    let o ← packed.narrow token
+    match o with
+    | none =>
+      let v ← alloc.vec.Vec.push self.wide token
+      ok { self with wide := v }
+    | some row =>
+      let v ← alloc.vec.Vec.push self.rows row
+      ok { self with rows := v }
+  else let v ← alloc.vec.Vec.push self.wide token
+       ok { self with wide := v }
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::from_tokens]: loop 0:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 41:8-44:9
+    Visibility: public -/
+@[rust_loop]
+def packed.PackedTokens.from_tokens_loop
+  (tokens : Slice token.Token) (buffer : packed.PackedTokens)
+  (index : Std.Usize) :
+  Result packed.PackedTokens
+  := do
+  let i := Slice.len tokens
+  if index < i
+  then
+    let t ← Slice.index_usize tokens index
+    let buffer1 ← packed.PackedTokens.push buffer t
+    let index1 ← index + 1#usize
+    packed.PackedTokens.from_tokens_loop tokens buffer1 index1
+  else ok buffer
+partial_fixpoint
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::from_tokens]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 35:4-46:5
+    Visibility: public -/
+def packed.PackedTokens.from_tokens
+  (tokens : Slice token.Token) : Result packed.PackedTokens := do
+  let i := Slice.len tokens
+  let v := alloc.vec.Vec.with_capacity packed.TokenRow i
+  packed.PackedTokens.from_tokens_loop tokens
+    { rows := v, wide := (alloc.vec.Vec.new token.Token) } 0#usize
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::len]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 59:4-61:5
+    Visibility: public -/
+def packed.PackedTokens.len
+  (self : packed.PackedTokens) : Result Std.Usize := do
+  let i := alloc.vec.Vec.len self.rows
+  let i1 := alloc.vec.Vec.len self.wide
+  i + i1
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::is_empty]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 64:4-66:5
+    Visibility: public -/
+def packed.PackedTokens.is_empty
+  (self : packed.PackedTokens) : Result Bool := do
+  let i ← packed.PackedTokens.len self
+  ok (i = 0#usize)
+
+/-- [seedbed_python::packed::{seedbed_python::packed::PackedTokens}::get]:
+    Source: 'crates/seedbed_python/src/packed.rs', lines 69:4-86:5
+    Visibility: public -/
+def packed.PackedTokens.get
+  (self : packed.PackedTokens) (index : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let i := alloc.vec.Vec.len self.rows
+  if index < i
+  then
+    let row ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        packed.TokenRow) self.rows index
+    let i1 ← parser.action.widen row.start
+    let i2 ← parser.action.widen row.end
+    ok (some { kind := row.kind, range := { start := i1, «end» := i2 } })
+  else
+    let i1 := alloc.vec.Vec.len self.rows
+    let offset ← index - i1
+    let i2 := alloc.vec.Vec.len self.wide
+    if offset < i2
+    then
+      let t ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token)
+          self.wide offset
+      ok (some t)
+    else ok none
+
 /-- [seedbed_python::parser::argument::{impl core::clone::Clone for seedbed_python::parser::argument::KeywordItem}::clone]:
     Source: 'crates/seedbed_python/src/parser/argument.rs', lines 12:9-12:14
     Visibility: public -/

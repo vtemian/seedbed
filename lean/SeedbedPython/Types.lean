@@ -1164,6 +1164,20 @@ inductive lexer.number.Radix where
 | Decimal : lexer.number.Radix
 | Hex : lexer.number.Radix
 
+/-- [seedbed_python::packed::TokenRow]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 8:0-12:1 -/
+structure packed.TokenRow where
+  kind : token.TokenKind
+  start : Std.U32
+  «end» : Std.U32
+
+/-- [seedbed_python::packed::PackedTokens]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 14:0-17:1
+    Visibility: public -/
+structure packed.PackedTokens where
+  rows : alloc.vec.Vec packed.TokenRow
+  wide : alloc.vec.Vec token.Token
+
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 880:0-887:1
     Visibility: public -/
