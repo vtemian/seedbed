@@ -1,0 +1,37 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use text-TextRange as Span, tree-LiteralKind as Kind
+from Rattle.seedbed_python.specs.NumericLiteral use kind, marked, search
+from Rattle.seedbed_python.specs.Numerals use zeros
+from RattleGenerated.Prelude use List, ℕ, true, false, length, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev whole : List ℕ → Kind
+whole s = kind s (span 0 (length s))
+
+pub integers :
+    whole [ 48, 95, 48 ] ≡ rt.tree-LiteralKind.Int ×
+    whole [ 48, 120, 69 ] ≡ rt.tree-LiteralKind.Int ×
+    whole [ 48, 66, 49 ] ≡ rt.tree-LiteralKind.Int ×
+    whole [ 48, 111, 55 ] ≡ rt.tree-LiteralKind.Int ×
+    whole [ 49, 95, 50 ] ≡ rt.tree-LiteralKind.Int
+unfolding zeros search
+integers = (refl, refl, refl, refl, refl)
+
+pub fractions :
+    whole [ 49, 101, 51 ] ≡ rt.tree-LiteralKind.Float ×
+    whole [ 46, 53 ] ≡ rt.tree-LiteralKind.Float ×
+    whole [ 48, 46, 48 ] ≡ rt.tree-LiteralKind.Float ×
+    whole [ 48, 106 ] ≡ rt.tree-LiteralKind.Complex ×
+    whole [ 49, 69, 51, 74 ] ≡ rt.tree-LiteralKind.Complex
+unfolding zeros search
+fractions = (refl, refl, refl, refl, refl)
+
+pub boundaries :
+    let s = [ 46, 49, 69 ] in
+    marked s 1 2 ≡ false × marked s 1 4 ≡ true × marked s 4 2 ≡ false ×
+    kind s (span 1 4) ≡ rt.tree-LiteralKind.Int × kind s (span 1 3) ≡ rt.tree-LiteralKind.Float
+unfolding search
+boundaries = (refl, refl, refl, refl, refl)
