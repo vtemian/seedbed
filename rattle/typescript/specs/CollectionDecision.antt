@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AtomStart use ItemStart, ObjectStart, Import
+from Rattle.seedbed_typescript.specs.AtomDecision use following, look
+from Rattle.seedbed_typescript.specs.CompilerLookahead use StartObjectLiteralMembers
+from Rattle.seedbed_typescript.specs.CompilerOperators use YieldToken, YieldImport
+from Rattle.seedbed_typescript.specs.YieldAgreement use ordinary
+
+abbrev Member : ℕ → Type 0
+Member t = StartObjectLiteralMembers t × ¬ (t ≡ 82) × t ≤ 166
+
+abbrev Extra : ℕ → ℕ → Type 0
+Extra k t = (t ≡ 26) ⊎ (k ≡ 24 × ((t ≡ 25) ⊎ (t ≡ 28)))
+
+abbrev pub Begin : ℕ → Parser → Bool → Type 0
+Begin k p answer =
+    let t = p.token.kind in
+    (k ≡ 20 → ((answer ≡ true) ↔ Member t)) ×
+    (¬ (k ≡ 20) → t ≡ 102 → ((answer ≡ true) ↔ YieldImport (following p))) ×
+    (¬ (k ≡ 20) → ¬ (t ≡ 102) → ((answer ≡ true) ↔ (YieldToken p.no_in t ⊎ Extra k t)))
+
+member : (t : ℕ) → ObjectStart t ↔ Member t
+member t = grind
+
+imports : (n : ℕ) → (Import n ⊎ (n ≡ 25)) ↔ YieldImport n
+imports n = grind
+
+lift : {A B C : Type 0} → (A ↔ B) → (A ⊎ C) ↔ (B ⊎ C)
+lift h =
+    (λ x. elim x [ | inl a ↦ inl (h.0 a) | inr c ↦ inr c ],
+     λ x. elim x [ | inl b ↦ inl (h.1 b) | inr c ↦ inr c ])
+
+then-test : {A B C : Type 0} → (A ↔ B) → (C ↔ A) ↔ (C ↔ B)
+then-test h =
+    (λ x. (λ c. h.0 (x.0 c), λ b. x.1 (h.1 b)),
+     λ x. (λ c. h.1 (x.0 c), λ a. x.1 (h.0 a)))
+
+pub decide : (k : ℕ) (p : Parser) (answer : Bool) → ItemStart k p answer ↔ Begin k p answer
+decide k p answer =
+    let obj = then-test {C = answer ≡ true} (member p.token.kind) in
+    let imp = then-test {C = answer ≡ true} (imports (following p)) in
+    let val = then-test {C = answer ≡ true} (lift {C = Extra k p.token.kind} (ordinary p)) in
+    (λ h. (λ a. obj.0 (h.0 a), λ a b.
+        let n = h.1 a b in imp.0 (rw ((look {p = p} {k = n.0}).0 n.1) n.2),
+        λ a b. val.0 (h.2 a b)),
+     λ h. (λ a. obj.1 (h.0 a), λ a b.
+        (following p, (look {p = p} {k = following p}).1 refl, imp.1 (h.1 a b)),
+        λ a b. val.1 (h.2 a b)))

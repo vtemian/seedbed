@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌
+mod ChainCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, chain, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, equal, read, join
+from Rattle.seedbed_typescript.specs.ChainGrammar cap use Question, Fallback, Suffix, optional-new, property,
+    empty-index, index, non-null, continued, suffix, Prefix, begin, more, prefix, Match, failed, rejected, stalled, done, calls
+use Rattle.seedbed_typescript.specs.ChainRules cap as local
+use Rattle.seedbed_typescript.specs.CollectionCorrespondence cap as lists
+use Rattle.seedbed_typescript.specs.PrimaryCorrespondence cap as atom
+use Rattle.seedbed_typescript.specs.TailCorrespondence cap as tail
+
+question : (ctor : Bool) (p : Parser) (opt : Bool) (q : Parser) → local.Ready ctor p opt q ↔ Question ctor p opt q
+question ctor p opt q = grind only (emission {k = 29} {a = p} {b = q})
+
+fallback : (ctor deco : Bool) (p : Parser) (opt : Bool) (q : Parser) →
+    local.Fallback ctor deco p opt q ↔ Fallback ctor deco p opt q
+fallback ctor deco p opt q =
+    (λ h. ((question ctor p opt q).0 h.0, h.1, h.2, h.3), λ h. ((question ctor p opt q).1 h.0, h.1, h.2, h.3))
+
+extend : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
+    (d : local.Suffix m ctor heritage deco p b r) →
+    (h : Suffix m ctor heritage deco p b r) × Same (suffix h) (local.SuffixCalls d)
+extend (local.optional-new c k e) = (optional-new c k e.0 e.1, equal refl)
+extend {ctor = c} {p} (local.property {opt} {q} {x} {y} d k s t v out) =
+    (property {opt = opt} {q = q} {x = x} {y = y} ((question c p opt q).0 d) k
+        (λ f. (advance {a = q} {b = x}).0 (s f)) t v out, equal refl)
+extend {ctor = c} {p} (local.empty {opt} {q} {x} d k stop err) =
+    (empty-index {opt = opt} {q = q} {x = x} ((question c p opt q).0 d) k.0 k.1
+        ((advance {a = q} {b = x}).0 k.2) stop err.0 err.1, equal refl)
+extend {ctor = c} {p} (local.index {opt} {q} {x} {y} d k ok group out) =
+    let h = lists.grouped group in
+    (index {opt = opt} {q = q} {x = x} {y = y} ((question c p opt q).0 d) k.0 k.1
+        ((advance {a = q} {b = x}).0 k.2) ok h.0 out, equal h.1)
+extend {ctor = c} {p} (local.non-null {q} {x} d k s out) =
+    (non-null {q = q} {x = x} ((question c p false q).0 d) k ((advance {a = q} {b = x}).0 s) out, equal refl)
+extend {ctor = c} {deco} {p} (local.continued {opt} {q} d t) =
+    let h = tail.extract t in (continued {opt = opt} {q = q} ((fallback c deco p opt q).0 d) h.0, h.1)
+
+restore : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
+    (h : Suffix m ctor heritage deco p b r) → Children (suffix h) →
+    (d : local.Suffix m ctor heritage deco p b r) × Same (local.SuffixCalls d) (suffix h)
+restore (optional-new c k eq e) _ = (local.optional-new c k (eq, e), equal refl)
+restore {ctor = c} {p} (property {opt} {q} {x} {y} d k s t v out) _ =
+    (local.property {opt = opt} {q = q} {x = x} {y = y} ((question c p opt q).1 d) k
+        (λ f. (advance {a = q} {b = x}).1 (s f)) t v out, equal refl)
+restore {ctor = c} {p} (empty-index {opt} {q} {x} d n k s stop eq e) _ =
+    (local.empty {opt = opt} {q = q} {x = x} ((question c p opt q).1 d)
+        (n, k, (advance {a = q} {b = x}).1 s) stop (eq, e), equal refl)
+restore {ctor = c} {p} (index {opt} {q} {x} {y} d n k s ok group out) kids =
+    let h = lists.ungroup group kids in
+    (local.index {opt = opt} {q = q} {x = x} {y = y} ((question c p opt q).1 d)
+        (n, k, (advance {a = q} {b = x}).1 s) ok h.0 out, equal h.1)
+restore {ctor = c} {p} (non-null {q} {x} d k s out) _ =
+    (local.non-null {q = q} {x = x} ((question c p false q).1 d) k ((advance {a = q} {b = x}).1 s) out, equal refl)
+restore {ctor = c} {deco} {p} (continued {opt} {q} d t) kids =
+    let h = tail.restore t kids in (local.continued {opt = opt} {q = q} ((fallback c deco p opt q).1 d) h.0, h.1)
+
+forward : {ctor heritage deco : Bool} {a b : Parser} →
+    (d : local.Chain ctor heritage deco a false b (Ok tt)) →
+    (h : Prefix ctor heritage deco a b) × Same (prefix h) (local.ChainCalls d)
+forward {deco = deco} (local.begin d f builds lead depth) =
+    let h = atom.extract deco d in (begin h.0 f builds lead depth, equal h.1)
+forward (local.more d s lt) =
+    let h = forward d in let v = extend s in (more h.0 v.0 lt, join h.1 v.1)
+
+back : {ctor heritage deco : Bool} {a b : Parser} →
+    (h : Prefix ctor heritage deco a b) → Children (prefix h) →
+    (d : local.Chain ctor heritage deco a false b (Ok tt)) × Same (local.ChainCalls d) (prefix h)
+back {deco = deco} (begin h f builds lead depth) kids =
+    let d = atom.restore deco h kids in (local.begin d.0 f builds lead depth, equal d.1)
+back (more h s lt) kids =
+    let d = back h (λ g i. kids g (inl i)) in let v = restore s (λ g i. kids g (inr i)) in
+    (local.more d.0 v.0 lt, join d.1 v.1)
+
+pub extract : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
+    (d : local.Chain ctor heritage deco a true b r) →
+    (h : Match ctor heritage deco a b r) × Same (calls h) (local.ChainCalls d)
+extract {deco = deco} (local.failed d f) =
+    let h = atom.extract deco d in (failed h.0 f, equal h.1)
+extract (local.rejected d s) =
+    let h = forward d in let v = extend s in (rejected h.0 v.0, join h.1 v.1)
+extract (local.stalled d s stuck e) =
+    let h = forward d in let v = extend s in (stalled h.0 v.0 stuck e, join h.1 v.1)
+extract {ctor = c} {deco} (local.done {p} {q} {opt} d test t out) =
+    let h = forward d in let v = tail.extract t in
+    (done h.0 ((fallback c deco p opt q).0 test) v.0 out, join h.1 v.1)
+
+pub replay : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
+    (h : Match ctor heritage deco a b r) → Children (calls h) → Run (chain ctor heritage deco a b r)
+replay {deco = deco} (failed h f) kids =
+    let d = atom.restore deco h kids in node (local.failed d.0 f) (rw d.1 kids)
+replay (rejected h s) kids =
+    let d = back h (λ g i. kids g (inl i)) in let v = restore s (λ g i. kids g (inr i)) in
+    node (local.rejected d.0 v.0) (λ g i. kids g ((read (join d.1 v.1) g).0 i))
+replay (stalled h s stuck e) kids =
+    let d = back h (λ g i. kids g (inl i)) in let v = restore s (λ g i. kids g (inr i)) in
+    node (local.stalled d.0 v.0 stuck e) (λ g i. kids g ((read (join d.1 v.1) g).0 i))
+replay {ctor = c} {deco} (done {p} {q} {opt} h test t out) kids =
+    let d = back h (λ g i. kids g (inl i)) in let v = tail.restore t (λ g i. kids g (inr i)) in
+    node (local.done d.0 ((fallback c deco p opt q).1 test) v.0 out) (λ g i. kids g ((read (join d.1 v.1) g).0 i))

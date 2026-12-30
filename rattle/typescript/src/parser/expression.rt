@@ -648,6 +648,7 @@ fn parse_unary(p: &mut Parser, outer: bool) -> Step
 #[total]
 pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
     ensures derivation { links.Chain false false decorated p.old p.new result }
+    ensures grammar { checked_phrase.Left 256 decorated p.old p.new result }
     ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → chain_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Left p.old p.new }
@@ -973,6 +974,7 @@ fn take_property(p: &mut Parser, m: Mark) -> bool
 #[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
+    ensures grammar { checked_phrase.Chain 256 constructor heritage decorated p.old p.new result }
     ensures target { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_fields.New 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_schema.Target 256 p.old p.new }
     ensures form {
@@ -1003,7 +1005,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
         } else if eat_index(p, decorated, optional) {
             if p.at(CLOSE_BRACKET) {
-                return Err(p.fail(1011));
+                return Err(Diagnostic { code: 1011, offset: p.end });
             }
             grouped(p, CLOSE_BRACKET)?;
             p.finish(m, ELEMENT_ACCESS_EXPRESSION);

@@ -14,7 +14,7 @@ abbrev pub Decision : Parser → Bool → Type 0
 Decision p start =
     (p.line ≡ false × ¬ (p.token.kind ≡ 26) × start ≡ true) ↔ More p
 
-ordinary : (p : Parser) → (ExpressionStart p ↔ YieldToken p.no_in p.token.kind)
+pub ordinary : (p : Parser) → (ExpressionStart p ↔ YieldToken p.no_in p.token.kind)
 ordinary p = grind
 
 pub decide : (p : Parser) (start : Bool) → ItemStart 22 p start → Decision p start

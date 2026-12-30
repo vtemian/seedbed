@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Some, None, Ok, Err, inl, inr, refl, ◌≡◌
+mod PrimaryCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.AtomStart use super-error-at
+from Rattle.seedbed_typescript.specs.AtomDecision use following, peek, look
+from Rattle.seedbed_typescript.specs.PrimaryGrammar cap use report, Match, calls, literal, base, bare-super, super-trial,
+    import-target, meta, dynamic, exhausted, construct, parentheses, collection, function, decorated, class,
+    template, regex, reserved, name, invalid
+use Rattle.seedbed_typescript.specs.PrimaryDecision as decide
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as local
+use Rattle.seedbed_typescript.specs.CollectionCorrespondence cap as lists
+
+diagnostic : (p : Parser) (r : Result Bool Diagnostic) → report p r ≡ super-error-at p r
+diagnostic p (Ok true) = refl
+diagnostic p (Ok false) = refl
+diagnostic p (Err e) = refl
+
+pub extract : (deco : Bool) {ctor : Bool} {a b : Parser} {r : Step} →
+    (d : local.Primary ctor a b r) → (h : Match ctor a b r) × calls deco h ≡ local.PrimaryCalls deco d
+extract _ {a = a} {b} (local.literal k emit) = (literal k ((emission {k = a.token.kind} {a = a} {b = b}).0 emit), refl)
+extract _ {a = a} {b} (local.super k emit d) = (base k ((emission {k = 108} {a = a} {b = b}).0 emit) d.0 d.1, refl)
+extract _ {a = a} (local.super-error {p} k emit None d) =
+    (bare-super {p = p} k ((emission {k = 108} {a = a} {b = p}).0 emit) d.0 d.1.0 d.1.1, refl)
+extract _ {a = a} (local.super-error {p} k emit (Some r) d) =
+    (super-trial {p = p} k ((emission {k = 108} {a = a} {b = p}).0 emit) d.0 r (rw (diagnostic p r) d.1), refl)
+extract _ (local.import-target mode k err) = (import-target mode k err.0 err.1, refl)
+extract _ {a = a} (local.meta {p} {q} {x} k after first second body out) =
+    (meta {p = p} {q = q} {x = x} k ((look {p = a} {k = 25}).0 after)
+        ((advance {a = a} {b = p}).0 first) ((advance {a = p} {b = q}).0 second) body out, refl)
+extract _ {a = a} {b} (local.dynamic {n} k after ok emit) =
+    (dynamic k.0 k.1 (rw ((look {p = a} {k = n}).0 after) ok) ((emission {k = 102} {a = a} {b = b}).0 emit), refl)
+extract _ {a = a} (local.depth (inl d) limit err) =
+    (exhausted (inl ((decide.constructor a).0 d)) limit err.0 err.1, refl)
+extract _ (local.depth (inr k) limit err) = (exhausted (inr k) limit err.0 err.1, refl)
+extract _ {a = a} (local.construct {p} {x} d room step v out) =
+    (construct {p = p} {x = x} ((decide.constructor a).0 d) room ((advance {a = enter a} {b = p}).0 step) v out, refl)
+extract _ {a = a} (local.group {p} {x} k step d out) =
+    let h = lists.grouped d in (parentheses {p = p} {x = x} k ((advance {a = a} {b = p}).0 step) h.0 out, h.1)
+extract _ (local.collection {k} {x} op d out) =
+    let h = lists.extract d in (collection {k = k} {x = x} op h.0 out, h.1)
+extract _ {a = a} (local.function {p} k flag v root) =
+    (function {p = p} ((decide.function a).0 k) ((decide.modifier a p).0 flag) v root, refl)
+extract _ (local.decorated k v root) = (decorated k v root, refl)
+extract _ (local.class k room v root) = (class k room v root, refl)
+extract _ (local.template k v) = (template k v, refl)
+extract _ (local.regex k v) = (regex k v, refl)
+extract _ (local.reserved k err) = (reserved k err.0 err.1, refl)
+extract _ {a = a} {b} {r = Ok _} (local.name {n = n} d ident) =
+    let w = decide.name {a = a} {b = b} {r = Ok tt} {n = n} d ident in (name w.0 w.1, refl)
+extract _ {r = Err _} (local.name d ident) = absurd (grind only (d.0, ident.0))
+extract _ {ctor} {a} (local.invalid {n = n} d (eq, e)) = (invalid (decide.other {ctor = ctor} {a = a} {n = n} d) eq e, refl)
+
+pub restore : (deco : Bool) {ctor : Bool} {a b : Parser} {r : Step} →
+    (h : Match ctor a b r) → Children (calls deco h) → (d : local.Primary ctor a b r) × local.PrimaryCalls deco d ≡ calls deco h
+restore _ {a = a} {b} (literal k emit) _ = (local.literal k ((emission {k = a.token.kind} {a = a} {b = b}).1 emit), refl)
+restore _ {a = a} {b} (base k emit ok skip) _ = (local.super k ((emission {k = 108} {a = a} {b = b}).1 emit) (ok, skip), refl)
+restore _ {a = a} (bare-super {p} k emit bad eq e) _ =
+    (local.super-error {p = p} k ((emission {k = 108} {a = a} {b = p}).1 emit) None (bad, (eq, e)), refl)
+restore _ {a = a} (super-trial {p} k emit ok r e) _ =
+    (local.super-error {p = p} k ((emission {k = 108} {a = a} {b = p}).1 emit) (Some r) (ok, rw (← diagnostic p r) e), refl)
+restore _ (import-target mode k eq e) _ = (local.import-target mode k (eq, e), refl)
+restore _ {a = a} (meta {p} {q} {x} k after first second body out) _ =
+    (local.meta {p = p} {q = q} {x = x} k ((look {p = a} {k = 25}).1 after)
+        ((advance {a = a} {b = p}).1 first) ((advance {a = p} {b = q}).1 second) body out, refl)
+restore _ {a = a} {b} (dynamic k mode ok emit) _ =
+    (local.dynamic {n = following a} (k, mode) ((look {p = a} {k = following a}).1 refl) ok
+        ((emission {k = 102} {a = a} {b = b}).1 emit), refl)
+restore _ {a = a} (exhausted (inl d) limit eq e) _ =
+    (local.depth (inl ((decide.constructor a).1 d)) limit (eq, e), refl)
+restore _ (exhausted (inr k) limit eq e) _ = (local.depth (inr k) limit (eq, e), refl)
+restore _ {a = a} (construct {p} {x} d room step v out) _ =
+    (local.construct {p = p} {x = x} ((decide.constructor a).1 d) room ((advance {a = enter a} {b = p}).1 step) v out, refl)
+restore _ {a = a} (parentheses {p} {x} k step h out) kids =
+    let d = lists.ungroup h kids in (local.group {p = p} {x = x} k ((advance {a = a} {b = p}).1 step) d.0 out, d.1)
+restore _ (collection {k} {x} op h out) _ =
+    let d = lists.restore h in (local.collection {k = k} {x = x} op d.0 out, d.1)
+restore _ {a = a} (function {p} k flag v root) _ =
+    (local.function {p = p} ((decide.function a).1 k) ((decide.modifier a p).1 flag) v root, refl)
+restore _ (decorated k v root) _ = (local.decorated k v root, refl)
+restore _ (class k room v root) _ = (local.class k room v root, refl)
+restore _ (template k v) _ = (local.template k v, refl)
+restore _ (regex k v) _ = (local.regex k v, refl)
+restore _ (reserved k eq e) _ = (local.reserved k (eq, e), refl)
+restore _ {a = a} {b} (name w eq) _ =
+    let d = decide.word {a = a} {b = b} w eq in (local.name {n = peek a} d.0 d.1, refl)
+restore _ {ctor} {a} (invalid d eq e) _ =
+    (local.invalid {n = following a} (decide.unsupported {ctor = ctor} {a = a} d) (eq, e), refl)

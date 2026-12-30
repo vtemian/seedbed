@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, arrow-signature, arrow-probe, arrow, type-arguments, type-parameters, parameter, parameters, doc-value, doc-parameter, template, unary-in, property, probe, operand-in, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, function, method, class, class-member, field, arrow-signature, arrow-probe, arrow, type-arguments, type-parameters, parameter, parameters, doc-value, doc-parameter, template, unary-in, property, probe, operand-in, chain, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
     initialize, binding-variable, variables, variable-statement, precedence, rejected-infix,
     selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
     block, statement, prefix as block-prefix
@@ -101,6 +101,9 @@ use Rattle.seedbed_typescript.specs.InstantiationGrammar cap as inst-spec
 use Rattle.seedbed_typescript.specs.InstantiationCorrespondence cap as inst-proof
 use Rattle.seedbed_typescript.specs.AssignmentGrammar cap as assign-spec
 use Rattle.seedbed_typescript.specs.AssignmentCorrespondence cap as assign-proof
+use Rattle.seedbed_typescript.specs.ChainGrammar cap as chain-spec
+use Rattle.seedbed_typescript.specs.ChainCorrespondence cap as chain-proof
+use Rattle.seedbed_typescript.specs.RequestAgreement as request
 use Rattle.seedbed_typescript.specs.InfixGrammar cap as infix-spec
 use Rattle.seedbed_typescript.specs.InfixCorrespondence cap as infix-proof
 from Rattle.seedbed_typescript.specs.Grammar use Take
@@ -262,6 +265,7 @@ pub data Rule : Goal → Type 0 where
     rejected-rule : {min : ℕ} {a b : Parser} {e : Diagnostic} → Rule (rejected-infix min a b e)
     signature-rule : {async : Bool} {a b : Parser} {r : Step} → Rule (arrow-signature async a b r)
     arrow-probe-rule : {a b : Parser} {r : probe-spec.Output} → Rule (arrow-probe a b r)
+    chain-rule : {ctor heritage deco : Bool} {a b : Parser} {r : Step} → Rule (chain ctor heritage deco a b r)
     assignment-rule : {allow : Bool} {a b : Parser} {r : Step} → Rule (operand-in allow a b r)
     inst-rule : {heritage : Bool} {a b : Parser} {r : inst-spec.Output} → Rule (probe heritage a b r)
     property-rule : {a b : Parser} {r : Step} → Rule (property a b r)
@@ -318,6 +322,7 @@ select (precedence _ _ _) = infix-rule
 select (rejected-infix _ _ _ _) = rejected-rule
 select (arrow-signature _ _ _ _) = signature-rule
 select (arrow-probe _ _ _) = arrow-probe-rule
+select (chain _ _ _ _ _ _) = chain-rule
 select (operand-in _ _ _ _) = assignment-rule
 select (probe _ _ _ _) = inst-rule
 select (property _ _ _) = property-rule
@@ -368,6 +373,7 @@ Body (infix-rule {min} {a} {b}) = infix-spec.Match min a b (Ok tt)
 Body (rejected-rule {min} {a} {b} {e}) = infix-spec.Match min a b (Err e)
 Body (signature-rule {async} {a} {b} {r}) = arrow-spec.Signature async a b r
 Body (arrow-probe-rule {a} {b} {r}) = probe-spec.Match a b r
+Body (chain-rule {ctor} {heritage} {deco} {a} {b} {r}) = chain-spec.Match ctor heritage deco a b r
 Body (assignment-rule {allow} {a} {b} {r}) = assign-spec.Match allow a b r
 Body (inst-rule {heritage} {a} {b} {r}) = inst-spec.Match heritage a b r
 Body (property-rule {a} {b} {r}) = property-spec.Match a b r
@@ -418,6 +424,7 @@ Child infix-rule d = Need (infix-spec.calls d)
 Child rejected-rule d = Need (infix-spec.calls d)
 Child signature-rule d = Need (arrow-spec.requests d)
 Child arrow-probe-rule d = Need (probe-spec.calls d)
+Child chain-rule d = Need (chain-spec.calls d)
 Child assignment-rule d = Need (assign-spec.calls d)
 Child inst-rule d = Need (inst-spec.calls d)
 Child property-rule d = Need (property-spec.calls d)
@@ -521,6 +528,9 @@ expand signature-rule eq d kids =
 expand arrow-probe-rule eq d kids =
     let h = probe-proof.extract d in
     branch arrow-probe-rule eq h.0 (rw h.1 kids)
+expand chain-rule eq d kids =
+    let h = chain-proof.extract d in
+    branch chain-rule eq h.0 (λ g i. kids g ((request.read h.1 g).0 i))
 expand assignment-rule eq d kids =
     let h = assign-proof.extract d in
     branch assignment-rule eq h.0 (rw h.1 kids)
@@ -860,6 +870,7 @@ collapse infix-rule d kids = infix-proof.accept d kids
 collapse rejected-rule d kids = infix-proof.reject d kids
 collapse signature-rule d kids = arrow-proof.restore d kids
 collapse arrow-probe-rule d kids = probe-proof.replay d kids
+collapse chain-rule d kids = chain-proof.replay d kids
 collapse assignment-rule d kids = assign-proof.replay d kids
 collapse inst-rule d kids = inst-proof.replay d kids
 collapse property-rule d kids = property-proof.replay d kids

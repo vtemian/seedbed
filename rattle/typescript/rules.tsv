@@ -47,12 +47,12 @@ arrow_signature	composition	derivation=Links.ArrowSignature,grammar=PhraseResult
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run,grammar=PhraseResult.ArrowBody	ArrowBodyDriver.total
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=BinaryAgreement.Meaning,grammar=PhraseResult.Infix	BinaryDriver.total
 parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning,grammar=PhraseResult.Unary	UnaryDriver.total
-parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left
+parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning,grammar=PhraseResult.Left	DecoratorDriver.left
 parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning,grammar=HeritageResult.Base	HeritageBaseDriver.total
 type_args	composition	derivation=Types.Speculate,run=Links.Run,grammar=PhraseResult.Instantiation	ProbeDriver.total
 parse_tail	composition	derivation=Links.Tail	TailDriver.total
 chain_name	terminal	transition=Atoms.Read	AccessNameProof.total
-parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	ChainDriver.total
+parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target,grammar=PhraseResult.Chain	ChainDriver.total
 grouped	composition	derivation=Links.Group,compiler=PrimaryAgreement.Group	GroupDriver.group
 items	composition	derivation=Links.Items,compiler=ElementAgreement.Meaning	ItemsDriver.total
 parse_property	composition	derivation=Links.Property,compiler=ObjectAgreement.Meaning,grammar=PhraseResult.ObjectProperty	ObjectDriver.total

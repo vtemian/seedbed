@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use Bool, true, false, Ok, Err, ℕ, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod AccessProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue
 from Rattle.seedbed_typescript.specs.ChainRules cap use Finish
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Group, group
@@ -49,7 +49,7 @@ property m opt = same m 212 {f = Name m.first opt} (name m.first opt)
 
 abbrev pub Element : Mark → Action
 Element m mode x b r =
-    (x.token.kind ≡ 24 × b ≡ x × r ≡ Err (issue x.token 1011)) ⊎
+    (x.token.kind ≡ 24 × b ≡ x × r ≡ Err record { code = 1011; offset = x.end }) ⊎
     (¬ (x.token.kind ≡ 24) × Invocation m 213 (Group 24) mode x b r)
 
 pub element : (m : Mark) → Same (Element m)

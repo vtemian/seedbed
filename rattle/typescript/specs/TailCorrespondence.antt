@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod TailCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, probe, type-arguments
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.AtomDecision use look, following
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, equal, join, guard
+from Rattle.seedbed_typescript.specs.TailGrammar cap use Continue, Member, reported, request, Selected,
+    Match, calls, probe-error, required-error, tagged, tag-error, new-optional, new-property, new-index,
+    constructor, call, call-error, missing, dot, instantiate, stop
+use Rattle.seedbed_typescript.specs.CollectionCorrespondence cap as lists
+use Rattle.seedbed_typescript.specs.TailRules cap as local
+
+member : (p : Parser) (answer : Bool) → local.Member p answer ↔ Member p answer
+member p answer =
+    (λ h. (λ hit. let d = h.0 hit in rw ((look {p = p} {k = d.0}).0 d.1) d.2, h.1),
+     λ h. (λ hit. (following p, (look {p = p} {k = following p}).1 refl, h.0 hit), h.1))
+
+error : (ctor opt : Bool) (start : ℕ) (b : Parser) (e d : Diagnostic) →
+    local.Reported ctor opt start b e d ↔ reported ctor opt start b e d
+error ctor opt start b e d =
+    (λ h. (h.0, (member b h.0).0 h.1, h.2), λ h. (h.0, (member b h.0).1 h.1, h.2))
+
+pick : (h t : Bool) (a p : Parser) → Selected h t a → Run (request h t a p) → local.TypeList h t a p
+pick h t a p d run =
+    (λ hit. (d hit, let eq : request h t a p ≡ type-arguments a p (Ok tt) = grind only (hit) in
+        project (rw eq at run)),
+     λ miss. let eq : request h t a p ≡ probe h a p (Ok t) = grind only (miss) in
+        project (rw eq at run))
+
+pub extract : {m : Mark} {ctor heritage opt deco : Bool} {a b : Parser} {r : Continue} →
+    (d : local.Tail m ctor heritage opt deco a b r) →
+    (h : Match m ctor heritage opt deco a b r) × Same (calls h) (local.TailCalls d)
+extract {ctor = ctor} {opt} {a} {b} (local.probe-error {e = e} {d} test _ out) =
+    (probe-error {e = e} test ((error ctor opt a.token.start b e d).0 out), equal refl)
+extract (local.arguments-error test k _) = (required-error (test, k), equal refl)
+extract (local.tagged {p} {args = t} {r = Ok _} l k d) =
+    (tagged {p = p} {x = d.1} {args = t} (λ hit. (l.0 hit).0) k d.0 d.2 d.3, equal refl)
+extract (local.tagged {p} {args = t} {r = Err _} l k d) =
+    (tag-error {p = p} {args = t} (λ hit. (l.0 hit).0) k d, equal refl)
+extract (local.new-optional {args = t} l c k e) = (new-optional {args = t} (λ hit. (l.0 hit).0) c k e, equal refl)
+extract (local.new-property l c k e) = (new-property (λ hit. (l.0 hit).0) c k e, equal refl)
+extract (local.new-index {p} l c u k e) = (new-index {p = p} (λ hit. (l.0 hit).0) c u k e, equal refl)
+extract (local.constructor {p} {args = t} {r = Ok _} l n c k f miss absent d) =
+    (constructor {p = p} {args = t} (λ hit. (l.0 hit).0) n c k f miss absent (λ q. ((d q).0, (lists.extract (d q).1).0)),
+        join (equal refl) (guard (λ q. equal (lists.extract (d q).1).1)))
+extract (local.constructor {p} {args = t} {r = Err _} l n c k f miss absent d) =
+    (constructor {p = p} {args = t} (λ hit. (l.0 hit).0) n c k f miss absent (λ q. (lists.extract (d q)).0),
+        join (equal refl) (guard (λ q. equal (lists.extract (d q)).1)))
+extract (local.call {p} {args = t} {r = Ok _} l c k d) =
+    let x = lists.extract d.2 in
+    (call {p = p} {x = d.1} {args = t} (λ hit. (l.0 hit).0) c k d.0 x.0 d.3, join (equal refl) (equal x.1))
+extract (local.call {p} {args = t} {r = Err _} l c k d) =
+    let x = lists.extract d in
+    (call-error {p = p} {args = t} (λ hit. (l.0 hit).0) c k x.0, join (equal refl) (equal x.1))
+extract (local.missing {p} {args = t} l c n k e) =
+    (missing {p = p} {args = t} (λ hit. (l.0 hit).0) c n k e.0 e.1, equal refl)
+extract {b = b} (local.dot l n c k f d e) = (dot (λ hit. (l.0 hit).0) n c k f ((member b true).0 d) e, equal refl)
+extract (local.instantiate {p} l n c k f d e) =
+    (instantiate {p = p} (λ hit. (l.0 hit).0) n c k f ((member p false).0 d) e, equal refl)
+extract (local.stop {args = t} l n c k f) = (stop {args = t} (λ hit. (l.0 hit).0) n c k f, equal refl)
+
+pub restore : {m : Mark} {ctor heritage opt deco : Bool} {a b : Parser} {r : Continue} →
+    (h : Match m ctor heritage opt deco a b r) → Children (calls h) →
+    (d : local.Tail m ctor heritage opt deco a b r) × Same (local.TailCalls d) (calls h)
+restore {ctor = ctor} {opt} {a} {b} (probe-error {e = e} {d} test out) kids =
+    (local.probe-error {e = e} test (project (kids _ refl)) ((error ctor opt a.token.start b e d).1 out), equal refl)
+restore (required-error test) kids = (local.arguments-error test.0 test.1 (project (kids _ refl)), equal refl)
+restore {heritage = h} {a} (tagged {p} {x} {args = t} l k more v out) kids =
+    (local.tagged {p = p} {args = t} (pick h t a p l (kids _ (inl refl))) k (more, x, v, out), equal refl)
+restore {heritage = h} {a} (tag-error {p} {args = t} l k v) kids =
+    (local.tagged {p = p} {args = t} (pick h t a p l (kids _ (inl refl))) k v, equal refl)
+restore {heritage = h} {a} {b} (new-optional {args = t} l c k e) kids =
+    (local.new-optional {args = t} (pick h t a b l (kids _ refl)) c k e, equal refl)
+restore {heritage = h} {a} {b} (new-property l c k e) kids =
+    (local.new-property (pick h true a b l (kids _ refl)) c k e, equal refl)
+restore {heritage = h} {a} (new-index {p} l c u k e) kids =
+    (local.new-index {p = p} (pick h true a p l (kids _ refl)) c u k e, equal refl)
+restore {heritage = h} {a} (constructor {p} {args = t} {r = Ok _} l n c k f miss absent d) kids =
+    (local.constructor {p = p} {args = t} (pick h t a p l (kids _ (inl refl))) n c k f miss absent
+        (λ q. ((d q).0, (lists.restore (d q).1).0)),
+     join (equal refl) (guard (λ q. equal (lists.restore (d q).1).1)))
+restore {heritage = h} {a} (constructor {p} {args = t} {r = Err _} l n c k f miss absent d) kids =
+    (local.constructor {p = p} {args = t} (pick h t a p l (kids _ (inl refl))) n c k f miss absent
+        (λ q. (lists.restore (d q)).0),
+     join (equal refl) (guard (λ q. equal (lists.restore (d q)).1)))
+restore {heritage = h} {a} (call {p} {x} {args = t} l c k more d out) kids =
+    let v = lists.restore d in
+    (local.call {p = p} {args = t} (pick h t a p l (kids _ (inl refl))) c k (more, x, v.0, out),
+     join (equal refl) (equal v.1))
+restore {heritage = h} {a} (call-error {p} {args = t} l c k d) kids =
+    let v = lists.restore d in
+    (local.call {p = p} {args = t} (pick h t a p l (kids _ (inl refl))) c k v.0, join (equal refl) (equal v.1))
+restore {heritage = h} {a} (missing {p} {args = t} l c n k eq e) kids =
+    (local.missing {p = p} {args = t} (pick h t a p l (kids _ refl)) c n k (eq, e), equal refl)
+restore {heritage = h} {a} {b} (dot l n c k f d e) kids =
+    (local.dot (pick h true a b l (kids _ refl)) n c k f ((member b true).1 d) e, equal refl)
+restore {heritage = h} {a} (instantiate {p} l n c k f d e) kids =
+    (local.instantiate {p = p} (pick h true a p l (kids _ refl)) n c k f ((member p false).1 d) e, equal refl)
+restore {heritage = h} {a} {b} (stop {args = t} l n c k f) kids =
+    (local.stop {args = t} (pick h t a b l (kids _ refl)) n c k f, equal refl)

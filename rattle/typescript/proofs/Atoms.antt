@@ -371,6 +371,56 @@ parser-expression-parse_chain-returns-clause-derivation known =
     links.done {opt = known.take-optional.result} {q = known.borrow-take.new} {x = known.borrow-parse_tail.new}
         known.loop-constructor.invariant.3 (grind) (grind) (grind)
 
+pub parser-expression-parse_chain-returns-then-matches-clause-grammar :
+    needs.parser-expression-parse_chain-returns-then-matches-clause-grammar-goal
+parser-expression-parse_chain-returns-then-matches-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-then-matches-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-parse_primary-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-parse_primary-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-parse_primary-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-then-at-clause-grammar :
+    needs.parser-expression-parse_chain-returns-then-at-clause-grammar-goal
+parser-expression-parse_chain-returns-then-at-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-then-at-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-chain_name-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-chain_name-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-chain_name-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-chain_name-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-then-at-2-clause-grammar :
+    needs.parser-expression-parse_chain-returns-then-at-2-clause-grammar-goal
+parser-expression-parse_chain-returns-then-at-2-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-then-at-2-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-grouped-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-grouped-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-grouped-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-grouped-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-parse_tail-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-parse_tail-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-parse_tail-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-parse_tail-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-progress-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-progress-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-progress-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-progress-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-in_err-progress-2-clause-grammar :
+    needs.parser-expression-parse_chain-returns-in_err-progress-2-clause-grammar-goal
+parser-expression-parse_chain-returns-in_err-progress-2-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-in_err-progress-2-clause-derivation known).1
+
+pub parser-expression-parse_chain-returns-clause-grammar :
+    needs.parser-expression-parse_chain-returns-clause-grammar-goal
+parser-expression-parse_chain-returns-clause-grammar known =
+    checked-phrase.chain-result (parser-expression-parse_chain-returns-clause-derivation known).1
+
 pub parser-expression-items-prove :
     needs.parser-expression-items-prove-goal
 parser-expression-items-prove known =

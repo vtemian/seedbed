@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Result, Bool, cond, eqb, true, false, Ok, Err, ◌&&◌, ◌≡◌, ◌↔◌, ◌≤◌
+mod TailGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.AtomDecision use following
+from Rattle.seedbed_typescript.specs.CollectionGrammar cap use Items
+from Rattle.seedbed_typescript.specs.UnaryGrammar cap use Element
+from Rattle.seedbed_typescript.specs.Goals use Goal, Calls, one, both, guarded, type-arguments, probe, template
+use Rattle.seedbed_typescript.specs.CollectionGrammar cap as lists
+
+abbrev pub Continue : Type 0
+Continue = Result Bool Diagnostic
+
+abbrev pub Forced : Bool → Parser → Type 0
+Forced heritage a = heritage ≡ true × a.token.kind ≡ 30
+
+abbrev pub Selected : Bool → Bool → Parser → Type 0
+Selected heritage applied a = Forced heritage a → applied ≡ true
+
+abbrev pub request : Bool → Bool → Parser → Parser → Goal
+request heritage applied a p =
+    cond (heritage && eqb a.token.kind 30) (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied))
+
+abbrev pub Member : Parser → Bool → Type 0
+Member p answer =
+    (p.token.kind ≡ 29 → ((answer ≡ true) ↔ (80 ≤ following p))) ×
+    (¬ (p.token.kind ≡ 29) → ((answer ≡ true) ↔ (p.token.kind ≡ 25)))
+
+abbrev pub reported : Bool → Bool → ℕ → Parser → Diagnostic → Diagnostic → Type 0
+reported ctor opt start b e d =
+    (dot : Bool) × Member b dot ×
+        d ≡ cond (eqb e.code 1110 && cond opt false (cond ctor (eqb b.token.kind 25) dot))
+            (record { code = 1477; offset = start }) e
+
+abbrev pub Later : Parser → Type 0
+Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)
+
+abbrev pub Arguments : Parser → Parser → Continue → Type 0
+Arguments p b r = p.token.kind ≡ 21 → elim r [
+    | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
+    | Err e ↦ Items 22 p b (Err e)
+  ]
+
+abbrev pub arguments : {p b : Parser} → (r : Continue) → Arguments p b r → Calls
+arguments {p} (Ok _) items = guarded p.token.kind 21 (λ h. lists.calls (items h).1)
+arguments {p} (Err _) items = guarded p.token.kind 21 (λ h. lists.calls (items h))
+
+pub data Match (m : Mark) (ctor heritage opt deco : Bool) (a : Parser) : Parser → Continue → Type 0 where
+    probe-error : {b : Parser} {e d : Diagnostic} → ¬ (Forced heritage a) → reported ctor opt a.token.start b e d →
+        Match m ctor heritage opt deco a b (Err d)
+    required-error : {b : Parser} {e : Diagnostic} → Forced heritage a → Match m ctor heritage opt deco a b (Err e)
+    tagged : {p x b : Parser} {args more : Bool} → Selected heritage args a → Tag p → more ≡ true →
+        Element p x (Ok tt) → b ≡ close m 216 x → Match m ctor heritage opt deco a b (Ok more)
+    tag-error : {p b : Parser} {args : Bool} {e : Diagnostic} → Selected heritage args a → Tag p →
+        Element p b (Err e) → Match m ctor heritage opt deco a b (Err e)
+    new-optional : {b : Parser} {args : Bool} {e : Diagnostic} → Selected heritage args a →
+        ctor ≡ true → b.token.kind ≡ 29 → e ≡ issue b.token 1209 → Match m ctor heritage opt deco a b (Err e)
+    new-property : {b : Parser} {e : Diagnostic} → Selected heritage true a →
+        ctor ≡ true → b.token.kind ≡ 25 → e ≡ record { code = 1477; offset = a.token.start } →
+        Match m ctor heritage opt deco a b (Err e)
+    new-index : {p b : Parser} → Selected heritage true a → ctor ≡ true → deco ≡ false →
+        p.token.kind ≡ 23 → b ≡ close m 234 p → Match m ctor heritage opt deco a b (Ok true)
+    constructor : {p b : Parser} {args : Bool} {r : Continue} → Selected heritage args a → ¬ (Tag p) →
+        ctor ≡ true → ¬ (p.token.kind ≡ 29) → ¬ (args ≡ true × p.token.kind ≡ 25) →
+        ¬ (args ≡ true × deco ≡ false × p.token.kind ≡ 23) →
+        (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) → Arguments p b r → Match m ctor heritage opt deco a b r
+    call : {p x b : Parser} {args more : Bool} → Selected heritage args a → ctor ≡ false → p.token.kind ≡ 21 →
+        more ≡ true → Items 22 p x (Ok tt) → b ≡ close m 214 x → Match m ctor heritage opt deco a b (Ok more)
+    call-error : {p b : Parser} {args : Bool} {e : Diagnostic} → Selected heritage args a → ctor ≡ false →
+        p.token.kind ≡ 21 → Items 22 p b (Err e) → Match m ctor heritage opt deco a b (Err e)
+    missing : {p b : Parser} {args : Bool} {e : Diagnostic} → Selected heritage args a → ctor ≡ false →
+        Later p → opt ≡ true → b ≡ p → e ≡ issue p.token (cond args 1005 1003) → Match m ctor heritage opt deco a b (Err e)
+    dot : {b : Parser} {e : Diagnostic} → Selected heritage true a → Later b → ctor ≡ false →
+        opt ≡ false → heritage ≡ false → Member b true →
+        e ≡ record { code = 1477; offset = a.token.start } → Match m ctor heritage opt deco a b (Err e)
+    instantiate : {p b : Parser} → Selected heritage true a → Later p → ctor ≡ false →
+        opt ≡ false → heritage ≡ false → Member p false →
+        b ≡ close m 234 p → Match m ctor heritage opt deco a b (Ok true)
+    stop : {b : Parser} {args : Bool} → Selected heritage args a → Later b → ctor ≡ false →
+        opt ≡ false → ¬ (args ≡ true × heritage ≡ false) → Match m ctor heritage opt deco a b (Ok false)
+
+abbrev pub calls : {m : Mark} {ctor heritage opt deco : Bool} {a b : Parser} {r : Continue} →
+    Match m ctor heritage opt deco a b r → Calls
+calls {heritage} {a} (probe-error {b} {e} _ _) = one (probe heritage a b (Err e))
+calls {a} (required-error {b} {e} _) = one (type-arguments a b (Err e))
+calls {heritage} {a} (tagged {p} {x} {args} _ _ _ _ _) =
+    both (one (request heritage args a p)) (one (template true p x (Ok tt)))
+calls {heritage} {a} (tag-error {p} {b} {args} {e} _ _ _) =
+    both (one (request heritage args a p)) (one (template true p b (Err e)))
+calls {heritage} {a} (new-optional {b} {args} _ _ _ _) = one (request heritage args a b)
+calls {heritage} {a} (new-property {b} _ _ _ _) = one (request heritage true a b)
+calls {heritage} {a} (new-index {p} _ _ _ _ _) = one (request heritage true a p)
+calls {heritage} {a} (constructor {p} {b} {args} {r} _ _ _ _ _ _ _ d) =
+    both (one (request heritage args a p)) (arguments {p = p} {b = b} r d)
+calls {heritage} {a} (call {p} {args} _ _ _ _ h _) = both (one (request heritage args a p)) (lists.calls h)
+calls {heritage} {a} (call-error {p} {args} _ _ _ h) = both (one (request heritage args a p)) (lists.calls h)
+calls {heritage} {a} (missing {p} {args} _ _ _ _ _ _) = one (request heritage args a p)
+calls {heritage} {a} (dot {b} _ _ _ _ _ _ _) = one (request heritage true a b)
+calls {heritage} {a} (instantiate {p} _ _ _ _ _ _ _) = one (request heritage true a p)
+calls {heritage} {a} (stop {b} {args} _ _ _ _ _) = one (request heritage args a b)
