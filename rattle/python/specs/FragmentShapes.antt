@@ -1,0 +1,42 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.FragmentActions use
+    Form, form, plain, formatMiddle, templateMiddle, formatSpec, templateSpec, conversion
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, atom, ref, next, end
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kString : Syntax Rule expr
+kString = atom (λ t. elim t.kind [ | rt.token-TokenKind.String ↦ true | _ ↦ false ]) false
+abbrev kFstringMiddle : Syntax Rule expr
+kFstringMiddle = atom (λ t. elim t.kind [ | rt.token-TokenKind.FstringMiddle ↦ true | _ ↦ false ]) false
+abbrev kTstringMiddle : Syntax Rule expr
+kTstringMiddle = atom (λ t. elim t.kind [ | rt.token-TokenKind.TstringMiddle ↦ true | _ ↦ false ]) false
+abbrev kExclamation : Syntax Rule expr
+kExclamation = atom (λ t. elim t.kind [ | rt.token-TokenKind.Exclamation ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+
+abbrev either : Syntax Rule expr → Syntax Rule expr → Syntax Rule expr
+either a b = choose (alternative (group (next a end)) (alternative (group (next b end)) none))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax plain = choose (alternative (group (next kString end)) none)
+syntax formatMiddle = either (ref py.r_fstring_replacement_field) kFstringMiddle
+syntax templateMiddle = either (ref py.r_tstring_replacement_field) kTstringMiddle
+syntax formatSpec = either kFstringMiddle (ref py.r_fstring_replacement_field)
+syntax templateSpec = either kTstringMiddle (ref py.r_tstring_format_spec_replacement_field)
+syntax conversion = choose (alternative (group (next kExclamation (next kName end))) none)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub literals : Checked py.r_string plain × Checked py.r_fstring_conversion conversion
+literals = ((refl, refl), (refl, refl))
+
+pub formats : Checked py.r_fstring_middle formatMiddle × Checked py.r_fstring_format_spec formatSpec
+formats = ((refl, refl), (refl, refl))
+
+pub templates : Checked py.r_tstring_middle templateMiddle × Checked py.r_tstring_format_spec templateSpec
+templates = ((refl, refl), (refl, refl))

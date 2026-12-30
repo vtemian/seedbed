@@ -1,0 +1,76 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Value, node, constant
+from Rattle.seedbed_python.specs.AstSpans use tokenSpan
+from Rattle.seedbed_python.specs.FragmentActions use
+    actions, build, plain, formatMiddle, templateMiddle, formatSpec, templateSpec, conversion
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, empty, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StringPrefix use scan, contains, prefixEnd, prefixHas, raw, kind
+from RattleGenerated.Prelude use List, false, true, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev one : ℕ → Tree Value → Tree Value
+one i t = alt i (seq (snoc nil t))
+
+abbrev convert : ℕ → ℕ → Tree Value
+convert i j = alt 0 (seq (snoc (snoc nil (tok i)) (tok j)))
+
+mod _ (src : List ℕ) (xs : List Token) where
+  pub leaves : (i j : ℕ) →
+      let s = tokenSpan xs j in
+      build plain src xs (one 0 (tok j)) ≡ node (constant (kind src s) s) ×
+      build conversion src xs (convert i j) ≡ node (ast.name rt.tree-ExprContext.Load s)
+  leaves _ _ = (refl, refl)
+
+  pub text : (i : ℕ) →
+      let t = node (constant ast.string (tokenSpan xs i)) in
+      build formatMiddle src xs (one 1 (tok i)) ≡ t × build templateMiddle src xs (one 1 (tok i)) ≡ t ×
+      build formatSpec src xs (one 0 (tok i)) ≡ t × build templateSpec src xs (one 0 (tok i)) ≡ t
+  text _ = (refl, refl, refl, refl)
+
+  pub nested : (v : Value) →
+      build formatMiddle src xs (one 0 (val v)) ≡ v × build templateMiddle src xs (one 0 (val v)) ≡ v ×
+      build formatSpec src xs (one 1 (val v)) ≡ v × build templateSpec src xs (one 1 (val v)) ≡ v
+  nested _ = (refl, refl, refl, refl)
+
+  pub malformed : (v : Value) →
+      build formatMiddle src xs (one 0 (tok 0)) ≡ ast.none × build templateSpec src xs (one 0 (val v)) ≡ ast.none ×
+      build plain src xs (one 1 (tok 0)) ≡ ast.none × build conversion src xs (one 0 empty) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl)
+
+abbrev interval : ℕ → ℕ → Span
+interval i j = record { start = i; end = j }
+
+abbrev literal : ℕ → ℕ → Token
+literal i j = record { kind = rt.token-TokenKind.String; range = interval i j }
+
+pub prefixes :
+    prefixEnd [ 122, 65, 66, 114, 39, 39 ] (interval 0 6) ≡ 4 ×
+    prefixHas [ 122, 65, 66, 114, 39, 39 ] (interval 0 6) 98 66 ≡ true ×
+    raw [ 122, 65, 66, 114, 39, 39 ] (interval 0 6) ≡ true ×
+    raw [ 82, 98, 34, 34 ] (interval 0 4) ≡ true ×
+    raw [ 39, 114, 39 ] (interval 0 3) ≡ false × raw [ 97, 82 ] (interval 0 1) ≡ false
+unfolding scan contains
+prefixes = (refl, refl, refl, refl, refl, refl)
+
+pub limits :
+    prefixEnd [ 65, 97, 90, 122 ] (interval 1 4) ≡ 4 ×
+    prefixEnd [ 65, 0, 98 ] (interval 0 3) ≡ 1 ×
+    prefixEnd [ 65, 195, 164, 98 ] (interval 0 4) ≡ 1 ×
+    prefixEnd [ 65, 97 ] (interval 0 6) ≡ 2 × prefixEnd [] (interval 7 3) ≡ 7 ×
+    prefixHas [ 65, 97 ] (interval 0 6) 0 0 ≡ false
+unfolding scan contains
+limits = (refl, refl, refl, refl, refl, refl)
+
+pub constants : (next : Action Value) →
+    let src = [ 82, 98, 39, 39, 32, 39, 66, 39, 32, 66, 39, 39 ] in
+    let run = actions src [ literal 0 4, literal 5 8, literal 9 12 ] next in
+    run py.r_string 0 1 (one 0 (tok 0)) ≡ node (constant ast.bytes (interval 0 4)) ×
+    run py.r_string 1 2 (one 0 (tok 1)) ≡ node (constant ast.string (interval 5 8)) ×
+    run py.r_string 2 3 (one 0 (tok 2)) ≡ node (constant ast.bytes (interval 9 12)) ×
+    run py.r_string 3 4 (one 0 (tok 3)) ≡ node (constant ast.string (interval 0 0))
+unfolding scan contains
+constants _ = (refl, refl, refl, refl)

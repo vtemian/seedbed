@@ -1,0 +1,62 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Value, node, constant
+from Rattle.seedbed_python.specs.AstSpans use tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StringPrefix use kind
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+
+pub data Form : Type 0 where
+    plain : Form
+    formatMiddle : Form
+    templateMiddle : Form
+    formatSpec : Form
+    templateSpec : Form
+    conversion : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.String) = Some plain
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringMiddle) = Some formatMiddle
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringMiddle) = Some templateMiddle
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringFormatSpec) = Some formatSpec
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.TstringFormatSpec) = Some templateSpec
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.FstringConversion) = Some conversion
+form _ = None
+
+abbrev middle : List Token → Tree Value → Value
+middle _ (alt zero (seq (snoc nil (val v)))) = v
+middle xs (alt (suc zero) (seq (snoc nil (tok i)))) = node (constant ast.string (tokenSpan xs i))
+middle _ _ = ast.none
+
+abbrev spec : List Token → Tree Value → Value
+spec xs (alt zero (seq (snoc nil (tok i)))) = node (constant ast.string (tokenSpan xs i))
+spec _ (alt (suc zero) (seq (snoc nil (val v)))) = v
+spec _ _ = ast.none
+
+abbrev pub build : Form → List ℕ → List Token → Tree Value → Value
+build plain src xs (alt zero (seq (snoc nil (tok i)))) =
+    let s = tokenSpan xs i in node (constant (kind src s) s)
+build formatMiddle _ xs t = middle xs t
+build templateMiddle _ xs t = middle xs t
+build formatSpec _ xs t = spec xs t
+build templateSpec _ xs t = spec xs t
+build conversion _ xs (alt zero (seq (snoc (snoc nil (tok _)) (tok i)))) =
+    node (ast.name rt.tree-ExprContext.Load (tokenSpan xs i))
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List ℕ → List Token → Action Value → Action Value
+actions src xs next r p q t = elim (form r) [
+  | Some f ↦ build f src xs t
+  | None ↦ next r p q t
+]
+
+pub selected : (src : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions src xs next r p q t ≡ build f src xs t
+selected src xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (src : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions src xs next r p q t ≡ next r p q t
+unchanged src xs next r other p q t = grind only other
