@@ -180,6 +180,141 @@ def block.block_comment
         | none => ok (core.result.Result.Ok (some (style, stop)))
         | some i => ok (core.result.Result.Err (block.BlockError.BareCr i))
 
+/-- [seedbed_rust::initial::delimiter]:
+    Source: 'crates/seedbed_rust/src/initial.rs', lines 3:0-13:1 -/
+def initial.delimiter (byte : Std.U8) : Result (Option token.TokenKind) := do
+  match byte with
+  | 40#uscalar => ok (some token.TokenKind.OpenParen)
+  | 41#uscalar => ok (some token.TokenKind.CloseParen)
+  | 91#uscalar => ok (some token.TokenKind.OpenBracket)
+  | 93#uscalar => ok (some token.TokenKind.CloseBracket)
+  | 123#uscalar => ok (some token.TokenKind.OpenBrace)
+  | 125#uscalar => ok (some token.TokenKind.CloseBrace)
+  | _ => ok none
+
+/-- [seedbed_rust::word::ascii_word_byte]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 1:0-7:1 -/
+def word.ascii_word_byte (byte : Std.U8) (first : Bool) : Result Bool := do
+  match byte with
+  | 95#uscalar => ok true
+  | _ =>
+    if 65#u8 <= byte
+    then
+      if byte <= 90#u8
+      then ok true
+      else
+        if 97#u8 <= byte
+        then
+          if byte <= 122#u8
+          then ok true
+          else
+            if 48#u8 <= byte
+            then if byte <= 57#u8
+                 then ok (¬ first)
+                 else ok false
+            else ok false
+        else
+          if 48#u8 <= byte
+          then if byte <= 57#u8
+               then ok (¬ first)
+               else ok false
+          else ok false
+    else
+      if 97#u8 <= byte
+      then
+        if byte <= 122#u8
+        then ok true
+        else
+          if 48#u8 <= byte
+          then if byte <= 57#u8
+               then ok (¬ first)
+               else ok false
+          else ok false
+      else
+        if 48#u8 <= byte
+        then if byte <= 57#u8
+             then ok (¬ first)
+             else ok false
+        else ok false
+
+/-- [seedbed_rust::word::ascii_word_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 12:4-18:5
+    Visibility: public -/
+@[rust_loop]
+def word.ascii_word_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Bool) :
+  Result Std.Usize
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let i1 ← Slice.index_usize src pos
+    let b ← word.ascii_word_byte i1 first
+    if b
+    then let pos1 ← pos + 1#usize
+         word.ascii_word_end_loop src pos1 false
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::word::ascii_word_end]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 10:0-20:1
+    Visibility: public -/
+@[reducible]
+def word.ascii_word_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  word.ascii_word_end_loop src pos true
+
+/-- [seedbed_rust::whitespace::whitespace]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
+def whitespace.whitespace (value : Std.U32) : Result Bool := do
+  if 9#u32 <= value
+  then
+    if value <= 13#u32
+    then ok true
+    else
+      match value with
+      | 32#uscalar => ok true
+      | 133#uscalar => ok true
+      | _ =>
+        if 8206#u32 <= value
+        then
+          if value <= 8207#u32
+          then ok true
+          else
+            if 8232#u32 <= value
+            then if value <= 8233#u32
+                 then ok true
+                 else ok false
+            else ok false
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+  else
+    match value with
+    | 32#uscalar => ok true
+    | 133#uscalar => ok true
+    | _ =>
+      if 8206#u32 <= value
+      then
+        if value <= 8207#u32
+        then ok true
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+      else
+        if 8232#u32 <= value
+        then if value <= 8233#u32
+             then ok true
+             else ok false
+        else ok false
+
 /-- [seedbed_rust::input::read_byte]:
     Source: 'crates/seedbed_rust/src/input.rs', lines 8:0-17:1 -/
 def input.read_byte
@@ -191,15 +326,6 @@ def input.read_byte
     let i2 ← pos + 1#usize
     ok (some { value := i1, next := i2 })
   else ok none
-
-/-- [seedbed_rust::input::utf8::tail_byte]:
-    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 3:0-8:1 -/
-def input.utf8.tail_byte
-  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
-  let o ← input.read_byte src pos
-  match o with
-  | none => ok 0#u8
-  | some step => ok step.value
 
 /-- [seedbed_rust::input::utf8::continuation]:
     Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 10:0-12:1 -/
@@ -240,6 +366,15 @@ def input.utf8.second_allowed
          else ok false
     else ok false
   | _ => input.utf8.continuation byte
+
+/-- [seedbed_rust::input::utf8::tail_byte]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 3:0-8:1 -/
+def input.utf8.tail_byte
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
+  let o ← input.read_byte src pos
+  match o with
+  | none => ok 0#u8
+  | some step => ok step.value
 
 /-- [seedbed_rust::input::utf8::decode_at]:
     Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 26:0-60:1
@@ -315,72 +450,6 @@ def input.utf8.decode_at
         else ok none
       else ok none
 
-/-- [seedbed_rust::input::utf8::validate_utf8]: loop 0:
-    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 64:4-71:1
-    Visibility: public -/
-@[rust_loop]
-def input.utf8.validate_utf8_loop
-  (src : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result Unit Std.Usize)
-  := do
-  let i := Slice.len src
-  if pos < i
-  then
-    let o ← input.utf8.decode_at src pos
-    match o with
-    | none => ok (core.result.Result.Err pos)
-    | some p =>
-      let (_, width) := p
-      let pos1 ← pos + width
-      input.utf8.validate_utf8_loop src pos1
-  else ok (core.result.Result.Ok ())
-partial_fixpoint
-
-/-- [seedbed_rust::input::utf8::validate_utf8]:
-    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 62:0-71:1
-    Visibility: public -/
-@[reducible]
-def input.utf8.validate_utf8
-  (src : Slice Std.U8) : Result (core.result.Result Unit Std.Usize) := do
-  input.utf8.validate_utf8_loop src 0#usize
-
-/-- [seedbed_rust::input::normalized_byte]:
-    Source: 'crates/seedbed_rust/src/input.rs', lines 20:0-33:1
-    Visibility: public -/
-def input.normalized_byte
-  (src : Slice Std.U8) (pos : Std.Usize) : Result (Option input.ByteStep) := do
-  let o ← input.read_byte src pos
-  match o with
-  | none => ok none
-  | some first =>
-    if first.value = 13#u8
-    then
-      let o1 ← input.read_byte src first.next
-      match o1 with
-      | none => ok o
-      | some second => if second.value = 10#u8
-                       then ok o1
-                       else ok o
-    else ok o
-
-/-- [seedbed_rust::input::source_start]:
-    Source: 'crates/seedbed_rust/src/input.rs', lines 35:0-45:1
-    Visibility: public -/
-def input.source_start
-  (src : Slice Std.U8) : Result (core.result.Result Std.Usize Std.Usize) := do
-  let r ← input.utf8.validate_utf8 src
-  match r with
-  | core.result.Result.Ok _ =>
-    let o ← input.utf8.decode_at src 0#usize
-    match o with
-    | none => ok (core.result.Result.Ok 0#usize)
-    | some p =>
-      let (value, width) := p
-      if value = 65279#u32
-      then ok (core.result.Result.Ok width)
-      else ok (core.result.Result.Ok 0#usize)
-  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
-
 /-- [seedbed_rust::input::read_character]:
     Source: 'crates/seedbed_rust/src/input.rs', lines 47:0-62:1
     Visibility: public -/
@@ -408,6 +477,72 @@ def input.read_character
           then ok (core.result.Result.Ok (some (10#u32, byte.next)))
           else ok (core.result.Result.Ok (some (value, next)))
       else ok (core.result.Result.Ok (some (value, next)))
+
+/-- [seedbed_rust::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 9:4-14:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) : Result Std.Usize := do
+  let r ← input.read_character src pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok pos
+    | some p =>
+      let (value, next) := p
+      let b ← whitespace.whitespace value
+      if b
+      then whitespace.whitespace_end_loop next src
+      else ok pos
+  | core.result.Result.Err _ => ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 8:0-16:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop pos src
+
+/-- [seedbed_rust::line::line_style]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 30:0-40:1 -/
+def line.line_style
+  (src : Slice Std.U8) (body : Std.Usize) : Result line.CommentStyle := do
+  let o ← line.after_byte src body 33#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok line.CommentStyle.Inner
+  else
+    let o1 ← line.after_byte src body 47#u8
+    match o1 with
+    | none => ok line.CommentStyle.Ordinary
+    | some next =>
+      let o2 ← line.after_byte src next 47#u8
+      let b1 := core.option.Option.is_none o2
+      if b1
+      then ok line.CommentStyle.Outer
+      else ok line.CommentStyle.Ordinary
+
+/-- [seedbed_rust::input::normalized_byte]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 20:0-33:1
+    Visibility: public -/
+def input.normalized_byte
+  (src : Slice Std.U8) (pos : Std.Usize) : Result (Option input.ByteStep) := do
+  let o ← input.read_byte src pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value = 13#u8
+    then
+      let o1 ← input.read_byte src first.next
+      match o1 with
+      | none => ok o
+      | some second => if second.value = 10#u8
+                       then ok o1
+                       else ok o
+    else ok o
 
 /-- [seedbed_rust::line::line_end]: loop 0:
     Source: 'crates/seedbed_rust/src/line.rs', lines 4:4-14:1
@@ -442,25 +577,6 @@ def line.line_end
   := do
   line.line_end_loop pos src doc
 
-/-- [seedbed_rust::line::line_style]:
-    Source: 'crates/seedbed_rust/src/line.rs', lines 30:0-40:1 -/
-def line.line_style
-  (src : Slice Std.U8) (body : Std.Usize) : Result line.CommentStyle := do
-  let o ← line.after_byte src body 33#u8
-  let b := core.option.Option.is_some o
-  if b
-  then ok line.CommentStyle.Inner
-  else
-    let o1 ← line.after_byte src body 47#u8
-    match o1 with
-    | none => ok line.CommentStyle.Ordinary
-    | some next =>
-      let o2 ← line.after_byte src next 47#u8
-      let b1 := core.option.Option.is_none o2
-      if b1
-      then ok line.CommentStyle.Outer
-      else ok line.CommentStyle.Ordinary
-
 /-- [seedbed_rust::line::line_comment]:
     Source: 'crates/seedbed_rust/src/line.rs', lines 42:0-54:1
     Visibility: public -/
@@ -489,83 +605,128 @@ def line.line_comment
         ok (core.result.Result.Ok (some (style, stop)))
       | core.result.Result.Err «at» => ok (core.result.Result.Err «at»)
 
-/-- [seedbed_rust::whitespace::whitespace]:
-    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
-def whitespace.whitespace (value : Std.U32) : Result Bool := do
-  if 9#u32 <= value
-  then
-    if value <= 13#u32
-    then ok true
-    else
-      match value with
-      | 32#uscalar => ok true
-      | 133#uscalar => ok true
-      | _ =>
-        if 8206#u32 <= value
-        then
-          if value <= 8207#u32
-          then ok true
-          else
-            if 8232#u32 <= value
-            then if value <= 8233#u32
-                 then ok true
-                 else ok false
-            else ok false
-        else
-          if 8232#u32 <= value
-          then if value <= 8233#u32
-               then ok true
-               else ok false
-          else ok false
+/-- [seedbed_rust::trivia::scan_trivia]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 6:0-32:1
+    Visibility: public -/
+def trivia.scan_trivia
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (token.TokenKind × Std.Usize))
+    token.LexError)
+  := do
+  let stop ← whitespace.whitespace_end src pos
+  if stop != pos
+  then ok (core.result.Result.Ok (some (token.TokenKind.Whitespace, stop)))
   else
-    match value with
-    | 32#uscalar => ok true
-    | 133#uscalar => ok true
-    | _ =>
-      if 8206#u32 <= value
-      then
-        if value <= 8207#u32
-        then ok true
-        else
-          if 8232#u32 <= value
-          then if value <= 8233#u32
-               then ok true
-               else ok false
-          else ok false
-      else
-        if 8232#u32 <= value
-        then if value <= 8233#u32
-             then ok true
-             else ok false
-        else ok false
+    let r ← line.line_comment src pos
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none =>
+        let r1 ← block.block_comment src pos
+        match r1 with
+        | core.result.Result.Ok o1 =>
+          match o1 with
+          | none => ok (core.result.Result.Ok none)
+          | some p =>
+            let (style, next) := p
+            ok (core.result.Result.Ok (some (token.TokenKind.Block style,
+              next)))
+        | core.result.Result.Err be =>
+          match be with
+          | block.BlockError.Unterminated style i =>
+            let i1 := Slice.len src
+            ok (core.result.Result.Err
+              {
+                issue := (token.LexIssue.Unterminated style),
+                start := i,
+                stop := i1
+              })
+          | block.BlockError.BareCr i =>
+            let i1 ← i + 1#usize
+            ok (core.result.Result.Err
+              { issue := token.LexIssue.BareCr, start := i, stop := i1 })
+      | some p =>
+        let (style, next) := p
+        ok (core.result.Result.Ok (some (token.TokenKind.Line style, next)))
+    | core.result.Result.Err i =>
+      let i1 ← i + 1#usize
+      ok (core.result.Result.Err
+        { issue := token.LexIssue.BareCr, start := i, stop := i1 })
 
-/-- [seedbed_rust::whitespace::whitespace_end]: loop 0:
-    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 9:4-14:5
+/-- [seedbed_rust::initial::scan_initial]:
+    Source: 'crates/seedbed_rust/src/initial.rs', lines 15:0-31:1
+    Visibility: public -/
+def initial.scan_initial
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (token.TokenKind × Std.Usize))
+    token.LexError)
+  := do
+  let i := Slice.len src
+  if pos >= i
+  then
+    let i1 := Slice.len src
+    if pos = i1
+    then ok (core.result.Result.Ok (some (token.TokenKind.Eof, pos)))
+    else ok (core.result.Result.Ok none)
+  else
+    let i1 ← Slice.index_usize src pos
+    let o ← initial.delimiter i1
+    match o with
+    | none =>
+      let stop ← word.ascii_word_end src pos
+      if stop = pos
+      then trivia.scan_trivia src pos
+      else ok (core.result.Result.Ok (some (token.TokenKind.Word, stop)))
+    | some kind =>
+      let i2 ← pos + 1#usize
+      ok (core.result.Result.Ok (some (kind, i2)))
+
+/-- [seedbed_rust::input::utf8::validate_utf8]: loop 0:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 64:4-71:1
     Visibility: public -/
 @[rust_loop]
-def whitespace.whitespace_end_loop
-  (pos : Std.Usize) (src : Slice Std.U8) : Result Std.Usize := do
-  let r ← input.read_character src pos
-  match r with
-  | core.result.Result.Ok o =>
+def input.utf8.validate_utf8_loop
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Unit Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let o ← input.utf8.decode_at src pos
     match o with
-    | none => ok pos
+    | none => ok (core.result.Result.Err pos)
     | some p =>
-      let (value, next) := p
-      let b ← whitespace.whitespace value
-      if b
-      then whitespace.whitespace_end_loop next src
-      else ok pos
-  | core.result.Result.Err _ => ok pos
+      let (_, width) := p
+      let pos1 ← pos + width
+      input.utf8.validate_utf8_loop src pos1
+  else ok (core.result.Result.Ok ())
 partial_fixpoint
 
-/-- [seedbed_rust::whitespace::whitespace_end]:
-    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 8:0-16:1
+/-- [seedbed_rust::input::utf8::validate_utf8]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 62:0-71:1
     Visibility: public -/
 @[reducible]
-def whitespace.whitespace_end
-  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  whitespace.whitespace_end_loop pos src
+def input.utf8.validate_utf8
+  (src : Slice Std.U8) : Result (core.result.Result Unit Std.Usize) := do
+  input.utf8.validate_utf8_loop src 0#usize
+
+/-- [seedbed_rust::input::source_start]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 35:0-45:1
+    Visibility: public -/
+def input.source_start
+  (src : Slice Std.U8) : Result (core.result.Result Std.Usize Std.Usize) := do
+  let r ← input.utf8.validate_utf8 src
+  match r with
+  | core.result.Result.Ok _ =>
+    let o ← input.utf8.decode_at src 0#usize
+    match o with
+    | none => ok (core.result.Result.Ok 0#usize)
+    | some p =>
+      let (value, width) := p
+      if value = 65279#u32
+      then ok (core.result.Result.Ok width)
+      else ok (core.result.Result.Ok 0#usize)
+  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
 
 /-- [seedbed_rust::trivia::trivia_step]:
     Source: 'crates/seedbed_rust/src/trivia.rs', lines 34:0-46:1 -/
@@ -728,126 +889,5 @@ def token.token_span
     if start > t.stop
     then ok none
     else ok (some (start, t.stop))
-
-/-- [seedbed_rust::trivia::scan_trivia]:
-    Source: 'crates/seedbed_rust/src/trivia.rs', lines 6:0-32:1
-    Visibility: public -/
-def trivia.scan_trivia
-  (src : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option (token.TokenKind × Std.Usize))
-    token.LexError)
-  := do
-  let stop ← whitespace.whitespace_end src pos
-  if stop != pos
-  then ok (core.result.Result.Ok (some (token.TokenKind.Whitespace, stop)))
-  else
-    let r ← line.line_comment src pos
-    match r with
-    | core.result.Result.Ok o =>
-      match o with
-      | none =>
-        let r1 ← block.block_comment src pos
-        match r1 with
-        | core.result.Result.Ok o1 =>
-          match o1 with
-          | none => ok (core.result.Result.Ok none)
-          | some p =>
-            let (style, next) := p
-            ok (core.result.Result.Ok (some (token.TokenKind.Block style,
-              next)))
-        | core.result.Result.Err be =>
-          match be with
-          | block.BlockError.Unterminated style i =>
-            let i1 := Slice.len src
-            ok (core.result.Result.Err
-              {
-                issue := (token.LexIssue.Unterminated style),
-                start := i,
-                stop := i1
-              })
-          | block.BlockError.BareCr i =>
-            let i1 ← i + 1#usize
-            ok (core.result.Result.Err
-              { issue := token.LexIssue.BareCr, start := i, stop := i1 })
-      | some p =>
-        let (style, next) := p
-        ok (core.result.Result.Ok (some (token.TokenKind.Line style, next)))
-    | core.result.Result.Err i =>
-      let i1 ← i + 1#usize
-      ok (core.result.Result.Err
-        { issue := token.LexIssue.BareCr, start := i, stop := i1 })
-
-/-- [seedbed_rust::word::ascii_word_byte]:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 1:0-7:1 -/
-def word.ascii_word_byte (byte : Std.U8) (first : Bool) : Result Bool := do
-  match byte with
-  | 95#uscalar => ok true
-  | _ =>
-    if 65#u8 <= byte
-    then
-      if byte <= 90#u8
-      then ok true
-      else
-        if 97#u8 <= byte
-        then
-          if byte <= 122#u8
-          then ok true
-          else
-            if 48#u8 <= byte
-            then if byte <= 57#u8
-                 then ok (¬ first)
-                 else ok false
-            else ok false
-        else
-          if 48#u8 <= byte
-          then if byte <= 57#u8
-               then ok (¬ first)
-               else ok false
-          else ok false
-    else
-      if 97#u8 <= byte
-      then
-        if byte <= 122#u8
-        then ok true
-        else
-          if 48#u8 <= byte
-          then if byte <= 57#u8
-               then ok (¬ first)
-               else ok false
-          else ok false
-      else
-        if 48#u8 <= byte
-        then if byte <= 57#u8
-             then ok (¬ first)
-             else ok false
-        else ok false
-
-/-- [seedbed_rust::word::ascii_word_end]: loop 0:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 12:4-18:5
-    Visibility: public -/
-@[rust_loop]
-def word.ascii_word_end_loop
-  (src : Slice Std.U8) (pos : Std.Usize) (first : Bool) :
-  Result Std.Usize
-  := do
-  let i := Slice.len src
-  if pos < i
-  then
-    let i1 ← Slice.index_usize src pos
-    let b ← word.ascii_word_byte i1 first
-    if b
-    then let pos1 ← pos + 1#usize
-         word.ascii_word_end_loop src pos1 false
-    else ok pos
-  else ok pos
-partial_fixpoint
-
-/-- [seedbed_rust::word::ascii_word_end]:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 10:0-20:1
-    Visibility: public -/
-@[reducible]
-def word.ascii_word_end
-  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  word.ascii_word_end_loop src pos true
 
 end seedbed_rust

@@ -1,5 +1,6 @@
 import Proofs.Rust.Block
 import Proofs.Rust.Character
+import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
@@ -187,6 +188,15 @@ theorem coverage.ascii_word_end : ∀ (src : Slice U8) (pos : Usize),
       r.val = Spec.Rust.asciiWordEnd (specSource src) pos.val true ⦄ :=
   @word.ascii_word_end_spec
 
+theorem coverage.delimiter : ∀ (byte : U8),
+    initial.delimiter byte ⦃ r => r.map token.specKind = Spec.Rust.delimiter byte.val ⦄ :=
+  @initial.delimiter_spec
+
+theorem coverage.scan_initial : ∀ (src : Slice U8) (pos : Usize),
+    initial.scan_initial src pos ⦃ r =>
+      token.specScan pos r = Spec.Rust.scanInitial (specSource src) pos.val ⦄ :=
+  @initial.scan_initial_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -197,6 +207,13 @@ structure Evidence where
   spec : Lean.Name
   correspondence : Option Correspondence
   tests : List String
+
+def delimiters : List Evidence :=
+  ["PUNCTUATION.31", "PUNCTUATION.32", "PUNCTUATION.46", "PUNCTUATION.47",
+   "PUNCTUATION.49", "PUNCTUATION.51"].map fun key =>
+    ⟨key, ``Spec.Rust.delimiter,
+     some ⟨``initial.delimiter, `Proofs.Rust.Initial, ``coverage.delimiter⟩,
+     ["initial::tests::six_delimiters"]⟩
 
 def lineComments : List Evidence :=
   ["COMMENT.1", "COMMENT.2", "COMMENT.3",
@@ -332,8 +349,13 @@ def evidence : List Evidence := [
     ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩,
   ⟨"helper.ascii_word_end", ``Spec.Rust.asciiWordEnd,
     some ⟨``word.ascii_word_end, `Proofs.Rust.Word, ``coverage.ascii_word_end⟩,
-    ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩
-] ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++ (List.range 11).map fun i =>
+    ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩,
+  ⟨"helper.scan_initial", ``Spec.Rust.scanInitial,
+    some ⟨``initial.scan_initial, `Proofs.Rust.Initial, ``coverage.scan_initial⟩,
+    ["initial::tests::six_delimiters", "initial::tests::function_tokens_through_eof",
+     "initial::tests::misses_and_comment_errors"]⟩
+] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
+  (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩

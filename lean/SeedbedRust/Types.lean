@@ -37,13 +37,6 @@ inductive block.BlockError where
 | Unterminated : line.CommentStyle → Std.Usize → block.BlockError
 | BareCr : Std.Usize → block.BlockError
 
-/-- [seedbed_rust::input::ByteStep]
-    Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
-    Visibility: public -/
-structure input.ByteStep where
-  value : Std.U8
-  next : Std.Usize
-
 /-- [seedbed_rust::token::TokenKind]
     Source: 'crates/seedbed_rust/src/token.rs', lines 3:0-17:1
     Visibility: public -/
@@ -63,12 +56,12 @@ inductive token.TokenKind where
 | CloseBrace : token.TokenKind
 | Eof : token.TokenKind
 
-/-- [seedbed_rust::token::Token]
-    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+/-- [seedbed_rust::input::ByteStep]
+    Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
     Visibility: public -/
-structure token.Token where
-  kind : token.TokenKind
-  stop : Std.U32
+structure input.ByteStep where
+  value : Std.U8
+  next : Std.Usize
 
 /-- [seedbed_rust::token::LexIssue]
     Source: 'crates/seedbed_rust/src/token.rs', lines 24:0-27:1
@@ -85,5 +78,12 @@ structure token.LexError where
   issue : token.LexIssue
   start : Std.Usize
   stop : Std.Usize
+
+/-- [seedbed_rust::token::Token]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  stop : Std.U32
 
 end seedbed_rust
