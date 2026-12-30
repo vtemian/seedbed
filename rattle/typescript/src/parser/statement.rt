@@ -10,6 +10,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
 ghost { use Rattle.seedbed_typescript.specs.SpecifierResult as specifier_result };
 ghost { use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import_clause_result };
+ghost { use Rattle.seedbed_typescript.specs.ExportBindingCorrespondence as export_binding };
 ghost { use Rattle.seedbed_typescript.specs.AliasResult as alias_result };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
@@ -1216,6 +1217,7 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn export_bindings(p: &mut Parser) -> Step
     ensures derivation { modules.ExportBindings p.old p.new result }
+    ensures grammar { export_binding.Bindings p.old p.new result }
     ensures compiler { result ≡ Ok tt → export_fields.Group 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }

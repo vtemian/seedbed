@@ -736,6 +736,8 @@ pub mod AliasCorrespondence
 pub mod AliasResult
 pub mod ImportGrammar
 pub mod ImportCorrespondence
+pub mod ExportBindingGrammar
+pub mod ExportBindingCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver

@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.ModuleLookaheadProof as module-start
 use Rattle.seedbed_typescript.specs.SpecifierResult as specifier-result
 use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import-clause
+use Rattle.seedbed_typescript.specs.ExportBindingCorrespondence as export-binding
 use Rattle.seedbed_typescript.specs.AliasResult as alias-result
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
@@ -945,6 +946,31 @@ pub parser-statement-export_bindings-returns-clause-derivation :
     needs.parser-statement-export_bindings-returns-clause-derivation-goal
 parser-statement-export_bindings-returns-clause-derivation known =
     rw known.end-p (m.reexport known.prove (grind))
+
+pub parser-statement-export_bindings-returns-then-not-eat-clause-grammar :
+    needs.parser-statement-export_bindings-returns-then-not-eat-clause-grammar-goal
+parser-statement-export_bindings-returns-then-not-eat-clause-grammar known =
+    export-binding.bindings (parser-statement-export_bindings-returns-then-not-eat-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-then-at-clause-grammar :
+    needs.parser-statement-export_bindings-returns-then-at-clause-grammar-goal
+parser-statement-export_bindings-returns-then-at-clause-grammar known =
+    export-binding.bindings (parser-statement-export_bindings-returns-then-at-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-in_err-module_name-clause-grammar :
+    needs.parser-statement-export_bindings-returns-in_err-module_name-clause-grammar-goal
+parser-statement-export_bindings-returns-in_err-module_name-clause-grammar known =
+    export-binding.bindings (parser-statement-export_bindings-returns-in_err-module_name-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-then-not-at-clause-grammar :
+    needs.parser-statement-export_bindings-returns-then-not-at-clause-grammar-goal
+parser-statement-export_bindings-returns-then-not-at-clause-grammar known =
+    export-binding.bindings (parser-statement-export_bindings-returns-then-not-at-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-clause-grammar :
+    needs.parser-statement-export_bindings-returns-clause-grammar-goal
+parser-statement-export_bindings-returns-clause-grammar known =
+    export-binding.bindings (parser-statement-export_bindings-returns-clause-derivation known)
 
 pub parser-statement-parse_export-prove :
     needs.parser-statement-parse_export-prove-goal

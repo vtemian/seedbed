@@ -81,7 +81,7 @@ parse_alias	composition	derivation=Links.Alias,grammar=AliasResult.Result	Source
 import_bindings	composition	derivation=Modules.Bindings,grammar=ImportClauseCorrespondence.Bindings	BindingsDriver.bindings
 import_clause	composition	derivation=Modules.Clause,grammar=ImportClauseCorrespondence.Clause	BindingsDriver.clause
 parse_import	composition	derivation=Links.Import,grammar=PhraseResult.Import	ImportDriver.total
-export_bindings	composition	derivation=Modules.ExportBindings,compiler=ExportFields.Group	BindingsDriver.exports
+export_bindings	composition	derivation=Modules.ExportBindings,compiler=ExportFields.Group,grammar=ExportBindingCorrespondence.Bindings	BindingsDriver.exports
 parse_export	composition	derivation=Links.Export	ExportDriver.total
 parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run,choice=AnnotationProduction.Result,grammar=PhraseResult.Annotation	TypeDriver.annotate
 parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run,grammar=PhraseResult.ReturnAnnotation	ReturnDriver.annotate
