@@ -35,6 +35,7 @@ ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_
 ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
 ghost { use Rattle.seedbed_typescript.specs.TypeProduction as type_production };
+ghost { use Rattle.seedbed_typescript.specs.CallableResult as callable_result };
 ghost { use Rattle.seedbed_typescript.specs.DocFunctionAgreement as doc_functions };
 ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params };
 ghost { use Rattle.seedbed_typescript.specs.DocDecision as doc_test };
@@ -462,6 +463,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
     ensures run { links.Run (links.typed conditional p.old p.new result) }
     ensures choice { type_production.Verified 256 conditional p.old p.new result }
+    ensures nested { callable_result.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_result.Meaning 256 p.old p.new }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures decoration { p.new.decorator_await ≡ p.old.decorator_await }
