@@ -81,6 +81,9 @@ pub mod OperatorResults
 pub mod Operators
 pub mod OperatorShapes
 pub mod OperatorToken
+pub mod ParameterActions
+pub mod ParameterResults
+pub mod ParameterShapes
 pub mod ParserInput
 pub mod Peg
 pub mod PegBounds

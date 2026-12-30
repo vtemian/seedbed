@@ -1,0 +1,106 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, param, starEtc, slashDefaults
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items, nodesOf
+from Rattle.seedbed_python.specs.ListResults use last
+from Rattle.seedbed_python.specs.ParameterActions use
+    actions, build, entry, entries, required, optional, slash, star, lambdaRequired, lambdaOptional, lambdaSlash, lambdaStar
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use Option, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev comma : Node → Tree Value → Tree Value → Tree Value
+comma a d note = alt 0 (seq (snoc (snoc (snoc (snoc nil (val (node a))) d) (tok 3)) note))
+
+abbrev closing : Node → Tree Value → Tree Value → Tree Value
+closing a d note = alt 1 (seq (snoc (snoc (snoc (snoc nil (val (node a))) d) note) empty))
+
+abbrev anonymous : ℕ → Node → Tree Value → Tree Value → Tree Value
+anonymous i a d stop = alt i (seq (snoc (snoc (snoc nil (val (node a))) d) stop))
+
+abbrev divided : ℕ → Items → Items → Tree Value → Tree Value
+divided i a b stop = alt i (seq (snoc (snoc (snoc (snoc nil (many a)) (many b)) (tok 5)) stop))
+
+abbrev variadic : ℕ → Tree Value → Items → Tree Value → Tree Value
+variadic i a b k = alt i (seq (snoc (snoc (snoc (snoc nil (tok 0)) a) (many b)) k))
+
+abbrev keywords : ℕ → Node → Tree Value
+keywords i k = alt i (seq (snoc nil (val (node k))))
+
+pub append : (xs : Items) (n : Node) (d : Option Node) →
+    entries (snoc xs (val (param n d))) ≡ entries xs ++ [ (n, d) ]
+append xs n d = last entry xs (val (param n d))
+
+pub fixed : (a d : Node) →
+    let t = val (node d) in
+    build required (comma a t absent) ≡ param a (Some d) ×
+    build required (closing a t absent) ≡ param a (Some d) ×
+    build lambdaRequired (anonymous 0 a t (tok 3)) ≡ param a (Some d) ×
+    build lambdaRequired (anonymous 1 a t empty) ≡ param a (Some d)
+fixed _ _ = (refl, refl, refl, refl)
+
+pub defaults : (a d : Node) →
+    let t = present (val (node d)) in
+    build optional (comma a t absent) ≡ param a (Some d) ×
+    build optional (closing a absent absent) ≡ param a None ×
+    build lambdaOptional (anonymous 0 a absent (tok 1)) ≡ param a None ×
+    build lambdaOptional (anonymous 1 a t empty) ≡ param a (Some d)
+defaults _ _ = (refl, refl, refl, refl)
+
+pub positions : (a b : Items) →
+    let v = slashDefaults (nodesOf a) (entries b) in
+    build slash (divided 0 a b (tok 6)) ≡ v × build slash (divided 1 a b empty) ≡ v ×
+    build lambdaSlash (divided 0 a b (tok 6)) ≡ v × build lambdaSlash (divided 1 a b empty) ≡ v
+positions _ _ = (refl, refl, refl, refl)
+
+pub named : (a k : Node) (b : Items) →
+    let v = val (node a) in
+    let tail = present (val (node k)) in
+    let result = starEtc (Some a) (entries b) (Some k) in
+    build star (variadic 0 v b tail) ≡ result × build star (variadic 1 v b tail) ≡ result ×
+    build lambdaStar (variadic 0 v b tail) ≡ result ×
+    build star (variadic 0 v b absent) ≡ starEtc (Some a) (entries b) None
+named _ _ _ = (refl, refl, refl, refl)
+
+pub unnamed : (b : Items) (k : Node) →
+    let v = starEtc None (entries b) None in
+    build star (variadic 2 (tok 1) b absent) ≡ v × build lambdaStar (variadic 1 (tok 1) b absent) ≡ v ×
+    build star (keywords 3 k) ≡ starEtc None [] (Some k) × build lambdaStar (keywords 2 k) ≡ starEtc None [] (Some k)
+unnamed _ _ = (refl, refl, refl, refl)
+
+pub malformed : (n : Node) →
+    let v = val (node n) in
+    build required (comma n v (present v)) ≡ ast.none × build required (closing n absent absent) ≡ ast.none ×
+    build optional (closing n empty absent) ≡ param n None ×
+    build slash (divided 1 nil nil (tok 6)) ≡ ast.none ×
+    build star (variadic 1 (tok 1) nil absent) ≡ ast.none ×
+    build lambdaStar (variadic 1 v nil absent) ≡ ast.none ×
+    build lambdaStar (variadic 0 v nil (present empty)) ≡ starEtc (Some n) [] None
+unfolding gather
+malformed _ = (refl, refl, refl, refl, refl, refl, refl)
+
+abbrev atComma : Node → Node → ℕ → Tree Value
+atComma a d i = alt 0 (seq (snoc (snoc (snoc (snoc nil (val (node a))) (val (node d))) (tok i)) absent))
+
+pub positional_order : (next : Action Value) (x a b d e : Node) →
+    let run = actions next in
+    let first = run py.r_param_with_default 2 6 (atComma a d 5) in
+    let second = run py.r_param_with_default 6 10 (atComma b e 9) in
+    let ps = snoc (snoc nil (val first)) (val second) in
+    let plain = snoc nil (val (node x)) in
+    run py.r_slash_with_default 0 11 (alt 1 (seq (snoc (snoc (snoc (snoc nil
+        (many plain)) (many ps)) (tok 10)) empty))) ≡
+        slashDefaults [ x ] [ (a, Some d), (b, Some e) ]
+unfolding gather
+positional_order _ _ _ _ _ _ = refl
+
+pub keyword_order : (next : Action Value) (a b d k : Node) →
+    let run = actions next in
+    let left = run py.r_lambda_param_maybe_default 2 4 (anonymous 0 a absent (tok 3)) in
+    let right = run py.r_lambda_param_maybe_default 4 8 (anonymous 0 b (present (val (node d))) (tok 7)) in
+    let ps = snoc (snoc nil (val left)) (val right) in
+    run py.r_lambda_star_etc 0 10 (variadic 1 (tok 1) ps (present (val (node k)))) ≡
+        starEtc None [ (a, None), (b, Some d) ] (Some k)
+unfolding gather
+keyword_order _ _ _ _ _ = refl
