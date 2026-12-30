@@ -55,6 +55,7 @@ pub mod FragmentResults
 pub mod FragmentShapes
 pub mod Future
 pub mod Grammar
+pub mod GuardedRules
 pub mod Identifier
 pub mod ImportActions
 pub mod ImportResults

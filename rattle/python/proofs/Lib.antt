@@ -1444,7 +1444,7 @@ parser-parse_rule-returns-in_err-found-clause-trace known =
     record_call known.args.source.now known.args.tokens.now known.args.rule
       known.in_ok-state.field-0 known.borrow-parse.new known.parse-found.result _
       (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
-      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric) (grind default_tactic)
+      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric, h.guarded) (grind default_tactic)
 
 pub parser-parse_rule-returns-clause-trace {𝓁} : parser-parse_rule-returns-clause-trace-goal {𝓁}
 parser-parse_rule-returns-clause-trace known =
@@ -1452,7 +1452,7 @@ parser-parse_rule-returns-clause-trace known =
     record_call known.args.source.now known.args.tokens.now known.args.rule
       known.in_ok-state.field-0 known.borrow-parse.new known.parse-found.result _
       (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
-      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric)
+      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric, h.guarded)
       (elim known.match-found.branch [
         | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
         | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
