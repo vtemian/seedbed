@@ -1,0 +1,202 @@
+from Prim.Native.Nat use ◌/◌
+use Rattle.seedbed_python.specs.ForwardActions as forward
+use Rattle.seedbed_python.specs.ForwardSyntax as syntax
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LanguageStep as step
+use Rattle.seedbed_python.specs.PegObservation as observe
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.RuleObservation as rules
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, parser-Parser as Parser, parser-RuleValue as Raw, token-Token as Token,
+    tree-Tree as Tree, InvalidSyntax, TooDeep, TooLarge
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.ForwardSyntax use calls
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, fatal, timeout, select, choice, sequence, action
+from Rattle.seedbed_python.specs.PegStability use Ext, same, later
+from Rattle.seedbed_python.specs.PegSyntax use eval, choose
+from Rattle.seedbed_python.specs.RuleAgreement use Step, Agrees
+from RattleGenerated.Prelude use
+    List, ℕ, length, Some, None, Ok, Err, false, refl, ⊤, ◌≡◌, ◌+◌, ◌-◌, ◌≤◌
+from std.List use [], ◌∷◌
+from std.Path use subst, sym, ◌∙◌
+
+pub data Key : Type 0 where
+    rhs : Key
+    comparison : Key
+    imports : Key
+    pattern : Key
+    closed : Key
+    starred : Key
+
+abbrev pub rule : Key → Rule
+rule rhs = py.r_annotated_rhs
+rule comparison = py.r_compare_op_bitwise_or_pair
+rule imports = py.r_import_stmt
+rule pattern = py.r_pattern
+rule closed = py.r_closed_pattern
+rule starred = py.r_maybe_star_pattern
+
+abbrev pub children : Key → List Rule
+children rhs = [ py.r_yield_expr, py.r_star_expressions ]
+children comparison = [
+    py.r_eq_bitwise_or, py.r_noteq_bitwise_or, py.r_lte_bitwise_or, py.r_lt_bitwise_or,
+    py.r_gte_bitwise_or, py.r_gt_bitwise_or, py.r_notin_bitwise_or, py.r_in_bitwise_or,
+    py.r_isnot_bitwise_or, py.r_is_bitwise_or ]
+children imports = [ py.r_import_name, py.r_import_from ]
+children pattern = [ py.r_as_pattern, py.r_or_pattern ]
+children closed = [
+    py.r_literal_pattern, py.r_capture_pattern, py.r_wildcard_pattern, py.r_value_pattern,
+    py.r_group_pattern, py.r_sequence_pattern, py.r_mapping_pattern, py.r_class_pattern ]
+children starred = [ py.r_star_pattern, py.r_pattern ]
+
+abbrev pub attempt : Reply Value → Reply Value → Reply Value
+attempt x next = select x hit next next
+
+unfoldable pub chain : (Rule → ℕ → Reply Value) → ℕ → List Rule → Reply Value
+chain _ _ [] = miss
+chain f p (r ∷ rs) = attempt (f r p) (chain f p rs)
+
+mod _ (s : List ℕ) (xs : List Token) where
+  pub checked : (k : Key) →
+      py.left (rule k) ≡ false × syntax.Exact (rule k) (choose (calls (children k))) ×
+      actions.action s xs (rule k) ≡ (λ _ _. forward.project forward.delegate)
+  checked rhs = (refl, syntax.delegates.0, refl)
+  checked comparison = (refl, syntax.delegates.1, refl)
+  checked imports = (refl, syntax.delegates.2, refl)
+  checked pattern = (refl, syntax.delegates.4, refl)
+  checked closed = (refl, syntax.delegates.5, refl)
+  checked starred = (refl, syntax.delegates.6, refl)
+
+  mod _ (f : Rule → ℕ → Reply Value) (p : ℕ) where
+    forward_calls : (rs : List Rule) (i : ℕ) →
+        let branches = eval s xs (step.calls f) (calls rs) in
+        action (λ _ _. forward.project forward.delegate) (choice branches i) p ≡ chain f p rs
+    unfolding calls eval choice sequence chain
+    forward_calls [] i = refl
+    forward_calls (r ∷ rs) i = grind only (forward_calls rs (i + 1))
+
+    pub expand : (k : Key) → step.expand s xs f (rule k) p ≡ chain f p (children k)
+    unfolding eval
+    expand k =
+        let h = checked k in
+        let first : step.expand s xs f (rule k) p ≡
+              action (λ _ _. forward.project forward.delegate)
+                (eval s xs (step.calls f) (choose (calls (children k)))) p =
+              λ i. action (h.2 i) (eval s xs (step.calls f) (h.1 i)) p in
+        first ∙ forward_calls (children k) 0
+
+mod _ (l h : Reply Value) where
+  lower : {x : Reply Value} → Ext x miss → Ext (attempt x l) l
+  lower same = same
+  lower later = later
+
+  upper : {x : Reply Value} → Ext miss x → Ext h (attempt x h)
+  upper same = same
+
+  pub skip : (x y : Reply Value) (a : Tree) (out : Step Raw) →
+      observe.Between x miss y → rules.Observed l h a out →
+      rules.Observed (attempt x l) (attempt y h) a out
+  skip x y a out m = rules.relax l h (attempt x l) (attempt y h) (lower m.0) (upper m.1) a out
+
+  pub stop : (x y : Reply Value) (a : Tree) (out : Step Raw) →
+      ¬ (out ≡ Ok None) → rules.Observed x y a out →
+      rules.Observed (attempt x l) (attempt y h) a out
+  stop _ _ _ (Ok None) nonempty _ = absurd (nonempty refl)
+  stop x y a (Ok (Some z)) _ first =
+      (first.0, observe.choose hit hit l h l h first.1 (same, same), first.2)
+  stop x y a (Err (InvalidSyntax _)) _ first = observe.choose hit hit l h l h first refl
+  stop x y a (Err (TooDeep _)) _ first = observe.choose hit hit l h l h first refl
+  stop x y a (Err TooLarge) _ first = first
+
+pub data Attempts (s : List ℕ) (xs : List Token) (p n : ℕ) (a : Tree) :
+    List Rule → Step Raw → Type 0 where
+    exhausted : Attempts s xs p n a [] (Ok None)
+    taken : {r : Rule} {rs : List Rule} {out : Step Raw} →
+        ¬ (out ≡ Ok None) → Agrees s xs (actions.action s xs) r p n a out →
+        Attempts s xs p n a (r ∷ rs) out
+    retry : {r : Rule} {rs : List Rule} {out : Step Raw} →
+        Agrees s xs (actions.action s xs) r p n a (Ok None) →
+        Attempts s xs p n a rs out → Attempts s xs p n a (r ∷ rs) out
+
+mod _ (s : List ℕ) (xs : List Token) (p n : ℕ) (a : Tree) where
+  abbrev low : Rule → ℕ → Reply Value
+  low = language.parse s xs n
+
+  abbrev high : Rule → ℕ → Reply Value
+  high = language.result s xs
+
+  pub observe_chain : (rs : List Rule) (out : Step Raw) → p ≤ length xs →
+      Attempts s xs p n a rs out → rules.Observed (chain low p rs) (chain high p rs) a out
+  unfolding chain
+  observe_chain [] (Ok None) _ exhausted = (same, same)
+  observe_chain [] (Ok (Some _)) _ impossible = elim impossible [ ]
+  observe_chain [] (Err _) _ impossible = elim impossible [ ]
+  observe_chain (r ∷ rs) out inside (taken done hitRule) =
+      stop (chain low p rs) (chain high p rs) (low r p) (high r p) a out done
+        ((rules.exact s xs r p n a out inside).0 hitRule)
+  observe_chain (r ∷ rs) out inside (retry failed tail) =
+      skip (chain low p rs) (chain high p rs) (low r p) (high r p) a out
+        ((rules.exact s xs r p n a (Ok None) inside).0 failed)
+        (observe_chain rs out inside tail)
+
+pub sound : (s : List ℕ) (xs : List Token) (k : Key) (p d : ℕ) (a : Tree) (out : Step Raw) →
+    p ≤ length xs → Attempts s xs p ((d - 1) / 2) a (children k) out →
+    Agrees s xs (actions.action s xs) (rule k) p (d / 2) a out
+sound s xs k p d a out inside tried =
+    let n = (d - 1) / 2 in
+    let l = expand s xs (language.parse s xs n) p k in
+    let h = expand s xs (language.result s xs) p k in
+    let body : rules.Body s xs (rule k) p d a out =
+          subst (λ u. rules.Observed (step.expand s xs (language.parse s xs n) (rule k) p) u a out)
+            (sym h) (subst (λ u. rules.Observed u (chain (language.result s xs) p (children k)) a out)
+              (sym l) (observe_chain s xs p n a (children k) out inside tried)) in
+    rules.ordinary s xs (rule k) p d a out inside (checked s xs k).0 body
+
+abbrev pub Child : Type 1
+Child = Rule → Parser → Parser → Step Raw → Type 0
+
+pub data Run (child : Child) : List Rule → Parser → Parser → Step Raw → Type 0 where
+    empty : {a : Parser} → Run child [] a a (Ok None)
+    finish : {r : Rule} {rs : List Rule} {a b : Parser} {out : Step Raw} →
+        ¬ (out ≡ Ok None) → child r a b out → Run child (r ∷ rs) a b out
+    next : {r : Rule} {rs : List Rule} {a b : Parser} {out : Step Raw} →
+        (mid : Parser) → child r a mid (Ok None) →
+        Run child rs mid b out → Run child (r ∷ rs) a b out
+
+pub last : (child : Child) (r : Rule) (a b : Parser) (out : Step Raw) →
+    child r a b out → Run child [ r ] a b out
+last _ _ _ b (Ok None) h = next b h empty
+last _ _ _ _ (Ok (Some _)) h = finish grind h
+last _ _ _ _ (Err _) h = finish grind h
+
+abbrev pub After : (Parser → Type 0) → Parser → Step Raw → Type 0
+After valid b (Ok _) = valid b
+After _ _ (Err _) = ⊤
+
+mod _ (s : List ℕ) (xs : List Token) (p n : ℕ) (valid : Parser → Type 0) (child : Child) where
+  abbrev pub Correct : Type 0
+  Correct = (r : Rule) (a b : Parser) (out : Step Raw) → valid a → child r a b out →
+      Agrees s xs (actions.action s xs) r p n b.arena out × After valid b out
+
+  pub collect : Correct → (rs : List Rule) (a b : Parser) (out : Step Raw) →
+      valid a → Run child rs a b out → Attempts s xs p n b.arena rs out × After valid b out
+  collect _ [] a _ (Ok None) ok empty = (exhausted, ok)
+  collect _ [] _ _ (Ok (Some _)) _ impossible = elim impossible [ ]
+  collect _ [] _ _ (Err _) _ impossible = elim impossible [ ]
+  collect correct (r ∷ rs) a b out ok (finish done h) =
+      let result = correct r a b out ok h in
+      (taken done result.0, result.1)
+  collect correct (r ∷ rs) a b out ok (next mid h rest) =
+      let failed = correct r a mid (Ok None) ok h in
+      let tail = collect correct rs mid b out failed.1 rest in
+      (retry failed.0 tail.0, tail.1)
+
+pub transfer : (s : List ℕ) (xs : List Token) (k : Key) (p d : ℕ)
+    (valid : Parser → Type 0) (child : Child) (a b : Parser) (out : Step Raw) →
+    p ≤ length xs → Correct s xs p ((d - 1) / 2) valid child →
+    valid a → Run child (children k) a b out →
+    Agrees s xs (actions.action s xs) (rule k) p (d / 2) b.arena out × After valid b out
+transfer s xs k p d valid child a b out inside correct ok run =
+    let tried = collect s xs p ((d - 1) / 2) valid child correct (children k) a b out ok run in
+    (sound s xs k p d b.arena out inside tried.0, tried.1)

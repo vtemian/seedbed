@@ -29,6 +29,8 @@ pub mod Declaration
 pub mod DefinitionActions
 pub mod DefinitionResults
 pub mod DefinitionShapes
+pub mod DelegateRules
+pub mod DelegateExamples
 pub mod DelimiterExamples
 pub mod Delimiters
 pub mod DisplayActions
