@@ -726,6 +726,7 @@ fn jsx_attribute_error(p: &Parser, name: usize, top: Mark, depth: usize, error: 
 #[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures derivation { links.JsxElement p.old p.new result }
+    ensures grammar { checked_phrase.JsxElement 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → jsx_tree.Meaning p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

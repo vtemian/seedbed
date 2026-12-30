@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, property, destructure, target, element, declaration,
     namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
-    doc-value, doc-parameter, template, seq, unary-in, operand-in, chain, probe as attempt
+    doc-value, doc-parameter, template, seq, unary-in, operand-in, chain, jsx-element, probe as attempt
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
 from Rattle.seedbed_typescript.specs.ExpressionTemplateGrammar use start, restore
 from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
@@ -34,6 +34,16 @@ from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
 use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub JsxElement : ℕ → Parser → Parser → Step → Type 0
+JsxElement cap a b r = Checked jsx-element cap a b r (Ready cap 2 a)
+
+pub jsx : {cap : ℕ} {a b : Parser} {r : Step} → Run cap (jsx-element a b r) → JsxElement cap a b r
+jsx {cap} {a} {b} {r} d =
+    conclude jsx-element a
+        (λ limit c s proof. agreement limit {g = jsx-element a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 2 a} d
+        (expressions.jsx cap a)
 
 abbrev pub Chain : ℕ → Bool → Bool → Bool → Parser → Parser → Step → Type 0
 Chain cap ctor heritage deco a b r = Checked (chain ctor heritage deco) cap a b r (Ready cap 3 a)
