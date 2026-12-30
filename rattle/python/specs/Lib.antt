@@ -117,6 +117,8 @@ pub mod Statements
 pub mod StatementShapes
 pub mod StreamExamples
 pub mod StringBody
+pub mod StringContent
+pub mod StringContentResults
 pub mod StringConversion
 pub mod StringPrefix
 pub mod Strings

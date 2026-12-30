@@ -1,0 +1,117 @@
+from Prim.Native.Nat use min, suc, zero, ◌*◌
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.Lines use newline
+from Rattle.seedbed_python.specs.StringPrefix use prefixEnd, raw
+from Rattle.seedbed_python.specs.Strings use width
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, leb, length, ltb, true, ℕ, refl,
+    ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
+from native.List use get_or
+
+mod _ (src : List ℕ) where
+  abbrev pub inside : ℕ → ℕ → Span
+  inside pos end =
+      let w = cond (leb (pos + 6) end) (width src pos) 1 in
+      cond (leb end (length src) && ltb pos end && leb (pos + 2 * w) end)
+          (record { start = pos + w; end = end - w })
+          (record { start = end; end = end })
+
+  abbrev pub contentRange : Span → Span
+  contentRange s = inside (prefixEnd src s) s.end
+
+  pub bounds : (pos end : ℕ) →
+      (inside pos end).start ≤ (inside pos end).end × (inside pos end).end ≤ end
+  bounds pos end = grind
+
+  abbrev pub continuation : ℕ → ℕ → ℕ
+  continuation i end =
+      let b = get_or src (i + 1) 0 in
+      cond (eqb (get_or src i 0) 92 && ltb (i + 1) end)
+          (cond (eqb b 10) 2 (cond (eqb b 13)
+              (cond (ltb (i + 2) end && eqb (get_or src (i + 2) 0) 10) 3 2) 0)) 0
+
+  pub bounded : (i end : ℕ) → i ≤ end →
+      i + continuation i end ≤ end × continuation i end ≤ 3
+  bounded i end fit = grind only fit
+
+  pub joined : (i end : ℕ) →
+      let n = newline src (i + 1) in
+      continuation i end ≡ cond (eqb (get_or src i 0) 92 && ltb (i + 1) end && ltb 0 n)
+          (min (end - i) (1 + n)) 0
+  joined i end = grind
+
+  unfoldable pub loop : ℕ → ℕ → ℕ → Bool
+  loop end zero _ = true
+  loop end (suc fuel) i =
+      let w = continuation i end in
+      cond (ltb i end) (cond (eqb w 0) false (loop end fuel (i + w))) true
+
+  abbrev pub textIsEmpty : Span → Bool → Bool
+  textIsEmpty s literal = leb s.end (length src) &&
+      cond literal (leb s.end s.start) (loop s.end (s.end + 1) s.start)
+
+  abbrev pub plainIsEmpty : Span → Bool
+  plainIsEmpty s = textIsEmpty (contentRange s) (raw src s)
+
+pub data Vanishes (src : List ℕ) (end : ℕ) : ℕ → Type 0 where
+    done : {i : ℕ} → end ≤ i → Vanishes src end i
+    skip : {i : ℕ} → i < end → 0 < continuation src i end →
+        Vanishes src end (i + continuation src i end) → Vanishes src end i
+
+mod _ (src : List ℕ) (end : ℕ) where
+  pub sound : (fuel i : ℕ) → end < i + fuel → loop src end fuel i ≡ true → Vanishes src end i
+  unfolding loop
+  sound zero i room _ = done (grind only room)
+  sound (suc fuel) i room empty =
+      let order : (i < end) ⊎ (end ≤ i) = grind in
+      elim order [
+        | inr past ↦ done past
+        | inl before ↦
+            let w = continuation src i end in
+            let nonzero : 0 < w = grind only (before, empty) in
+            skip before nonzero (sound fuel (i + w) (grind only (room, nonzero))
+                (grind only (before, empty, nonzero)))
+      ]
+
+  pub complete : {i : ℕ} → Vanishes src end i → (fuel : ℕ) → loop src end fuel i ≡ true
+  unfolding loop
+  complete _ zero = refl
+  complete (done past) (suc fuel) = grind only past
+  complete {i} (skip before pos more) (suc fuel) =
+      grind only (before, pos, complete {i = i + continuation src i end} more fuel)
+
+  pub empty_iff : (i : ℕ) →
+      (textIsEmpty src (record { start = i; end = end }) false ≡ true) ↔
+      (end ≤ length src × Vanishes src end i)
+  empty_iff i =
+      (λ h. (grind only h, sound (end + 1) i grind (grind only h)),
+       λ h. grind only (h.0, complete h.1 (end + 1)))
+
+  pub raw_iff : (i : ℕ) →
+      (textIsEmpty src (record { start = i; end = end }) true ≡ true) ↔
+      (end ≤ length src × end ≤ i)
+  raw_iff i = grind
+
+  pub next : {i : ℕ} → i < end → Vanishes src end i →
+      0 < continuation src i end × Vanishes src end (i + continuation src i end)
+  next before (done past) = absurd (grind only (before, past))
+  next _ (skip _ pos more) = (pos, more)
+
+  abbrev pub emptyAt : ℕ → Bool
+  emptyAt i = textIsEmpty src (record { start = i; end = end }) false
+
+  pub final : (i : ℕ) → end ≤ length src → end ≤ i → emptyAt i ≡ true
+  final i valid past = (empty_iff i).1 (valid, done past)
+
+  pub step : (i : ℕ) → i < end →
+      emptyAt i ≡ cond (eqb (continuation src i end) 0) false (emptyAt (i + continuation src i end))
+  step i before =
+      let w = continuation src i end in
+      let yes : emptyAt i ≡ true → 0 < w × emptyAt (i + w) ≡ true =
+            λ hit. let v = (empty_iff i).0 hit in
+              let tail = next before v.1 in
+              (tail.0, (empty_iff (i + w)).1 (v.0, tail.1)) in
+      let back : 0 < w → emptyAt (i + w) ≡ true → emptyAt i ≡ true =
+            λ pos hit. let v = (empty_iff (i + w)).0 hit in
+              (empty_iff i).1 (v.0, skip before pos v.1) in
+      grind only (yes, back)
