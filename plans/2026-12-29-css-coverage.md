@@ -118,5 +118,27 @@ allocator to supply that storage. The scanner uses no recursive Rust
 calls. No result here establishes agreement with external parsers or
 validates a selector or property.
 
-Differential tests, corpus counts and throughput and memory results are
-pending. Record divergences and resource limits with the relevant operation.
+## Token comparisons
+
+Run `make css-tools` with Node 26.13.1 and then `make css-tokens`.
+This separate corpus comparison pins CSSTools 4.0.3 and modern-normalize
+3.0.1. The workspace tests in `make check` need no CSS npm packages.
+The comparator checks all 28 kinds, converts UTF-16 offsets to UTF-8 byte
+ranges, and checks reconstruction on both streams. It keeps an initial
+BOM as a separate token before calling CSSTools on the remaining text.
+Malformed bytes are tested directly in Rust.
+
+On ARM64 Spark, 1,551 inputs produced 21,638 tokens. All kinds and 21,636
+spans matched. In `url(  'x')`, CSSTools leaves both spaces outside the
+function token. Seedbed follows [§4.3.4](https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/#consume-ident-like-token)
+and leaves only the last space. The test asserts both exact ranges for
+each implementation and compares the remaining tokens directly.
+
+Inputs include the experimental CSS fixtures, scalar prefixes of the
+stylesheet, adjacent pairs, modern-normalize and CSS inputs from
+[Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/542a238f92a317d1c6bb0e4a172f8d75904b3435/css/css-syntax)
+for `url-whitespace-consumption`, `cdc-vs-ident-tokens` and `escaped-eof`.
+These comparisons cover tokenization only. CSSOM serialization, selector
+validity and computed property values are outside this layer.
+
+CSSTree comparisons, throughput and peak memory results are pending.
