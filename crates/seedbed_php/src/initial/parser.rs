@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use super::{Kind, Token};
 
 pub enum Row {
@@ -98,9 +100,146 @@ pub fn transition(mode: &Mode, start: usize, token: &Token) -> Result<(Mode, Emi
     }
 }
 
+pub struct Unexpected {
+    pub expected: Expected,
+    pub start: usize,
+    pub token: Token,
+}
+
+fn terminal(raw: &Token) -> Option<Token> {
+    let kind = match raw.kind {
+        Kind::OpenTag | Kind::Whitespace => return None,
+        Kind::EchoTag | Kind::Echo => Kind::Echo,
+        Kind::CloseTag | Kind::Semicolon => Kind::Semicolon,
+        Kind::Html => Kind::Html,
+        Kind::Integer => Kind::Integer,
+        Kind::Plus => Kind::Plus,
+        Kind::Star => Kind::Star,
+        Kind::Eof => Kind::Eof,
+    };
+    Some(Token {
+        kind,
+        stop: raw.stop,
+    })
+}
+
+fn append(rows: &mut Vec<Row>, emit: Emit) {
+    match emit {
+        Emit::Zero => {}
+        Emit::One(row) => rows.push(row),
+        Emit::Two(a, b) => {
+            rows.push(a);
+            rows.push(b);
+        }
+    }
+}
+
+fn finish(rows: Vec<Row>, mode: &Mode, pos: usize) -> Result<Vec<Row>, Unexpected> {
+    let expected = match mode {
+        Mode::Top => return Ok(rows),
+        Mode::Operand(_, _) => Expected::Integer,
+        Mode::Value(_) => Expected::OperatorOrEnd,
+    };
+    Err(Unexpected {
+        expected,
+        start: pos,
+        token: Token {
+            kind: Kind::Eof,
+            stop: pos,
+        },
+    })
+}
+
+pub fn parse_tokens(tokens: &[Token]) -> Result<Vec<Row>, Unexpected> {
+    let mut rows = Vec::new();
+    let mut mode = Mode::Top;
+    let mut start = 0;
+    let mut i = 0;
+    while i < tokens.len() {
+        let raw = &tokens[i];
+        if let Some(token) = terminal(raw) {
+            match transition(&mode, start, &token) {
+                Ok((next, emit)) => {
+                    mode = next;
+                    append(&mut rows, emit);
+                }
+                Err(expected) => {
+                    return Err(Unexpected {
+                        expected,
+                        start,
+                        token,
+                    });
+                }
+            }
+        }
+        start = raw.stop;
+        i += 1;
+    }
+    finish(rows, &mode, start)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Emit, Expected, Kind, Mode, Row, Token, transition};
+    use super::{Emit, Expected, Kind, Mode, Row, Token, Unexpected, parse_tokens, transition};
+    use crate::initial::scan;
+
+    #[test]
+    fn projected_terminals() {
+        let tokens = scan(b"A<?php echo 1 + 2 * 3; ?>B").unwrap();
+        let rows = parse_tokens(&tokens).ok().unwrap();
+        assert!(matches!(
+            rows.as_slice(),
+            [
+                Row::Html(0, 1),
+                Row::Header(7, 11),
+                Row::Number(12),
+                Row::Number(16),
+                Row::Times(18, 20),
+                Row::Add(14),
+                Row::Echo(21, 22),
+                Row::Empty(23, 25),
+                Row::Html(25, 26)
+            ]
+        ));
+        let tokens = scan(b"A<?=1+2*3?>\r\nB").unwrap();
+        let rows = parse_tokens(&tokens).ok().unwrap();
+        assert!(matches!(
+            rows.as_slice(),
+            [
+                Row::Html(0, 1),
+                Row::Header(1, 4),
+                Row::Number(4),
+                Row::Number(6),
+                Row::Times(7, 8),
+                Row::Add(5),
+                Row::Echo(9, 13),
+                Row::Html(13, 14)
+            ]
+        ));
+    }
+
+    #[test]
+    fn projected_errors() {
+        for (src, start, stop) in [(b"<?=?>".as_slice(), 3, 5), (b"<?=1 + ?>\r\n", 7, 11)] {
+            let tokens = scan(src).unwrap();
+            let err = parse_tokens(&tokens).err().unwrap();
+            assert!(matches!(err.expected, Expected::Integer));
+            assert!(matches!(err.token.kind, Kind::Semicolon));
+            assert_eq!((err.start, err.token.stop), (start, stop));
+        }
+        let tokens = scan(b"<?=1 ").unwrap();
+        assert!(matches!(
+            parse_tokens(&tokens),
+            Err(Unexpected {
+                expected: Expected::OperatorOrEnd,
+                start: 5,
+                token: Token {
+                    kind: Kind::Eof,
+                    stop: 5
+                }
+            })
+        ));
+    }
 
     fn step(mode: &Mode, kind: Kind, start: usize, stop: usize) -> Result<(Mode, Emit), Expected> {
         transition(mode, start, &Token { kind, stop })

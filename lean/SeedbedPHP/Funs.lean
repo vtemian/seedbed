@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace seedbed_php
 
 /-- [seedbed_php::initial::parser::single]:
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 31:0-33:1 -/
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 33:0-35:1 -/
 def initial.parser.single
   (start : Std.Usize) (stop : Std.Usize) : Result Bool := do
   if stop > start
@@ -31,7 +31,7 @@ def initial.parser.single
   else ok false
 
 /-- [seedbed_php::initial::parser::after_value]:
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 35:0-66:1 -/
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 37:0-68:1 -/
 def initial.parser.after_value
   (plus : Option Std.Usize) (start : Std.Usize) (token : initial.Token) :
   Result (core.result.Result (initial.parser.Mode × initial.parser.Emit)
@@ -84,7 +84,7 @@ def initial.parser.after_value
     ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
 
 /-- [seedbed_php::initial::parser::transition]:
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 68:0-99:1
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 70:0-101:1
     Visibility: public -/
 def initial.parser.transition
   (mode : initial.parser.Mode) (start : Std.Usize) (token : initial.Token) :
@@ -149,6 +149,106 @@ def initial.parser.transition
     else ok (core.result.Result.Err initial.parser.Expected.Integer)
   | initial.parser.Mode.Value plus =>
     initial.parser.after_value plus start token
+
+/-- [seedbed_php::initial::parser::terminal]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 109:0-124:1 -/
+def initial.parser.terminal
+  (raw : initial.Token) : Result (Option initial.Token) := do
+  match raw.kind with
+  | initial.Kind.Html => ok (some raw)
+  | initial.Kind.OpenTag => ok none
+  | initial.Kind.EchoTag => ok (some { raw with kind := initial.Kind.Echo })
+  | initial.Kind.CloseTag =>
+    ok (some { raw with kind := initial.Kind.Semicolon })
+  | initial.Kind.Whitespace => ok none
+  | initial.Kind.Echo => ok (some raw)
+  | initial.Kind.Integer => ok (some raw)
+  | initial.Kind.Plus => ok (some raw)
+  | initial.Kind.Star => ok (some raw)
+  | initial.Kind.Semicolon => ok (some raw)
+  | initial.Kind.Eof => ok (some raw)
+
+/-- [seedbed_php::initial::parser::append]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 126:0-135:1 -/
+def initial.parser.append
+  (rows : alloc.vec.Vec initial.parser.Row) (emit : initial.parser.Emit) :
+  Result (alloc.vec.Vec initial.parser.Row)
+  := do
+  match emit with
+  | initial.parser.Emit.Zero => ok rows
+  | initial.parser.Emit.One row => alloc.vec.Vec.push rows row
+  | initial.parser.Emit.Two a b =>
+    let rows1 ← alloc.vec.Vec.push rows a
+    alloc.vec.Vec.push rows1 b
+
+/-- [seedbed_php::initial::parser::finish]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 137:0-151:1 -/
+def initial.parser.finish
+  (rows : alloc.vec.Vec initial.parser.Row) (mode : initial.parser.Mode)
+  (pos : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Unexpected)
+  := do
+  match mode with
+  | initial.parser.Mode.Top => ok (core.result.Result.Ok rows)
+  | initial.parser.Mode.Operand _ _ =>
+    ok (core.result.Result.Err
+      {
+        expected := initial.parser.Expected.Integer,
+        start := pos,
+        token := { kind := initial.Kind.Eof, stop := pos }
+      })
+  | initial.parser.Mode.Value _ =>
+    ok (core.result.Result.Err
+      {
+        expected := initial.parser.Expected.OperatorOrEnd,
+        start := pos,
+        token := { kind := initial.Kind.Eof, stop := pos }
+      })
+
+/-- [seedbed_php::initial::parser::parse_tokens]: loop 0:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 158:4-179:1
+    Visibility: public -/
+@[rust_loop]
+def initial.parser.parse_tokens_loop
+  (tokens : Slice initial.Token) (rows : alloc.vec.Vec initial.parser.Row)
+  (mode : initial.parser.Mode) (start : Std.Usize) (i : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Unexpected)
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let raw ← Slice.index_usize tokens i
+    let o ← initial.parser.terminal raw
+    match o with
+    | none =>
+      let i2 ← i + 1#usize
+      initial.parser.parse_tokens_loop tokens rows mode raw.stop i2
+    | some token =>
+      let r ← initial.parser.transition mode start token
+      match r with
+      | core.result.Result.Ok p =>
+        let (next, emit) := p
+        let rows1 ← initial.parser.append rows emit
+        let i2 ← i + 1#usize
+        initial.parser.parse_tokens_loop tokens rows1 next raw.stop i2
+      | core.result.Result.Err expected =>
+        ok (core.result.Result.Err { expected, start, token })
+  else initial.parser.finish rows mode start
+partial_fixpoint
+
+/-- [seedbed_php::initial::parser::parse_tokens]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 153:0-179:1
+    Visibility: public -/
+@[reducible]
+def initial.parser.parse_tokens
+  (tokens : Slice initial.Token) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Unexpected)
+  := do
+  initial.parser.parse_tokens_loop tokens (alloc.vec.Vec.new
+    initial.parser.Row) initial.parser.Mode.Top 0#usize 0#usize
 
 /-- [seedbed_php::tags::byte_is]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/

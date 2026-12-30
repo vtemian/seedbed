@@ -14,8 +14,9 @@
 | Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
 | Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
 | Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | Open | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
-| Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | Open | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
+| Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | `initial::parser::Row` | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
 | Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | `initial::parser::transition` | [Exact mode, rows and errors](../lean/Proofs/PHP/Transition.lean), equivalence to each tree step and row count bound | Multiplication inside addition, repeated addition, semicolon, malformed spans and missing operands |
+| Initial token parser | Terminal projection and `Initial.run` | `initial::parser::parse_tokens` | [Exact encoded tree or diagnostic on every token slice, vector bounds and termination](../lean/Proofs/PHP/Driver.lean) | Both mixed files, closing tag as semicolon, EOF after trivia |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
@@ -31,7 +32,7 @@ sum and statement with its prescribed grouping. A successful file has exactly
 one tree. An unsupported lexical feature has its own error. A syntax error
 reports the unexpected projected token, its byte span and the expected category.
 For example `<?=+1?>` is valid PHP but unary plus has no initial derivation.
-These results concern the independent grammar. The Rust tree builder remains open.
+The source-level Rust entry point and composition with the scanner remain open.
 
 The initial encoding visits subexpressions before their operator. A product by a
 single digit stores the star and the right operand together. An echo has a header
@@ -46,6 +47,12 @@ for this reservation, even when the terminator emits both an addition and an ech
 The Rust transition consumes one projected terminal, with an explicit start
 offset, and emits zero, one or two rows. A row uses at most three machine words.
 The proof also covers malformed spans, including reversed offsets.
+
+`parse_tokens` accepts the raw token slice without an explicit EOF. It advances
+the start offset even for ignored whitespace and long opening tags. It projects
+an echo tag to echo and a closing tag to a semicolon, keeping their full spans.
+The loop proof relates every remaining suffix to the independent parser with
+EOF at the last supplied end offset, or zero for an empty slice.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,

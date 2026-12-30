@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace seedbed_php
 
 /-- [seedbed_php::initial::parser::Row]
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 3:0-11:1
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 5:0-13:1
     Visibility: public -/
 @[discriminant isize]
 inductive initial.parser.Row where
@@ -34,7 +34,7 @@ inductive initial.parser.Row where
 | Echo : Std.Usize → Std.Usize → initial.parser.Row
 
 /-- [seedbed_php::initial::parser::Mode]
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 13:0-17:1
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 15:0-19:1
     Visibility: public -/
 @[discriminant isize]
 inductive initial.parser.Mode where
@@ -43,7 +43,7 @@ inductive initial.parser.Mode where
 | Value : Option Std.Usize → initial.parser.Mode
 
 /-- [seedbed_php::initial::parser::Emit]
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 19:0-23:1
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 21:0-25:1
     Visibility: public -/
 @[discriminant isize]
 inductive initial.parser.Emit where
@@ -52,7 +52,7 @@ inductive initial.parser.Emit where
 | Two : initial.parser.Row → initial.parser.Row → initial.parser.Emit
 
 /-- [seedbed_php::initial::parser::Expected]
-    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 25:0-29:1
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 27:0-31:1
     Visibility: public -/
 @[discriminant isize]
 inductive initial.parser.Expected where
@@ -83,6 +83,14 @@ inductive initial.Kind where
 structure initial.Token where
   kind : initial.Kind
   stop : Std.Usize
+
+/-- [seedbed_php::initial::parser::Unexpected]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 103:0-107:1
+    Visibility: public -/
+structure initial.parser.Unexpected where
+  expected : initial.parser.Expected
+  start : Std.Usize
+  token : initial.Token
 
 /-- [seedbed_php::tags::Opening]
     Source: 'crates/seedbed_php/src/tags.rs', lines 25:0-28:1

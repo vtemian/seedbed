@@ -1,5 +1,4 @@
-import Proofs.PHP.Scan
-import Proofs.PHP.Transition
+import Proofs.PHP.Driver
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -111,6 +110,30 @@ theorem coverage.transition : ∀ (m : Mode) (start : Usize) (t : initial.Token)
       Spec.PHP.Initial.transition (specMode m) (initial.specToken start.val t) ⦄ :=
   @transition_spec
 
+open initial.parser in
+theorem coverage.terminal : ∀ (raw : initial.Token) (pos : Nat),
+    terminal raw ⦃ r => r.map (initial.specToken pos) = Spec.PHP.Initial.terminal (initial.specToken pos raw) ⦄ :=
+  @terminal_spec
+
+open initial.parser in
+theorem coverage.append : ∀ (rs : alloc.vec.Vec Row) (emit : Emit),
+    rs.val.length + (specEmit emit).length ≤ Usize.max →
+    append rs emit ⦃ r => specRows r = specRows rs ++ specEmit emit ⦄ :=
+  @append_spec
+
+open initial.parser in
+theorem coverage.finish : ∀ (rows : alloc.vec.Vec Row) (m : Mode) (pos : Usize),
+    finish rows m pos ⦃ r => specResult r =
+      if specMode m = .top then .ok (specRows rows)
+      else .error (.unexpected (specMode m).expected (Spec.PHP.Initial.eof pos.val)) ⦄ :=
+  @finish_spec
+
+open initial.parser in
+theorem coverage.parse_tokens : ∀ ts : Slice initial.Token,
+    parse_tokens ts ⦃ r => specResult r =
+      (runTokens ⟨[], .top⟩ 0 ts.val).map Spec.PHP.Initial.encode ⦄ :=
+  @parse_tokens_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -147,7 +170,11 @@ run_cmd do
       (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan),
       (``initial.parser.single, ``coverage.single, `Proofs.PHP.Transition),
       (``initial.parser.after_value, ``coverage.after_value, `Proofs.PHP.Transition),
-      (``initial.parser.transition, ``coverage.transition, `Proofs.PHP.Transition)] do
+      (``initial.parser.transition, ``coverage.transition, `Proofs.PHP.Transition),
+      (``initial.parser.terminal, ``coverage.terminal, `Proofs.PHP.Driver),
+      (``initial.parser.append, ``coverage.append, `Proofs.PHP.Driver),
+      (``initial.parser.finish, ``coverage.finish, `Proofs.PHP.Driver),
+      (``initial.parser.parse_tokens, ``coverage.parse_tokens, `Proofs.PHP.Driver)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
