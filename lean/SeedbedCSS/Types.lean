@@ -97,12 +97,11 @@ structure token.Token where
   start : Std.Usize
   stop : Std.Usize
 
-/-- [seedbed_css::input::Scalar]
-    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
+/-- [seedbed_css::links::CssLinks]
+    Source: 'crates/seedbed_css/src/links.rs', lines 4:0-6:1
     Visibility: public -/
-structure input.Scalar where
-  value : Std.U32
-  next : Std.Usize
+structure links.CssLinks where
+  slots : alloc.vec.Vec Std.Usize
 
 /-- [seedbed_css::run::CssRun]
     Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
@@ -113,10 +112,11 @@ inductive run.CssRun where
 | Digits : run.CssRun
 | Spaces : run.CssRun
 
-/-- [seedbed_css::links::CssLinks]
-    Source: 'crates/seedbed_css/src/links.rs', lines 4:0-6:1
+/-- [seedbed_css::input::Scalar]
+    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
     Visibility: public -/
-structure links.CssLinks where
-  slots : alloc.vec.Vec Std.Usize
+structure input.Scalar where
+  value : Std.U32
+  next : Std.Usize
 
 end seedbed_css

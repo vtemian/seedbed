@@ -1,4 +1,5 @@
 import Proofs.CSS.Body
+import Proofs.CSS.Classify
 import Proofs.CSS.Components
 import Proofs.CSS.File
 import Proofs.CSS.Forest
@@ -109,6 +110,11 @@ theorem coverage.declaration_head : ∀ (src : Slice U8) (ts : Slice token.Token
       Spec.CSS.declarationHead (specSource src) (ts.val.map specToken) i.val ⦄ :=
   @head.declaration_head_spec
 
+theorem coverage.classify : ∀ (src : Slice U8) (ts : Slice token.Token) (table : links.CssLinks)
+    (i : Usize) (nested : Bool), classify.classify src ts table i nested ⦃ r => specBranch r =
+      Spec.CSS.classify (specSource src) (ts.val.map specToken) (specLinks table) i.val nested ⦄ :=
+  @classify.classify_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -158,6 +164,8 @@ run_cmd do
         `Proofs.CSS.Priority, ``coverage.is_important),
       (``head.declaration_head, ``Spec.CSS.declarationHead, `Spec.CSS.Head,
         `Proofs.CSS.Head, ``coverage.declaration_head),
+      (``classify.classify, ``Spec.CSS.classify, `Spec.CSS.Classify,
+        `Proofs.CSS.Classify, ``coverage.classify),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -194,6 +202,7 @@ run_cmd do
       ``Spec.CSS.componentEnd_bounds, ``links.close_for_spec, ``links.closes_spec,
       ``priority.skip_trivia_spec, ``priority.item_end_spec,
       ``Spec.CSS.customPrefix_exact, ``Spec.CSS.declarationHead_colon,
+      ``Spec.CSS.firstBrace_step, ``Spec.CSS.classify_cases,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

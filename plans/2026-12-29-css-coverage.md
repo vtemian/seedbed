@@ -28,6 +28,7 @@ byte policy, recovery decisions and later grammar layers.
 | Component boundaries | `Spec.CSS.componentEnds`, `componentEnd` | `component_links`, `component_end` | `componentEnd_bounds`, `Pairing.Represents.opening`, `plain`, `closing`, `component_links_spec`, `component_end_spec` | Mismatches, implicit closes, balanced groups, 4,096 unfinished groups and out-of-range queries |
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
+| Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
 | Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
@@ -235,3 +236,18 @@ including any whitespace consumed by a hex escape. For example,
 escape. The index is strictly after the identifier and within the slice.
 A head alone leaves `b:hover{}` ambiguous until the caller checks the
 surrounding block and the top-level components following the colon.
+
+`classify` runs at the first significant token of an item. Use the
+component table built from that same token slice. An at-keyword starts
+an at-rule at either level. At stylesheet level a custom head starts an
+invalid item and other heads start qualified rules. Inside a rule block,
+custom heads start declarations. For other heads the classifier jumps
+over component values up to the first brace block or item end. A brace
+block makes this a nested qualified rule unless the block alone supplies
+the entire value, ignoring trivia and a possible final priority. This
+follows [CSS Syntax §§5.5.3–6](https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/#consume-qualified-rule)
+before property or selector grammar checks.
+
+The jump loop terminates even for an unrelated table. With matching
+inputs, `firstBrace_step` proves that every nonterminal component
+other than a brace advances the search to its specified endpoint.
