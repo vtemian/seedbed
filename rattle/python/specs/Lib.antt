@@ -17,6 +17,9 @@ pub mod BindingShapes
 pub mod CallActions
 pub mod CallResults
 pub mod CallShapes
+pub mod ConcatActions
+pub mod ConcatResults
+pub mod ConcatShapes
 pub mod ControlActions
 pub mod ControlResults
 pub mod ControlShapes
