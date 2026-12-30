@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.TypeTemplateResult as template-result
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
+use Rattle.seedbed_typescript.specs.DocFunctionResult as doc-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
 use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
@@ -743,6 +744,36 @@ pub parser-types-parse_jsdoc_function-returns-clause-derivation :
 parser-types-parse_jsdoc_function-returns-clause-derivation known =
     (rule.doc-result {q = known.borrow-expect-2.new} {x = known.borrow-parse_return_annotation.new}
         known.prove.0 (grind) (grind) (grind), (known.prove.1, grind))
+
+pub parser-types-parse_jsdoc_function-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-expect-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-expect-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-progress-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-progress-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-clause-derivation known) (grind)
 
 pub parser-types-parse_base-returns-in_err-enter-clause-bang :
     needs.parser-types-parse_base-returns-in_err-enter-clause-bang-goal

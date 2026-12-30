@@ -583,6 +583,9 @@ pub mod DocValueCorrespondence
 pub mod DocDecision
 pub mod DocParameterGrammar
 pub mod DocParameterCorrespondence
+pub mod DocFunctionGrammar
+pub mod DocFunctionCorrespondence
+pub mod DocFunctionResult
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
