@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod DocFunctionCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.DocFunctionGrammar use Stop, Prefix, start, more, parameters, Items, end, last,
+    list, Match, opening, rejected, stalled, closing, annotated, calls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.DocRules cap as local
+
+stop : (p : Parser) → local.DocEnd p ↔ Stop p
+stop p = grind
+
+prefix : {a b : Parser} → (d : local.DocPrefix a b) → (h : Prefix a b) × parameters h ≡ local.DocPrefixCalls d
+prefix {a} {b} (local.doc-open {p} k step left) =
+    (start k (rw (← (advance {a = a} {b = p}).0 step) ((expect {k = 21} {a = p} {b = b} {r = Ok tt}).0 left)), refl)
+prefix {b = b} (local.doc-more {p} {x} pre n _ sep lt) =
+    let h = prefix pre in
+    (more {x = x} h.0 (λ k. n ((stop p).1 k)) ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) lt, rw h.1 refl)
+
+back : {a b : Parser} → (h : Prefix a b) → Children (parameters h) →
+    (d : local.DocPrefix a b) × local.DocPrefixCalls d ≡ parameters h
+back {a} {b} (start k left) _ =
+    (local.doc-open {p = next a} k ((advance {a = a} {b = next a}).1 refl)
+        ((expect {k = 21} {a = next a} {b = b} {r = Ok tt}).1 left), refl)
+back {b = b} (more {p} {x} pre n sep lt) kids =
+    let d = back pre (λ g i. kids g (inl i)) in
+    (local.doc-more {x = x} d.0 (λ k. n ((stop p).0 k)) (project (kids _ (inr refl)))
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep) lt, rw d.1 refl)
+
+items : {a b : Parser} → (d : local.DocList a b) → (h : Items a b) × list h ≡ local.DocListCalls d
+items {b = b} (local.doc-end pre k) = let h = prefix pre in (end h.0 ((stop b).0 k), h.1)
+items (local.doc-final {p} pre n _ done) =
+    let h = prefix pre in (last h.0 (λ k. n ((stop p).1 k)) done, rw h.1 refl)
+
+rebuild : {a b : Parser} → (h : Items a b) → Children (list h) →
+    (d : local.DocList a b) × local.DocListCalls d ≡ list h
+rebuild {b = b} (end pre k) kids = let d = back pre kids in (local.doc-end d.0 ((stop b).1 k), d.1)
+rebuild (last {p} pre n done) kids =
+    let d = back pre (λ g i. kids g (inl i)) in
+    (local.doc-final d.0 (λ k. n ((stop p).0 k)) (project (kids _ (inr refl))) done, rw d.1 refl)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : local.DocFunction m a b r) →
+    (h : Match m a b r) × calls h ≡ local.DocFunctionCalls d
+extract {a = a} {b} (local.doc-no-open {p} {e = e} k step err) =
+    (opening k (rw (← (advance {a = a} {b = p}).0 step) ((expect {k = 21} {a = p} {b = b} {r = Err e}).0 err)), refl)
+extract (local.doc-failed {p} pre n _) =
+    let h = prefix pre in (rejected h.0 (λ k. n ((stop p).1 k)), rw h.1 refl)
+extract {b = b} (local.doc-stalled {p} {x} pre n _ sep le err) =
+    let h = prefix pre in
+    (stalled {x = x} h.0 (λ k. n ((stop p).1 k)) ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) le err,
+        rw h.1 refl)
+extract {b = b} (local.doc-no-close {p} {e = e} d err) =
+    let h = items d in (closing h.0 ((expect {k = 22} {a = p} {b = b} {r = Err e}).0 err), h.1)
+extract (local.doc-result {p} {q} {x} d right _ eq) =
+    let h = items d in
+    (annotated {q = q} {x = x} h.0 ((expect {k = 22} {a = p} {b = q} {r = Ok tt}).0 right) eq, rw h.1 refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : local.DocFunction m a b r) × local.DocFunctionCalls d ≡ calls h
+restore {a = a} {b} (opening {e = e} k err) _ =
+    (local.doc-no-open {p = next a} k ((advance {a = a} {b = next a}).1 refl)
+        ((expect {k = 21} {a = next a} {b = b} {r = Err e}).1 err), refl)
+restore (rejected {p} pre n) kids =
+    let d = back pre (λ g i. kids g (inl i)) in
+    (local.doc-failed d.0 (λ k. n ((stop p).0 k)) (project (kids _ (inr refl))), rw d.1 refl)
+restore {b = b} (stalled {p} {x} pre n sep le err) kids =
+    let d = back pre (λ g i. kids g (inl i)) in
+    (local.doc-stalled {x = x} d.0 (λ k. n ((stop p).0 k)) (project (kids _ (inr refl)))
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep) le err, rw d.1 refl)
+restore {b = b} (closing {p} {e = e} h err) kids =
+    let d = rebuild h kids in (local.doc-no-close d.0 ((expect {k = 22} {a = p} {b = b} {r = Err e}).1 err), d.1)
+restore (annotated {p} {q} {x} h right eq) kids =
+    let d = rebuild h (λ g i. kids g (inl i)) in
+    (local.doc-result {q = q} {x = x} d.0 ((expect {k = 22} {a = p} {b = q} {r = Ok tt}).1 right)
+        (project (kids _ (inr refl))) eq, rw d.1 refl)

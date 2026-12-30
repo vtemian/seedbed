@@ -86,7 +86,7 @@ parse_export	composition	derivation=Links.Export,grammar=PhraseResult.Export	Exp
 parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run,choice=AnnotationProduction.Result,grammar=PhraseResult.Annotation	TypeDriver.annotate
 parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run,grammar=PhraseResult.ReturnAnnotation	ReturnDriver.annotate
 parse_return_type	composition	derivation=Links.Return,compiler=TypeAgreement.Returned,grammar=ReturnTypeResult.Result	ReturnDriver.total
-parse_assertion	composition	derivation=Links.Assertion,compiler=TypeAgreement.AssertionType,choice=AssertionResult.Result	ReturnDriver.assertion
+parse_assertion	composition	derivation=Links.Assertion,compiler=TypeAgreement.AssertionType,choice=AssertionResult.Result,grammar=AssertionGrammarResult.Result	ReturnDriver.assertion
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead,compiler=GenericAgreement.Head,choice=GenericHead.Checked	GenericHeadDriver.total
 constraint_value	composition	derivation=Links.ConstraintValue,compiler=ConstraintAgreement.Meaning,grammar=ConstraintValueResult.Result	ConstraintDriver.total
 expression_constraint	composition	derivation=Links.ExpressionConstraint,compiler=GenericTailAgreement.Fallback,choice=GenericFallback.Meaning,grammar=ParameterTailResult.ExpressionResult	DefaultDriver.total
@@ -108,12 +108,12 @@ parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=M
 parse_doc_value	composition	derivation=Links.DocValue,compiler=DocValueAgreement.Meaning,grammar=PhraseResult.DocValue	DocValueDriver.value
 parse_doc_path	terminal	transition=Types.DocPath,compiler=DocParameterAgreement.Path,grammar=PhraseResult.DocPath	DocValueDriver.path
 parse_doc_parameter	composition	derivation=Links.DocParameter,compiler=DocParameterAgreement.Meaning,grammar=PhraseResult.DocParameter	DocFunctionDriver.parameter
-parse_jsdoc_function	composition	derivation=Links.DocFunction,compiler=DocFunctionAgreement.Meaning	DocFunctionDriver.total
+parse_jsdoc_function	composition	derivation=Links.DocFunction,compiler=DocFunctionAgreement.Meaning,grammar=DocFunctionResult.Result	DocFunctionDriver.total
 entity_head	terminal	transition=Modules.EntityHead	EntityDriver.head
 entity_right	terminal	transition=Modules.EntityRight	EntityDriver.right
 entity_name	composition	derivation=Modules.Entity,compiler=EntityFields.Named,grammar=QualifiedResult.Exact	EntityDriver.total
-parse_reference	composition	derivation=Modules.Reference,compiler=ReferenceAgreement.Meaning,choice=ReferenceResult.Result	ReferenceDriver.total
-parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.OptionsMeaning	AttributeDriver.options
+parse_reference	composition	derivation=Modules.Reference,compiler=ReferenceAgreement.Meaning,choice=ReferenceResult.Result,grammar=ReferenceGrammarResult.Result	ReferenceDriver.total
+parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.OptionsMeaning,grammar=ImportOptionsResult.Result	AttributeDriver.options
 parse_template_type	composition	derivation=Links.TypeTemplate,compiler=TemplateTypeAgreement.Meaning,choice=TypeTemplateResult.Result	TemplateDriver.literal
 parse_tuple	composition	derivation=Links.Tuple,compiler=TupleAgreement.Meaning,choice=TupleResult.Result	TupleDriver.total
 parse_tuple_member	composition	derivation=Links.TupleMember,compiler=TupleAgreement.Item,choice=TupleMemberResult.Checked	TupleDriver.member

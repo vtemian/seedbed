@@ -6,6 +6,8 @@ use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
 use Rattle.seedbed_typescript.specs.InferResult as infer-result
 use Rattle.seedbed_typescript.specs.SeriesResult as series-result
 use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
+use Rattle.seedbed_typescript.specs.ReferenceGrammarResult as ref-grammar
+use Rattle.seedbed_typescript.specs.ImportOptionsResult as import-options
 from Rattle.seedbed_typescript.specs.Grammar use frame-compose
 use Rattle.seedbed_typescript.specs.QualifiedResult as qualified-result
 use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
@@ -116,6 +118,31 @@ parser-types-parse_attributes-returns-clause-derivation known =
         {more = known.eat-2.result} known.prove-2 (grind with_elements)
         (grind only (known.eat-2.ensures.unnamed-4, known.eat-2.ensures.transition)) (grind)
 
+pub parser-types-parse_attributes-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_attributes-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_attributes-returns-in_err-expect-clause-grammar known =
+    import-options.conclude (parser-types-parse_attributes-returns-in_err-expect-clause-derivation known)
+
+pub parser-types-parse_attributes-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_attributes-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_attributes-returns-in_err-expect-2-clause-grammar known =
+    import-options.conclude (parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation known)
+
+pub parser-types-parse_attributes-returns-in_err-expect-3-clause-grammar :
+    needs.parser-types-parse_attributes-returns-in_err-expect-3-clause-grammar-goal
+parser-types-parse_attributes-returns-in_err-expect-3-clause-grammar known =
+    import-options.conclude (parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation known)
+
+pub parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-grammar :
+    needs.parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-grammar-goal
+parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-grammar known =
+    import-options.conclude (parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation known)
+
+pub parser-types-parse_attributes-returns-clause-grammar :
+    needs.parser-types-parse_attributes-returns-clause-grammar-goal
+parser-types-parse_attributes-returns-clause-grammar known =
+    import-options.conclude (parser-types-parse_attributes-returns-clause-derivation known)
+
 pub parser-types-parse_attributes-returns-clause-compiler :
     needs.parser-types-parse_attributes-returns-clause-compiler-goal
 parser-types-parse_attributes-returns-clause-compiler known =
@@ -219,6 +246,41 @@ pub parser-types-parse_reference-returns-clause-derivation :
     needs.parser-types-parse_reference-returns-clause-derivation-goal
 parser-types-parse_reference-returns-clause-derivation known =
     m.reference-end {x = known.after-if-not-line.p} known.prove-3 (grind with_elements) (grind)
+
+pub parser-types-parse_reference-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_reference-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_reference-returns-in_err-expect-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-in_err-expect-clause-derivation known)
+
+pub parser-types-parse_reference-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_reference-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_reference-returns-in_err-parse_type-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-in_err-parse_type-clause-derivation known)
+
+pub parser-types-parse_reference-returns-in_err-parse_attributes-clause-grammar :
+    needs.parser-types-parse_reference-returns-in_err-parse_attributes-clause-grammar-goal
+parser-types-parse_reference-returns-in_err-parse_attributes-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation known)
+
+pub parser-types-parse_reference-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_reference-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_reference-returns-in_err-expect-2-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-in_err-expect-2-clause-derivation known)
+
+pub parser-types-parse_reference-returns-in_err-entity_name-clause-grammar :
+    needs.parser-types-parse_reference-returns-in_err-entity_name-clause-grammar-goal
+parser-types-parse_reference-returns-in_err-entity_name-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-in_err-entity_name-clause-derivation known)
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-grammar :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-grammar-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation known)
+
+pub parser-types-parse_reference-returns-clause-grammar :
+    needs.parser-types-parse_reference-returns-clause-grammar-goal
+parser-types-parse_reference-returns-clause-grammar known =
+    ref-grammar.conclude (parser-types-parse_reference-returns-clause-derivation known)
 
 pub parser-types-parse_reference-returns-clause-compiler :
     needs.parser-types-parse_reference-returns-clause-compiler-goal

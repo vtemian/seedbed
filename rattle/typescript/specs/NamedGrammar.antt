@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, ◌≡◌, ◌≤◌, ◌<◌
+mod NamedGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, guarded, provided
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Primitive
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use ReferenceWord
+from Rattle.seedbed_typescript.specs.AtomDecision use Peek, following
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+use Rattle.seedbed_typescript.specs.ReferenceGrammar cap as ref
+use Rattle.seedbed_typescript.specs.AssertionProduction cap as predicate
+use Rattle.seedbed_typescript.specs.DocFunctionGrammar as doc
+
+abbrev pub Match : Mark → Parser → Parser → Step → Type 0
+Match m a b r =
+    let k = a.token.kind in
+    let named = ref.Match m a b r in
+    (ReferenceWord k → named) ×
+    (k ≡ 116 → b ≡ leaf 116 a × r ≡ Ok tt) ×
+    (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × following a ≡ n ×
+        (n ≡ 25 → named) × (¬ (n ≡ 25) → b ≡ leaf k a × r ≡ Ok tt)) ×
+    (k ≡ 131 → (n : ℕ) × Peek a n × (80 ≤ n → predicate.Match m a b r) × (n < 80 → named)) ×
+    (k ≡ 100 → (n : ℕ) × following a ≡ n × (n ≡ 21 → doc.Match m a b r) ×
+        (¬ (n ≡ 21) → b ≡ close m 184 (leaf 80 a) × r ≡ Ok tt)) ×
+    (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls {a = a} h =
+    let k = a.token.kind in
+    both (guarded k 100 (λ f. let n = h.4 f in guarded n.0 21 (λ paren. doc.calls (n.2 paren))))
+        (both (provided (ReferenceWord k) (λ word. ref.calls (h.0 word)))
+            (both (provided (Primitive k × ¬ (k ≡ 116)) (λ p.
+                let n = h.2 p.0 p.1 in guarded n.0 25 (λ dot. ref.calls (n.2 dot))))
+                (guarded k 131 (λ k. let n = h.3 k in
+                    both (provided (80 ≤ n.0) (λ word. predicate.calls (n.2 word)))
+                        (provided (n.0 < 80) (λ small. ref.calls (n.3 small)))))))

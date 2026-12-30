@@ -5183,6 +5183,35 @@ uniqueness and depth guarantees to all seven exits of `parse_reference`.
 Both parsers have an ordinary answer at `RuleBudget.bound` from a valid
 state and preserve ordinary answers at greater limits.
 
+[NamedGrammar](specs/NamedGrammar.antt) covers the named branches of
+`parse_base` and the missing type at EOF. Given the starting mark,
+[`named-selection`](proofs/Arguments.antt) proves that a proposed parser
+state and result have a [derivation](specs/NamedGrammarResult.antt)
+exactly when the starting token selects this family and the pair equals
+the actual return. The theorem uses the combined postconditions of
+`parse_base`. It applies at the parser's limit of 256. Ordinary answers
+persist at higher limits. [Ready](specs/DepthRoom.antt) at phase 0 rules
+out depth exhaustion for the selected family.
+
+[NamedCorrespondence](specs/NamedCorrespondence.antt) proves that each
+lookahead outcome requests the same children in both directions. The
+following helpers each require their own grammar postcondition on every
+return, including errors.
+
+| Parser | Exits | Grammar | Sufficient phase of `Ready` |
+| --- | ---: | --- | ---: |
+| `parse_attributes` | 5 | [Import type options](specs/ImportOptionsResult.antt) | 6 |
+| `parse_reference` | 7 | [Qualified names, queries and import types](specs/ReferenceGrammarResult.antt) | 0 |
+| `parse_jsdoc_function` | 6 | [JSDoc parameters and return annotation](specs/DocFunctionResult.antt) | 0 |
+| `parse_assertion` | 3 | [Assertion subjects and the optional type after `is`](specs/AssertionGrammarResult.antt) | 0 |
+
+AnTT rejected changes that dropped a failed type argument request, replaced
+TS1003 with TS1110 for a missing query name, allowed a stalled JSDoc list
+to continue or used an ordinary annotation for its return. It also
+rejected changes to the parser that consumed `as` in place of `is` or
+let the `asserts` lookahead cross a line break. The nested `typed` and
+`constraint-body` goals still use the pending grammar cases.
+
 [ReferenceSite](specs/ReferenceSite.antt) proves the optional argument
 operation at each reference or import site reached. Absence preserves
 the whole parser. A line break prevents the operation. On the same
@@ -6259,7 +6288,16 @@ The benchmark binary had SHA-256
 | 1 | 5.741 | 14.250 | 1.592 | 14.616 | 56.113 | 475.471 |
 | 2 | 5.766 | 13.789 | 1.538 | 14.221 | 51.943 | 424.906 |
 
-The same build passed 127 unit tests. Both dumpers agreed on 32,221
+The named type proofs at `5d26a1a44` produced the same benchmark binary
+and used the same inputs and commands on 2026-12-30. The changes in
+timing between runs include host load.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.205 | 10.266 | 1.236 | 11.357 | 38.717 | 301.097 |
+| 2 | 4.254 | 10.272 | 1.234 | 11.330 | 38.864 | 281.220 |
+
+Both builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose

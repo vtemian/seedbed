@@ -189,6 +189,7 @@ pub mod ProductionLaw
 pub mod AnnotationProduction
 pub mod AssertionProduction
 pub mod AssertionResult
+pub mod AssertionGrammarResult
 pub mod InitializerProduction
 pub mod VariableResult
 pub mod ModifiedVariable
@@ -583,6 +584,9 @@ pub mod DocValueCorrespondence
 pub mod DocDecision
 pub mod DocParameterGrammar
 pub mod DocParameterCorrespondence
+pub mod DocFunctionGrammar
+pub mod DocFunctionCorrespondence
+pub mod DocFunctionResult
 pub mod InfixCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
@@ -726,9 +730,15 @@ pub mod SpecifierCorrespondence
 pub mod SpecifierResult
 pub mod ModuleSourceGrammar
 pub mod ModuleSourceCorrespondence
+pub mod ImportOptionsGrammar
+pub mod ImportOptionsProof
+pub mod ImportOptionsResult
 pub mod QualifiedGrammar
 pub mod QualifiedCorrespondence
 pub mod QualifiedResult
+pub mod ReferenceGrammar
+pub mod ReferenceCorrespondence
+pub mod ReferenceGrammarResult
 pub mod ImportClauseGrammar
 pub mod ImportClauseCorrespondence
 pub mod AliasGrammar
@@ -780,6 +790,9 @@ pub mod MappedHeadDriver
 pub mod MappedDecision
 pub mod AtomDecision
 pub mod NamedProduction
+pub mod NamedGrammar
+pub mod NamedCorrespondence
+pub mod NamedGrammarResult
 pub mod NamedSite
 pub mod GroupedType
 pub mod LiteralProduction

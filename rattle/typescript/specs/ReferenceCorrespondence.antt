@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod ReferenceCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.ArgumentDecision use reference
+from Rattle.seedbed_typescript.specs.ReferenceOrigin cap use start, name
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedSyntax
+from Rattle.seedbed_typescript.specs.ReferenceGrammar cap use Argument, Body, contents, Source, origin, Name, Base,
+    Match, left, rejected, options, right, invalid, plain, failed, applied, calls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.ReferenceRules cap as local
+use Rattle.seedbed_typescript.specs.ImportOptionsProof cap as opts
+use Rattle.seedbed_typescript.specs.QualifiedCorrespondence as names
+
+abbrev argument : {a y : Parser} {q : Bool} → local.ImportArgument NamedSyntax a q y ↔ Argument a q y
+argument =
+    (λ d. (d.0, d.1, start.0 d.2, (expect {k = 21} {a = d.0} {b = d.1} {r = Ok tt}).0 d.3, d.4),
+     λ h. (h.0, h.1, start.1 h.2, (expect {k = 21} {a = h.0} {b = h.1} {r = Ok tt}).1 h.3, h.4))
+
+body : {a z : Parser} {q : Bool} → (d : local.ImportSource NamedSyntax a q z) →
+    (h : Body a q z) × contents h ≡ local.ImportTypeCalls d
+body (y, arg, inl end) = ((y, argument.0 arg, inl end), refl)
+body (y, arg, inr (p, k, step, d)) =
+    let h = opts.extract d in
+    ((y, argument.0 arg, inr (p, (expect {k = 28} {a = y} {b = p} {r = Ok tt}).0 (k, step), h.0)), rw h.1 refl)
+
+input : {a z : Parser} {q : Bool} → (h : Body a q z) → Children (contents h) →
+    (d : local.ImportSource NamedSyntax a q z) × local.ImportTypeCalls d ≡ contents h
+input (y, arg, inl end) _ = ((y, argument.1 arg, inl end), refl)
+input (y, arg, inr (p, sep, h)) kids =
+    let d = opts.restore h (λ g n. kids g (inr n)) in
+    let token = (expect {k = 28} {a = y} {b = p} {r = Ok tt}).1 sep in
+    ((y, argument.1 arg, inr (p, token.0, token.1, d.0)), rw d.1 refl)
+
+source : {a y : Parser} {q i : Bool} → (d : local.ReferenceSource NamedSyntax a q i y) →
+    (h : Source a q i y) × origin h ≡ local.ReferenceSourceCalls d
+source (inl d) = (inl (d.0, start.0 d.1), refl)
+source {y = y} (inr d) =
+    let h = body d.2 in
+    (inr (d.0, d.1, h.0, (expect {k = 22} {a = d.1} {b = y} {r = Ok tt}).0 d.3), h.1)
+
+raw : {a y : Parser} {q i : Bool} → (h : Source a q i y) → Children (origin h) →
+    (d : local.ReferenceSource NamedSyntax a q i y) × local.ReferenceSourceCalls d ≡ origin h
+raw (inl h) _ = (inl (h.0, start.1 h.1), refl)
+raw {y = y} (inr h) kids =
+    let d = input h.2 kids in
+    (inr (h.0, h.1, d.0, (expect {k = 22} {a = h.1} {b = y} {r = Ok tt}).1 h.3), d.1)
+
+qualified : {q i : Bool} {y b : Parser} {r : Step} → local.ReferenceName q i y b r ↔ Name q i y b r
+qualified =
+    (λ d. let h = name.0 d in (h.0, h.1, names.extract h.2),
+     λ h. name.1 (h.0, h.1, names.restore h.2))
+
+base : {a p : Parser} {q i : Bool} → (d : local.ReferenceBase NamedSyntax a q i p) →
+    (h : Base a q i p) × origin h.1 ≡ local.ReferenceSourceCalls d.1
+base d =
+    let h = source d.1 in
+    ((d.0, h.0, elim d.2 [ | inl end ↦ inl end | inr n ↦ inr (qualified.0 n) ]), h.1)
+
+back : {a p : Parser} {q i : Bool} → (h : Base a q i p) → Children (origin h.1) →
+    (d : local.ReferenceBase NamedSyntax a q i p) × local.ReferenceSourceCalls d.1 ≡ origin h.1
+back h kids =
+    let d = raw h.1 kids in
+    ((h.0, d.0, elim h.2 [ | inl end ↦ inl end | inr n ↦ inr (qualified.1 n) ]), d.1)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : local.Reference NamedSyntax m a b r) →
+    (h : Match m a b r) × calls h ≡ local.ReferenceCalls d
+extract {b = b} (local.import-open {x = x} {e = e} h d) =
+    (left (start.0 h) ((expect {k = 21} {a = x} {b = b} {r = Err e}).0 d), refl)
+extract (local.import-type {x = x} {p} h d v) =
+    (rejected (start.0 h) ((expect {k = 21} {a = x} {b = p} {r = Ok tt}).0 d) v, refl)
+extract (local.import-options {y = y} {q} h comma step d) =
+    let u = opts.extract d in
+    (options (argument.0 h) ((expect {k = 28} {a = y} {b = q} {r = Ok tt}).0 (comma, step)) u.0, rw u.1 refl)
+extract {b = b} (local.import-close {z = z} {e = e} d end) =
+    let h = body d in (right h.0 ((expect {k = 22} {a = z} {b = b} {r = Err e}).0 end), h.1)
+extract (local.reference-name d err) = let h = source d in (invalid h.0 (qualified.0 err), h.1)
+extract (local.reference-args {query = q} {imported = i} {p} d k _) =
+    let h = base d in (failed h.0 ((reference {cap = cap} q i p).0 k), rw h.1 refl)
+extract (local.reference-end {query = q} {imported = i} {p} d (inl n) eq) =
+    let h = base d in
+    (plain h.0 (λ k. n.0 ((reference {cap = cap} q i p).1 k)) (rw (← n.1) eq), h.1)
+extract (local.reference-end {query = q} {imported = i} {p} {x} d (inr k) eq) =
+    let h = base d in (applied {x = x} h.0 ((reference {cap = cap} q i p).0 k.0) eq, rw h.1 refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : local.Reference NamedSyntax m a b r) × local.ReferenceCalls d ≡ calls h
+restore {b = b} (left {x = x} {e = e} h d) _ =
+    (local.import-open (start.1 h) ((expect {k = 21} {a = x} {b = b} {r = Err e}).1 d), refl)
+restore (rejected {x = x} {p} h d v) _ =
+    (local.import-type (start.1 h) ((expect {k = 21} {a = x} {b = p} {r = Ok tt}).1 d) v, refl)
+restore (options {y = y} {p} arg sep h) kids =
+    let comma = (expect {k = 28} {a = y} {b = p} {r = Ok tt}).1 sep in
+    let d = opts.restore h (λ g n. kids g (inr n)) in
+    (local.import-options (argument.1 arg) comma.0 comma.1 d.0, rw d.1 refl)
+restore {b = b} (right {z = z} {e = e} h end) kids =
+    let d = input h kids in (local.import-close d.0 ((expect {k = 22} {a = z} {b = b} {r = Err e}).1 end), d.1)
+restore (invalid h err) kids =
+    let d = raw h kids in (local.reference-name d.0 (qualified.1 err), d.1)
+restore (plain {q} {i} {p} h n eq) kids =
+    let d = back h kids in
+    (local.reference-end d.0 (inl (λ k. n ((reference {cap = cap} q i p).0 k), refl)) eq, d.1)
+restore (failed {q} {i} {p} h k) kids =
+    let d = back h (λ g n. kids g (inl n)) in
+    (local.reference-args d.0 ((reference {cap = cap} q i p).1 k) (project (kids _ (inr refl))), rw d.1 refl)
+restore (applied {q} {i} {p} {x} h k eq) kids =
+    let d = back h (λ g n. kids g (inl n)) in
+    (local.reference-end {x = x} d.0 (inr ((reference {cap = cap} q i p).1 k, project (kids _ (inr refl)))) eq,
+        rw d.1 refl)
