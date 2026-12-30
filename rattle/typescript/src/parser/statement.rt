@@ -7,6 +7,7 @@ ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.TagError as tags };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
@@ -942,6 +943,7 @@ fn module_name_kind(k: usize) -> bool
 #[total]
 fn type_specifier(p: &Parser) -> bool
     ensures prediction { predict.TypeSpecifier p.now result }
+    ensures decision { (result ≡ true) ↔ module_start.TypeOnly p.now }
 {
     if !p.at(TYPE_KW) {
         return false;
@@ -1116,6 +1118,7 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn import_phase(p: &Parser) -> bool
     ensures prediction { predict.ImportPhase p.now result }
+    ensures decision { (result ≡ true) ↔ module_start.Phase p.now }
 {
     if !matches!(p.kind(), DEFER_KW | TYPE_KW) {
         return false;

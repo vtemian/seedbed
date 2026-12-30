@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+from Rattle.seedbed_typescript.specs.CompilerTokens use CanParseModuleExportName, NextTokenIsStringLiteral,
+    NextTokenIsFromKeywordOrEqualsToken, TokenAfterImportDefinitelyProducesImportDeclaration
+
+abbrev pub one : Parser → Token
+one p = (ahead p p.token.end).0
+
+abbrev pub two : Parser → Token
+two p = (ahead p (one p).end).0
+
+abbrev pub three : Parser → Token
+three p = (ahead p (two p).end).0
+
+abbrev pub TypeOnly : Parser → Type 0
+TypeOnly p =
+    let x = (one p).kind in let y = (two p).kind in
+    p.token.kind ≡ 156 ×
+    ((¬ (x ≡ 130) × CanParseModuleExportName x) ⊎
+     (x ≡ 130 × ¬ (y ≡ 130) × ¬ (CanParseModuleExportName y)) ⊎
+     (x ≡ 130 × y ≡ 130 × CanParseModuleExportName (three p).kind))
+
+abbrev pub Phase : Parser → Type 0
+Phase p =
+    let x = (one p).kind in let y = (two p).kind in
+    (p.token.kind ≡ 166 ×
+        ((x ≡ 161 × ¬ (NextTokenIsStringLiteral y)) ⊎
+         (¬ (x ≡ 161) × ¬ (x ≡ 28) × ¬ (x ≡ 64)))) ⊎
+    (p.token.kind ≡ 156 ×
+        ((x ≡ 161 × NextTokenIsFromKeywordOrEqualsToken y) ⊎
+         (¬ (x ≡ 161) × (Name p.generator p.in_async x ⊎ TokenAfterImportDefinitelyProducesImportDeclaration x))))

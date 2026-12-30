@@ -10,6 +10,7 @@ use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
 use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.ModuleLookaheadProof as module-start
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeOperandAgreement 256 as operands
 use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
@@ -426,6 +427,27 @@ parser-types-parse_intersection-returns-clause-compiler known = λ _.
     let d = links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known) in
     unions.intersection d.0 d.1
 
+pub parser-statement-type_specifier-returns-then-first-ne130-clause-decision :
+    needs.parser-statement-type_specifier-returns-then-first-ne130-clause-decision-goal
+parser-statement-type_specifier-returns-then-first-ne130-clause-decision known =
+    (module-start.modifier known.args.p.now _).0 (grind)
+
+pub parser-statement-type_specifier-returns-then-second-ne130-clause-decision :
+    needs.parser-statement-type_specifier-returns-then-second-ne130-clause-decision-goal
+parser-statement-type_specifier-returns-then-second-ne130-clause-decision known =
+    (module-start.modifier known.args.p.now _).0 (grind)
+
+pub parser-statement-type_specifier-returns-clause-decision :
+    needs.parser-statement-type_specifier-returns-clause-decision-goal
+parser-statement-type_specifier-returns-clause-decision known =
+    (module-start.modifier known.args.p.now _).0 (grind)
+
+pub parser-statement-parse_specifier-prove-2 :
+    needs.parser-statement-parse_specifier-prove-2-goal
+parser-statement-parse_specifier-prove-2 known =
+    (known.if-type_specifier.p, known.prove, known.nth-2.result, known.nth-2.ensures.trace,
+        grind only (known.if-nth-eq130), grind only (known.if-nth-eq130))
+
 pub parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation :
     needs.parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation-goal
 parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation known =
@@ -634,6 +656,26 @@ pub parser-statement-import_clause-returns-clause-derivation :
     needs.parser-statement-import_clause-returns-clause-derivation-goal
 parser-statement-import_clause-returns-clause-derivation known =
     m.from-keyword known.prove-2 (grind)
+
+pub parser-statement-import_phase-returns-then-next-eq161-clause-decision :
+    needs.parser-statement-import_phase-returns-then-next-eq161-clause-decision-goal
+parser-statement-import_phase-returns-then-next-eq161-clause-decision known =
+    (module-start.prefix known.args.p.now _).0 (grind)
+
+pub parser-statement-import_phase-returns-then-at-clause-decision :
+    needs.parser-statement-import_phase-returns-then-at-clause-decision-goal
+parser-statement-import_phase-returns-then-at-clause-decision known =
+    (module-start.prefix known.args.p.now _).0 (grind)
+
+pub parser-statement-import_phase-returns-then-next-eq161-2-clause-decision :
+    needs.parser-statement-import_phase-returns-then-next-eq161-2-clause-decision-goal
+parser-statement-import_phase-returns-then-next-eq161-2-clause-decision known =
+    (module-start.prefix known.args.p.now _).0 (grind)
+
+pub parser-statement-import_phase-returns-clause-decision :
+    needs.parser-statement-import_phase-returns-clause-decision-goal
+parser-statement-import_phase-returns-clause-decision known =
+    (module-start.prefix known.args.p.now _).0 (grind)
 
 pub parser-statement-parse_import-prove :
     needs.parser-statement-parse_import-prove-goal
