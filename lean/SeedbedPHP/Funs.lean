@@ -364,7 +364,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 13:0-19:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 27:0-33:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -690,5 +690,63 @@ def initial.parser.parse
     | core.result.Result.Ok rows => ok (core.result.Result.Ok rows)
     | core.result.Result.Err e =>
       ok (core.result.Result.Err (initial.parser.Error.Unexpected e))
+
+/-- [seedbed_php::projection::PROJECTED]
+    Source: 'crates/seedbed_php/src/projection.rs', lines 1:0-18:2 -/
+@[global_simps, irreducible]
+def projection.PROJECTED : Array Std.U8 413#usize :=
+  Array.make 413#usize [
+    0#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 17#u8, 183#u8, 2#u8,
+    184#u8, 16#u8, 2#u8, 2#u8, 177#u8, 178#u8, 14#u8, 12#u8, 174#u8, 13#u8,
+    11#u8, 15#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    6#u8, 176#u8, 9#u8, 4#u8, 10#u8, 5#u8, 19#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 181#u8, 2#u8, 175#u8,
+    8#u8, 2#u8, 182#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 179#u8, 7#u8, 180#u8, 18#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 1#u8, 2#u8, 3#u8, 20#u8, 21#u8,
+    22#u8, 23#u8, 24#u8, 25#u8, 26#u8, 27#u8, 28#u8, 29#u8, 30#u8, 31#u8,
+    32#u8, 33#u8, 34#u8, 35#u8, 36#u8, 37#u8, 38#u8, 39#u8, 40#u8, 41#u8,
+    42#u8, 43#u8, 44#u8, 45#u8, 46#u8, 47#u8, 48#u8, 49#u8, 50#u8, 51#u8,
+    52#u8, 53#u8, 54#u8, 55#u8, 56#u8, 57#u8, 58#u8, 59#u8, 60#u8, 61#u8,
+    62#u8, 63#u8, 64#u8, 65#u8, 66#u8, 67#u8, 68#u8, 69#u8, 70#u8, 71#u8,
+    72#u8, 73#u8, 74#u8, 75#u8, 76#u8, 77#u8, 78#u8, 79#u8, 80#u8, 81#u8,
+    82#u8, 83#u8, 84#u8, 85#u8, 86#u8, 87#u8, 88#u8, 89#u8, 90#u8, 91#u8,
+    92#u8, 93#u8, 94#u8, 95#u8, 96#u8, 97#u8, 98#u8, 99#u8, 100#u8, 101#u8,
+    102#u8, 103#u8, 104#u8, 105#u8, 106#u8, 107#u8, 108#u8, 109#u8, 110#u8,
+    111#u8, 112#u8, 113#u8, 114#u8, 115#u8, 116#u8, 117#u8, 118#u8, 119#u8,
+    120#u8, 121#u8, 122#u8, 123#u8, 124#u8, 125#u8, 126#u8, 127#u8, 128#u8,
+    129#u8, 130#u8, 131#u8, 132#u8, 133#u8, 134#u8, 135#u8, 136#u8, 137#u8,
+    138#u8, 139#u8, 140#u8, 141#u8, 142#u8, 143#u8, 144#u8, 145#u8, 146#u8,
+    147#u8, 148#u8, 149#u8, 150#u8, 151#u8, 152#u8, 255#u8, 255#u8, 255#u8,
+    52#u8, 176#u8, 255#u8, 159#u8, 160#u8, 161#u8, 162#u8, 163#u8, 164#u8,
+    165#u8, 166#u8, 167#u8, 168#u8, 169#u8, 170#u8, 171#u8, 172#u8, 173#u8
+    ]
+
+/-- [seedbed_php::project_kind]:
+    Source: 'crates/seedbed_php/src/lib.rs', lines 14:0-24:1
+    Visibility: public -/
+def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
+  if kind >= 413#u16
+  then ok (some 2#u8)
+  else
+    let i ← lift (core.convert.num.FromUsizeU16.from kind)
+    let symbol ← Array.index_usize projection.PROJECTED i
+    if symbol = core.num.U8.MAX
+    then ok none
+    else ok (some symbol)
 
 end seedbed_php

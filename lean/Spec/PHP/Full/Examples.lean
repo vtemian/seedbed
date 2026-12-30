@@ -1,4 +1,4 @@
-import Spec.PHP.Full.Rules
+import Spec.PHP.Full.Embedding
 import Spec.PHP.Full.Replay
 
 namespace Spec.PHP.Full
@@ -22,17 +22,14 @@ example : grammar.conflict 456 14 = .reduce := by decide +kernel
 example : grammar.conflict 456 167 = .shift := by decide +kernel
 example : grammar.conflict 162 12 = .unresolved := by decide +kernel
 
-private theorem unary (n lhs : Nat) {s : Nat} {t : Tree} {input : List Terminal}
-    (child : Derives grammar s t input) (rule : grammar.rule n = some ⟨lhs, [s], none⟩) :
-    Derives grammar lhs (.node n [t]) input := by
-  have h := Derives.node rule (.cons child .nil)
-  simpa only [List.append_nil] using h
-
 private def echo : Tree :=
   .node 162 [.leaf ⟨52, 0, 3⟩,
     .node 397 [.node 398 [.node 487 [.node 535 [.leaf ⟨21, 3, 4⟩]]]], .leaf ⟨176, 4, 6⟩]
 
 private def listTree : Tree := .node 85 [.node 86 [], .node 111 [echo]]
+
+example : embed [.echo 0 3 (.term (.number 3)) 4 6] 6 =
+    .node 0 [.node 1 [listTree], .leaf ⟨0, 6, 6⟩] := by rfl
 
 theorem echo_file :
     Derives grammar 185 (.node 0 [.node 1 [listTree], .leaf ⟨0, 6, 6⟩])

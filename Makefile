@@ -2,7 +2,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 
 ORACLE_VERSION := $(shell cat tools/python-oracle-version)
 PHP_INVENTORY := $(addprefix crates/seedbed_php/grammar/,symbols.tsv productions.tsv NOTICE)
-PHP_RULES := lean/Spec/PHP/Full/Rules.lean
+PHP_RULES := lean/Spec/PHP/Full/Rules.lean crates/seedbed_php/src/projection.rs
 LOCAL_PYTHON := $(wildcard .tools/python/cpython-$(ORACLE_VERSION)-*/bin/python3.14)
 PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 
