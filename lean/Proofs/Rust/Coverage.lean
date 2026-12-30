@@ -5,6 +5,7 @@ import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
+import Proofs.Rust.Token
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
@@ -132,6 +133,11 @@ theorem coverage.block_comment : ∀ (src : Slice U8) (pos : Usize),
       block.specBlock r = Spec.Rust.blockComment (specSource src) pos.val ⦄ :=
   @block.block_comment_spec
 
+theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
+    trivia.scan_trivia src pos ⦃ r =>
+      token.specScan pos r = Spec.Rust.triviaToken (specSource src) pos.val ⦄ :=
+  @trivia.scan_trivia_spec
+
 theorem coverage.trivia_step : ∀ (src : Slice U8) (pos : Usize),
     trivia.trivia_step src pos ⦃ r => r.val = Spec.Rust.triviaStep (specSource src) pos.val ⦄ :=
   @trivia.trivia_step_spec
@@ -154,6 +160,17 @@ theorem coverage.source_prefix : ∀ (src : Slice U8),
     shebang.source_prefix src ⦃ r =>
       shebang.specPrefix r = Spec.Rust.sourcePrefix (specSource src) ⦄ :=
   @shebang.source_prefix_spec
+
+theorem coverage.pack_token : ∀ (kind : token.TokenKind) (stop : Usize),
+    token.pack_token kind stop ⦃ r =>
+      r.map token.specEntry = Spec.Rust.packToken (token.specKind kind) stop.val ⦄ :=
+  @token.pack_token_spec
+
+theorem coverage.token_span : ∀ (tokens : Slice token.Token) (index : Usize),
+    token.token_span tokens index ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) =
+        Spec.Rust.tokenSpan (tokens.val.map token.specEntry) index.val ⦄ :=
+  @token.token_span_spec
 
 structure Correspondence where
   function : Lean.Name
@@ -274,6 +291,9 @@ def evidence : List Evidence := [
   ⟨"helper.block_style", ``Spec.Rust.blockStyle,
     some ⟨``block.block_style, `Proofs.Rust.Block, ``coverage.block_style⟩,
     ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩,
+  ⟨"helper.scan_trivia", ``Spec.Rust.triviaToken,
+    some ⟨``trivia.scan_trivia, `Proofs.Rust.Trivia, ``coverage.scan_trivia⟩,
+    ["trivia::tests::individual_trivia_ranges", "trivia::tests::committed_trivia_errors"]⟩,
   ⟨"helper.trivia_step", ``Spec.Rust.triviaStep,
     some ⟨``trivia.trivia_step, `Proofs.Rust.Trivia, ``coverage.trivia_step⟩,
     ["trivia::tests::ordinary_comments_across_lines"]⟩,
@@ -282,7 +302,13 @@ def evidence : List Evidence := [
     ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩,
   ⟨"helper.trivia_end", ``Spec.Rust.triviaEnd,
     some ⟨``trivia.trivia_end, `Proofs.Rust.Trivia, ``coverage.trivia_end⟩,
-    ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩
+    ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩,
+  ⟨"helper.pack_token", ``Spec.Rust.packToken,
+    some ⟨``token.pack_token, `Proofs.Rust.Token, ``coverage.pack_token⟩,
+    ["token::tests::compact_offsets", "token::tests::original_ranges_from_ends"]⟩,
+  ⟨"helper.token_span", ``Spec.Rust.tokenSpan,
+    some ⟨``token.token_span, `Proofs.Rust.Token, ``coverage.token_span⟩,
+    ["token::tests::original_ranges_from_ends"]⟩
 ] ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,

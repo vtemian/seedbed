@@ -568,7 +568,7 @@ def whitespace.whitespace_end
   whitespace.whitespace_end_loop pos src
 
 /-- [seedbed_rust::trivia::trivia_step]:
-    Source: 'crates/seedbed_rust/src/trivia.rs', lines 3:0-15:1 -/
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 34:0-46:1 -/
 def trivia.trivia_step
   (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   let stop ← whitespace.whitespace_end src pos
@@ -637,7 +637,7 @@ def trivia.trivia_step
       | core.result.Result.Err _ => ok pos
 
 /-- [seedbed_rust::trivia::trivia_end]: loop 0:
-    Source: 'crates/seedbed_rust/src/trivia.rs', lines 19:4-25:5
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 50:4-56:5
     Visibility: public -/
 @[rust_loop]
 def trivia.trivia_end_loop
@@ -649,7 +649,7 @@ def trivia.trivia_end_loop
 partial_fixpoint
 
 /-- [seedbed_rust::trivia::trivia_end]:
-    Source: 'crates/seedbed_rust/src/trivia.rs', lines 18:0-26:1
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 49:0-57:1
     Visibility: public -/
 @[reducible]
 def trivia.trivia_end
@@ -692,5 +692,89 @@ def shebang.source_prefix
     let i ← shebang.shebang_end src start
     ok (core.result.Result.Ok (start, i))
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
+/-- [seedbed_rust::token::pack_token]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 36:0-41:1
+    Visibility: public -/
+def token.pack_token
+  (kind : token.TokenKind) (stop : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from stop
+  match r with
+  | core.result.Result.Ok stop1 => ok (some { kind, stop := stop1 })
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_rust::token::token_span]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 44:0-58:1
+    Visibility: public -/
+def token.token_span
+  (tokens : Slice token.Token) (index : Std.Usize) :
+  Result (Option (Std.U32 × Std.U32))
+  := do
+  let i := Slice.len tokens
+  if index >= i
+  then ok none
+  else
+    let start ←
+      if index = 0#usize
+      then ok 0#u32
+      else
+        do
+        let i1 ← index - 1#usize
+        let t ← Slice.index_usize tokens i1
+        ok t.stop
+    let t ← Slice.index_usize tokens index
+    if start > t.stop
+    then ok none
+    else ok (some (start, t.stop))
+
+/-- [seedbed_rust::trivia::scan_trivia]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 6:0-32:1
+    Visibility: public -/
+def trivia.scan_trivia
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (token.TokenKind × Std.Usize))
+    token.LexError)
+  := do
+  let stop ← whitespace.whitespace_end src pos
+  if stop != pos
+  then ok (core.result.Result.Ok (some (token.TokenKind.Whitespace, stop)))
+  else
+    let r ← line.line_comment src pos
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none =>
+        let r1 ← block.block_comment src pos
+        match r1 with
+        | core.result.Result.Ok o1 =>
+          match o1 with
+          | none => ok (core.result.Result.Ok none)
+          | some p =>
+            let (style, next) := p
+            ok (core.result.Result.Ok (some (token.TokenKind.Block style,
+              next)))
+        | core.result.Result.Err be =>
+          match be with
+          | block.BlockError.Unterminated style i =>
+            let i1 := Slice.len src
+            ok (core.result.Result.Err
+              {
+                issue := (token.LexIssue.Unterminated style),
+                start := i,
+                stop := i1
+              })
+          | block.BlockError.BareCr i =>
+            let i1 ← i + 1#usize
+            ok (core.result.Result.Err
+              { issue := token.LexIssue.BareCr, start := i, stop := i1 })
+      | some p =>
+        let (style, next) := p
+        ok (core.result.Result.Ok (some (token.TokenKind.Line style, next)))
+    | core.result.Result.Err i =>
+      let i1 ← i + 1#usize
+      ok (core.result.Result.Err
+        { issue := token.LexIssue.BareCr, start := i, stop := i1 })
 
 end seedbed_rust

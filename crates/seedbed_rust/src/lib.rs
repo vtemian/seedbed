@@ -4,6 +4,7 @@ mod block;
 mod input;
 mod line;
 mod shebang;
+mod token;
 mod trivia;
 mod whitespace;
 
@@ -12,5 +13,6 @@ pub use input::utf8::{decode_at, validate_utf8};
 pub use input::{ByteStep, normalized_byte, read_character, source_start};
 pub use line::{CommentStyle, first_bare_cr, line_comment, line_end};
 pub use shebang::source_prefix;
-pub use trivia::trivia_end;
+pub use token::{LexError, LexIssue, Token, TokenKind, pack_token, token_span};
+pub use trivia::{scan_trivia, trivia_end};
 pub use whitespace::whitespace_end;

@@ -44,4 +44,46 @@ structure input.ByteStep where
   value : Std.U8
   next : Std.Usize
 
+/-- [seedbed_rust::token::TokenKind]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 3:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TokenKind where
+| Bom : token.TokenKind
+| Shebang : token.TokenKind
+| Whitespace : token.TokenKind
+| Line : line.CommentStyle → token.TokenKind
+| Block : line.CommentStyle → token.TokenKind
+| Word : token.TokenKind
+| OpenParen : token.TokenKind
+| CloseParen : token.TokenKind
+| OpenBracket : token.TokenKind
+| CloseBracket : token.TokenKind
+| OpenBrace : token.TokenKind
+| CloseBrace : token.TokenKind
+| Eof : token.TokenKind
+
+/-- [seedbed_rust::token::Token]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  stop : Std.U32
+
+/-- [seedbed_rust::token::LexIssue]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 24:0-27:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.LexIssue where
+| BareCr : token.LexIssue
+| Unterminated : line.CommentStyle → token.LexIssue
+
+/-- [seedbed_rust::token::LexError]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 29:0-33:1
+    Visibility: public -/
+structure token.LexError where
+  issue : token.LexIssue
+  start : Std.Usize
+  stop : Std.Usize
+
 end seedbed_rust

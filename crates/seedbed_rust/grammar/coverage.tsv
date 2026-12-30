@@ -15,9 +15,12 @@ helper.block_end	Spec.Rust.blockEnd	seedbed_rust.block.block_end	seedbed_rust.bl
 helper.first_bare_cr_loop	Spec.Rust.firstBareCr	seedbed_rust.line.first_bare_cr_loop	seedbed_rust.line.first_bare_cr_loop_spec	line::tests::bounded_bare_cr_uses_file_normalization
 helper.first_bare_cr	Spec.Rust.firstBareCr	seedbed_rust.line.first_bare_cr	seedbed_rust.line.first_bare_cr_spec	line::tests::bounded_bare_cr_uses_file_normalization
 helper.block_style	Spec.Rust.blockStyle	seedbed_rust.block.block_style	seedbed_rust.block.block_style_spec	block::tests::block_openers_and_doc_styles,block::tests::first_block_error
+helper.scan_trivia	Spec.Rust.triviaToken	seedbed_rust.trivia.scan_trivia	seedbed_rust.trivia.scan_trivia_spec	trivia::tests::individual_trivia_ranges,trivia::tests::committed_trivia_errors
 helper.trivia_step	Spec.Rust.triviaStep	seedbed_rust.trivia.trivia_step	seedbed_rust.trivia.trivia_step_spec	trivia::tests::ordinary_comments_across_lines
 helper.trivia_end_loop	Spec.Rust.triviaEnd	seedbed_rust.trivia.trivia_end_loop	seedbed_rust.trivia.trivia_end_loop_spec	trivia::tests::ordinary_comments_across_lines,trivia::tests::stop_before_documentation_or_error
 helper.trivia_end	Spec.Rust.triviaEnd	seedbed_rust.trivia.trivia_end	seedbed_rust.trivia.trivia_end_spec	trivia::tests::ordinary_comments_across_lines,trivia::tests::stop_before_documentation_or_error
+helper.pack_token	Spec.Rust.packToken	seedbed_rust.token.pack_token	seedbed_rust.token.pack_token_spec	token::tests::compact_offsets,token::tests::original_ranges_from_ends
+helper.token_span	Spec.Rust.tokenSpan	seedbed_rust.token.token_span	seedbed_rust.token.token_span_spec	token::tests::original_ranges_from_ends
 input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8	seedbed_rust.input.utf8.validate_utf8_spec	input::utf8::tests::validate_before_normalization_or_comments
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom
