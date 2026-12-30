@@ -19,7 +19,8 @@ HELPERS = ["helper.read_byte", "helper.tail_byte", "helper.continuation", "helpe
            "helper.ascii_word_byte", "helper.ascii_word_end_loop", "helper.ascii_word_end",
            "helper.scan_initial", "helper.stream_token", "helper.tokenize_initial_loop",
            "helper.tokenize_initial", "helper.significant", "helper.next_significant_loop",
-           "helper.next_significant", "helper.byte_index", "helper.equal_bytes", "helper.spells"]
+           "helper.next_significant", "helper.byte_index", "helper.equal_bytes", "helper.spells",
+           "helper.accepts_initial", "helper.demand_initial", "helper.parse_initial"]
 INPUT = ["input.encoding.utf8", "input.encoding.invalid", "input.byte-order-mark",
          "input.crlf", "input.shebang.removal", "input.tokenization"]
 

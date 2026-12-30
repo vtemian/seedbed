@@ -2,6 +2,7 @@ import Proofs.Rust.Block
 import Proofs.Rust.Character
 import Proofs.Rust.Collect
 import Proofs.Rust.Cursor
+import Proofs.Rust.Function
 import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
@@ -438,7 +439,10 @@ def evidence : List Evidence := [
     ["spelling::tests::exact_original_range"]⟩,
   ⟨"helper.spells", ``Spec.Rust.spells,
     some ⟨``spelling.spells, `Proofs.Rust.Spelling, ``coverage.spells⟩,
-    ["spelling::tests::exact_original_range"]⟩
+    ["spelling::tests::exact_original_range"]⟩,
+  ⟨"helper.accepts_initial", ``Spec.Rust.Initial.accepts, none, []⟩,
+  ⟨"helper.demand_initial", ``Spec.Rust.Initial.demand, none, []⟩,
+  ⟨"helper.parse_initial", ``Spec.Rust.Initial.parseInitial, none, []⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
