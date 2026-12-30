@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+from Rattle.seedbed_typescript.specs.CompilerAtoms use Reserved, reservedError, privateError, nameError
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.AtomDecision use peek
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+
+abbrev pub Allowed : Parser → Type 0
+Allowed p = p.token.kind ≤ 166 × Name p.generator p.in_async p.token.kind
+
+abbrev pub Strict : Parser → Parser → Step → Type 0
+Strict a b (Ok _) = Allowed a × b ≡ leaf 80 a
+Strict a b (Err e) =
+    let k = a.token.kind in
+    ¬ (Allowed a) × b ≡ a ×
+        ((Reserved k × e ≡ issue a.token reservedError) ⊎ (k ≡ 81 × e ≡ issue a.token privateError) ⊎
+         (¬ (Reserved k) × ¬ (k ≡ 81) × e ≡ issue a.token nameError))
+
+abbrev pub Head : Bool → ℕ → Parser → Parser → Step → Type 0
+Head strict missing a b r =
+    let k = a.token.kind in
+    (k ≡ 1 → b ≡ a × r ≡ Err record { code = missing; offset = a.end }) ×
+    (¬ (k ≡ 1) → strict ≡ true → Strict a b r) ×
+    (¬ (k ≡ 1) → strict ≡ false →
+        elim r [ | Ok _ ↦ 80 ≤ k × b ≡ leaf 80 a | Err e ↦ k < 80 × b ≡ a × e ≡ issue a.token missing ])
+
+abbrev pub Break : Parser → Type 0
+Break a = a.line ≡ true × 80 ≤ a.token.kind × 80 ≤ peek a
+
+abbrev pub Right : Bool → Parser → Parser → Step → Type 0
+Right strict a b r =
+    (Break a × b ≡ a × r ≡ Err record { code = nameError; offset = a.end }) ⊎
+    (¬ (Break a) ×
+        (a.token.kind ≡ 81 → b ≡ a × r ≡ Err record { code = nameError; offset = a.token.end }) ×
+        (¬ (a.token.kind ≡ 81) → Head strict nameError a b r))
+
+abbrev pub Dot : Parser → Parser → Type 0
+Dot p q = p.token.kind ≡ 25 × q ≡ next p
+
+abbrev pub Part : Bool → Parser → Parser → Parser → Type 0
+Part strict p q x = Dot p q × ¬ (q.token.kind ≡ 30) × Right strict q x (Ok tt)
+
+pub data Prefix (strict : Bool) (missing : ℕ) (a : Parser) : Parser → Type 0 where
+    first : {b : Parser} → Head strict missing a b (Ok tt) → Prefix strict missing a b
+    append : {p q x b : Parser} → Prefix strict missing a p → Part strict p q x →
+        b ≡ close (mark a) 167 x → p.token.start < b.token.start → Prefix strict missing a b
+
+pub data Match (strict : Bool) (missing : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} {e : Diagnostic} → Head strict missing a b (Err e) → Match strict missing a b (Err e)
+    angle : {p b : Parser} → Prefix strict missing a p → Dot p b → b.token.kind ≡ 30 → Match strict missing a b (Ok tt)
+    failed : {p q b : Parser} {e : Diagnostic} → Prefix strict missing a p →
+        Dot p q → ¬ (q.token.kind ≡ 30) → Right strict q b (Err e) → Match strict missing a b (Err e)
+    stalled : {p q x b : Parser} {e : Diagnostic} → Prefix strict missing a p →
+        Part strict p q x → b ≡ close (mark a) 167 x → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Match strict missing a b (Err e)
+    end : {b : Parser} → Prefix strict missing a b → ¬ (b.token.kind ≡ 25) → Match strict missing a b (Ok tt)

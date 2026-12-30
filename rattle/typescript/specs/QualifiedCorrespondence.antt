@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.AtomDecision use peek, same
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.QualifiedGrammar use Strict, Head, Break, Right, Dot, Part,
+    Prefix, first, append, Match, absent, angle, failed, stalled, end
+use Rattle.seedbed_typescript.specs.ModuleBindings as local
+
+identifier : (a b : Parser) (r : Step) → ContextIdentifier a b r ↔ Strict a b r
+identifier a b (Ok _) = grind only (emission {k = 80} {a = a} {b = b})
+identifier a b (Err _) = grind
+
+pub head : (s : Bool) (n : ℕ) (a b : Parser) (r : Step) → local.EntityHead s n a b r ↔ Head s n a b r
+head s n a b (Ok _) = grind only (identifier a b (Ok tt), emission {k = 80} {a = a} {b = b})
+head s n a b (Err e) = grind only (identifier a b (Err e))
+
+guard : (a : Parser) (m : Bool) → local.AfterDot a m ↔ ((m ≡ true) ↔ Break a)
+guard a m =
+    let cases : (a.line ≡ true × 80 ≤ a.token.kind) ⊎ ¬ (a.line ≡ true × 80 ≤ a.token.kind) = grind in
+    elim cases [
+      | inr other ↦
+          (λ d. grind only (other, d.0 other),
+           λ h. (λ _. grind only (other, h), λ bad. absurd (other bad)))
+      | inl hit ↦
+          (λ d. let t = d.1 hit in grind only (hit, t.2, t.3, (same {p = a}).0 t.1),
+           λ h. (λ bad. absurd (bad hit), λ _.
+              (peek a, (same {p = a}).1 refl, grind only (hit, h), grind only (hit, h))))
+    ]
+
+right : (s : Bool) (a b : Parser) (r : Step) → local.EntityRight s a b r ↔ Right s a b r
+right s a b r = grind only (guard a true, guard a false, head s 1003 a b r)
+
+dot : (p q : Parser) → local.Dot p q ↔ Dot p q
+dot p q = grind only (advance {a = p} {b = q})
+
+part : (s : Bool) (p q x : Parser) → local.Qualified s p q x ↔ Part s p q x
+part s p q x =
+    (λ d. ((dot p q).0 d.0, d.1, (right s q x (Ok tt)).0 d.2),
+     λ h. ((dot p q).1 h.0, h.1, (right s q x (Ok tt)).1 h.2))
+
+before : {s : Bool} {n : ℕ} {a b : Parser} → local.EntityPrefix s n a b → Prefix s n a b
+before {s} {n} {a} {b} (local.simple d) = first ((head s n a b (Ok tt)).0 d)
+before {s} (local.qualified {p} {q} {x} pre d out lt) =
+    append {q = q} {x = x} (before pre) ((part s p q x).0 d) out lt
+
+back : {s : Bool} {n : ℕ} {a b : Parser} → Prefix s n a b → local.EntityPrefix s n a b
+back {s} {n} {a} {b} (first h) = local.simple ((head s n a b (Ok tt)).1 h)
+back {s} (append {p} {q} {x} pre h out lt) =
+    local.qualified {q = q} {x = x} (back pre) ((part s p q x).1 h) out lt
+
+pub extract : {s : Bool} {n : ℕ} {a b : Parser} {r : Step} → local.Entity s n a b r → Match s n a b r
+extract {s} {n} {a} {b} (local.head-error {e = e} d) = absent ((head s n a b (Err e)).0 d)
+extract {b = b} (local.dot-angle {p} pre d lt) = angle (before pre) ((dot p b).0 d) lt
+extract {s} {b = b} (local.right-error {p} {q} {e = e} pre d lt err) =
+    failed {q = q} (before pre) ((dot p q).0 d) lt ((right s q b (Err e)).0 err)
+extract {s} (local.entity-stalled {p} {q} {x} pre d out le err) =
+    stalled {q = q} {x = x} (before pre) ((part s p q x).0 d) out le err
+extract (local.entity-end pre done) = end (before pre) done
+
+pub restore : {s : Bool} {n : ℕ} {a b : Parser} {r : Step} → Match s n a b r → local.Entity s n a b r
+restore {s} {n} {a} {b} (absent {e = e} h) = local.head-error ((head s n a b (Err e)).1 h)
+restore {b = b} (angle {p} pre h lt) = local.dot-angle (back pre) ((dot p b).1 h) lt
+restore {s} {b = b} (failed {p} {q} {e = e} pre h lt err) =
+    local.right-error {q = q} (back pre) ((dot p q).1 h) lt ((right s q b (Err e)).1 err)
+restore {s} (stalled {p} {q} {x} pre h out le err) =
+    local.entity-stalled {q = q} {x = x} (back pre) ((part s p q x).1 h) out le err
+restore (end pre done) = local.entity-end (back pre) done
