@@ -1,0 +1,108 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.OperatorActions as op
+use Rattle.seedbed_python.specs.ForwardActions as forward
+from Rattle.seedbed_python.types use
+    token-Token as Token, text-TextRange as Span, parser-dispatch-Rule as Rule, tree-CmpOperator as Comparison
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ExpressionActions use
+    actions, build, second, seconds, cmpOp, cmpExpr, series, star, starred, conditional, yieldExpr, wait
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items
+from Rattle.seedbed_python.specs.ListResults use last
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, ℕ, refl, length, ◌≡◌
+from native.List use length-append
+from std.List use [], ◌∷◌, ◌++◌
+from std.Path use ap
+
+abbrev item : Tree Value → Node → Tree Value
+item t n = seq (snoc (snoc nil t) (val (node n)))
+
+pub following : (xs : Items) (t : Tree Value) (n : Node) →
+    seconds (snoc xs (item t n)) ≡ seconds xs ++ [ n ]
+following xs t n = last second xs (item t n)
+
+pub pair : (xs : Items) (c : Comparison) (n : Node) →
+    gather cmpOp (snoc xs (val (ast.cmp c n))) [] ≡ gather cmpOp xs [] ++ [ c ] ×
+    gather cmpExpr (snoc xs (val (ast.cmp c n))) [] ≡ gather cmpExpr xs [] ++ [ n ]
+pair xs c n = (last cmpOp xs (val (ast.cmp c n)), last cmpExpr xs (val (ast.cmp c n)))
+
+width : (t : Tree Value) → length (cmpOp t) ≡ length (cmpExpr t)
+width (val (ast.cmp _ _)) = refl
+width _ = refl
+
+pub aligned : (xs : Items) → length (gather cmpOp xs []) ≡ length (gather cmpExpr xs [])
+unfolding gather
+aligned nil = refl
+aligned (snoc xs t) = grind only (ap length (last cmpOp xs t), ap length (last cmpExpr xs t),
+    length-append (gather cmpOp xs []) (cmpOp t), length-append (gather cmpExpr xs []) (cmpExpr t), aligned xs, width t)
+
+abbrev chain : List Token → Action Value → Node → Node → Node → Value
+chain xs next a b c =
+    let run = forward.actions (op.actions xs (actions xs next)) in
+    let x = run py.r_lt_bitwise_or 1 3 (alt 0 (item (tok 1) b)) in
+    let y = run py.r_lte_bitwise_or 3 5 (alt 0 (item (tok 3) c)) in
+    let first = run py.r_compare_op_bitwise_or_pair 1 3 (alt 3 (seq (snoc nil (val x)))) in
+    let second = run py.r_compare_op_bitwise_or_pair 3 5 (alt 2 (seq (snoc nil (val y)))) in
+    let pairs = many (snoc (snoc nil (val first)) (val second)) in
+    run py.r_comparison 0 5 (alt 0 (seq (snoc (snoc nil (val (node a))) pairs)))
+
+pub compare : (xs : List Token) (next : Action Value) (a b c : Node) →
+    chain xs next a b c ≡ node (ast.compare a [ rt.tree-CmpOperator.Lt, rt.tree-CmpOperator.LtE ]
+        (children [ b, c ]) (extra xs 0 5))
+unfolding gather
+compare _ _ _ _ _ = refl
+
+abbrev branch : Node → Node → Node → Tree Value
+branch a b c = alt 0 (seq (snoc (snoc (snoc (snoc (snoc nil
+    (val (node a))) (tok 1)) (val (node b))) (tok 3)) (val (node c))))
+
+pub order : (s : Span) (a b c : Node) →
+    build conditional s (branch a b c) ≡ node (ast.ifExp b a c s)
+order _ _ _ _ = refl
+
+pub suspend : (s : Span) (a : Node) →
+    build wait s (alt 0 (item (tok 0) a)) ≡ node (ast.await a s) ×
+    build yieldExpr s (alt 0 (seq (snoc (snoc (snoc nil (tok 0)) (tok 1)) (val (node a))))) ≡
+        node (ast.ext ast.yieldFrom (children [ a ]) s) ×
+    build yieldExpr s (alt 1 (seq (snoc (snoc nil (tok 0)) absent))) ≡ node (ast.ext ast.yieldExpr ast.nil s) ×
+    build yieldExpr s (alt 1 (seq (snoc (snoc nil (tok 0)) (present (val (node a)))))) ≡
+        node (ast.ext ast.yieldExpr (children [ a ]) s)
+suspend _ _ = (refl, refl, refl, refl)
+
+pub unpack : (s : Span) (r : Rule) (a : Node) →
+    build (star r) s (alt 0 (item (tok 0) a)) ≡ node (ast.starred a rt.tree-ExprContext.Load s) ×
+    build starred s (alt 0 (item (tok 0) a)) ≡ node (ast.starred a rt.tree-ExprContext.Load s) ×
+    build (star r) s (alt 1 (seq (snoc nil (val (node a))))) ≡ node a ×
+    build starred s (alt 1 (seq (snoc nil (val (node a))))) ≡ ast.none
+unpack _ _ _ = (refl, refl, refl, refl)
+
+pub tuples : (s : Span) (r : Rule) (a : Node) (xs : Items) →
+    build (series r) s (alt 0 (seq (snoc (snoc (snoc nil (val (node a))) (many xs)) absent))) ≡
+        node (ast.tuple (children (a ∷ seconds xs)) rt.tree-ExprContext.Load s) ×
+    build (series r) s (alt 1 (seq (snoc (snoc nil (val (node a))) (tok 1)))) ≡
+        node (ast.tuple (children [ a ]) rt.tree-ExprContext.Load s) ×
+    build (series r) s (alt 2 (seq (snoc nil (val (node a))))) ≡ node a
+tuples _ _ _ _ = (refl, refl, refl)
+
+abbrev logical : Node → Node → Node → Tree Value
+logical a b c =
+    let rest = snoc (snoc (snoc nil (item (tok 1) b)) absent) (item (tok 3) c) in
+    alt 0 (seq (snoc (snoc nil (val (node a))) (many rest)))
+
+pub boolean_order : (xs : List Token) (next : Action Value) (a b c : Node) →
+    actions xs next py.r_conjunction 0 5 (logical a b c) ≡
+        node (ast.boolOp rt.tree-BoolOperator.And (children [ a, b, c ]) (extra xs 0 5)) ×
+    actions xs next py.r_disjunction 0 5 (logical a b c) ≡
+        node (ast.boolOp rt.tree-BoolOperator.Or (children [ a, b, c ]) (extra xs 0 5))
+unfolding gather
+boolean_order _ _ _ _ _ = (refl, refl)
+
+pub malformed : (s : Span) (n : Node) →
+    build yieldExpr s (alt 1 (item (tok 0) n)) ≡ ast.none ×
+    build conditional s (alt 3 (seq (snoc nil (val (node n))))) ≡ ast.none ×
+    build wait s (alt 0 (seq (snoc nil (val (node n))))) ≡ ast.none
+malformed _ _ = (refl, refl, refl)

@@ -15,6 +15,9 @@ pub mod Declaration
 pub mod DelimiterExamples
 pub mod Delimiters
 pub mod EndOfInput
+pub mod ExpressionActions
+pub mod ExpressionResults
+pub mod ExpressionShapes
 pub mod ForwardActions
 pub mod ForwardExamples
 pub mod ForwardShapes

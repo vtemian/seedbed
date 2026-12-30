@@ -1,0 +1,109 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token,
+    tree-CmpOperator as Comparison, tree-BoolOperator as Boolean
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    series : Rule → Form
+    conditional : Form
+    yieldExpr : Form
+    star : Rule → Form
+    starred : Form
+    logic : Boolean → Rule → Form
+    comparison : Form
+    wait : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expressions) =
+    Some (series py.r_expression)
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpressions) =
+    Some (series py.r_star_expression)
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Expression) = Some conditional
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.YieldExpr) = Some yieldExpr
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarExpression) =
+    Some (star py.r_expression)
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.StarNamedExpression) =
+    Some (star py.r_named_expression)
+form (rt.parser-dispatch-Rule.Argument rt.parser-dispatch-ArgumentRule.StarredExpression) = Some starred
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Disjunction) =
+    Some (logic rt.tree-BoolOperator.Or py.r_conjunction)
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Conjunction) =
+    Some (logic rt.tree-BoolOperator.And py.r_inversion)
+form (rt.parser-dispatch-Rule.Expression1 rt.parser-dispatch-ExpressionRule1.Comparison) = Some comparison
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.AwaitPrimary) = Some wait
+form _ = None
+
+abbrev pub second : Tree Value → List Node
+second (seq (snoc (snoc nil _) (val (node n)))) = [ n ]
+second _ = []
+
+abbrev pub cmpOp : Tree Value → List Comparison
+cmpOp (val (ast.cmp op _)) = [ op ]
+cmpOp _ = []
+
+abbrev pub cmpExpr : Tree Value → List Node
+cmpExpr (val (ast.cmp _ n)) = [ n ]
+cmpExpr _ = []
+
+abbrev pub seconds : Items → List Node
+seconds xs = gather second xs []
+
+abbrev tuple : Node → List Node → Span → Value
+tuple a ns s = node (ast.tuple (children (a ∷ ns)) rt.tree-ExprContext.Load s)
+
+abbrev unpack : Span → Tree Value → Value
+unpack s (seq (snoc (snoc nil (tok _)) (val (node a)))) = node (ast.starred a rt.tree-ExprContext.Load s)
+unpack _ _ = ast.none
+
+abbrev pub build : Form → Span → Tree Value → Value
+build (series _) s (alt zero (seq (snoc (snoc (snoc nil (val (node a))) (many xs)) absent))) = tuple a (seconds xs) s
+build (series _) s (alt zero (seq (snoc (snoc (snoc nil (val (node a))) (many xs)) (present _)))) =
+    tuple a (seconds xs) s
+build (series _) s (alt (suc zero) (seq (snoc (snoc nil (val (node a))) (tok _)))) = tuple a [] s
+build (series _) _ (alt (suc (suc zero)) t) = passOn t
+build conditional s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (val (node a))) (tok _)) (val (node b))) (tok _)) (val (node c))))) = node (ast.ifExp b a c s)
+build conditional _ (alt (suc zero) t) = passOn t
+build conditional _ (alt (suc (suc zero)) t) = passOn t
+build yieldExpr s (alt zero (seq (snoc (snoc (snoc nil (tok _)) (tok _)) (val (node a))))) =
+    node (ast.ext ast.yieldFrom (children [ a ]) s)
+build yieldExpr s (alt (suc zero) (seq (snoc (snoc nil (tok _)) absent))) = node (ast.ext ast.yieldExpr ast.nil s)
+build yieldExpr s (alt (suc zero) (seq (snoc (snoc nil (tok _)) (present (val (node a)))))) =
+    node (ast.ext ast.yieldExpr (children [ a ]) s)
+build (star _) s (alt zero t) = unpack s t
+build (star _) _ (alt (suc zero) t) = passOn t
+build starred s (alt zero t) = unpack s t
+build (logic op _) s (alt zero (seq (snoc (snoc nil (val (node a))) (many xs)))) =
+    node (ast.boolOp op (children (a ∷ seconds xs)) s)
+build (logic _ _) _ (alt (suc zero) t) = passOn t
+build comparison s (alt zero (seq (snoc (snoc nil (val (node a))) (many xs)))) =
+    node (ast.compare a (gather cmpOp xs []) (children (gather cmpExpr xs [])) s)
+build comparison _ (alt (suc zero) t) = passOn t
+build wait s (alt zero (seq (snoc (snoc nil (tok _)) (val (node n))))) = node (ast.await n s)
+build wait _ (alt (suc zero) t) = passOn t
+build _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other
