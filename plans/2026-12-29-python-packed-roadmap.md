@@ -1,6 +1,8 @@
 # Packed Python in Rust and Lean
 
-The reference is [032e901c](https://github.com/vtemian/seedbed/commit/032e901c01e9d22a8f0d283a73636ca0d2176f73).
+The original reference is [032e901c](https://github.com/vtemian/seedbed/commit/032e901c01e9d22a8f0d283a73636ca0d2176f73).
+From [b6000b4d](https://github.com/vtemian/seedbed/commit/b6000b4de0aef8997a6b32e96c7763551d7b27b0)
+compare with its upstream parent [c55d3e27](https://github.com/vtemian/seedbed/commit/c55d3e2711b70cf04499215b8298cc98fb95eab6).
 The [coverage report](2026-12-29-python-packed-coverage.md) tracks which
 claims have evidence. A smaller row alone does not establish a saving.
 Measure the number of promoted rows, the space retained between files and
@@ -17,7 +19,8 @@ the cost of decoding on the path consumers use.
   checked result. Retain all 199 grammar rules and the seven checks in
   `Spec.check`, including `invalidField`.
 * Preserve the budget charged at each descent, speculative writes, memo
-  seeds, the 800-unit depth limit and existing size errors. An offset
+  seeds, the upstream depth limit and existing size errors. Upstream
+  raised the limit from 800 to 1,200 in `f13052c1`. An offset
   beyond 32 bits must survive. Do not rely on ordered spans for arbitrary
   supplied tokens or on equal ranges for caller-constructed nodes.
 * Keep the independent Lean specifications and theorem inventory. The

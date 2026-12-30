@@ -32,7 +32,7 @@ table is a requirement until the proof column identifies its witness.
 | Area | Required result | Rust | Lean proof | Tests and measurements |
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
-| Memo | Eight bytes per common row, lossless promotion and sharing | Two 32-bit words with full rows for exceptions. Sharing remains a trial. | `direct_code_spec`, `decode_direct_spec`, `promote_spec`, `extra_index_spec`, `memo_get_exact`, `memo_put_frame` | Boundary and stack tests, differential runs, shadow table and timings below |
+| Memo | Eight bytes per common row, lossless promotion and sharing | Two 32-bit words, shared answers and full rows for exceptions | `direct_code_spec`, `decode_direct_spec`, `write_direct_spec`, `promote_spec`, `extra_index_spec`, `memo_get_exact`, `memo_put_frame` | Boundary and stack tests, differential runs, shadow table and timings below |
 | Token storage | Twelve bytes per common token, exact filter and wide spans | Open | Open | Open |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
@@ -518,3 +518,110 @@ The best trial kept the one-in-eight reservation. Reducing the
 reservation raised standard library peak RSS from 14,548 to 18,642 KiB
 while reducing PyTorch peak RSS from 28,724 to 27,492 KiB. These
 trials select a candidate for a separate proof and comparison.
+
+### Verified sharing
+
+[f44891c3](https://github.com/vtemian/seedbed/commit/f44891c30d03488872898055d42af4c8f068a3fa)
+uses the one-in-eight reservation, tests for matches first and keeps
+promotion out of line. The second word holds a pending bitwise OR answer
+with tag 10 until an expression write can share it with tag 01. The
+expression-only tag is 00. `write_direct_spec` proves that a successful
+direct write has the effect of replacing just one logical slot. The
+read and promotion proofs cover all tags. The write theorem also covers
+the case where a shared answer must split.
+
+On Spark, `py-aebc56-shareinit` passed 268 library tests on 1 MiB stacks,
+including the last 30-bit match, different IDs, different ends and
+overwriting one of two shared misses. Aeneas took 57 seconds and Lake
+rebuilt the translated functions in 252 seconds. With imports cached,
+the direct, read, promotion and write proof modules took 7.5, 4.9, 2.5
+and 2.3 seconds respectively in `py-aebc56-shareproof1` through
+`py-aebc56-shareproof3`. The full hook in `py-aebc56-sharecommit` took
+1 h 26 min 19 s on two CPUs and finished 9,816 Lake jobs.
+
+The same six-corpus shadow check agreed after all 41,647,199 writes.
+Actual promotion counts matched the simulated sharing column above
+in every corpus. The 1,228,624 wide rows bring initialized storage to
+487,913,904 bytes. On the four-file DHAT workload the reservation still
+cost 9,352 allocations and 11,389,304 bytes. DHAT recorded 31,036,477
+instructions and Callgrind recorded 10,072,268 in the separate streaming
+run. The streaming binary occupied 739,808 bytes with SHA-256
+`f362f2db84e189e9579f7b202aafb450b821a342e0f45dc04a9767ce5d110de2`.
+The differential check found no difference from `032e901c` over the
+2,940 fixtures, 368 adversarial cases and six accepted file sets.
+
+`py-aebc56-sharetimes` rotated all three untrained builds on Spark CPU 19.
+The table gives median paired changes in total time for one pass over
+the six corpora. Path order had 12 rounds and each other order had six.
+
+| Order | From original | From eight-byte rows without sharing |
+| --- | ---: | ---: |
+| Path | −1.46% | −1.48% |
+| Reverse path | −2.18% | −1.19% |
+| Largest first | −0.71% | −1.38% |
+| Smallest first | −4.99% | −2.25% |
+| Alternating extremes | −1.52% | −1.35% |
+| Shuffle, seed 17 | −1.45% | −1.31% |
+
+Sharing reduced total time in all 42 rounds against both builds.
+Path-order changes ranged from −2.98% to −0.54% against the original
+and from −2.27% to −0.75% against the unshared version. In the separate
+standard library stage driver, median whole time changed from 199.40
+to 199.43 ms against the original.
+
+## Integration at depth 1,200
+
+[b6000b4d](https://github.com/vtemian/seedbed/commit/b6000b4de0aef8997a6b32e96c7763551d7b27b0)
+incorporates [c55d3e27](https://github.com/vtemian/seedbed/commit/c55d3e2711b70cf04499215b8298cc98fb95eab6).
+Upstream changed the parser depth and development profile, encoding
+aliases, future names and Unicode escape checks. Both sides of the
+following comparison include these changes. The independent Rattle
+replay and native x86-64 timings remain open.
+
+On Spark, `py-aebc56-main1merge` reran Charon and Aeneas, then passed
+272 library tests on 1 MiB threads and seven proof import tests.
+`py-aebc56-main1qual` repeated the differential comparison on 2,961
+fixtures, all 199 rule entries for short fixtures, 368 adversarial cases,
+the six accepted sets, all 1,873 standard library files and the rejected
+Django file. All compared outputs agreed. Qualification reproduced
+every inventory, refusal list and normalized token total above.
+
+The ordinary release streaming binaries measured 1,003,104 bytes for
+standard Rust and 1,002,448 for sharing. Their SHA-256 digests are
+`5432325ef5cad056b9058af8628f1c0b3ea91e1015ef5f607cd13162729a1e9b`
+and `9462db21a8be9807af9bf4dde88262c8912f29951058a240df595d091f1665af`.
+The Ruff binary is unchanged. On the four-file DHAT workload both Rust
+builds made 9,352 allocations. Allocated bytes fell from 12,562,052
+to 11,389,304 and instructions rose from 30,565,072 to 31,050,313.
+Streaming Callgrind instructions rose from 9,787,789 to 9,993,199.
+
+`py-aebc56-main1times` used the same six orders, rounds, untrained
+profile and CPU as the sharing comparison, with Ruff as the third
+driver. Each fresh process read one file at a time outside the timer
+and included destruction. Columns give path-order medians. Time change
+compares paired Rust samples. Peak RSS includes input and process costs.
+
+| Corpus | Standard ms | Sharing ms | Change | Sharing MB/s | Ruff ms | Standard KiB | Sharing KiB | Ruff KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPython Lib | 208.14 | 206.51 | −0.71% | 179.15 | 256.01 | 15,948 | 14,932 | 8,092 |
+| Django | 101.74 | 99.78 | −1.98% | 179.88 | 119.53 | 10,652 | 9,768 | 5,942 |
+| pandas | 129.80 | 129.89 | +0.06% | 158.14 | 158.59 | 8,708 | 8,194 | 5,022 |
+| SymPy | 184.77 | 178.94 | −3.06% | 147.41 | 236.18 | 23,804 | 21,884 | 11,742 |
+| PyTorch | 431.53 | 430.25 | −0.41% | 175.54 | 522.47 | 31,872 | 28,916 | 13,782 |
+| Home Assistant | 453.87 | 452.84 | −0.25% | 200.05 | 588.87 | 10,476 | 9,808 | 5,254 |
+
+Path-order total times ranged from 1,501.11 to 1,516.82 ms for standard
+Rust, 1,490.06 to 1,509.07 ms with sharing and 1,877.11 to 1,895.54 ms
+for Ruff. Median paired Rust time changed by −0.93% (−1.45% to +0.18%).
+Reverse path, largest first, smallest first, alternating extremes and
+shuffle gave −0.63%, −0.36%, −3.52%, −0.33% and −0.38%. In the stage
+driver, standard library parsing on supplied tokens went from 112.56
+to 110.49 ms and whole time from 200.93 to 200.45 ms. These measurements
+show lower path-order RSS and a small overall time change. The 20%
+time target remains open.
+
+The two-CPU hook `py-aebc56-main1commit` passed in 1 h 24 min 33 s
+with a warm build directory. CPython 3.14.10 matched 71 token fixtures
+and 1,922 trees. Both parsers rejected 74 token and 894 tree fixtures.
+The final Lake build completed 9,923 jobs including 385 seconds for
+`SeedbedPython.Funs` and 13 seconds for `Proofs.Parser.Assembly`.
