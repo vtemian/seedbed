@@ -17,6 +17,7 @@ byte policy, recovery decisions and later grammar layers.
 | Numbers, percentages and dimensions | `Spec.CSS.numericToken` | `numeric_token` | `identifierRun_progress`, `numericToken_advances`, `numeric_token_spec` | Units, escaped percent signs, empty units, non-ASCII and malformed bytes |
 | Hashes and at-keywords | `Spec.CSS.prefixedToken` | `prefixed_token` | `prefixedToken_name`, `prefixedToken_advances`, `prefixed_token_spec` | Both hash flags, digits, hyphens, escapes, malformed bytes and unmatched prefixes |
 | Decoded name comparison | `Spec.CSS.Spelling`, `nameMatches` | `name_matches` | `Spelling.length_le`, `nameMatches_exact`, `name_matches_loop_spec`, `name_matches_spec` | ASCII case folding, escaped letters, truncated spans, invalid escapes and malformed bytes |
+| Unquoted URL body and recovery | `Spec.CSS.urlTail`, `unquotedUrl` | `unquoted_url` | `urlTail_bounds`, `urlTail_bad`, `urlTail_close`, `urlTail_eof`, `url_tail_loop_spec`, `unquoted_url_spec` | Trailing and internal whitespace, control characters, escapes, malformed bytes and EOF |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -78,6 +79,12 @@ while `@12` leaves the prefix for the delimiter fallback.
 It decodes escapes and folds only ASCII uppercase letters. For example,
 `U\72 l` spells `url`. The match must consume the entire span. An endpoint
 inside an escape, including its optional whitespace, fails to match.
+
+`unquoted_url` starts after the opening parenthesis and leading whitespace,
+once the caller has ruled out a quoted argument. It consumes an unescaped
+closing parenthesis or runs to EOF. Internal whitespace, forbidden characters
+and invalid escapes make the token a bad URL. Recovery still consumes escaped
+parentheses. Trailing whitespace and EOF alone keep the ordinary URL kind.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

@@ -2,6 +2,7 @@ import Proofs.CSS.Comment
 import Proofs.CSS.Prefixed
 import Proofs.CSS.Quoted
 import Proofs.CSS.Spelling
+import Proofs.CSS.Url
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_css
@@ -55,6 +56,11 @@ theorem coverage.name_matches : ∀ (src : Slice U8) (p stop : Usize) (word : Sl
       Spec.CSS.nameMatches (specSource src) p.val stop.val (specSource word) ⦄ :=
   @spelling.name_matches_spec
 
+theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
+    url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
+      Spec.CSS.unquotedUrl (specSource src) p.val ⦄ :=
+  @url.unquoted_url_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -88,7 +94,9 @@ run_cmd do
       (``prefixed.prefixed_token, ``Spec.CSS.prefixedToken, `Spec.CSS.Prefixed,
         `Proofs.CSS.Prefixed, ``coverage.prefixed_token),
       (``spelling.name_matches, ``Spec.CSS.nameMatches, `Spec.CSS.Spelling,
-        `Proofs.CSS.Spelling, ``coverage.name_matches)] do
+        `Proofs.CSS.Spelling, ``coverage.name_matches),
+      (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
+        `Proofs.CSS.Url, ``coverage.unquoted_url)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedCSS.Funs
     checkModule spec specModule
@@ -111,6 +119,7 @@ run_cmd do
       ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
       ``Spec.CSS.prefixedToken_advances, ``Spec.CSS.prefixedToken_name,
       ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
+      ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

@@ -11,6 +11,7 @@ mod quoted;
 mod run;
 mod spelling;
 mod token;
+mod url;
 
 pub use crate::comment::comment_token;
 pub use crate::escape::read_escaped;
@@ -23,3 +24,4 @@ pub use crate::quoted::string_token;
 pub use crate::run::{CssRun, run_end};
 pub use crate::spelling::name_matches;
 pub use crate::token::{CssKind, Token, fallback_token};
+pub use crate::url::unquoted_url;

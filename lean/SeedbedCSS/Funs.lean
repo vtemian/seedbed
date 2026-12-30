@@ -1051,4 +1051,97 @@ def token.fallback_token
       let ck ← token.punctuation first.value
       ok { kind := ck, start, stop := first.next }
 
+/-- [seedbed_css::url::forbidden_url]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 5:0-7:1 -/
+def url.forbidden_url (c : Std.U32) : Result Bool := do
+  if 1#u32 <= c
+  then
+    if c <= 8#u32
+    then ok true
+    else
+      match c with
+      | 11#uscalar => ok true
+      | 34#uscalar => ok true
+      | 39#uscalar => ok true
+      | 40#uscalar => ok true
+      | 92#uscalar => ok true
+      | 127#uscalar => ok true
+      | _ =>
+        if 14#u32 <= c
+        then if c <= 31#u32
+             then ok true
+             else ok false
+        else ok false
+  else
+    match c with
+    | 11#uscalar => ok true
+    | 34#uscalar => ok true
+    | 39#uscalar => ok true
+    | 40#uscalar => ok true
+    | 92#uscalar => ok true
+    | 127#uscalar => ok true
+    | _ =>
+      if 14#u32 <= c
+      then if c <= 31#u32
+           then ok true
+           else ok false
+      else ok false
+
+/-- [seedbed_css::url::url_item]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 9:0-19:1 -/
+def url.url_item
+  (source : Slice Std.U8) (s : input.Scalar) : Result (Bool × Std.Usize) := do
+  let b ← escape.whitespace s.value
+  if b
+  then
+    let stop ← run.run_end source s.next run.CssRun.Spaces
+    let s1 ← identifier.peek source stop
+    if s1.value != 0#u32
+    then ok (s1.value != 41#u32, stop)
+    else ok (false, stop)
+  else
+    let b1 ← identifier.valid_escape source s
+    if b1
+    then let s1 ← escape.read_escaped source s.next
+         ok (false, s1.next)
+    else let b2 ← url.forbidden_url s.value
+         ok (b2, s.next)
+
+/-- [seedbed_css::url::url_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/url.rs', lines 23:4-35:1 -/
+@[rust_loop]
+def url.url_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (bad : Bool) :
+  Result (Bool × Std.Usize)
+  := do
+  let s ← identifier.peek source pos
+  if s.value = 0#u32
+  then ok (bad, pos)
+  else
+    if s.value = 41#u32
+    then ok (bad, s.next)
+    else
+      let (invalid, next) ← url.url_item source s
+      url.url_tail_loop source next (bad || invalid)
+partial_fixpoint
+
+/-- [seedbed_css::url::url_tail]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 21:0-35:1 -/
+@[reducible]
+def url.url_tail
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Bool × Std.Usize) := do
+  url.url_tail_loop source pos false
+
+/-- [seedbed_css::url::unquoted_url]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 38:0-42:1
+    Visibility: public -/
+def url.unquoted_url
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  let (bad, stop) ← url.url_tail source pos
+  if bad
+  then ok (token.CssKind.BadUrl, stop)
+  else ok (token.CssKind.Url, stop)
+
 end seedbed_css
