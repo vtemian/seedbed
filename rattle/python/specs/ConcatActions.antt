@@ -1,0 +1,77 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, constant, ext, elements, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.DisplayActions use altNode
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, snoc, nil
+from Rattle.seedbed_python.specs.StringContent use plainIsEmpty
+from Rattle.seedbed_python.specs.StringFold use Item, item, items, foldItems
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, cond, false, true, ℕ, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+pub data Form : Type 0 where
+    strings : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.String rt.parser-dispatch-StringRule.Strings) = Some strings
+form _ = None
+
+abbrev pub part : List ℕ → Node → List Item
+part src (constant k s) = [ record (item (constant k s)) { empty = plainIsEmpty src s } ]
+part _ (ext ast.joinedStr ns _) = items (elements ns)
+part _ n = [ item n ]
+
+abbrev pub templatePart : Node → List Item
+templatePart (ext ast.templateStr ns _) = items (elements ns)
+templatePart n = [ item n ]
+
+unfoldable pub flatten : (Node → List Item) → List Node → List Item
+flatten _ [] = []
+flatten f (n ∷ ns) = f n ++ flatten f ns
+
+unfoldable pub anyJoined : List Node → Bool
+anyJoined [] = false
+anyJoined (ext ast.joinedStr _ _ ∷ _) = true
+anyJoined (_ ∷ ns) = anyJoined ns
+
+abbrev firstKind : Node → ast.Constant
+firstKind (constant k _) = k
+firstKind _ = ast.string
+
+abbrev pub plain : Span → List Node → Node
+plain s [] = constant ast.string s
+plain _ (n ∷ []) = n
+plain s (n ∷ _ ∷ _) = constant (firstKind n) s
+
+abbrev pub concatenateStrings : List ℕ → Span → List Node → Node
+concatenateStrings src s ns = cond (anyJoined ns)
+    (ext ast.joinedStr (children (foldItems (flatten (part src) ns))) s) (plain s ns)
+
+abbrev pub concatenateTemplates : Span → List Node → Node
+concatenateTemplates s ns = ext ast.templateStr (children (foldItems (flatten templatePart ns))) s
+
+abbrev pub build : Form → List ℕ → Span → Tree Value → Value
+build strings src s (alt zero (seq (snoc nil (many xs)))) =
+    node (concatenateStrings src s (gather altNode xs []))
+build strings _ s (alt (suc zero) (seq (snoc nil (many xs)))) =
+    node (concatenateTemplates s (nodesOf xs))
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List ℕ → List Token → Action Value → Action Value
+actions src xs next r p q t = elim (form r) [
+  | Some f ↦ build f src (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (src : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions src xs next r p q t ≡ build f src (extra xs p q) t
+selected src xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (src : List ℕ) (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions src xs next r p q t ≡ next r p q t
+unchanged src xs next r other p q t = grind only other
