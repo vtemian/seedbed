@@ -1,0 +1,94 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, param, starEtc, slashDefaults, unpack
+from Rattle.seedbed_python.specs.BindingActions use optNode
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use Items, gather, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    required : Form
+    optional : Form
+    slash : Form
+    star : Form
+    lambdaRequired : Form
+    lambdaOptional : Form
+    lambdaSlash : Form
+    lambdaStar : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamWithDefault) = Some required
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.ParamMaybeDefault) = Some optional
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.SlashWithDefault) = Some slash
+form (rt.parser-dispatch-Rule.Parameter rt.parser-dispatch-ParameterRule.StarEtc) = Some star
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamWithDefault) = Some lambdaRequired
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaParamMaybeDefault) = Some lambdaOptional
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaSlashWithDefault) = Some lambdaSlash
+form (rt.parser-dispatch-Rule.Lambda rt.parser-dispatch-LambdaRule.LambdaStarEtc) = Some lambdaStar
+form _ = None
+
+abbrev pub Entry : Type 0
+Entry = Node × Option Node
+
+abbrev pub entry : Tree Value → List Entry
+entry (val (param n d)) = [ (n, d) ]
+entry _ = []
+
+abbrev pub entries : Items → List Entry
+entries xs = gather entry xs []
+
+abbrev positional : Tree Value → Value
+positional (alt zero (seq (snoc (snoc (snoc (snoc nil (many a)) (many b)) (tok _)) (tok _)))) =
+    slashDefaults (nodesOf a) (entries b)
+positional (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil (many a)) (many b)) (tok _)) empty))) =
+    slashDefaults (nodesOf a) (entries b)
+positional _ = ast.none
+
+abbrev pub build : Form → Tree Value → Value
+build required (alt zero (seq (snoc (snoc (snoc (snoc nil (val (node a))) (val (node d))) (tok _)) absent))) =
+    param a (Some d)
+build required (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil (val (node a))) (val (node d))) absent) empty))) =
+    param a (Some d)
+build optional (alt zero (seq (snoc (snoc (snoc (snoc nil (val (node a))) d) (tok _)) absent))) =
+    param a (unpack (optNode d))
+build optional (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil (val (node a))) d) absent) empty))) =
+    param a (unpack (optNode d))
+build lambdaRequired (alt zero (seq (snoc (snoc (snoc nil (val (node a))) (val (node d))) (tok _)))) =
+    param a (Some d)
+build lambdaRequired (alt (suc zero) (seq (snoc (snoc (snoc nil (val (node a))) (val (node d))) empty))) =
+    param a (Some d)
+build lambdaOptional (alt zero (seq (snoc (snoc (snoc nil (val (node a))) d) (tok _)))) = param a (unpack (optNode d))
+build lambdaOptional (alt (suc zero) (seq (snoc (snoc (snoc nil (val (node a))) d) empty))) = param a (unpack (optNode d))
+build slash t = positional t
+build lambdaSlash t = positional t
+build star (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) (val (node a))) (many b)) k))) =
+    starEtc (Some a) (entries b) (unpack (optNode k))
+build star (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil (tok _)) (val (node a))) (many b)) k))) =
+    starEtc (Some a) (entries b) (unpack (optNode k))
+build star (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc nil (tok _)) (tok _)) (many b)) k))) =
+    starEtc None (entries b) (unpack (optNode k))
+build star (alt (suc (suc (suc zero))) (seq (snoc nil (val (node k))))) = starEtc None [] (Some k)
+build lambdaStar (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) (val (node a))) (many b)) k))) =
+    starEtc (Some a) (entries b) (unpack (optNode k))
+build lambdaStar (alt (suc zero) (seq (snoc (snoc (snoc (snoc nil (tok _)) (tok _)) (many b)) k))) =
+    starEtc None (entries b) (unpack (optNode k))
+build lambdaStar (alt (suc (suc zero)) (seq (snoc nil (val (node k))))) = starEtc None [] (Some k)
+build _ _ = ast.none
+
+abbrev pub actions : Action Value → Action Value
+actions next r p q t = elim (form r) [
+  | Some f ↦ build f t
+  | None ↦ next r p q t
+]
+
+pub selected : (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions next r p q t ≡ build f t
+selected next r f chosen p q t = grind only chosen
+
+pub unchanged : (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions next r p q t ≡ next r p q t
+unchanged next r other p q t = grind only other

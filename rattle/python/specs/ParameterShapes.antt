@@ -1,0 +1,76 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ParameterActions use
+    Form, form, required, optional, slash, star, lambdaRequired, lambdaOptional, lambdaSlash, lambdaStar
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, loop, opt, ahead
+from RattleGenerated.Prelude use Some, Bool, true, false, refl, ◌≡◌
+
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+abbrev kSlash : Syntax Rule expr
+kSlash = atom (λ t. elim t.kind [ | rt.token-TokenKind.Slash ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+
+abbrev pair : Syntax Rule items → Syntax Rule items → Syntax Rule expr
+pair a b = choose (alternative (group a) (alternative (group b) none))
+
+abbrev parameter : Syntax Rule expr → Syntax Rule items → Syntax Rule items
+parameter d tail = next (ref py.r_param) (next d tail)
+
+abbrev regular : Syntax Rule expr → Syntax Rule expr
+regular d = pair (parameter d (next kComma (next (opt (choose none)) end)))
+    (parameter d (next (opt (choose none)) (next (ahead true kRpar) end)))
+
+abbrev anonymous : Syntax Rule expr → Syntax Rule expr
+anonymous d = pair (next (ref py.r_lambda_param) (next d (next kComma end)))
+    (next (ref py.r_lambda_param) (next d (next (ahead true kColon) end)))
+
+abbrev positional : Rule → Rule → Syntax Rule expr → Syntax Rule items
+positional a b last = next (loop false (ref a)) (next (loop true (ref b)) (next kSlash (next last end)))
+
+abbrev divided : Rule → Rule → Syntax Rule expr → Syntax Rule expr
+divided a b stop = pair (positional a b kComma) (positional a b (ahead true stop))
+
+abbrev variadic : Syntax Rule expr → Bool → Rule → Rule → Syntax Rule expr
+variadic a plus b k = group (next kStar (next a (next (loop plus (ref b)) (next (opt (ref k)) end))))
+
+abbrev named : Rule → Syntax Rule expr
+named r = variadic (ref r) false py.r_param_maybe_default py.r_kwds
+
+abbrev keywords : Rule → Syntax Rule expr
+keywords r = group (next (ref r) end)
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax required = regular (ref py.r_default)
+syntax optional = regular (opt (ref py.r_default))
+syntax lambdaRequired = anonymous (ref py.r_default)
+syntax lambdaOptional = anonymous (opt (ref py.r_default))
+syntax slash = divided py.r_param_no_default py.r_param_with_default kRpar
+syntax lambdaSlash = divided py.r_lambda_param_no_default py.r_lambda_param_with_default kColon
+syntax star = choose (alternative (named py.r_param_no_default)
+    (alternative (named py.r_param_no_default_star_annotation)
+    (alternative (variadic kComma true py.r_param_maybe_default py.r_kwds)
+    (alternative (keywords py.r_kwds) none))))
+syntax lambdaStar = choose
+    (alternative (variadic (ref py.r_lambda_param_no_default) false py.r_lambda_param_maybe_default py.r_lambda_kwds)
+    (alternative (variadic kComma true py.r_lambda_param_maybe_default py.r_lambda_kwds)
+    (alternative (keywords py.r_lambda_kwds) none)))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub functions : Checked py.r_param_with_default required × Checked py.r_param_maybe_default optional ×
+    Checked py.r_slash_with_default slash × Checked py.r_star_etc star
+functions = ((refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub lambdas : Checked py.r_lambda_param_with_default lambdaRequired ×
+    Checked py.r_lambda_param_maybe_default lambdaOptional × Checked py.r_lambda_slash_with_default lambdaSlash ×
+    Checked py.r_lambda_star_etc lambdaStar
+lambdas = ((refl, refl), (refl, refl), (refl, refl), (refl, refl))
