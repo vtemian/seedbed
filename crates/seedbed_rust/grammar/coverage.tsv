@@ -6,6 +6,7 @@ helper.second_allowed	Spec.Rust.secondAllowed	seedbed_rust.input.utf8.second_all
 helper.decode_at	Spec.Rust.decodeAt	seedbed_rust.input.utf8.decode_at	seedbed_rust.input.utf8.decode_at_spec	input::utf8::tests::every_scalar_and_truncated_prefix,input::utf8::tests::malformed_leads_and_continuations,input::utf8::tests::fourth_byte_and_unaligned_offsets
 helper.whitespace_end_loop	Spec.Rust.whitespaceEnd	seedbed_rust.whitespace.whitespace_end_loop	seedbed_rust.whitespace.whitespace_end_loop_spec	whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input
 helper.whitespace_end	Spec.Rust.whitespaceEnd	seedbed_rust.whitespace.whitespace_end	seedbed_rust.whitespace.whitespace_end_spec	whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input,whitespace::tests::pattern_whitespace_over_every_scalar
+helper.line_end_loop	Spec.Rust.lineEnd	seedbed_rust.line.line_end_loop	seedbed_rust.line.line_end_loop_spec	line::tests::only_lf_and_crlf_end_lines,line::tests::first_bare_cr_in_doc_content
 input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8	seedbed_rust.input.utf8.validate_utf8_spec	input::utf8::tests::validate_before_normalization_or_comments
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom
@@ -244,7 +245,7 @@ BLOCK_COMMENT.g1.2	-	-	-	-
 INNER_LINE_DOC.1	-	-	-	-
 INNER_LINE_DOC.g1.1	-	-	-	-
 INNER_LINE_DOC.g1.2	-	-	-	-
-LINE_DOC_COMMENT_CONTENT.1	-	-	-	-
+LINE_DOC_COMMENT_CONTENT.1	Spec.Rust.lineEnd	seedbed_rust.line.line_end	seedbed_rust.line.line_end_spec	line::tests::only_lf_and_crlf_end_lines,line::tests::first_bare_cr_in_doc_content
 INNER_BLOCK_DOC.1	-	-	-	-
 INNER_BLOCK_DOC.g1.1	-	-	-	-
 INNER_BLOCK_DOC.g1.2	-	-	-	-

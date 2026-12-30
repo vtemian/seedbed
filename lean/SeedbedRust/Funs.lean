@@ -250,6 +250,39 @@ def input.read_character
           else ok (core.result.Result.Ok (some (value, next)))
       else ok (core.result.Result.Ok (some (value, next)))
 
+/-- [seedbed_rust::line::line_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 4:4-14:1
+    Visibility: public -/
+@[rust_loop]
+def line.line_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) (doc : Bool) :
+  Result (core.result.Result Std.Usize Std.Usize)
+  := do
+  let o ← input.normalized_byte src pos
+  match o with
+  | none => ok (core.result.Result.Ok pos)
+  | some step =>
+    if step.value = 10#u8
+    then ok (core.result.Result.Ok pos)
+    else
+      if doc
+      then
+        if step.value = 13#u8
+        then ok (core.result.Result.Err pos)
+        else line.line_end_loop step.next src doc
+      else line.line_end_loop step.next src doc
+partial_fixpoint
+
+/-- [seedbed_rust::line::line_end]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 3:0-14:1
+    Visibility: public -/
+@[reducible]
+def line.line_end
+  (src : Slice Std.U8) (pos : Std.Usize) (doc : Bool) :
+  Result (core.result.Result Std.Usize Std.Usize)
+  := do
+  line.line_end_loop pos src doc
+
 /-- [seedbed_rust::whitespace::whitespace]:
     Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
 def whitespace.whitespace (value : Std.U32) : Result Bool := do

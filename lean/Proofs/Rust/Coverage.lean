@@ -1,5 +1,6 @@
 import Proofs.Rust.Character
 import Proofs.Rust.Input
+import Proofs.Rust.Line
 import Proofs.Rust.Source
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
@@ -68,6 +69,16 @@ theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
       r.val = Spec.Rust.whitespaceEnd (specSource src) pos.val ⦄ :=
   @whitespace.whitespace_end_spec
 
+theorem coverage.line_end_loop : ∀ (src : Slice U8) (pos : Usize) (doc : Bool),
+    line.line_end_loop pos src doc ⦃ r =>
+      input.specStart r = Spec.Rust.lineEnd (specSource src) pos.val doc ⦄ :=
+  @line.line_end_loop_spec
+
+theorem coverage.line_end : ∀ (src : Slice U8) (pos : Usize) (doc : Bool),
+    line.line_end src pos doc ⦃ r =>
+      input.specStart r = Spec.Rust.lineEnd (specSource src) pos.val doc ⦄ :=
+  @line.line_end_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -120,7 +131,13 @@ def evidence : List Evidence := [
   ⟨"helper.whitespace_end", ``Spec.Rust.whitespaceEnd,
     some ⟨``whitespace.whitespace_end, `Proofs.Rust.Whitespace, ``coverage.whitespace_end⟩,
     ["whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input",
-     "whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
+     "whitespace::tests::pattern_whitespace_over_every_scalar"]⟩,
+  ⟨"helper.line_end_loop", ``Spec.Rust.lineEnd,
+    some ⟨``line.line_end_loop, `Proofs.Rust.Line, ``coverage.line_end_loop⟩,
+    ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩,
+  ⟨"LINE_DOC_COMMENT_CONTENT.1", ``Spec.Rust.lineEnd,
+    some ⟨``line.line_end, `Proofs.Rust.Line, ``coverage.line_end⟩,
+    ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩
 ] ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
