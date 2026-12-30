@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Emit
+from Rattle.seedbed_typescript.specs.Prediction use Modifier, ModifiersTo, Modifiers
+from Rattle.seedbed_typescript.specs.ModifierStart use Plain
+from Rattle.seedbed_typescript.specs.ModeAgreement 0 use verdict, rebuild
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.SignatureModifierGrammar use move, Prefix, first, append, Match
+from Rattle.seedbed_typescript.specs.ModifierPath use unique
+from Rattle.seedbed_typescript.specs.SignatureModifierDriver use total
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.Prediction as local
+
+token : (p : Parser) (b : Bool) → Modifier p b ↔ ((b ≡ true) ↔ Plain p)
+token p b =
+    (λ d. verdict {m = false} {p = p} {b = b}
+        (λ _. d, λ bad. absurd (grind only (bad)), λ bad. absurd (grind only (bad))),
+     λ h. (rebuild {m = false} {p = p} {b = b} h).0 refl)
+
+step : (emit : Bool) (p q : Parser) →
+    (((emit ≡ false → Skip p q) × (emit ≡ true → Emit p.token.kind p q)) ↔ q ≡ move emit p)
+step false p q = grind only (advance {a = p} {b = q})
+step true p q = grind only (emission {k = p.token.kind} {a = p} {b = q})
+
+before : {emit : Bool} {a b : Parser} {seen : Bool} → ModifiersTo emit a b seen → Prefix emit a b seen
+before local.first = first
+before {emit} {b = b} (local.more {p} pre d test skip flag) =
+    append (before pre) (((token p true).0 d).0 refl) test ((step emit p b).0 skip) flag
+
+back : {emit : Bool} {a b : Parser} {seen : Bool} → Prefix emit a b seen → ModifiersTo emit a b seen
+back first = local.first
+back {emit} {b = b} (append {p} pre h test eq flag) =
+    local.more (back pre) ((token p true).1 (λ _. h, λ _. refl)) test ((step emit p b).1 eq) flag
+
+pub extract : (emit : Bool) (a b : Parser) → Modifiers emit a b → Match emit a b
+extract emit a b d =
+    (d.0, before d.1, elim d.2 [
+        | inl stop ↦ inl (λ h. absurd (grind only (((token b false).0 stop).1 h)))
+        | inr twice ↦ inr twice ])
+
+pub restore : (emit : Bool) (a b : Parser) → Match emit a b → Modifiers emit a b
+restore emit a b h =
+    (h.0, back h.1, elim h.2 [
+        | inl stop ↦ inl ((token b false).1 (λ bad. absurd (grind only (bad)), λ hit. absurd (stop hit)))
+        | inr twice ↦ inr twice ])
+
+abbrev pub Exact : Bool → Parser → Parser → Type 0
+Exact emit a b =
+    ((c : Parser) → (b ≡ c ↔ Match emit a c)) ×
+    ((cap : ℕ) → State a → Done cap a b (Ok tt) × (emit ≡ false → b.nodes ≡ a.nodes))
+
+pub conclude : (emit : Bool) (a b : Parser) → Modifiers emit a b → Exact emit a b
+conclude emit a b d =
+    (λ c. (λ eq. rw (← eq) (extract emit a b d), λ h. unique emit {a = a} d (restore emit a c h)),
+     λ cap cur. let x = total cap emit a cur in
+        let eq = unique emit {a = a} d x.1 in rw eq (x.2, x.3))

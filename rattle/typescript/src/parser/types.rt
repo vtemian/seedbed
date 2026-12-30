@@ -15,6 +15,7 @@ ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
 ghost { use Rattle.seedbed_typescript.specs.QualifiedResult as qualified_result };
+ghost { use Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence as signature_moves };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
@@ -373,6 +374,7 @@ fn starts_signature(k: usize) -> bool
 #[total]
 fn signature_modifiers(p: &mut Parser, emit: bool)
     ensures prediction { predict.Modifiers emit p.old p.new }
+    ensures grammar { signature_moves.Exact emit p.old p.new }
     ensures cursor { emit ≡ false → p.new.nodes ≡ p.old.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }

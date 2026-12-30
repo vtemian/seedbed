@@ -150,6 +150,8 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-types-function_type-returns-then-matches-clause-derivation-goal,
     parser-types-function_type-returns-then-matches-2-clause-derivation-goal,
     parser-types-function_type-returns-clause-derivation-goal,
+    parser-types-signature_modifiers-returns-then-at-clause-grammar-goal,
+    parser-types-signature_modifiers-returns-clause-grammar-goal,
     parser-types-signature_modifiers-loop-p-init-goal,
     parser-types-signature_modifiers-loop-p-preserved-goal,
     parser-types-starts_argument-loop-token-init-goal,
@@ -173,6 +175,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declarati
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler-goal
 use Rattle.seedbed_typescript.specs.Prediction as predict
+use Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence as signature-moves
 use Rattle.seedbed_typescript.specs.UnaryDecision as unary-decision
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
@@ -642,6 +645,16 @@ pub parser-types-starts_argument-loop-token-preserved {𝓁} :
     parser-types-starts_argument-loop-token-preserved-goal {𝓁}
 parser-types-starts_argument-loop-token-preserved known =
     (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.scan_at-token.ensures.trace, grind)
+
+pub parser-types-signature_modifiers-returns-then-at-clause-grammar {𝓁} :
+    parser-types-signature_modifiers-returns-then-at-clause-grammar-goal {𝓁}
+parser-types-signature_modifiers-returns-then-at-clause-grammar known =
+    signature-moves.conclude known.args.emit known.args.p.old known.args.p.new (grind)
+
+pub parser-types-signature_modifiers-returns-clause-grammar {𝓁} :
+    parser-types-signature_modifiers-returns-clause-grammar-goal {𝓁}
+parser-types-signature_modifiers-returns-clause-grammar known =
+    signature-moves.conclude known.args.emit known.args.p.old known.args.p.new (grind)
 
 pub parser-types-signature_modifiers-loop-p-init {𝓁} :
     parser-types-signature_modifiers-loop-p-init-goal {𝓁}
