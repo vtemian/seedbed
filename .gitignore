@@ -6,3 +6,4 @@ __pycache__/
 lean/.lake/
 lean/llbc/
 tools/typescript/node_modules/
+tools/css/node_modules/
