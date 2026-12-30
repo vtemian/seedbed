@@ -62,9 +62,46 @@ pub fn opening(source: &[u8], pos: usize) -> Option<(Opening, usize)> {
     }
 }
 
+#[must_use]
+pub fn html_end(source: &[u8], mut pos: usize) -> usize {
+    while pos < source.len() {
+        if source[pos] == b'<' && opening(source, pos).is_some() {
+            break;
+        }
+        pos += 1;
+    }
+    pos
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Opening, byte_is, closing_width, opening};
+    use super::{Opening, byte_is, closing_width, html_end, opening};
+
+    #[test]
+    fn html_stops_at_the_first_opening() {
+        let source = b"\xff\0<?phpX<<?=1?>B<?PHP";
+        assert_eq!(html_end(source, 0), 9);
+        assert_eq!(html_end(source, 8), 9);
+        assert_eq!(html_end(source, 9), 9);
+        assert_eq!(html_end(source, 15), 16);
+        assert_eq!(html_end(source, 17), source.len());
+        assert_eq!(html_end(source, source.len()), source.len());
+        assert_eq!(html_end(source, usize::MAX), usize::MAX);
+        assert_eq!(html_end(b"", 0), 0);
+        for miss in [b"<?xhp", b"<?pxp", b"<?phx"] {
+            assert_eq!(html_end(miss, 0), miss.len());
+        }
+    }
+
+    #[test]
+    fn html_preserves_arbitrary_bytes_and_truncated_openings() {
+        for pair in u16::MIN..=u16::MAX {
+            let [a, b] = pair.to_be_bytes();
+            let source = [a, b, b'<', b'?', b'p', b'h'];
+            assert_eq!(html_end(&source, 0), source.len());
+            assert_eq!(html_end(&[a, b, b'<', b'?', b'='], 0), 2);
+        }
+    }
 
     #[test]
     fn long_tag_requires_a_separator_or_eof() {

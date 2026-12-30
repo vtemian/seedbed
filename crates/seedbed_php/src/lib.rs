@@ -2,7 +2,7 @@
 
 mod tags;
 
-pub use crate::tags::{Opening, closing_width, opening};
+pub use crate::tags::{Opening, closing_width, html_end, opening};
 
 #[must_use]
 pub fn read_byte(source: &[u8], pos: usize) -> Option<u8> {

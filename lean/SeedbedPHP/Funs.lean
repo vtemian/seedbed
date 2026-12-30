@@ -145,4 +145,35 @@ def tags.opening
     else ok none
   else ok none
 
+/-- [seedbed_php::tags::html_end]: loop 0:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 67:4-72:5
+    Visibility: public -/
+@[rust_loop]
+def tags.html_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    if i1 = 60#u8
+    then
+      let o ← tags.opening source pos
+      let b := core.option.Option.is_some o
+      if b
+      then ok pos
+      else let pos1 ← pos + 1#usize
+           tags.html_end_loop source pos1
+    else let pos1 ← pos + 1#usize
+         tags.html_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::tags::html_end]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 66:0-74:1
+    Visibility: public -/
+@[reducible]
+def tags.html_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  tags.html_end_loop source pos
+
 end seedbed_php
