@@ -711,6 +711,8 @@ pub mod TailGrammar
 pub mod TailCorrespondence
 pub mod ChainGrammar
 pub mod ChainCorrespondence
+pub mod JsxAttributeGrammar
+pub mod JsxAttributeCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver
