@@ -61,14 +61,40 @@ example : failure .ts "<T>x" = some .miss := by decide +kernel
 example : root .typescript .ts "<T>x" = some .typeAssertionExpression := by decide +kernel
 example : failure .ts "<T>(x)=>x" = some .miss := by decide +kernel
 example : root .typescript .ts "<T>(x)=>x" = some .arrowFunction := by decide +kernel
-example : failure .tsx "<T,>(x)=>x" = some (.syntaxError 0) := by decide +kernel
+example : failure .tsx "<T,>(x)=>x" = some (.syntaxError 2) := by decide +kernel
 example : root .typescript .tsx "<T,>(x)=>x" = some .arrowFunction := by decide +kernel
+example : failure .tsx "async <T,>(x)=>x" = some (.syntaxError 9) := by decide +kernel
+example : root .typescript .tsx "async <T,>(x)=>x" = some .arrowFunction := by decide +kernel
 example : failure .tsx "<A<T> />" = some (.syntaxError 2) := by decide +kernel
 example : root .typescript .tsx "<A<T> />" = some .jsxSelfClosingElement := by decide +kernel
 example : root (.javascript .module) .tsx "<A />" = some .jsxSelfClosingElement := by decide +kernel
 example : failure .ts "<A />" = some .miss := by decide +kernel
 example : failure .ts "f?.<T>(x)" = some (.syntaxError 3) := by decide +kernel
 example : root (.javascript .script) .ts "f?.(x)" = some .callExpression := by decide +kernel
+example : root (.javascript .module) .tsx "async(x)=>x" = some .arrowFunction := by decide +kernel
+example : root (.javascript .module) .tsx "(x)=>x" = some .arrowFunction := by decide +kernel
+
+theorem async_comparison (mode : Mode) :
+    (match expression (.javascript .script) mode "[async < x, y]" with
+    | .hit n 14 tr => n.preorder.map Node.kind ==
+        [.arrayLiteralExpression, .binaryExpression, .identifier, .lessThanToken, .identifier, .identifier] &&
+      tr.tokens.map Token.kind ==
+        [.leftBracket, .kwAsync, .less, .identifier, .comma, .identifier, .rightBracket]
+    | _ => false) = true := by cases mode <;> decide +kernel
+
+theorem jsx_attributes :
+    (match expression (.javascript .module) .tsx "<A extends B/>" with
+    | .hit n 14 _ => n.preorder.map Node.kind ==
+        [.jsxSelfClosingElement, .identifier, .jsxAttributes, .jsxAttribute, .identifier,
+          .jsxAttribute, .identifier]
+    | _ => false) = true := by decide +kernel
+
+example : (match expression .typescript .tsx "[async < x, y]" with
+    | .fail (.syntaxError 13) => true
+    | _ => false) = true := by decide +kernel
+example : (match expression .typescript .tsx "<A extends B/>" with
+    | .fail (.syntaxError 12) => true
+    | _ => false) = true := by decide +kernel
 
 example : (match expression (.javascript .script) .tsx "a<<b>>c" with
     | .hit n 7 tr => n.preorder.map Node.kind ==

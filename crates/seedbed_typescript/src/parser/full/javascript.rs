@@ -271,7 +271,8 @@ mod tests {
             ("<T>x", Mode::Ts, None),
             ("<T>(x)=>x", Mode::Ts, None),
             ("<A />", Mode::Ts, None),
-            ("<T,>(x)=>x", Mode::Tsx, Some(0)),
+            ("<T,>(x)=>x", Mode::Tsx, Some(2)),
+            ("async <T,>(x)=>x", Mode::Tsx, Some(9)),
             ("<A<T> />", Mode::Tsx, Some(2)),
             ("f?.<T>(x)", Mode::Ts, Some(3)),
         ] {
@@ -289,10 +290,64 @@ mod tests {
                 _ => panic!("unexpected result for {src}"),
             }
         }
-        for src in ["<A />", "f?.(x)", "a<<b>>c"] {
+        for src in ["<A />", "f?.(x)", "a<<b>>c", "(x)=>x", "async(x)=>x"] {
             let mut s = Parser::empty(Mode::Tsx);
             let result = probe_incremental(src.as_bytes(), &mut s, request(), rule, Module);
             assert!(matches!(result, Ok(Value::Node(n)) if n.span.stop == src.len()));
+        }
+    }
+
+    fn assert_async_comparison(src: &str, mode: Mode) {
+        let rule = Rule::Node(NodeRule::Expression);
+        let mut s = Parser::empty(mode);
+        let result = probe_incremental(src.as_bytes(), &mut s, request(), rule, Script);
+        let Ok(Value::Node(n)) = result else {
+            panic!("expected an array")
+        };
+        assert_eq!(n.span.stop, src.len());
+        let Kind::ArrayLiteralExpression(ref items, _) = s.node(n.id).unwrap().kind else {
+            panic!("expected an array literal")
+        };
+        assert_eq!(items.values.len(), 2);
+        let first = s.node(items.values[0]).unwrap();
+        assert!(matches!(first.kind, Kind::BinaryExpression(..)));
+        assert_eq!((first.span.start, first.span.stop), (1, 10));
+        assert!(matches!(s.log.token(2).unwrap().kind, TokenKind::Less));
+        assert_no_type_delimiters(&s);
+    }
+
+    #[test]
+    fn async_comparisons_leave_the_comma_for_the_array() {
+        for src in ["[async < x, y]", "[async < x, y > (z)]"] {
+            assert_async_comparison(src, Mode::Ts);
+            assert_async_comparison(src, Mode::Tsx);
+        }
+    }
+
+    #[test]
+    fn jsx_allows_extends_and_a_following_attribute() {
+        let rule = Rule::Node(NodeRule::Expression);
+        let src = b"<A extends B/>";
+        let mut s = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(), rule, Module) else {
+            panic!("expected JSX")
+        };
+        assert_eq!(n.span.stop, src.len());
+        let Kind::JsxSelfClosingElement(_, None, attrs) = s.node(n.id).unwrap().kind else {
+            panic!("expected a self-closing tag")
+        };
+        let Kind::JsxAttributes(ref list) = s.node(attrs).unwrap().kind else {
+            panic!("expected attributes")
+        };
+        assert_eq!(list.values.len(), 2);
+        assert_no_type_delimiters(&s);
+        for (text, expected) in [("<A extends B/>", 12), ("[async < x, y]", 13)] {
+            let mut tsx = Parser::empty(Mode::Tsx);
+            let result = full::probe_incremental(text.as_bytes(), &mut tsx, request(), rule);
+            assert!(matches!(
+                result,
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+            ));
         }
     }
 

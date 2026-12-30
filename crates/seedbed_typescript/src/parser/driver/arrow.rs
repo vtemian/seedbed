@@ -110,7 +110,13 @@ fn candidate(
     is_async: bool,
 ) -> Result<Candidate, ParseError> {
     match pick(src, mode, q, is_async, false) {
-        Err(ParseError::Miss) => pick(src, mode, q, is_async, true),
+        Err(ParseError::Miss) => {
+            if src.javascript.is_some() {
+                Err(ParseError::Miss)
+            } else {
+                pick(src, mode, q, is_async, true)
+            }
+        }
         other => other,
     }
 }

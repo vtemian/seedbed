@@ -83,18 +83,39 @@ theorem eval_simpleArrow (d : Nat) (label : Alternative .arrow_function) (isAsyn
     cases recoverExpression src (ctx.enter (.conciseArrow isAsync)) stop
       (Read.run (incremental extra) src d .concise_body (ctx.enter (.conciseArrow isAsync)) stop) <;> rfl
 
+theorem eval_arrowForm :
+    Doc.eval src.entry src.bytes call ctx pos (JavaScript.arrowForm src.language) =
+      let read := fun a : Body .arrow_function Node => Doc.eval src.entry src.bytes call ctx pos a
+      choiceReply (read (simpleArrow ⟨"simple", by decide⟩ false))
+        (choiceReply (read (simpleArrow ⟨"async_simple", by decide⟩ true))
+          (choiceReply (read (delimitedArrow ⟨"parenthesized", by decide⟩ false false))
+            (if src.language.typed then
+              choiceReply (read (delimitedArrow ⟨"generic", by decide⟩ false true))
+                (choiceReply (read (delimitedArrow ⟨"async_parenthesized", by decide⟩ true false))
+                  (read (delimitedArrow ⟨"async_generic", by decide⟩ true true)))
+            else choiceReply (read (delimitedArrow ⟨"async_parenthesized", by decide⟩ true false))
+              (.fail .miss)))) := by
+  unfold JavaScript.arrowForm
+  cases src.language.typed <;> rfl
+
 theorem run_incremental_arrow_function (d : Nat) (on : extra .arrow_function = true)
     (parens : extra .parenthesized_head = false) (types : extra .generic_arrow_head = false) :
     Read.run (incremental extra) src (d + 1) .arrow_function ctx pos =
       choiceReply (arrowResult src ctx pos d false "simple" (Read.run (incremental extra) src d))
         (choiceReply (arrowResult src ctx pos d true "async_simple" (Read.run (incremental extra) src d))
-          (.fail (delimitedResult src ctx pos d))) := by
-  rw [Read.incremental_step (body := arrowFunction) on rfl (by decide), Read.eval]
-  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos arrowFunction = _
-  rw [arrowFunction, Doc.eval_choice, eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice,
-    eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice, eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
-    Doc.eval_choice, eval_delimitedArrow (src := src) _ _ _ _ rfl parens types, Doc.eval_choice,
-    eval_delimitedArrow (src := src) _ _ _ _ rfl parens types, eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
-    delimited_choice]
+          (.fail (if src.language.typed then delimitedResult src ctx pos d else
+            issueChoice (delimitedIssue src ctx pos d false false)
+              (delimitedIssue src ctx pos d true false)))) := by
+  rw [Read.incremental_step on (JavaScript.grammar_arrow _) (by decide), Read.eval, eval_arrowForm]
+  dsimp only
+  rw [eval_simpleArrow (src := src) _ _ _ rfl, eval_simpleArrow (src := src) _ _ _ rfl,
+    eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
+    eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
+    eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
+    eval_delimitedArrow (src := src) _ _ _ _ rfl parens types]
+  split
+  · rw [delimited_choice]
+  cases delimitedIssue src ctx pos d true false <;>
+    cases delimitedIssue src ctx pos d false false <;> rfl
 
 end Spec.TypeScript.Full

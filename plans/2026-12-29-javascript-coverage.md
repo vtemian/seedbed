@@ -11,6 +11,7 @@ TypeScript coverage alone does not close it.
 | Script or Module | `FileKind.sourceType` | `FileKind::source_type` | `javascript_source_type_spec` | Both defaults for all four kinds in Lean and Rust |
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
+| Generic arrow lookahead | `arrowForm`, `grammar_arrow` | `arrow::candidate` | `run_incremental_arrow_choices`, `delimited_spec` | Array commas, JSX attributes, ordinary and generic arrows, TSX offsets |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
 | Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | `module_syntax::run` | `javascript_module_run_spec` | Lean and Rust for eight forms, ordinary names, UTF-8 ranges and competing errors. Lean for TS/TSX and Rust for capacity |
@@ -89,8 +90,19 @@ cache. `Memory.Sound` ties all entries to the same bytes and language through
 stack pushes and pops. The original TS and TSX entry still has its full
 `probe_complete_spec` statement.
 
-Other typed syntax and the interaction between JSX attributes and generic
-arrow lookahead still need separate treatment.
+The [arrow choices](../lean/Spec/TypeScript/Full/ArrowChoices.lean) omit
+`generic` and `async_generic` in JavaScript before any lookahead can commit
+to a typed head. The [driver proof](../lean/Proofs/TypeScript/Parser/DriverArrowDelimited.lean)
+covers this choice for both ordinary and async arrows. In JSX, `<T,>(x)=>x`
+fails on the comma at byte 2. TSX still accepts the generic arrow.
+
+The [async arrow grammar](https://tc39.es/ecma262/2026/multipage/ecmascript-language-functions-and-classes.html#sec-async-arrow-function-definitions)
+leaves `async` as a name in `[async < x, y]`. The array has two elements.
+The [JSX attribute grammar](https://github.com/react/jsx/blob/main/spec.emu)
+allows `<A extends B/>` with two attributes. TypeScript 5.9.3 and 6.0.3
+both report TS1005 at bytes 13 and 12 respectively for these examples
+in JS and JSX modes. Seedbed accepts the array in JS and JSX, accepts
+the tag in JSX and preserves both TSX parser errors.
 
 ## Required type operands
 

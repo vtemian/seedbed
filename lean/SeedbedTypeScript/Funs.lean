@@ -175894,7 +175894,7 @@ def parser.driver.arrow.pick
   | core.result.Result.Err e => ok (core.result.Result.Err e)
 
 /-- [seedbed_typescript::parser::driver::arrow::candidate]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 106:0-116:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 106:0-122:1 -/
 def parser.driver.arrow.candidate
   (src : parser.reader.Input) (mode : token.Mode) (q : parser.full.Request)
   (is_async : Bool) :
@@ -175906,7 +175906,10 @@ def parser.driver.arrow.candidate
   | core.result.Result.Err pe =>
     match pe with
     | error.ParseError.Miss =>
-      parser.driver.arrow.pick src mode q is_async true
+      let b := core.option.Option.is_some src.javascript
+      if b
+      then ok r
+      else parser.driver.arrow.pick src mode q is_async true
     | error.ParseError.Lexical _ => ok r
     | error.ParseError.SyntaxError _ => ok r
     | error.ParseError.Exhausted => ok r
@@ -176054,7 +176057,7 @@ def parser.driver.paren_arrow.start
         (error.ParseError.Lexical e))
 
 /-- [seedbed_typescript::parser::driver::arrow::delimited]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 118:0-128:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 124:0-134:1 -/
 def parser.driver.arrow.delimited
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -176197,7 +176200,7 @@ def parser.driver.arrow_read.read
       residual
 
 /-- [seedbed_typescript::parser::driver::arrow::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 130:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 136:0-147:1 -/
 def parser.driver.arrow.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -176261,7 +176264,7 @@ def parser.driver.missing_expression
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::arrow::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 143:0-174:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 149:0-180:1 -/
 def parser.driver.arrow.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.arrow.Head)
