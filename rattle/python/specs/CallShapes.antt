@@ -1,0 +1,71 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.CallActions use Form, form, primary, args, kwargs, single, double
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, atom, ref, next, end, separated, opt, ahead
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kDot : Syntax Rule expr
+kDot = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dot ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kRsqb : Syntax Rule expr
+kRsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rsqb ↦ true | _ ↦ false ]) false
+abbrev kEqual : Syntax Rule expr
+kEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]) false
+abbrev kColonEqual : Syntax Rule expr
+kColonEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.ColonEqual ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kDoubleStar : Syntax Rule expr
+kDoubleStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.DoubleStar ↦ true | _ ↦ false ]) false
+
+abbrev suffix : Syntax Rule expr → Syntax Rule expr → Syntax Rule expr → Syntax Rule expr
+suffix l x r = group (next (ref py.r_primary) (next l (next x (next r end))))
+
+abbrev argument : Syntax Rule expr
+argument =
+    let plain = group (next (ref py.r_expression) (next (ahead false kColonEqual) end)) in
+    let value = choose (alternative (ref py.r_assignment_expression) (alternative plain none)) in
+    let checked = group (next value (next (ahead false kEqual) end)) in
+    choose (alternative (ref py.r_starred_expression) (alternative checked none))
+
+abbrev keyword : Syntax Rule expr
+keyword = group (next kName (next kEqual (next (ref py.r_expression) end)))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax primary = choose
+    (alternative (group (next (ref py.r_primary) (next kDot (next kName end))))
+    (alternative (group (next (ref py.r_primary) (next (ref py.r_genexp) end)))
+    (alternative (suffix kLpar (opt (ref py.r_arguments)) kRpar)
+    (alternative (suffix kLsqb (ref py.r_slices) kRsqb)
+    (alternative (group (next (ref py.r_atom) end)) none)))))
+syntax args =
+    let rest = opt (group (next kComma (next (ref py.r_kwargs) end))) in
+    choose (alternative (group (next (separated kComma argument) (next rest end)))
+        (alternative (group (next (ref py.r_kwargs) end)) none))
+syntax kwargs =
+    let a = separated kComma (ref py.r_kwarg_or_starred) in
+    let b = separated kComma (ref py.r_kwarg_or_double_starred) in
+    choose (alternative (group (next a (next kComma (next b end))))
+        (alternative (group (next a end)) (alternative (group (next b end)) none)))
+syntax single = choose (alternative keyword
+    (alternative (group (next (ref py.r_starred_expression) end)) none))
+syntax double = choose (alternative keyword
+    (alternative (group (next kDoubleStar (next (ref py.r_expression) end))) none))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub calls : Checked py.r_primary primary × Checked py.r_args args × Checked py.r_kwargs kwargs
+calls = ((refl, refl), (refl, refl), (refl, refl))
+
+pub keywords : Checked py.r_kwarg_or_starred single × Checked py.r_kwarg_or_double_starred double
+keywords = ((refl, refl), (refl, refl))
