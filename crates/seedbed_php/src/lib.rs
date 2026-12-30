@@ -2,11 +2,13 @@
 
 extern crate alloc;
 
+mod comment;
 pub mod initial;
 mod projection;
 mod tags;
 mod whitespace;
 
+pub use crate::comment::{Comment, read_comment};
 pub use crate::tags::{Opening, closing_width, html_end, opening};
 pub use crate::whitespace::whitespace_end;
 

@@ -21,6 +21,139 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::tags::byte_is]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
+def tags.byte_is
+  (source : Slice Std.U8) (pos : Std.Usize) (offset : Std.Usize)
+  (byte : Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if offset >= i2
+    then ok false
+    else
+      let i3 ← pos + offset
+      let i4 ← Slice.index_usize source i3
+      ok (i4 = byte)
+
+/-- [seedbed_php::comment::marker]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 9:0-17:1 -/
+def comment.marker
+  (source : Slice Std.U8) (pos : Std.Usize) (block : Bool) : Result Bool := do
+  if block
+  then
+    let b ← tags.byte_is source pos 0#usize 42#u8
+    let b1 ← tags.byte_is source pos 1#usize 47#u8
+    ok (b && b1)
+  else
+    let b ← tags.byte_is source pos 0#usize 13#u8
+    let b1 ← tags.byte_is source pos 0#usize 10#u8
+    let b2 ← tags.byte_is source pos 0#usize 63#u8
+    let b3 ← tags.byte_is source pos 1#usize 62#u8
+    ok ((b || b1) || (b2 && b3))
+
+/-- [seedbed_php::comment::boundary]: loop 0:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 20:4-25:5 -/
+@[rust_loop]
+def comment.boundary_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (block : Bool) :
+  Result Std.Usize
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← comment.marker source pos block
+    if b
+    then ok pos
+    else let pos1 ← pos + 1#usize
+         comment.boundary_loop source pos1 block
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::comment::boundary]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 19:0-27:1 -/
+@[reducible]
+def comment.boundary
+  (source : Slice Std.U8) (pos : Std.Usize) (block : Bool) :
+  Result Std.Usize
+  := do
+  comment.boundary_loop source pos block
+
+/-- [seedbed_php::comment::block]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 29:0-42:1 -/
+def comment.block
+  (source : Slice Std.U8) (pos : Std.Usize) : Result comment.Comment := do
+  let b ← tags.byte_is source pos 0#usize 42#u8
+  let b1 ← tags.byte_is source pos 1#usize 32#u8
+  let b2 ← tags.byte_is source pos 1#usize 9#u8
+  let b3 ← tags.byte_is source pos 1#usize 10#u8
+  let b4 ← tags.byte_is source pos 1#usize 13#u8
+  let «end» ← comment.boundary source pos true
+  let i := Slice.len source
+  if «end» >= i
+  then
+    ok
+      {
+        stop := «end»,
+        documentation := (b && (((b1 || b2) || b3) || b4)),
+        unfinished := («end» >= i)
+      }
+  else
+    let end1 ← «end» + 2#usize
+    ok
+      {
+        stop := end1,
+        documentation := (b && (((b1 || b2) || b3) || b4)),
+        unfinished := («end» >= i)
+      }
+
+/-- [seedbed_php::comment::read_comment]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 45:0-68:1
+    Visibility: public -/
+def comment.read_comment
+  (source : Slice Std.U8) (pos : Std.Usize) (property : Bool) :
+  Result (Option comment.Comment)
+  := do
+  let b ← tags.byte_is source pos 0#usize 35#u8
+  if b
+  then
+    if property
+    then
+      let start ← pos + 1#usize
+      let i ← comment.boundary source start false
+      ok (some { stop := i, documentation := false, unfinished := false })
+    else
+      let b1 ← tags.byte_is source pos 1#usize 91#u8
+      if b1
+      then ok none
+      else
+        let start ← pos + 1#usize
+        let i ← comment.boundary source start false
+        ok (some { stop := i, documentation := false, unfinished := false })
+  else
+    let b1 ← tags.byte_is source pos 0#usize 47#u8
+    if b1
+    then
+      let b2 ← tags.byte_is source pos 1#usize 42#u8
+      if b2
+      then let i ← pos + 2#usize
+           let c ← comment.block source i
+           ok (some c)
+      else
+        let b3 ← tags.byte_is source pos 1#usize 47#u8
+        if b3
+        then
+          let start ← pos + 2#usize
+          let i ← comment.boundary source start false
+          ok (some { stop := i, documentation := false, unfinished := false })
+        else ok none
+    else ok none
+
 /-- [seedbed_php::initial::parser::single]:
     Source: 'crates/seedbed_php/src/initial/parser.rs', lines 33:0-35:1 -/
 def initial.parser.single
@@ -301,26 +434,6 @@ def whitespace.whitespace_end
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   whitespace.whitespace_end_loop source pos
 
-/-- [seedbed_php::tags::byte_is]:
-    Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
-def tags.byte_is
-  (source : Slice Std.U8) (pos : Std.Usize) (offset : Std.Usize)
-  (byte : Std.U8) :
-  Result Bool
-  := do
-  let i := Slice.len source
-  if pos >= i
-  then ok false
-  else
-    let i1 := Slice.len source
-    let i2 ← i1 - pos
-    if offset >= i2
-    then ok false
-    else
-      let i3 ← pos + offset
-      let i4 ← Slice.index_usize source i3
-      ok (i4 = byte)
-
 /-- [seedbed_php::tags::newline_width]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 8:0-14:1 -/
 def tags.newline_width
@@ -364,7 +477,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 27:0-33:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 29:0-35:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -737,7 +850,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 14:0-24:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 16:0-26:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16

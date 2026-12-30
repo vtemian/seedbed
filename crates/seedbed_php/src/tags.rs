@@ -1,4 +1,4 @@
-fn byte_is(source: &[u8], pos: usize, offset: usize, byte: u8) -> bool {
+pub(crate) fn byte_is(source: &[u8], pos: usize, offset: usize, byte: u8) -> bool {
     if pos >= source.len() || offset >= source.len() - pos {
         return false;
     }
