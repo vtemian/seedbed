@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
 ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
+ghost { use Rattle.seedbed_typescript.specs.ReferenceGrammarResult as ref_grammar };
 ghost { use Rattle.seedbed_typescript.specs.QualifiedResult as qualified_result };
 ghost { use Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence as signature_moves };
 ghost { use Rattle.seedbed_typescript.specs.FunctionLookaheadResult as function_result };
@@ -1151,6 +1152,7 @@ pub(super) fn entity_name(p: &mut Parser, strict: bool, missing: usize) -> Step
 #[total]
 fn parse_reference(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { modules.Reference links.NamedType mark p.old p.new result }
+    ensures grammar { ref_grammar.Result 256 mark p.old p.new result }
     ensures choice { reference_result.Result 256 mark p.old p.new result }
     ensures compiler { result ≡ Ok tt → references.Meaning 256 mark p.old p.new }
     ensures form {

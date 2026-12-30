@@ -732,6 +732,9 @@ pub mod ImportOptionsResult
 pub mod QualifiedGrammar
 pub mod QualifiedCorrespondence
 pub mod QualifiedResult
+pub mod ReferenceGrammar
+pub mod ReferenceCorrespondence
+pub mod ReferenceGrammarResult
 pub mod ImportClauseGrammar
 pub mod ImportClauseCorrespondence
 pub mod AliasGrammar

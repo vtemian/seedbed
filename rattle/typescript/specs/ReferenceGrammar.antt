@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, ◌≡◌, ◌⊎◌
+mod ReferenceGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, typed, type-arguments
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.ReferenceOrigin cap use Start
+from Rattle.seedbed_typescript.specs.ReferenceProduction cap use finish
+from Rattle.seedbed_typescript.specs.ArgumentDecision use Enabled
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.ImportOptionsGrammar as opts
+use Rattle.seedbed_typescript.specs.QualifiedGrammar as names
+
+abbrev pub Argument : Parser → Bool → Parser → Type 0
+Argument a query y = (x p : Parser) × Start a query true x × Expected 21 x p (Ok tt) × Entry p y (Ok tt)
+
+abbrev pub parameter : {a y : Parser} {query : Bool} → Argument a query y → Calls
+parameter {y = y} d = one (typed true d.1 y (Ok tt))
+
+abbrev pub Body : Parser → Bool → Parser → Type 0
+Body a query z = (y : Parser) × Argument a query y ×
+    ((¬ (y.token.kind ≡ ts.argumentComma) × z ≡ y) ⊎
+        ((q : Parser) × Expected ts.argumentComma y q (Ok tt) × opts.Match q z (Ok tt)))
+
+abbrev pub contents : {a z : Parser} {query : Bool} → Body a query z → Calls
+contents (_, arg, inl _) = parameter arg
+contents (_, arg, inr d) = both (parameter arg) (opts.calls d.2)
+
+abbrev pub Source : Parser → Bool → Bool → Parser → Type 0
+Source a query imported y = (imported ≡ false × Start a query false y) ⊎
+    (imported ≡ true × (z : Parser) × Body a query z × Expected 22 z y (Ok tt))
+
+abbrev pub origin : {a y : Parser} {query imported : Bool} → Source a query imported y → Calls
+origin (inl _) = empty
+origin (inr d) = contents d.2
+
+abbrev pub Name : Bool → Bool → Parser → Parser → Step → Type 0
+Name query imported y b r =
+    let missing = cond imported 1110 (cond query 1003 1110) in
+    (q : Parser) × ((imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Expected ts.ref_dot y q (Ok tt))) ×
+        names.Match false missing q b r
+
+abbrev pub Base : Parser → Bool → Bool → Parser → Type 0
+Base a query imported p = (y : Parser) × Source a query imported y ×
+    ((imported ≡ true × ¬ (y.token.kind ≡ ts.ref_dot) × p ≡ y) ⊎ Name query imported y p (Ok tt))
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    left : {q : Bool} {x b : Parser} {e : Diagnostic} → Start a q true x → Expected 21 x b (Err e) →
+        Match m a b (Err e)
+    rejected : {q : Bool} {x p b : Parser} {e : Diagnostic} → Start a q true x → Expected 21 x p (Ok tt) →
+        Entry p b (Err e) → Match m a b (Err e)
+    options : {q : Bool} {y p b : Parser} {e : Diagnostic} → Argument a q y → Expected ts.argumentComma y p (Ok tt) →
+        opts.Match p b (Err e) → Match m a b (Err e)
+    right : {q : Bool} {z b : Parser} {e : Diagnostic} → Body a q z → Expected 22 z b (Err e) → Match m a b (Err e)
+    invalid : {q i : Bool} {y b : Parser} {e : Diagnostic} → Source a q i y → Name q i y b (Err e) → Match m a b (Err e)
+    plain : {q i : Bool} {p b : Parser} → Base a q i p → ¬ (Enabled q i p) → b ≡ finish m q i p → Match m a b (Ok tt)
+    failed : {q i : Bool} {p b : Parser} {e : Diagnostic} → Base a q i p → Enabled q i p → Match m a b (Err e)
+    applied : {q i : Bool} {p x b : Parser} → Base a q i p → Enabled q i p → b ≡ finish m q i x → Match m a b (Ok tt)
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (left _ _) = empty
+calls (rejected {p = p} {b} {e} _ _ _) = one (typed true p b (Err e))
+calls (options arg _ d) = both (parameter arg) (opts.calls d)
+calls (right d _) = contents d
+calls (invalid d _) = origin d
+calls (plain h _ _) = origin h.1
+calls (failed {p = p} {b} {e} h _) = both (origin h.1) (one (type-arguments p b (Err e)))
+calls (applied {p = p} {x} h _ _) = both (origin h.1) (one (type-arguments p x (Ok tt)))
