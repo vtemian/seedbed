@@ -9,6 +9,9 @@ helper.whitespace_end	Spec.Rust.whitespaceEnd	seedbed_rust.whitespace.whitespace
 helper.line_end_loop	Spec.Rust.lineEnd	seedbed_rust.line.line_end_loop	seedbed_rust.line.line_end_loop_spec	line::tests::only_lf_and_crlf_end_lines,line::tests::first_bare_cr_in_doc_content
 helper.after_byte	Spec.Rust.afterByte	seedbed_rust.line.after_byte	seedbed_rust.line.after_byte_spec	line::tests::line_openers_and_empty_bodies
 helper.line_style	Spec.Rust.lineStyle	seedbed_rust.line.line_style	seedbed_rust.line.line_style_spec	line::tests::line_openers_and_empty_bodies,line::tests::doc_cr_and_original_byte_ranges
+helper.after_pair	Spec.Rust.afterPair	seedbed_rust.block.after_pair	seedbed_rust.block.after_pair_spec	block::tests::nested_and_overlapping_pairs
+helper.block_end_loop	Spec.Rust.blockEnd	seedbed_rust.block.block_end_loop	seedbed_rust.block.block_end_loop_spec	block::tests::first_balanced_close
+helper.block_end	Spec.Rust.blockEnd	seedbed_rust.block.block_end	seedbed_rust.block.block_end_spec	block::tests::first_balanced_close,block::tests::nested_and_overlapping_pairs
 input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8	seedbed_rust.input.utf8.validate_utf8_spec	input::utf8::tests::validate_before_normalization_or_comments
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom

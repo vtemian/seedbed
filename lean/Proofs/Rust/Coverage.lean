@@ -1,3 +1,4 @@
+import Proofs.Rust.Block
 import Proofs.Rust.Character
 import Proofs.Rust.Input
 import Proofs.Rust.Line
@@ -92,6 +93,22 @@ theorem coverage.line_comment : ∀ (src : Slice U8) (pos : Usize),
     line.line_comment src pos ⦃ r => line.specComment r = Spec.Rust.lineComment (specSource src) pos.val ⦄ :=
   @line.line_comment_spec
 
+theorem coverage.after_pair : ∀ (src : Slice U8) (pos : Usize) (a b : U8),
+    block.after_pair src pos a b ⦃ r =>
+      r.map (·.val) = Spec.Rust.afterPair (specSource src) pos.val a.val b.val ⦄ :=
+  @block.after_pair_spec
+
+theorem coverage.block_end_loop : ∀ (src : Slice U8) (pos depth : Usize)
+    (_ : 2 * depth.val ≤ pos.val),
+    block.block_end_loop src pos depth ⦃ r =>
+      r.map (·.val) = Spec.Rust.blockEnd (specSource src) pos.val depth.val ⦄ :=
+  @block.block_end_loop_spec
+
+theorem coverage.block_end : ∀ (src : Slice U8) (pos : Usize),
+    block.block_end src pos ⦃ r =>
+      r.map (·.val) = Spec.Rust.blockEnd (specSource src) pos.val 0 ⦄ :=
+  @block.block_end_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -165,7 +182,16 @@ def evidence : List Evidence := [
     ["line::tests::line_openers_and_empty_bodies"]⟩,
   ⟨"helper.line_style", ``Spec.Rust.lineStyle,
     some ⟨``line.line_style, `Proofs.Rust.Line, ``coverage.line_style⟩,
-    ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
+    ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩,
+  ⟨"helper.after_pair", ``Spec.Rust.afterPair,
+    some ⟨``block.after_pair, `Proofs.Rust.Block, ``coverage.after_pair⟩,
+    ["block::tests::nested_and_overlapping_pairs"]⟩,
+  ⟨"helper.block_end_loop", ``Spec.Rust.blockEnd,
+    some ⟨``block.block_end_loop, `Proofs.Rust.Block, ``coverage.block_end_loop⟩,
+    ["block::tests::first_balanced_close"]⟩,
+  ⟨"helper.block_end", ``Spec.Rust.blockEnd,
+    some ⟨``block.block_end, `Proofs.Rust.Block, ``coverage.block_end⟩,
+    ["block::tests::first_balanced_close", "block::tests::nested_and_overlapping_pairs"]⟩
 ] ++ lineComments ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
