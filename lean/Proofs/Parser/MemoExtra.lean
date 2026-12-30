@@ -9,23 +9,65 @@ theorem wideRow_set (wide : ExtraRow) (index : Usize) (slot : MemoSlot) (rule : 
   simp only [wideRow, Array.set_val_eq, List.getElem_set]
   split <;> rfl
 
+private theorem set_if_spec (wide : ExtraRow) (index : Usize) (hi : index.val < 14)
+    (slot : MemoSlot) (p : Prop) [Decidable p] :
+    (if p then Array.update wide.slots index slot else ok wide.slots) ⦃ slots =>
+      ∀ rule : Memoized, wideRow ⟨slots⟩ rule =
+        if rule.ctorIdx = index.val ∧ p then decodeSlot slot else wideRow wide rule ⦄ := by
+  split
+  · rename_i h
+    step as ⟨slots, hs⟩
+    subst hs
+    rename_i rule
+    rw [wideRow_set wide]
+    simp only [h, and_true, show index.val = rule.ctorIdx ↔ rule.ctorIdx = index.val from eq_comm]
+  · rename_i h
+    simp [WP.spec_ok, h]
+
 theorem promote_spec (pos : Usize) (row : MemoRow) :
     promote pos row ⦃ wide => wideRow wide = inlineRow pos.val row ⦄ := by
   unfold promote
   step with decode_direct_spec pos row.primary as ⟨p, hp⟩
   step with encode_memo_spec p as ⟨primary, hprimary⟩
-  step as ⟨a, ha⟩
-  step with decode_direct_spec pos row.saved as ⟨s, hs⟩
+  step as ⟨old, back, hold, hback⟩
+  subst hback
+  have ht := tag_val
+  have hspill := spill_val
+  step as ⟨code, hcode⟩
+  step with decode_direct_spec pos code as ⟨s, hs⟩
   step with encode_memo_spec s as ⟨saved, hsaved⟩
-  step as ⟨b, hb⟩
-  subst ha hb
-  funext rule
-  change wideRow ⟨(emptyExtra.slots.set 0#usize primary).set 1#usize saved⟩ rule = _
-  rw [wideRow_set ⟨emptyExtra.slots.set 0#usize primary⟩ 1#usize saved,
-    wideRow_set emptyExtra 0#usize primary, wideRow_empty, hprimary, hsaved, hp, hs,
-    stored_direct, stored_direct]
-  simp only [inlineRow, show (0#usize).val = 0 from rfl, show (1#usize).val = 1 from rfl]
-  split_ifs <;> first | rfl | scalar_tac
+  step with set_if_spec ⟨(Array.repeat 14#usize EMPTY_SLOT).set 0#usize primary⟩ 1#usize (by decide)
+    saved (row.saved < SPILL) as ⟨b, hb⟩
+  change ∀ rule : Memoized, wideRow ⟨b⟩ rule =
+    if rule.ctorIdx = 1 ∧ row.saved < SPILL then decodeSlot saved
+    else wideRow ⟨emptyExtra.slots.set 0#usize primary⟩ rule at hb
+  have he : row.saved < SPILL ↔ row.saved.val < 2147483648 := by
+    constructor <;> intro <;> scalar_tac
+  have finish (c : ExtraRow) (hc : ∀ rule : Memoized, wideRow c rule =
+      if rule.ctorIdx = 3 ∧ 1073741824 ≤ row.saved.val then decodeSlot saved else wideRow ⟨b⟩ rule) :
+      wideRow c = inlineRow pos.val row := by
+    funext rule
+    rw [hc, hb, wideRow_set emptyExtra 0#usize primary, wideRow_empty]
+    simp only [inlineRow, he, hprimary, hsaved, hp, hs, stored_direct, hcode, ht,
+      show (0#usize).val = 0 from rfl]
+    by_cases h0 : rule.ctorIdx = 0
+    · simp [h0]
+    by_cases h1 : rule.ctorIdx = 1
+    · simp [h1]
+    simp [h0, Ne.symm h0, h1]
+  split
+  · have ho : 1073741824 ≤ row.saved.val := by scalar_tac
+    step as ⟨c, hc⟩
+    subst hc
+    apply finish
+    intro rule
+    rw [wideRow_set ⟨b⟩ 3#usize saved, show (3#usize).val = 3 from rfl]
+    simp only [ho, and_true, show 3 = rule.ctorIdx ↔ rule.ctorIdx = 3 from eq_comm]
+  · have ho : ¬ 1073741824 ≤ row.saved.val := by scalar_tac
+    apply (WP.spec_ok _).mpr
+    apply finish
+    intro rule
+    simp [ho]
 
 private theorem extraAt_push (l : List ExtraRow) (wide : ExtraRow) (n : Nat) (hn : n ≤ l.length) :
     extraAt (l ++ [wide]) n = extraAt l n := by

@@ -119,7 +119,10 @@ def memoAt (row : LogicalRow) (rule : Memoized) : Memo := row rule
 
 def inlineRow (pos : Nat) (row : MemoRow) : LogicalRow := fun rule =>
   if rule.ctorIdx = 0 then MemoCode.decode pos row.primary.val
-  else if rule.ctorIdx = 1 then MemoCode.decode pos row.saved.val
+  else if rule.ctorIdx = 1 ∧ row.saved.val < 2147483648 then
+    MemoCode.decode pos (row.saved.val % 1073741824)
+  else if rule.ctorIdx = 3 ∧ 1073741824 ≤ row.saved.val then
+    MemoCode.decode pos (row.saved.val % 1073741824)
   else .Unknown
 
 def wideRow (row : ExtraRow) : LogicalRow := fun rule =>

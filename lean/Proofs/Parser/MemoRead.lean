@@ -20,17 +20,32 @@ theorem memo_get_exact (s : Parser) (pos : Usize) (rule : Memoized) :
   have hs := spill_val
   split
   · have hz : s.memo.rows.val[pos.val].link = 0 := (link_zero_iff _).mpr (by scalar_tac)
+    have ht := tag_val
     simp only [memoAt, logicalRow, hz, ↓reduceIte, inlineRow, ← hi]
     split
     · step with decode_direct_spec as ⟨v, hv⟩
       rw [ite_eq_left (by scalar_tac)]
       exact hv
-    · step with decode_direct_spec as ⟨v, hv⟩
-      rw [ite_eq_right (by scalar_tac), ite_eq_left (by scalar_tac)]
-      exact hv
+    · split
+      · step as ⟨code, hc⟩
+        step with decode_direct_spec as ⟨v, hv⟩
+        rw [hv, hc, ht]
+        split_ifs <;> first | rfl | scalar_tac
+      · simp only [WP.spec_ok]
+        intro _
+        split_ifs <;> first | rfl | scalar_tac
+    · split
+      · step as ⟨code, hc⟩
+        step with decode_direct_spec as ⟨v, hv⟩
+        rw [hv, hc, ht]
+        split_ifs <;> first | rfl | scalar_tac
+      · simp only [WP.spec_ok]
+        intro _
+        split_ifs <;> first | rfl | scalar_tac
     · simp only [WP.spec_ok]
       intro _
-      rw [ite_eq_right (by scalar_tac), ite_eq_right (by scalar_tac)]
+      rw [ite_eq_right (by scalar_tac), ite_eq_right (by scalar_tac),
+        ite_eq_right (by scalar_tac)]
   have hn : s.memo.rows.val[pos.val].link = s.memo.rows.val[pos.val].saved.val + 1 := by
     unfold MemoRow.link
     rw [ite_eq_right (by scalar_tac)]

@@ -641,18 +641,18 @@ structure parser.MemoSlot where
   «end» : Std.U32
 
 /-- [seedbed_python::parser::ExtraRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 111:0-113:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 112:0-114:1 -/
 structure parser.ExtraRow where
   slots : Array parser.MemoSlot 14#usize
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 106:0-109:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 107:0-110:1 -/
 structure parser.MemoRow where
   primary : Std.U32
   saved : Std.U32
 
 /-- [seedbed_python::parser::MemoTable]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 115:0-118:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 116:0-119:1 -/
 structure parser.MemoTable where
   rows : alloc.vec.Vec parser.MemoRow
   extra : alloc.vec.Vec parser.ExtraRow
@@ -688,7 +688,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 121:0-134:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 122:0-135:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -1482,7 +1482,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 136:0-148:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 137:0-149:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1505,7 +1505,7 @@ inductive parser.RuleValue where
 | Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 150:0-154:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 151:0-155:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

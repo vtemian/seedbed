@@ -3935,12 +3935,16 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
 actions return a list; their correctness statement is `ListSpec` (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
 `NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo.rows` has one
-eight-byte `MemoRow` per significant token. The two words hold `Primary` and `Expression`.
+eight-byte `MemoRow` per significant token. The first word holds `Primary`.
 Zero means `Unknown`, one means `NoMatch` and a match stores
-`2 + 1024 * node + (end - pos)`. The other 12 entries start as `Unknown`.
-An entry that does not fit or a write to any other rule moves both answers to
-a 112-byte `ExtraRow` containing all 14 slots. The high bit of the primary word marks
-the move. The second word now holds the zero-based index into `state.memo.extra`.
+`2 + 1024 * node + (end - pos)`. The second word uses the same codes in its
+low 30 bits. The high two bits select `Expression` alone (00), both
+`Expression` and `BitwiseOr` (01) or `BitwiseOr` alone (10). A write to
+`BitwiseOr` can use an empty word. A later write to `Expression` can share it
+if the entire code agrees. Every other rule starts as `Unknown`.
+When a write cannot use this representation, the parser copies all answers to
+a 112-byte `ExtraRow` containing all 14 slots. The high bit of the primary word
+marks the move. The second word now holds the zero-based index into `state.memo.extra`.
 `empty_memo` reserves capacity for one extra row per eight positions. The vector can
 grow, and reallocation preserves the indices.
 Each eight-byte `MemoSlot` in the extra row holds a `NodeId` and a `u32` encoding of the end position.
