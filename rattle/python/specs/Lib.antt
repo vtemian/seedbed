@@ -50,6 +50,9 @@ pub mod Lines
 pub mod ListActions
 pub mod ListResults
 pub mod ListShapes
+pub mod LiteralActions
+pub mod LiteralResults
+pub mod LiteralShapes
 pub mod Marks
 pub mod Memo
 pub mod MemoCorrect

@@ -1,0 +1,98 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Constant, Node, Value, node
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, empty, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+
+pub data Form : Type 0 where
+    atom : Form
+    literal : Form
+    pattern : Form
+    number : Form
+    signed : Form
+    capture : Form
+    target : Form
+    wildcard : Form
+    value : Form
+    attribute : Form
+    nameOrAttr : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Expression2 rt.parser-dispatch-ExpressionRule2.Atom) = Some atom
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralExpr) = Some literal
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.LiteralPattern) = Some pattern
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.RealNumber) = Some number
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.ImaginaryNumber) = Some number
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SignedNumber) = Some signed
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CapturePattern) = Some capture
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.PatternCaptureTarget) = Some target
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.WildcardPattern) = Some wildcard
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.ValuePattern) = Some value
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.Attr) = Some attribute
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.NameOrAttr) = Some nameOrAttr
+form _ = None
+
+abbrev numeric : List Token → ℕ → Node
+numeric xs i = ast.constant ast.number (tokenSpan xs i)
+
+abbrev terminal : List Token → Span → ℕ → ℕ → Value
+terminal xs _ zero i = node (ast.name rt.tree-ExprContext.Load (tokenSpan xs i))
+terminal _ s (suc zero) _ = node (ast.constant ast.truth s)
+terminal _ s (suc (suc zero)) _ = node (ast.constant ast.falsity s)
+terminal _ s (suc (suc (suc zero))) _ = node (ast.constant ast.noneLiteral s)
+terminal xs _ (suc (suc (suc (suc (suc zero))))) i = node (numeric xs i)
+terminal _ s (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))) _ = node (ast.constant ast.ellipsis s)
+terminal _ _ _ _ = ast.none
+
+abbrev singleton : (Constant → Span → Node) → Span → ℕ → Value
+singleton make s (suc (suc (suc zero))) = node (make ast.noneLiteral s)
+singleton make s (suc (suc (suc (suc zero)))) = node (make ast.truth s)
+singleton make s (suc (suc (suc (suc (suc zero))))) = node (make ast.falsity s)
+singleton _ _ _ = ast.none
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build atom xs s (alt k (seq (snoc nil (tok i)))) = terminal xs s k i
+build atom _ _ (alt _ t) = passOn t
+build literal _ _ (alt zero (seq (snoc (snoc nil (val v)) empty))) = v
+build literal _ _ (alt (suc zero) t) = passOn t
+build literal _ _ (alt (suc (suc zero)) t) = passOn t
+build literal _ s (alt k (seq (snoc nil (tok _)))) = singleton ast.constant s k
+build pattern _ s (alt zero (seq (snoc (snoc nil (val (node n))) empty))) = node (ast.matchValue n s)
+build pattern _ s (alt (suc zero) (seq (snoc nil (val (node n))))) = node (ast.matchValue n s)
+build pattern _ s (alt (suc (suc zero)) (seq (snoc nil (val (node n))))) = node (ast.matchValue n s)
+build pattern _ s (alt k (seq (snoc nil (tok _)))) = singleton ast.matchSingleton s k
+build number xs _ (alt zero (seq (snoc nil (tok i)))) = node (numeric xs i)
+build signed xs _ (alt zero (seq (snoc nil (tok i)))) = node (numeric xs i)
+build signed xs s (alt (suc zero) (seq (snoc (snoc nil (tok _)) (tok i)))) =
+    node (ast.unaryOp rt.tree-UnaryOperator.USub (numeric xs i) s)
+build capture _ s (alt zero (seq (snoc nil (val (node (ast.name _ m)))))) = node (ast.matchAs ast.absent (Some m) s)
+build target xs _ (alt zero (seq (snoc (snoc (snoc nil empty) (tok i)) empty))) =
+    node (ast.name rt.tree-ExprContext.Store (tokenSpan xs i))
+build wildcard _ s (alt zero (seq (snoc (snoc nil (tok _)) empty))) = node (ast.matchAs ast.absent None s)
+build value _ s (alt zero (seq (snoc (snoc nil (val (node a))) empty))) = node (ast.matchValue a s)
+build attribute xs s (alt zero (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) (tok i)))) =
+    node (ast.attribute a (tokenSpan xs i) rt.tree-ExprContext.Load s)
+build nameOrAttr _ _ (alt zero t) = passOn t
+build nameOrAttr xs _ (alt (suc zero) (seq (snoc nil (tok i)))) =
+    node (ast.name rt.tree-ExprContext.Load (tokenSpan xs i))
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other
