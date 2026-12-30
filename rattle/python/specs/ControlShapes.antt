@@ -1,0 +1,89 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ControlActions use
+    Form, form, condition, continuation, whileLoop, forLoop, managers, item
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, commit, end, opt, separated, ahead
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kIf : Syntax Rule expr
+kIf = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwIf ↦ true | _ ↦ false ]) false
+abbrev kElif : Syntax Rule expr
+kElif = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwElif ↦ true | _ ↦ false ]) false
+abbrev kWhile : Syntax Rule expr
+kWhile = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwWhile ↦ true | _ ↦ false ]) false
+abbrev kFor : Syntax Rule expr
+kFor = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFor ↦ true | _ ↦ false ]) false
+abbrev kIn : Syntax Rule expr
+kIn = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwIn ↦ true | _ ↦ false ]) false
+abbrev kAsync : Syntax Rule expr
+kAsync = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAsync ↦ true | _ ↦ false ]) false
+abbrev kWith : Syntax Rule expr
+kWith = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwWith ↦ true | _ ↦ false ]) false
+abbrev kAs : Syntax Rule expr
+kAs = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAs ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+
+abbrev pair : Syntax Rule items → Syntax Rule items → Syntax Rule expr
+pair a b = choose (alternative (group a) (alternative (group b) none))
+
+abbrev otherwise : Syntax Rule expr
+otherwise = opt (ref py.r_else_block)
+
+abbrev test : Syntax Rule expr → Syntax Rule expr → Syntax Rule items
+test k tail = next k (next (ref py.r_named_expression) (next kColon (next (ref py.r_block) (next tail end))))
+
+abbrev branches : Syntax Rule expr → Syntax Rule expr
+branches k = pair (test k (ref py.r_elif_stmt)) (test k otherwise)
+
+abbrev loop : Syntax Rule items
+loop = next kFor (next (ref py.r_star_targets) (next kIn (commit (next (ref py.r_star_expressions)
+    (next kColon (next (opt (choose none)) (next (ref py.r_block) (next otherwise end))))))))
+
+abbrev entries : Syntax Rule expr
+entries = separated kComma (ref py.r_with_item)
+
+abbrev suite : Syntax Rule items
+suite = next (ref py.r_block) end
+
+abbrev annotated : Syntax Rule items
+annotated = next (opt (choose none)) suite
+
+abbrev enclosed : Syntax Rule items → Syntax Rule items
+enclosed body = next kWith (next kLpar (next entries (next (opt kComma) (next kRpar (next kColon body)))))
+
+abbrev plain : Syntax Rule items
+plain = next kWith (next entries (next kColon annotated))
+
+abbrev follows : Syntax Rule expr
+follows = ahead true (choose (alternative kComma (alternative kRpar (alternative kColon none))))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax condition = branches kIf
+syntax continuation = branches kElif
+syntax whileLoop = choose (alternative (group (test kWhile otherwise)) none)
+syntax forLoop = pair loop (next kAsync loop)
+syntax managers = choose (alternative (group (enclosed annotated)) (alternative (group plain)
+    (alternative (group (next kAsync (enclosed suite))) (alternative (group (next kAsync plain)) none))))
+syntax item = pair (next (ref py.r_expression) (next kAs (next (ref py.r_star_target) (next follows end))))
+    (next (ref py.r_expression) end)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub conditions : Checked py.r_if_stmt condition × Checked py.r_elif_stmt continuation
+conditions = ((refl, refl), (refl, refl))
+
+pub loops : Checked py.r_while_stmt whileLoop × Checked py.r_for_stmt forLoop
+loops = ((refl, refl), (refl, refl))
+
+pub contexts : Checked py.r_with_stmt managers × Checked py.r_with_item item
+contexts = ((refl, refl), (refl, refl))

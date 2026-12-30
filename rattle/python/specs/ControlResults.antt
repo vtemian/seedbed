@@ -1,0 +1,105 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ForwardActions as forward
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ControlActions use
+    actions, build, condition, continuation, whileLoop, forLoop, managers, item
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev suite : List Node → Tree Value
+suite ns = present (val (nodes ns))
+
+abbrev branch : ℕ → Node → List Node → Tree Value → Tree Value
+branch i t b o = alt i (seq (snoc (snoc (snoc (snoc (snoc nil (tok 0)) (val (node t))) (tok 2)) (val (nodes b))) o))
+
+abbrev loop : Node → Node → List Node → Tree Value → Tree Value → Tree Value → Tree Value
+loop t i b cut tag o = alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (val (node t))) (tok 2)) cut) (val (node i))) (tok 4)) tag) (val (nodes b))) o))
+
+abbrev asyncLoop : Node → Node → List Node → Tree Value → Tree Value → Tree Value
+asyncLoop t i b tag o = alt 1 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok 1)) (val (node t))) (tok 3)) empty) (val (node i))) (tok 5)) tag) (val (nodes b))) o))
+
+abbrev enclosed : Items → List Node → Tree Value → Tree Value → Tree Value
+enclosed ms b comma tag = alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok 1)) (many ms)) comma) (tok 8)) (tok 9)) tag) (val (nodes b))))
+
+abbrev plain : Items → List Node → Tree Value → Tree Value
+plain ms b tag = alt 1 (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (many ms)) (tok 6)) tag) (val (nodes b))))
+
+abbrev asyncEnclosed : Items → List Node → Tree Value → Tree Value
+asyncEnclosed ms b comma = alt 2 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok 1)) (tok 2)) (many ms)) comma) (tok 9)) (tok 10)) (val (nodes b))))
+
+abbrev asyncPlain : Items → List Node → Tree Value → Tree Value
+asyncPlain ms b tag = alt 3 (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok 1)) (many ms)) (tok 7)) tag) (val (nodes b))))
+
+abbrev binding : Node → Node → Tree Value → Tree Value
+binding e t last = alt 0 (seq (snoc (snoc (snoc (snoc nil (val (node e))) (tok 4)) (val (node t))) last))
+
+abbrev bare : Node → Tree Value
+bare e = alt 1 (seq (snoc nil (val (node e))))
+
+mod _ (s : Span) where
+  pub clauses : (t e : Node) (b c : List Node) →
+      build condition s (branch 0 t b (val (node e))) ≡ node (ast.ifStmt t (children b) (children [ e ]) s) ×
+      build condition s (branch 1 t b absent) ≡ node (ast.ifStmt t (children b) (children []) s) ×
+      build continuation s (branch 1 t b (suite c)) ≡ node (ast.ifStmt t (children b) (children c) s) ×
+      build whileLoop s (branch 0 t b absent) ≡ node (ast.whileStmt t (children b) (children []) s) ×
+      build whileLoop s (branch 0 t b (suite c)) ≡ node (ast.whileStmt t (children b) (children c) s)
+  clauses _ _ _ _ = (refl, refl, refl, refl, refl)
+
+  pub loops : (t i : Node) (b c : List Node) (tag : Tree Value) →
+      build forLoop s (loop t i b empty tag absent) ≡ node (ast.forStmt t i (children b) (children []) s) ×
+      build forLoop s (loop t i b empty tag (suite c)) ≡ node (ast.forStmt t i (children b) (children c) s) ×
+      build forLoop s (asyncLoop t i b tag (suite c)) ≡ node (ast.asyncForStmt t i (children b) (children c) s) ×
+      build forLoop s (asyncLoop t i b tag absent) ≡ node (ast.asyncForStmt t i (children b) (children []) s)
+  loops _ _ _ _ _ = (refl, refl, refl, refl)
+
+  pub contexts : (ms : Items) (b : List Node) (comma tag : Tree Value) →
+      build managers s (enclosed ms b comma tag) ≡ node (ast.withStmt (children (nodesOf ms)) (children b) s) ×
+      build managers s (plain ms b tag) ≡ build managers s (enclosed ms b comma tag) ×
+      build managers s (asyncEnclosed ms b comma) ≡ node (ast.asyncWithStmt (children (nodesOf ms)) (children b) s) ×
+      build managers s (asyncPlain ms b tag) ≡ build managers s (asyncEnclosed ms b comma)
+  contexts _ _ _ _ = (refl, refl, refl, refl)
+
+  pub resources : (e t : Node) →
+      build item s (binding e t empty) ≡ node (ast.withItem e (ast.present t) s) ×
+      build item s (bare e) ≡ node (ast.withItem e ast.absent s)
+  resources _ _ = (refl, refl)
+
+  pub malformed : (n : Node) →
+      build condition s (branch 0 n [] (suite [])) ≡ ast.none ×
+      build continuation s (branch 1 n [] (present (val (node n)))) ≡ ast.none ×
+      build forLoop s (loop n n [] absent absent absent) ≡ ast.none ×
+      build forLoop s (asyncLoop n n [] absent empty) ≡ ast.none ×
+      build item s (binding n n absent) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl, refl)
+
+pub nested : (xs : List Token) (next : Action Value) (t u : Node) (a b c : List Node) →
+    let run = forward.actions (actions xs next) in
+    let tail = run py.r_else_block 10 14 (alt 0 (seq (snoc (snoc (snoc nil (tok 10)) (tok 11)) (val (nodes c))))) in
+    let inner = run py.r_elif_stmt 5 14 (alt 1 (seq (snoc (snoc (snoc (snoc (snoc nil
+        (tok 5)) (val (node u))) (tok 7)) (val (nodes b))) (present (val tail))))) in
+    run py.r_if_stmt 0 14 (branch 0 t a (val inner)) ≡ node (ast.ifStmt t (children a)
+        (children [ ast.ifStmt u (children b) (children c) (extra xs 5 14) ]) (extra xs 0 14))
+nested _ _ _ _ _ _ _ = refl
+
+pub ordered : (xs : List Token) (next : Action Value) (a t b : Node) (body : List Node) →
+    let run = actions xs next in
+    let left = run py.r_with_item 3 6 (binding a t empty) in
+    let right = run py.r_with_item 7 8 (bare b) in
+    let ms = snoc (snoc nil (val left)) (val right) in
+    run py.r_with_stmt 0 14 (asyncEnclosed ms body (present (tok 8))) ≡
+        node (ast.asyncWithStmt (children [ ast.withItem a (ast.present t) (extra xs 3 6),
+            ast.withItem b ast.absent (extra xs 7 8) ]) (children body) (extra xs 0 14))
+unfolding gather
+ordered _ _ _ _ _ _ = refl
