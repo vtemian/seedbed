@@ -567,4 +567,130 @@ def whitespace.whitespace_end
   (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   whitespace.whitespace_end_loop pos src
 
+/-- [seedbed_rust::trivia::trivia_step]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 3:0-15:1 -/
+def trivia.trivia_step
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let stop ← whitespace.whitespace_end src pos
+  if stop != pos
+  then ok stop
+  else
+    let r ← line.line_comment src pos
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none =>
+        let r1 ← block.block_comment src pos
+        match r1 with
+        | core.result.Result.Ok o1 =>
+          match o1 with
+          | none => ok pos
+          | some p =>
+            let (cs, next) := p
+            match cs with
+            | line.CommentStyle.Ordinary => ok next
+            | line.CommentStyle.Inner => ok pos
+            | line.CommentStyle.Outer => ok pos
+        | core.result.Result.Err _ => ok pos
+      | some p =>
+        let (cs, next) := p
+        match cs with
+        | line.CommentStyle.Ordinary => ok next
+        | line.CommentStyle.Inner =>
+          let r1 ← block.block_comment src pos
+          match r1 with
+          | core.result.Result.Ok o1 =>
+            match o1 with
+            | none => ok pos
+            | some p1 =>
+              let (cs1, next1) := p1
+              match cs1 with
+              | line.CommentStyle.Ordinary => ok next1
+              | line.CommentStyle.Inner => ok pos
+              | line.CommentStyle.Outer => ok pos
+          | core.result.Result.Err _ => ok pos
+        | line.CommentStyle.Outer =>
+          let r1 ← block.block_comment src pos
+          match r1 with
+          | core.result.Result.Ok o1 =>
+            match o1 with
+            | none => ok pos
+            | some p1 =>
+              let (cs1, next1) := p1
+              match cs1 with
+              | line.CommentStyle.Ordinary => ok next1
+              | line.CommentStyle.Inner => ok pos
+              | line.CommentStyle.Outer => ok pos
+          | core.result.Result.Err _ => ok pos
+    | core.result.Result.Err _ =>
+      let r1 ← block.block_comment src pos
+      match r1 with
+      | core.result.Result.Ok o =>
+        match o with
+        | none => ok pos
+        | some p =>
+          let (cs, next) := p
+          match cs with
+          | line.CommentStyle.Ordinary => ok next
+          | line.CommentStyle.Inner => ok pos
+          | line.CommentStyle.Outer => ok pos
+      | core.result.Result.Err _ => ok pos
+
+/-- [seedbed_rust::trivia::trivia_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 19:4-25:5
+    Visibility: public -/
+@[rust_loop]
+def trivia.trivia_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let next ← trivia.trivia_step src pos
+  if next = pos
+  then ok pos
+  else trivia.trivia_end_loop src next
+partial_fixpoint
+
+/-- [seedbed_rust::trivia::trivia_end]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 18:0-26:1
+    Visibility: public -/
+@[reducible]
+def trivia.trivia_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  trivia.trivia_end_loop src pos
+
+/-- [seedbed_rust::shebang::shebang_end]:
+    Source: 'crates/seedbed_rust/src/shebang.rs', lines 5:0-19:1 -/
+def shebang.shebang_end
+  (src : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  let o ← block.after_pair src start 35#u8 33#u8
+  match o with
+  | none => ok start
+  | some body =>
+    let i ← trivia.trivia_end src body
+    let o1 ← line.after_byte src i 91#u8
+    let b := core.option.Option.is_some o1
+    if b
+    then ok start
+    else
+      let r ← line.line_end src body false
+      match r with
+      | core.result.Result.Ok stop =>
+        let o2 ← input.normalized_byte src stop
+        match o2 with
+        | none => ok stop
+        | some lf => ok lf.next
+      | core.result.Result.Err _ => ok start
+
+/-- [seedbed_rust::shebang::source_prefix]:
+    Source: 'crates/seedbed_rust/src/shebang.rs', lines 21:0-26:1
+    Visibility: public -/
+def shebang.source_prefix
+  (src : Slice Std.U8) :
+  Result (core.result.Result (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let r ← input.source_start src
+  match r with
+  | core.result.Result.Ok start =>
+    let i ← shebang.shebang_end src start
+    ok (core.result.Result.Ok (start, i))
+  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
 end seedbed_rust
