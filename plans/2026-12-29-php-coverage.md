@@ -19,6 +19,7 @@
 | Initial token parser | Terminal projection and `Initial.run` | `initial::parser::parse_tokens` | [Exact encoded tree or diagnostic on every token slice, vector bounds and termination](../lean/Proofs/PHP/Driver.lean) | Both mixed files, closing tag as semicolon, EOF after trivia |
 | Initial file parser | [Byte length at EOF and encoded derivations](../lean/Spec/PHP/File.lean) | `initial::parser::parse` | [Exact result for all bytes, decoded tree iff derivable, exclusion on error and both mixed trees](../lean/Proofs/PHP/File.lean) | 73,989 Bison trees, four shared errors, two unary plus differences and a long chain |
 | Full context-free grammar | [Ordered tree derivations](../lean/Spec/PHP/Full/Grammar.lean) and [all 635 productions](../lean/Spec/PHP/Full/Rules.lean) | Open | Forest arity and [a projected echo file](../lean/Spec/PHP/Full/Examples.lean) | Rule bodies, external token numbers, precedence and conflict decisions |
+| Full tree encoding | [Shifts and reductions in postorder](../lean/Spec/PHP/Full/Replay.lean) | Open | Exact decoding both ways, unique symbol and terminal yield per tree | Echo file, empty rule, missing and reversed children, extra roots, wrong symbols and unknown rule |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -32,6 +33,14 @@ branch must name a production and its children must derive the right-hand
 symbols in order. `Full.echo_file` derives the projected tokens of `<?=1?>`
 from the augmented start. The relation admits ambiguity. It places no lexical
 constraints on offsets and runs no reduction actions.
+
+The Lean decoder takes an explicit trace. Each shift records the whole terminal.
+A reduction pops exactly the ordered right-hand symbols of its production.
+`Full.decode_iff` proves that replay ends with a single tree and symbol exactly
+when the tree derives the shifts and the trace is its postorder encoding.
+`Full.derives_iff` gives the converse starting from a proposed tree and input.
+Each tree determines its symbol and terminal sequence. An input may still have
+several trees. The decoder does not choose which action to take next.
 
 On Spark, `php-aebc56-gramprobe` checked 3,182 equalities in the Lean kernel
 against the separate Bison XML report. These cover every rule, external

@@ -200,7 +200,10 @@ run_cmd do
       ``Spec.PHP.Initial.transition_eq, ``Spec.PHP.Initial.transition_hit, ``Spec.PHP.Initial.transition_miss,
       ``Spec.PHP.Initial.finish_mode, ``Spec.PHP.Initial.scan_ends, ``Spec.PHP.Initial.parse_encoded_iff,
       ``initial.parser.parse_derives, ``initial.parser.parse_error_excludes, ``initial.parser.parse_mixed,
-      ``initial.parser.parse_echo_tag, ``Spec.PHP.Full.Forest.arity, ``Spec.PHP.Full.echo_file] do
+      ``initial.parser.parse_echo_tag, ``Spec.PHP.Full.Forest.arity, ``Spec.PHP.Full.echo_file,
+      ``Spec.PHP.Full.perform_sound, ``Spec.PHP.Full.replay_sound, ``Spec.PHP.Full.Derives.replay,
+      ``Spec.PHP.Full.Forest.replay, ``Spec.PHP.Full.decode_iff, ``Spec.PHP.Full.derives_iff,
+      ``Spec.PHP.Full.Derives.unique, ``Spec.PHP.Full.echo_trace] do
     checkProof decl
 
 end seedbed_php

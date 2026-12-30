@@ -1,4 +1,5 @@
 import Spec.PHP.Full.Rules
+import Spec.PHP.Full.Replay
 
 namespace Spec.PHP.Full
 
@@ -51,5 +52,21 @@ theorem echo_file :
   have eof := Derives.leaf (g := grammar) ⟨0, 6, 6⟩ (by decide)
   exact .node (p := ⟨185, [186, 0], none⟩) rfl
     (.cons (unary 1 186 statements rfl) (.cons eof .nil))
+
+theorem echo_trace :
+    decode grammar [.reduce 86, .shift ⟨52, 0, 3⟩, .shift ⟨21, 3, 4⟩,
+      .reduce 535, .reduce 487, .reduce 398, .reduce 397, .shift ⟨176, 4, 6⟩,
+      .reduce 162, .reduce 111, .reduce 85, .reduce 1, .shift ⟨0, 6, 6⟩, .reduce 0] =
+      some (185, .node 0 [.node 1 [listTree], .leaf ⟨0, 6, 6⟩]) := by
+  apply decode_iff.mpr
+  exact ⟨echo_file, by simp [Tree.post, listTree, echo]⟩
+
+example : (decode grammar [.reduce 86]).isSome := by decide +kernel
+example : (decode grammar [.reduce 86, .reduce 86]).isNone := by decide +kernel
+example : (decode grammar [.reduce 535]).isNone := by decide +kernel
+example : (decode grammar [.reduce 635]).isNone := by decide +kernel
+example : (decode grammar [.shift ⟨185, 0, 1⟩]).isNone := by decide +kernel
+example : (decode grammar [.shift ⟨22, 3, 4⟩, .reduce 535]).isNone := by decide +kernel
+example : (decode grammar [.shift ⟨0, 6, 6⟩, .reduce 86, .reduce 1, .reduce 0]).isNone := by decide +kernel
 
 end Spec.PHP.Full
