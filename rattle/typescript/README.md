@@ -2048,6 +2048,20 @@ immediately. A heritage clause wraps the result in an expression with type
 arguments. [ChainCorrespondence](specs/ChainCorrespondence.antt) translates
 both ways, including errors and depth exhaustion.
 
+All ten exits of [parse_chain](src/parser/expression.rt) require
+[PhraseResult.Chain](specs/PhraseResult.antt). The result and state at
+depth bound 256 agree exactly with a grammar expansion in the supplied
+constructor, heritage and decorator modes. Ordinary results persist at
+larger limits. `Ready cap 3 a` suffices to rule out exhaustion. The
+`parse_left` wrapper fixes the first two modes to false and retains the
+third. Fixing constructor mode to false on `parse_chain` itself broke all
+ten return proofs.
+
+The `chain-context` comparison exercises 312 TS and TSX files, including
+calls and element access in loop heads, `super` type argument recovery,
+private names, new expressions, tagged templates, decorators and class
+heritage. The scanner comparison includes the rejected files.
+
 [Grouped expressions and lists](specs/CollectionGrammar.antt) distinguish
 argument lists from arrays. An omitted element is a zero-width row at
 the previous end. A comma in that position in a call gives TS1135.

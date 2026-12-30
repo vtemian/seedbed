@@ -676,6 +676,43 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'chain-context') {
+      const accepted = new Set([
+        'f<T>?.();', 'f<T>?.[x];', 'f<T>.0', 'super.#x;', 'new super<T>();', 'new super.x();',
+        'new.foo;', 'new (import(\'m\'))();', 'new.target;', 'import.meta;',
+        'for (let a = (x in xs);;);', 'for (let a = f(x in xs);;);', 'for (x = (y in z) in w);',
+        'for (x = f(y in z) in w);', 'x = [,,a,,...b,];', 'x = {a, ...b, [c]: d,};',
+        'a.b?.c!.d?.[i](e);', '(n?.a).#x;', 'f<T>`a${b}`.c;', 'x = new A<B>[i].m();',
+        'x = new A<B>(c).d;', 'x = new new A<B>()();', 'x = (x,y).a(b,c);',
+        'class A extends B<C> {}', 'class A extends B<C>(x).d {}', '@(a[i]) class A {}',
+        'x = import(\'a\')?.then;', 'x = import.meta.env;', 'x = new.target?.name;',
+        'x = (async function() {})();'
+      ])
+      const cases = new Set([...accepted,
+        'f<T>?.#x;', 'f<T>.', 'new C<T>.', 'f<T>.\nlet y;', 'f<,>?.#x;', 'new C<,>?.#x;',
+        'f<T>?.x;', 'new C<T>?.x;', 'f<T>.#x;', 'f<T>?.;', 'f<,>.', 'new C<T>.#x;', 'f<T>?.#x.y',
+        'super<T>.x;', 'super<T>();', 'super?.name;', 'super<,>();', 'new import(\'m\');',
+        'import?.meta;', 'new .;', 'for (x = [y in z] in w);', 'x = f(,a);', 'x = f(a,,);',
+        'x = {,a};', 'x = [...];', 'a[ ];', 'a?.[ ];', 'n?.a.#x;', 'x = new A?.b();', 'x = (x,);',
+        'class A extends B<C>.D {}', '@a[i] class A {}'
+      ])
+      for (const head of ['f<T>', 'f<,>', 'new F<T>', 'new F<,>']) {
+        for (const suffix of ['.x;', '.#x;', '.\nlet x;', '.\nlet;', './* */ let x;', '.;', '?.#x;',
+          '?.x;', '?.;', '?.\nlet y;', '.1;', '../']) {
+          const s = head + suffix
+          cases.add(s)
+          if (head.endsWith('<T>') && suffix === '.1;') accepted.add(s)
+        }
+      }
+      for (const args of ['<,>', '<T,>', '<T,,>', '<>', '<,T>', '<T,,U>', '<A<,>>', '<T<,B>,>',
+        '<T', '<', '<<T>>', '<@>', '<any>']) {
+        for (const suffix of ['();', '.x;', ';', '[k];']) cases.add('super' + args + suffix)
+      }
+      for (const ext of ['.ts', '.tsx']) {
+        Array.from(cases).forEach((s, i) => example(`chain-context-${i}`, s, accepted.has(s) ? 0 : 1, ext))
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'empty-index') {
       const trivia = ['', ' ', '\n', '/**/', ' /*x*/ ', '\r\n', '//comment\n', '\u2028', '/*', '  /*']
       const heads = ['a[', 'a?.[', 'new C()[', 'new A<T>[']
@@ -3403,7 +3440,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'empty-index', 'assignment-context', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'chain-context', 'empty-index', 'assignment-context', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
