@@ -1,5 +1,6 @@
 import Proofs.TypeScript.JavaScript.Driver
 import Proofs.TypeScript.JavaScript.FileKind
+import Proofs.TypeScript.Parser.FullCheckHandle
 import Proofs.TypeScript.Parser.Parse
 import Spec.TypeScript.JavaScript.File
 open Aeneas Aeneas.Std Result
@@ -10,26 +11,44 @@ open Spec.TypeScript
 
 abbrev Output := core.result.Result SourceFile dispatch.StageError
 
+def storageKind : token.Mode → file.FileKind
+  | .Ts => .Ts
+  | .Tsx => .Tsx
+
+private theorem storage_eq (range : text.Span) (list : Items) (eof : text.Span) (s : Parser) :
+    source_file.javascript_tree range list eof s =
+      ok ⟨storageKind s.mode, range, list, eof, ⟨false, false⟩, none, .Script, none, false, s⟩ := by
+  obtain ⟨mode, _, _⟩ := s
+  cases mode <;>
+    simp only [source_file.javascript_tree, storageKind, file_hints.empty_eq, Std.bind_ok] <;> rfl
+
 structure SourceFile.Valid (src : Source) (kind : FileKind) (base : SourceType) (x : SourceFile)
     (f : JavaScript.File) (tr : Initial.Derivation) : Prop where
   fileKind : x.source_kind = kind
   sourceType : x.goal.spec = kind.spec.sourceType base.spec
-  mode : specMode x.parser.mode = kind.spec.scannerMode
-  span : specSpan x.range = ⟨0, src.length⟩
-  statements : resolveItems src (decode src x.parser.nodes.val) x.list = some f.1
-  eof : specSpan x.last = f.2.span
-  log : x.parser.log.Valid
-  tokens : x.parser.log.tokens.map specToken = tr.tokens
+  mode : specMode x.storage.parser.mode = kind.spec.scannerMode
+  schema : x.storage.source_kind = storageKind x.storage.parser.mode
+  hints : x.storage.hints.view = {}
+  span : specSpan x.storage.range = ⟨0, src.length⟩
+  statements : resolveItems src (decode src x.storage.parser.nodes.val) x.storage.list = some f.1
+  eof : specSpan x.storage.last = f.2.span
+  log : x.storage.parser.log.Valid
+  tokens : x.storage.parser.log.tokens.map specToken = tr.tokens
 
 def SourceFile.tree (src : Source) (x : SourceFile) : Option Full.Node :=
-  (resolveItems src (decode src x.parser.nodes.val) x.list).map fun statements =>
-    Full.sourceRoot (specSpan x.range) false {} statements (specSpan x.last)
+  x.storage.tree src
 
 theorem SourceFile.Valid.tree {src : Source} {kind : FileKind} {base : SourceType}
     {x : SourceFile} {f : JavaScript.File} {tr : Initial.Derivation} (h : x.Valid src kind base f tr) :
     x.tree src = some (JavaScript.tree src f) := by
-  rw [SourceFile.tree, h.statements, Option.map_some, h.span, h.eof]
-  rfl
+  rw [SourceFile.tree, source_file.SourceFile.tree, h.statements, Option.map_some,
+    h.span, h.schema, h.hints, h.eof]
+  cases x.storage.parser.mode <;> rfl
+
+theorem SourceFile.Valid.root {src : Source} {kind : FileKind} {base : SourceType}
+    {x : SourceFile} {f : JavaScript.File} {tr : Initial.Derivation} (h : x.Valid src kind base f tr) :
+    (check_view.projection src x.storage).node .Source (JavaScript.tree src f) :=
+  ⟨.source h.tree, .root h.tree⟩
 
 def Probed (src : Slice U8) (kind : FileKind) (base : SourceType) (depth : Usize)
     (r : driver.Reply) (out : Parser) : Prop :=
@@ -92,8 +111,8 @@ private theorem finish_spec (src : Slice U8) (kind : FileKind) (base goal : Sour
         rw [JavaScript.parse, ran.1, ← hg, Initial.runFile, read]
         simp only [JavaScript.context, peek, last, ↓reduceIte]
       rw [(JavaScript.parse_replay hit).2.1] at hit
-      erw [WP.spec_ok]
-      refine ⟨_, _, hit, rfl, hg, mode, ?_, rel, rfl, valid, ?_⟩
+      erw [storage_eq, Std.bind_ok, WP.spec_ok]
+      refine ⟨_, _, hit, rfl, hg, mode, rfl, rfl, ?_, rel, rfl, valid, ?_⟩
       · simp [specSpan, specSource]
       · change log.tokens.map specToken = tr.tokens ++ [specToken word]
         rw [tokens, List.map_append, seen, List.map_singleton]
@@ -154,10 +173,11 @@ def FileView (src : Source) (kind : FileKind) (base : SourceType) (x : SourceFil
     (f : JavaScript.File) (tr : Initial.Derivation) : Prop :=
   x.kind = ok kind ∧ (x.source_type ⦃ g => g.spec = kind.spec.sourceType base.spec ⦄) ∧
   (x.span ⦃ s => specSpan s = ⟨0, src.length⟩ ⦄) ∧ (x.eof ⦃ s => specSpan s = f.2.span ⦄) ∧
-  (x.state ⦃ s => s = x.parser ∧ specMode s.mode = kind.spec.scannerMode ⦄) ∧
+  (x.state ⦃ s => s = x.storage.parser ∧ specMode s.mode = kind.spec.scannerMode ⦄) ∧
   x.tree src = some (JavaScript.tree src f) ∧
-  (x.statements ⦃ list => resolveItems src (decode src x.parser.nodes.val) list = some f.1 ⦄) ∧
-  (∀ i : NodeId, x.node i ⦃ n => n = x.parser.nodes.val[i.val]? ⦄) ∧
+  (check_view.projection src x.storage).node .Source (JavaScript.tree src f) ∧
+  (x.statements ⦃ list => resolveItems src (decode src x.storage.parser.nodes.val) list = some f.1 ⦄) ∧
+  (∀ i : NodeId, x.node i ⦃ n => n = x.storage.parser.nodes.val[i.val]? ⦄) ∧
   (x.trace ⦃ log => log.Valid ∧ log.tokens.map specToken = tr.tokens ∧
     Initial.replay src 0 ((log.tokens.map specToken).map Token.goal) kind.spec.scannerMode =
       some (log.tokens.map specToken) ∧
@@ -175,8 +195,8 @@ theorem javascript_file_view_spec (src : Slice U8) (kind : FileKind) (base : Sou
     (by simp [hit])
   refine ⟨f, tr, same.symm.trans hit, congrArg ok h.fileKind, (WP.spec_ok _).mpr h.sourceType,
     (WP.spec_ok _).mpr h.span, (WP.spec_ok _).mpr h.eof, (WP.spec_ok _).mpr ⟨rfl, h.mode⟩,
-    h.tree, (WP.spec_ok _).mpr h.statements,
-    Parser.node_spec x.parser, (WP.spec_ok _).mpr ⟨h.log, h.tokens, ?_⟩⟩
+    h.tree, h.root, (WP.spec_ok _).mpr h.statements,
+    Parser.node_spec x.storage.parser, (WP.spec_ok _).mpr ⟨h.log, h.tokens, ?_⟩⟩
   rw [h.tokens]
   exact (JavaScript.parse_replay hit).2.2.2
 

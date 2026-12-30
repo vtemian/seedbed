@@ -1,5 +1,6 @@
 use super::{FileKind, SourceType, probe_incremental};
 use crate::error::ParseError;
+use crate::parser::full::source_file;
 use crate::parser::full::{Context, Items, Node, NodeId, Parser, Request, StageError, Value};
 use crate::parser::rule::{ItemsRule, Rule};
 use crate::scanner::scan;
@@ -11,10 +12,7 @@ use crate::trace::Trace;
 pub struct SourceFile {
     source_kind: FileKind,
     goal: SourceType,
-    range: Span,
-    list: Items,
-    last: Span,
-    parser: Parser,
+    pub(super) storage: source_file::SourceFile,
 }
 
 impl SourceFile {
@@ -30,32 +28,32 @@ impl SourceFile {
 
     #[must_use]
     pub fn span(&self) -> Span {
-        self.range
+        self.storage.span()
     }
 
     #[must_use]
     pub fn statements(&self) -> &Items {
-        &self.list
+        self.storage.statements()
     }
 
     #[must_use]
     pub fn eof(&self) -> Span {
-        self.last
+        self.storage.eof()
     }
 
     #[must_use]
     pub fn state(&self) -> &Parser {
-        &self.parser
+        self.storage.state()
     }
 
     #[must_use]
     pub fn node(&self, id: NodeId) -> Option<&Node> {
-        self.parser.node(id)
+        self.storage.node(id)
     }
 
     #[must_use]
     pub fn trace(&self) -> &Trace {
-        &self.parser.log
+        self.storage.trace()
     }
 }
 
@@ -79,16 +77,14 @@ fn finish(
     if let Err(e) = state.log.push(word) {
         return Err(StageError::Parse(e));
     }
+    let range = Span {
+        start: 0,
+        stop: src.len(),
+    };
     Ok(SourceFile {
         source_kind: kind,
         goal,
-        range: Span {
-            start: 0,
-            stop: src.len(),
-        },
-        list,
-        last: eof,
-        parser: state,
+        storage: source_file::javascript_tree(range, list, eof, state),
     })
 }
 
@@ -133,6 +129,8 @@ mod tests {
     use super::FileKind::{Cjs, Js, Jsx, Mjs};
     use super::SourceType::{Module, Script};
     use super::{FileKind, SourceFile, SourceType, parse_source_file};
+    use crate::full::check_stack::{Cursor, Handle};
+    use crate::full::check_view::{Tag, header, next};
     use crate::full::{Kind, StageError};
     use crate::{Goal, LexError, Mode, ParseError, TokenKind};
 
@@ -171,6 +169,29 @@ mod tests {
         let eof = file.trace().token(2).unwrap();
         assert_eq!(eof.leading[0].span.start, 3);
         assert_eq!(eof.leading[0].span.stop, 7);
+    }
+
+    #[test]
+    fn checks_see_the_same_statements_and_eof() {
+        for kind in [Js, Mjs, Jsx] {
+            let file = read("import type X from 'm'; //π", kind, Module);
+            assert!(matches!(file.source_type(), Module));
+            let root = header(&file.storage, Handle::Source).unwrap();
+            assert!(matches!(root.tag, Tag::SourceFile));
+            assert!(!root.flags.ambient);
+            assert_eq!(root.span.stop, file.span().stop);
+            let start = Cursor { slot: 0, item: 0 };
+            let first = next(&file.storage, Handle::Source, start).unwrap();
+            assert!(first.child.same(Handle::Arena(file.statements().values[0])));
+            let decl = header(&file.storage, first.child).unwrap();
+            assert!(matches!(decl.tag, Tag::ImportDeclaration));
+            assert_eq!((decl.span.start, decl.span.stop), (0, 23));
+            let last = next(&file.storage, Handle::Source, first.rest).unwrap();
+            assert!(last.child.same(Handle::Eof));
+            let end = header(&file.storage, last.child).unwrap();
+            assert_eq!(end.span.start, file.eof().start);
+            assert!(next(&file.storage, Handle::Source, last.rest).is_none());
+        }
     }
 
     #[test]

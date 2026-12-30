@@ -143,6 +143,13 @@ byte offset. A raw miss or pending rule cannot reach the caller. The depth
 bound excludes exhaustion. A capacity error requires a matching execution
 of the file probe with a full arena or token log.
 
+The file owns the same statement list, arena, EOF and trace that the
+shared tree walk borrows. Its private storage uses the scanner mode for
+the node layout and has no declaration, hint or reparse flags. The
+JavaScript source type remains explicit. A check that needs strictness
+or module context must use that source type. `SourceFile.Valid.root`
+proves that the walk starts at the JavaScript source root.
+
 The [coverage check](../tools/typescript/coverage.py) registers JavaScript
 parser entries separately. It requires the exact Rust path and the generated
 ledger row naming the proof, module and witness. A JavaScript entry cannot

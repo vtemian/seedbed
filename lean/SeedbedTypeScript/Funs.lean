@@ -631,14 +631,14 @@ def parser.full.check_view.element
   | parser.full.check_view.Value.Derived => ok none
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::state]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 85:4-87:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 86:4-88:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.state
   (self : parser.full.source_file.SourceFile) : Result parser.full.Parser := do
   ok self.parser
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::statements]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 35:4-37:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 36:4-38:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.statements
   (self : parser.full.source_file.SourceFile) : Result parser.full.Items := do
@@ -19692,7 +19692,7 @@ def parser.full.check_view.child
   | some f => parser.full.check_view.element f.value index
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 75:4-77:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 76:4-78:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.node
   (self : parser.full.source_file.SourceFile) (id : parser.full.NodeId) :
@@ -19701,14 +19701,14 @@ def parser.full.source_file.SourceFile.node
   parser.full.Parser.node self.parser id
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::eof]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 40:4-42:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 41:4-43:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.eof
   (self : parser.full.source_file.SourceFile) : Result text.Span := do
   ok self.last
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::span]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 30:4-32:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 31:4-33:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.span
   (self : parser.full.source_file.SourceFile) : Result text.Span := do
@@ -19740,21 +19740,21 @@ def parser.full.Context.root : Result parser.full.Context := do
     }
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::possibly_contains_import_meta]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 70:4-72:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 71:4-73:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.possibly_contains_import_meta
   (self : parser.full.source_file.SourceFile) : Result Bool := do
   ok self.hints.import_meta
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::possibly_contains_dynamic_import]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 65:4-67:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 66:4-68:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.possibly_contains_dynamic_import
   (self : parser.full.source_file.SourceFile) : Result Bool := do
   ok self.hints.dynamic
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::kind]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 25:4-27:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 26:4-28:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.kind
   (self : parser.full.source_file.SourceFile) :
@@ -42676,7 +42676,7 @@ def check.ambient_module_check.blocked
   | some tag => check.ambient_module_check.module_block tag
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::indicator]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 45:4-47:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 46:4-48:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.indicator
   (self : parser.full.source_file.SourceFile) :
@@ -223996,7 +223996,7 @@ def parser.full.file_module.from_table
   ok (i, id)
 
 /-- [seedbed_typescript::parser::full::source_file::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 90:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 110:0-129:1 -/
 def parser.full.source_file.finish
   (src : Slice Std.U8) (table : parser.full.file_module.Table)
   (selected : parser.full.file_reparse.Selected)
@@ -229782,7 +229782,7 @@ def parser.full.file_hints.fold
     depth acc 0#usize
 
 /-- [seedbed_typescript::parser::full::source_file::publish]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 111:0-122:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 131:0-142:1 -/
 def parser.full.source_file.publish
   (src : Slice Std.U8) (selected : parser.full.file_reparse.Selected)
   (depth : Std.Usize) :
@@ -231432,7 +231432,7 @@ def parser.full.file_operation.accepted
       error))
 
 /-- [seedbed_typescript::parser::full::source_file::parse_source_file]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 124:0-129:1
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 144:0-149:1
     Visibility: public -/
 def parser.full.source_file.parse_source_file
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize) :
@@ -232118,7 +232118,7 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::kind]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 22:4-24:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 20:4-22:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.kind
   (self : parser.full.javascript.source.SourceFile) :
@@ -232127,7 +232127,7 @@ def parser.full.javascript.source.SourceFile.kind
   ok self.source_kind
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::source_type]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 27:4-29:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 25:4-27:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.source_type
   (self : parser.full.javascript.source.SourceFile) :
@@ -232136,55 +232136,88 @@ def parser.full.javascript.source.SourceFile.source_type
   ok self.goal
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::span]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 32:4-34:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 30:4-32:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.span
   (self : parser.full.javascript.source.SourceFile) : Result text.Span := do
-  ok self.range
+  parser.full.source_file.SourceFile.span self.storage
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::statements]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 37:4-39:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 35:4-37:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.statements
   (self : parser.full.javascript.source.SourceFile) :
   Result parser.full.Items
   := do
-  ok self.list
+  parser.full.source_file.SourceFile.statements self.storage
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::eof]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 42:4-44:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 40:4-42:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.eof
   (self : parser.full.javascript.source.SourceFile) : Result text.Span := do
-  ok self.last
+  parser.full.source_file.SourceFile.eof self.storage
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::state]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 47:4-49:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 45:4-47:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.state
   (self : parser.full.javascript.source.SourceFile) :
   Result parser.full.Parser
   := do
-  ok self.parser
+  parser.full.source_file.SourceFile.state self.storage
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 52:4-54:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 50:4-52:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.node
   (self : parser.full.javascript.source.SourceFile) (id : parser.full.NodeId) :
   Result (Option parser.full.Node)
   := do
-  parser.full.Parser.node self.parser id
+  parser.full.source_file.SourceFile.node self.storage id
+
+/-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::trace]:
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 81:4-83:5
+    Visibility: public -/
+def parser.full.source_file.SourceFile.trace
+  (self : parser.full.source_file.SourceFile) : Result trace.Trace := do
+  ok self.parser.log
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::trace]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 57:4-59:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 55:4-57:5
     Visibility: public -/
 def parser.full.javascript.source.SourceFile.trace
   (self : parser.full.javascript.source.SourceFile) : Result trace.Trace := do
-  ok self.parser.log
+  parser.full.source_file.SourceFile.trace self.storage
+
+/-- [seedbed_typescript::parser::full::source_file::javascript_tree]:
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 91:0-108:1 -/
+def parser.full.source_file.javascript_tree
+  (range : text.Span) (list : parser.full.Items) (eof : text.Span)
+  (state : parser.full.Parser) :
+  Result parser.full.source_file.SourceFile
+  := do
+  let (m, source_kind) ←
+    match state.mode with
+    | token.Mode.Ts => ok (token.Mode.Ts, parser.full.file.FileKind.Ts)
+    | token.Mode.Tsx => ok (token.Mode.Tsx, parser.full.file.FileKind.Tsx)
+  let h ← parser.full.file_hints.empty
+  ok
+    {
+      source_kind,
+      range,
+      list,
+      last := eof,
+      hints := h,
+      external := none,
+      module_kind := parser.full.file_module.Indicator.Script,
+      decision := none,
+      again := false,
+      parser := { state with mode := m }
+    }
 
 /-- [seedbed_typescript::parser::full::javascript::source::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 62:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 60:0-89:1 -/
 def parser.full.javascript.source.finish
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
   (goal : parser.full.javascript.SourceType) (list : parser.full.Items)
@@ -232208,15 +232241,11 @@ def parser.full.javascript.source.finish
       match r1 with
       | core.result.Result.Ok _ =>
         let i := Slice.len src
-        ok (core.result.Result.Ok
-          {
-            source_kind := kind,
-            goal,
-            range := { start := 0#usize, stop := i },
-            list,
-            last := word.span,
-            parser := { state with log := t }
-          })
+        let sf ←
+          parser.full.source_file.javascript_tree
+            { start := 0#usize, stop := i } list word.span
+            { state with log := t }
+        ok (core.result.Result.Ok { source_kind := kind, goal, storage := sf })
       | core.result.Result.Err e =>
         ok (core.result.Result.Err (parser.dispatch.StageError.Parse e))
   | core.result.Result.Err e =>
@@ -232265,7 +232294,7 @@ def parser.full.javascript.FileKind.source_type
   | parser.full.javascript.FileKind.Jsx => ok default_type
 
 /-- [seedbed_typescript::parser::full::javascript::source::parse_source_file]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 95:0-129:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 91:0-125:1
     Visibility: public -/
 def parser.full.javascript.source.parse_source_file
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
@@ -232712,7 +232741,7 @@ def parser.full.pragma.Directive.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::module]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 50:4-52:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 51:4-53:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.module
   (self : parser.full.source_file.SourceFile) :
@@ -232721,7 +232750,7 @@ def parser.full.source_file.SourceFile.module
   ok self.module_kind
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::reparse]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 55:4-57:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 56:4-58:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.reparse
   (self : parser.full.source_file.SourceFile) :
@@ -232730,18 +232759,11 @@ def parser.full.source_file.SourceFile.reparse
   ok self.decision
 
 /-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::reparsed]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 60:4-62:5
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 61:4-63:5
     Visibility: public -/
 def parser.full.source_file.SourceFile.reparsed
   (self : parser.full.source_file.SourceFile) : Result Bool := do
   ok self.again
-
-/-- [seedbed_typescript::parser::full::source_file::{seedbed_typescript::parser::full::source_file::SourceFile}::trace]:
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 80:4-82:5
-    Visibility: public -/
-def parser.full.source_file.SourceFile.trace
-  (self : parser.full.source_file.SourceFile) : Result trace.Trace := do
-  ok self.parser.log
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 78:9-78:14

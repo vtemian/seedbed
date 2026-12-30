@@ -1307,7 +1307,7 @@ inductive parser.full.file.FileKind where
 | Dcts : parser.full.file.FileKind
 
 /-- [seedbed_typescript::parser::full::source_file::SourceFile]
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 10:0-21:1
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 11:0-22:1
     Visibility: public -/
 structure parser.full.source_file.SourceFile where
   source_kind : parser.full.file.FileKind
@@ -6359,15 +6359,12 @@ inductive parser.full.javascript.FileKind where
 | Jsx : parser.full.javascript.FileKind
 
 /-- [seedbed_typescript::parser::full::javascript::source::SourceFile]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 11:0-18:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 12:0-16:1
     Visibility: public -/
 structure parser.full.javascript.source.SourceFile where
   source_kind : parser.full.javascript.FileKind
   goal : parser.full.javascript.SourceType
-  range : text.Span
-  list : parser.full.Items
-  last : text.Span
-  parser : parser.full.Parser
+  storage : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
