@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace seedbed_php
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 4:0-10:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 8:0-14:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -31,5 +31,149 @@ def read_byte
   then let i1 ← Slice.index_usize source pos
        ok (some i1)
   else ok none
+
+/-- [seedbed_php::tags::byte_is]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
+def tags.byte_is
+  (source : Slice Std.U8) (pos : Std.Usize) (offset : Std.Usize)
+  (byte : Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if offset >= i2
+    then ok false
+    else
+      let i3 ← pos + offset
+      let i4 ← Slice.index_usize source i3
+      ok (i4 = byte)
+
+/-- [seedbed_php::tags::newline_width]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 8:0-14:1 -/
+def tags.newline_width
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let b ← tags.byte_is source pos 0#usize 13#u8
+  if b
+  then
+    let b1 ← tags.byte_is source pos 1#usize 10#u8
+    if b1
+    then ok 2#usize
+    else ok 1#usize
+  else
+    let b1 ← tags.byte_is source pos 0#usize 10#u8
+    ok (core.convert.num.FromUsizeBool.from b1)
+
+/-- [seedbed_php::tags::closing_width]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 17:0-23:1
+    Visibility: public -/
+def tags.closing_width
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 63#u8
+  if b
+  then
+    let b1 ← tags.byte_is source pos 1#usize 62#u8
+    if b1
+    then
+      let i ← pos + 2#usize
+      let i1 ← tags.newline_width source i
+      let i2 ← 2#usize + i1
+      ok (some i2)
+    else ok none
+  else ok none
+
+/-- [seedbed_php::tags::php_word]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 30:0-34:1 -/
+def tags.php_word (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let b ← tags.byte_is source pos 2#usize 80#u8
+  let b1 ← tags.byte_is source pos 2#usize 112#u8
+  let b2 ← tags.byte_is source pos 3#usize 72#u8
+  let b3 ← tags.byte_is source pos 3#usize 104#u8
+  let b4 ← tags.byte_is source pos 4#usize 80#u8
+  let b5 ← tags.byte_is source pos 4#usize 112#u8
+  ok (((b || b1) && (b2 || b3)) && (b4 || b5))
+
+/-- [seedbed_php::tags::tag_gap]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 36:0-45:1 -/
+def tags.tag_gap
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let i := Slice.len source
+  if pos >= i
+  then ok (some 0#usize)
+  else
+    let b ← tags.byte_is source pos 0#usize 32#u8
+    let b1 ← tags.byte_is source pos 0#usize 9#u8
+    if b || b1
+    then ok (some 1#usize)
+    else
+      let width ← tags.newline_width source pos
+      if width = 0#usize
+      then ok none
+      else ok (some width)
+
+/-- [seedbed_php::tags::opening]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 49:0-63:1
+    Visibility: public -/
+def tags.opening
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (tags.Opening × Std.Usize))
+  := do
+  let b ← tags.byte_is source pos 0#usize 60#u8
+  if b
+  then
+    let b1 ← tags.byte_is source pos 1#usize 63#u8
+    if b1
+    then
+      let b2 ← tags.byte_is source pos 2#usize 61#u8
+      if b2
+      then ok (some (tags.Opening.Echo, 3#usize))
+      else
+        let b3 ← tags.php_word source pos
+        if b3
+        then
+          let i ← pos + 5#usize
+          let o ← tags.tag_gap source i
+          match o with
+          | none => ok none
+          | some width =>
+            let i1 ← 5#usize + width
+            ok (some (tags.Opening.Php, i1))
+        else ok none
+    else ok none
+  else ok none
+
+/-- [seedbed_php::tags::html_end]: loop 0:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 67:4-72:5
+    Visibility: public -/
+@[rust_loop]
+def tags.html_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    if i1 = 60#u8
+    then
+      let o ← tags.opening source pos
+      let b := core.option.Option.is_some o
+      if b
+      then ok pos
+      else let pos1 ← pos + 1#usize
+           tags.html_end_loop source pos1
+    else let pos1 ← pos + 1#usize
+         tags.html_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::tags::html_end]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 66:0-74:1
+    Visibility: public -/
+@[reducible]
+def tags.html_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  tags.html_end_loop source pos
 
 end seedbed_php

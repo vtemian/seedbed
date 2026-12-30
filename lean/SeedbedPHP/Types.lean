@@ -20,4 +20,12 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::tags::Opening]
+    Source: 'crates/seedbed_php/src/tags.rs', lines 25:0-28:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tags.Opening where
+| Php : tags.Opening
+| Echo : tags.Opening
+
 end seedbed_php

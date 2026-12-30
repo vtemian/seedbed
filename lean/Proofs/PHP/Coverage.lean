@@ -1,4 +1,4 @@
-import Proofs.PHP.Source
+import Proofs.PHP.Html
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -8,6 +8,37 @@ theorem coverage.read_byte : ∀ (source : Slice U8) (pos : Usize),
     read_byte source pos ⦃ r => r.map (·.val) = Spec.PHP.readByte (specSource source) pos.val ⦄ :=
   @read_byte_spec
 
+theorem coverage.byte_is : ∀ (src : Slice U8) (pos offset : Usize) (byte : U8),
+    tags.byte_is src pos offset byte ⦃ r =>
+      r = Spec.PHP.byteIs ((specSource src).drop pos.val) offset.val byte.val ⦄ :=
+  @tags.byte_is_spec
+
+theorem coverage.newline_width : ∀ (src : Slice U8) (pos : Usize),
+    tags.newline_width src pos ⦃ r => r.val = Spec.PHP.newline ((specSource src).drop pos.val) ⦄ :=
+  @tags.newline_width_spec
+
+theorem coverage.closing_width : ∀ (src : Slice U8) (pos : Usize),
+    tags.closing_width src pos ⦃ r =>
+      r.map (·.val) = Spec.PHP.closing ((specSource src).drop pos.val) ⦄ :=
+  @tags.closing_width_spec
+
+theorem coverage.php_word : ∀ (src : Slice U8) (pos : Usize),
+    tags.php_word src pos ⦃ r => r = Spec.PHP.phpWord ((specSource src).drop pos.val) ⦄ :=
+  @tags.php_word_spec
+
+theorem coverage.tag_gap : ∀ (src : Slice U8) (pos : Usize),
+    tags.tag_gap src pos ⦃ r => r.map (·.val) = Spec.PHP.tagGap ((specSource src).drop pos.val) ⦄ :=
+  @tags.tag_gap_spec
+
+theorem coverage.opening : ∀ (src : Slice U8) (pos : Usize),
+    tags.opening src pos ⦃ r => r.map (fun p => (tags.specOpening p.1, p.2.val)) =
+      Spec.PHP.opening ((specSource src).drop pos.val) ⦄ :=
+  @tags.opening_spec
+
+theorem coverage.html_end : ∀ (src : Slice U8) (pos : Usize),
+    tags.html_end src pos ⦃ r => r.val = Spec.PHP.htmlEnd (specSource src) pos.val ⦄ :=
+  @tags.html_end_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -15,7 +46,20 @@ run_cmd do
     let some i := env.getModuleIdxFor? decl | throwError "Missing import for {decl}"
     unless env.header.moduleNames[i]! == expected do
       throwError "Expected {decl} in {expected}"
-  for (fn, witness, origin) in [(``read_byte, ``coverage.read_byte, `Proofs.PHP.Source)] do
+  let checkProof (decl : Name) : Elab.Command.CommandElabM Unit := do
+    let .thmInfo _ ← getConstInfo decl | throwError "Expected a theorem for {decl}"
+    for dep in ← collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
+        throwError "Unexpected assumption {dep} in {decl}"
+  for (fn, witness, origin) in [
+      (``read_byte, ``coverage.read_byte, `Proofs.PHP.Source),
+      (``tags.byte_is, ``coverage.byte_is, `Proofs.PHP.Boundaries),
+      (``tags.newline_width, ``coverage.newline_width, `Proofs.PHP.Boundaries),
+      (``tags.closing_width, ``coverage.closing_width, `Proofs.PHP.Boundaries),
+      (``tags.php_word, ``coverage.php_word, `Proofs.PHP.Opening),
+      (``tags.tag_gap, ``coverage.tag_gap, `Proofs.PHP.Opening),
+      (``tags.opening, ``coverage.opening, `Proofs.PHP.Opening),
+      (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -24,8 +68,9 @@ run_cmd do
     let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
     unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
       throwError "Incorrect witness for {proof}"
-    for dep in ← collectAxioms witness do
-      unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
-        throwError "Unexpected assumption {dep} in {witness}"
+    checkProof witness
+  for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
+      ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique] do
+    checkProof decl
 
 end seedbed_php

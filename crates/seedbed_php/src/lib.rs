@@ -1,5 +1,9 @@
 #![no_std]
 
+mod tags;
+
+pub use crate::tags::{Opening, closing_width, html_end, opening};
+
 #[must_use]
 pub fn read_byte(source: &[u8], pos: usize) -> Option<u8> {
     if pos < source.len() {
