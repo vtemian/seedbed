@@ -1,0 +1,101 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.LiteralActions use Form, form, atom as leaf, literal, pattern,
+    number, signed, capture, target, wildcard, value, attribute, nameOrAttr
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, ahead, soft
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kTrue : Syntax Rule expr
+kTrue = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwTrue ↦ true | _ ↦ false ]) false
+abbrev kFalse : Syntax Rule expr
+kFalse = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwFalse ↦ true | _ ↦ false ]) false
+abbrev kNone : Syntax Rule expr
+kNone = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwNone ↦ true | _ ↦ false ]) false
+abbrev kString : Syntax Rule expr
+kString = atom (λ t. elim t.kind [ | rt.token-TokenKind.String ↦ true | _ ↦ false ]) false
+abbrev kFstringStart : Syntax Rule expr
+kFstringStart = atom (λ t. elim t.kind [ | rt.token-TokenKind.FstringStart ↦ true | _ ↦ false ]) false
+abbrev kTstringStart : Syntax Rule expr
+kTstringStart = atom (λ t. elim t.kind [ | rt.token-TokenKind.TstringStart ↦ true | _ ↦ false ]) false
+abbrev kNumber : Syntax Rule expr
+kNumber = atom (λ t. elim t.kind [ | rt.token-TokenKind.Number ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kLbrace : Syntax Rule expr
+kLbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lbrace ↦ true | _ ↦ false ]) false
+abbrev kEllipsis : Syntax Rule expr
+kEllipsis = atom (λ t. elim t.kind [ | rt.token-TokenKind.Ellipsis ↦ true | _ ↦ false ]) false
+abbrev kPlus : Syntax Rule expr
+kPlus = atom (λ t. elim t.kind [ | rt.token-TokenKind.Plus ↦ true | _ ↦ false ]) false
+abbrev kMinus : Syntax Rule expr
+kMinus = atom (λ t. elim t.kind [ | rt.token-TokenKind.Minus ↦ true | _ ↦ false ]) false
+abbrev kDot : Syntax Rule expr
+kDot = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dot ↦ true | _ ↦ false ]) false
+abbrev kEqual : Syntax Rule expr
+kEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]) false
+
+abbrev one : Syntax Rule expr → Syntax Rule expr
+one x = group (next x end)
+
+abbrev only : Syntax Rule items → Syntax Rule expr
+only xs = choose (alternative (group xs) none)
+
+abbrev guarded : Syntax Rule expr → Syntax Rule expr → Syntax Rule expr
+guarded test x = group (next (ahead true test) (next x end))
+
+abbrev strings : Syntax Rule expr
+strings = guarded (choose (alternative kString (alternative kFstringStart (alternative kTstringStart none))))
+    (ref py.r_strings)
+
+abbrev boundary : Syntax Rule expr
+boundary = ahead false (choose (alternative kDot (alternative kLpar (alternative kEqual none))))
+
+abbrev literals : Syntax Rule expr → Syntax Rule expr
+literals text =
+    let sign = choose (alternative kPlus (alternative kMinus none)) in
+    choose (alternative (group (next (ref py.r_signed_number) (next (ahead false sign) end)))
+        (alternative (one (ref py.r_complex_number)) (alternative text (alternative (one kNone)
+        (alternative (one kTrue) (alternative (one kFalse) none))))))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax leaf =
+    let parens = choose (alternative (ref py.r_tuple) (alternative (ref py.r_group)
+        (alternative (ref py.r_genexp) none))) in
+    let lists = choose (alternative (ref py.r_list) (alternative (ref py.r_listcomp) none)) in
+    let braces = choose (alternative (ref py.r_dict) (alternative (ref py.r_set)
+        (alternative (ref py.r_dictcomp) (alternative (ref py.r_setcomp) none)))) in
+    choose (alternative (one kName) (alternative (one kTrue) (alternative (one kFalse) (alternative (one kNone)
+        (alternative strings (alternative (one kNumber) (alternative (guarded kLpar parens)
+        (alternative (guarded kLsqb lists) (alternative (guarded kLbrace braces)
+        (alternative (one kEllipsis) none))))))))))
+syntax literal = literals strings
+syntax pattern = literals (one (ref py.r_strings))
+syntax number = only (next kNumber end)
+syntax signed = choose (alternative (one kNumber) (alternative (group (next kMinus (next kNumber end))) none))
+syntax capture = only (next (ref py.r_pattern_capture_target) end)
+syntax target = only (next (ahead false (soft (codes "_"))) (next kName (next boundary end)))
+syntax wildcard = only (next (soft (codes "_")) (next (ahead false kEqual) end))
+syntax value = only (next (ref py.r_attr) (next boundary end))
+syntax attribute = only (next (ref py.r_name_or_attr) (next kDot (next kName end)))
+syntax nameOrAttr = choose (alternative (one (ref py.r_attr)) (alternative (one kName) none))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub atoms : Checked py.r_atom leaf × Checked py.r_literal_expr literal × Checked py.r_literal_pattern pattern
+atoms = ((refl, refl), (refl, refl), (refl, refl))
+
+pub numbers : Checked py.r_signed_number signed × Checked py.r_real_number number × Checked py.r_imaginary_number number
+numbers = ((refl, refl), (refl, refl), (refl, refl))
+
+pub names : Checked py.r_capture_pattern capture × Checked py.r_pattern_capture_target target ×
+    Checked py.r_wildcard_pattern wildcard × Checked py.r_value_pattern value ×
+    Checked py.r_attr attribute × Checked py.r_name_or_attr nameOrAttr
+names = ((refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl), (refl, refl))

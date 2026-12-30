@@ -1,0 +1,89 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.LiteralActions use actions, build, atom, literal, pattern,
+    number, signed, capture, target, wildcard, value, attribute, nameOrAttr
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, empty, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Some, None, ℕ, refl, ◌≡◌
+
+abbrev token : ℕ → ℕ → Tree Value
+token k i = alt k (seq (snoc nil (tok i)))
+
+abbrev direct : ℕ → Value → Tree Value
+direct k v = alt k (seq (snoc nil (val v)))
+
+abbrev guarded : ℕ → Value → Tree Value
+guarded k v = alt k (seq (snoc (snoc nil empty) (val v)))
+
+abbrev checked : Value → Tree Value
+checked v = alt 0 (seq (snoc (snoc nil (val v)) empty))
+
+mod _ (xs : List Token) (s : Span) where
+  pub constants : (i : ℕ) →
+      build atom xs s (token 0 i) ≡ node (ast.name rt.tree-ExprContext.Load (tokenSpan xs i)) ×
+      build atom xs s (token 1 i) ≡ node (ast.constant ast.truth s) ×
+      build atom xs s (token 2 i) ≡ node (ast.constant ast.falsity s) ×
+      build atom xs s (token 3 i) ≡ node (ast.constant ast.noneLiteral s) ×
+      build atom xs s (token 5 i) ≡ node (ast.constant ast.number (tokenSpan xs i)) ×
+      build atom xs s (token 9 i) ≡ node (ast.constant ast.ellipsis s)
+  constants _ = (refl, refl, refl, refl, refl, refl)
+
+  pub numeric : (i : ℕ) →
+      build number xs s (token 0 i) ≡ node (ast.constant ast.number (tokenSpan xs i)) ×
+      build signed xs s (token 0 i) ≡ node (ast.constant ast.number (tokenSpan xs i)) ×
+      build signed xs s (alt 1 (seq (snoc (snoc nil (tok 0)) (tok i)))) ≡
+          node (ast.unaryOp rt.tree-UnaryOperator.USub (ast.constant ast.number (tokenSpan xs i)) s)
+  numeric _ = (refl, refl, refl)
+
+  pub singletons : (i : ℕ) →
+      build literal xs s (token 3 i) ≡ node (ast.constant ast.noneLiteral s) ×
+      build literal xs s (token 4 i) ≡ node (ast.constant ast.truth s) ×
+      build literal xs s (token 5 i) ≡ node (ast.constant ast.falsity s) ×
+      build pattern xs s (token 3 i) ≡ node (ast.matchSingleton ast.noneLiteral s) ×
+      build pattern xs s (token 4 i) ≡ node (ast.matchSingleton ast.truth s) ×
+      build pattern xs s (token 5 i) ≡ node (ast.matchSingleton ast.falsity s)
+  singletons _ = (refl, refl, refl, refl, refl, refl)
+
+  pub forwarding : (n : Node) (v : Value) (j : ℕ) →
+      build literal xs s (checked v) ≡ v × build literal xs s (guarded 2 v) ≡ v ×
+      build pattern xs s (checked (node n)) ≡ node (ast.matchValue n s) ×
+      build pattern xs s (direct 1 (node n)) ≡ node (ast.matchValue n s) ×
+      build pattern xs s (direct 2 (node n)) ≡ node (ast.matchValue n s) ×
+      build atom xs s (alt 6 (seq (snoc (snoc nil empty) (alt j (val v))))) ≡ v ×
+      build atom xs s (direct 0 v) ≡ v
+  forwarding _ _ _ = (refl, refl, refl, refl, refl, refl, refl)
+
+  pub names : (i : ℕ) (n : Node) →
+      build target xs s (alt 0 (seq (snoc (snoc (snoc nil empty) (tok i)) empty))) ≡
+          node (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) ×
+      build wildcard xs s (alt 0 (seq (snoc (snoc nil (tok i)) empty))) ≡ node (ast.matchAs ast.absent None s) ×
+      build nameOrAttr xs s (token 1 i) ≡ node (ast.name rt.tree-ExprContext.Load (tokenSpan xs i)) ×
+      build nameOrAttr xs s (direct 0 (node n)) ≡ node n ×
+      build attribute xs s (alt 0 (seq (snoc (snoc (snoc nil (val (node n))) (tok 1)) (tok i)))) ≡
+          node (ast.attribute n (tokenSpan xs i) rt.tree-ExprContext.Load s) ×
+      build value xs s (checked (node n)) ≡ node (ast.matchValue n s)
+  names _ _ = (refl, refl, refl, refl, refl, refl)
+
+  pub malformed : (n : Node) →
+      build atom xs s (token 4 0) ≡ ast.none × build literal xs s (token 6 0) ≡ ast.none ×
+      build pattern xs s (guarded 2 (node n)) ≡ ast.none × build pattern xs s (checked ast.none) ≡ ast.none ×
+      build capture xs s (direct 0 (node (ast.pass s))) ≡ ast.none × build wildcard xs s (token 0 0) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl, refl, refl)
+
+pub captured : (xs : List Token) (next : Action Value) (p q : ℕ) →
+    let run = actions xs next in
+    let n = run py.r_pattern_capture_target p q (alt 0 (seq (snoc (snoc (snoc nil empty) (tok p)) empty))) in
+    run py.r_capture_pattern p q (direct 0 n) ≡ node (ast.matchAs ast.absent (Some (tokenSpan xs p)) (extra xs p q))
+captured _ _ _ _ = refl
+
+pub negative_pattern : (xs : List Token) (next : Action Value) (p q i : ℕ) →
+    let run = actions xs next in
+    let n = run py.r_signed_number p q (alt 1 (seq (snoc (snoc nil (tok p)) (tok i)))) in
+    run py.r_literal_pattern p q (checked n) ≡ node (ast.matchValue
+        (ast.unaryOp rt.tree-UnaryOperator.USub (ast.constant ast.number (tokenSpan xs i)) (extra xs p q))
+        (extra xs p q))
+negative_pattern _ _ _ _ _ = refl
