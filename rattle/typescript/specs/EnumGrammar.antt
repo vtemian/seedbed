@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, next
+from Rattle.seedbed_typescript.specs.QualifiedGrammar use Strict
+from Rattle.seedbed_typescript.specs.CompilerLookahead use StartEnumMembers
+from Rattle.seedbed_typescript.specs.CompilerLists use StopEnumMembers
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, property-name, initialize
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a q = (p : Parser) × Expected 94 a p (Ok tt) × Strict p q (Ok tt)
+
+abbrev pub inside : Parser → Parser
+inside p = record p { in_async = false; generator = false; no_in = false }
+
+abbrev pub outside : Parser → Parser → Parser
+outside a p = record p { in_async = a.in_async; generator = a.generator; no_in = a.no_in }
+
+abbrev pub Separator : Parser → Parser → Type 0
+Separator y b = (y.token.kind ≡ 28 × b ≡ next y) ⊎ (StopEnumMembers y.token.kind × b ≡ y)
+
+abbrev pub Item : Parser → Parser → Parser → Type 0
+Item p x y = StartEnumMembers p.token.kind × y ≡ close (mark p) 307 x
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    first : {q x b : Parser} → Head a q → Expected 19 q x (Ok tt) → b ≡ inside x → Prefix a b
+    append : {p q x y b : Parser} → Prefix a p → Item p x y → Separator y b →
+        p.token.start < b.token.start → Prefix a b
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    keyword : {b : Parser} {e : Diagnostic} → Expected 94 a b (Err e) → Match m a b (Err e)
+    name : {p b : Parser} {e : Diagnostic} → Expected 94 a p (Ok tt) → Strict p b (Err e) → Match m a b (Err e)
+    brace : {q b : Parser} {e : Diagnostic} → Head a q → Expected 19 q b (Err e) → Match m a b (Err e)
+    invalid : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ StopEnumMembers p.token.kind →
+        ¬ StartEnumMembers p.token.kind → b ≡ p → e ≡ issue p.token 1132 → Match m a b (Err e)
+    key : {p b : Parser} {e : Diagnostic} → Prefix a p → StartEnumMembers p.token.kind → Match m a b (Err e)
+    value : {p q b : Parser} {e : Diagnostic} → Prefix a p → StartEnumMembers p.token.kind → Match m a b (Err e)
+    comma : {p q x b : Parser} {e : Diagnostic} → Prefix a p → Item p x b → ¬ StopEnumMembers b.token.kind →
+        ¬ (b.token.kind ≡ 28) → e ≡ issue b.token 1357 → Match m a b (Err e)
+    stalled : {p q x y b : Parser} {e : Diagnostic} → Prefix a p → Item p x y → Separator y b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Match m a b (Err e)
+    end : {p q b : Parser} {r : Step} → Prefix a p → StopEnumMembers p.token.kind → Expected 20 (outside a p) q r →
+        b ≡ elim r [ | Ok _ ↦ close m 267 q | Err _ ↦ q ] → Match m a b r
+
+abbrev pub item : Parser → Parser → Parser → Step → Calls
+item p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
+
+abbrev pub prefix : {a b : Parser} → Prefix a b → Calls
+prefix (first _ _ _) = empty
+prefix (append {p} {q} {x} pre _ _ _) = both (prefix pre) (item p q x (Ok tt))
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (keyword _) = empty
+calls (name _ _) = empty
+calls (brace _ _) = empty
+calls (invalid pre _ _ _ _) = prefix pre
+calls (key {p} {b} {e} pre _) = both (prefix pre) (one (property-name p b (Err e)))
+calls (value {p} {q} {b} {e} pre _) = both (prefix pre) (item p q b (Err e))
+calls (comma {p} {q} {x} pre _ _ _ _) = both (prefix pre) (item p q x (Ok tt))
+calls (stalled {p} {q} {x} pre _ _ _ _) = both (prefix pre) (item p q x (Ok tt))
+calls (end pre _ _ _) = prefix pre

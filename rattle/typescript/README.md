@@ -4926,12 +4926,35 @@ from the token after its modifiers. The root mark precedes the modifiers.
 The variable list starts at its own keyword. Function declarations inherit
 all three async, default and export flags. A global augmentation keeps
 its keyword for the module body. A module or namespace consumes it first.
-The type and enum branches reuse the embedded type-declaration and enum
-rules and their child requests.
+[TypeDeclarationGrammar](specs/TypeDeclarationGrammar.antt) and
+[EnumGrammar](specs/EnumGrammar.antt) make the child requests for aliases,
+interfaces and enums explicit.
 [DeclarationCorrespondence](specs/DeclarationCorrespondence.antt) preserves
 those requests and the diagnostics for missing names and declarations.
 Discarding the export flag or moving diagnostic 1146 from the end of
 the modifiers to the next token broke the proof.
+
+[TypeDeclarationCorrespondence](specs/TypeDeclarationCorrespondence.antt)
+preserves type parameters and the results of both the heritage list and
+the interface body. After the equals sign of an alias, `intrinsic` alone
+uses a keyword node. A following dot requests a type. Nested type requests
+still reach the pending `typed` case. All eleven exits of
+`type_declaration` require [TypeDeclarationResult](specs/TypeDeclarationResult.antt).
+AnTT rejected a colon in place of the alias equals sign, an alias node
+on an interface, an incorrect EOF offset for a missing name and TS1003
+in place of TS1142 after a line break.
+
+[EnumCorrespondence](specs/EnumCorrespondence.antt) relates each member
+to its property name and initializer. The loop clears the enclosing
+async, generator and no-in flags. It restores them before checking for
+the closing brace, including at EOF. [EnumResult](specs/EnumResult.antt)
+applies to all ten exits of `enumeration`. AnTT rejected a lost no-in
+flag, a misplaced initializer start, a wrong missing-comma diagnostic
+and an enum declaration node in place of a member.
+
+Both contracts equate the returned state and result with a derivation at
+cap 256. Ordinary answers persist at greater limits. Phase 3 of `Ready`
+suffices for type declarations and phase 0 for enums.
 
 [PhraseResult.Declaration](specs/PhraseResult.antt) applies to all
 fifteen exits of `parse_declaration`. It gives the same state and result
@@ -6341,7 +6364,16 @@ gave these medians in milliseconds.
 | 1 | 4.314 | 10.385 | 1.263 | 11.491 | 39.182 | 296.965 |
 | 2 | 4.262 | 10.344 | 1.266 | 11.433 | 39.434 | 299.380 |
 
-All three builds passed 127 unit tests. Both dumpers agreed on 32,221
+The declaration proofs at `76a8ef3c6` also left the binaries unchanged.
+Two runs of the same benchmark on 2026-12-30 gave these medians in
+milliseconds on the shared host.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5.552 | 13.330 | 1.433 | 14.251 | 42.135 | 411.827 |
+| 2 | 5.500 | 12.906 | 1.432 | 14.388 | 47.265 | 400.110 |
+
+All four builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose

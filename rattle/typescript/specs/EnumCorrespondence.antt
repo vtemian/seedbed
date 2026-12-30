@@ -1,0 +1,98 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod EnumCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, expect
+from Rattle.seedbed_typescript.specs.QualifiedCorrespondence use identifier
+from Rattle.seedbed_typescript.specs.ListDecision cap use enumeration
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.EnumGrammar use Head, Separator, Item, outside, Prefix, first, append, prefix,
+    Match, keyword, name, brace, invalid, key, value, comma, stalled, end, item, calls
+use Rattle.seedbed_typescript.specs.EnumRules cap as local
+
+header : (a q : Parser) → local.EnumHead a q ↔ Head a q
+header a q =
+    (λ h. (h.0, (expect {k = 94} {a = a} {b = h.0} {r = Ok tt}).0 h.1, (identifier h.0 q (Ok tt)).0 h.2),
+     λ h. (h.0, (expect {k = 94} {a = a} {b = h.0} {r = Ok tt}).1 h.1, (identifier h.0 q (Ok tt)).1 h.2))
+
+separator : (y b : Parser) → local.EnumSeparator y b ↔ Separator y b
+separator y b = grind only (advance {a = y} {b = b}, (enumeration y).1)
+
+member : (p q x y : Parser) → local.EnumItem p q x y → Item p x y
+member p _ _ _ d = ((enumeration p).0.0 d.0.0, d.2)
+
+rebuild : (p q x y : Parser) → Item p x y → Children (item p q x (Ok tt)) → local.EnumItem p q x y
+rebuild p _ _ _ h kids =
+    (((enumeration p).0.1 h.0, project (kids _ (inl refl))), project (kids _ (inr refl)), h.1)
+
+forward : {a b : Parser} → (d : local.EnumPrefix a b) → (h : Prefix a b) × prefix h ≡ local.EnumPrefixCalls d
+forward {a} (local.enum-open {q} {x} head left eq) =
+    (first {q = q} {x = x} ((header a q).0 head) ((expect {k = 19} {a = q} {b = x} {r = Ok tt}).0 left) eq, refl)
+forward {b = b} (local.enum-next {p} {q} {x} {y} pre d sep lt) =
+    let l = forward pre in
+    (append {q = q} {x = x} {y = y} l.0 (member p q x y d) ((separator y b).0 sep) lt, rw l.1 refl)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : local.Enum m a b r) →
+    (h : Match m a b r) × calls h ≡ local.EnumCalls d
+extract {a = a} {b} (local.enum-keyword {e = e} d) =
+    (keyword ((expect {k = 94} {a = a} {b = b} {r = Err e}).0 d), refl)
+extract {a = a} {b} (local.enum-name {p} {e = e} d n) =
+    (name {p = p} ((expect {k = 94} {a = a} {b = p} {r = Ok tt}).0 d) ((identifier p b (Err e)).0 n), refl)
+extract {a = a} {b} (local.enum-left {q} {e = e} h d) =
+    (brace {q = q} ((header a q).0 h) ((expect {k = 19} {a = q} {b = b} {r = Err e}).0 d), refl)
+extract (local.enum-start {p} pre more bad err) =
+    let l = forward pre in
+    (invalid l.0 (λ stop. more ((enumeration p).1.1 stop)) (λ k. bad ((enumeration p).0.1 k)) err.0 err.1, l.1)
+extract (local.enum-key {p} pre k _) =
+    let l = forward pre in (key l.0 ((enumeration p).0.0 k), rw l.1 refl)
+extract (local.enum-value {p} {q} pre d _) =
+    let l = forward pre in (value {q = q} l.0 ((enumeration p).0.0 d.0), rw l.1 refl)
+extract {b = b} (local.enum-comma {p} {q} {x} pre d more bad eq) =
+    let l = forward pre in
+    (comma {q = q} {x = x} l.0 (member p q x b d) (λ stop. more ((enumeration b).1.1 stop)) bad eq, rw l.1 refl)
+extract {b = b} (local.enum-stalled {p} {q} {x} {y} pre d sep le eq) =
+    let l = forward pre in
+    (stalled {q = q} {x = x} {y = y} l.0 (member p q x y d) ((separator y b).0 sep) le eq, rw l.1 refl)
+extract {a = a} {r = r} (local.enum-end {p} {q} pre stop d eq) =
+    let l = forward pre in
+    (end {q = q} l.0 ((enumeration p).1.0 stop) ((expect {k = 20} {a = outside a p} {b = q} {r = r}).0 d) eq, l.1)
+
+reverse : {a b : Parser} → (h : Prefix a b) → Children (prefix h) →
+    (d : local.EnumPrefix a b) × local.EnumPrefixCalls d ≡ prefix h
+reverse {a} (first {q} {x} head left eq) _ =
+    (local.enum-open {q = q} {x = x} ((header a q).1 head) ((expect {k = 19} {a = q} {b = x} {r = Ok tt}).1 left) eq, refl)
+reverse {b = b} (append {p} {q} {x} {y} pre h sep lt) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    let d = rebuild p q x y h (λ g n. kids g (inr n)) in
+    (local.enum-next {q = q} {x = x} {y = y} l.0 d ((separator y b).1 sep) lt, rw l.1 refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : local.Enum m a b r) × local.EnumCalls d ≡ calls h
+restore {a = a} {b} (keyword {e = e} h) _ =
+    (local.enum-keyword ((expect {k = 94} {a = a} {b = b} {r = Err e}).1 h), refl)
+restore {a = a} {b} (name {p} {e = e} h n) _ =
+    (local.enum-name {p = p} ((expect {k = 94} {a = a} {b = p} {r = Ok tt}).1 h) ((identifier p b (Err e)).1 n), refl)
+restore {a = a} {b} (brace {q} {e = e} h d) _ =
+    (local.enum-left {q = q} ((header a q).1 h) ((expect {k = 19} {a = q} {b = b} {r = Err e}).1 d), refl)
+restore (invalid {p} pre more bad eq err) kids =
+    let l = reverse pre kids in
+    (local.enum-start l.0 (λ stop. more ((enumeration p).1.0 stop)) (λ k. bad ((enumeration p).0.0 k)) (eq, err), l.1)
+restore (key {p} pre k) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    (local.enum-key l.0 ((enumeration p).0.1 k) (project (kids _ (inr refl))), rw l.1 refl)
+restore (value {p} {q} pre k) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    (local.enum-value {q = q} l.0 ((enumeration p).0.1 k, project (kids _ (inr (inl refl))))
+        (project (kids _ (inr (inr refl)))), rw l.1 refl)
+restore {b = b} (comma {p} {q} {x} pre h more bad eq) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    let d = rebuild p q x b h (λ g n. kids g (inr n)) in
+    (local.enum-comma {q = q} {x = x} l.0 d (λ stop. more ((enumeration b).1.0 stop)) bad eq, rw l.1 refl)
+restore {b = b} (stalled {p} {q} {x} {y} pre h sep le eq) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    let d = rebuild p q x y h (λ g n. kids g (inr n)) in
+    (local.enum-stalled {q = q} {x = x} {y = y} l.0 d ((separator y b).1 sep) le eq, rw l.1 refl)
+restore {a = a} {r = r} (end {p} {q} pre stop h eq) kids =
+    let l = reverse pre kids in
+    (local.enum-end {q = q} l.0 ((enumeration p).1.1 stop) ((expect {k = 20} {a = outside a p} {b = q} {r = r}).1 h) eq, l.1)

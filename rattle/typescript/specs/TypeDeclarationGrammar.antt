@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, ◌≡◌
+mod TypeDeclarationGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-parameters
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeName
+from Rattle.seedbed_typescript.specs.MethodGrammar cap use Generic
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use AliasType, AliasTypeCalls
+from Rattle.seedbed_typescript.specs.AtomStart use complete
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, Expected, Finish
+use Rattle.seedbed_typescript.specs.HeritageGrammar as heritage
+use Rattle.seedbed_typescript.specs.TypeBodyGrammar cap as content
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a x = (p : Parser) × TypeName a p (Ok tt) × Generic p x (Ok tt)
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-type-name : {b : Parser} {e : Diagnostic} → b ≡ next a → b.token.kind ≡ 1 →
+        e.code ≡ 1003 → e.offset ≡ b.end → Match m a b (Err e)
+    alias-line : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → b ≡ next a →
+        ¬ (b.token.kind ≡ 1) → b.line ≡ true → e ≡ issue b.token 1142 → Match m a b (Err e)
+    bad-type-name : {b : Parser} {e : Diagnostic} → TypeName a b (Err e) → Match m a b (Err e)
+    bad-type-parameters : {p b : Parser} {e : Diagnostic} → TypeName a p (Ok tt) →
+        Generic p b (Err e) → Match m a b (Err e)
+    alias-equals : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → Head a p →
+        Expected 64 p b (Err e) → Match m a b (Err e)
+    alias-value : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → Head a p →
+        Expected 64 p q (Ok tt) → AliasType q b (Err e) → Match m a b (Err e)
+    alias-declaration : {p q x y b : Parser} {r : Step} → a.token.kind ≡ 156 → Head a p →
+        Expected 64 p q (Ok tt) → AliasType q x (Ok tt) → Finish x y r →
+        b ≡ elim r [ | Ok _ ↦ close m 266 y | Err _ ↦ y ] → Match m a b r
+    interface-bases : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 120 → Head a p →
+        heritage.Match p complete b (Err e) → Match m a b (Err e)
+    interface-declaration : {p q x b : Parser} {r : Step} → a.token.kind ≡ 120 → Head a p →
+        heritage.Match p complete q (Ok tt) → content.Body q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 265 x | Err _ ↦ x ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (missing-type-name _ _ _ _) = empty
+calls (alias-line _ _ _ _ _) = empty
+calls (bad-type-name _) = empty
+calls (bad-type-parameters {p} {b} {e} _ _) = one (type-parameters true p b (Err e))
+calls (alias-equals {p} _ h _) = one (type-parameters true h.0 p (Ok tt))
+calls (alias-value {p} {q} {b} {e} _ h _ d) =
+    both (one (type-parameters true h.0 p (Ok tt))) (AliasTypeCalls q b (Err e) d)
+calls (alias-declaration {p} {q} {x} _ h _ d _ _) =
+    both (one (type-parameters true h.0 p (Ok tt))) (AliasTypeCalls q x (Ok tt) d)
+calls (interface-bases {p} _ h parents) =
+    both (one (type-parameters true h.0 p (Ok tt))) (heritage.calls parents)
+calls (interface-declaration {p} _ h parents body _) =
+    both (one (type-parameters true h.0 p (Ok tt))) (both (heritage.calls parents) (content.calls body))

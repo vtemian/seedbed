@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.GenericParameter 256 as generic-parameter
 use Rattle.seedbed_typescript.specs.GenericFallback 256 as generic-fallback
 use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
+use Rattle.seedbed_typescript.specs.TypeDeclarationResult as type-decl
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.IndexResult as indexed
@@ -1536,6 +1537,61 @@ parser-declaration-type_declaration-returns-clause-derivation known =
     let bases = links.heritage-result known.heritage.ensures.derivation known.in_ok-heritage.is in
     let body = links.type-body-result known.parse_type_body.ensures.derivation known.in_ok-parse_type_body.is in
     (method.interface-declaration (grind) known.prove-2.0 bases.0 body.0 (grind), (known.prove-2.1, (bases.1, body.1)))
+
+pub parser-declaration-type_declaration-returns-then-at-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-then-at-clause-grammar-goal
+parser-declaration-type_declaration-returns-then-at-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-then-at-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-then-line-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-then-line-clause-grammar-goal
+parser-declaration-type_declaration-returns-then-line-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-then-line-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-context_identifier-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-context_identifier-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-context_identifier-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-context_identifier-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-expect-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-expect-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-expect-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-alias_type-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-alias_type-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-alias_type-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-semi-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-semi-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-semi-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-semi-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-then-alias-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-then-alias-clause-grammar-goal
+parser-declaration-type_declaration-returns-then-alias-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-then-alias-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-heritage-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-heritage-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-heritage-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-heritage-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-in_err-parse_type_body-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-in_err-parse_type_body-clause-grammar-goal
+parser-declaration-type_declaration-returns-in_err-parse_type_body-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-in_err-parse_type_body-clause-derivation known) (grind)
+
+pub parser-declaration-type_declaration-returns-clause-grammar :
+    needs.parser-declaration-type_declaration-returns-clause-grammar-goal
+parser-declaration-type_declaration-returns-clause-grammar known =
+    type-decl.conclude (parser-declaration-type_declaration-returns-clause-derivation known) (grind)
 
 pub parser-types-type_expression-returns-in_err-expect-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-expect-clause-derivation-goal
