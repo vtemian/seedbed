@@ -1,6 +1,7 @@
 import link_rattle as link
 
 
+MODULE = "ArenaListActions"
 LISTS = (
     ("list", "lists", "nodes", "NodeId", "NodeList", "word_code", "project.tree-NodeId"),
     ("identifiers", "identifiers", "identifiers", "TextRange", "IdentifierList",
@@ -64,7 +65,7 @@ add_{stem}_model = add {args} {op}
 
 
 def attach(target, paths):
-    (target / "specs/ListActions.antt").write_text(HEADER + "".join(tree(*row) for row in LISTS))
+    (target / f"specs/{MODULE}.antt").write_text(HEADER + "".join(tree(*row) for row in LISTS))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     for stem, _, _, item, span, _, _ in LISTS:
@@ -73,7 +74,7 @@ def attach(target, paths):
         if stem in ("optional_list", "cmp_operators"):
             args = f"\n        &mut self,\n        items: &[{item}],\n    "
         signature = f"pub fn {name}({args}) -> Result<{span}, ParseError>"
-        paths(target, "tree", name, signature, "ListActions", f"Model-{name}", f"{name}_model",
+        paths(target, "tree", name, signature, MODULE, f"Model-{name}", f"{name}_model",
               ("-else-try_from", "-else-try_from-2", "-else-try_from-3"),
               ("self.old", "self.new", "items.now"), owner="Tree")
         if stem != "identifiers":
@@ -81,7 +82,7 @@ def attach(target, paths):
             if stem != "list":
                 args = f"\n    state: &mut Parser,\n    items: &[{item}],\n"
             signature = f"pub(super) fn add_{stem}({args}) -> Result<{span}, ParseError>"
-            paths(target, "parser/action", f"add_{stem}", signature, "ListActions", f"Model-add_{stem}",
+            paths(target, "parser/action", f"add_{stem}", signature, MODULE, f"Model-add_{stem}",
                   f"add_{stem}_model", (), ("state.old", "state.new", "items.now"),
                   witnesses=(f"borrow-{name}.new", f"{name}.ensures.model"))
             goal = f"parser-action-add_{stem}-returns-clause-frame"

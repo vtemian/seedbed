@@ -1,5 +1,5 @@
 use Rattle.seedbed_python.types as rt
-from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.ArenaListActions use Model-add_list
 from RattleGenerated.Prelude use Result, List
 from std.Path use subst, ◌≡◌
 

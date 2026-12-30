@@ -14,7 +14,7 @@ from Rattle.seedbed_python.specs.Actions use state_code, update, follow
 from Rattle.seedbed_python.specs.Arena use vector
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Items use slice
-from Rattle.seedbed_python.specs.ListActions use Model-push_identifiers
+from Rattle.seedbed_python.specs.ArenaListActions use Model-push_identifiers
 from Rattle.seedbed_python.specs.Lists use Push, tree_code
 from Rattle.seedbed_python.specs.Lookahead use consume
 from Rattle.seedbed_python.specs.ParserInput use Has

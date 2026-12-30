@@ -9016,21 +9016,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     check_public_contracts(target)
 
 
-def assemble(folder, result, target, *, keyword_table, select_sign):
-    keyword_table = keyword_table or select_sign
-    validate(folder, result)
-    for name in ("src", "tests", "examples", "specs", "proofs"):
-        shutil.copytree(link.RATTLE / name, target / name)
-    parts = library(result, target)
-    link.build_file(target, large=True)
-    types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
-    draft = result / "out/draft"
-    rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
-    specs = target / "specs"
-    (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
-    (_, _, labels), = native_cases.enums(types, rows)["TokenKind"]
-    (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
+def model_modules(specs, *, select_sign):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "ActionPlan", "CompoundActions", "SpanActions", "ArgumentValues", "Collect", "Extend", "SlashArguments",
@@ -9099,6 +9085,33 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     modules += ("UnicodeTable", "UnicodeMove", "UnicodeName")
     if select_sign:
         modules += ("SignChoice",)
+    exports = ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail",
+               "LambdaParts", "Guards", "ExpressionTable", "Cases", native_lists.MODULE,
+               "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls",
+               "ComparisonCalls", "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay",
+               "BinaryLevels", "RuleCalls")
+    for module in exports:
+        if (specs / f"{module}.antt").exists():
+            raise SystemExit(f"model would overwrite native specification {module}.antt")
+    return modules, exports
+
+
+def assemble(folder, result, target, *, keyword_table, select_sign):
+    keyword_table = keyword_table or select_sign
+    modules, exports = model_modules(link.RATTLE / "specs", select_sign=select_sign)
+    validate(folder, result)
+    for name in ("src", "tests", "examples", "specs", "proofs"):
+        shutil.copytree(link.RATTLE / name, target / name)
+    parts = library(result, target)
+    link.build_file(target, large=True)
+    types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
+    draft = result / "out/draft"
+    rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
+    specs = target / "specs"
+    (specs / "Projection.antt").write_text(native_types.projections(types, rows))
+    (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
+    (_, _, labels), = native_cases.enums(types, rows)["TokenKind"]
+    (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -9106,15 +9119,12 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     table.write_text(native_unicode.certificate(table.read_text(), (target / "src/check/unicode.rt").read_text(),
                                                 native_unicode.arrays(draft, parts)))
     root = specs / "Lib.antt"
-    imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
-                       "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
+    imports = "".join(f"pub mod {module}\n" for module in exports)
     root.write_text(imports + root.read_text())
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     lib.write_text(link.replace_once(lib.read_text(), needs, "from Rattle.seedbed_python.specs.ListEqual use"
-                                     " change_list\nfrom std.List use []\nfrom std.Path use refl, sym\n" + needs))
+                                     " change_list\n" + needs))
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
     memo_slots(target)
