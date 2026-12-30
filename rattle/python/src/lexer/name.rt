@@ -4,6 +4,7 @@ use crate::lexer::xid::{xid_continue, xid_start};
 
 ghost { use Rattle.seedbed_python.specs.Names as names };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
+ghost { use Rattle.seedbed_python.specs.StringConversion as conversion };
 ghost { from native.List use get_or };
 ghost { from Rattle.core.specs.Text.Str use lowest_after, highest_after };
 ghost { from Rattle.seedbed_python.specs.Utf8 use Decodes };
@@ -133,7 +134,9 @@ fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool
 }
 
 #[total]
-fn conversion_scalar(code: u32, first: u8) -> u8 {
+fn conversion_scalar(code: u32, first: u8) -> u8
+    ensures exact { result ≡ conversion.scalar code first }
+{
     if matches!(
         code,
         0xAA | 0x1D43
@@ -202,7 +205,9 @@ fn conversion_scalar(code: u32, first: u8) -> u8 {
 }
 
 #[total]
-pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize) {
+pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize)
+    ensures exact { result ≡ conversion.letter source.now start }
+{
     let first = byte_at(source, start);
     if first < 0x80 {
         return (first, 1);
