@@ -15,7 +15,7 @@
 | Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
 | Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | Open | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
 | Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | Open | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
-| Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | Open | Equivalence to each tree step, error and final result, bound on rows emitted | Multiplication inside addition, repeated addition, semicolon and malformed span |
+| Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | `initial::parser::transition` | [Exact mode, rows and errors](../lean/Proofs/PHP/Transition.lean), equivalence to each tree step and row count bound | Multiplication inside addition, repeated addition, semicolon, malformed spans and missing operands |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
@@ -43,6 +43,9 @@ The compact parser needs only the phase and at most two pending operator offsets
 It emits the pending addition when it sees the next plus or terminator. A pending
 addition reserves one row. Each step needs at most one new row after accounting
 for this reservation, even when the terminator emits both an addition and an echo.
+The Rust transition consumes one projected terminal, with an explicit start
+offset, and emits zero, one or two rows. A row uses at most three machine words.
+The proof also covers malformed spans, including reversed offsets.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,

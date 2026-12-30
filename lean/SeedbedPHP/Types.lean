@@ -20,8 +20,48 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::initial::parser::Row]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 3:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Row where
+| Html : Std.Usize → Std.Usize → initial.parser.Row
+| Empty : Std.Usize → Std.Usize → initial.parser.Row
+| Header : Std.Usize → Std.Usize → initial.parser.Row
+| Number : Std.Usize → initial.parser.Row
+| Times : Std.Usize → Std.Usize → initial.parser.Row
+| Add : Std.Usize → initial.parser.Row
+| Echo : Std.Usize → Std.Usize → initial.parser.Row
+
+/-- [seedbed_php::initial::parser::Mode]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 13:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Mode where
+| Top : initial.parser.Mode
+| Operand : Option Std.Usize → Option Std.Usize → initial.parser.Mode
+| Value : Option Std.Usize → initial.parser.Mode
+
+/-- [seedbed_php::initial::parser::Emit]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 19:0-23:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Emit where
+| Zero : initial.parser.Emit
+| One : initial.parser.Row → initial.parser.Emit
+| Two : initial.parser.Row → initial.parser.Row → initial.parser.Emit
+
+/-- [seedbed_php::initial::parser::Expected]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 25:0-29:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Expected where
+| Statement : initial.parser.Expected
+| Integer : initial.parser.Expected
+| OperatorOrEnd : initial.parser.Expected
+
 /-- [seedbed_php::initial::Kind]
-    Source: 'crates/seedbed_php/src/initial.rs', lines 6:0-18:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 8:0-20:1
     Visibility: public -/
 @[discriminant isize]
 inductive initial.Kind where
@@ -38,7 +78,7 @@ inductive initial.Kind where
 | Eof : initial.Kind
 
 /-- [seedbed_php::initial::Token]
-    Source: 'crates/seedbed_php/src/initial.rs', lines 20:0-23:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 22:0-25:1
     Visibility: public -/
 structure initial.Token where
   kind : initial.Kind

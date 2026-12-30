@@ -3,6 +3,8 @@ use alloc::vec::Vec;
 use crate::whitespace::space;
 use crate::{Opening, closing_width, html_end, opening, read_byte, whitespace_end};
 
+pub mod parser;
+
 pub enum Kind {
     Html,
     OpenTag,

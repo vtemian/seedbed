@@ -1,5 +1,5 @@
 import Proofs.PHP.Scan
-import Spec.PHP.Transition
+import Proofs.PHP.Transition
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -94,6 +94,23 @@ theorem coverage.scan : ∀ src : Slice U8,
     initial.scan src ⦃ r => r.map initial.specTokens = Spec.PHP.Initial.scan (specSource src) 0 false ⦄ :=
   @initial.scan_spec
 
+open initial.parser in
+theorem coverage.single : ∀ (start stop : Usize),
+    single start stop ⦃ r => r = decide (stop.val = start.val + 1) ⦄ :=
+  @single_spec
+
+open initial.parser in
+theorem coverage.after_value : ∀ (plus : Option Usize) (start : Usize) (t : initial.Token),
+    after_value plus start t ⦃ r => specTransition r =
+      Spec.PHP.Initial.transition (.value (plus.map (·.val))) (initial.specToken start.val t) ⦄ :=
+  @after_value_spec
+
+open initial.parser in
+theorem coverage.transition : ∀ (m : Mode) (start : Usize) (t : initial.Token),
+    transition m start t ⦃ r => specTransition r =
+      Spec.PHP.Initial.transition (specMode m) (initial.specToken start.val t) ⦄ :=
+  @transition_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -127,7 +144,10 @@ run_cmd do
       (``initial.next_inside, ``coverage.next_inside, `Proofs.PHP.Inside),
       (``initial.next_token, ``coverage.next_token, `Proofs.PHP.Scan),
       (``initial.script_after, ``coverage.script_after, `Proofs.PHP.Scan),
-      (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan)] do
+      (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan),
+      (``initial.parser.single, ``coverage.single, `Proofs.PHP.Transition),
+      (``initial.parser.after_value, ``coverage.after_value, `Proofs.PHP.Transition),
+      (``initial.parser.transition, ``coverage.transition, `Proofs.PHP.Transition)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin

@@ -21,6 +21,135 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::initial::parser::single]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 31:0-33:1 -/
+def initial.parser.single
+  (start : Std.Usize) (stop : Std.Usize) : Result Bool := do
+  if stop > start
+  then let i ← stop - start
+       ok (i = 1#usize)
+  else ok false
+
+/-- [seedbed_php::initial::parser::after_value]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 35:0-66:1 -/
+def initial.parser.after_value
+  (plus : Option Std.Usize) (start : Std.Usize) (token : initial.Token) :
+  Result (core.result.Result (initial.parser.Mode × initial.parser.Emit)
+    initial.parser.Expected)
+  := do
+  match token.kind with
+  | initial.Kind.Html =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.OpenTag =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.EchoTag =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.CloseTag =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Whitespace =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Echo =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Integer =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Plus =>
+    let b ← initial.parser.single start token.stop
+    if b
+    then
+      match plus with
+      | none =>
+        ok (core.result.Result.Ok (initial.parser.Mode.Operand (some start)
+          none, initial.parser.Emit.Zero))
+      | some op =>
+        ok (core.result.Result.Ok (initial.parser.Mode.Operand (some start)
+          none, initial.parser.Emit.One (initial.parser.Row.Add op)))
+    else ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Star =>
+    let b ← initial.parser.single start token.stop
+    if b
+    then
+      ok (core.result.Result.Ok (initial.parser.Mode.Operand plus (some start),
+        initial.parser.Emit.Zero))
+    else ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Semicolon =>
+    match plus with
+    | none =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.One (initial.parser.Row.Echo start token.stop)))
+    | some op =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.Two (initial.parser.Row.Add op)
+        (initial.parser.Row.Echo start token.stop)))
+  | initial.Kind.Eof =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+
+/-- [seedbed_php::initial::parser::transition]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 68:0-99:1
+    Visibility: public -/
+def initial.parser.transition
+  (mode : initial.parser.Mode) (start : Std.Usize) (token : initial.Token) :
+  Result (core.result.Result (initial.parser.Mode × initial.parser.Emit)
+    initial.parser.Expected)
+  := do
+  match mode with
+  | initial.parser.Mode.Top =>
+    match token.kind with
+    | initial.Kind.Html =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.One (initial.parser.Row.Html start token.stop)))
+    | initial.Kind.OpenTag =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.EchoTag =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.CloseTag =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Whitespace =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Echo =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Operand none none,
+        initial.parser.Emit.One (initial.parser.Row.Header start token.stop)))
+    | initial.Kind.Integer =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Plus =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Star =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Semicolon =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.One (initial.parser.Row.Empty start token.stop)))
+    | initial.Kind.Eof =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+  | initial.parser.Mode.Operand plus star =>
+    let b ←
+      match token.kind with
+      | initial.Kind.Html => ok false
+      | initial.Kind.OpenTag => ok false
+      | initial.Kind.EchoTag => ok false
+      | initial.Kind.CloseTag => ok false
+      | initial.Kind.Whitespace => ok false
+      | initial.Kind.Echo => ok false
+      | initial.Kind.Integer => ok true
+      | initial.Kind.Plus => ok false
+      | initial.Kind.Star => ok false
+      | initial.Kind.Semicolon => ok false
+      | initial.Kind.Eof => ok false
+    if b
+    then
+      let b1 ← initial.parser.single start token.stop
+      if b1
+      then
+        match star with
+        | none =>
+          ok (core.result.Result.Ok (initial.parser.Mode.Value plus,
+            initial.parser.Emit.One (initial.parser.Row.Number start)))
+        | some op =>
+          ok (core.result.Result.Ok (initial.parser.Mode.Value plus,
+            initial.parser.Emit.One (initial.parser.Row.Times op start)))
+      else ok (core.result.Result.Err initial.parser.Expected.Integer)
+    else ok (core.result.Result.Err initial.parser.Expected.Integer)
+  | initial.parser.Mode.Value plus =>
+    initial.parser.after_value plus start token
+
 /-- [seedbed_php::tags::byte_is]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
 def tags.byte_is
@@ -148,7 +277,7 @@ def tags.html_end
   tags.html_end_loop source pos
 
 /-- [seedbed_php::initial::next_outside]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 26:0-47:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 28:0-49:1
     Visibility: public -/
 def initial.next_outside
   (source : Slice Std.U8) (pos : Std.Usize) : Result initial.Token := do
@@ -200,7 +329,7 @@ def tags.closing_width
   else ok none
 
 /-- [seedbed_php::initial::boundary]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 49:0-58:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 51:0-60:1 -/
 def initial.boundary
   (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
   let i := Slice.len source
@@ -225,13 +354,13 @@ def initial.boundary
         ok (core.option.Option.is_some o)
 
 /-- [seedbed_php::initial::letter]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 60:0-62:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 62:0-64:1 -/
 def initial.letter (byte : Std.U8) (lower : Std.U8) : Result Bool := do
   let i ← lift (byte ||| 32#u8)
   ok (i = lower)
 
 /-- [seedbed_php::initial::echo_word]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 64:0-72:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 66:0-74:1 -/
 def initial.echo_word
   (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
   let i := Slice.len source
@@ -257,7 +386,7 @@ def initial.echo_word
       ok (((b && b1) && b2) && b3)
 
 /-- [seedbed_php::initial::echo_keyword]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 75:0-77:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 77:0-79:1
     Visibility: public -/
 def initial.echo_keyword
   (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
@@ -279,7 +408,7 @@ def read_byte
   else ok none
 
 /-- [seedbed_php::initial::paired]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 79:0-84:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 81:0-86:1 -/
 def initial.paired
   (source : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) : Result Bool := do
   let o ← read_byte source pos
@@ -290,7 +419,7 @@ def initial.paired
                  else ok (next = 61#u8)
 
 /-- [seedbed_php::initial::digit]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 90:0-92:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 92:0-94:1 -/
 def initial.digit (byte : Std.U8) : Result Bool := do
   if 48#u8 <= byte
   then if byte <= 57#u8
@@ -325,7 +454,7 @@ def whitespace.whitespace_end
   whitespace.whitespace_end_loop source pos
 
 /-- [seedbed_php::initial::next_inside]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 95:0-138:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 97:0-140:1
     Visibility: public -/
 def initial.next_inside
   (source : Slice Std.U8) (pos : Std.Usize) :
@@ -388,7 +517,7 @@ def initial.next_inside
       ok (some { kind := initial.Kind.CloseTag, stop := i1 })
 
 /-- [seedbed_php::initial::next_token]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 140:0-146:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 142:0-148:1 -/
 def initial.next_token
   (source : Slice Std.U8) (pos : Std.Usize) (script : Bool) :
   Result (Option initial.Token)
@@ -399,7 +528,7 @@ def initial.next_token
        ok (some t)
 
 /-- [seedbed_php::initial::script_after]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 148:0-161:1 -/
+    Source: 'crates/seedbed_php/src/initial.rs', lines 150:0-163:1 -/
 def initial.script_after (kind : initial.Kind) : Result Bool := do
   match kind with
   | initial.Kind.Html => ok false
@@ -415,7 +544,7 @@ def initial.script_after (kind : initial.Kind) : Result Bool := do
   | initial.Kind.Eof => ok true
 
 /-- [seedbed_php::initial::scan]: loop 0:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 169:4-178:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 171:4-180:1
     Visibility: public -/
 @[rust_loop]
 def initial.scan_loop
@@ -437,7 +566,7 @@ def initial.scan_loop
 partial_fixpoint
 
 /-- [seedbed_php::initial::scan]:
-    Source: 'crates/seedbed_php/src/initial.rs', lines 165:0-178:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 167:0-180:1
     Visibility: public -/
 @[reducible]
 def initial.scan
