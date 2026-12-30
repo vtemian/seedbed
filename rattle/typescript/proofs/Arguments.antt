@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.AssertionGrammarResult as assertion-grammar
 use Rattle.seedbed_typescript.specs.DocFunctionResult as doc-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
+use Rattle.seedbed_typescript.specs.TupleValueResult as tuple-value
 use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
 use Rattle.seedbed_typescript.specs.TupleResult as tuple-result
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
@@ -1108,6 +1109,26 @@ pub parser-types-parse_tuple_type-returns-clause-choice :
 parser-types-parse_tuple_type-returns-clause-choice known =
     let d = parser-types-parse_tuple_type-returns-clause-derivation known in
     tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice known)
+
+pub parser-types-parse_tuple_type-returns-then-eat-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-then-eat-clause-grammar-goal
+parser-types-parse_tuple_type-returns-then-eat-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-then-eat-clause-choice known)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-grammar-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice known)
+
+pub parser-types-parse_tuple_type-returns-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-clause-grammar-goal
+parser-types-parse_tuple_type-returns-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-clause-choice known)
 
 pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice :
     needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice-goal

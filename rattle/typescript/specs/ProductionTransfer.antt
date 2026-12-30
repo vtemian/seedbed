@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ℕ, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Exact, Stable, Verified
+
+abbrev pub Same : Rule → Rule → Type 0
+Same left right = (cap : ℕ) (b : Parser) (r : Step) → left cap b r ↔ right cap b r
+
+abbrev pub Result : Rule → ℕ → Parser → Step → Type 0 → Type 0
+Result spec cap b r room =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ spec cap c s)) ×
+    (Clear r → Stable spec cap b r) × (room → Clear r)
+
+pub transport : (left right : Rule) → Same left right →
+    {cap : ℕ} {b : Parser} {r : Step} {room : Type 0} → Verified left cap b r room → Result right cap b r room
+transport left right same {cap} {b} {r} proof =
+    let at : (n : ℕ) → Exact left n b r → Exact right n b r =
+        λ n d. ((same n b r).0 d.0, λ c s h. d.1 c s ((same n c s).1 h)) in
+    let exact = at cap proof.0 in
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) exact.0, exact.1 c s),
+     λ clear.
+        let stable = proof.1 clear in
+        (λ hi le. at hi (stable.0 hi le),
+         λ limit c s ok d. stable.1 limit c s ok ((same limit c s).1 d)),
+     proof.2)

@@ -186,6 +186,7 @@ pub mod VariableStatementAgreement
 pub mod VariableLoop
 pub mod ValueLaw
 pub mod ProductionLaw
+pub mod ProductionTransfer
 pub mod AnnotationProduction
 pub mod AssertionProduction
 pub mod AssertionResult
@@ -573,6 +574,9 @@ pub mod TypeDeclarationResult
 pub mod EnumGrammar
 pub mod EnumCorrespondence
 pub mod EnumResult
+pub mod TupleValueGrammar
+pub mod TupleValueCorrespondence
+pub mod TupleValueResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar
