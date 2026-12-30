@@ -30,6 +30,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus rules-graph rules-contracts bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage
 .PHONY: translate-css verify-css verify-css-translation css-tools css-tokens
@@ -59,6 +60,7 @@ test:
 	$(PYTHON) -m unittest discover -s tools/typescript
 	node tools/typescript/probe_audit.mjs
 	node tools/typescript/probe_fixtures.mjs
+	node tools/typescript/javascript/probe_test262.mjs
 	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 core:
@@ -115,6 +117,11 @@ ast:
 corpus-tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
 	$(PYTHON) tools/corpus_tokens.py
+
+js-test262:
+	@test -n "$(TEST262)" || { echo "set TEST262 to a clean test262 checkout"; exit 1; }
+	cargo build --quiet --locked --release --package seedbed_typescript --example ts_scan
+	node tools/typescript/javascript/test262.mjs "$(TEST262)" "$(JS_REPORT)"
 
 ts-corpus:
 	@test -n "$(TS_CORPUS)" || { echo "set TS_CORPUS to a folder of TypeScript files"; exit 1; }
