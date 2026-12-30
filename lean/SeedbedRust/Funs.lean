@@ -250,4 +250,82 @@ def input.read_character
           else ok (core.result.Result.Ok (some (value, next)))
       else ok (core.result.Result.Ok (some (value, next)))
 
+/-- [seedbed_rust::whitespace::whitespace]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
+def whitespace.whitespace (value : Std.U32) : Result Bool := do
+  if 9#u32 <= value
+  then
+    if value <= 13#u32
+    then ok true
+    else
+      match value with
+      | 32#uscalar => ok true
+      | 133#uscalar => ok true
+      | _ =>
+        if 8206#u32 <= value
+        then
+          if value <= 8207#u32
+          then ok true
+          else
+            if 8232#u32 <= value
+            then if value <= 8233#u32
+                 then ok true
+                 else ok false
+            else ok false
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+  else
+    match value with
+    | 32#uscalar => ok true
+    | 133#uscalar => ok true
+    | _ =>
+      if 8206#u32 <= value
+      then
+        if value <= 8207#u32
+        then ok true
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+      else
+        if 8232#u32 <= value
+        then if value <= 8233#u32
+             then ok true
+             else ok false
+        else ok false
+
+/-- [seedbed_rust::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 9:4-14:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) : Result Std.Usize := do
+  let r ← input.read_character src pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok pos
+    | some p =>
+      let (value, next) := p
+      let b ← whitespace.whitespace value
+      if b
+      then whitespace.whitespace_end_loop next src
+      else ok pos
+  | core.result.Result.Err _ => ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 8:0-16:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop pos src
+
 end seedbed_rust

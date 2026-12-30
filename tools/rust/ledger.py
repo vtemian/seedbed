@@ -10,7 +10,7 @@ FIELDS = ("specification", "implementation", "proof", "tests")
 HEADER = "\t".join(("id", *FIELDS))
 EMPTY = ("-",) * len(FIELDS)
 HELPERS = ["helper.read_byte", "helper.tail_byte", "helper.continuation", "helper.second_allowed",
-           "helper.decode_at"]
+           "helper.decode_at", "helper.whitespace_end_loop", "helper.whitespace_end"]
 INPUT = ["input.encoding.utf8", "input.encoding.invalid", "input.byte-order-mark",
          "input.crlf", "input.shebang.removal", "input.tokenization"]
 

@@ -3,6 +3,7 @@ import Proofs.Rust.Input
 import Proofs.Rust.Source
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
+import Proofs.Rust.Whitespace
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -53,6 +54,20 @@ theorem coverage.read_character : ∀ (src : Slice U8) (pos : Usize),
       input.specCharacter r = Spec.Rust.readCharacter (specSource src) pos.val ⦄ :=
   @input.read_character_spec
 
+theorem coverage.whitespace : ∀ (value : U32),
+    whitespace.whitespace value ⦃ r => r = Spec.Rust.whitespace value.val ⦄ :=
+  @whitespace.whitespace_spec
+
+theorem coverage.whitespace_end_loop : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.whitespace_end_loop pos src ⦃ r =>
+      r.val = Spec.Rust.whitespaceEnd (specSource src) pos.val ⦄ :=
+  @whitespace.whitespace_end_loop_spec
+
+theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.whitespace_end src pos ⦃ r =>
+      r.val = Spec.Rust.whitespaceEnd (specSource src) pos.val ⦄ :=
+  @whitespace.whitespace_end_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -98,8 +113,18 @@ def evidence : List Evidence := [
      "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩,
   ⟨"CHAR.1", ``Spec.Rust.readCharacter,
     some ⟨``input.read_character, `Proofs.Rust.Character, ``coverage.read_character⟩,
-    ["input::tests::normalized_scalars_keep_original_offsets"]⟩
-]
+    ["input::tests::normalized_scalars_keep_original_offsets"]⟩,
+  ⟨"helper.whitespace_end_loop", ``Spec.Rust.whitespaceEnd,
+    some ⟨``whitespace.whitespace_end_loop, `Proofs.Rust.Whitespace, ``coverage.whitespace_end_loop⟩,
+    ["whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input"]⟩,
+  ⟨"helper.whitespace_end", ``Spec.Rust.whitespaceEnd,
+    some ⟨``whitespace.whitespace_end, `Proofs.Rust.Whitespace, ``coverage.whitespace_end⟩,
+    ["whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input",
+     "whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
+] ++ (List.range 11).map fun i =>
+  ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
+    some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
+    ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
 
 open Lean in
 run_cmd do
@@ -125,6 +150,18 @@ run_cmd do
       unless aux.safety == .partial && aux.type.eqv d.type do
         throwError "Unexpected recursion implementation for {fn}"
       implemented := implemented.insert aux.name
+    if let some info := Elab.PartialFixpoint.eqnInfoExt.find? env fn then
+      if let some eqn := info.fixEq? then
+        let packed := info.declNameNonRec
+        unless (d.value.find? (·.isConstOf packed)).isSome do
+          throwError "Expected {fn} to use its packed recursion definition"
+        let .thmInfo fixEq ← getConstInfo eqn | throwError "Missing equation for {packed}"
+        for aux in [packed, packed ++ `_functional] do
+          checkModule aux `SeedbedRust.Funs
+          let .defnInfo a ← getConstInfo aux | throwError "Expected definition for {aux}"
+          unless a.safety == .safe && (fixEq.type.find? (·.isConstOf aux)).isSome do
+            throwError "Unexpected recursion definition {aux}"
+          implemented := implemented.insert aux
     let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
     let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
     for decl in [fn, entry.spec] do
