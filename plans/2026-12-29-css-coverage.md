@@ -25,7 +25,11 @@ byte policy, recovery decisions and later grammar layers.
 | Body row kinds and ranges | `Spec.CSS.ValidBodyRow` | `valid_body_row` | `boundary_spec`, `shape_spec`, `valid_body_row_spec` | Byte gaps, bounds, trailer kinds, empty values and zero-width wrappers |
 | Body prefix and subtree boundaries | `Spec.CSS.BodyPrefix` | `check_body` | `Layout.children`, `children_spec`, `check_body_spec` | Crossing intervals that pass local checks, invalid indices, wide and deep forests |
 | Structural validation | `Spec.CSS.File` | `check` | `check_spec`, `File.interpret`, `File.trailer` | Empty and recovered files, duplicate and missing trailer rows, uncovered suffix, invalid ranges |
-| Components, rules and declarations | Open | Open | Open | Open |
+| Component boundaries | `Spec.CSS.componentEnds`, `componentEnd` | `component_links`, `component_end` | `componentEnd_bounds`, `Pairing.Represents.opening`, `plain`, `closing`, `component_links_spec`, `component_end_spec` | Mismatches, implicit closes, balanced groups, 4,096 unfinished groups and out-of-range queries |
+| Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
+| Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
+| Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
+| Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
 
@@ -187,3 +191,63 @@ The checker sees the byte count and rows. It cannot verify token
 spellings or decide whether a recovered file is valid CSS. The proofs
 that a raw parse always passes and that its leaves correspond to the
 input stream remain open.
+
+## Component boundaries
+
+The specification processes tokens in order with a stack of pending
+openers and expected closers. A function opens a parenthesized group.
+A matched opener points just past its closer. An unmatched opener
+points to the end of the token list. All other tokens, including
+mismatched closers, point to the following index. Lean proves every
+endpoint advances and stays within the list.
+
+For example, in `f([)])` the first closing parenthesis leaves the
+bracket open. The next two tokens close the bracket and function.
+In `f([)]` the function stays open until EOF.
+
+The representation proof relates this stack to a single table. Each
+pending opener holds its parent's index or the list length if outermost.
+Closing it replaces the parent index with a forward jump. Decoding the
+table yields the specified boundaries after each of the three operations.
+
+`component_links` builds the table in one pass with one `usize` per
+token and no separate stack. Its translation proof covers arbitrary
+token slices. `component_end` reads an endpoint by token index, returning
+the list length for an out-of-range query. As for tokenization, the
+vector must fit and allocation must succeed.
+
+## Declaration lookahead
+
+`is_important` checks a possible priority starting at a token index.
+The delimiter must be a literal exclamation mark followed by a decoded
+identifier spelling `important` with ASCII case ignored. Trivia may
+separate the tokens or follow the name. The next significant token
+must be a semicolon, closing brace or EOF. Reaching the end of the
+slice also suffices. The specification uses the length of the longest
+trivia prefix. Rust skips that prefix only after finding a bang, then
+again after matching the word. The caller must choose the correct
+component depth before asking about priority.
+
+`declaration_head` looks for an identifier followed by a colon across
+trivia. The result gives the colon's token index and whether the name
+starts with two decoded hyphens. Both must fit entirely inside the name,
+including any whitespace consumed by a hex escape. For example,
+`-\2dx` starts with two hyphens, while the `a` in `-\2da` extends the
+escape. The index is strictly after the identifier and within the slice.
+A head alone leaves `b:hover{}` ambiguous until the caller checks the
+surrounding block and the top-level components following the colon.
+
+`classify` runs at the first significant token of an item. Use the
+component table built from that same token slice. An at-keyword starts
+an at-rule at either level. At stylesheet level a custom head starts an
+invalid item and other heads start qualified rules. Inside a rule block,
+custom heads start declarations. For other heads the classifier jumps
+over component values up to the first brace block or item end. A brace
+block makes this a nested qualified rule unless the block alone supplies
+the entire value, ignoring trivia and a possible final priority. This
+follows [CSS Syntax §§5.5.3–6](https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/#consume-qualified-rule)
+before property or selector grammar checks.
+
+The jump loop terminates even for an unrelated table. With matching
+inputs, `firstBrace_step` proves that every nonterminal component
+other than a brace advances the search to its specified endpoint.
