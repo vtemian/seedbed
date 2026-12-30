@@ -3,23 +3,25 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles
 
-theorem bs_len (state : Lexer) (hd : state.depth.val ≤ state.brackets.val.length) :
+theorem bs_len (state : Lexer compact) (hd : state.depth.val ≤ state.brackets.val.length) :
     (state.brackets.val.take state.depth.val).length = state.depth.val := by
   rw [List.length_take]
   exact Nat.min_eq_left hd
 
-theorem depth_stack (state : Lexer) (hs : StackInv state) :
+theorem depth_stack (state : Lexer compact) (hs : StackInv state) :
     depth (stack state) = state.depth.val := by
   rw [stack, depth_build _ _ hs.2.2.2.2.2.1, bs_len state hs.1]
 
-theorem open_strings_stack (state : Lexer) :
+theorem open_strings_stack (state : Lexer compact) :
     open_strings (stack state) = min state.context_levels.val state.contexts.val.length := by
   rw [stack, open_strings_build, live, List.length_reverse, List.length_take, Nat.min_comm]
 
-theorem top_ctx (state : Lexer) (hs : StackInv state) (c : Context) (cs : List Context)
+theorem top_ctx (state : Lexer compact) (hs : StackInv state) (c : Context) (cs : List Context)
     (hL : live state = c :: cs) :
     Ctx c ∧ c.depth.val ≤ state.depth.val ∧ (∀ d ∈ cs, d.part = .Field) ∧
       (∀ b ∈ (state.brackets.val.take state.depth.val).take c.depth.val |>.drop (c.depth.val - c.fields.val),
@@ -32,7 +34,7 @@ theorem top_ctx (state : Lexer) (hs : StackInv state) (c : Context) (cs : List C
   rw [bs_len state hd] at h2
   exact ⟨h1, h2, h3, h4, h5, htop c rfl⟩
 
-theorem text_context_eq (state : Lexer) (hs : StackInv state) :
+theorem text_context_eq (state : Lexer compact) (hs : StackInv state) :
     text_context state ⦃ o => text_mode (stack state) = o.bind middleOf ∧
       ∀ c, o = some c → (live state).head? = some c ∧ c.part ≠ .Field ∧
         (c.quote.val = 39 ∨ c.quote.val = 34) ⦄ := by
@@ -74,7 +76,7 @@ theorem text_context_eq (state : Lexer) (hs : StackInv state) :
       cases h
       exact ⟨rfl, by simp [hp], hc.1⟩
 
-theorem code_top (state : Lexer) (hs : StackInv state) (hcode : text_mode (stack state) = none) :
+theorem code_top (state : Lexer compact) (hs : StackInv state) (hcode : text_mode (stack state) = none) :
     ∀ c ∈ (live state).head?, c.part = .Field := by
   intro c hc
   cases hL : live state with
@@ -92,7 +94,7 @@ theorem code_top (state : Lexer) (hs : StackInv state) (hcode : text_mode (stack
     unfold middleOf at hcode
     cases hp : c.part <;> rw [hp] at hcode <;> simp_all
 
-theorem strings_closed_eq (state : Lexer)
+theorem strings_closed_eq (state : Lexer compact)
     (hl : state.context_levels.val ≤ state.contexts.val.length) :
     strings_closed state ⦃ r => (match r with
       | .Ok _ => none
@@ -107,7 +109,7 @@ theorem strings_closed_eq (state : Lexer)
     unfold interpolated_string.unterminated
     simp [specErr, interpolatedOf]
 
-theorem head_le (state : Lexer) (hs : StackInv state) :
+theorem head_le (state : Lexer compact) (hs : StackInv state) :
     ∀ c ∈ (live state).head?, c.depth.val ≤ (state.brackets.val.take state.depth.val).length := by
   intro c hc
   cases hL : live state with
@@ -118,13 +120,13 @@ theorem head_le (state : Lexer) (hs : StackInv state) :
     rw [bs_len state hs.1]
     exact (top_ctx state hs c cs hL).2.1
 
-theorem levels_pos (state : Lexer) (c : Context) (cs : List Context) (hL : live state = c :: cs) :
+theorem levels_pos (state : Lexer compact) (c : Context) (cs : List Context) (hL : live state = c :: cs) :
     0 < state.context_levels.val := by
   rcases Nat.eq_zero_or_pos state.context_levels.val with h | h
   · simp [live, h] at hL
   · exact h
 
-theorem live_cons (state : Lexer) (c : Context) (ht : (live state).head? = some c) :
+theorem live_cons (state : Lexer compact) (c : Context) (ht : (live state).head? = some c) :
     ∃ cs, live state = c :: cs := by
   cases hL : live state with
   | nil => rw [hL] at ht; cases ht
@@ -163,7 +165,7 @@ theorem top_not_bracket (c : Context) (s : Interpolated) (rest : Stack) :
     rintro ⟨k, hk⟩
     cases hk
 
-theorem bracket_top (state : Lexer) (hs : StackInv state)
+theorem bracket_top (state : Lexer compact) (hs : StackInv state)
     (hb : ∀ x ∈ (stack state).head?, ∃ k, x = .bracket k) :
     (live state = [] ∧ state.brackets.val.take state.depth.val = []) ∨
       ∃ pre x, state.brackets.val.take state.depth.val = pre ++ [x] ∧
@@ -203,7 +205,7 @@ theorem bracket_top (state : Lexer) (hs : StackInv state)
         | none => simp at hh
         | some y => exact absurd (hb' y hh) (top_not_bracket c _ _ y hh)
 
-theorem field_context_eq (state : Lexer) (hs : StackInv state)
+theorem field_context_eq (state : Lexer compact) (hs : StackInv state)
     (hcode : text_mode (stack state) = none) :
     field_context state ⦃ o => match o with
       | none => ∀ x ∈ (stack state).head?, ∃ k, x = .bracket k
@@ -257,7 +259,7 @@ theorem field_context_eq (state : Lexer) (hs : StackInv state)
         cases hx
         exact ⟨_, rfl⟩
 
-theorem open_eq (state : Lexer) (kind : Spec.TokenKind) (closing : U8) (hs : StackInv state)
+theorem open_eq (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8) (hs : StackInv state)
     (hcode : text_mode (stack state) = none)
     (hk : (kind = .Lpar ∧ closing.val = 41) ∨ (kind = .Lsqb ∧ closing.val = 93) ∨
       (kind = .Lbrace ∧ closing.val = 125))

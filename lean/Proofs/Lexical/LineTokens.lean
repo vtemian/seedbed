@@ -3,6 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical Spec.Lexical.Re Proofs.Lexical.Re Proofs.Lexical.Strings Proofs.Lexical.Middles
 open seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv depth_stack)
@@ -57,7 +59,7 @@ theorem comments_at (s : List Nat) (i : Nat) (h : s.getD i 0 = 35) :
   rw [drop_cons_getD s i g, h, comments_eq, longest_seq_char_cons, longest_star_char]
   rfl
 
-theorem lex_comment_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_comment_eq (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hi : IndentInv state) (hroom : state.tokens.val.length < Usize.max)
     (hc : (specSrc source).getD state.pos.val 0 = 35) :
     lex_comment source state ⦃ st =>
@@ -74,7 +76,7 @@ theorem lex_comment_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
   refine ⟨?_, hs, hi⟩
   simp only [abs, comment, hstop, Option.getD_some, State.mk.injEq]
   refine ⟨by rw [he]; scalar_tac, by trivial, by trivial, by trivial, by trivial, ?_⟩
-  simp only [specToks, hv, List.map_append, List.map_cons, List.map_nil, specTok, he]
+  simp only [specPacked, hv, List.map_append, List.map_cons, List.map_nil, specTok, he]
   congr 3
   scalar_tac
 
@@ -89,14 +91,14 @@ theorem newline_stop (s : List Nat) (i : Nat) (h : line_end (s.getD i 0) = true)
   · simp only [h1, and_self, ↓reduceIte, Option.getD_some]
   · simp only [h1, h, ↓reduceIte, Option.getD_some]
 
-theorem logical_eq (state : Lexer) (hs : StackInv state) :
+theorem logical_eq (state : Lexer compact) (hs : StackInv state) :
     logical_lines (stack state) state.line_has_token =
       if state.depth.val = 0 ∧ state.line_has_token = true then .Newline
       else .NonLogicalNewline := by
   simp only [logical_lines, implicit_joining, depth_stack state hs]
   by_cases h : state.depth.val = 0 <;> cases h2 : state.line_has_token <;> simp [h]
 
-theorem lex_newline_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_newline_eq (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hi : IndentInv state) (hroom : state.tokens.val.length < Usize.max)
     (hl : line_end ((specSrc source).getD state.pos.val 0) = true) :
     lex_newline source state ⦃ st =>
@@ -121,7 +123,7 @@ theorem lex_newline_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
     refine ⟨?_, hs, hi⟩
     simp only [abs, newline_token, hst, ← hw, State.mk.injEq]
     refine ⟨by rw [he], by trivial, by trivial, by trivial, by trivial, ?_⟩
-    simp only [specToks, hv, List.map_append, List.map_cons, List.map_nil, specTok, he, hk]
+    simp only [specPacked, hv, List.map_append, List.map_cons, List.map_nil, specTok, he, hk]
     simp_all
 
 theorem blank_past (s : List Nat) (i : Nat) (h : s.length ≤ i) : blank_lines s i = true := by

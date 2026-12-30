@@ -4,8 +4,10 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer
 
-def emitName (source : Slice U8) (state : Lexer) :
-    Result (core.result.Result Unit error.LexError × Lexer) := do
+variable {compact : Bool}
+
+def emitName (source : Slice U8) (state : Lexer compact) :
+    Result (core.result.Result Unit error.LexError × Lexer compact) := do
   let r ← name.lex_name source state.pos
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
@@ -18,8 +20,8 @@ def emitName (source : Slice U8) (state : Lexer) :
       Unit (core.convert.FromSame error.LexError) residual
     ok (r1, state)
 
-def emitNumber (source : Slice U8) (state : Lexer) :
-    Result (core.result.Result Unit error.LexError × Lexer) := do
+def emitNumber (source : Slice U8) (state : Lexer compact) :
+    Result (core.result.Result Unit error.LexError × Lexer compact) := do
   let r ← number.lex_number source state.pos
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
@@ -31,7 +33,7 @@ def emitNumber (source : Slice U8) (state : Lexer) :
       Unit (core.convert.FromSame error.LexError) residual
     ok (r1, state)
 
-theorem emitName_ascii (source : Slice U8) (state : Lexer) (byte : U8)
+theorem emitName_ascii (source : Slice U8) (state : Lexer compact) (byte : U8)
     (hi : Slice.index_usize source state.pos = ok byte)
     (hlo : byte < 128#u8) (hn : cursor.is_name_start byte = ok true) :
     emitName source state = (do
@@ -44,8 +46,8 @@ theorem emitName_ascii (source : Slice U8) (state : Lexer) (byte : U8)
     core.convert.num.FromUsizeBool.from, show (1#usize) ≠ 0#usize by decide,
     Aeneas.Std.bind_assoc, core.result.Result.Insts.CoreOpsTry.branch]
 
-def dispatchToken (source : Slice U8) (state : Lexer) (byte : U8) :
-    Result (core.result.Result Unit error.LexError × Lexer) := do
+def dispatchToken (source : Slice U8) (state : Lexer compact) (byte : U8) :
+    Result (core.result.Result Unit error.LexError × Lexer compact) := do
   let n ← name.starts_name byte
   if n then
     let flag ← string.prefix_letter byte
@@ -81,7 +83,7 @@ private theorem ascii_start (byte : U8)
   · subst byte
     rfl
 
-private theorem digit_start (source : Slice U8) (state : Lexer) (byte : U8)
+private theorem digit_start (source : Slice U8) (state : Lexer compact) (byte : U8)
     (hi : Slice.index_usize source state.pos = ok byte)
     (h1 : 48#u8 ≤ byte) (h2 : byte ≤ 57#u8) :
     dispatchToken source state byte = emitNumber source state := by
@@ -98,7 +100,7 @@ private theorem unicode_prefix (byte : U8) (hu : byte ≥ 128#u8) :
   unfold string.prefix_letter
   split <;> first | rfl | exact absurd hu (by decide)
 
-private theorem fallback (source : Slice U8) (state : Lexer) (byte : U8)
+private theorem fallback (source : Slice U8) (state : Lexer compact) (byte : U8)
     (hi : Slice.index_usize source state.pos = ok byte)
     (hd : ¬(48#u8 ≤ byte ∧ byte ≤ 57#u8)) (h46 : byte ≠ 46#u8) (h35 : byte ≠ 35#u8)
     (h10 : byte ≠ 10#u8) (h13 : byte ≠ 13#u8) (h34 : byte ≠ 34#u8) (h39 : byte ≠ 39#u8)
@@ -122,7 +124,7 @@ private theorem fallback (source : Slice U8) (state : Lexer) (byte : U8)
     string.is_quote, h39, h34, decide_false, number.starts_number, hi, hn', h46, h35,
     cursor.is_line_end, h10, h13]
 
-private theorem ascii_dispatch (source : Slice U8) (state : Lexer) (byte : U8)
+private theorem ascii_dispatch (source : Slice U8) (state : Lexer compact) (byte : U8)
     (hi : Slice.index_usize source state.pos = ok byte)
     (h : 97#u8 ≤ byte ∧ byte ≤ 122#u8 ∨ 65#u8 ≤ byte ∧ byte ≤ 90#u8 ∨ byte = 95#u8) :
     dispatchToken source state byte = (do
@@ -148,7 +150,7 @@ private theorem if_range {α : Type} (a b c : U8) (x y : α) :
     (if a ≤ b then if b ≤ c then x else y else y) = (if a ≤ b ∧ b ≤ c then x else y) := by
   by_cases h : a ≤ b <;> simp [h]
 
-theorem lex_token_step (source : Slice U8) (state : Lexer) (hlt : state.pos.val < source.length) :
+theorem lex_token_step (source : Slice U8) (state : Lexer compact) (hlt : state.pos.val < source.length) :
     lex_token source state = (do
       let byte ← Slice.index_usize source state.pos
       dispatchToken source state byte) := by

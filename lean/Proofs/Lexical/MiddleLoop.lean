@@ -140,7 +140,8 @@ theorem stops_spec (m : Spec.Lexical.Middle) (hq : QuoteOk m) (named : Bool) (w 
 
 theorem scan_text_loop_eq (source : Slice U8) (c : Context) (m : Spec.Lexical.Middle)
     (hm : middleOf c = some m) (hq : QuoteOk m) (pos : Usize) (named : Bool) :
-    scan_text_loop source c pos named ⦃ r => specEnd r = scan m (specSrc source) pos.val named ⦄ := by
+    scan_text_loop source c pos named ⦃ r =>
+      specEnd r = Proofs.Lexical.Middles.scan m (specSrc source) pos.val named ⦄ := by
   have hop : m.string.opening = c.opening.val := by rw [(middle_facts c m hm).1]; rfl
   unfold scan_text_loop unterminated
   dsimp only

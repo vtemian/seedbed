@@ -3,10 +3,12 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles
 
-theorem open_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
+theorem open_field_eq (state : Lexer compact) (c : Context) (hs : StackInv state)
     (ht : (live state).head? = some c) (hp : c.part ≠ .Field)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
     interpolated_string.open_field state c ⦃ r =>
@@ -64,7 +66,7 @@ theorem open_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
       have hlive1 : live st1 = live state := by
         unfold live
         rw [g5, g6]
-      have hlive2 : live { st1 with contexts := v } =
+      have hlive2 : @live compact { st1 with contexts := v } =
           { c with depth := st1.depth, fields := f, part := .Field } :: cs := by
         unfold live
         dsimp only
@@ -104,7 +106,7 @@ theorem open_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
       simp only [Std.bind_tc_ok, Std.bind_ok, WP.spec_ok]
       rfl
 
-theorem close_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
+theorem close_field_eq (state : Lexer compact) (c : Context) (hs : StackInv state)
     (ht : (live state).head? = some c) (hp : c.part ≠ .Text) (hd : c.depth = state.depth)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
     interpolated_string.close_field state c ⦃ r => Moves state (afterLex r)
@@ -165,7 +167,7 @@ theorem close_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
     · next hf1 =>
       step with replace_top_eq st1 _ hl1 h01 as ⟨st2, v, hst2, hv1, hv2⟩
       subst hst2
-      have hlive2 : live { st1 with contexts := v } =
+      have hlive2 : @live compact { st1 with contexts := v } =
           { c with depth := st1.depth, fields := 0#usize, part := .Text } :: cs := by
         unfold live
         dsimp only
@@ -195,7 +197,7 @@ theorem close_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
       step as ⟨g, hg⟩
       step with replace_top_eq st1 _ hl1 h01 as ⟨st2, v, hst2, hv1, hv2⟩
       subst hst2
-      have hlive2 : live { st1 with contexts := v } =
+      have hlive2 : @live compact { st1 with contexts := v } =
           { c with depth := st1.depth, fields := g, part := .ResumedSpec } :: cs := by
         unfold live
         dsimp only

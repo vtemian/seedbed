@@ -113,7 +113,7 @@ impl PackedTokens {
 #[cfg(test)]
 mod tests {
     use super::{PackedTokens, TextRange, Token, TokenKind, TokenRow};
-    use crate::tokenize;
+    use crate::{tokenize, tokenize_packed};
 
     fn round_trip(tokens: &[Token], rows: usize) {
         let packed = PackedTokens::from_tokens(tokens);
@@ -142,10 +142,16 @@ mod tests {
     fn twelve_byte_rows_preserve_trivia_and_empty_ranges() {
         assert_eq!(size_of::<TokenRow>(), 12);
         round_trip(&[], 0);
-        let Ok(tokens) = tokenize(b"\xef\xbb\xbfif x:\n    y = (\n        1 # note\n    )") else {
+        let source = b"\xef\xbb\xbfif x:\n    y = (\n        1 # note\n    )";
+        let Ok(tokens) = tokenize(source) else {
             panic!("lex error");
         };
         round_trip(&tokens, tokens.len());
+        let Ok(direct) = tokenize_packed(source) else {
+            panic!("packed lex error");
+        };
+        assert_eq!(direct.rows.len(), tokens.len());
+        assert_eq!(direct.wide.capacity(), 0);
     }
 
     fn name(start: usize, end: usize) -> Token {

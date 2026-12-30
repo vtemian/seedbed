@@ -3,6 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles seedbed_python.parser Proofs.Lexical.Strings
 
@@ -44,7 +46,7 @@ theorem quoted_none (st : Stack) (s : List Nat) (i : Nat)
     cases ht : tstringprefix.accepts (string_prefix (s.drop i)) <;>
     simp only [hf, ht, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at h ⊢
 
-theorem lex_quoted_stack (source : Slice U8) (state : Lexer) (quote_at : Usize) (pfx : U8)
+theorem lex_quoted_stack (source : Slice U8) (state : Lexer compact) (quote_at : Usize) (pfx : U8)
     (hs : StackInv state) (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hsize : source.length + 3 ≤ Usize.max)
     (hpre : string.scan_prefix source state.pos = ok (quote_at, pfx))

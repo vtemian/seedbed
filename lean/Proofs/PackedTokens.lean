@@ -23,6 +23,10 @@ theorem empty_eq (capacity : Usize) (compact : Bool) :
 @[simp]
 theorem empty_val : emptyTokens.val = [] := rfl
 
+theorem empty_room : emptyTokens.val.length < Usize.max := by
+  rw [empty_val]
+  scalar_tac
+
 def Wide : List token.Token → Prop
   | [] => True
   | t :: _ => U32.max < t.range.start.val ∨ U32.max < t.range.«end».val

@@ -3,6 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical Proofs.Lexical.Middles
 open seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv live depth_stack text_context_eq lex_text_stack)
@@ -40,13 +42,13 @@ theorem line_start_stack (s : List Nat) (st sp : State) (h : line_start s st = .
       · cases h
         rfl
 
-theorem room_of_inv (source : Slice U8) (state : Lexer) (hinv : Inv source state)
+theorem room_of_inv (source : Slice U8) (state : Lexer compact) (hinv : Inv source state)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
     state.tokens.val.length + state.levels.val < Usize.max := by
   obtain ⟨_, hp, _, hc, _⟩ := hinv
   scalar_tac
 
-theorem token_tail (source : Slice U8) (st : Lexer) (sp : State) (habs : abs st = sp)
+theorem token_tail (source : Slice U8) (st : Lexer compact) (sp : State) (habs : abs st = sp)
     (hs : StackInv st) (hi : IndentInv st) (hcode : text_mode (stack st) = none)
     (hroom : st.tokens.val.length < Usize.max) (hsize : source.length + 3 ≤ Usize.max) :
     (if st.pos < Slice.len source then lex_token source st else ok (core.result.Result.Ok (), st))
@@ -65,12 +67,13 @@ theorem token_tail (source : Slice U8) (st : Lexer) (sp : State) (habs : abs st 
     simp only [g, ↓reduceIte, WP.spec_ok]
     exact ⟨habs, hs, hi⟩
 
-theorem abs_pos (st : Lexer) (i : Usize) (h : st.at_line_start = false) :
-    abs { st with pos := i } = { abs st with pos := i.val, at_line_start := false } := by
-  rw [show abs { st with pos := i } = { abs st with pos := i.val, at_line_start := st.at_line_start }
+theorem abs_pos (st : Lexer compact) (i : Usize) (h : st.at_line_start = false) :
+    @abs compact { st with pos := i } = { abs st with pos := i.val, at_line_start := false } := by
+  rw [show @abs compact { st with pos := i } =
+      { abs st with pos := i.val, at_line_start := st.at_line_start }
     from rfl, h]
 
-theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
+theorem lex_code_eq (source : Slice U8) (state : Lexer compact) (hinv : Inv source state)
     (hs : StackInv state) (hi : IndentInv state) (hcode : text_mode (stack state) = none)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
     lex_code source state ⦃ r => Steps (afterLex r) (code_step (specSrc source) (abs state)) ⦄ := by
@@ -117,7 +120,7 @@ theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state
           simp only [Except.bind]
           exact token_tail source { val with pos := v, at_line_start := false }
             { abs val with pos := v.val, at_line_start := false } rfl hsv hiv
-            (by rw [show stack { val with pos := v, at_line_start := false } = stack val from rfl,
+            (by rw [show @stack compact { val with pos := v, at_line_start := false } = stack val from rfl,
               hstack]; exact hcode)
             (by scalar_tac) h3
         · rw [cf_of_err _ cf1 hcf1]
@@ -183,7 +186,7 @@ theorem middle_some (c : interpolated_string.Context) (h : c.part ≠ .Field) :
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
 
-theorem lex_step_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
+theorem lex_step_eq (source : Slice U8) (state : Lexer compact) (hinv : Inv source state)
     (hs : StackInv state) (hi : IndentInv state)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hp : state.pos.val < source.length) :
     lex_step source state ⦃ r => Steps (afterLex r) (step (specSrc source) (abs state)) ⦄ := by

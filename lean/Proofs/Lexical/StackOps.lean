@@ -4,6 +4,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles
 
@@ -21,7 +23,7 @@ theorem take_push_rev {α : Type} (l : List α) (c : α) (n : Nat) (h : n = l.le
   subst h
   simp
 
-theorem top_eq (state : Lexer) (hl : state.context_levels.val ≤ state.contexts.val.length) :
+theorem top_eq (state : Lexer compact) (hl : state.context_levels.val ≤ state.contexts.val.length) :
     top state ⦃ o => o = (live state).head? ⦄ := by
   unfold top live
   dsimp only
@@ -38,7 +40,7 @@ theorem top_eq (state : Lexer) (hl : state.context_levels.val ≤ state.contexts
       rw [he, live_succ _ _ hm]
       simp [hc]
 
-theorem save_context_eq (state : Lexer) (c : Context)
+theorem save_context_eq (state : Lexer compact) (c : Context)
     (hl : state.context_levels.val ≤ state.contexts.val.length) (hm : state.context_levels.val < 149) :
     save_context state c ⦃ st => ∃ (v : alloc.vec.Vec Context) (l : Usize),
       st = { state with contexts := v, context_levels := l } ∧ l.val ≤ v.val.length ∧
@@ -76,7 +78,7 @@ theorem save_context_eq (state : Lexer) (c : Context)
       rw [hl', hv]
       exact take_push_rev _ _ _ he
 
-theorem replace_top_eq (state : Lexer) (c : Context)
+theorem replace_top_eq (state : Lexer compact) (c : Context)
     (hl : state.context_levels.val ≤ state.contexts.val.length) (h0 : 0 < state.context_levels.val) :
     replace_top state c ⦃ st => ∃ v : alloc.vec.Vec Context, st = { state with contexts := v } ∧
       state.context_levels.val ≤ v.val.length ∧
@@ -102,7 +104,7 @@ theorem replace_top_eq (state : Lexer) (c : Context)
     · scalar_tac
   · scalar_tac
 
-theorem drop_context_eq (state : Lexer) (h0 : 0 < state.context_levels.val)
+theorem drop_context_eq (state : Lexer compact) (h0 : 0 < state.context_levels.val)
     (hl : state.context_levels.val ≤ state.contexts.val.length) :
     drop_context state ⦃ st => ∃ l : Usize, st = { state with context_levels := l } ∧
       l.val + 1 = state.context_levels.val ∧
@@ -118,7 +120,7 @@ theorem drop_context_eq (state : Lexer) (h0 : 0 < state.context_levels.val)
     rfl
   · scalar_tac
 
-theorem emit_eq (state : Lexer) (kind : Spec.TokenKind) (e : Usize)
+theorem emit_eq (state : Lexer compact) (kind : Spec.TokenKind) (e : Usize)
     (hroom : state.tokens.val.length < Usize.max) :
     emit state kind e ⦃ st => Emitted state st ⟨kind, state.pos.val, e.val⟩ ∧
       st.depth = state.depth ∧ st.brackets = state.brackets ∧ st.contexts = state.contexts ∧
@@ -127,8 +129,8 @@ theorem emit_eq (state : Lexer) (kind : Spec.TokenKind) (e : Usize)
   step as ⟨v, hv⟩
   exact hv
 
-def Opened (state : Lexer) (kind : Spec.TokenKind) (closing : U8) :
-    core.result.Result Lexer error.LexError → Prop
+def Opened (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8) :
+    core.result.Result (Lexer compact) error.LexError → Prop
   | .Ok st => state.depth.val < 200 ∧ st.depth.val = state.depth.val + 1 ∧
       st.depth.val ≤ st.brackets.val.length ∧
       st.brackets.val.take st.depth.val = state.brackets.val.take state.depth.val ++ [closing] ∧
@@ -136,7 +138,7 @@ def Opened (state : Lexer) (kind : Spec.TokenKind) (closing : U8) :
       Emitted state st ⟨kind, state.pos.val, state.pos.val + 1⟩
   | .Err e => 200 ≤ state.depth.val ∧ e = .TooManyNestedBrackets state.pos
 
-theorem open_raw (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
+theorem open_raw (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8)
     (hd : state.depth.val ≤ state.brackets.val.length)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
     «open» state kind closing ⦃ r => Opened state kind closing (afterLex r) ⦄ := by
@@ -185,8 +187,8 @@ theorem open_raw (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
         simp
       · rw [← h2, he]
 
-def Closed (state : Lexer) (kind : Spec.TokenKind) (closing : U8) :
-    core.result.Result Lexer error.LexError → Prop
+def Closed (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8) :
+    core.result.Result (Lexer compact) error.LexError → Prop
   | .Ok st => ∃ pre, state.brackets.val.take state.depth.val = pre ++ [closing] ∧
       st.brackets.val.take st.depth.val = pre ∧ st.depth.val + 1 = state.depth.val ∧
       st.brackets = state.brackets ∧
@@ -203,7 +205,7 @@ theorem take_last (l : List U8) (d : Nat) (h0 : 0 < d) (h : d ≤ l.length) :
   rw [List.take_add_one, List.getElem?_eq_getElem hm]
   rfl
 
-theorem closes_last_open_eq (state : Lexer) (closing : U8)
+theorem closes_last_open_eq (state : Lexer compact) (closing : U8)
     (hd : state.depth.val ≤ state.brackets.val.length) :
     closes_last_open state closing ⦃ b => b = true ↔
       ∃ pre, state.brackets.val.take state.depth.val = pre ++ [closing] ⦄ := by
@@ -240,7 +242,7 @@ theorem closes_last_open_eq (state : Lexer) (closing : U8)
         have hh := (List.append_inj' hp rfl).2
         simpa using hh
 
-theorem close_raw (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
+theorem close_raw (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8)
     (hd : state.depth.val ≤ state.brackets.val.length)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
     close state kind closing ⦃ r => Closed state kind closing (afterLex r) ⦄ := by

@@ -3,10 +3,12 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles seedbed_python.parser
 
-theorem lex_colon_stack (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_colon_stack (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hsize : source.length + 3 ≤ Usize.max) (h58 : (specSrc source).getD state.pos.val 0 = 58) :
@@ -77,7 +79,7 @@ theorem lex_colon_stack (source : Slice U8) (state : Lexer) (hs : StackInv state
       dsimp only
       exact colon_field_moves state st1 c _ v hs ht hpF hd rfl hE g1 g2 g3 g4 hv1 hv2
 
-theorem lex_exclamation_stack (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_exclamation_stack (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hsize : source.length + 3 ≤ Usize.max) (h33 : (specSrc source).getD state.pos.val 0 = 33) :
     lex_exclamation source state ⦃ r =>
@@ -136,7 +138,7 @@ theorem lex_exclamation_stack (source : Slice U8) (state : Lexer) (hs : StackInv
       simp only [WP.spec_ok]
       rfl
 
-theorem lex_operator_stack (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_operator_stack (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hsize : source.length + 3 ≤ Usize.max) :

@@ -4,10 +4,12 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles seedbed_python.parser
 
-theorem emit_moves (state : Lexer) (kind : Spec.TokenKind) (e : Usize) (hs : StackInv state)
+theorem emit_moves (state : Lexer compact) (kind : Spec.TokenKind) (e : Usize) (hs : StackInv state)
     (hroom : state.tokens.val.length < Usize.max) :
     emit state kind e ⦃ st =>
       Moves state (.Ok st) (.ok (⟨kind, state.pos.val, e.val⟩, stack state)) ⦄ := by
@@ -17,7 +19,7 @@ theorem emit_moves (state : Lexer) (kind : Spec.TokenKind) (e : Usize) (hs : Sta
   · simp only [stack, live, g1, g2, g3, g4]
   · simpa only [StackInv, live, g1, g2, g3, g4] using hs
 
-theorem text_mode_top (state : Lexer) (hs : StackInv state) (c : Context)
+theorem text_mode_top (state : Lexer compact) (hs : StackInv state) (c : Context)
     (ht : (live state).head? = some c) : text_mode (stack state) = middleOf c := by
   obtain ⟨cs, hL⟩ := live_cons state c ht
   obtain ⟨hc, hle, _, _, _, htop⟩ := top_ctx state hs c cs hL
@@ -32,7 +34,7 @@ theorem middle_kind_eq (c : Context) :
   unfold interpolated_string.middle_kind Spec.Lexical.middle_kind interpolatedOf
   cases c.interpolation <;> rfl
 
-theorem lex_text_stack (source : Slice U8) (state : Lexer) (c : Context) (m : Middle)
+theorem lex_text_stack (source : Slice U8) (state : Lexer compact) (c : Context) (m : Middle)
     (hs : StackInv state) (ht : (live state).head? = some c)
     (hm : text_mode (stack state) = some m)
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)

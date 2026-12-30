@@ -1105,6 +1105,20 @@ structure lexer.indentation.Scan where
   column : lexer.indentation.Column
   joined : Std.Usize
 
+/-- [seedbed_python::packed::TokenRow]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 8:0-12:1 -/
+structure packed.TokenRow where
+  kind : token.TokenKind
+  start : Std.U32
+  «end» : Std.U32
+
+/-- [seedbed_python::packed::PackedTokens]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 14:0-17:1
+    Visibility: public -/
+structure packed.PackedTokens where
+  rows : alloc.vec.Vec packed.TokenRow
+  wide : alloc.vec.Vec token.Token
+
 /-- [seedbed_python::lexer::interpolated_string::Part]
     Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 17:0-22:1 -/
 @[discriminant isize]
@@ -1134,8 +1148,8 @@ structure lexer.interpolated_string.Context where
   part : lexer.interpolated_string.Part
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 32:0-44:1 -/
-structure lexer.Lexer where
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 33:0-45:1 -/
+structure lexer.Lexer (COMPACT : Bool) where
   pos : Std.Usize
   depth : Std.Usize
   at_line_start : Bool
@@ -1146,7 +1160,7 @@ structure lexer.Lexer where
   brackets : alloc.vec.Vec Std.U8
   contexts : alloc.vec.Vec lexer.interpolated_string.Context
   context_levels : Std.Usize
-  tokens : alloc.vec.Vec token.Token
+  tokens : packed.PackedTokens
 
 /-- [seedbed_python::lexer::string::Literal]
     Source: 'crates/seedbed_python/src/lexer/string.rs', lines 16:0-19:1 -/
@@ -1163,20 +1177,6 @@ inductive lexer.number.Radix where
 | Octal : lexer.number.Radix
 | Decimal : lexer.number.Radix
 | Hex : lexer.number.Radix
-
-/-- [seedbed_python::packed::TokenRow]
-    Source: 'crates/seedbed_python/src/packed.rs', lines 8:0-12:1 -/
-structure packed.TokenRow where
-  kind : token.TokenKind
-  start : Std.U32
-  «end» : Std.U32
-
-/-- [seedbed_python::packed::PackedTokens]
-    Source: 'crates/seedbed_python/src/packed.rs', lines 14:0-17:1
-    Visibility: public -/
-structure packed.PackedTokens where
-  rows : alloc.vec.Vec packed.TokenRow
-  wide : alloc.vec.Vec token.Token
 
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 880:0-887:1

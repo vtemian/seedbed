@@ -11,6 +11,7 @@ mod xid;
 use alloc::vec::Vec;
 
 use crate::error::LexError;
+use crate::packed::PackedTokens;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use cursor::{byte_at, is_line_end, line_end_width, scan_blanks, scan_comment};
@@ -29,7 +30,7 @@ use string::{interpolation, is_quote, lex_string, prefix_letter, scan_prefix};
 
 const MAX_BRACKETS: usize = 200;
 
-struct Lexer {
+struct Lexer<const COMPACT: bool> {
     pos: usize,
     depth: usize,
     at_line_start: bool,
@@ -40,12 +41,24 @@ struct Lexer {
     brackets: Vec<u8>,
     contexts: Vec<Context>,
     context_levels: usize,
-    tokens: Vec<Token>,
+    tokens: PackedTokens,
 }
 
+#[inline]
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
     check_text(source)?;
-    let mut state = start_state(source)?;
+    let tokens = scan::<false>(source)?;
+    Ok(tokens.into_tokens())
+}
+
+#[inline]
+pub fn tokenize_packed(source: &[u8]) -> Result<PackedTokens, LexError> {
+    check_text(source)?;
+    scan::<true>(source)
+}
+
+fn scan<const COMPACT: bool>(source: &[u8]) -> Result<PackedTokens, LexError> {
+    let mut state = start_state::<COMPACT>(source)?;
     while state.pos < source.len() {
         lex_step(source, &mut state)?;
     }
@@ -57,8 +70,8 @@ fn token_capacity(len: usize) -> usize {
     if estimate > 65_536 { 65_536 } else { estimate }
 }
 
-fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
-    let mut state = Lexer {
+fn empty_state<const COMPACT: bool>(len: usize) -> Lexer<COMPACT> {
+    Lexer {
         pos: 0,
         depth: 0,
         at_line_start: true,
@@ -69,8 +82,12 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
         brackets: Vec::new(),
         contexts: Vec::new(),
         context_levels: 0,
-        tokens: Vec::with_capacity(token_capacity(source.len())),
-    };
+        tokens: PackedTokens::empty(token_capacity(len), COMPACT),
+    }
+}
+
+fn start_state<const COMPACT: bool>(source: &[u8]) -> Result<Lexer<COMPACT>, LexError> {
+    let mut state = empty_state::<COMPACT>(source.len());
     if !has_byte_order_mark(source) {
         check_declaration(source, 0, false)?;
         return Ok(state);
@@ -87,15 +104,23 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
 }
 
 #[inline]
-fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize) {
-    state.tokens.push(Token {
-        kind,
-        range: TextRange { start, end },
-    });
+fn push<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    kind: TokenKind,
+    start: usize,
+    end: usize,
+) {
+    state.tokens.push(
+        Token {
+            kind,
+            range: TextRange { start, end },
+        },
+        COMPACT,
+    );
 }
 
 #[inline]
-fn emit(state: &mut Lexer, kind: TokenKind, end: usize) {
+fn emit<const COMPACT: bool>(state: &mut Lexer<COMPACT>, kind: TokenKind, end: usize) {
     let start = state.pos;
     push(state, kind, start, end);
     state.pos = end;
@@ -103,7 +128,10 @@ fn emit(state: &mut Lexer, kind: TokenKind, end: usize) {
 }
 
 #[inline]
-fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+fn lex_step<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     match text_context(state) {
         Some(context) => lex_text(source, state, context),
         None => lex_code(source, state),
@@ -111,7 +139,10 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+fn lex_code<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     if state.at_line_start && state.depth == 0 {
         lex_line_start(source, state)?;
     }
@@ -125,7 +156,10 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+fn lex_token<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     let start = state.pos;
     let byte = source[start];
     match byte {
@@ -158,9 +192,9 @@ fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     Ok(())
 }
 
-fn lex_quoted(
+fn lex_quoted<const COMPACT: bool>(
     source: &[u8],
-    state: &mut Lexer,
+    state: &mut Lexer<COMPACT>,
     quote_at: usize,
     prefix: u8,
 ) -> Result<(), LexError> {
@@ -172,7 +206,7 @@ fn lex_quoted(
     lex_string_start(source, state, quote_at, kind, raw)
 }
 
-fn lex_comment(source: &[u8], state: &mut Lexer) {
+fn lex_comment<const COMPACT: bool>(source: &[u8], state: &mut Lexer<COMPACT>) {
     let start = state.pos;
     let end = scan_comment(source, start + 1);
     push(state, TokenKind::Comment, start, end);
@@ -180,7 +214,7 @@ fn lex_comment(source: &[u8], state: &mut Lexer) {
 }
 
 #[inline]
-fn lex_newline(source: &[u8], state: &mut Lexer) {
+fn lex_newline<const COMPACT: bool>(source: &[u8], state: &mut Lexer<COMPACT>) {
     let start = state.pos;
     let end = start + line_end_width(source, start);
     let kind = if state.depth == 0 && state.line_has_token {
@@ -194,8 +228,15 @@ fn lex_newline(source: &[u8], state: &mut Lexer) {
     state.line_has_token = false;
 }
 
-#[inline]
-fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[expect(
+    clippy::inline_always,
+    reason = "keep operator dispatch and token emission in the same scan loop"
+)]
+#[inline(always)]
+fn lex_operator<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     let start = state.pos;
     match source[start] {
         b'(' => open(state, TokenKind::Lpar, b')'),
@@ -322,7 +363,11 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize) {
 }
 
 #[inline]
-fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+fn open<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    kind: TokenKind,
+    closing: u8,
+) -> Result<(), LexError> {
     if state.depth >= MAX_BRACKETS {
         return Err(LexError::TooManyNestedBrackets { offset: state.pos });
     }
@@ -337,7 +382,7 @@ fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
     Ok(())
 }
 
-fn closes_last_open(state: &Lexer, closing: u8) -> bool {
+fn closes_last_open<const COMPACT: bool>(state: &Lexer<COMPACT>, closing: u8) -> bool {
     let depth = state.depth;
     if depth == 0 || depth > state.brackets.len() {
         return false;
@@ -346,7 +391,11 @@ fn closes_last_open(state: &Lexer, closing: u8) -> bool {
 }
 
 #[inline]
-fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+fn close<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    kind: TokenKind,
+    closing: u8,
+) -> Result<(), LexError> {
     if !closes_last_open(state, closing) {
         return Err(LexError::UnmatchedBracket { offset: state.pos });
     }
@@ -366,7 +415,10 @@ fn ends_inside_a_line(source: &[u8]) -> bool {
     len > text_start && !is_line_end(source[len - 1])
 }
 
-fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError> {
+fn finish<const COMPACT: bool>(
+    source: &[u8],
+    mut state: Lexer<COMPACT>,
+) -> Result<PackedTokens, LexError> {
     let end = source.len();
     strings_closed(&state)?;
     if state.depth > 0 {
@@ -388,15 +440,35 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::tokenize;
+    use super::{tokenize, tokenize_packed};
     use crate::error::LexError;
+    use crate::token::Token;
+
+    fn assert_packed(source: &[u8], tokens: &Result<Vec<Token>, LexError>) {
+        match (tokens, tokenize_packed(source)) {
+            (Ok(full), Ok(packed)) => {
+                assert_eq!(packed.len(), full.len());
+                for (i, token) in full.iter().enumerate() {
+                    let row = packed.get(i).unwrap();
+                    assert!(row.kind == token.kind);
+                    assert_eq!(row.range.start, token.range.start);
+                    assert_eq!(row.range.end, token.range.end);
+                }
+                assert!(packed.get(full.len()).is_none());
+            }
+            (Err(a), Err(b)) => assert_eq!(failure(*a), failure(b)),
+            (Err(_), Ok(_)) | (Ok(_), Err(_)) => panic!("lexer outputs disagree"),
+        }
+    }
 
     fn lex(source: &str) -> String {
         lex_bytes(source.as_bytes())
     }
 
     fn lex_bytes(source: &[u8]) -> String {
-        match tokenize(source) {
+        let tokens = tokenize(source);
+        assert_packed(source, &tokens);
+        match tokens {
             Ok(tokens) => {
                 let mut lines = Vec::new();
                 for token in &tokens {
@@ -414,7 +486,9 @@ mod tests {
     }
 
     fn kinds(source: &str) -> String {
-        match tokenize(source.as_bytes()) {
+        let tokens = tokenize(source.as_bytes());
+        assert_packed(source.as_bytes(), &tokens);
+        match tokens {
             Ok(tokens) => {
                 let mut names = Vec::new();
                 for token in &tokens {

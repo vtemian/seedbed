@@ -13,7 +13,7 @@ mod tree;
 
 pub use check::{check, parse_checked};
 pub use error::{LexError, ParseError};
-pub use lexer::tokenize;
+pub use lexer::{tokenize, tokenize_packed};
 pub use packed::PackedTokens;
 pub use parser::dispatch::{self, Rule};
 pub use parser::{

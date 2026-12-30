@@ -3,10 +3,12 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles
 
-theorem close_eq (state : Lexer) (kind : Spec.TokenKind) (closing : U8) (hs : StackInv state)
+theorem close_eq (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8) (hs : StackInv state)
     (hb : ∀ x ∈ (stack state).head?, ∃ k, x = .bracket k)
     (hk : (kind = .Rpar ∧ closing.val = 41) ∨ (kind = .Rsqb ∧ closing.val = 93) ∨
       (kind = .Rbrace ∧ closing.val = 125))
