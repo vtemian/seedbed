@@ -1,0 +1,142 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ForwardActions as forward
+use Rattle.seedbed_python.specs.ParameterActions as param
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.ArgumentActions use
+    names, slots, defaults, assemble, build, actions, parameters, lambdaParameters, lambda
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children, optionalChildren, elements
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items, nodesOf
+from Rattle.seedbed_python.specs.ParameterActions use Entry, entries
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, length, ℕ, refl, ◌+◌, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌, append-nil
+from std.Path use ap, ◌∙◌
+
+unfoldable pub restore : List Node → List (Option Node) → List Entry
+restore (a ∷ ns) (d ∷ ds) = (a, d) ∷ restore ns ds
+restore _ _ = []
+
+pub recover : (ps : List Entry) → restore (names ps) (slots ps) ≡ ps
+unfolding names slots restore
+recover [] = refl
+recover ((n, d) ∷ ps) = λ i. (n, d) ∷ recover ps i
+
+pub aligned : (ps : List Entry) → length (names ps) ≡ length (slots ps)
+unfolding names slots
+aligned [] = refl
+aligned ((_, _) ∷ ps) = grind only (aligned ps)
+
+pub exact : (ps : List Entry) →
+    restore (elements (children (names ps))) (ast.entries (optionalChildren (slots ps))) ≡ ps
+exact ps = (λ i. restore (ast.elements_children (names ps) i) (ast.entries_optionalChildren (slots ps) i)) ∙ recover ps
+
+pub joined : (ps qs : List Entry) → defaults (ps ++ qs) ≡ defaults ps ++ defaults qs
+unfolding defaults
+joined [] _ = refl
+joined ((_, None) ∷ ps) qs = joined ps qs
+joined ((_, Some d) ∷ ps) qs = λ i. d ∷ joined ps qs i
+
+abbrev plain : List Node → Items → Items → Tree Value → Tree Value
+plain a b c d = alt 0 (seq (snoc (snoc (snoc (snoc nil (val (nodes a))) (many b)) (many c)) d))
+
+abbrev divided : Value → Items → Tree Value → Tree Value
+divided v b d = alt 1 (seq (snoc (snoc (snoc nil (val v)) (many b)) d))
+
+abbrev regular : Items → Items → Tree Value → Tree Value
+regular a b d = alt 2 (seq (snoc (snoc (snoc nil (many a)) (many b)) d))
+
+abbrev fixed : Items → Tree Value → Tree Value
+fixed a d = alt 3 (seq (snoc (snoc nil (many a)) d))
+
+abbrev only : Tree Value → Tree Value
+only d = alt 4 (seq (snoc nil d))
+
+abbrev anonymous : Tree Value → Node → Tree Value
+anonymous ps b = alt 0 (seq (snoc (snoc (snoc (snoc nil (tok 0)) ps) (tok 2)) (val (node b))))
+
+mod _ (s : Span) where
+  pub shared : (xs : List Token) (p : ℕ) (t : Tree Value) →
+      build parameters xs p s t ≡ build lambdaParameters xs p s t
+  shared _ _ _ = refl
+
+  pub positional : (a : List Node) (b c : Items) →
+      assemble s (plain a b c absent) ≡ node (ast.arguments (children a)
+          (children (nodesOf b ++ names (entries c))) ast.absent ast.nil ast.noSlots ast.absent
+          (children (defaults (entries c))) s)
+  unfolding names slots defaults children optionalChildren
+  positional a b c = ap (λ ns. node (ast.arguments (children ns)
+      (children (nodesOf b ++ names (entries c))) ast.absent ast.nil ast.noSlots ast.absent
+      (children (defaults (entries c))) s)) (append-nil a)
+
+  pub grouped : (a : List Node) (ps : List Entry) (b : Items) (v w : Option Node) (ks : List Entry) →
+      let star = present (val (ast.starEtc v ks w)) in
+      assemble s (divided (ast.slashDefaults a ps) b star) ≡
+          node (ast.arguments (children (a ++ names ps)) (children (names (entries b))) (ast.pack v)
+              (children (names ks)) (optionalChildren (slots ks)) (ast.pack w)
+              (children (defaults ps ++ defaults (entries b))) s)
+  grouped _ _ _ _ _ _ = refl
+
+  pub regular_groups : (a b : Items) →
+      let rest = names (entries b) in
+      let ds = children (defaults (entries b)) in
+      assemble s (regular a b absent) ≡ node (ast.arguments ast.nil (children (nodesOf a ++ rest))
+          ast.absent ast.nil ast.noSlots ast.absent ds s) ×
+      assemble s (fixed b absent) ≡ node (ast.arguments ast.nil (children rest)
+          ast.absent ast.nil ast.noSlots ast.absent ds s)
+  unfolding names slots defaults children optionalChildren
+  regular_groups _ _ = (refl, refl)
+
+  pub variadic : (v w : Option Node) (ks : List Entry) →
+      assemble s (only (val (ast.starEtc v ks w))) ≡
+          node (ast.arguments ast.nil ast.nil (ast.pack v) (children (names ks))
+              (optionalChildren (slots ks)) (ast.pack w) ast.nil s)
+  unfolding names defaults children
+  variadic _ _ _ = refl
+
+  pub lambdas : (xs : List Token) (p : ℕ) (a b : Node) →
+      build lambda xs p s (anonymous (present (val (node a))) b) ≡ node (ast.lambda a b s) ×
+      build lambda xs p s (anonymous absent b) ≡ node (ast.lambda
+          (ast.arguments ast.nil ast.nil ast.absent ast.nil ast.noSlots ast.absent ast.nil (extra xs (p + 1) (p + 1))) b s)
+  lambdas _ _ _ _ = (refl, refl)
+
+  pub malformed : (xs : List Token) (n : Node) →
+      assemble s (divided (nodes []) nil absent) ≡ ast.none ×
+      assemble s (only empty) ≡ node (ast.arguments ast.nil ast.nil ast.absent ast.nil ast.noSlots ast.absent ast.nil s) ×
+      build lambda xs 0 s (anonymous (present (val (nodes []))) n) ≡ ast.none
+  unfolding names slots defaults children optionalChildren
+  malformed _ _ = (refl, refl, refl)
+
+abbrev withDefault : Node → Node → ℕ → Tree Value
+withDefault a d i = alt 0 (seq (snoc (snoc (snoc nil (val (node a))) (val (node d))) (tok i)))
+
+abbrev keyword : Node → Tree Value → ℕ → Tree Value
+keyword a d i = alt 0 (seq (snoc (snoc (snoc nil (val (node a))) d) (tok i)))
+
+abbrev mixed : List Token → Action Value → Node → Node → Node → Node → Node → Node → Node → Node → Node → Value
+mixed xs next x y a b k d e f body =
+    let run = forward.actions (param.actions (actions xs next)) in
+    let pos = run py.r_lambda_param_with_default 1 5 (withDefault x d 4) in
+    let slash = run py.r_lambda_slash_with_default 1 7 (alt 0 (seq (snoc (snoc (snoc (snoc nil
+        (many nil)) (many (snoc nil (val pos)))) (tok 5)) (tok 6)))) in
+    let arg = run py.r_lambda_param_with_default 7 11 (withDefault y e 10) in
+    let left = run py.r_lambda_param_maybe_default 13 15 (keyword a absent 14) in
+    let right = run py.r_lambda_param_maybe_default 15 19 (keyword b (present (val (node f))) 18) in
+    let kw = run py.r_lambda_kwds 19 21 (alt 0 (seq (snoc (snoc nil (tok 19)) (val (node k))))) in
+    let ks = snoc (snoc nil (val left)) (val right) in
+    let star = run py.r_lambda_star_etc 11 21 (alt 1 (seq (snoc (snoc (snoc (snoc nil
+        (tok 11)) (tok 12)) (many ks)) (present (val kw))))) in
+    let ps = run py.r_lambda_parameters 1 21 (divided slash (snoc nil (val arg)) (present (val star))) in
+    let args = run py.r_lambda_params 1 21 (alt 0 (seq (snoc nil (val ps)))) in
+    run py.r_lambdef 0 23 (alt 0 (seq (snoc (snoc (snoc (snoc nil
+        (tok 0)) (present (val args))) (tok 21)) (val (node body)))))
+
+pub order : (xs : List Token) (next : Action Value) (x y a b k d e f body : Node) →
+    mixed xs next x y a b k d e f body ≡ node (ast.lambda
+        (ast.arguments (children [ x ]) (children [ y ]) ast.absent (children [ a, b ])
+            (optionalChildren [ None, Some f ]) (ast.present k) (children [ d, e ]) (extra xs 1 21))
+        body (extra xs 0 23))
+unfolding names slots defaults gather
+order _ _ _ _ _ _ _ _ _ _ _ = refl
