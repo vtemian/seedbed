@@ -1,8 +1,10 @@
 import Proofs.Rust.Character
 import Proofs.Rust.Input
+import Proofs.Rust.Line
 import Proofs.Rust.Source
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
+import Proofs.Rust.Whitespace
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -53,6 +55,43 @@ theorem coverage.read_character : ∀ (src : Slice U8) (pos : Usize),
       input.specCharacter r = Spec.Rust.readCharacter (specSource src) pos.val ⦄ :=
   @input.read_character_spec
 
+theorem coverage.whitespace : ∀ (value : U32),
+    whitespace.whitespace value ⦃ r => r = Spec.Rust.whitespace value.val ⦄ :=
+  @whitespace.whitespace_spec
+
+theorem coverage.whitespace_end_loop : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.whitespace_end_loop pos src ⦃ r =>
+      r.val = Spec.Rust.whitespaceEnd (specSource src) pos.val ⦄ :=
+  @whitespace.whitespace_end_loop_spec
+
+theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.whitespace_end src pos ⦃ r =>
+      r.val = Spec.Rust.whitespaceEnd (specSource src) pos.val ⦄ :=
+  @whitespace.whitespace_end_spec
+
+theorem coverage.line_end_loop : ∀ (src : Slice U8) (pos : Usize) (doc : Bool),
+    line.line_end_loop pos src doc ⦃ r =>
+      input.specStart r = Spec.Rust.lineEnd (specSource src) pos.val doc ⦄ :=
+  @line.line_end_loop_spec
+
+theorem coverage.line_end : ∀ (src : Slice U8) (pos : Usize) (doc : Bool),
+    line.line_end src pos doc ⦃ r =>
+      input.specStart r = Spec.Rust.lineEnd (specSource src) pos.val doc ⦄ :=
+  @line.line_end_spec
+
+theorem coverage.after_byte : ∀ (src : Slice U8) (pos : Usize) (byte : U8),
+    line.after_byte src pos byte ⦃ r =>
+      r.map (·.val) = Spec.Rust.afterByte (specSource src) pos.val byte.val ⦄ :=
+  @line.after_byte_spec
+
+theorem coverage.line_style : ∀ (src : Slice U8) (body : Usize),
+    line.line_style src body ⦃ r => line.specStyle r = Spec.Rust.lineStyle (specSource src) body.val ⦄ :=
+  @line.line_style_spec
+
+theorem coverage.line_comment : ∀ (src : Slice U8) (pos : Usize),
+    line.line_comment src pos ⦃ r => line.specComment r = Spec.Rust.lineComment (specSource src) pos.val ⦄ :=
+  @line.line_comment_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -63,6 +102,15 @@ structure Evidence where
   spec : Lean.Name
   correspondence : Option Correspondence
   tests : List String
+
+def lineComments : List Evidence :=
+  ["COMMENT.1", "COMMENT.2", "COMMENT.3",
+   "LINE_COMMENT.1", "LINE_COMMENT.2", "LINE_COMMENT.3", "LINE_COMMENT.g1.1", "LINE_COMMENT.g1.2",
+   "INNER_LINE_DOC.1", "INNER_LINE_DOC.g1.1", "INNER_LINE_DOC.g1.2",
+   "OUTER_LINE_DOC.1", "OUTER_LINE_DOC.g1.1", "OUTER_LINE_DOC.g1.2"].map fun key =>
+    ⟨key, ``Spec.Rust.lineComment,
+     some ⟨``line.line_comment, `Proofs.Rust.Line, ``coverage.line_comment⟩,
+     ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
 
 def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
@@ -98,8 +146,30 @@ def evidence : List Evidence := [
      "input::tests::normalization_is_single_pass_and_keeps_raw_offsets"]⟩,
   ⟨"CHAR.1", ``Spec.Rust.readCharacter,
     some ⟨``input.read_character, `Proofs.Rust.Character, ``coverage.read_character⟩,
-    ["input::tests::normalized_scalars_keep_original_offsets"]⟩
-]
+    ["input::tests::normalized_scalars_keep_original_offsets"]⟩,
+  ⟨"helper.whitespace_end_loop", ``Spec.Rust.whitespaceEnd,
+    some ⟨``whitespace.whitespace_end_loop, `Proofs.Rust.Whitespace, ``coverage.whitespace_end_loop⟩,
+    ["whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input"]⟩,
+  ⟨"helper.whitespace_end", ``Spec.Rust.whitespaceEnd,
+    some ⟨``whitespace.whitespace_end, `Proofs.Rust.Whitespace, ``coverage.whitespace_end⟩,
+    ["whitespace::tests::maximal_run_stops_at_nonspace_or_invalid_input",
+     "whitespace::tests::pattern_whitespace_over_every_scalar"]⟩,
+  ⟨"helper.line_end_loop", ``Spec.Rust.lineEnd,
+    some ⟨``line.line_end_loop, `Proofs.Rust.Line, ``coverage.line_end_loop⟩,
+    ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩,
+  ⟨"LINE_DOC_COMMENT_CONTENT.1", ``Spec.Rust.lineEnd,
+    some ⟨``line.line_end, `Proofs.Rust.Line, ``coverage.line_end⟩,
+    ["line::tests::only_lf_and_crlf_end_lines", "line::tests::first_bare_cr_in_doc_content"]⟩,
+  ⟨"helper.after_byte", ``Spec.Rust.afterByte,
+    some ⟨``line.after_byte, `Proofs.Rust.Line, ``coverage.after_byte⟩,
+    ["line::tests::line_openers_and_empty_bodies"]⟩,
+  ⟨"helper.line_style", ``Spec.Rust.lineStyle,
+    some ⟨``line.line_style, `Proofs.Rust.Line, ``coverage.line_style⟩,
+    ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
+] ++ lineComments ++ (List.range 11).map fun i =>
+  ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
+    some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
+    ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩
 
 open Lean in
 run_cmd do
@@ -125,6 +195,18 @@ run_cmd do
       unless aux.safety == .partial && aux.type.eqv d.type do
         throwError "Unexpected recursion implementation for {fn}"
       implemented := implemented.insert aux.name
+    if let some info := Elab.PartialFixpoint.eqnInfoExt.find? env fn then
+      if let some eqn := info.fixEq? then
+        let packed := info.declNameNonRec
+        unless (d.value.find? (·.isConstOf packed)).isSome do
+          throwError "Expected {fn} to use its packed recursion definition"
+        let .thmInfo fixEq ← getConstInfo eqn | throwError "Missing equation for {packed}"
+        for aux in [packed, packed ++ `_functional] do
+          checkModule aux `SeedbedRust.Funs
+          let .defnInfo a ← getConstInfo aux | throwError "Expected definition for {aux}"
+          unless a.safety == .safe && (fixEq.type.find? (·.isConstOf aux)).isSome do
+            throwError "Unexpected recursion definition {aux}"
+          implemented := implemented.insert aux
     let .thmInfo p ← getConstInfo proof | throwError "Expected a theorem for {proof}"
     let .thmInfo w ← getConstInfo witness | throwError "Expected a theorem for {witness}"
     for decl in [fn, entry.spec] do

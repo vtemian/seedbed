@@ -250,4 +250,178 @@ def input.read_character
           else ok (core.result.Result.Ok (some (value, next)))
       else ok (core.result.Result.Ok (some (value, next)))
 
+/-- [seedbed_rust::line::line_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 4:4-14:1
+    Visibility: public -/
+@[rust_loop]
+def line.line_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) (doc : Bool) :
+  Result (core.result.Result Std.Usize Std.Usize)
+  := do
+  let o ← input.normalized_byte src pos
+  match o with
+  | none => ok (core.result.Result.Ok pos)
+  | some step =>
+    if step.value = 10#u8
+    then ok (core.result.Result.Ok pos)
+    else
+      if doc
+      then
+        if step.value = 13#u8
+        then ok (core.result.Result.Err pos)
+        else line.line_end_loop step.next src doc
+      else line.line_end_loop step.next src doc
+partial_fixpoint
+
+/-- [seedbed_rust::line::line_end]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 3:0-14:1
+    Visibility: public -/
+@[reducible]
+def line.line_end
+  (src : Slice Std.U8) (pos : Std.Usize) (doc : Bool) :
+  Result (core.result.Result Std.Usize Std.Usize)
+  := do
+  line.line_end_loop pos src doc
+
+/-- [seedbed_rust::line::after_byte]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 22:0-28:1 -/
+def line.after_byte
+  (src : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let i1 ← Slice.index_usize src pos
+    if i1 = byte
+    then let i2 ← pos + 1#usize
+         ok (some i2)
+    else ok none
+  else ok none
+
+/-- [seedbed_rust::line::line_style]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 30:0-40:1 -/
+def line.line_style
+  (src : Slice Std.U8) (body : Std.Usize) : Result line.CommentStyle := do
+  let o ← line.after_byte src body 33#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok line.CommentStyle.Inner
+  else
+    let o1 ← line.after_byte src body 47#u8
+    match o1 with
+    | none => ok line.CommentStyle.Ordinary
+    | some next =>
+      let o2 ← line.after_byte src next 47#u8
+      let b1 := core.option.Option.is_none o2
+      if b1
+      then ok line.CommentStyle.Outer
+      else ok line.CommentStyle.Ordinary
+
+/-- [seedbed_rust::line::line_comment]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 42:0-54:1
+    Visibility: public -/
+def line.line_comment
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (line.CommentStyle × Std.Usize))
+    Std.Usize)
+  := do
+  let o ← line.after_byte src pos 47#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some next =>
+    let o1 ← line.after_byte src next 47#u8
+    match o1 with
+    | none => ok (core.result.Result.Ok none)
+    | some body =>
+      let style ← line.line_style src body
+      let b ←
+        match style with
+        | line.CommentStyle.Ordinary => ok true
+        | line.CommentStyle.Inner => ok false
+        | line.CommentStyle.Outer => ok false
+      let r ← line.line_end src body (¬ b)
+      match r with
+      | core.result.Result.Ok stop =>
+        ok (core.result.Result.Ok (some (style, stop)))
+      | core.result.Result.Err «at» => ok (core.result.Result.Err «at»)
+
+/-- [seedbed_rust::whitespace::whitespace]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
+def whitespace.whitespace (value : Std.U32) : Result Bool := do
+  if 9#u32 <= value
+  then
+    if value <= 13#u32
+    then ok true
+    else
+      match value with
+      | 32#uscalar => ok true
+      | 133#uscalar => ok true
+      | _ =>
+        if 8206#u32 <= value
+        then
+          if value <= 8207#u32
+          then ok true
+          else
+            if 8232#u32 <= value
+            then if value <= 8233#u32
+                 then ok true
+                 else ok false
+            else ok false
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+  else
+    match value with
+    | 32#uscalar => ok true
+    | 133#uscalar => ok true
+    | _ =>
+      if 8206#u32 <= value
+      then
+        if value <= 8207#u32
+        then ok true
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+      else
+        if 8232#u32 <= value
+        then if value <= 8233#u32
+             then ok true
+             else ok false
+        else ok false
+
+/-- [seedbed_rust::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 9:4-14:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) : Result Std.Usize := do
+  let r ← input.read_character src pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok pos
+    | some p =>
+      let (value, next) := p
+      let b ← whitespace.whitespace value
+      if b
+      then whitespace.whitespace_end_loop next src
+      else ok pos
+  | core.result.Result.Err _ => ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 8:0-16:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop pos src
+
 end seedbed_rust
