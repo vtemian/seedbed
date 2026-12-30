@@ -1,0 +1,157 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.specs.Grammar as grammar
+use Rattle.seedbed_python.specs.KeywordGrammar as keyword
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.LeafRules as leaves
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.OneToken as one
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.PythonCertificates as certificates
+from Rattle.seedbed_python.types use token-Token as Token, EndOfFile, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.Grammar use fuel
+from Rattle.seedbed_python.specs.ParserInput use filtered, Ends, Completed, completed_end, Has, Ready
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, cutMiss, timeout, sequence, choice
+from Rattle.seedbed_python.specs.PegRules use run, keep, lookup
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_file, r_augassign
+from RattleGenerated.Prelude use
+    Bool, List, Some, None, true, false, cond, length, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+from std.Path use sym, ◌∙◌
+
+pub checked : (r : Rule) → actions.owners r ≡ [ actions.owner r ] ×
+    certificates.Evidence (actions.owner r) r
+checked r = (actions.unique r, certificates.certified r)
+
+mod _ (src : List ℕ) (xs : List Token) where
+  abbrev pub parse : ℕ → Rule → ℕ → Reply Value
+  parse = grammar.parse src xs (actions.action src xs)
+
+  abbrev pub result : Rule → ℕ → Reply Value
+  result = parse (fuel xs)
+
+  abbrev pub Answer : Rule → ℕ → Reply Value → Type 0
+  Answer = grammar.Answer src xs (actions.action src xs)
+
+  pub settled : (r : Rule) (p : ℕ) → p ≤ length xs → Answer r p (result r p)
+  settled r p valid = (grammar.answer_at_bound src xs (actions.action src xs) r p (result r p) valid).1 refl
+
+  pub agrees : (r : Rule) (p : ℕ) (out : Reply Value) → p ≤ length xs →
+      Answer r p out ↔ result r p ≡ out
+  agrees = grammar.answer_at_bound src xs (actions.action src xs)
+
+  pub progress : (r : Rule) (p q : ℕ) (v : Value) → p ≤ length xs →
+      result r p ≡ hit v q → p < q × q ≤ length xs
+  progress = grammar.parse_progress src xs (actions.action src xs) (fuel xs)
+
+  pub independent : (next : grammar.Action Value) (n : ℕ) (r : Rule) (p : ℕ) →
+      grammar.parse src xs (actions.stack src xs next) n r p ≡ parse n r p
+  independent next n r p i = grammar.parse src xs (actions.total src xs next i) n r p
+
+pub consumes : {V : Type 0} (src : List ℕ) (xs : List Token) (build : grammar.Action V)
+    (n : ℕ) (v : V) (q : ℕ) → grammar.parse src xs build n r_file 0 ≡ hit v q → Has xs (q - 1) EndOfFile
+unfolding run keep lookup eval sequence choice
+consumes _ _ _ zero _ _ found = absurd (grind only found)
+consumes src xs build (suc n) v q found = grind only found
+
+pub no_cut : {V : Type 0} (src : List ℕ) (xs : List Token) (build : grammar.Action V)
+    (n : ℕ) → ¬ (grammar.parse src xs build n r_file 0 ≡ cutMiss)
+unfolding run
+no_cut _ _ _ zero found = absurd (grind only found)
+no_cut src xs build (suc n) found = absurd (grind only found)
+
+abbrev pub ends : List Token → Bool
+ends xs = elim (get_elem? xs (length xs - 1)) [
+  | None ↦ false
+  | Some t ↦ elim t.kind [ | EndOfFile ↦ true | _ ↦ false ]
+]
+
+pub ends_iff : (xs : List Token) → ends xs ≡ true ↔ Ends xs
+ends_iff xs = (λ h. grind only h, λ h. grind only h)
+
+mod _ (src : List ℕ) (raw : List Token) where
+  abbrev pub parseFile : ℕ → Reply Value
+  parseFile n =
+      let xs = filtered raw in
+      cond (ends xs) (parse src xs n r_file 0) miss
+
+  abbrev pub file : Reply Value
+  file = parseFile (fuel (filtered raw))
+
+  abbrev pub File : Reply Value → Type 0
+  File out = (n : ℕ) × ((m : ℕ) → n ≤ m → parseFile m ≡ out)
+
+  pub missing : ¬ Ends (filtered raw) → (n : ℕ) → parseFile n ≡ miss
+  missing absent n = grind only (absent, (ends_iff (filtered raw)).0)
+
+  pub completed : (end : ℕ) → Completed raw end → file ≡ result src (filtered raw) r_file 0
+  completed end done = grind only (completed_end raw end done)
+
+  pub stable : (n : ℕ) → fuel (filtered raw) ≤ n → parseFile n ≡ file
+  stable n room =
+      let xs = filtered raw in
+      grind only (grammar.stable_at_bound src xs (actions.action src xs) n r_file 0 grind room)
+
+  pub finishes : ¬ (file ≡ timeout)
+  finishes same = absurd (grind only (same, (settled src (filtered raw) r_file 0 grind).0))
+
+  pub outcome : (n : ℕ) → ¬ (parseFile n ≡ cutMiss)
+  outcome n same =
+      let xs = filtered raw in
+      absurd (grind only (same, no_cut src xs (actions.action src xs) n))
+
+  pub exact : (out : Reply Value) → File out ↔ file ≡ out
+  exact out =
+      (λ h. let n = h.0 + fuel (filtered raw) in sym (stable n grind) ∙ h.1 n grind,
+       λ eq. (fuel (filtered raw), λ n room. stable n room ∙ eq))
+
+  pub accepted : (v : Value) (q : ℕ) → File (hit v q) →
+      Ends (filtered raw) × 0 < q × q ≤ length (filtered raw) × Has (filtered raw) (q - 1) EndOfFile
+  accepted v q h =
+      let xs = filtered raw in
+      let found = (exact (hit v q)).0 h in
+      let bounds = progress src xs r_file 0 q v grind (grind only found) in
+      ((ends_iff xs).0 (grind only found), bounds.0, bounds.1,
+       consumes src xs (actions.action src xs) (fuel xs) v q (grind only found))
+
+pub data Single : Type 0 where
+    statement : keyword.Key → Single
+    leaf : leaves.Key → Single
+    augmented : Single
+
+abbrev pub rule : Single → Rule
+rule (statement k) = keyword.rule k
+rule (leaf k) = leaves.rule k
+rule augmented = r_augassign
+
+mod _ (src : List ℕ) (raw : List Token) (a : route.Answer) where
+  abbrev pub Observed : Rule → Type 0
+  Observed r =
+      let xs = filtered raw in
+      (out : Reply Value) → one.Matches xs a out ↔ result src xs r 0 ≡ out
+
+  pub observe : (k : Single) → Ready raw →
+      route.Public raw (rule k) a → one.Public raw (rule k) a → aug.Public raw (rule k) a →
+      Observed (rule k)
+  observe k ready first second third out =
+      let xs = filtered raw in
+      let compare = semantic k ready first second third out in
+      let answer = agrees src xs (rule k) 0 out grind in
+      (λ h. answer.0 (compare.0 h), λ h. compare.1 (answer.1 h))
+    where
+      semantic : (j : Single) → Ready raw →
+          route.Public raw (rule j) a → one.Public raw (rule j) a → aug.Public raw (rule j) a →
+          (v : Reply Value) → one.Matches (filtered raw) a v ↔ Answer src (filtered raw) (rule j) 0 v
+      semantic (statement j) ok words _ _ =
+          let xs = filtered raw in
+          one.statement src xs (aug.actions (actions.rest src xs actions.fallback)) j a
+              (words j (route.selects j) ok 0)
+      semantic (leaf j) ok _ small _ =
+          let xs = filtered raw in
+          one.leaf src xs (aug.actions (actions.rest src xs actions.fallback)) j a
+              (small j (leaves.selects j) ok)
+      semantic augmented ok _ _ operators =
+          aug.exact src (filtered raw) (actions.rest src (filtered raw) actions.fallback) a (operators refl ok)

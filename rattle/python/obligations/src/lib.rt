@@ -17,6 +17,7 @@ ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.KeywordDispatch as route };
 ghost { use Rattle.seedbed_python.specs.KeywordGrammar as grammar };
 ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
+ghost { use Rattle.seedbed_python.specs.Language as language };
 ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
@@ -166,6 +167,11 @@ pub fn rule(source: &[u8], tokens: &[Token], which: Rule) -> Result<Option<RuleM
         (next : full.Action ast.Value) (out : peg.Reply ast.Value) →
         let xs = input.filtered tokens.now in
         one_token.Matches xs result out ↔ full.Answer source.now xs (one_token.actions xs (aug.actions next)) which 0 out
+    }
+    ensures language {
+        (k : language.Single) → which ≡ language.rule k → input.Ready tokens.now →
+        (out : peg.Reply ast.Value) → let xs = input.filtered tokens.now in
+        one_token.Matches xs result out ↔ language.result source.now xs which 0 ≡ out
     }
 {
     parse_rule(source, tokens, which)
