@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from grammar import TARGET, render as render_grammar
 from inventory import OUT, PRODUCTIONS, SNAPSHOTS, SYMBOLS, main, pinned, render
 
 
@@ -15,6 +16,9 @@ def rows(filename, header):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_lean_grammar(self):
+        self.assertEqual(TARGET.read_bytes(), render_grammar().encode())
+
     def test_pins_reject_drift(self):
         for name, expected in SNAPSHOTS.items():
             pinned(OUT / name, expected)

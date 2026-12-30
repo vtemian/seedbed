@@ -1,4 +1,5 @@
 import Proofs.PHP.File
+import Spec.PHP.Full.Examples
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -199,7 +200,7 @@ run_cmd do
       ``Spec.PHP.Initial.transition_eq, ``Spec.PHP.Initial.transition_hit, ``Spec.PHP.Initial.transition_miss,
       ``Spec.PHP.Initial.finish_mode, ``Spec.PHP.Initial.scan_ends, ``Spec.PHP.Initial.parse_encoded_iff,
       ``initial.parser.parse_derives, ``initial.parser.parse_error_excludes, ``initial.parser.parse_mixed,
-      ``initial.parser.parse_echo_tag] do
+      ``initial.parser.parse_echo_tag, ``Spec.PHP.Full.Forest.arity, ``Spec.PHP.Full.echo_file] do
     checkProof decl
 
 end seedbed_php

@@ -18,13 +18,28 @@
 | Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | `initial::parser::transition` | [Exact mode, rows and errors](../lean/Proofs/PHP/Transition.lean), equivalence to each tree step and row count bound | Multiplication inside addition, repeated addition, semicolon, malformed spans and missing operands |
 | Initial token parser | Terminal projection and `Initial.run` | `initial::parser::parse_tokens` | [Exact encoded tree or diagnostic on every token slice, vector bounds and termination](../lean/Proofs/PHP/Driver.lean) | Both mixed files, closing tag as semicolon, EOF after trivia |
 | Initial file parser | [Byte length at EOF and encoded derivations](../lean/Spec/PHP/File.lean) | `initial::parser::parse` | [Exact result for all bytes, decoded tree iff derivable, exclusion on error and both mixed trees](../lean/Proofs/PHP/File.lean) | 73,989 Bison trees, four shared errors, two unary plus differences and a long chain |
-| Full scanner, grammar and checks | Open | Open | Open | Open |
+| Full context-free grammar | [Ordered tree derivations](../lean/Spec/PHP/Full/Grammar.lean) and [all 635 productions](../lean/Spec/PHP/Full/Rules.lean) | Open | Forest arity and [a projected echo file](../lean/Spec/PHP/Full/Examples.lean) | Rule bodies, external token numbers, precedence and conflict decisions |
+| Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
 productions including artificial acceptance, 49 empty rules, 185 terminal slots
-and 189 nonterminals. Four rules override precedence. The inventory is a
-reference for coverage. Full Lean derivations, parser implementations, proofs
-and positive or negative witnesses for these rules remain open.
+and 189 nonterminals. Four rules override precedence. `make php-generate`
+renders the independent Lean grammar from the two pinned inventories without
+reading any automaton. `make php-grammar` checks the result against the index.
+
+`Full.Derives` relates a symbol, a tree and its exact terminal sequence. Each
+branch must name a production and its children must derive the right-hand
+symbols in order. `Full.echo_file` derives the projected tokens of `<?=1?>`
+from the augmented start. The relation admits ambiguity. It places no lexical
+constraints on offsets and runs no reduction actions.
+
+On Spark, `php-aebc56-gramprobe` checked 3,182 equalities in the Lean kernel
+against the separate Bison XML report. These cover every rule, external
+number and priority slot including the reserved invalid token, and all 2,177
+reported conflicts. Lean selected 1,237 shifts, 899 reductions and 41
+nonassociative errors. This probe assumes the reported conflict sites.
+Proving their completeness, the LR states, lookaheads, transitions and table
+encoding, and tracking witnesses and near misses per rule remain open.
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
 terminals. Products can occur inside sums. A sum cannot be a product operand.

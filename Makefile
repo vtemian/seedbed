@@ -2,6 +2,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 
 ORACLE_VERSION := $(shell cat tools/python-oracle-version)
 PHP_INVENTORY := $(addprefix crates/seedbed_php/grammar/,symbols.tsv productions.tsv NOTICE)
+PHP_RULES := lean/Spec/PHP/Full/Rules.lean
 LOCAL_PYTHON := $(wildcard .tools/python/cpython-$(ORACLE_VERSION)-*/bin/python3.14)
 PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 
@@ -32,7 +33,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage
 .PHONY: translate-css verify-css verify-css-translation css-tools css-tokens
-.PHONY: php-inventory php-reference php-grammar translate-php verify-php verify-php-translation
+.PHONY: php-inventory php-reference php-generate php-grammar translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -72,13 +73,17 @@ php-inventory:
 php-reference:
 	$(PYTHON) tools/php/inventory.py --compare "$(PHP_SOURCE)"
 
+php-generate:
+	$(PYTHON) tools/php/grammar.py --write
+
 php-grammar:
-	git ls-files --error-unmatch -- $(PHP_INVENTORY)
-	git diff --exit-code -- $(PHP_INVENTORY)
+	git ls-files --error-unmatch -- $(PHP_INVENTORY) $(PHP_RULES)
+	git diff --exit-code -- $(PHP_INVENTORY) $(PHP_RULES)
 	$(PYTHON) tools/php/inventory.py
+	$(PYTHON) tools/php/grammar.py
 	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
-generate: ts-generate
+generate: ts-generate php-generate
 	$(PYTHON) tools/gen_xid.py
 	$(PYTHON) tools/gen_unicode_names.py
 	$(PYTHON) tools/gen_tree.py
@@ -87,6 +92,8 @@ generate: ts-generate
 	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
+	git diff --exit-code -- $(PHP_RULES)
+	git ls-files --error-unmatch -- $(PHP_RULES)
 	$(TS_LAYOUTS) --index
 	$(TS_CHOICES) --index
 	git diff --exit-code -- $(TS_GENERATED)
@@ -300,13 +307,14 @@ ts-utf8: ts-lexical ts-projection ts-scan-driver
 
 translate: translate-python translate-ts translate-rust translate-css translate-php
 
-translate-php: tools
+translate-php: tools php-generate
 	mkdir -p lean/llbc
 	cd crates/seedbed_php && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_php.llbc
 	rm -rf lean/SeedbedPHP
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_php.llbc -dest lean -subdir SeedbedPHP -split-files -loops-to-rec -max-heartbeats 3000000
 
 define check_php_translation
+	git diff --exit-code -- $(PHP_RULES)
 	git ls-files --error-unmatch -- lean/SeedbedPHP/Types.lean lean/SeedbedPHP/Funs.lean
 	git diff --exit-code -- lean/SeedbedPHP
 	test -z "$$(git ls-files --others -- lean/SeedbedPHP)"
