@@ -85,7 +85,7 @@ export_bindings	composition	derivation=Modules.ExportBindings,compiler=ExportFie
 parse_export	composition	derivation=Links.Export,grammar=PhraseResult.Export	ExportDriver.total
 parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run,choice=AnnotationProduction.Result,grammar=PhraseResult.Annotation	TypeDriver.annotate
 parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run,grammar=PhraseResult.ReturnAnnotation	ReturnDriver.annotate
-parse_return_type	composition	derivation=Links.Return,compiler=TypeAgreement.Returned	ReturnDriver.total
+parse_return_type	composition	derivation=Links.Return,compiler=TypeAgreement.Returned,grammar=ReturnTypeResult.Result	ReturnDriver.total
 parse_assertion	composition	derivation=Links.Assertion,compiler=TypeAgreement.AssertionType,choice=AssertionResult.Result	ReturnDriver.assertion
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead,compiler=GenericAgreement.Head,choice=GenericHead.Checked	GenericHeadDriver.total
 constraint_value	composition	derivation=Links.ConstraintValue,compiler=ConstraintAgreement.Meaning,grammar=ConstraintValueResult.Result	ConstraintDriver.total
@@ -93,9 +93,9 @@ expression_constraint	composition	derivation=Links.ExpressionConstraint,compiler
 type_parameter_tail	composition	derivation=Links.GenericTail,compiler=GenericTailAgreement.Meaning,choice=GenericParameter.Meaning,grammar=ParameterTailResult.Result	DefaultDriver.parameter
 parse_type_parameters	composition	derivation=Links.GenericList,compiler=GenericAgreement.Meaning,choice=GenericResult.Result,grammar=PhraseResult.TypeParameters	GenericDriver.total
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run,choice=ArgumentResult.Result,grammar=PhraseResult.TypeArguments	TypeArgumentDriver.total
-function_type	composition	derivation=Links.FunctionProbe	CallablePrediction.total
+function_type	composition	derivation=Links.FunctionProbe,grammar=FunctionLookaheadResult.Result	CallablePrediction.total
 alias_type	composition	derivation=Links.AliasType	TypeDriver.alias
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run,compiler=TypeResult.Meaning,choice=TypeProduction.Verified	TypeDriver.total
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run,compiler=TypeResult.Meaning,choice=TypeProduction.Verified,nested=CallableResult.Result	TypeDriver.total
 type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive,compiler=TypeResult.Body	TypeExpressionDriver.total
 parse_union	composition	derivation=Unions.Union,compiler=UnionAgreement.Disjunction,choice=SeriesAgreement.Union,grammar=SeriesResult.Union	UnionDriver.total
 parse_intersection	composition	derivation=Unions.Intersection,compiler=UnionAgreement.Conjunction,choice=SeriesAgreement.Intersection,grammar=SeriesResult.Intersection	UnionDriver.intersection

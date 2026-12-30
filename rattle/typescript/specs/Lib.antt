@@ -749,6 +749,15 @@ pub mod PrimaryValueDriver
 pub mod PrimaryDriver
 pub mod ChainDriver
 pub mod SignatureModifierDriver
+pub mod SignatureModifierGrammar
+pub mod SignatureModifierCorrespondence
+pub mod FunctionLookahead
+pub mod FunctionLookaheadProof
+pub mod FunctionLookaheadResult
+pub mod ReturnTypeResult
+pub mod CallableGrammar
+pub mod CallableCorrespondence
+pub mod CallableResult
 pub mod TypeSignatureDriver
 pub mod TypeMemberDriver
 pub mod TypeBodyDriver

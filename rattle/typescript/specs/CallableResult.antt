@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.TypeEntry 0 use type-start, type-return
+from Rattle.seedbed_typescript.specs.FunctionLookahead use Constructor
+from Rattle.seedbed_typescript.specs.FunctionLookaheadResult use Match as Probe
+from Rattle.seedbed_typescript.specs.CallableGrammar use Head, construct, function, test, Match, calls,
+    bad-generics, bad-list, no-arrow, bad-result, complete
+from Rattle.seedbed_typescript.specs.CallableCorrespondence use extract, restore
+from Rattle.seedbed_typescript.specs.CallableReplay use callable
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Stable, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.TypeProduction use actual
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+use Rattle.seedbed_typescript.specs.FunctionLookaheadProof as look
+use Rattle.seedbed_typescript.specs.FunctionProbeProof as probe
+use Rattle.seedbed_typescript.specs.ConditionalAgreement as ty
+use Rattle.seedbed_typescript.specs.TypeEntry as local
+
+abbrev Start : ℕ → Parser → Type 0
+Start cap p = Constructor p ⊎ Probe cap p (Ok true)
+
+abbrev pub Selected : ℕ → Parser → Type 0
+Selected cap a = a.depth < cap × Start cap (enter (type-start a))
+
+abbrev Trees : ℕ → Calls → Type 0
+Trees cap path = (g : Goal) → Need path g → grammar.Tree cap g
+
+abbrev pub Language : Bool → Parser → Rule
+Language mode a cap b r = a.depth < cap × (x : Parser) ×
+    (h : Match cap mode (enter (type-start a)) x r) × Trees cap (calls cap h) × b ≡ type-return a x
+
+start : {cap : ℕ} {ctor : Bool} {a p : Parser} → (h : Head cap ctor a p) → Trees cap (test cap h) → Start cap a
+start (construct _ k _) _ = inl k
+start (function _ _ d _) kids = inr (d, kids)
+
+selected : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    (h : Match cap mode a b r) → Trees cap (calls cap h) → Start cap a
+selected (bad-generics h) kids = start h (λ g i. kids g (inl i))
+selected (bad-list h) kids = start h (λ g i. kids g (inl (inl i)))
+selected (no-arrow h _) kids = start h (λ g i. kids g (inl (inl i)))
+selected (bad-result h _ _ _) kids = start h (λ g i. kids g (inl (inl (inl i))))
+selected (complete h _ _ _ _ _) kids = start h (λ g i. kids g (inl (inl (inl i))))
+
+positive : {cap : ℕ} {p : Parser} → Start cap p → local.Constructor cap p false → probe.Plan cap true p (Ok true)
+positive {cap} {p} (inl k) miss = absurd (grind only (((look.constructor cap p false).0 miss).1 k))
+positive {cap} {p} (inr (h, kids)) _ =
+    let d = look.restore cap h (λ g i. grammar.replay cap (kids g i)) in
+    probe.plan cap true d.0.0 (λ g i. agreement cap {g = g} (grammar.replay cap (kids g (rw (← d.1) i))))
+
+excluded : {cap : ℕ} {mode : Bool} {a p : Parser} {r : Step} →
+    Start cap (enter a) → ty.Initial cap mode a p r → ⊥
+excluded {cap} {a = a} chosen d =
+    absurd (grind only (probe.agree cap (enter a) (positive chosen d.0.1) (probe.plan cap false d.0.2.0 d.1)))
+
+match-type : {cap : ℕ} {mode : Bool} {a x b : Parser} {r : Step} → Selected cap a →
+    ty.Production cap mode (type-start a) x r → b ≡ type-return a x → Language mode a cap b r
+match-type chosen (ty.limit le _ _) _ = absurd (grind only (chosen.0, le))
+match-type {cap} {a = a} chosen (ty.failed-test {e = e} _ miss d kids _) _ =
+    let p = enter (type-start a) in
+    absurd (grind only (probe.agree cap p (positive chosen.1 miss) (probe.failed cap false p e d kids)))
+match-type {cap} {x = x} chosen (ty.function _ d kids) eq =
+    let h = extract cap d in
+    (chosen.0, x, h.0, λ g i. grammar.derive cap (kids g (rw (← h.1) i)), eq)
+match-type chosen (ty.rejected d) _ = absurd (excluded chosen.1 d)
+match-type chosen (ty.simple d _ _) _ = absurd (excluded chosen.1 d)
+match-type chosen (ty.conditional d _ _ _) _ = absurd (excluded chosen.1 d)
+
+collapse : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → Language mode a cap b r → Run cap (typed mode a b r)
+collapse {cap} (lt, x, h, kids, eq) =
+    let d = restore cap h (λ g i. grammar.replay cap (kids g i)) in
+    (ty.agreement cap).1 (x, ty.function lt d.0 (λ g i. grammar.replay cap (kids g (rw (← d.1) i))), eq)
+
+unique : (mode : Bool) (a : Parser) → Determined (Language mode a)
+unique mode a cap b r h c s k = agreement cap (collapse h) c s (collapse k)
+
+move : (mode : Bool) (a : Parser) → Replay (Language mode a)
+move mode a cap hi b r h clear le =
+    let d = restore cap h.2 (λ g i. grammar.replay cap (h.3 g i)) in
+    let m = callable le clear d.0 in
+    let back = (read m.1).0 in
+    let u = extract hi m.0 in
+    (grind only (le, h.0), h.1, u.0, λ g i.
+        let k = back g (rw (← u.1) i) in
+        grammar.derive hi (run le (grammar.replay cap (h.3 g (rw (← d.1) k.0))) k.1), h.4)
+
+pub data Result (cap : ℕ) (mode : Bool) (a b : Parser) (r : Step) : Type 0 where
+    checked : ((c : Parser) (s : Step) → ((Selected cap a × b ≡ c × r ≡ s) ↔ Language mode a cap c s)) →
+        (Selected cap a → Clear r → Stable (Language mode a) cap b r) →
+        (Ready cap 3 a → Clear r) → Result cap mode a b r
+
+pub conclude : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (typed mode a b r) → Result cap mode a b r
+conclude {cap} {mode} {a} {b} {r} d =
+    let t = ty.result cap d in
+    let h : Selected cap a → Language mode a cap b r = λ k. match-type k t.1 t.2 in
+    checked (λ c s. (λ same. rw (← same.1, ← same.2) (h same.0),
+        λ u. let eq = agreement cap d c s (collapse u) in ((u.0, selected u.2 u.3), eq.0, eq.1)))
+        (λ k. persist (Language mode a) (unique mode a) (move mode a) (h k)) (actual d).2

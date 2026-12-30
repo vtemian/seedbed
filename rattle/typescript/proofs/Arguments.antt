@@ -17,6 +17,7 @@ use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix-test
 use Rattle.seedbed_typescript.specs.DocDecision as doc-test
 use Rattle.seedbed_typescript.specs.AnnotationProduction as typed-annotation
+use Rattle.seedbed_typescript.specs.ReturnTypeResult as return-type-result
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.DocFunctionAgreement 256 as doc-functions
 use Rattle.seedbed_typescript.specs.DocParameterAgreement 256 as doc-params
@@ -144,6 +145,26 @@ pub parser-types-parse_return_type-returns-clause-derivation :
 parser-types-parse_return_type-returns-clause-derivation known =
     (rule.predicate {x = known.borrow-expect.new} {y = known.borrow-parse_type-2.new}
         (grind) known.emit.ensures.transition (grind) (grind) (grind), grind)
+
+pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-grammar :
+    needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-grammar-goal
+parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation known)
+
+pub parser-types-parse_return_type-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_return_type-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_return_type-returns-in_err-expect-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-in_err-expect-clause-derivation known)
+
+pub parser-types-parse_return_type-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_return_type-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_return_type-returns-in_err-parse_type-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation known)
+
+pub parser-types-parse_return_type-returns-clause-grammar :
+    needs.parser-types-parse_return_type-returns-clause-grammar-goal
+parser-types-parse_return_type-returns-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-clause-derivation known)
 
 pub parser-types-parse_assertion-returns-then-not-matches-clause-derivation :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-derivation-goal

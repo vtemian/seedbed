@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use Bool, true, false, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.ModifierStart use Plain
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+
+abbrev pub move : Bool → Parser → Parser
+move false p = next p
+move true p = leaf p.token.kind p
+
+pub data Prefix (emit : Bool) (a : Parser) : Parser → Bool → Type 0 where
+    first : Prefix emit a a false
+    append : {p q : Parser} {seen now : Bool} →
+        Prefix emit a p seen → Plain p → ¬ (seen ≡ true × p.token.kind ≡ 126) →
+        q ≡ move emit p → (now ≡ true ↔ (seen ≡ true) ⊎ (p.token.kind ≡ 126)) → Prefix emit a q now
+
+abbrev pub Match : Bool → Parser → Parser → Type 0
+Match emit a b = (seen : Bool) × Prefix emit a b seen ×
+    (¬ (Plain b) ⊎ (seen ≡ true × b.token.kind ≡ 126))

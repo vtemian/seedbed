@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, ◌≡◌
+mod CallableGrammar (cap : ℕ) where
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, Expected
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.FunctionLookahead use Constructor, Start, calls as probes
+from Rattle.seedbed_typescript.specs.AnnotationProduction use Returned, returns
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-parameters, parameters
+
+abbrev pub before-new : Parser → Parser
+before-new a = cond (eqb a.token.kind 128) (leaf 128 a) a
+
+pub data Head (ctor : Bool) (a p : Parser) : Type 0 where
+    construct : ctor ≡ true → Constructor a → p ≡ next (before-new a) → Head ctor a p
+    function : ctor ≡ false → ¬ (Constructor a) → Start cap a true → p ≡ a → Head ctor a p
+
+abbrev pub test : {ctor : Bool} {a p : Parser} → Head ctor a p → Calls
+test (construct _ _ _) = empty
+test (function _ _ d _) = probes d
+
+abbrev pub generic : {ctor : Bool} {a p : Parser} → Bool → Head ctor a p → Parser → Step → Calls
+generic {p = p} mode h q r = both (test h) (one (type-parameters mode p q r))
+
+abbrev pub formals : {ctor : Bool} {a p : Parser} → Bool → Head ctor a p → Parser → Parser → Step → Calls
+formals mode h q x r = both (generic mode h q (Ok tt)) (one (parameters false mode q x r))
+
+pub data Match (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-generics : {ctor : Bool} {p b : Parser} {e : Diagnostic} → Head ctor a p → Match mode a b (Err e)
+    bad-list : {ctor : Bool} {p q b : Parser} {e : Diagnostic} → Head ctor a p → Match mode a b (Err e)
+    no-arrow : {ctor : Bool} {p q x b : Parser} {e : Diagnostic} → Head ctor a p →
+        Expected 39 x b (Err e) → Match mode a b (Err e)
+    bad-result : {ctor : Bool} {p q x y b : Parser} {e : Diagnostic} → Head ctor a p →
+        x.token.kind ≡ 39 → y ≡ next x → Returned cap y b (Err e) → Match mode a b (Err e)
+    complete : {ctor : Bool} {p q x y z b : Parser} → Head ctor a p → x.token.kind ≡ 39 →
+        y ≡ next x → Returned cap y z (Ok tt) → z.depth ≡ a.depth →
+        b ≡ record (close (mark a) (cond ctor 186 185) z) { depth = a.depth - 1 } → Match mode a b (Ok tt)
+
+abbrev pub calls : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → Calls
+calls {mode} (bad-generics {b = b} {e} h) = generic mode h b (Err e)
+calls {mode} (bad-list {q = q} {b} {e} h) = formals mode h q b (Err e)
+calls {mode} (no-arrow {q = q} {x} h _) = formals mode h q x (Ok tt)
+calls {mode} (bad-result {q = q} {x} h _ _ d) = both (formals mode h q x (Ok tt)) (returns d)
+calls {mode} (complete {q = q} {x} h _ _ d _ _) = both (formals mode h q x (Ok tt)) (returns d)

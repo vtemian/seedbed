@@ -3213,9 +3213,34 @@ with every other budget that avoids exhaustion. The entry condition
 `Ready cap 3 a` suffices to rule out exhaustion. For any valid, fresh
 cursor state the theorem constructs a stable result at the starting depth
 plus seven plus eight times the byte length. Successful tree interpretation
-requires a well-formed incoming node prefix. These theorems use the local
-rules for callable types and recursive calls. They
-do not establish equivalence to compiler error recovery.
+requires a well-formed incoming node prefix. The general theorem still
+uses local rules for recursive calls.
+
+[CallableResult](specs/CallableResult.antt) also characterizes the callable
+branch of `parse_type`. At any depth limit, a proposed state and result
+have a [callable derivation](specs/CallableGrammar.antt) exactly when
+entry has room for one more level, the head selects a callable, and
+the pair equals the result of the type run. The parser contract applies
+this theorem at 256. Ordinary answers persist at larger limits. The
+grammar restores the caller's async, generator and decorator flags on
+errors as well as successes. The callable node closes only on success.
+
+A constructor begins with `new` or `abstract new`. The proof that the
+lookahead agrees with consuming `abstract` rules out a missing `new`.
+For a function the [lookahead](specs/FunctionLookahead.antt) keeps the
+speculative binding request, including a rejected binding. A failed
+binding gives a negative answer unless it reports depth exhaustion.
+[FunctionLookaheadResult](specs/FunctionLookaheadResult.antt) proves that
+all four exits restore the entire parser. The [modifier rule](specs/SignatureModifierGrammar.antt)
+stops before a second `static`. Its speculative mode preserves the node list.
+
+[CallableCorrespondence](specs/CallableCorrespondence.antt) translates both
+ways and preserves the exact child requests. Generic and parameter lists
+inherit the conditional-type flag. The type after `=>` enables conditionals.
+Requiring square brackets for parameters, reading `static` in place of
+`abstract`, or fixing the inherited mode to true each broke the proof.
+The `typed` and `constraint-body` child goals still use the pending
+grammar cases. Compiler error recovery remains a separate comparison.
 
 [TypeStepProof](specs/TypeStepProof.antt) compares one level of
 type parsing given atomic and recursive child agreement. It separates
@@ -4950,6 +4975,11 @@ and recognizes a predicate when a name valid in the current context
 precedes `is` on the same line. Its type child ends before the predicate
 node is appended. Ignoring the line break or including the parent in
 that child broke both directions of the proof.
+[ReturnTypeResult](specs/ReturnTypeResult.antt) covers all four exits of
+`parse_return_type`. After a positive predicate test, emitting the name
+must expose `is`, so the grammar always requests one type. It starts at the
+original cursor for an ordinary return type or after `is` for a predicate.
+Starting the child on the keyword broke both translations.
 [PhraseResult](specs/PhraseResult.antt) gives all four exits of
 `parse_annotation` and `parse_return_annotation` the exact grammar
 result, stability across limits and non-exhaustion under `Ready cap 0`.
@@ -6217,6 +6247,33 @@ builds flat rows and TypeScript builds compiler objects.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 8.734 | 21.920 | 1.182 | 23.078 | 38.727 | 296.778 |
 | 2 | 8.601 | 21.755 | 1.178 | 22.926 | 39.542 | 292.703 |
+
+On 2026-12-30 the verified binaries of `59ed17035` ran on the same
+inputs with Node 18.19.1 and TypeScript 5.9.3. Both runs used
+`taskset -c 9 make bench` in this directory on a busy shared host.
+The benchmark binary had SHA-256
+`dfaa710b3d8eb12eef478af337409988652a98bb3b30dec18ac1d49c56d32b41`.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5.741 | 14.250 | 1.592 | 14.616 | 56.113 | 475.471 |
+| 2 | 5.766 | 13.789 | 1.538 | 14.221 | 51.943 | 424.906 |
+
+The same build passed 127 unit tests. Both dumpers agreed on 32,221
+fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
+scanner groups matched. Class fields and nested JSX differed in their
+first diagnostics. The two `await` mismatches were accepted files whose
+compiler trees repeated an export. To reproduce the differences, run the
+following from this directory after building the binaries.
+
+```sh
+node oracle.mjs tree field-recovery ../bazel-bin/typescript/tree
+node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree
+node oracle.mjs tree jsx-outer-recovery ../bazel-bin/typescript/tree
+```
+
+The three groups matched 26 of 34, 2 of 4 and 0 of 8 cases respectively.
+These comparisons and the timings do not establish grammar completeness.
 
 For `d76267a98` the first run varied from 270.538 to 304.539 ms for
 TypeScript and 22.892 to 23.424 ms for Rattle checked parsing. Both

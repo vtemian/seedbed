@@ -1,0 +1,103 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod CallableCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.Movement use predict
+from Rattle.seedbed_typescript.specs.ModuleLookaheadProof use following
+from Rattle.seedbed_typescript.specs.FunctionLookahead use Constructor
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.CallableGrammar cap use before-new, Head, construct, function, test, generic,
+    formals, Match, bad-generics, bad-list, no-arrow, bad-result, complete, calls
+use Rattle.seedbed_typescript.specs.CallableRules cap as local
+use Rattle.seedbed_typescript.specs.FunctionLookaheadProof cap as look
+use Rattle.seedbed_typescript.specs.AnnotationProduction as result
+
+modifier : (a z : Parser) → Take 128 a z ↔ z ≡ before-new a
+modifier a z = grind only (emission {k = 128} {a = a} {b = z})
+
+pub keyword : {a z : Parser} → Constructor a → Take 128 a z → z.token.kind ≡ 105
+keyword {a} {z} (inl k) tok = grind only (k, tok.1 (grind only (k)))
+keyword {a} {z} (inr pair) tok =
+    let step = (tok.0 pair.0).0 in
+    grind only (predict {p = a} {b = z} ((following a 105).1 (grind only (pair.1))) step)
+
+head : {ctor : Bool} {a p : Parser} → (d : local.CallableHead ctor a p) →
+    (h : Head ctor a p) × test h ≡ local.CallableHeadCalls d
+head {a = a} {p} (inl d) =
+    let pre = (modifier a d.2).0 d.3 in
+    (construct d.0 (((look.constructor a true).0 d.1).0 refl)
+        (rw (← pre) ((advance {a = d.2} {b = p}).0 d.4.1)), refl)
+head {a = a} (inr d) =
+    let probe = look.extract {a = a} {b = true} d.2 in
+    (function d.0 (λ k. absurd (grind only (((look.constructor a false).0 d.1).1 k))) probe.0 d.3, probe.1)
+
+back : {ctor : Bool} {a p : Parser} → (h : Head ctor a p) → Children (test h) →
+    (d : local.CallableHead ctor a p) × local.CallableHeadCalls d ≡ test h
+back {a = a} {p} (construct flag k eq) _ =
+    let tok = (modifier a (before-new a)).1 refl in
+    (inl (flag, (look.constructor a true).1 (grind only (k)), before-new a, tok,
+        (keyword {a = a} {z = before-new a} k tok, (advance {a = before-new a} {b = p}).1 eq)), refl)
+back {a = a} (function flag n h eq) kids =
+    let probe = look.restore h kids in
+    (inr (flag, (look.constructor a false).1 (grind only (n)), probe.0, eq), probe.1)
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : local.Callable mode a b r) →
+    (h : Match mode a b r) × calls h ≡ local.CallableCalls d
+extract {a = a} (local.missing-new {z} d tok err) =
+    absurd (err.0 (keyword {a = a} {z = z} (((look.constructor a true).0 d).0 refl) tok))
+extract (local.callable-generics {ctor} {p} d _) =
+    let h = head {ctor = ctor} {p = p} d in (bad-generics h.0, rw h.1 refl)
+extract (local.callable-parameters {ctor} {q} d _) =
+    let h = head {ctor = ctor} {p = d.0} d.1 in (bad-list {q = q} h.0, rw h.1 refl)
+extract {b = b} (local.missing-arrow {ctor} {x} {e = e} d err) =
+    let h = head {ctor = ctor} {p = d.1.0} d.1.1 in
+    (no-arrow {q = d.0} {x = x} h.0 ((expect {k = 39} {a = x} {b = b} {r = Err e}).0 err), rw h.1 refl)
+extract (local.callable-return {ctor} {x} {y} d arrow t) =
+    let h = head {ctor = ctor} {p = d.1.0} d.1.1 in
+    let u = result.extract t in
+    (bad-result {q = d.0} {x = x} {y = y} h.0 arrow.0 ((advance {a = x} {b = y}).0 arrow.1) u.0,
+        rw (h.1, u.1) refl)
+extract (local.callable-type {ctor} {x} {y} d arrow t depth eq) =
+    let h = head {ctor = ctor} {p = d.1.0} d.1.1 in
+    let u = result.extract t in
+    (complete {q = d.0} {x = x} {y = y} h.0 arrow.0 ((advance {a = x} {b = y}).0 arrow.1) u.0 depth eq,
+        rw (h.1, u.1) refl)
+
+generics : {ctor : Bool} {a p : Parser} → (mode : Bool) (h : Head ctor a p) (q : Parser) →
+    Children (generic mode h q (Ok tt)) →
+    (d : local.CallableGenerics mode ctor a q) × local.CallableGenericCalls d ≡ generic mode h q (Ok tt)
+generics {p = p} mode h q kids =
+    let d = back h (λ g i. kids g (inl i)) in
+    ((p, d.0, project (kids _ (inr refl))), rw d.1 refl)
+
+params : {ctor : Bool} {a p : Parser} → (mode : Bool) (h : Head ctor a p) (q x : Parser) →
+    Children (formals mode h q x (Ok tt)) →
+    (d : local.CallableParameters mode ctor a x) × local.CallableParamCalls d ≡ formals mode h q x (Ok tt)
+params mode h q x kids =
+    let d = generics mode h q (λ g i. kids g (inl i)) in
+    ((q, d.0, project (kids _ (inr refl))), rw d.1 refl)
+
+pub restore : {mode : Bool} {a b : Parser} {r : Step} → (h : Match mode a b r) → Children (calls h) →
+    (d : local.Callable mode a b r) × local.CallableCalls d ≡ calls h
+restore (bad-generics {ctor} {p} h) kids =
+    let d = back h (λ g i. kids g (inl i)) in
+    (local.callable-generics {ctor = ctor} {p = p} d.0 (project (kids _ (inr refl))), rw d.1 refl)
+restore {mode} (bad-list {ctor} {q = q} h) kids =
+    let d = generics mode h q (λ g i. kids g (inl i)) in
+    (local.callable-parameters {ctor = ctor} {q = q} d.0 (project (kids _ (inr refl))), rw d.1 refl)
+restore {mode} {b = b} (no-arrow {ctor} {q = q} {x} {e = e} h err) kids =
+    let d = params mode h q x kids in
+    (local.missing-arrow {ctor = ctor} {x = x} d.0 ((expect {k = 39} {a = x} {b = b} {r = Err e}).1 err), d.1)
+restore {mode} (bad-result {ctor} {q = q} {x} {y} h k eq t) kids =
+    let d = params mode h q x (λ g i. kids g (inl i)) in
+    let u = result.rebuild t in
+    (local.callable-return {ctor = ctor} {x = x} {y = y} d.0 (k, (advance {a = x} {b = y}).1 eq) u.0,
+        rw (d.1, u.1) refl)
+restore {mode} (complete {ctor} {q = q} {x} {y} {z} h k step t depth eq) kids =
+    let d = params mode h q x (λ g i. kids g (inl i)) in
+    let u = result.rebuild t in
+    (local.callable-type {ctor = ctor} {x = x} {y = y} {z = z} d.0 (k, (advance {a = x} {b = y}).1 step)
+        u.0 depth eq, rw (d.1, u.1) refl)

@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod FunctionLookaheadProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Prediction use Nth, here, FunctionTestCalls
+from Rattle.seedbed_typescript.specs.ModuleLookahead use one, two
+from Rattle.seedbed_typescript.specs.ModuleLookaheadProof use following
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.TokenEvidence use second
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.CallableRules cap use FunctionProbe, FailedBinding, FailedTestCalls
+from Rattle.seedbed_typescript.specs.FunctionLookahead use Constructor, Immediate, Parameters, Word, Named, After,
+    Start, angle, direct, named, binding, calls, Exhausted, failed
+use Rattle.seedbed_typescript.specs.Prediction as local
+use Rattle.seedbed_typescript.specs.TypeEntry cap as rules
+use Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence as modifiers
+
+pub constructor : (a : Parser) (b : Bool) → rules.Constructor a b ↔ ((b ≡ true) ↔ Constructor a)
+constructor a b =
+    let cases : (a.token.kind ≡ 128) ⊎ ¬ (a.token.kind ≡ 128) = grind in
+    (λ d. elim cases [
+        | inl hit ↦ let k = d.0 hit in grind only (hit, (following a k.0).0 k.1, k.2)
+        | inr miss ↦ grind only (miss, d.1 miss) ],
+     λ h. (λ hit. ((one a).kind, (following a _).1 refl, grind only (hit, h)), λ miss. grind only (miss, h)))
+
+immediate : (q : Parser) → local.Definite q ↔ Immediate q
+immediate q = grind
+
+parameters : (a p : Parser) → local.Head a p ↔ Parameters a p
+parameters a p =
+    (λ d. let eq = (advance {a = a} {b = d.0}).0 d.1.1 in
+        (d.1.0, rw (← eq) (λ h. d.2 ((immediate d.0).1 h)), rw (← eq) (modifiers.extract false d.0 p d.3)),
+     λ h. (next a, (h.0, (advance {a = a} {b = next a}).1 refl), λ d. h.1 ((immediate (next a)).0 d),
+        modifiers.restore false (next a) p h.2))
+
+pair : (p : Parser) → Nth p 2 (two p).kind
+pair p =
+    let a = ahead p p.token.end in let b = ahead p a.0.end in
+    (b.0, local.next (local.next here a.2) b.2, refl)
+
+word : (p : Parser) (b : Bool) → local.AfterName p b ↔ ((b ≡ true) ↔ Named p)
+word p b =
+    let cases : Word p ⊎ ¬ (Word p) = grind in
+    (λ d. elim cases [
+        | inl hit ↦ let t = d.1 hit in grind only (hit, (following p t.0).0 t.2, second {p = p} t.3, t.4)
+        | inr miss ↦ grind only (miss, d.0 miss) ],
+     λ h. (λ miss. grind only (miss, h), λ hit.
+        ((one p).kind, (two p).kind, (following p _).1 refl, pair p, grind only (hit, h))))
+
+after : (x : Parser) (r : Step) (b : Bool) → local.AfterBinding x r b ↔ After x r b
+after x (Err _) b = (λ h. h, λ h. h)
+after x (Ok _) b =
+    (λ d. grind only ((following x d.0).0 d.1, d.2), λ h. ((one x).kind, (following x _).1 refl, h))
+
+pub extract : {a : Parser} {b : Bool} →
+    (d : FunctionProbe a b) → (h : Start cap a b) × calls h ≡ FunctionTestCalls d.0
+extract (local.angle test ans, _) = (angle test ans, refl)
+extract {a} (local.direct {q} d test, _) =
+    let eq = (advance {a = a} {b = q}).0 d.1 in
+    (direct d.0 (rw (← eq) ((immediate q).0 test)), refl)
+extract {a} {b} (local.named {p} d test ans, _) =
+    (named {p = p} ((parameters a p).0 d) test ((word p b).0 ans), refl)
+extract {a} {b} (local.binding {p} {x} {r} d test bound ans, _) =
+    (binding {p = p} {x = x} {r = r} ((parameters a p).0 d) test bound ((after x r b).0 ans), refl)
+
+pub restore : {a : Parser} {b : Bool} → (h : Start cap a b) → Children (calls h) →
+    (d : FunctionProbe a b) × FunctionTestCalls d.0 ≡ calls h
+restore (angle test ans) _ = ((local.angle test ans, tt), refl)
+restore {a} (direct k test) _ =
+    ((local.direct {q = next a} (k, (advance {a = a} {b = next a}).1 refl) ((immediate (next a)).1 test), tt), refl)
+restore {a} {b} (named {p} h test ans) _ =
+    ((local.named {p = p} ((parameters a p).1 h) test ((word p b).1 ans), tt), refl)
+restore {a} {b} (binding {p} {x} {r} h test bound ans) kids =
+    ((local.binding {p = p} {x = x} {r = r} ((parameters a p).1 h) test bound ((after x r b).1 ans),
+        project (kids _ refl)), refl)
+
+pub error : (a : Parser) (e : Diagnostic) → (d : FailedBinding a e) →
+    (h : Exhausted cap a e) × failed {cap = cap} {a = a} {e = e} h ≡ FailedTestCalls {a = a} {e = e} d
+error a e d =
+    ((d.0.0, d.0.1, (parameters a d.0.0).0 d.0.2, d.0.3, d.0.4, d.0.5), refl)
+
+pub recover : (a : Parser) (e : Diagnostic) → (h : Exhausted cap a e) →
+    Children (failed {cap = cap} {a = a} {e = e} h) →
+    (d : FailedBinding a e) × FailedTestCalls {a = a} {e = e} d ≡ failed {cap = cap} {a = a} {e = e} h
+recover a e h kids =
+    (((h.0, h.1, (parameters a h.0).1 h.2, h.3, h.4, h.5), project (kids _ refl)), refl)
