@@ -1,6 +1,7 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
 ORACLE_VERSION := $(shell cat tools/python-oracle-version)
+PHP_CLI ?= php
 PHP_INVENTORY := $(addprefix crates/seedbed_php/grammar/,symbols.tsv productions.tsv NOTICE)
 PHP_RULES := lean/Spec/PHP/Full/Rules.lean crates/seedbed_php/src/projection.rs
 LOCAL_PYTHON := $(wildcard .tools/python/cpython-$(ORACLE_VERSION)-*/bin/python3.14)
@@ -33,7 +34,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage
 .PHONY: translate-css verify-css verify-css-translation css-tools css-tokens
-.PHONY: php-inventory php-reference php-generate php-grammar translate-php verify-php verify-php-translation
+.PHONY: php-inventory php-reference php-comments php-generate php-grammar translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -73,6 +74,12 @@ php-inventory:
 php-reference: tools php-grammar
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Rules
 	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/php/inventory.py --compare "$(PHP_SOURCE)"
+
+php-comments: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Comments
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
+		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/comments.php | \
+		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Comments.lean)' _ "$(PHP_CLI)"
 
 php-generate:
 	$(PYTHON) tools/php/grammar.py --write
