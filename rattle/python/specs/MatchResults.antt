@@ -1,0 +1,119 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ForwardActions as forward
+use Rattle.seedbed_python.specs.LiteralActions as literal
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span, tree-ExprContext as Context
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items, nodesOf
+from Rattle.seedbed_python.specs.MatchActions use
+    actions, build, statement, subject, caseBlock, patterns, alias, disjunction, sequence, openSequence, star
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Some, None, ℕ, refl, ◌-◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev cases : Node → Items → Tree Value
+cases n cs = alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (val (node n))) (tok 2)) (tok 3)) (tok 4)) (many cs)) (tok 15)))
+
+abbrev block : Node → Tree Value → List Node → Tree Value
+block p t b = alt 0 (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok 5)) (val (node p))) t) (tok 9)) (val (nodes b))))
+
+abbrev comma : Node → Tree Value → Tree Value
+comma n rest = alt 0 (seq (snoc (snoc (snoc nil (val (node n))) (tok 1)) rest))
+
+abbrev alternatives : Items → Tree Value
+alternatives xs = alt 0 (seq (snoc nil (many xs)))
+
+abbrev bracket : ℕ → Tree Value → Tree Value
+bracket i t = alt i (seq (snoc (snoc (snoc nil (tok 0)) t) (tok 2)))
+
+abbrev starred : ℕ → Value → Tree Value
+starred i v = alt i (seq (snoc (snoc nil (tok 0)) (val v)))
+
+abbrev named : Node → Value → Tree Value
+named p v = alt 0 (seq (snoc (snoc (snoc nil (val (node p))) (tok 1)) (val v)))
+
+mod _ (xs : List Token) (q : ℕ) (s : Span) where
+  pub clauses : (n p g : Node) (cs : Items) (b : List Node) →
+      build statement xs q s (cases n cs) ≡ node (ast.matchStmt n (children (nodesOf cs)) s) ×
+      build caseBlock xs q s (block p absent b) ≡ node (ast.matchCase p ast.absent (children b) s) ×
+      build caseBlock xs q s (block p (present (val (node g))) b) ≡
+          node (ast.matchCase p (ast.present g) (children b) s)
+  clauses _ _ _ _ _ = (refl, refl, refl)
+
+  pub subjects : (n : Node) (ns : List Node) →
+      build subject xs q s (comma n absent) ≡ node (ast.tuple (children [ n ]) rt.tree-ExprContext.Load s) ×
+      build subject xs q s (comma n (present (val (nodes ns)))) ≡
+          node (ast.tuple (children (n ∷ ns)) rt.tree-ExprContext.Load s) ×
+      build openSequence xs q s (comma n absent) ≡ nodes [ n ] ×
+      build openSequence xs q s (comma n (present (val (nodes ns)))) ≡ nodes (n ∷ ns)
+  subjects _ _ = (refl, refl, refl, refl)
+
+  pub options : (a b : Node) →
+      build disjunction xs q s (alternatives nil) ≡ node (ast.matchOr (children []) s) ×
+      build disjunction xs q s (alternatives (snoc (snoc nil (val (node a))) empty)) ≡ node a ×
+      build disjunction xs q s (alternatives (snoc (snoc nil (val (node a))) (val (node b)))) ≡
+          node (ast.matchOr (children [ a, b ]) s)
+  unfolding gather
+  options _ _ = (refl, refl, refl)
+
+  pub sequences : (ns : List Node) (i : ℕ) →
+      build patterns xs q s (alt 0 (seq (snoc nil (val (nodes ns))))) ≡ node (ast.matchSequence (children ns) s) ×
+      build sequence xs q s (bracket i absent) ≡ node (ast.matchSequence ast.nil s) ×
+      build sequence xs q s (bracket i (present (val (nodes ns)))) ≡ node (ast.matchSequence (children ns) s)
+  sequences _ _ = (refl, refl, refl)
+
+  pub capture : (a b : Node) (ctx : Context) (m : Span) (v : Value) →
+      build alias xs q s (named a (node b)) ≡ node (ast.matchAs (ast.present a) (Some (tokenSpan xs (q - 1))) s) ×
+      build star xs q s (starred 0 (node (ast.name ctx m))) ≡ node (ast.matchStar (Some m) s) ×
+      build star xs q s (starred 1 v) ≡ node (ast.matchStar None s)
+  capture _ _ _ _ _ = (refl, refl, refl)
+
+  pub malformed : (n : Node) →
+      build caseBlock xs q s (block n (present (val (nodes []))) []) ≡ ast.none ×
+      build subject xs q s (comma n (present (val (node n)))) ≡ ast.none ×
+      build alias xs q s (named n (nodes [])) ≡ ast.none ×
+      build star xs q s (starred 0 (node (ast.pass s))) ≡ ast.none ×
+      build sequence xs q s (bracket 0 (present (val (node n)))) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl, refl)
+
+pub at_start : (xs : List Token) (s : Span) (a b : Node) →
+    build alias xs 0 s (named a (node b)) ≡ node (ast.matchAs (ast.present a) (Some (tokenSpan xs 0)) s)
+at_start _ _ _ _ = refl
+
+abbrev guarded : List Token → Action Value → Node → Node → Node → Node → Value
+guarded xs next n p g b =
+    let run = forward.actions (literal.actions xs (actions xs next)) in
+    let guard = run py.r_guard 7 9 (alt 0 (seq (snoc (snoc nil (tok 7)) (val (node g))))) in
+    let wild = run py.r_wildcard_pattern 12 13 (alt 0 (seq (snoc (snoc nil (tok 12)) empty))) in
+    let first = run py.r_case_block 5 11 (block p (present (val guard)) [ b ]) in
+    let second = run py.r_case_block 11 15 (alt 0 (seq (snoc (snoc (snoc (snoc (snoc nil
+        (tok 11)) (val wild)) absent) (tok 13)) (val (nodes [ b ]))))) in
+    run py.r_match_stmt 0 16 (cases n (snoc (snoc nil (val first)) (val second)))
+
+pub branch_order : (xs : List Token) (next : Action Value) (n p g b : Node) →
+    guarded xs next n p g b ≡ node (ast.matchStmt n (children [
+        ast.matchCase p (ast.present g) (children [ b ]) (extra xs 5 11),
+        ast.matchCase (ast.matchAs ast.absent None (extra xs 12 13)) ast.absent (children [ b ]) (extra xs 11 15)
+      ]) (extra xs 0 16))
+unfolding gather
+branch_order _ _ _ _ _ _ = refl
+
+pub single : (xs : List Token) (next : Action Value) (p q : ℕ) (n : Node) →
+    let run = actions xs next in
+    let choice = run py.r_or_pattern p q (alternatives (snoc nil (val (node n)))) in
+    let t = alt 1 (seq (snoc nil (val choice))) in
+    run py.r_patterns p q t ≡ node n × run py.r_subject_expr p q t ≡ node n
+unfolding gather
+single _ _ _ _ _ = (refl, refl)
+
+pub open_pattern : (xs : List Token) (next : Action Value) (p q : ℕ) (n : Node) (ns : List Node) →
+    let run = actions xs next in
+    let parts = run py.r_open_sequence_pattern p q (comma n (present (val (nodes ns)))) in
+    run py.r_patterns p q (alt 0 (seq (snoc nil (val parts)))) ≡
+        node (ast.matchSequence (children (n ∷ ns)) (extra xs p q))
+open_pattern _ _ _ _ _ _ = refl

@@ -1,0 +1,86 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌-◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    statement : Form
+    subject : Form
+    caseBlock : Form
+    patterns : Form
+    alias : Form
+    disjunction : Form
+    sequence : Form
+    openSequence : Form
+    star : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.MatchStmt) = Some statement
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.SubjectExpr) = Some subject
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.CaseBlock) = Some caseBlock
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.Patterns) = Some patterns
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.AsPattern) = Some alias
+form (rt.parser-dispatch-Rule.Pattern1 rt.parser-dispatch-PatternRule1.OrPattern) = Some disjunction
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.SequencePattern) = Some sequence
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.OpenSequencePattern) = Some openSequence
+form (rt.parser-dispatch-Rule.Pattern2 rt.parser-dispatch-PatternRule2.StarPattern) = Some star
+form _ = None
+
+abbrev pub alternatives : Span → List Node → Value
+alternatives _ (n ∷ []) = node n
+alternatives s ns = node (ast.matchOr (children ns) s)
+
+abbrev comma : (List Node → Value) → Tree Value → Value
+comma make (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) absent)) = make [ a ]
+comma make (seq (snoc (snoc (snoc nil (val (node a))) (tok _)) (present (val (nodes ns))))) = make (a ∷ ns)
+comma _ _ = ast.none
+
+abbrev pub build : Form → List Token → ℕ → Span → Tree Value → Value
+build statement _ _ s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node a))) (tok _)) (tok _)) (tok _)) (many cs)) (tok _)))) =
+    node (ast.matchStmt a (children (nodesOf cs)) s)
+build subject _ _ s (alt zero t) = comma (λ ns. node (ast.tuple (children ns) rt.tree-ExprContext.Load s)) t
+build subject _ _ _ (alt (suc zero) t) = passOn t
+build caseBlock _ _ s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node p))) absent) (tok _)) (val (nodes b))))) =
+    node (ast.matchCase p ast.absent (children b) s)
+build caseBlock _ _ s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node p))) (present (val (node g)))) (tok _)) (val (nodes b))))) =
+    node (ast.matchCase p (ast.present g) (children b) s)
+build patterns _ _ s (alt zero (seq (snoc nil (val (nodes ns))))) = node (ast.matchSequence (children ns) s)
+build patterns _ _ _ (alt (suc zero) t) = passOn t
+build alias xs q s (alt zero (seq (snoc (snoc (snoc nil (val (node p))) (tok _)) (val (node _))))) =
+    node (ast.matchAs (ast.present p) (Some (tokenSpan xs (q - 1))) s)
+build disjunction _ _ s (alt zero (seq (snoc nil (many xs)))) = alternatives s (nodesOf xs)
+build sequence _ _ s (alt _ (seq (snoc (snoc (snoc nil (tok _)) absent) (tok _)))) =
+    node (ast.matchSequence ast.nil s)
+build sequence _ _ s (alt _ (seq (snoc (snoc (snoc nil (tok _)) (present (val (nodes ns)))) (tok _)))) =
+    node (ast.matchSequence (children ns) s)
+build openSequence _ _ _ (alt zero t) = comma nodes t
+build star _ _ s (alt zero (seq (snoc (snoc nil (tok _)) (val (node (ast.name _ m)))))) =
+    node (ast.matchStar (Some m) s)
+build star _ _ s (alt (suc zero) (seq (snoc (snoc nil (tok _)) (val _)))) = node (ast.matchStar None s)
+build _ _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs q (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs q (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

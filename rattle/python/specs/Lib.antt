@@ -54,6 +54,9 @@ pub mod LiteralActions
 pub mod LiteralResults
 pub mod LiteralShapes
 pub mod Marks
+pub mod MatchActions
+pub mod MatchResults
+pub mod MatchShapes
 pub mod Memo
 pub mod MemoCorrect
 pub mod MemoExamples
