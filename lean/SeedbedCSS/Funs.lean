@@ -753,6 +753,29 @@ def number.number_end
        ok (some i)
   else ok none
 
+/-- [seedbed_css::number::numeric_token]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 49:0-73:1
+    Visibility: public -/
+def number.numeric_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let o ← number.number_end source start
+  match o with
+  | none => ok none
+  | some stop =>
+    let b ← identifier.starts_identifier source stop
+    if b
+    then
+      let i ← run.run_end source stop run.CssRun.Name
+      ok (some { kind := token.CssKind.Dimension, start, stop := i })
+    else
+      let s ← identifier.peek source stop
+      if s.value = 37#u32
+      then
+        ok (some { kind := token.CssKind.Percentage, start, stop := s.next })
+      else ok (some { kind := token.CssKind.Number, start, stop })
+
 /-- [seedbed_css::quoted::is_quote]:
     Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
 def quoted.is_quote (c : Std.U32) : Result Bool := do

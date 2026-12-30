@@ -55,6 +55,46 @@ theorem numberEnd_progress {src : Source} {p q : Nat} (hit : numberEnd src p = s
     exact ⟨Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt a digits) u, v⟩
   · contradiction
 
+theorem identifierRun_progress {src : Source} {p : Nat} (h : startsIdentifier src p = true) :
+    p < runEnd src p .name ∧ runEnd src p .name ≤ src.length := by
+  have hit : ∃ s, runPoint src p .name = some s := by
+    simp only [startsIdentifier] at h
+    simp only [runPoint]
+    split at h
+    next hy => simp [nameCode, hy]
+    next =>
+      simp only [initial, Bool.or_eq_true] at h
+      rcases h with hn | he
+      · simp [nameCode, hn]
+      · by_cases hc : nameCode (peek src p).value = true
+        · rw [ite_eq_left hc]
+          exact ⟨_, rfl⟩
+        · rw [ite_eq_right hc, ite_eq_left he]
+          exact ⟨_, rfl⟩
+  obtain ⟨s, hs⟩ := hit
+  obtain ⟨a, b⟩ := runPoint_progress hs
+  obtain ⟨c, d⟩ := runEnd_bounds b .name
+  rw [runEnd_step, hs]
+  exact ⟨Nat.lt_of_lt_of_le a c, d⟩
+
+theorem numericToken_advances {src : Source} {p : Nat} {t : Token}
+    (hit : numericToken src p = some t) : t.Advances src.length p := by
+  unfold numericToken at hit
+  split at hit
+  · contradiction
+  next q hq =>
+    obtain ⟨a, b⟩ := numberEnd_progress hq
+    split at hit
+    next ident =>
+      obtain ⟨c, d⟩ := identifierRun_progress ident
+      cases hit
+      exact ⟨rfl, Nat.lt_trans a c, d, by simp⟩
+    obtain ⟨c, d⟩ := peek_bounds b
+    dsimp only at hit
+    split at hit <;> cases hit
+    · exact ⟨rfl, Nat.lt_of_lt_of_le a c, d, by simp⟩
+    · exact ⟨rfl, a, b, by simp⟩
+
 end Spec.CSS
 
 namespace seedbed_css.number
@@ -126,5 +166,24 @@ theorem number_end_spec (src : Slice U8) (p : Usize) :
   · step as ⟨d, hd⟩
     simp_all
   · simp_all
+
+@[step]
+theorem numeric_token_spec (src : Slice U8) (p : Usize) :
+    numeric_token src p ⦃ r => r.map specToken = Spec.CSS.numericToken (specSource src) p.val ⦄ := by
+  unfold numeric_token Spec.CSS.numericToken
+  step as ⟨o, ho⟩
+  rw [← ho]
+  cases o with
+  | none => simp
+  | some q =>
+    step as ⟨b, hb⟩
+    simp only [Option.map_some, ← hb]
+    split
+    · step as ⟨u, hu⟩
+      simp [specToken, specKind, hu, run.specRun]
+    · step as ⟨s, hs⟩
+      have pct : s.value = 37#u32 ↔ s.value.val = 37 := u32_eq_iff _ _
+      simp only [← hs, pct, show (specScalar s).value = s.value.val from rfl]
+      split <;> simp [specToken, specKind, specScalar]
 
 end seedbed_css.number

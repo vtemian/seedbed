@@ -41,6 +41,10 @@ theorem coverage.number_end : ∀ (src : Slice U8) (p : Usize),
     number.number_end src p ⦃ r => r.map (·.val) = Spec.CSS.numberEnd (specSource src) p.val ⦄ :=
   @number.number_end_spec
 
+theorem coverage.numeric_token : ∀ (src : Slice U8) (p : Usize),
+    number.numeric_token src p ⦃ r => r.map specToken = Spec.CSS.numericToken (specSource src) p.val ⦄ :=
+  @number.numeric_token_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -68,7 +72,9 @@ run_cmd do
         `Proofs.CSS.Comment, ``coverage.comment_token),
       (``quoted.string_token, ``Spec.CSS.stringToken, `Spec.CSS.Quoted,
         `Proofs.CSS.Quoted, ``coverage.string_token),
-      (``number.number_end, ``Spec.CSS.numberEnd, `Spec.CSS.Number, `Proofs.CSS.Number, ``coverage.number_end)] do
+      (``number.number_end, ``Spec.CSS.numberEnd, `Spec.CSS.Number, `Proofs.CSS.Number, ``coverage.number_end),
+      (``number.numeric_token, ``Spec.CSS.numericToken, `Spec.CSS.Number,
+        `Proofs.CSS.Number, ``coverage.numeric_token)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedCSS.Funs
     checkModule spec specModule
@@ -88,7 +94,7 @@ run_cmd do
       ``Spec.CSS.markerToken_advances, ``Spec.CSS.markerToken_bom,
       ``Spec.CSS.commentToken_advances, ``Spec.CSS.commentEnd_first,
       ``Spec.CSS.stringToken_advances, ``Spec.CSS.stringTail_eof, ``Spec.CSS.stringTail_newline,
-      ``Spec.CSS.numberEnd_progress,
+      ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

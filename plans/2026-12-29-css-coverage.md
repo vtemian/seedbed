@@ -14,6 +14,7 @@ byte policy, recovery decisions and later grammar layers.
 | Block comments and EOF recovery | `Spec.CSS.commentToken` | `comment_token` | `commentEnd_first`, `commentToken_advances`, `comment_end_loop_spec`, `comment_token_spec` | Adjacent and unfinished comments, embedded openers, escapes, malformed bytes and EOF |
 | Quoted strings and bad strings | `Spec.CSS.stringToken` | `string_token` | `stringTail_eof`, `stringTail_newline`, `stringToken_advances`, `string_tail_loop_spec`, `string_token_spec` | Both quotes, hex escapes, continuations, unescaped newlines, malformed bytes and trailing backslashes |
 | Numeric prefix | `Spec.CSS.numberEnd` | `number_end` | `numberEnd_progress`, `number_end_spec` | Signs, fractions, complete and incomplete exponents, escaped and non-ASCII digits, malformed suffixes and EOF |
+| Numbers, percentages and dimensions | `Spec.CSS.numericToken` | `numeric_token` | `identifierRun_progress`, `numericToken_advances`, `numeric_token_spec` | Units, escaped percent signs, empty units, non-ASCII and malformed bytes |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -62,7 +63,9 @@ token through the last input byte. The token retains raw spelling only.
 `number_end` gives the end of the numeric prefix before any unit or
 percent sign. A fraction or exponent requires at least one following
 ASCII digit. For `1e+`, the numeric prefix ends before the `e`.
-The original bytes retain sign, precision and exponent spelling.
+`numeric_token` consumes the `e` as a dimension unit and leaves the plus
+sign. A literal percent sign yields a percentage. An escaped percent sign
+starts a unit. The original bytes retain sign, precision and exponent spelling.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

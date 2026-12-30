@@ -1,5 +1,5 @@
 use crate::identifier::peek;
-use crate::{CssRun, run_end};
+use crate::{CssKind, CssRun, Token, run_end, starts_identifier};
 
 fn after_sign(source: &[u8], pos: usize) -> usize {
     let s = peek(source, pos);
@@ -45,9 +45,36 @@ pub fn number_end(source: &[u8], pos: usize) -> Option<usize> {
     }
 }
 
+#[must_use]
+pub fn numeric_token(source: &[u8], start: usize) -> Option<Token> {
+    match number_end(source, start) {
+        None => None,
+        Some(stop) if starts_identifier(source, stop) => Some(Token {
+            kind: CssKind::Dimension,
+            start,
+            stop: run_end(source, stop, CssRun::Name),
+        }),
+        Some(stop) => {
+            let s = peek(source, stop);
+            if s.value == 37 {
+                return Some(Token {
+                    kind: CssKind::Percentage,
+                    start,
+                    stop: s.next,
+                });
+            }
+            Some(Token {
+                kind: CssKind::Number,
+                start,
+                stop,
+            })
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::number_end;
+    use super::{CssKind, number_end, numeric_token};
 
     #[test]
     fn signed_fraction_and_exponent() {
@@ -73,5 +100,29 @@ mod tests {
             assert_eq!(number_end(text.as_bytes(), 0), None, "{text}");
         }
         assert_eq!(number_end(b"1", usize::MAX), None);
+    }
+
+    #[test]
+    fn numeric_suffixes() {
+        for (text, kind, stop) in [
+            ("-.5e+2px", CssKind::Dimension, 8),
+            ("1e+", CssKind::Dimension, 2),
+            ("1e-2%", CssKind::Percentage, 5),
+            ("1-2", CssKind::Number, 1),
+            ("1--2", CssKind::Dimension, 4),
+            ("2%px", CssKind::Percentage, 2),
+            ("1\\%", CssKind::Dimension, 3),
+            ("2\\70 x", CssKind::Dimension, 6),
+            ("3\\\n", CssKind::Number, 1),
+            ("3\u{a0}", CssKind::Number, 1),
+            ("4🌱", CssKind::Dimension, 5),
+        ] {
+            let token = numeric_token(text.as_bytes(), 0);
+            assert!(token.is_some_and(|t| t.kind == kind), "{text}");
+            assert_eq!(token.map(|t| (t.start, t.stop)), Some((0, stop)), "{text}");
+        }
+        let token = numeric_token(b" 3\xff", 1);
+        assert!(token.is_some_and(|t| t.kind == CssKind::Dimension && t.stop == 3));
+        assert!(numeric_token(b".em", 0).is_none());
     }
 }
