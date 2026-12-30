@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌
+mod TypeMemberCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, mark
+from Rattle.seedbed_typescript.specs.TypeMemberGrammar cap use optional, Key, Property, Match, invalid, call, construct,
+    indexed, bad-name, accessor, method, bad-type, bad-value, property, calls
+from Rattle.seedbed_typescript.specs.TypeMemberStartProof use start
+from Rattle.seedbed_typescript.specs.AtomDecision use following, look
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
+use Rattle.seedbed_typescript.specs.TypeMembers cap as local
+use Rattle.seedbed_typescript.specs.TypeMemberHead cap as test
+use Rattle.seedbed_typescript.specs.TypeSignatureCorrespondence cap as sig
+use Rattle.seedbed_typescript.specs.IndexCorrespondence cap as index
+
+question : (x y : Parser) → Take 58 x y ↔ y ≡ optional x
+question x y = grind only (emission {k = 58} {a = x} {b = y})
+
+key : (a q x y : Parser) → local.MemberKey a q x y → Key a q x y
+key a q x y d = ((test.name a q 174).0 d.0, (question x y).0 d.2)
+
+label : (a q x y : Parser) → Key a q x y → PropertyName q x (Ok tt) → local.MemberKey a q x y
+label a q x y h d = ((test.name a q 174).1 h.0, d, (question x y).1 h.1)
+
+field : (a q x y : Parser) → local.PropertyKey a q x y → Property a q x y
+field a q x y d = (key a q x y d.0, d.1)
+
+back : (a q x y : Parser) → Property a q x y → PropertyName q x (Ok tt) → local.PropertyKey a q x y
+back a q x y h d = (label a q x y h.0 d, h.1)
+
+pub extract : {a b : Parser} {r : Step} → (d : local.TypeMember a b r) →
+    (h : Match a b r) × calls h ≡ local.TypeMemberCalls d
+extract {a} (local.bad-start n err) = (invalid ((start a false).0 n) err.0 err.1, refl)
+extract {a} (local.call-signature valid k d) =
+    let h = sig.extract d in (call ((start a true).0 valid) k h.0, h.1)
+extract {a} (local.construct-signature {n} {p} valid k ahead intro step d) =
+    let h = sig.extract d in
+    (construct ((start a true).0 valid) k (rw ((look {p = a} {k = n}).0 ahead) intro)
+        ((advance {a = a} {b = p}).0 step) h.0, h.1)
+extract {a} (local.index-signature {p} head hit d) =
+    let h = index.extract d in (indexed ((test.head a p).0 head) ((test.indexed p).0 hit) h.0, h.1)
+extract {a} (local.bad-key {q} {k = k} name _) =
+    (bad-name {q = q} {k = k} ((test.name a q k).0 name), refl)
+extract {a} (local.accessor-signature {q} {x} {k = k} name kind _ d) =
+    let h = sig.extract d in
+    (accessor {q = q} {x = x} {k = k} ((test.name a q k).0 name) kind h.0, rw h.1 refl)
+extract {a} (local.method-signature {q} {x} {y} pre k d) =
+    let h = sig.extract d in (method {q = q} {x = x} {y = y} (key a q x y pre) k h.0, rw h.1 refl)
+extract {a} (local.bad-annotation {q} {x} {y} d _) =
+    (bad-type {q = q} {x = x} {y = y} (field a q x y d), refl)
+extract {a} (local.bad-initializer {q} {x} {y} {z} d _ _) =
+    (bad-value {q = q} {x = x} {y = y} {z = z} (field a q x y d), refl)
+extract {a} {b} {r} (local.property-signature {q} {x} {y} {z} {t} d _ _ last) =
+    (property {q = q} {x = x} {y = y} {z = z} {t = t} (field a q x y d)
+        ((index.ending (mark a) 172 t b r).0 last), refl)
+
+pub restore : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) →
+    (d : local.TypeMember a b r) × local.TypeMemberCalls d ≡ calls h
+restore {a} (invalid n eq e) _ = (local.bad-start ((start a false).1 n) (eq, e), refl)
+restore {a} (call valid k h) kids =
+    let d = sig.restore h kids in (local.call-signature ((start a true).1 valid) k d.0, d.1)
+restore {a} (construct {p} valid k intro eq h) kids =
+    let d = sig.restore h kids in
+    (local.construct-signature {n = following a} ((start a true).1 valid) k ((look {p = a}).1 refl) intro
+        ((advance {a = a} {b = p}).1 eq) d.0, d.1)
+restore {a} (indexed {p} head hit h) kids =
+    let d = index.replay h kids in (local.index-signature ((test.head a p).1 head) ((test.indexed p).1 hit) d.0, d.1)
+restore {a} (bad-name {q} {k = k} name) kids =
+    (local.bad-key {q = q} {k = k} ((test.name a q k).1 name) (project (kids _ refl)), refl)
+restore {a} (accessor {q} {x} {k = k} name kind h) kids =
+    let d = sig.restore h (λ g n. kids g (inr n)) in
+    (local.accessor-signature {q = q} {x = x} {k = k} ((test.name a q k).1 name) kind
+        (project (kids _ (inl refl))) d.0, rw d.1 refl)
+restore {a} (method {q} {x} {y} pre k h) kids =
+    let d = sig.restore h (λ g n. kids g (inr n)) in
+    (local.method-signature {q = q} {x = x} {y = y} (label a q x y pre (project (kids _ (inl refl)))) k d.0, rw d.1 refl)
+restore {a} (bad-type {q} {x} {y} h) kids =
+    (local.bad-annotation {q = q} {x = x} {y = y} (back a q x y h (project (kids _ (inl refl))))
+        (project (kids _ (inr refl))), refl)
+restore {a} (bad-value {q} {x} {y} {z} h) kids =
+    (local.bad-initializer {q = q} {x = x} {y = y} {z = z} (back a q x y h (project (kids _ (inl refl))))
+        (project (kids _ (inr (inl refl)))) (project (kids _ (inr (inr refl)))), refl)
+restore {a} {b} {r} (property {q} {x} {y} {z} {t} h last) kids =
+    (local.property-signature {q = q} {x = x} {y = y} {z = z} {t = t} (back a q x y h (project (kids _ (inl refl))))
+        (project (kids _ (inr (inl refl)))) (project (kids _ (inr (inr refl))))
+        ((index.ending (mark a) 172 t b r).1 last), refl)

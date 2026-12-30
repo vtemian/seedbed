@@ -12,6 +12,7 @@ use Rattle.seedbed_typescript.specs.IndexResult as indexed
 use Rattle.seedbed_typescript.specs.ModeAgreement 256 as mode
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
+use Rattle.seedbed_typescript.specs.TypeMemberResult as member-result
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
 use Rattle.seedbed_typescript.specs.TypeSignatureResult as type-signature
@@ -1199,6 +1200,56 @@ parser-types-parse_member-returns-clause-derivation known =
         {t = known.borrow-initializer.new}
         (((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind), grind)
         (grind) (grind) (grind), grind)
+
+pub parser-types-parse_member-returns-then-not-type_member_start-clause-grammar :
+    needs.parser-types-parse_member-returns-then-not-type_member_start-clause-grammar-goal
+parser-types-parse_member-returns-then-not-type_member_start-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-not-type_member_start-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-starts_signature-clause-grammar :
+    needs.parser-types-parse_member-returns-then-starts_signature-clause-grammar-goal
+parser-types-parse_member-returns-then-starts_signature-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-starts_signature-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-starts_signature-2-clause-grammar :
+    needs.parser-types-parse_member-returns-then-starts_signature-2-clause-grammar-goal
+parser-types-parse_member-returns-then-starts_signature-2-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-starts_signature-2-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-is_index_signature-clause-grammar :
+    needs.parser-types-parse_member-returns-then-is_index_signature-clause-grammar-goal
+parser-types-parse_member-returns-then-is_index_signature-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-is_index_signature-clause-derivation known)
+
+pub parser-types-parse_member-returns-in_err-parse_property_name-clause-grammar :
+    needs.parser-types-parse_member-returns-in_err-parse_property_name-clause-grammar-goal
+parser-types-parse_member-returns-in_err-parse_property_name-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-kind-ne174-clause-grammar :
+    needs.parser-types-parse_member-returns-then-kind-ne174-clause-grammar-goal
+parser-types-parse_member-returns-then-kind-ne174-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-kind-ne174-clause-derivation known)
+
+pub parser-types-parse_member-returns-then-starts_signature-3-clause-grammar :
+    needs.parser-types-parse_member-returns-then-starts_signature-3-clause-grammar-goal
+parser-types-parse_member-returns-then-starts_signature-3-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-then-starts_signature-3-clause-derivation known)
+
+pub parser-types-parse_member-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-types-parse_member-returns-in_err-parse_annotation-clause-grammar-goal
+parser-types-parse_member-returns-in_err-parse_annotation-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-in_err-parse_annotation-clause-derivation known)
+
+pub parser-types-parse_member-returns-in_err-initializer-clause-grammar :
+    needs.parser-types-parse_member-returns-in_err-initializer-clause-grammar-goal
+parser-types-parse_member-returns-in_err-initializer-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-in_err-initializer-clause-derivation known)
+
+pub parser-types-parse_member-returns-clause-grammar :
+    needs.parser-types-parse_member-returns-clause-grammar-goal
+parser-types-parse_member-returns-clause-grammar known =
+    member-result.conclude (parser-types-parse_member-returns-clause-derivation known)
 
 pub parser-types-parse_members-loop-p-init :
     needs.parser-types-parse_members-loop-p-init-goal

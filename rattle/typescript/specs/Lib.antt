@@ -555,6 +555,9 @@ pub mod MemberStartProof
 pub mod TypeMemberStart
 pub mod TypeMemberStartProof
 pub mod TypeMemberHead
+pub mod TypeMemberGrammar
+pub mod TypeMemberCorrespondence
+pub mod TypeMemberResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar

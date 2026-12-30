@@ -45,6 +45,7 @@ ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params 
 ghost { use Rattle.seedbed_typescript.specs.DocDecision as doc_test };
 ghost { use Rattle.seedbed_typescript.specs.DocValueAgreement as doc_values };
 ghost { use Rattle.seedbed_typescript.specs.TypeMemberAgreement as typed_members };
+ghost { use Rattle.seedbed_typescript.specs.TypeMemberResult as member_result };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureAgreement as checked_signature };
 ghost { use Rattle.seedbed_typescript.specs.TypeSignatureResult as type_signature };
@@ -1549,6 +1550,7 @@ fn type_member_start(p: &Parser) -> bool
 #[total]
 fn parse_member(p: &mut Parser) -> Step
     ensures derivation { links.TypeMember p.old p.new result }
+    ensures grammar { member_result.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → typed_members.Meaning 256 p.old p.new }
     ensures form {
         (result ≡ Ok tt → expr.Builds ty.Member p.old p.new) ×
