@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌⊎◌, ◌≡◌, ◌≤◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.CompilerLists use StopImportAttributes
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, Optional, next
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unless, operand, seq
+
+abbrev pub Name : Parser → Parser → Step → Type 0
+Name a b (Ok _) = (a.token.kind ≡ 11 × b ≡ leaf 11 a) ⊎ (80 ≤ a.token.kind × b ≡ leaf 80 a)
+Name a b (Err e) = ¬ (a.token.kind ≡ 11) × a.token.kind < 80 × b ≡ a × e ≡ issue a.token 1478
+
+abbrev pub Stop : Parser → Type 0
+Stop p = StopImportAttributes p.token.kind
+
+abbrev pub Key : Parser → Parser → Type 0
+Key p q = (x : Parser) × ¬ (Stop p) × Name p x (Ok tt) × Expected 59 x q (Ok tt)
+
+abbrev pub Entry : Parser → Parser → Parser → Bool → Parser → Type 0
+Entry p q x more b = Key p q × Optional 28 (close (mark p) 302 x) b more
+
+pub data Prefix (a : Parser) : Bool → Parser → Type 0 where
+    first : {b : Parser} → Expected 19 a b (Ok tt) → Prefix a true b
+    append : {p q x b : Parser} {more : Bool} → Prefix a true p → Entry p q x more b →
+        p.token.start < b.token.start → Prefix a more b
+
+abbrev pub prefix : {a b : Parser} {more : Bool} → Prefix a more b → Calls
+prefix (first _) = empty
+prefix (append {q = q} {x = x} pre _ _) = both (prefix pre) (one (operand q x (Ok tt)))
+
+pub data Attributes (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    opening : {b : Parser} {e : Diagnostic} → Expected 19 a b (Err e) → Attributes m a b (Err e)
+    name : {p b : Parser} {e : Diagnostic} → Prefix a true p → ¬ (Stop p) → Name p b (Err e) → Attributes m a b (Err e)
+    colon : {p x b : Parser} {e : Diagnostic} → Prefix a true p → ¬ (Stop p) → Name p x (Ok tt) →
+        Expected 59 x b (Err e) → Attributes m a b (Err e)
+    value : {p q b : Parser} {e : Diagnostic} → Prefix a true p → Key p q → Attributes m a b (Err e)
+    stalled : {p q x b : Parser} {more : Bool} {e : Diagnostic} → Prefix a true p → Entry p q x more b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Attributes m a b (Err e)
+    closing : {p q b : Parser} {more : Bool} {r : Step} → Prefix a more p → (more ≡ true → Stop p) →
+        Expected 20 p q r → b ≡ elim r [ | Ok _ ↦ close m 301 q | Err _ ↦ q ] → Attributes m a b r
+
+abbrev pub attrs : {m : Mark} {a b : Parser} {r : Step} → Attributes m a b r → Calls
+attrs (opening _) = empty
+attrs (name pre _ _) = prefix pre
+attrs (colon pre _ _ _) = prefix pre
+attrs (value {q = q} {b = b} {e = e} pre _) = both (prefix pre) (one (operand q b (Err e)))
+attrs (stalled {q = q} {x = x} pre _ _ _) = both (prefix pre) (one (operand q x (Ok tt)))
+attrs (closing pre _ _ _) = prefix pre
+
+abbrev pub Path : Parser → Parser → Step → Type 0
+Path a b r = a.token.kind ≡ 11 → b ≡ leaf 11 a × r ≡ Ok tt
+
+abbrev pub expression : Parser → Parser → Step → Calls
+expression a b r = unless a.token.kind 11 (one (seq true a b r))
+
+abbrev pub Suffix : Parser → Type 0
+Suffix p = p.line ≡ false × ((p.token.kind ≡ 118) ⊎ (p.token.kind ≡ 132))
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → Path a b (Err e) → Match a b (Err e)
+    plain : {b : Parser} → Path a b (Ok tt) → ¬ (Suffix b) → Match a b (Ok tt)
+    attributed : {p b : Parser} {r : Step} → Path a p (Ok tt) → Suffix p →
+        Attributes (mark p) (next p) b r → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} {b} (invalid {e = e} _) = expression a b (Err e)
+calls {a} {b} (plain _ _) = expression a b (Ok tt)
+calls {a} (attributed {p} _ _ h) = both (expression a p (Ok tt)) (attrs h)
