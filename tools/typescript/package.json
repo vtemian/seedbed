@@ -5,6 +5,7 @@
     "node": "26.13.1"
   },
   "dependencies": {
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "yaml": "2.9.1"
   }
 }

@@ -264,3 +264,28 @@ Peak process RSS reached 14,052 KiB and 14,064 KiB respectively.
 Parsing took longer in both orders. The shared reader carries an additional
 language field and several probes branch on it. The timing does not isolate
 the cost of either change. JavaScript timings remain open.
+
+## test262 input inventory
+
+The [case reader](../tools/typescript/javascript/test262_cases.mjs)
+uses the [suite's interpretation rules](https://github.com/tc39/test262/blob/3bdf15a6e251c469fea90cc613486b84272785a7/INTERPRETING.md).
+Only metadata goes through YAML. The parser input preserves the original
+bytes, including the metadata block, byte order mark and line endings.
+The strict variant adds `"use strict";` followed by LF at byte zero.
+Module and raw files receive no prefix. Tests with `onlyStrict` receive
+only the prefix variant. Those with `noStrict` keep only the original.
+
+At [3bdf15a6](https://github.com/tc39/test262/tree/3bdf15a6e251c469fea90cc613486b84272785a7),
+54,111 tracked JavaScript tests under `test/` yield 52,581 original
+Scripts, 50,542 prefixed Scripts and 847 Modules. The 295 files ending
+in `_FIXTURE.js` are dependencies. Of the 103,970 test variants, 8,965
+require rejection during parsing or early error checking. Expected
+resolution and runtime errors still require acceptance by the parser.
+
+The suite's `features.txt` identifies proposals. Separate the 5,060
+proposal variants and the 957 additional variants tagged
+`explicit-resource-management` from the 97,953 remaining variants.
+The suite lists resource management as standard. Its declaration syntax
+appears in the [2027 draft](https://tc39.es/ecma262/multipage/ecmascript-language-statements-and-declarations.html)
+and is absent from the [2026 grammar](https://tc39.es/ecma262/2026/multipage/ecmascript-language-statements-and-declarations.html).
+No unknown feature tags occurred. These counts describe the inputs only.

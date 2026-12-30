@@ -59,6 +59,7 @@ test:
 	$(PYTHON) -m unittest discover -s tools/typescript
 	node tools/typescript/probe_audit.mjs
 	node tools/typescript/probe_fixtures.mjs
+	node tools/typescript/javascript/probe_test262.mjs
 	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 core:
