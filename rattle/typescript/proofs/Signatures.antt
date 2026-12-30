@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.TypeMemberResult as member-result
 use Rattle.seedbed_typescript.specs.TypeBodyResult as object-result
+use Rattle.seedbed_typescript.specs.MappedResult as mapped-result
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
 use Rattle.seedbed_typescript.specs.TypeSignatureResult as type-signature
@@ -1410,6 +1411,56 @@ parser-types-parse_mapped-returns-clause-derivation known =
     let members = links.members-result known.parse_members.ensures.derivation known.in_ok-parse_members.is in
     (method.mapped-members {p = known.borrow-parse_annotation.new} {q = known.borrow-semi.new}
         known.prove-3.0 (grind) (grind) members.0 (grind), ((known.prove-3.1, grind), members.1))
+
+pub parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-expect-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-expect-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-parse_type-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-parse_type-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-expect-2-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-expect-2-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-parse_annotation-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-parse_annotation-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-parse_annotation-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-semi-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-semi-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-semi-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-semi-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-in_err-parse_members-clause-grammar :
+    needs.parser-types-parse_mapped-returns-in_err-parse_members-clause-grammar-goal
+parser-types-parse_mapped-returns-in_err-parse_members-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-in_err-parse_members-clause-derivation known) (grind)
+
+pub parser-types-parse_mapped-returns-clause-grammar :
+    needs.parser-types-parse_mapped-returns-clause-grammar-goal
+parser-types-parse_mapped-returns-clause-grammar known =
+    mapped-result.conclude (parser-types-parse_mapped-returns-clause-derivation known) (grind)
 
 pub parser-types-parse_mapped-returns-clause-compiler :
     needs.parser-types-parse_mapped-returns-clause-compiler-goal
