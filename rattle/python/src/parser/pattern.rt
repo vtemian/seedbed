@@ -23,6 +23,7 @@ use crate::tree::{
 ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
+ghost { use Rattle.seedbed_python.specs.PrefixRules as prefix };
 
 pub(super) fn parse_match_stmt(
     source: &[u8],
@@ -1436,6 +1437,7 @@ pub(super) fn parse_double_star_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures double_star { prefix.Starred source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens

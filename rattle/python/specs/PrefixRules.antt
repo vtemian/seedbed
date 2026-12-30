@@ -1,0 +1,206 @@
+from Prim.Native.Nat use zero, suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.GuardedRules as guarded
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LanguageStep as step
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, token-Token as Token,
+    token-TokenKind as Kind, tree-Tree as Tree, InvalidSyntax, TooDeep, TooLarge,
+    Colon, Equal, KwIf, DoubleStar
+from Rattle.seedbed_python.specs.Grammar use of_fuel
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, fatal, timeout, cutMiss, choice, sequence
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, ℕ, refl, true, false, Bool, ⊤,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub data Key : Type 0 where
+    annotation : Key
+    starAnnotation : Key
+    defaultValue : Key
+    bound : Key
+    typeDefault : Key
+    starDefault : Key
+    guard : Key
+    doubleStar : Key
+    keywords : Key
+    lambdaKeywords : Key
+
+abbrev pub rule : Key → Rule
+rule annotation = py.r_annotation
+rule starAnnotation = py.r_star_annotation
+rule defaultValue = py.r_default
+rule bound = py.r_type_param_bound
+rule typeDefault = py.r_type_param_default
+rule starDefault = py.r_type_param_starred_default
+rule guard = py.r_guard
+rule doubleStar = py.r_double_star_pattern
+rule keywords = py.r_kwds
+rule lambdaKeywords = py.r_lambda_kwds
+
+abbrev pub child : Key → Rule
+child annotation = py.r_expression
+child starAnnotation = py.r_star_expression
+child defaultValue = py.r_expression
+child bound = py.r_expression
+child typeDefault = py.r_expression
+child starDefault = py.r_star_expression
+child guard = py.r_named_expression
+child doubleStar = py.r_pattern_capture_target
+child keywords = py.r_param_no_default
+child lambdaKeywords = py.r_lambda_param_no_default
+
+abbrev pub expected : Key → Kind
+expected annotation = Colon
+expected starAnnotation = Colon
+expected defaultValue = Equal
+expected bound = Colon
+expected typeDefault = Equal
+expected starDefault = Equal
+expected guard = KwIf
+expected doubleStar = DoubleStar
+expected keywords = DoubleStar
+expected lambdaKeywords = DoubleStar
+
+ordinary : (k : Key) → py.left (rule k) ≡ false
+ordinary k = grind
+
+abbrev pub lift : Reply ast.Value → Reply ast.Value
+lift (hit (ast.node n) q) = hit (ast.node n) q
+lift (hit _ q) = hit ast.none q
+lift cutMiss = miss
+lift other = other
+
+mod _ (s : List ℕ) (xs : List Token) (p : ℕ) where
+  abbrev pub Reads : Key → (Rule → ℕ → Reply ast.Value) → Reply ast.Value → Type 0
+  Reads k f out =
+      (Has xs p (expected k) → out ≡ lift (f (child k) (p + 1))) ×
+      (¬ Has xs p (expected k) → out ≡ miss)
+
+  pub expand : (k : Key) (f : Rule → ℕ → Reply ast.Value) →
+      Reads k f (step.expand s xs f (rule k) p)
+  unfolding eval choice sequence
+  expand annotation f = grind
+  expand starAnnotation f = grind
+  expand defaultValue f = grind
+  expand bound f = grind
+  expand typeDefault f = grind
+  expand starDefault f = grind
+  expand guard f = grind
+  expand doubleStar f = grind
+  expand keywords f = grind
+  expand lambdaKeywords f = grind
+
+  pub generated : (k : Key) (n : ℕ) →
+      Reads k (language.parse s xs n) (language.parse s xs (suc n) (rule k) p)
+  generated k n =
+      let f = language.parse s xs n in
+      subst (Reads k f) (sym (step.step s xs n (rule k) p (ordinary k))) (expand k f)
+
+mod _ (k : Key) (s : List ℕ) (xs : List Token) (p : ℕ) where
+  pub missing : ¬ Has xs p (expected k) → language.Answer s xs (rule k) p miss
+  missing absent =
+      of_fuel s xs (actions.action s xs) 1 (rule k) p miss grind ((generated s xs p k 0).1 absent)
+
+  mod _ (has : Has xs p (expected k)) where
+    pub parent : (x : Reply ast.Value) → language.Answer s xs (child k) (p + 1) x →
+        language.Answer s xs (rule k) p (lift x)
+    parent x h =
+        let n = h.1.0 in
+        let same = (generated s xs p k n).0 has ∙ ap lift (h.1.1 n grind) in
+        of_fuel s xs (actions.action s xs) (suc n) (rule k) p (lift x) (grind only h.0) same
+
+    pub exhausted : (d : ℕ) →
+        language.parse s xs ((d - 1) / 2) (child k) (p + 1) ≡ timeout →
+        language.parse s xs (d / 2) (rule k) p ≡ timeout
+    exhausted d later =
+        let n = (d - 1) / 2 in
+        let same = (generated s xs p k n).0 has ∙ ap lift later in
+        step.less s xs (d / 2) (suc n) (rule k) p grind same
+
+    pub transfer : (d : ℕ) (a : Tree) (out : Step) →
+        result.NodeAgrees s xs (actions.action s xs) (child k) (p + 1) ((d - 1) / 2) a out →
+        result.NodeAgrees s xs (actions.action s xs) (rule k) p (d / 2) a out
+    transfer d a (Ok None) h = parent miss h
+    transfer d a (Ok (Some z)) h =
+        let build = actions.action s xs in
+        let found = result.unpack s xs build (child k) (p + 1) ((d - 1) / 2) a z h in
+        result.found s xs build (rule k) p (d / 2) a z found.0
+          (parent (hit (ast.node found.0) z.end) found.1) found.2
+    transfer d a (Err (InvalidSyntax i)) h = parent fatal h
+    transfer d a (Err (TooDeep i)) h = exhausted d h
+    transfer d a (Err TooLarge) h = h
+
+mod _ (k : Key) (contract : Parser → Parser → ℕ → ℕ → Step → Type 0)
+    (old new : Parser) (p d : ℕ) (out : Step) where
+  abbrev pub Checked : Type 0
+  Checked =
+      let has = Has old.tokens p (expected k) in
+      (d ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep (begin old.tokens p))) ×
+      (0 < d → (¬ has → (new ≡ old) × out ≡ Ok None) ×
+        (has → contract old new (p + 1) (d - 1) out))
+
+  pub sound : (s : List ℕ) → Checked →
+      (0 < d → Has old.tokens p (expected k) → contract old new (p + 1) (d - 1) out →
+        result.NodeAgrees s old.tokens (actions.action s old.tokens) (child k) (p + 1) ((d - 1) / 2) new.arena out) →
+      result.NodeAgrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena out
+  unfolding run
+  sound s h sub =
+      let xs = old.tokens in
+      let agrees = result.NodeAgrees s xs (actions.action s xs) (rule k) p (d / 2) new.arena in
+      let cases : (d ≡ 0) ⊎ 0 < d = grind in
+      elim cases [
+        | inl eq ↦ subst agrees (sym (h.0 eq).1) (ap (λ i. language.parse s xs (i / 2) (rule k) p) eq)
+        | inr positive ↦
+            let split : Has xs p (expected k) ⊎ ¬ Has xs p (expected k) = grind in
+            elim split [
+              | inr other ↦ subst agrees (sym ((h.1 positive).0 other).1) (missing k s xs p other)
+              | inl has ↦ transfer k s xs p has d new.arena out (sub positive has ((h.1 positive).1 has))
+            ]
+      ]
+
+abbrev pub Starred : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Starred s = Checked doubleStar (guarded.Checked guarded.target s)
+
+abbrev pub pattern : rt.parser-dispatch-PatternRule2 → Bool
+pattern rt.parser-dispatch-PatternRule2.DoubleStarPattern = true
+pattern _ = false
+
+abbrev pub key : Rule → Bool
+key (rt.parser-dispatch-Rule.Pattern2 r) = pattern r
+key _ = false
+
+abbrev pub Routed : Bool → List ℕ → Parser → Parser → ℕ → ℕ → route.Out → Type 0
+Routed false _ _ _ _ _ _ = ⊤
+Routed true s old new p d out = elim (route.project out) [
+  | Some v ↦ Starred s old new p d v
+  | None ↦ ⊥
+]
+
+pub dispatch : (s : List ℕ) (old new : Parser) (p d : ℕ) (out : route.Out) →
+    Routed (key py.r_double_star_pattern) s old new p d out →
+    result.Agrees s old.tokens (actions.action s old.tokens) py.r_double_star_pattern p (d / 2) new.arena out
+dispatch s old new p d out routed = solve (route.project out) refl routed
+  where
+    agrees : route.Out → Type 0
+    agrees = result.Agrees s old.tokens (actions.action s old.tokens) py.r_double_star_pattern p (d / 2) new.arena
+
+    solve : (u : Option Step) → route.project out ≡ u → elim u [
+      | None ↦ ⊥
+      | Some step ↦ Starred s old new p d step
+    ] → agrees out
+    solve None _ bad = absurd bad
+    solve (Some v) seen h =
+        let eq : out ≡ result.wrap rt.parser-RuleValue.Node v = grind only seen in
+        let child_ok = guarded.sound guarded.target s old new (p + 1) (d - 1) v in
+        subst agrees (sym eq)
+          (sound doubleStar (guarded.Checked guarded.target s) old new p d v s h (λ _ _. child_ok))
