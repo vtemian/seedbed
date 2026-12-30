@@ -1,0 +1,636 @@
+rule	table	line	lhs	rhs	percent_prec
+0	1	304	$accept	start END	-
+1	2	304	start	top_statement_list	-
+2	3	308	reserved_non_modifiers	T_INCLUDE	-
+3	4	308	reserved_non_modifiers	T_INCLUDE_ONCE	-
+4	5	308	reserved_non_modifiers	T_EVAL	-
+5	6	308	reserved_non_modifiers	T_REQUIRE	-
+6	7	308	reserved_non_modifiers	T_REQUIRE_ONCE	-
+7	8	308	reserved_non_modifiers	T_LOGICAL_OR	-
+8	9	308	reserved_non_modifiers	T_LOGICAL_XOR	-
+9	10	308	reserved_non_modifiers	T_LOGICAL_AND	-
+10	11	309	reserved_non_modifiers	T_INSTANCEOF	-
+11	12	309	reserved_non_modifiers	T_NEW	-
+12	13	309	reserved_non_modifiers	T_CLONE	-
+13	14	309	reserved_non_modifiers	T_EXIT	-
+14	15	309	reserved_non_modifiers	T_IF	-
+15	16	309	reserved_non_modifiers	T_ELSEIF	-
+16	17	309	reserved_non_modifiers	T_ELSE	-
+17	18	309	reserved_non_modifiers	T_ENDIF	-
+18	19	309	reserved_non_modifiers	T_ECHO	-
+19	20	309	reserved_non_modifiers	T_DO	-
+20	21	309	reserved_non_modifiers	T_WHILE	-
+21	22	309	reserved_non_modifiers	T_ENDWHILE	-
+22	23	310	reserved_non_modifiers	T_FOR	-
+23	24	310	reserved_non_modifiers	T_ENDFOR	-
+24	25	310	reserved_non_modifiers	T_FOREACH	-
+25	26	310	reserved_non_modifiers	T_ENDFOREACH	-
+26	27	310	reserved_non_modifiers	T_DECLARE	-
+27	28	310	reserved_non_modifiers	T_ENDDECLARE	-
+28	29	310	reserved_non_modifiers	T_AS	-
+29	30	310	reserved_non_modifiers	T_TRY	-
+30	31	310	reserved_non_modifiers	T_CATCH	-
+31	32	310	reserved_non_modifiers	T_FINALLY	-
+32	33	311	reserved_non_modifiers	T_THROW	-
+33	34	311	reserved_non_modifiers	T_USE	-
+34	35	311	reserved_non_modifiers	T_INSTEADOF	-
+35	36	311	reserved_non_modifiers	T_GLOBAL	-
+36	37	311	reserved_non_modifiers	T_VAR	-
+37	38	311	reserved_non_modifiers	T_UNSET	-
+38	39	311	reserved_non_modifiers	T_ISSET	-
+39	40	311	reserved_non_modifiers	T_EMPTY	-
+40	41	311	reserved_non_modifiers	T_CONTINUE	-
+41	42	311	reserved_non_modifiers	T_GOTO	-
+42	43	312	reserved_non_modifiers	T_FUNCTION	-
+43	44	312	reserved_non_modifiers	T_CONST	-
+44	45	312	reserved_non_modifiers	T_RETURN	-
+45	46	312	reserved_non_modifiers	T_PRINT	-
+46	47	312	reserved_non_modifiers	T_YIELD	-
+47	48	312	reserved_non_modifiers	T_LIST	-
+48	49	312	reserved_non_modifiers	T_SWITCH	-
+49	50	312	reserved_non_modifiers	T_ENDSWITCH	-
+50	51	312	reserved_non_modifiers	T_CASE	-
+51	52	312	reserved_non_modifiers	T_DEFAULT	-
+52	53	312	reserved_non_modifiers	T_BREAK	-
+53	54	313	reserved_non_modifiers	T_ARRAY	-
+54	55	313	reserved_non_modifiers	T_CALLABLE	-
+55	56	313	reserved_non_modifiers	T_EXTENDS	-
+56	57	313	reserved_non_modifiers	T_IMPLEMENTS	-
+57	58	313	reserved_non_modifiers	T_NAMESPACE	-
+58	59	313	reserved_non_modifiers	T_TRAIT	-
+59	60	313	reserved_non_modifiers	T_INTERFACE	-
+60	61	313	reserved_non_modifiers	T_CLASS	-
+61	62	314	reserved_non_modifiers	T_CLASS_C	-
+62	63	314	reserved_non_modifiers	T_TRAIT_C	-
+63	64	314	reserved_non_modifiers	T_FUNC_C	-
+64	65	314	reserved_non_modifiers	T_METHOD_C	-
+65	66	314	reserved_non_modifiers	T_LINE	-
+66	67	314	reserved_non_modifiers	T_FILE	-
+67	68	314	reserved_non_modifiers	T_DIR	-
+68	69	314	reserved_non_modifiers	T_NS_C	-
+69	70	314	reserved_non_modifiers	T_FN	-
+70	71	314	reserved_non_modifiers	T_MATCH	-
+71	72	314	reserved_non_modifiers	T_ENUM	-
+72	73	315	reserved_non_modifiers	T_PROPERTY_C	-
+73	74	319	semi_reserved	reserved_non_modifiers	-
+74	75	320	semi_reserved	T_STATIC	-
+75	76	320	semi_reserved	T_ABSTRACT	-
+76	77	320	semi_reserved	T_FINAL	-
+77	78	320	semi_reserved	T_PRIVATE	-
+78	79	320	semi_reserved	T_PROTECTED	-
+79	80	320	semi_reserved	T_PUBLIC	-
+80	81	320	semi_reserved	T_READONLY	-
+81	82	324	ampersand	T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG	-
+82	83	325	ampersand	T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG	-
+83	84	329	identifier	T_STRING	-
+84	85	330	identifier	semi_reserved	-
+85	86	338	top_statement_list	top_statement_list top_statement	-
+86	87	339	top_statement_list	%empty	-
+87	88	344	namespace_declaration_name	identifier	-
+88	89	345	namespace_declaration_name	T_NAME_QUALIFIED	-
+89	90	350	namespace_name	T_STRING	-
+90	91	351	namespace_name	T_NAME_QUALIFIED	-
+91	92	356	legacy_namespace_name	namespace_name	-
+92	93	357	legacy_namespace_name	T_NAME_FULLY_QUALIFIED	-
+93	94	361	name	T_STRING	-
+94	95	362	name	T_NAME_QUALIFIED	-
+95	96	363	name	T_NAME_FULLY_QUALIFIED	-
+96	97	364	name	T_NAME_RELATIVE	-
+97	98	368	attribute_decl	class_name	-
+98	99	370	attribute_decl	class_name argument_list	-
+99	100	375	attribute_group	attribute_decl	-
+100	101	377	attribute_group	attribute_group ',' attribute_decl	-
+101	102	382	attribute	T_ATTRIBUTE backup_doc_comment attribute_group possible_comma ']'	-
+102	103	386	attributes	attribute	-
+103	104	387	attributes	attributes attribute	-
+104	105	391	attributed_statement	function_declaration_statement	-
+105	106	392	attributed_statement	class_declaration_statement	-
+106	107	393	attributed_statement	trait_declaration_statement	-
+107	108	394	attributed_statement	interface_declaration_statement	-
+108	109	395	attributed_statement	enum_declaration_statement	-
+109	110	399	attributed_top_statement	attributed_statement	-
+110	111	400	attributed_top_statement	T_CONST const_list ';'	-
+111	112	404	top_statement	statement	-
+112	113	405	top_statement	attributed_top_statement	-
+113	114	406	top_statement	attributes attributed_top_statement	-
+114	115	407	top_statement	T_HALT_COMPILER '(' ')' ';'	-
+115	116	411	top_statement	T_NAMESPACE namespace_declaration_name ';'	-
+116	117	414	$@1	%empty	-
+117	118	414	top_statement	T_NAMESPACE namespace_declaration_name $@1 '{' top_statement_list '}'	-
+118	119	417	$@2	%empty	-
+119	120	417	top_statement	T_NAMESPACE $@2 '{' top_statement_list '}'	-
+120	121	420	top_statement	T_USE mixed_group_use_declaration ';'	-
+121	122	421	top_statement	T_USE use_type group_use_declaration ';'	-
+122	123	422	top_statement	T_USE use_declarations ';'	-
+123	124	423	top_statement	T_USE use_type use_declarations ';'	-
+124	125	427	use_type	T_FUNCTION	-
+125	126	428	use_type	T_CONST	-
+126	127	432	group_use_declaration	legacy_namespace_name T_NS_SEPARATOR '{' unprefixed_use_declarations possible_comma '}'	-
+127	128	437	mixed_group_use_declaration	legacy_namespace_name T_NS_SEPARATOR '{' inline_use_declarations possible_comma '}'	-
+128	129	442	possible_comma	%empty	-
+129	130	443	possible_comma	','	-
+130	131	447	inline_use_declarations	inline_use_declarations ',' inline_use_declaration	-
+131	132	449	inline_use_declarations	inline_use_declaration	-
+132	133	454	unprefixed_use_declarations	unprefixed_use_declarations ',' unprefixed_use_declaration	-
+133	134	456	unprefixed_use_declarations	unprefixed_use_declaration	-
+134	135	461	use_declarations	use_declarations ',' use_declaration	-
+135	136	463	use_declarations	use_declaration	-
+136	137	468	inline_use_declaration	unprefixed_use_declaration	-
+137	138	469	inline_use_declaration	use_type unprefixed_use_declaration	-
+138	139	473	unprefixed_use_declaration	namespace_name	-
+139	140	475	unprefixed_use_declaration	namespace_name T_AS T_STRING	-
+140	141	480	use_declaration	legacy_namespace_name	-
+141	142	482	use_declaration	legacy_namespace_name T_AS T_STRING	-
+142	143	487	const_list	const_list ',' const_decl	-
+143	144	488	const_list	const_decl	-
+144	145	492	inner_statement_list	inner_statement_list inner_statement	-
+145	146	494	inner_statement_list	%empty	-
+146	147	500	inner_statement	statement	-
+147	148	501	inner_statement	attributed_statement	-
+148	149	502	inner_statement	attributes attributed_statement	-
+149	150	503	inner_statement	T_HALT_COMPILER '(' ')' ';'	-
+150	151	510	statement	'{' inner_statement_list '}'	-
+151	152	511	statement	if_stmt	-
+152	153	512	statement	alt_if_stmt	-
+153	154	513	statement	T_WHILE '(' expr ')' while_statement	-
+154	155	515	statement	T_DO statement T_WHILE '(' expr ')' ';'	-
+155	156	517	statement	T_FOR '(' for_exprs ';' for_cond_exprs ';' for_exprs ')' for_statement	-
+156	157	519	statement	T_SWITCH '(' expr ')' switch_case_list	-
+157	158	521	statement	T_BREAK optional_expr ';'	-
+158	159	522	statement	T_CONTINUE optional_expr ';'	-
+159	160	523	statement	T_RETURN optional_expr ';'	-
+160	161	524	statement	T_GLOBAL global_var_list ';'	-
+161	162	525	statement	T_STATIC static_var_list ';'	-
+162	163	526	statement	T_ECHO echo_expr_list ';'	-
+163	164	527	statement	T_INLINE_HTML	-
+164	165	528	statement	expr ';'	-
+165	166	529	statement	T_UNSET '(' unset_variables possible_comma ')' ';'	-
+166	167	530	statement	T_FOREACH '(' expr T_AS foreach_variable ')' foreach_statement	-
+167	168	532	statement	T_FOREACH '(' expr T_AS foreach_variable T_DOUBLE_ARROW foreach_variable ')' foreach_statement	-
+168	169	536	$@3	%empty	-
+169	170	535	statement	T_DECLARE '(' const_list ')' $@3 declare_statement	-
+170	171	539	statement	';'	-
+171	172	540	statement	T_TRY '{' inner_statement_list '}' catch_list finally_statement	-
+172	173	542	statement	T_GOTO T_STRING ';'	-
+173	174	543	statement	T_STRING ':'	-
+174	175	544	statement	T_VOID_CAST expr ';'	-
+175	176	548	catch_list	%empty	-
+176	177	550	catch_list	catch_list T_CATCH '(' catch_name_list optional_variable ')' '{' inner_statement_list '}'	-
+177	178	555	catch_name_list	class_name	-
+178	179	556	catch_name_list	catch_name_list '|' class_name	-
+179	180	560	optional_variable	%empty	-
+180	181	561	optional_variable	T_VARIABLE	-
+181	182	565	finally_statement	%empty	-
+182	183	566	finally_statement	T_FINALLY '{' inner_statement_list '}'	-
+183	184	570	unset_variables	unset_variable	-
+184	185	571	unset_variables	unset_variables ',' unset_variable	-
+185	186	575	unset_variable	variable	-
+186	187	579	function_name	T_STRING	-
+187	188	580	function_name	T_READONLY	-
+188	189	588	function_declaration_statement	function returns_ref function_name backup_doc_comment '(' parameter_list ')' return_type backup_fn_flags '{' inner_statement_list '}' backup_fn_flags	-
+189	190	595	is_reference	%empty	-
+190	191	596	is_reference	T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG	-
+191	192	600	is_variadic	%empty	-
+192	193	601	is_variadic	T_ELLIPSIS	-
+193	194	605	@4	%empty	-
+194	195	605	class_declaration_statement	class_modifiers T_CLASS @4 T_STRING extends_from implements_list backup_doc_comment '{' class_statement_list '}'	-
+195	196	608	@5	%empty	-
+196	197	608	class_declaration_statement	T_CLASS @5 T_STRING extends_from implements_list backup_doc_comment '{' class_statement_list '}'	-
+197	198	614	class_modifiers	class_modifier	-
+198	199	615	class_modifiers	class_modifiers class_modifier	-
+199	200	620	anonymous_class_modifiers	class_modifier	-
+200	201	622	anonymous_class_modifiers	anonymous_class_modifiers class_modifier	-
+201	202	627	anonymous_class_modifiers_optional	%empty	-
+202	203	628	anonymous_class_modifiers_optional	anonymous_class_modifiers	-
+203	204	632	class_modifier	T_ABSTRACT	-
+204	205	633	class_modifier	T_FINAL	-
+205	206	634	class_modifier	T_READONLY	-
+206	207	638	@6	%empty	-
+207	208	638	trait_declaration_statement	T_TRAIT @6 T_STRING backup_doc_comment '{' class_statement_list '}'	-
+208	209	644	@7	%empty	-
+209	210	644	interface_declaration_statement	T_INTERFACE @7 T_STRING interface_extends_list backup_doc_comment '{' class_statement_list '}'	-
+210	211	650	@8	%empty	-
+211	212	650	enum_declaration_statement	T_ENUM @8 T_STRING enum_backing_type implements_list backup_doc_comment '{' class_statement_list '}'	-
+212	213	656	enum_backing_type	%empty	-
+213	214	657	enum_backing_type	':' type_expr	-
+214	215	661	enum_case	T_CASE backup_doc_comment identifier enum_case_expr ';'	-
+215	216	666	enum_case_expr	%empty	-
+216	217	667	enum_case_expr	'=' expr	-
+217	218	671	extends_from	%empty	-
+218	219	672	extends_from	T_EXTENDS class_name	-
+219	220	676	interface_extends_list	%empty	-
+220	221	677	interface_extends_list	T_EXTENDS class_name_list	-
+221	222	681	implements_list	%empty	-
+222	223	682	implements_list	T_IMPLEMENTS class_name_list	-
+223	224	686	foreach_variable	variable	-
+224	225	687	foreach_variable	ampersand variable	-
+225	226	688	foreach_variable	T_LIST '(' array_pair_list ')'	-
+226	227	689	foreach_variable	'[' array_pair_list ']'	-
+227	228	693	for_statement	statement	-
+228	229	694	for_statement	':' inner_statement_list T_ENDFOR ';'	-
+229	230	698	foreach_statement	statement	-
+230	231	699	foreach_statement	':' inner_statement_list T_ENDFOREACH ';'	-
+231	232	703	declare_statement	statement	-
+232	233	704	declare_statement	':' inner_statement_list T_ENDDECLARE ';'	-
+233	234	708	switch_case_list	'{' case_list '}'	-
+234	235	709	switch_case_list	'{' ';' case_list '}'	-
+235	236	710	switch_case_list	':' case_list T_ENDSWITCH ';'	-
+236	237	711	switch_case_list	':' ';' case_list T_ENDSWITCH ';'	-
+237	238	715	case_list	%empty	-
+238	239	716	case_list	case_list T_CASE expr ':' inner_statement_list	-
+239	240	718	case_list	case_list T_CASE expr ';' inner_statement_list	-
+240	241	720	case_list	case_list T_DEFAULT ':' inner_statement_list	-
+241	242	722	case_list	case_list T_DEFAULT ';' inner_statement_list	-
+242	243	728	match	T_MATCH '(' expr ')' '{' match_arm_list '}'	-
+243	244	733	match_arm_list	%empty	-
+244	245	734	match_arm_list	non_empty_match_arm_list possible_comma	-
+245	246	738	non_empty_match_arm_list	match_arm	-
+246	247	739	non_empty_match_arm_list	non_empty_match_arm_list ',' match_arm	-
+247	248	743	match_arm	match_arm_cond_list possible_comma T_DOUBLE_ARROW expr	-
+248	249	745	match_arm	T_DEFAULT possible_comma T_DOUBLE_ARROW expr	-
+249	250	750	match_arm_cond_list	expr	-
+250	251	751	match_arm_cond_list	match_arm_cond_list ',' expr	-
+251	252	756	while_statement	statement	-
+252	253	757	while_statement	':' inner_statement_list T_ENDWHILE ';'	-
+253	254	762	if_stmt_without_else	T_IF '(' expr ')' statement	-
+254	255	765	if_stmt_without_else	if_stmt_without_else T_ELSEIF '(' expr ')' statement	-
+255	256	771	if_stmt	if_stmt_without_else	T_NOELSE
+256	257	772	if_stmt	if_stmt_without_else T_ELSE statement	-
+257	258	777	alt_if_stmt_without_else	T_IF '(' expr ')' ':' inner_statement_list	-
+258	259	780	alt_if_stmt_without_else	alt_if_stmt_without_else T_ELSEIF '(' expr ')' ':' inner_statement_list	-
+259	260	786	alt_if_stmt	alt_if_stmt_without_else T_ENDIF ';'	-
+260	261	787	alt_if_stmt	alt_if_stmt_without_else T_ELSE ':' inner_statement_list T_ENDIF ';'	-
+261	262	793	parameter_list	non_empty_parameter_list possible_comma	-
+262	263	794	parameter_list	%empty	-
+263	264	799	non_empty_parameter_list	attributed_parameter	-
+264	265	801	non_empty_parameter_list	non_empty_parameter_list ',' attributed_parameter	-
+265	266	806	attributed_parameter	attributes parameter	-
+266	267	807	attributed_parameter	parameter	-
+267	268	811	optional_cpp_modifiers	%empty	-
+268	269	813	optional_cpp_modifiers	non_empty_member_modifiers	-
+269	270	819	parameter	optional_cpp_modifiers optional_type_without_static is_reference is_variadic T_VARIABLE backup_doc_comment optional_property_hook_list	-
+270	271	823	parameter	optional_cpp_modifiers optional_type_without_static is_reference is_variadic T_VARIABLE backup_doc_comment '=' expr optional_property_hook_list	-
+271	272	830	optional_type_without_static	%empty	-
+272	273	831	optional_type_without_static	type_expr_without_static	-
+273	274	835	type_expr	type	-
+274	275	836	type_expr	'?' type	-
+275	276	837	type_expr	union_type	-
+276	277	838	type_expr	intersection_type	-
+277	278	842	type	type_without_static	-
+278	279	843	type	T_STATIC	-
+279	280	847	union_type_element	type	-
+280	281	848	union_type_element	'(' intersection_type ')'	-
+281	282	852	union_type	union_type_element '|' union_type_element	-
+282	283	854	union_type	union_type '|' union_type_element	-
+283	284	859	intersection_type	type T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type	-
+284	285	860	intersection_type	intersection_type T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type	-
+285	286	867	type_expr_without_static	type_without_static	-
+286	287	868	type_expr_without_static	'?' type_without_static	-
+287	288	869	type_expr_without_static	union_type_without_static	-
+288	289	870	type_expr_without_static	intersection_type_without_static	-
+289	290	874	type_without_static	T_ARRAY	-
+290	291	875	type_without_static	T_CALLABLE	-
+291	292	876	type_without_static	name	-
+292	293	880	union_type_without_static_element	type_without_static	-
+293	294	881	union_type_without_static_element	'(' intersection_type_without_static ')'	-
+294	295	885	union_type_without_static	union_type_without_static_element '|' union_type_without_static_element	-
+295	296	887	union_type_without_static	union_type_without_static '|' union_type_without_static_element	-
+296	297	892	intersection_type_without_static	type_without_static T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type_without_static	-
+297	298	894	intersection_type_without_static	intersection_type_without_static T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type_without_static	-
+298	299	899	return_type	%empty	-
+299	300	900	return_type	':' type_expr	-
+300	301	904	argument_list	'(' ')'	-
+301	302	905	argument_list	'(' non_empty_argument_list possible_comma ')'	-
+302	303	906	argument_list	'(' T_ELLIPSIS ')'	-
+303	304	910	non_empty_argument_list	argument	-
+304	305	912	non_empty_argument_list	non_empty_argument_list ',' argument	-
+305	306	926	clone_argument_list	'(' ')'	-
+306	307	927	clone_argument_list	'(' non_empty_clone_argument_list possible_comma ')'	-
+307	308	928	clone_argument_list	'(' expr ',' ')'	-
+308	309	929	clone_argument_list	'(' T_ELLIPSIS ')'	-
+309	310	933	non_empty_clone_argument_list	expr ',' argument	-
+310	311	935	non_empty_clone_argument_list	argument_no_expr	-
+311	312	937	non_empty_clone_argument_list	non_empty_clone_argument_list ',' argument	-
+312	313	942	argument_no_expr	identifier ':' expr	-
+313	314	944	argument_no_expr	T_ELLIPSIS expr	-
+314	315	948	argument	expr	-
+315	316	949	argument	argument_no_expr	-
+316	317	953	global_var_list	global_var_list ',' global_var	-
+317	318	954	global_var_list	global_var	-
+318	319	958	global_var	simple_variable	-
+319	320	964	static_var_list	static_var_list ',' static_var	-
+320	321	965	static_var_list	static_var	-
+321	322	969	static_var	T_VARIABLE	-
+322	323	970	static_var	T_VARIABLE '=' expr	-
+323	324	974	class_statement_list	class_statement_list class_statement	-
+324	325	976	class_statement_list	%empty	-
+325	326	982	attributed_class_statement	property_modifiers optional_type_without_static property_list ';'	-
+326	327	985	attributed_class_statement	property_modifiers optional_type_without_static hooked_property	-
+327	328	988	attributed_class_statement	class_const_modifiers T_CONST class_const_list ';'	-
+328	329	991	attributed_class_statement	class_const_modifiers T_CONST type_expr class_const_list ';'	-
+329	330	994	attributed_class_statement	method_modifiers function returns_ref identifier backup_doc_comment '(' parameter_list ')' return_type backup_fn_flags method_body backup_fn_flags	-
+330	331	998	attributed_class_statement	enum_case	-
+331	332	1002	class_statement	attributed_class_statement	-
+332	333	1003	class_statement	attributes attributed_class_statement	-
+333	334	1004	class_statement	T_USE class_name_list trait_adaptations	-
+334	335	1009	class_name_list	class_name	-
+335	336	1010	class_name_list	class_name_list ',' class_name	-
+336	337	1014	trait_adaptations	';'	-
+337	338	1015	trait_adaptations	'{' '}'	-
+338	339	1016	trait_adaptations	'{' trait_adaptation_list '}'	-
+339	340	1020	trait_adaptation_list	trait_adaptation	-
+340	341	1022	trait_adaptation_list	trait_adaptation_list trait_adaptation	-
+341	342	1027	trait_adaptation	trait_precedence ';'	-
+342	343	1028	trait_adaptation	trait_alias ';'	-
+343	344	1032	trait_precedence	absolute_trait_method_reference T_INSTEADOF class_name_list	-
+344	345	1037	trait_alias	trait_method_reference T_AS T_STRING	-
+345	346	1039	trait_alias	trait_method_reference T_AS reserved_non_modifiers	-
+346	347	1043	trait_alias	trait_method_reference T_AS member_modifier identifier	-
+347	348	1048	trait_alias	trait_method_reference T_AS member_modifier	-
+348	349	1056	trait_method_reference	identifier	-
+349	350	1058	trait_method_reference	absolute_trait_method_reference	-
+350	351	1062	absolute_trait_method_reference	class_name T_PAAMAYIM_NEKUDOTAYIM identifier	-
+351	352	1067	method_body	';'	-
+352	353	1068	method_body	'{' inner_statement_list '}'	-
+353	354	1072	property_modifiers	non_empty_member_modifiers	-
+354	355	1075	property_modifiers	T_VAR	-
+355	356	1080	method_modifiers	%empty	-
+356	357	1082	method_modifiers	non_empty_member_modifiers	-
+357	358	1089	class_const_modifiers	%empty	-
+358	359	1091	class_const_modifiers	non_empty_member_modifiers	-
+359	360	1098	non_empty_member_modifiers	member_modifier	-
+360	361	1100	non_empty_member_modifiers	non_empty_member_modifiers member_modifier	-
+361	362	1105	member_modifier	T_PUBLIC	-
+362	363	1106	member_modifier	T_PROTECTED	-
+363	364	1107	member_modifier	T_PRIVATE	-
+364	365	1108	member_modifier	T_PUBLIC_SET	-
+365	366	1109	member_modifier	T_PROTECTED_SET	-
+366	367	1110	member_modifier	T_PRIVATE_SET	-
+367	368	1111	member_modifier	T_STATIC	-
+368	369	1112	member_modifier	T_ABSTRACT	-
+369	370	1113	member_modifier	T_FINAL	-
+370	371	1114	member_modifier	T_READONLY	-
+371	372	1118	property_list	property_list ',' property	-
+372	373	1119	property_list	property	-
+373	374	1123	property	T_VARIABLE backup_doc_comment	-
+374	375	1125	property	T_VARIABLE '=' expr backup_doc_comment	-
+375	376	1130	hooked_property	T_VARIABLE backup_doc_comment '{' property_hook_list '}'	-
+376	377	1132	hooked_property	T_VARIABLE '=' expr backup_doc_comment '{' property_hook_list '}'	-
+377	378	1137	property_hook_list	%empty	-
+378	379	1138	property_hook_list	property_hook_list property_hook	-
+379	380	1139	property_hook_list	property_hook_list attributes property_hook	-
+380	381	1145	optional_property_hook_list	%empty	-
+381	382	1146	optional_property_hook_list	'{' property_hook_list '}'	-
+382	383	1150	property_hook_modifiers	%empty	-
+383	384	1151	property_hook_modifiers	non_empty_member_modifiers	-
+384	385	1159	@9	%empty	-
+385	386	1158	property_hook	property_hook_modifiers returns_ref T_STRING backup_doc_comment @9 optional_parameter_list backup_fn_flags property_hook_body backup_fn_flags	-
+386	387	1169	property_hook_body	';'	-
+387	388	1170	property_hook_body	'{' inner_statement_list '}'	-
+388	389	1171	property_hook_body	T_DOUBLE_ARROW expr ';'	-
+389	390	1176	optional_parameter_list	%empty	-
+390	391	1177	optional_parameter_list	'(' parameter_list ')'	-
+391	392	1181	class_const_list	class_const_list ',' class_const_decl	-
+392	393	1182	class_const_list	class_const_decl	-
+393	394	1186	class_const_decl	T_STRING '=' expr backup_doc_comment	-
+394	395	1187	class_const_decl	semi_reserved '=' expr backup_doc_comment	-
+395	396	1195	const_decl	T_STRING '=' expr backup_doc_comment	-
+396	397	1199	echo_expr_list	echo_expr_list ',' echo_expr	-
+397	398	1200	echo_expr_list	echo_expr	-
+398	399	1203	echo_expr	expr	-
+399	400	1207	for_cond_exprs	%empty	-
+400	401	1208	for_cond_exprs	non_empty_for_exprs ',' expr	-
+401	402	1209	for_cond_exprs	expr	-
+402	403	1213	for_exprs	%empty	-
+403	404	1214	for_exprs	non_empty_for_exprs	-
+404	405	1218	non_empty_for_exprs	non_empty_for_exprs ',' expr	-
+405	406	1219	non_empty_for_exprs	non_empty_for_exprs ',' T_VOID_CAST expr	-
+406	407	1220	non_empty_for_exprs	T_VOID_CAST expr	-
+407	408	1221	non_empty_for_exprs	expr	-
+408	409	1225	@10	%empty	-
+409	410	1225	anonymous_class	anonymous_class_modifiers_optional T_CLASS @10 ctor_arguments extends_from implements_list backup_doc_comment '{' class_statement_list '}'	-
+410	411	1235	new_dereferenceable	T_NEW class_name_reference argument_list	-
+411	412	1237	new_dereferenceable	T_NEW anonymous_class	-
+412	413	1239	new_dereferenceable	T_NEW attributes anonymous_class	-
+413	414	1244	new_non_dereferenceable	T_NEW class_name_reference	-
+414	415	1249	expr	variable	-
+415	416	1251	expr	T_LIST '(' array_pair_list ')' '=' expr	-
+416	417	1253	expr	'[' array_pair_list ']' '=' expr	-
+417	418	1255	expr	variable '=' expr	-
+418	419	1257	expr	variable '=' ampersand variable	-
+419	420	1259	expr	T_CLONE clone_argument_list	-
+420	421	1264	expr	T_CLONE expr	-
+421	422	1269	expr	variable T_PLUS_EQUAL expr	-
+422	423	1271	expr	variable T_MINUS_EQUAL expr	-
+423	424	1273	expr	variable T_MUL_EQUAL expr	-
+424	425	1275	expr	variable T_POW_EQUAL expr	-
+425	426	1277	expr	variable T_DIV_EQUAL expr	-
+426	427	1279	expr	variable T_CONCAT_EQUAL expr	-
+427	428	1281	expr	variable T_MOD_EQUAL expr	-
+428	429	1283	expr	variable T_AND_EQUAL expr	-
+429	430	1285	expr	variable T_OR_EQUAL expr	-
+430	431	1287	expr	variable T_XOR_EQUAL expr	-
+431	432	1289	expr	variable T_SL_EQUAL expr	-
+432	433	1291	expr	variable T_SR_EQUAL expr	-
+433	434	1293	expr	variable T_COALESCE_EQUAL expr	-
+434	435	1295	expr	variable T_INC	-
+435	436	1296	expr	T_INC variable	-
+436	437	1297	expr	variable T_DEC	-
+437	438	1298	expr	T_DEC variable	-
+438	439	1299	expr	expr T_BOOLEAN_OR expr	-
+439	440	1301	expr	expr T_BOOLEAN_AND expr	-
+440	441	1303	expr	expr T_LOGICAL_OR expr	-
+441	442	1305	expr	expr T_LOGICAL_AND expr	-
+442	443	1307	expr	expr T_LOGICAL_XOR expr	-
+443	444	1309	expr	expr '|' expr	-
+444	445	1310	expr	expr T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG expr	-
+445	446	1311	expr	expr T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG expr	-
+446	447	1312	expr	expr '^' expr	-
+447	448	1313	expr	expr '.' expr	-
+448	449	1314	expr	expr '+' expr	-
+449	450	1315	expr	expr '-' expr	-
+450	451	1316	expr	expr '*' expr	-
+451	452	1317	expr	expr T_POW expr	-
+452	453	1318	expr	expr '/' expr	-
+453	454	1319	expr	expr '%' expr	-
+454	455	1320	expr	expr T_SL expr	-
+455	456	1321	expr	expr T_SR expr	-
+456	457	1322	expr	'+' expr	'~'
+457	458	1323	expr	'-' expr	'~'
+458	459	1324	expr	'!' expr	-
+459	460	1325	expr	'~' expr	-
+460	461	1326	expr	expr T_IS_IDENTICAL expr	-
+461	462	1328	expr	expr T_IS_NOT_IDENTICAL expr	-
+462	463	1330	expr	expr T_IS_EQUAL expr	-
+463	464	1332	expr	expr T_IS_NOT_EQUAL expr	-
+464	465	1334	expr	expr T_PIPE expr	-
+465	466	1336	expr	expr '<' expr	-
+466	467	1338	expr	expr T_IS_SMALLER_OR_EQUAL expr	-
+467	468	1340	expr	expr '>' expr	-
+468	469	1342	expr	expr T_IS_GREATER_OR_EQUAL expr	-
+469	470	1344	expr	expr T_SPACESHIP expr	-
+470	471	1346	expr	expr T_INSTANCEOF class_name_reference	-
+471	472	1348	expr	'(' expr ')'	-
+472	473	1353	expr	new_dereferenceable	-
+473	474	1354	expr	new_non_dereferenceable	-
+474	475	1355	expr	expr '?' expr ':' expr	-
+475	476	1357	expr	expr '?' ':' expr	-
+476	477	1359	expr	expr T_COALESCE expr	-
+477	478	1361	expr	internal_functions_in_yacc	-
+478	479	1362	expr	T_INT_CAST expr	-
+479	480	1363	expr	T_DOUBLE_CAST expr	-
+480	481	1364	expr	T_STRING_CAST expr	-
+481	482	1365	expr	T_ARRAY_CAST expr	-
+482	483	1366	expr	T_OBJECT_CAST expr	-
+483	484	1367	expr	T_BOOL_CAST expr	-
+484	485	1368	expr	T_UNSET_CAST expr	-
+485	486	1369	expr	T_EXIT ctor_arguments	-
+486	487	1374	expr	'@' expr	-
+487	488	1375	expr	scalar	-
+488	489	1376	expr	'`' backticks_expr '`'	-
+489	490	1377	expr	T_PRINT expr	-
+490	491	1378	expr	T_YIELD	-
+491	492	1379	expr	T_YIELD expr	-
+492	493	1380	expr	T_YIELD expr T_DOUBLE_ARROW expr	-
+493	494	1381	expr	T_YIELD_FROM expr	-
+494	495	1382	expr	T_THROW expr	-
+495	496	1383	expr	inline_function	-
+496	497	1384	expr	attributes inline_function	-
+497	498	1385	expr	T_STATIC inline_function	-
+498	499	1386	expr	attributes T_STATIC inline_function	-
+499	500	1388	expr	match	-
+500	501	1393	inline_function	function returns_ref backup_doc_comment '(' parameter_list ')' lexical_vars return_type backup_fn_flags '{' inner_statement_list '}' backup_fn_flags	-
+501	502	1398	inline_function	fn returns_ref backup_doc_comment '(' parameter_list ')' return_type T_DOUBLE_ARROW backup_fn_flags backup_lex_pos expr backup_fn_flags	-
+502	503	1406	fn	T_FN	-
+503	504	1410	function	T_FUNCTION	-
+504	505	1414	backup_doc_comment	%empty	-
+505	506	1418	backup_fn_flags	%empty	PREC_ARROW_FUNCTION
+506	507	1422	backup_lex_pos	%empty	-
+507	508	1426	returns_ref	%empty	-
+508	509	1427	returns_ref	ampersand	-
+509	510	1431	lexical_vars	%empty	-
+510	511	1432	lexical_vars	T_USE '(' lexical_var_list possible_comma ')'	-
+511	512	1436	lexical_var_list	lexical_var_list ',' lexical_var	-
+512	513	1437	lexical_var_list	lexical_var	-
+513	514	1441	lexical_var	T_VARIABLE	-
+514	515	1442	lexical_var	ampersand T_VARIABLE	-
+515	516	1446	function_call	name argument_list	-
+516	517	1448	function_call	T_READONLY argument_list	-
+517	518	1453	function_call	class_name T_PAAMAYIM_NEKUDOTAYIM member_name argument_list	-
+518	519	1455	function_call	variable_class_name T_PAAMAYIM_NEKUDOTAYIM member_name argument_list	-
+519	520	1457	@11	%empty	-
+520	521	1457	function_call	callable_expr @11 argument_list	-
+521	522	1464	class_name	T_STATIC	-
+522	523	1467	class_name	name	-
+523	524	1471	class_name_reference	class_name	-
+524	525	1472	class_name_reference	new_variable	-
+525	526	1473	class_name_reference	'(' expr ')'	-
+526	527	1477	backticks_expr	%empty	-
+527	528	1479	backticks_expr	T_ENCAPSED_AND_WHITESPACE	-
+528	529	1480	backticks_expr	encaps_list	-
+529	530	1485	ctor_arguments	%empty	-
+530	531	1486	ctor_arguments	argument_list	-
+531	532	1491	dereferenceable_scalar	T_ARRAY '(' array_pair_list ')'	-
+532	533	1492	dereferenceable_scalar	'[' array_pair_list ']'	-
+533	534	1493	dereferenceable_scalar	T_CONSTANT_ENCAPSED_STRING	-
+534	535	1494	dereferenceable_scalar	'"' encaps_list '"'	-
+535	536	1498	scalar	T_LNUMBER	-
+536	537	1499	scalar	T_DNUMBER	-
+537	538	1500	scalar	T_START_HEREDOC T_ENCAPSED_AND_WHITESPACE T_END_HEREDOC	-
+538	539	1501	scalar	T_START_HEREDOC T_END_HEREDOC	-
+539	540	1503	scalar	T_START_HEREDOC encaps_list T_END_HEREDOC	-
+540	541	1504	scalar	dereferenceable_scalar	-
+541	542	1505	scalar	constant	-
+542	543	1506	scalar	class_constant	-
+543	544	1510	constant	name	-
+544	545	1511	constant	T_LINE	-
+545	546	1512	constant	T_FILE	-
+546	547	1513	constant	T_DIR	-
+547	548	1514	constant	T_TRAIT_C	-
+548	549	1515	constant	T_METHOD_C	-
+549	550	1516	constant	T_FUNC_C	-
+550	551	1517	constant	T_PROPERTY_C	-
+551	552	1518	constant	T_NS_C	-
+552	553	1519	constant	T_CLASS_C	-
+553	554	1523	class_constant	class_name T_PAAMAYIM_NEKUDOTAYIM identifier	-
+554	555	1525	class_constant	variable_class_name T_PAAMAYIM_NEKUDOTAYIM identifier	-
+555	556	1527	class_constant	class_name T_PAAMAYIM_NEKUDOTAYIM '{' expr '}'	-
+556	557	1529	class_constant	variable_class_name T_PAAMAYIM_NEKUDOTAYIM '{' expr '}'	-
+557	558	1534	optional_expr	%empty	-
+558	559	1535	optional_expr	expr	-
+559	560	1539	variable_class_name	fully_dereferenceable	-
+560	561	1543	fully_dereferenceable	variable	-
+561	562	1544	fully_dereferenceable	'(' expr ')'	-
+562	563	1548	fully_dereferenceable	dereferenceable_scalar	-
+563	564	1549	fully_dereferenceable	class_constant	-
+564	565	1550	fully_dereferenceable	new_dereferenceable	-
+565	566	1554	array_object_dereferenceable	fully_dereferenceable	-
+566	567	1555	array_object_dereferenceable	constant	-
+567	568	1559	callable_expr	callable_variable	-
+568	569	1560	callable_expr	'(' expr ')'	-
+569	570	1561	callable_expr	dereferenceable_scalar	-
+570	571	1562	callable_expr	new_dereferenceable	-
+571	572	1566	callable_variable	simple_variable	-
+572	573	1568	callable_variable	array_object_dereferenceable '[' optional_expr ']'	-
+573	574	1570	callable_variable	array_object_dereferenceable T_OBJECT_OPERATOR property_name argument_list	-
+574	575	1572	callable_variable	array_object_dereferenceable T_NULLSAFE_OBJECT_OPERATOR property_name argument_list	-
+575	576	1574	callable_variable	function_call	-
+576	577	1578	variable	callable_variable	-
+577	578	1580	variable	static_member	-
+578	579	1582	variable	array_object_dereferenceable T_OBJECT_OPERATOR property_name	-
+579	580	1584	variable	array_object_dereferenceable T_NULLSAFE_OBJECT_OPERATOR property_name	-
+580	581	1589	simple_variable	T_VARIABLE	-
+581	582	1590	simple_variable	'$' '{' expr '}'	-
+582	583	1591	simple_variable	'$' simple_variable	-
+583	584	1595	static_member	class_name T_PAAMAYIM_NEKUDOTAYIM simple_variable	-
+584	585	1597	static_member	variable_class_name T_PAAMAYIM_NEKUDOTAYIM simple_variable	-
+585	586	1602	new_variable	simple_variable	-
+586	587	1604	new_variable	new_variable '[' optional_expr ']'	-
+587	588	1606	new_variable	new_variable T_OBJECT_OPERATOR property_name	-
+588	589	1608	new_variable	new_variable T_NULLSAFE_OBJECT_OPERATOR property_name	-
+589	590	1610	new_variable	class_name T_PAAMAYIM_NEKUDOTAYIM simple_variable	-
+590	591	1612	new_variable	new_variable T_PAAMAYIM_NEKUDOTAYIM simple_variable	-
+591	592	1617	member_name	identifier	-
+592	593	1618	member_name	'{' expr '}'	-
+593	594	1619	member_name	simple_variable	-
+594	595	1623	property_name	T_STRING	-
+595	596	1624	property_name	'{' expr '}'	-
+596	597	1625	property_name	simple_variable	-
+597	598	1629	array_pair_list	non_empty_array_pair_list	-
+598	599	1634	possible_array_pair	%empty	-
+599	600	1635	possible_array_pair	array_pair	-
+600	601	1639	non_empty_array_pair_list	non_empty_array_pair_list ',' possible_array_pair	-
+601	602	1641	non_empty_array_pair_list	possible_array_pair	-
+602	603	1646	array_pair	expr T_DOUBLE_ARROW expr	-
+603	604	1648	array_pair	expr	-
+604	605	1650	array_pair	expr T_DOUBLE_ARROW ampersand variable	-
+605	606	1652	array_pair	ampersand variable	-
+606	607	1654	array_pair	T_ELLIPSIS expr	-
+607	608	1656	array_pair	expr T_DOUBLE_ARROW T_LIST '(' array_pair_list ')'	-
+608	609	1659	array_pair	T_LIST '(' array_pair_list ')'	-
+609	610	1665	encaps_list	encaps_list encaps_var	-
+610	611	1667	encaps_list	encaps_list T_ENCAPSED_AND_WHITESPACE	-
+611	612	1669	encaps_list	encaps_var	-
+612	613	1671	encaps_list	T_ENCAPSED_AND_WHITESPACE encaps_var	-
+613	614	1676	encaps_var	T_VARIABLE	-
+614	615	1678	encaps_var	T_VARIABLE '[' encaps_var_offset ']'	-
+615	616	1681	encaps_var	T_VARIABLE T_OBJECT_OPERATOR T_STRING	-
+616	617	1684	encaps_var	T_VARIABLE T_NULLSAFE_OBJECT_OPERATOR T_STRING	-
+617	618	1687	encaps_var	T_DOLLAR_OPEN_CURLY_BRACES expr '}'	-
+618	619	1689	encaps_var	T_DOLLAR_OPEN_CURLY_BRACES T_STRING_VARNAME '}'	-
+619	620	1691	encaps_var	T_DOLLAR_OPEN_CURLY_BRACES T_STRING_VARNAME '[' expr ']' '}'	-
+620	621	1694	encaps_var	T_CURLY_OPEN variable '}'	-
+621	622	1698	encaps_var_offset	T_STRING	-
+622	623	1699	encaps_var_offset	T_NUM_STRING	-
+623	624	1700	encaps_var_offset	'-' T_NUM_STRING	-
+624	625	1701	encaps_var_offset	T_VARIABLE	-
+625	626	1706	internal_functions_in_yacc	T_ISSET '(' isset_variables possible_comma ')'	-
+626	627	1707	internal_functions_in_yacc	T_EMPTY '(' expr ')'	-
+627	628	1708	internal_functions_in_yacc	T_INCLUDE expr	-
+628	629	1710	internal_functions_in_yacc	T_INCLUDE_ONCE expr	-
+629	630	1712	internal_functions_in_yacc	T_EVAL '(' expr ')'	-
+630	631	1714	internal_functions_in_yacc	T_REQUIRE expr	-
+631	632	1716	internal_functions_in_yacc	T_REQUIRE_ONCE expr	-
+632	633	1721	isset_variables	isset_variable	-
+633	634	1722	isset_variables	isset_variables ',' isset_variable	-
+634	635	1727	isset_variable	expr	-
