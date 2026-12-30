@@ -23,11 +23,15 @@ use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
 use Rattle.seedbed_python.specs.OneToken as one_token
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
 use Rattle.seedbed_python.specs.StringContext as context
+use Rattle.seedbed_python.specs.NodeInstall as install
+from Rattle.seedbed_python.specs.AstSpans use solid_iff
 from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
 from native.List use get_elem?, length, get_or-append
 from std.List use [], ◌∷◌, ◌++◌
 from std.Option use some
 from Rattle.seedbed_python.crate.needs use
+    parser-action-node_range-returns-clause-exact-goal,
+    parser-action-finish_solid-returns-clause-installed-goal,
     parser-string-string_openers-loop-i-init-goal,
     parser-string-string_openers-loop-i-preserved-goal,
     parser-string-string_openers-returns-clause-exact-goal,
@@ -1322,3 +1326,16 @@ pub parser-string-string_openers-returns-clause-exact {𝓁} :
 parser-string-string_openers-returns-clause-exact known =
     context.finish known.args.tokens.now known.loop-i.i known.loop-i.top known.loop-i.openers
         known.loop-i.invariant.3 (grind default_tactic)
+
+pub parser-action-node_range-returns-clause-exact {𝓁} : parser-action-node_range-returns-clause-exact-goal {𝓁}
+parser-action-node_range-returns-clause-exact known =
+    install.ranged known.args.state.now.tokens known.args.start known.args.end _
+      (grind only known.start_offset.ensures.value) known.end_offset.ensures.value
+
+pub parser-action-finish_solid-returns-clause-installed {𝓁} :
+    parser-action-finish_solid-returns-clause-installed-goal {𝓁}
+parser-action-finish_solid-returns-clause-installed known =
+    let end = (solid_iff known.args.state.old.tokens known.args.start known.args.end
+        known.last_solid_end.result).0 known.last_solid_end.ensures.value in
+    grind only (known.start_offset.ensures.value, end, known.track_pattern-patterns.ensures.marked,
+        known.push-node.ensures.value, known.in_ok-node.is, known.matched.ensures.value, known.end-state)
