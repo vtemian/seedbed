@@ -1,4 +1,4 @@
-import Proofs.PHP.Html
+import Proofs.PHP.Scan
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -39,6 +39,61 @@ theorem coverage.html_end : ∀ (src : Slice U8) (pos : Usize),
     tags.html_end src pos ⦃ r => r.val = Spec.PHP.htmlEnd (specSource src) pos.val ⦄ :=
   @tags.html_end_spec
 
+theorem coverage.space : ∀ (b : U8),
+    whitespace.space b ⦃ r => r = Spec.PHP.space b.val ⦄ :=
+  @whitespace.space_spec
+
+theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.whitespace_end src pos ⦃ r => r.val = Spec.PHP.whitespaceEnd (specSource src) pos.val ⦄ :=
+  @whitespace.whitespace_end_spec
+
+theorem coverage.boundary : ∀ (src : Slice U8) (pos : Usize),
+    initial.boundary src pos ⦃ r => r = Spec.PHP.Initial.boundary ((specSource src).drop pos.val) ⦄ :=
+  @initial.boundary_spec
+
+theorem coverage.letter : ∀ (b lower : U8),
+    initial.letter b lower ⦃ r => r = decide (b.val ||| 32 = lower.val) ⦄ :=
+  @initial.letter_spec
+
+theorem coverage.echo_word : ∀ (src : Slice U8) (pos : Usize),
+    initial.echo_word src pos ⦃ r => r = Spec.PHP.Initial.echoWord ((specSource src).drop pos.val) ⦄ :=
+  @initial.echo_word_spec
+
+theorem coverage.echo_keyword : ∀ (src : Slice U8) (pos : Usize),
+    initial.echo_keyword src pos ⦃ r => r = Spec.PHP.Initial.echoKeyword ((specSource src).drop pos.val) ⦄ :=
+  @initial.echo_keyword_spec
+
+theorem coverage.next_outside : ∀ (src : Slice U8) (pos : Usize),
+    initial.next_outside src pos ⦃ r => initial.specToken pos.val r =
+      Spec.PHP.Initial.nextOutside ((specSource src).drop pos.val) pos.val ⦄ :=
+  @initial.next_outside_spec
+
+theorem coverage.paired : ∀ (src : Slice U8) (pos : Usize) (b : U8),
+    initial.paired src pos b ⦃ r => r = Spec.PHP.Initial.paired b.val ((specSource src).drop pos.val) ⦄ :=
+  @initial.paired_spec
+
+theorem coverage.digit : ∀ b : U8,
+    initial.digit b ⦃ r => r = Spec.PHP.Initial.digit b.val ⦄ :=
+  @initial.digit_spec
+
+theorem coverage.next_inside : ∀ (src : Slice U8) (pos : Usize),
+    initial.next_inside src pos ⦃ r => r.map (initial.specToken pos.val) =
+      Spec.PHP.Initial.nextInside ((specSource src).drop pos.val) pos.val ⦄ :=
+  @initial.next_inside_spec
+
+theorem coverage.next_token : ∀ (src : Slice U8) (pos : Usize) (script : Bool),
+    initial.next_token src pos script ⦃ r => r.map (initial.specToken pos.val) =
+      Spec.PHP.Initial.nextToken ((specSource src).drop pos.val) pos.val script ⦄ :=
+  @initial.next_token_spec
+
+theorem coverage.script_after : ∀ (k : initial.Kind),
+    initial.script_after k ⦃ r => r = Spec.PHP.Initial.scriptAfter (initial.specKind k) ⦄ :=
+  @initial.script_after_spec
+
+theorem coverage.scan : ∀ src : Slice U8,
+    initial.scan src ⦃ r => r.map initial.specTokens = Spec.PHP.Initial.scan (specSource src) 0 false ⦄ :=
+  @initial.scan_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -59,7 +114,20 @@ run_cmd do
       (``tags.php_word, ``coverage.php_word, `Proofs.PHP.Opening),
       (``tags.tag_gap, ``coverage.tag_gap, `Proofs.PHP.Opening),
       (``tags.opening, ``coverage.opening, `Proofs.PHP.Opening),
-      (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html)] do
+      (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html),
+      (``whitespace.space, ``coverage.space, `Proofs.PHP.Whitespace),
+      (``whitespace.whitespace_end, ``coverage.whitespace_end, `Proofs.PHP.Whitespace),
+      (``initial.boundary, ``coverage.boundary, `Proofs.PHP.Echo),
+      (``initial.letter, ``coverage.letter, `Proofs.PHP.Echo),
+      (``initial.echo_word, ``coverage.echo_word, `Proofs.PHP.Echo),
+      (``initial.echo_keyword, ``coverage.echo_keyword, `Proofs.PHP.Echo),
+      (``initial.next_outside, ``coverage.next_outside, `Proofs.PHP.Outside),
+      (``initial.paired, ``coverage.paired, `Proofs.PHP.Inside),
+      (``initial.digit, ``coverage.digit, `Proofs.PHP.Inside),
+      (``initial.next_inside, ``coverage.next_inside, `Proofs.PHP.Inside),
+      (``initial.next_token, ``coverage.next_token, `Proofs.PHP.Scan),
+      (``initial.script_after, ``coverage.script_after, `Proofs.PHP.Scan),
+      (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -70,7 +138,9 @@ run_cmd do
       throwError "Incorrect witness for {proof}"
     checkProof witness
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
-      ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique] do
+      ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
+      ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
+      ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds] do
     checkProof decl
 
 end seedbed_php

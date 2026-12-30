@@ -20,6 +20,30 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::initial::Kind]
+    Source: 'crates/seedbed_php/src/initial.rs', lines 6:0-18:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.Kind where
+| Html : initial.Kind
+| OpenTag : initial.Kind
+| EchoTag : initial.Kind
+| CloseTag : initial.Kind
+| Whitespace : initial.Kind
+| Echo : initial.Kind
+| Integer : initial.Kind
+| Plus : initial.Kind
+| Star : initial.Kind
+| Semicolon : initial.Kind
+| Eof : initial.Kind
+
+/-- [seedbed_php::initial::Token]
+    Source: 'crates/seedbed_php/src/initial.rs', lines 20:0-23:1
+    Visibility: public -/
+structure initial.Token where
+  kind : initial.Kind
+  stop : Std.Usize
+
 /-- [seedbed_php::tags::Opening]
     Source: 'crates/seedbed_php/src/tags.rs', lines 25:0-28:1
     Visibility: public -/
