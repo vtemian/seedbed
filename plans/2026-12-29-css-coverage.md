@@ -13,6 +13,12 @@ byte policy, recovery decisions and later grammar layers.
 | Punctuation, whitespace and delimiter fallback | `Spec.CSS.fallbackToken` | `fallback_token` | `punctuation_spec`, `fallback_token_spec`, `fallbackToken_advances`, `fallbackToken_eof` | All nine punctuation kinds, CRLF, nonbreaking space, NUL, malformed bytes and EOF |
 | Block comments and EOF recovery | `Spec.CSS.commentToken` | `comment_token` | `commentEnd_first`, `commentToken_advances`, `comment_end_loop_spec`, `comment_token_spec` | Adjacent and unfinished comments, embedded openers, escapes, malformed bytes and EOF |
 | Quoted strings and bad strings | `Spec.CSS.stringToken` | `string_token` | `stringTail_eof`, `stringTail_newline`, `stringToken_advances`, `string_tail_loop_spec`, `string_token_spec` | Both quotes, hex escapes, continuations, unescaped newlines, malformed bytes and trailing backslashes |
+| Numeric prefix | `Spec.CSS.numberEnd` | `number_end` | `numberEnd_progress`, `number_end_spec` | Signs, fractions, complete and incomplete exponents, escaped and non-ASCII digits, malformed suffixes and EOF |
+| Numbers, percentages and dimensions | `Spec.CSS.numericToken` | `numeric_token` | `identifierRun_progress`, `numericToken_advances`, `numeric_token_spec` | Units, escaped percent signs, empty units, non-ASCII and malformed bytes |
+| Hashes and at-keywords | `Spec.CSS.prefixedToken` | `prefixed_token` | `prefixedToken_name`, `prefixedToken_advances`, `prefixed_token_spec` | Both hash flags, digits, hyphens, escapes, malformed bytes and unmatched prefixes |
+| Decoded name comparison | `Spec.CSS.Spelling`, `nameMatches` | `name_matches` | `Spelling.length_le`, `nameMatches_exact`, `name_matches_loop_spec`, `name_matches_spec` | ASCII case folding, escaped letters, truncated spans, invalid escapes and malformed bytes |
+| Unquoted URL body and recovery | `Spec.CSS.urlTail`, `unquotedUrl` | `unquoted_url` | `urlTail_bounds`, `urlTail_bad`, `urlTail_close`, `urlTail_eof`, `url_tail_loop_spec`, `unquoted_url_spec` | Trailing and internal whitespace, control characters, escapes, malformed bytes and EOF |
+| Identifiers, functions and URLs | `Spec.CSS.identLike` | `ident_like` | `urlSpaces_exact`, `urlForm_advances`, `identLike_advances`, `ident_like_spec` | Escaped names and parentheses, quoted arguments after CRLF, bad URLs, malformed bytes and EOF |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -57,6 +63,37 @@ An unescaped newline ends a bad string just before the newline. A
 backslash followed by a newline consumes the full line break, including
 both bytes of CRLF. EOF before a matching quote still yields a string
 token through the last input byte. The token retains raw spelling only.
+
+`number_end` gives the end of the numeric prefix before any unit or
+percent sign. A fraction or exponent requires at least one following
+ASCII digit. For `1e+`, the numeric prefix ends before the `e`.
+`numeric_token` consumes the `e` as a dimension unit and leaves the plus
+sign. A literal percent sign yields a percentage. An escaped percent sign
+starts a unit. The original bytes retain sign, precision and exponent spelling.
+
+After `#`, any nonempty name yields a hash. The ID flag requires an
+identifier start. After `@`, the same identifier test determines whether
+to consume the name at all. For example, `#12` gives one unrestricted hash
+while `@12` leaves the prefix for the delimiter fallback.
+
+`name_matches` compares a given name span with a lowercase ASCII keyword.
+It decodes escapes and folds only ASCII uppercase letters. For example,
+`U\72 l` spells `url`. The match must consume the entire span. An endpoint
+inside an escape, including its optional whitespace, fails to match.
+
+`unquoted_url` starts after the opening parenthesis and leading whitespace,
+once the caller has ruled out a quoted argument. It consumes an unescaped
+closing parenthesis or runs to EOF. Internal whitespace, forbidden characters
+and invalid escapes make the token a bad URL. Recovery still consumes escaped
+parentheses. Trailing whitespace and EOF alone keep the ordinary URL kind.
+
+`ident_like` consumes the maximal name and checks for a literal opening
+parenthesis. If the decoded name spells `url`, it examines the next
+non-whitespace character. A quote yields a function token including all
+but the last intervening whitespace character, as in CSS Syntax §4.3.4.
+The Rattle experiment leaves the entire run outside that token. A final
+CRLF stays together as one whitespace character. Any other argument
+uses the unquoted URL scanner.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

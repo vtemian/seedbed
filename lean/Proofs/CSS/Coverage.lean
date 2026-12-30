@@ -1,6 +1,6 @@
 import Proofs.CSS.Comment
-import Proofs.CSS.Marker
-import Proofs.CSS.Quoted
+import Proofs.CSS.Ident
+import Proofs.CSS.Prefixed
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_css
@@ -37,6 +37,32 @@ theorem coverage.string_token : ∀ (src : Slice U8) (p : Usize),
     quoted.string_token src p ⦃ r => r.map specToken = Spec.CSS.stringToken (specSource src) p.val ⦄ :=
   @quoted.string_token_spec
 
+theorem coverage.number_end : ∀ (src : Slice U8) (p : Usize),
+    number.number_end src p ⦃ r => r.map (·.val) = Spec.CSS.numberEnd (specSource src) p.val ⦄ :=
+  @number.number_end_spec
+
+theorem coverage.numeric_token : ∀ (src : Slice U8) (p : Usize),
+    number.numeric_token src p ⦃ r => r.map specToken = Spec.CSS.numericToken (specSource src) p.val ⦄ :=
+  @number.numeric_token_spec
+
+theorem coverage.prefixed_token : ∀ (src : Slice U8) (p : Usize),
+    prefixed.prefixed_token src p ⦃ r => r.map specToken = Spec.CSS.prefixedToken (specSource src) p.val ⦄ :=
+  @prefixed.prefixed_token_spec
+
+theorem coverage.name_matches : ∀ (src : Slice U8) (p stop : Usize) (word : Slice U8),
+    spelling.name_matches src p stop word ⦃ r => r =
+      Spec.CSS.nameMatches (specSource src) p.val stop.val (specSource word) ⦄ :=
+  @spelling.name_matches_spec
+
+theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
+    url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
+      Spec.CSS.unquotedUrl (specSource src) p.val ⦄ :=
+  @url.unquoted_url_spec
+
+theorem coverage.ident_like : ∀ (src : Slice U8) (p : Usize),
+    ident.ident_like src p ⦃ r => r.map specToken = Spec.CSS.identLike (specSource src) p.val ⦄ :=
+  @ident.ident_like_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -63,7 +89,17 @@ run_cmd do
       (``comment.comment_token, ``Spec.CSS.commentToken, `Spec.CSS.Comment,
         `Proofs.CSS.Comment, ``coverage.comment_token),
       (``quoted.string_token, ``Spec.CSS.stringToken, `Spec.CSS.Quoted,
-        `Proofs.CSS.Quoted, ``coverage.string_token)] do
+        `Proofs.CSS.Quoted, ``coverage.string_token),
+      (``number.number_end, ``Spec.CSS.numberEnd, `Spec.CSS.Number, `Proofs.CSS.Number, ``coverage.number_end),
+      (``number.numeric_token, ``Spec.CSS.numericToken, `Spec.CSS.Number,
+        `Proofs.CSS.Number, ``coverage.numeric_token),
+      (``prefixed.prefixed_token, ``Spec.CSS.prefixedToken, `Spec.CSS.Prefixed,
+        `Proofs.CSS.Prefixed, ``coverage.prefixed_token),
+      (``spelling.name_matches, ``Spec.CSS.nameMatches, `Spec.CSS.Spelling,
+        `Proofs.CSS.Spelling, ``coverage.name_matches),
+      (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
+        `Proofs.CSS.Url, ``coverage.unquoted_url),
+      (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedCSS.Funs
     checkModule spec specModule
@@ -83,6 +119,11 @@ run_cmd do
       ``Spec.CSS.markerToken_advances, ``Spec.CSS.markerToken_bom,
       ``Spec.CSS.commentToken_advances, ``Spec.CSS.commentEnd_first,
       ``Spec.CSS.stringToken_advances, ``Spec.CSS.stringTail_eof, ``Spec.CSS.stringTail_newline,
+      ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
+      ``Spec.CSS.prefixedToken_advances, ``Spec.CSS.prefixedToken_name,
+      ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
+      ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
+      ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl
