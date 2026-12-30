@@ -29,9 +29,10 @@ byte policy, recovery decisions and later grammar layers.
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
-| Component construction, rules and declarations | Open | Open | Open | Open |
-| Parser token projection and byte reconstruction | Open | Open | Open | Open |
-| Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
+| Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
+| Component, rule and declaration actions | `Spec.CSS.action`, `Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches, markers, semicolons, braces and empty values |
+| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | Open | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode` | Lean examples for mismatches, nested rules and scoped priority |
+| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | Open | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties` | Lean examples for empty input, unfinished rules, implicit closes and an empty value |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -188,9 +189,9 @@ comes last, covers the entire file and has the EOF leaf as its last
 child. The table determines exactly one recursive stylesheet view.
 
 The checker sees the byte count and rows. It cannot verify token
-spellings or decide whether a recovered file is valid CSS. The proofs
-that a raw parse always passes and that its leaves correspond to the
-input stream remain open.
+spellings or decide whether a recovered file is valid CSS. The Lean
+parser produces structurally valid trees with the exact input tokens.
+Connecting Rust parsing to the checker remains open.
 
 ## Component boundaries
 
@@ -251,3 +252,49 @@ before property or selector grammar checks.
 The jump loop terminates even for an unrelated table. With matching
 inputs, `firstBrace_step` proves that every nonterminal component
 other than a brace advances the search to its specified endpoint.
+
+## Row construction
+
+Each open branch has a mark recording its kind, byte start and first
+row index. The marks divide the emitted rows into completed forests.
+Closing a branch turns the innermost forest into a subtree and adds it
+to the enclosing forest. A qualified rule that finishes without a rule
+block becomes an invalid item.
+
+The Lean proofs separate three stages. `Built` allows newly opened
+marks at the current cursor. Emitting a token that advances the cursor
+gives `Full`, where every open branch spans bytes. `Ready` also permits
+a single fresh value mark at a positive cursor, with no children yet.
+Closing it immediately produces a legal empty value. Closing any mark
+preserves the token projection and the sum of open marks and rows.
+The proofs of these operations are independent of parser dispatch.
+
+The action for a non-EOF token uses the two innermost open branches.
+Component values recognize only their own closing delimiter. In a rule
+block, a semicolon closes a declaration before the semicolon leaf, while
+an at-rule includes the semicolon. A closing brace finishes any pending
+item, adds its own leaf and closes both the rule block and its owner.
+Priority lookahead runs only for a delimiter directly inside a value.
+
+Lean proves each action on an advancing token restores `Ready`, appends
+exactly that token to the projection and adds at most three to the sum
+of open marks and emitted rows. An item and a group may start on the
+same token. A mismatched closer inside a component adds just its leaf.
+
+## Whole-file specification
+
+`Exact` requires a token stream derived from the source, a run from
+the empty state through that stream and a trailer after EOF recovery.
+The `Runs` relation consumes one real token at each step. The final
+singleton EOF triggers `Closing`, which removes one mark at a time.
+Only the mark immediately outside a rule block receives credit for
+that block. Thus `a{` retains its qualified rule while `a(` ends with
+an invalid item around an implicitly closed function.
+
+Lean proves equivalence between this relation and the executable
+parser, with exactly one row table and one recursive tree per source.
+Every result satisfies `File`. Its token projection equals `tokenize`
+including EOF. The recursive tree re-encodes to the same rows and
+reconstructs every byte. Total rows are bounded by three times the
+source length plus two, including the EOF and stylesheet root.
+The Rust storage, dispatch and whole-file proofs are still pending.

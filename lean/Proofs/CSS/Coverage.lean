@@ -1,10 +1,13 @@
+import Proofs.CSS.Action
 import Proofs.CSS.Body
+import Proofs.CSS.Build
 import Proofs.CSS.Classify
 import Proofs.CSS.Components
 import Proofs.CSS.File
 import Proofs.CSS.Forest
 import Proofs.CSS.Head
 import Proofs.CSS.Links
+import Proofs.CSS.Parse
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
 import Proofs.CSS.Tokenize
@@ -203,6 +206,14 @@ run_cmd do
       ``priority.skip_trivia_spec, ``priority.item_end_spec,
       ``Spec.CSS.customPrefix_exact, ``Spec.CSS.declarationHead_colon,
       ``Spec.CSS.firstBrace_step, ``Spec.CSS.classify_cases,
+      ``Spec.CSS.Build.Built.beginMark, ``Spec.CSS.Build.Built.leaf,
+      ``Spec.CSS.Build.Full.value, ``Spec.CSS.Build.Ready.endMark,
+      ``Spec.CSS.Build.count_endMark, ``Spec.CSS.Build.tokens_leaf, ``Spec.CSS.Build.tokens_endMark,
+      ``Spec.CSS.Build.Ready.act, ``Spec.CSS.Build.tokens_act, ``Spec.CSS.Build.count_act,
+      ``Spec.CSS.Build.act_close, ``Spec.CSS.Build.act_mismatch, ``Spec.CSS.Build.act_priority,
+      ``Spec.CSS.Build.closing_iff, ``Spec.CSS.Build.runs_iff, ``Spec.CSS.Build.walk_trace,
+      ``Spec.CSS.parse_exact, ``Spec.CSS.exact_unique, ``Spec.CSS.parse_properties,
+      ``Spec.CSS.parse_lossless, ``Spec.CSS.parse_tree, ``Spec.CSS.tree_unique, ``Spec.CSS.Tree.encode,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

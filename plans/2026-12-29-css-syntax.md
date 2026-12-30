@@ -77,12 +77,30 @@ committing with the repository hook.
 3. Match delimiters and functions. Use component boundaries for lookahead
    when distinguishing nested rules, ordinary and custom declarations,
    and trailing priorities.
-4. Verify row emission and the stack of open groups. Prove that marking
-   a group or item, finishing it and recovering unfinished groups at EOF
-   all preserve the completed forests and ordered token projection.
+4. Verify row emission and a single stack of open groups, items, values
+   and priorities. Prove that marking a branch, finishing it and recovering
+   unfinished groups at EOF preserve completed forests and token order.
 5. Connect the translated tokenizer, raw parser and validator. Prove
    whole-file acceptance, unique interpretation and reconstruction, then
    compare ranges, subtrees, recovery and performance.
+
+## Row construction
+
+1. Define the stack of marks and the postorder rows. Establish the
+   invariants for marking, adding a token leaf and completing a branch.
+2. Select a parser action from the token, enclosing branches and
+   lookahead. Distinguish rule blocks from curly component values.
+   Include a declaration after a nested rule and an exclamation mark
+   inside a function in the parser fixtures.
+3. Compose the primitive operations for one token. Check semicolon
+   ownership, empty values, mismatched closers and trailing priority.
+   Bound each step by counting both rows and pending marks.
+4. Close remaining marks at EOF. Retain the single EOF token and the
+   stylesheet root. Relate the complete construction to the independent
+   token stream, recursive interpretation and structural checker.
+5. Prove the Rust storage and parser operations against these definitions.
+   Reuse stack slots after a close and track live depth separately from
+   allocated capacity. Confirm deep inputs never require Rust recursion.
 
 ## Later grammar checks
 
