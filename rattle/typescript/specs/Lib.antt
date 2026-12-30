@@ -572,6 +572,7 @@ pub mod TypeDeclarationCorrespondence
 pub mod TypeDeclarationResult
 pub mod EnumGrammar
 pub mod EnumCorrespondence
+pub mod EnumResult
 pub mod MemberChoice
 pub mod MemberChoiceProof
 pub mod IndexSignatureGrammar

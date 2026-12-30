@@ -20,7 +20,7 @@ closing_name	composition	derivation=Jsx.ClosingName	JsxClosingDriver.total
 parse_jsx	composition	derivation=Links.JsxElement,compiler=JsxTree.Meaning,grammar=PhraseResult.JsxElement	JsxElementDriver.total
 parse_declaration	composition	derivation=Links.Declaration,origin=DeclarationKinds.CheckedOrigin,choice=ModifiedResult.Whole,grammar=PhraseResult.Declaration	DeclarationDriver.total
 type_declaration	composition	derivation=Links.TypeDeclaration,grammar=TypeDeclarationResult.Result	TypeDeclarationDriver.total
-enumeration	composition	derivation=Links.Enum,compiler=EnumAgreement.Meaning	EnumDriver.total
+enumeration	composition	derivation=Links.Enum,compiler=EnumAgreement.Meaning,grammar=EnumResult.Result	EnumDriver.total
 module	composition	derivation=Links.Module,grammar=PhraseResult.Namespace	NamespaceDriver.total
 decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Meaning,grammar=PhraseResult.Decorator	DecoratorDriver.total
 scan_modifiers	composition	derivation=Links.Summary,grammar=PhraseResult.Summary	ModifierDriver.total

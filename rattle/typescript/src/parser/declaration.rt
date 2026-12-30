@@ -1,6 +1,7 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.ModifiedResult as modified };
+ghost { use Rattle.seedbed_typescript.specs.EnumResult as enum_result };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
 ghost { use Rattle.seedbed_typescript.specs.TypeDeclarationResult as type_decl };
@@ -129,6 +130,7 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn enumeration(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Enum mark p.old p.new result }
+    ensures grammar { enum_result.Result 256 mark p.old p.new result }
     ensures compiler { result ≡ Ok tt → enum_fields.Meaning 256 mark p.old p.new }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
