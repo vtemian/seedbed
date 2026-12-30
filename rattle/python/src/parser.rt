@@ -35,6 +35,7 @@ ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
 ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
+ghost { use Rattle.seedbed_python.specs.RuleTrace as trace };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -279,6 +280,7 @@ pub fn parse_rule(
     ensures augassign { aug.Public tokens.now rule result }
     ensures parameter { param.Public tokens.now rule result }
     ensures numeric { numeric.Public source.now tokens.now rule result }
+    ensures trace { trace.Public source.now tokens.now rule result }
 {
     let mut state = start_parser(tokens)?;
     let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;

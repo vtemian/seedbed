@@ -89,6 +89,15 @@ exactly one family and the [certificate](specs/PythonCertificates.antt)
 connects that family to the rule's grammar. The nine public rule proofs
 above use this same dispatcher.
 
+For those nine rules, the [public contract](specs/RuleTrace.antt)
+preserves the internal token position and the parser state on return.
+The [caller](obligations/src/lib.rt) can compare any successful result
+or miss with the grammar after [converting token positions to byte
+offsets](specs/RuleCall.antt). Distinct positions can share a byte
+offset, as [the EOF example](specs/RuleAgreementExamples.antt) shows.
+The contract also connects syntax errors to a committed grammar failure,
+depth errors to a timeout at depth 600 and storage errors to a full arena.
+
 [File parsing](specs/LanguageFile.antt) filters trivia, checks the final
 token and reads optional statements followed by an endmarker.
 [StatementGrammar](specs/StatementGrammar.antt) proves that a successful

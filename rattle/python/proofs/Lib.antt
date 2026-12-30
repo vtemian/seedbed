@@ -13,6 +13,10 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
+from Rattle.seedbed_python.specs use Preserves, arena_grows, grows, memo_after_start
+from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ParserInput use Started
+use Rattle.seedbed_python.specs.RuleTrace as trace
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
@@ -30,7 +34,7 @@ use Rattle.seedbed_python.specs.NumericRule as numbers
 from Rattle.seedbed_python.specs.AstSpans use solid_iff
 from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
 from native.List use get_elem?, length, get_or-append
-from std.List use [], ◌∷◌, ◌++◌
+from std.List use List, [], ◌∷◌, ◌++◌
 from std.Option use some
 from Rattle.seedbed_python.crate.needs use
     parser-action-has_float_mark-loop-index-init-goal,
@@ -43,6 +47,9 @@ from Rattle.seedbed_python.crate.needs use
     parser-parse_rule-returns-in_err-state-clause-numeric-goal,
     parser-parse_rule-returns-in_err-found-clause-numeric-goal,
     parser-parse_rule-returns-clause-numeric-goal,
+    parser-parse_rule-returns-in_err-state-clause-trace-goal,
+    parser-parse_rule-returns-in_err-found-clause-trace-goal,
+    parser-parse_rule-returns-clause-trace-goal,
     parser-action-node_range-returns-clause-exact-goal,
     parser-action-finish_solid-returns-clause-installed-goal,
     parser-string-string_openers-loop-i-init-goal,
@@ -1417,3 +1424,36 @@ parser-parse_rule-returns-clause-numeric known =
         | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
         | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
       ]) known.args.rule known.parse-found.ensures.numeric
+
+record_call : (s : List ℕ) (xs : List span_token) (r : Rule) (old new : Parser)
+    (out : keyword_route.Out) (a : keyword_route.Answer) → Started xs old → Preserves old new →
+    trace.Routed s r old new 0 1200 out → keyword_route.Finish new out a → trace.Public s xs r a
+record_call s xs r old new out a start frame routed finish ready =
+    let memo = memo_after_start xs old new start frame in
+    (old, new, out, start, frame.0, arena_grows old new (grows old new frame), memo.0, memo.1, routed, finish)
+
+pub parser-parse_rule-returns-in_err-state-clause-trace {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-trace-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-trace known ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-trace {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-trace-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-trace known =
+    let h = known.parse-found.ensures in
+    record_call known.args.source.now known.args.tokens.now known.args.rule
+      known.in_ok-state.field-0 known.borrow-parse.new known.parse-found.result _
+      (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric) (grind default_tactic)
+
+pub parser-parse_rule-returns-clause-trace {𝓁} : parser-parse_rule-returns-clause-trace-goal {𝓁}
+parser-parse_rule-returns-clause-trace known =
+    let h = known.parse-found.ensures in
+    record_call known.args.source.now known.args.tokens.now known.args.rule
+      known.in_ok-state.field-0 known.borrow-parse.new known.parse-found.result _
+      (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric)
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ])
