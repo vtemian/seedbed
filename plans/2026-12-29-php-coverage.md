@@ -13,7 +13,7 @@
 | Initial scan outside PHP | HTML, either opening tag or EOF | `initial::next_outside` | [Exact kind and span, progress and EOF equivalence](../lean/Proofs/PHP/Outside.lean) | Mixed HTML, binary prefix, EOF and maximum offset |
 | Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
 | Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
-| Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
+| Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | Open | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
@@ -21,6 +21,15 @@ terminals. Products can occur inside sums. A sum cannot be a product operand.
 A literal semicolon before a closing tag leaves an empty statement. A closing tag
 immediately after the expression terminates the echo. A scanner result of `none`
 means the input is outside this fragment. It makes no claim about PHP rejection.
+
+`Initial.parse_iff` proves that the executable Lean parser returns a tree exactly
+when `Initial.derives` holds for that tree. Each successful transition extends
+the terminal sequence by one token. Conversely the parser consumes every product,
+sum and statement with its prescribed grouping. A successful file has exactly
+one tree. An unsupported lexical feature has its own error. A syntax error
+reports the unexpected projected token, its byte span and the expected category.
+For example `<?=+1?>` is valid PHP but unary plus has no initial derivation.
+These results concern the independent grammar. The Rust tree builder remains open.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,

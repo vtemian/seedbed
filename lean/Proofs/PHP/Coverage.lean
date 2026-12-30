@@ -1,5 +1,5 @@
 import Proofs.PHP.Scan
-import Spec.PHP.Examples
+import Spec.PHP.Derivation
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -140,7 +140,8 @@ run_cmd do
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
-      ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds] do
+      ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds, ``Spec.PHP.Initial.parse_iff,
+      ``Spec.PHP.Initial.error_excludes, ``Spec.PHP.Initial.derives_unique] do
     checkProof decl
 
 end seedbed_php
