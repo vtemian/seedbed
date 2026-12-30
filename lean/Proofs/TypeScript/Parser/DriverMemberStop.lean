@@ -45,7 +45,8 @@ theorem stop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.R
     cases r with
     | Ok value =>
       obtain ⟨v, last, tr, hit, ⟨rfl, rfl⟩, seen⟩ := post
-      have limits := (Initial.runFrom_safe Full.grammar src.spec.bytes q.depth.val src.spec.entry
+      have limits := (Initial.runFrom_safe (JavaScript.grammar src.spec.language)
+        src.spec.bytes q.depth.val src.spec.entry
         .type_member_terminator ctx q.pos.val bound _ _ _ (Full.Read.run_hit hit)).bounds
       rw [hit]
       cases value <;> erw [WP.spec_ok] <;> exact ⟨ext, _, _, tr, rfl, ⟨rfl, rfl, limits⟩, seen⟩

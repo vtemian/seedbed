@@ -9,7 +9,9 @@ open list (Head)
 private theorem raw_eq (site : Site) (src : reader.Input) (depth : Nat) (ctx : Initial.Context)
     (pos : Nat) :
     site.raw src.spec (depth + 1) ctx pos =
-      Full.angleListReply site.site src.spec ctx pos (read src depth ctx) := by
+      if src.spec.language.typed then
+        Full.angleListReply site.site src.spec ctx pos (read src depth ctx)
+      else .fail .miss := by
   cases site with
   | «Type» =>
     exact Full.run_incremental_type_arguments_list (extra := Full.driverRules) (ctx := ctx) depth rfl
@@ -23,8 +25,15 @@ theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.
     start src s q site ⦃ k t => Delivers src (q.depth.val + 1)
       (relatedPost (dispatch.DelimitedValue src.spec) s
         (site.raw src.spec (q.depth.val + 1) ctx q.pos.val)) k t ⦄ := by
-  rw [raw_eq, Full.angleListReply]
-  simp only [start, trace.Trace.checkpoint, Std.bind_ok]
+  rw [raw_eq, reader.Input.typed_eq]
+  cases js : src.javascript
+  case some =>
+    rw [show start src s q site = ok (.Done missed, s) by
+      simp [start, js, core.option.Option.is_some, failed, missed], WP.spec_ok]
+    exact Delivers.done ⟨.refl h, rfl, rfl⟩
+  rw [ite_eq_left (by rfl), Full.angleListReply]
+  simp only [start, js, core.option.Option.is_some, Option.isSome, Bool.false_eq_true,
+    ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
   apply WP.spec_bind (reader.scan_doc_spec src q.pos .TypeDelimiter s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs

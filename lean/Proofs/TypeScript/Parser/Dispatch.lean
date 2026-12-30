@@ -487,7 +487,7 @@ theorem parse_rule_entry_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
   rw [parse_rule]
   simpa only [reader.Input.run_plain] using
-    read_rule_entry_spec ⟨src, none, none⟩ s q d ctx hm hc h h32
+    read_rule_entry_spec ⟨src, none, none, none⟩ s q d ctx hm hc h h32
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

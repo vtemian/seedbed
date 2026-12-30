@@ -107,20 +107,28 @@ theorem assertion_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : f
     assertion src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
       (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_assertion ctx q.pos.val)) next u ⦄ := by
-  rw [Full.run_incremental_type_assertion _ rfl, Full.assertionEntry]
+  rw [Full.run_incremental_type_assertion _ rfl, reader.Input.typed_eq]
+  cases js : src.javascript
+  case some =>
+    rw [show assertion src s q = ok (.Done missed, s) by
+      simp [assertion, js, core.option.Option.is_some, failed, missed], WP.spec_ok]
+    exact Delivers.done ⟨.refl h, rfl, rfl⟩
+  rw [ite_eq_left (by rfl), Full.assertionEntry]
   obtain ⟨mode, l, nodes⟩ := s
   cases mode with
   | Tsx =>
     have mode : ctx.mode = .tsx := hm
     rw [ite_eq_left mode]
     rw [show assertion src ⟨.Tsx, l, nodes⟩ q =
-      ok (.Done (.Err (.Parse .Miss)), ⟨.Tsx, l, nodes⟩) by simp [assertion, failed], WP.spec_ok]
+      ok (.Done (.Err (.Parse .Miss)), ⟨.Tsx, l, nodes⟩) by
+        simp [assertion, js, core.option.Option.is_some, failed], WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | Ts =>
     let s : full.Parser := ⟨.Ts, l, nodes⟩
     have mode : ctx.mode = specMode .Ts := hm
     have ts : ctx.mode ≠ .tsx := by rw [mode]; decide
-    simp only [assertion, ite_eq_right ts, Std.bind_ok]
+    simp only [assertion, js, core.option.Option.is_some, Option.isSome, Bool.false_eq_true,
+      ↓reduceIte, ite_eq_right ts, Std.bind_ok]
     apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal .Ts)
     intro item hs
     simp only [specGoal, ← mode] at hs

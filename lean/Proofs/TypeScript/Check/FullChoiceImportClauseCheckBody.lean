@@ -43,7 +43,7 @@ private theorem type_word_eq (k : token.TokenKind) :
 variable {x : SourceFile} {h : Handle} {n : Full.Node}
   {s : Stack} {fs : List Full.CheckCursor.Frame}
 
-private theorem marked_spec {src : Source} (all : Complete src x) (node : At src x h n)
+theorem marked_spec {src : Source} (all : Complete src x) (node : At src x h n)
     {info : Header} (hdr : HeaderRel info n) :
     marked x h info.tag ⦃ r => r = Full.typeSpecifier n ⦄ := by
   rw [marked, Full.type_specifier_eq]

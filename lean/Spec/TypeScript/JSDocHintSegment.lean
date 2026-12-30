@@ -203,10 +203,10 @@ theorem run_logical {Out : Rule → Type} {g : Grammar Out} {src : Input} {d : N
     {r : Rule} {ctx : Context} {p stop : Nat} {v : Out r} {tr : Derivation}
     (bound : p ≤ src.bytes.length) (hit : run g src d r ctx p = .hit v stop tr) :
     Doc.Logical src.bytes ctx.mode p stop tr.tokens := by
-  rcases src with ⟨bytes, _ | entry⟩
-  · rw [run_none] at hit
-    exact .of_segment (Initial.run_safe g bytes d r ctx p bound v stop tr hit)
+  rcases src with ⟨bytes, _ | entry, lang⟩
+  · rw [run_plain] at hit
+    exact .of_segment (Initial.run_safe (JavaScript.specialize lang g) bytes d r ctx p bound v stop tr hit)
   · rw [run_some] at hit
-    exact Doc.run_logical g bytes d (some entry) r ctx p v stop tr hit
+    exact Doc.run_logical (JavaScript.specialize lang g) bytes d (some entry) r ctx p v stop tr hit
 
 end Spec.TypeScript.Full.Read

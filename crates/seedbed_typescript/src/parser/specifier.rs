@@ -251,6 +251,7 @@ pub fn parse_import_specifier(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -267,6 +268,7 @@ pub fn parse_export_specifier(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -299,6 +301,7 @@ mod tests {
             src: b"type as,",
             entry: None,
             ahead: None,
+            javascript: None,
         };
         let Ok(part) = super::specifier_parts(src, &mut state, q) else {
             panic!("expected type-only name")
@@ -312,6 +315,7 @@ mod tests {
             src: b",",
             entry: None,
             ahead: None,
+            javascript: None,
         };
         assert!(matches!(
             super::specifier_parts(comma, &mut state, q),
@@ -461,6 +465,7 @@ mod tests {
             src: b"T\n* type\n* as\n* X,",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         assert!(matches!(
             import(src.src, &mut state, q),
@@ -500,6 +505,7 @@ mod tests {
             src: b"Ttype\n* X\n* as\n* 'y',",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let Ok(item) = super::read_export_specifier(src, &mut state, q) else {
             panic!("expected a type-only export")

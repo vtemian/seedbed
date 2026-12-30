@@ -20,6 +20,7 @@ fn nested_typed_calls_keep_the_enclosing_entry() {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut state = Parser::empty(mode);
         let q = request(1);
@@ -81,6 +82,7 @@ fn optional_parameter_restores_the_parent_reader_before_the_close() {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut active = Parser::empty(mode);
         let Ok(Value::Delimited(span, items)) =

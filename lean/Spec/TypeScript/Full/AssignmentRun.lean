@@ -133,7 +133,8 @@ theorem runFrom_incremental_assignment_expression {src : Source} {entry : Option
   have keep : jsdocEntry entry .assignment_expression pos = entry := by cases entry <;> rfl
   have stable : assignmentExpression.inJSDoc entry = assignmentExpression := by cases entry <;> rfl
   rw [incremental_step (body := assignmentExpression) on rfl, keep, stable, ← Doc.eval_plain]
-  exact eval_assignmentReply (src := ⟨src, none⟩) (call := runFrom (incremental extra) src d entry)
+  exact eval_assignmentReply (src := ⟨src, none, .typescript⟩)
+    (call := runFrom (incremental extra) src d entry)
 
 theorem run_incremental_assignment_expression {src : Read.Input} (d : Nat) (on : extra .assignment_expression = true) :
     Read.run (incremental extra) src (d + 1) .assignment_expression ctx pos =

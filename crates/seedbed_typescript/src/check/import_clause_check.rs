@@ -52,7 +52,7 @@ fn text(tag: Tag) -> bool {
     matches!(tag, Tag::StringLiteral)
 }
 
-fn marked(file: &SourceFile, node: Handle, tag: Tag) -> bool {
+pub(crate) fn marked(file: &SourceFile, node: Handle, tag: Tag) -> bool {
     type_specifier(tag) && flag(file, node, 0)
 }
 

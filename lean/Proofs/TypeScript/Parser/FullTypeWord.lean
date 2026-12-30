@@ -58,7 +58,7 @@ theorem parse_this_type_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
       (Initial.run Full.grammar (specSource src) q.depth.val .this_type ctx q.pos.val) ⦄ := by
   rw [parse_this_type]
   simpa only [reader.Input.run_plain] using
-    read_this_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_this_type_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_async_arrow_head_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -118,6 +118,6 @@ theorem parse_async_arrow_head_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .async_arrow_head ctx q.pos.val) ⦄ := by
   rw [parse_async_arrow_head]
   simpa only [reader.Input.run_plain] using
-    read_async_arrow_head_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_async_arrow_head_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.type_word

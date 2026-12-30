@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadEntry
 import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.BinaryOmission
 
@@ -35,6 +36,17 @@ theorem arrow_nonElision : Produces arrowFunction NonElision := by
     (Produces.choice ?_ (Produces.choice ?_ (Produces.choice ?_ ?_))))
   all_goals exact delimitedArrow_nonElision _ _ _
 
+private theorem arrowForm_nonElision (lang : JavaScript.Language) :
+    Produces (JavaScript.arrowForm lang) NonElision := by
+  cases lang
+  case typescript => exact arrow_nonElision
+  refine Produces.choice (simpleArrow_nonElision _ _) (Produces.choice (simpleArrow_nonElision _ _)
+    (Produces.choice (delimitedArrow_nonElision _ _ _)
+      (Produces.choice ?_ (Produces.choice (delimitedArrow_nonElision _ _ _) ?_))))
+  all_goals
+    intro src d ctx pos stop tr value hit
+    cases hit
+
 theorem conditional_nonElision : Produces conditionalExpression NonElision := by
   intro src d ctx pos stop tr value hit
   obtain ⟨⟨test, tail⟩, pair, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
@@ -60,7 +72,11 @@ theorem assignment_not_omitted {src : Read.Input} {d ctx pos stop tr} {node : No
       rw [kind]
       decide
     rcases rest with ⟨_, ha, _⟩ | ⟨_, fallback⟩
-    · exact Produces.runHit arrowFunction (by intros; rfl) arrow_nonElision ha
+    · cases d with
+      | zero => cases ha
+      | succ d =>
+        rw [Read.run_step (JavaScript.grammar_arrow src.language) (by decide)] at ha
+        exact arrowForm_nonElision src.language ha
     rcases assignmentFallback_hit fallback with ⟨_, hc, _⟩ |
       ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl⟩
     · exact Produces.runHit conditionalExpression (by intros; rfl) conditional_nonElision hc

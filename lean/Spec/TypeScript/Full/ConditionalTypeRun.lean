@@ -99,13 +99,17 @@ theorem run_incremental_conditional_type (d : Nat) (on : extra .conditional_type
 
 theorem run_incremental_type (d : Nat) (on : extra .type = true) :
     Read.run (incremental extra) src (d + 1) .type ctx pos =
-      choiceReply (markReply .type "function" pos
-        (Read.run (incremental extra) src d .function_type (ctx.enter .type) pos))
-      (choiceReply (markReply .type "constructor" pos
-        (Read.run (incremental extra) src d .constructor_type (ctx.enter .type) pos))
-      (markReply .type "conditional" pos
-        (Read.run (incremental extra) src d .conditional_type (ctx.enter .type) pos))) := by
-  rw [Read.incremental_step (body := typeRule) on rfl (by decide), Read.eval]
+      if src.language.typed then
+        choiceReply (markReply .type "function" pos
+          (Read.run (incremental extra) src d .function_type (ctx.enter .type) pos))
+        (choiceReply (markReply .type "constructor" pos
+          (Read.run (incremental extra) src d .constructor_type (ctx.enter .type) pos))
+        (markReply .type "conditional" pos
+          (Read.run (incremental extra) src d .conditional_type (ctx.enter .type) pos)))
+      else .fail .miss := by
+  rw [Read.incremental_typed (body := typeRule) on rfl rfl, Read.eval]
+  split
+  case isFalse => rfl
   exact typeRule_result (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full

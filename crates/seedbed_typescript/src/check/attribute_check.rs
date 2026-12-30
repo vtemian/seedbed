@@ -69,7 +69,7 @@ fn exporting(tag: Tag) -> bool {
     matches!(tag, Tag::ExportDeclaration)
 }
 
-fn importing(tag: Tag) -> bool {
+pub(crate) fn importing(tag: Tag) -> bool {
     matches!(tag, Tag::ImportDeclaration)
 }
 
@@ -132,7 +132,7 @@ fn type_clause(file: &SourceFile, entry: Handle) -> bool {
     }
 }
 
-fn type_only(file: &SourceFile, node: Handle, tag: Tag) -> bool {
+pub(crate) fn type_only(file: &SourceFile, node: Handle, tag: Tag) -> bool {
     if exporting(tag) {
         return flag(file, node, 1);
     }

@@ -163,7 +163,7 @@ theorem parse_break_statement_spec (src : Slice U8) (s : full.Parser) (q : full.
       (Initial.run Full.grammar (specSource src) q.depth.val .break_statement ctx q.pos.val) ⦄ := by
   rw [parse_break_statement]
   simpa only [reader.Input.run_plain] using
-    read_break_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_break_statement_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -172,7 +172,7 @@ theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .continue_statement ctx q.pos.val) ⦄ := by
   rw [parse_continue_statement]
   simpa only [reader.Input.run_plain] using
-    read_continue_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_continue_statement_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -181,6 +181,6 @@ theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .debugger_statement ctx q.pos.val) ⦄ := by
   rw [parse_debugger_statement]
   simpa only [reader.Input.run_plain] using
-    read_debugger_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_debugger_statement_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jump

@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::{LexError, ParseError};
+use crate::parser::full::javascript::SourceType;
 use crate::scanner::scan as raw_scan;
 use crate::token::{Goal, Mode, Token, TokenKind, Trivia};
 use crate::trace::{Slot, Trace, take_slot};
@@ -16,6 +17,7 @@ pub(super) struct Input<'a, 'b> {
     pub(super) src: &'a [u8],
     pub(super) entry: Option<usize>,
     pub(super) ahead: Option<&'b Ahead>,
+    pub(super) javascript: Option<SourceType>,
 }
 
 #[derive(Clone, Copy)]
@@ -73,6 +75,7 @@ impl Input<'_, '_> {
                 src: self.src,
                 entry: Some(pos),
                 ahead: self.ahead,
+                javascript: self.javascript,
             },
         }
     }
@@ -264,6 +267,7 @@ mod trace_tests {
                 src,
                 entry: None,
                 ahead: None,
+                javascript: None,
             };
             let mut log = Trace::empty();
             let start = push(outer, &mut log, 0, Goal::Normal, mode);
@@ -273,6 +277,7 @@ mod trace_tests {
                 src,
                 entry: Some(start),
                 ahead: None,
+                javascript: None,
             };
             let after_t = push(active, &mut log, start, Goal::Normal, mode);
             let child = log.checkpoint();
@@ -328,11 +333,13 @@ mod trace_tests {
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         };
         let active = Input {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut log = Trace::empty();
         let p = push(active, &mut log, 0, Goal::Normal, Mode::Tsx);
@@ -358,11 +365,13 @@ mod trace_tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let outer = Input {
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         };
         let mut log = Trace::empty();
         let p = push(active, &mut log, 0, Goal::Normal, Mode::Ts);

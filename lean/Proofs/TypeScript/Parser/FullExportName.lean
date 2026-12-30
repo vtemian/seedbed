@@ -82,6 +82,6 @@ theorem parse_module_export_name_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .module_export_name ctx q.pos.val) ⦄ := by
   rw [parse_module_export_name]
   simpa only [reader.Input.run_plain] using
-    read_module_export_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_module_export_name_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

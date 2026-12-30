@@ -941,7 +941,7 @@ fn enter_types(
     match rule {
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
         Rule::Node(NodeRule::ConditionalType) => conditional_type::start(state, inner),
-        Rule::Node(NodeRule::Type) => conditional_type::entry(inner),
+        Rule::Node(NodeRule::Type) => conditional_type::entry(src, inner),
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::JsdocQuestionType) => type_doc::start(src, state, inner, true),
         Rule::Node(NodeRule::JsdocNonNullableType) => type_doc::start(src, state, inner, false),
@@ -1490,6 +1490,7 @@ fn ahead<'a, 'b>(src: Input<'a, '_>, tokens: &'b Tokens, pos: usize) -> Input<'a
         src: src.src,
         entry: src.entry,
         ahead: Some(tokens.at(pos)),
+        javascript: src.javascript,
     }
 }
 
@@ -1506,7 +1507,7 @@ fn resume_lookahead(pos: usize, frame: &Frame, reply: &Reply) -> usize {
     }
 }
 
-fn probe_incremental_input(
+pub(super) fn probe_incremental_input(
     mut src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
@@ -1572,6 +1573,7 @@ fn enter_plain(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> 
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -1586,6 +1588,7 @@ fn resume_plain(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> S
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         frame,
@@ -1599,6 +1602,7 @@ pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule:
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -1633,6 +1637,7 @@ fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: R
         src,
         entry: None,
         ahead: None,
+        javascript: None,
     };
     let mut frames = Vec::new();
     let mut step = enter(src, state, request, rule);
@@ -1670,6 +1675,7 @@ mod tests {
         Frame, Next, Stack, Step, enter_plain as enter, probe_incremental, resume_plain as resume,
         suspend_declaration,
     };
+    use crate::full::javascript::SourceType;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use alloc::vec::Vec;
@@ -1680,6 +1686,32 @@ mod tests {
             pos: 0,
             depth,
             context: Context::root(),
+        }
+    }
+
+    #[test]
+    fn lookahead_and_jsdoc_preserve_source_type() {
+        let src = b"x";
+        let mut tokens = super::Tokens::new(src, Mode::Tsx);
+        tokens.load(src, 0, Mode::Tsx);
+        for javascript in [None, Some(SourceType::Script), Some(SourceType::Module)] {
+            let input = super::Input {
+                src,
+                entry: None,
+                ahead: None,
+                javascript,
+            };
+            let cached = super::ahead(input, &tokens, 0);
+            let entered = cached.with_entry(0).with_entry(1);
+            assert_eq!(entered.entry, Some(0));
+            for value in [cached, entered, super::ahead(entered, &tokens, 0)] {
+                assert!(matches!(
+                    (javascript, value.javascript),
+                    (None, None)
+                        | (Some(SourceType::Script), Some(SourceType::Script))
+                        | (Some(SourceType::Module), Some(SourceType::Module))
+                ));
+            }
         }
     }
 
@@ -1694,6 +1726,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut state = Parser::empty(mode);
         assert!(matches!(
@@ -1704,6 +1737,7 @@ mod tests {
             src,
             entry: Some(1),
             ahead: None,
+            javascript: None,
         };
         assert!(matches!(
             super::probe_incremental_input(at_entry, &mut state, q, array),
@@ -1752,6 +1786,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let name = Rule::Node(NodeRule::IdentifierReference);
         let arrow = Rule::Node(NodeRule::ArrowFunction);

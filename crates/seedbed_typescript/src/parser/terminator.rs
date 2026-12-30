@@ -151,6 +151,7 @@ pub fn parse_automatic_semicolon(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -167,6 +168,7 @@ pub fn parse_for_separator(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -183,6 +185,7 @@ pub fn parse_terminator(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -199,6 +202,7 @@ pub fn parse_do_while_terminator(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -215,6 +219,7 @@ pub fn parse_type_member_terminator(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -246,6 +251,7 @@ mod tests {
                 src: b"x\n* next",
                 entry: Some(0),
                 ahead: None,
+                javascript: None,
             };
             assert!(matches!(
                 super::read_terminator(name, &mut state, request(2)),
@@ -255,6 +261,7 @@ mod tests {
                 src: b"x\n* ;",
                 entry: Some(0),
                 ahead: None,
+                javascript: None,
             };
             assert!(matches!(
                 super::read_automatic_semicolon(semi, &mut state, request(1)),

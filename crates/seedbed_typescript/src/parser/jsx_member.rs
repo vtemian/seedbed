@@ -210,6 +210,7 @@ pub fn parse_jsx_member_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -226,6 +227,7 @@ pub fn parse_jsx_tag_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -242,6 +244,7 @@ pub fn parse_jsx_closing_element(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -424,6 +427,7 @@ mod tests {
             src: b"T</A\n* .\n* B\n* >==",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut state = Parser::empty(Mode::Tsx);
         let mut q = request(5);

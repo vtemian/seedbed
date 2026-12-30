@@ -186,7 +186,7 @@ theorem run_debugger_statement (d : Nat) :
     · simp [hk, markReply]
 
 theorem checkedStopReply_none (bytes : Source) (ctx : Context) (p depth : Nat) :
-    checkedStopReply ⟨bytes, none⟩ ctx p depth = Full.checkedStopReply bytes ctx p depth := by
+    checkedStopReply ⟨bytes, none, .typescript⟩ ctx p depth = Full.checkedStopReply bytes ctx p depth := by
   simp only [checkedStopReply, Full.checkedStopReply, Doc.scan_plain]
   rfl
 

@@ -66,7 +66,9 @@ theorem eval_unaryRest (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes
     | zero => rfl
     | succ d =>
       have miss : Read.run (incremental extra) src (d + 1) .type_assertion ctx pos = .fail .miss := by
-        rw [Read.incremental_step (body := typeAssertion) active rfl (by decide), Read.eval]
+        rw [Read.incremental_angle (body := typeAssertion) active rfl rfl, Read.eval]
+        split
+        case isFalse => rfl
         exact typeAssertion_tsx mode
       rw [miss]
       rfl

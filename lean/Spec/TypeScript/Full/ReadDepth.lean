@@ -76,12 +76,13 @@ theorem run_mono {Out} {grammar : Grammar Out} {src : Input} {depth more : Nat}
     {r : Rule} {ctx : Context} {pos : Nat} (hd : depth ≤ more)
     (h : run grammar src depth r ctx pos ≠ .fail .exhausted) :
     run grammar src more r ctx pos = run grammar src depth r ctx pos := by
-  rcases src with ⟨bytes, _ | start⟩
-  · rw [run_none] at h
-    rw [run_none, run_none]
+  rcases src with ⟨bytes, _ | start, lang⟩
+  · rw [run_plain] at h
+    rw [run_plain, run_plain]
     exact Initial.run_mono hd h
   rw [run_some] at h
   rw [run_some, run_some]
+  generalize JavaScript.specialize lang grammar = grammar at h ⊢
   obtain ⟨extra, rfl⟩ := Nat.exists_eq_add_of_le hd
   suffices stable : Stable (Doc.run grammar bytes depth (some start) r ctx pos)
       (Doc.run grammar bytes (depth + extra) (some start) r ctx pos) from
@@ -94,7 +95,8 @@ theorem run_mono {Out} {grammar : Grammar Out} {src : Input} {depth more : Nat}
     cases hg : grammar r with
     | none => exact .inr rfl
     | some body =>
-      exact eval_stable ⟨bytes, some start⟩ (fun r c p => ih (r := r) (ctx := c) (pos := p)) ctx pos body
+      exact eval_stable ⟨bytes, some start, lang⟩
+        (fun r c p => ih (r := r) (ctx := c) (pos := p)) ctx pos body
 
 theorem depth_stable {Out} (g : Grammar Out) (src : Input) (depth extra : Nat)
     (r : Rule) (ctx : Context) (pos : Nat) :

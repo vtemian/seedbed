@@ -65,6 +65,7 @@ pub mod file_operation;
 pub mod file_reparse;
 mod file_text;
 mod file_trace;
+pub mod javascript;
 pub(super) mod names;
 pub mod pragma;
 pub(crate) mod roles;

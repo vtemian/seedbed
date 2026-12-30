@@ -23,7 +23,10 @@ pub(super) enum Phase {
     No(NodeId, NodeId),
 }
 
-pub(super) fn entry(inner: Request) -> Step {
+pub(super) fn entry(src: Input<'_, '_>, inner: Request) -> Step {
+    if src.javascript.is_some() {
+        return failed(ParseError::Miss);
+    }
     let child = Request {
         context: Context {
             yield_context: false,

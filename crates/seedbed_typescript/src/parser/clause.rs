@@ -216,6 +216,7 @@ pub fn parse_named_bindings(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -232,6 +233,7 @@ pub fn parse_export_clause(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -248,6 +250,7 @@ pub fn parse_import_clause(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -276,6 +279,7 @@ mod tests {
             src: src.as_bytes(),
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let Ok(item) = super::read_import_clause(input, &mut state, q) else {
             panic!("expected an import clause for {src}")

@@ -111,7 +111,7 @@ theorem namedCommaReply_progress {q : Nat}
     exact ⟨rfl, namedCommaToken_progress hc⟩
 
 theorem namedCommaReply_none (bytes : Source) (ctx : Context) (p : Nat) :
-    namedCommaReply ⟨bytes, none⟩ ctx p = Full.namedCommaReply bytes ctx p := by
+    namedCommaReply ⟨bytes, none, .typescript⟩ ctx p = Full.namedCommaReply bytes ctx p := by
   simp only [namedCommaReply, namedCommaToken, Full.namedCommaReply, Full.namedCommaToken,
     Doc.scan_plain]
   rfl

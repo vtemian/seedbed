@@ -31,14 +31,16 @@ private def probeStepRanks : Ranks :=
 
 private theorem probeParameterStep_physical
     (hit : probeParameterRead src d extra ctx pos = .hit entry stop tr) :
-    eval src.bytes (runFrom (incremental extra) src.bytes d src.entry) ctx pos
+    eval src.bytes (runFrom (JavaScript.specialize src.language (incremental extra))
+      src.bytes d src.entry) ctx pos
       (probeParameterStep.inJSDoc src.entry) = .hit entry stop (src.physical ctx.mode tr) := by
   rw [← eval_probeParameterStep (src := src)] at hit
-  rcases src with ⟨bytes, _ | start⟩
-  · rw [Read.run_none, Doc.eval_plain] at hit
+  rcases src with ⟨bytes, _ | start, lang⟩
+  · rw [Read.run_plain, Doc.eval_plain] at hit
     exact hit
   · rw [Read.run_some] at hit
-    rw [Doc.eval_expand (Doc.run_expand (incremental extra) bytes d (some start)), hit]
+    rw [Doc.eval_expand (Doc.run_expand (JavaScript.specialize lang (incremental extra))
+      bytes d (some start)), hit]
     rfl
 
 theorem probeParameterRead_progress (valid : pos ≤ src.bytes.length)
@@ -46,25 +48,29 @@ theorem probeParameterRead_progress (valid : pos ≤ src.bytes.length)
     pos < stop ∧ stop ≤ src.bytes.length := by
   have hit := probeParameterStep_physical hit
   have full := eval_pendingStable src.bytes
-    ((incremental_unrestrict extra).runFrom_stable src.bytes d src.entry)
+    ((Read.specialize_fills src.language (incremental_unrestrict extra)).runFrom_stable
+      src.bytes d src.entry)
     ctx pos (probeParameterStep.inJSDoc src.entry)
   rw [full.fixed (by simp [hit])] at hit
   have more := eval_stable src.bytes
-    (runFrom_stable grammar src.bytes d (ranks.fuel src.bytes) src.entry)
+    (runFrom_stable (JavaScript.specialize src.language grammar) src.bytes d
+      (ranks.fuel src.bytes) src.entry)
     ctx pos (probeParameterStep.inJSDoc src.entry)
   rw [more.resolve_left (by simp [hit])] at hit
-  have hg : guarded probeStepRanks grammar false (probeParameterStep.inJSDoc src.entry) = true := by
-    rw [guarded_inJSDoc]
+  have hg : guarded probeStepRanks (JavaScript.specialize src.language grammar) false
+      (probeParameterStep.inJSDoc src.entry) = true := by
+    rw [JavaScript.specialize_guarded, guarded_inJSDoc]
     decide +kernel
   have adv : advances probeStepRanks (probeParameterStep.inJSDoc src.entry) = true := by
     rw [advances_inJSDoc]
     decide +kernel
   have ok : Settled src.bytes.length pos (advances probeStepRanks (probeParameterStep.inJSDoc src.entry))
-      (eval src.bytes (runFrom grammar src.bytes (d + ranks.fuel src.bytes) src.entry)
+      (eval src.bytes (runFrom (JavaScript.specialize src.language grammar) src.bytes
+        (d + ranks.fuel src.bytes) src.entry)
         ctx pos (probeParameterStep.inJSDoc src.entry)) := by
     apply eval_settled _ ctx _ hg (Nat.le_refl pos) valid (by simp)
     intro r c q present _ hq _
-    exact Ranks.runFrom_settled grammar_checked src.entry present hq
+    exact Ranks.runFrom_settled (JavaScript.grammar_checked src.language) src.entry present hq
       (Nat.lt_of_lt_of_le (ranks.enough src.bytes q r) (Nat.le_add_left _ _))
   rw [hit] at ok
   exact ⟨ok.2.2 adv, ok.2.1⟩

@@ -106,6 +106,7 @@ pub(super) fn start_plain(src: &[u8], state: &mut Parser, inner: Request) -> Ste
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         inner,

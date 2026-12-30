@@ -172,7 +172,7 @@ theorem eval_modifierFollow (k : TokenKind) :
   rw [form, look_sees (src := src)]; rfl
 
 theorem defaultAhead_none (bytes : Source) (p : Nat) (mode : Mode) :
-    defaultAhead ⟨bytes, none⟩ p mode = Full.defaultAhead bytes p mode := by
+    defaultAhead ⟨bytes, none, .typescript⟩ p mode = Full.defaultAhead bytes p mode := by
   simp only [defaultAhead, Full.defaultAhead, sameLineAhead, Full.sameLineAhead, Doc.scan_plain]
   rfl
 

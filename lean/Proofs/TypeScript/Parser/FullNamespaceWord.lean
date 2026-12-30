@@ -154,7 +154,7 @@ theorem parse_namespace_import_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_import ctx q.pos.val) ⦄ := by
   rw [parse_namespace_import]
   simpa only [reader.Input.run_plain] using
-    read_namespace_import_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_namespace_import_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_namespace_export_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -163,6 +163,6 @@ theorem parse_namespace_export_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export ctx q.pos.val) ⦄ := by
   rw [parse_namespace_export]
   simpa only [reader.Input.run_plain] using
-    read_namespace_export_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_namespace_export_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.namespace_word

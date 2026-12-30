@@ -97,6 +97,7 @@ pub fn parse_jsx_opening_fragment(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -113,6 +114,7 @@ pub fn parse_jsx_closing_fragment(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -254,6 +256,7 @@ mod tests {
             src: b"T\n* <\n* >==",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let mut state = Parser::empty(Mode::Tsx);
         let mut q = request(JsxEntry::Child);
@@ -283,6 +286,7 @@ mod tests {
             src: b"T</\n* >==",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         let Ok(end) = super::read_jsx_closing_fragment(close, &mut state, q) else {
             panic!("expected closing fragment")

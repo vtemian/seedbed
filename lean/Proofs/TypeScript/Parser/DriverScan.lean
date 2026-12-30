@@ -24,7 +24,7 @@ theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token}
     {d : Initial.Doc.Reader} (h : d.scan src pos goal = .ok t) :
     Full.Read.ValidAt src.length pos t ∧ t.goal = goal ∧
       (t.kind ≠ .eof → pos < t.span.stop) :=
-  Full.Read.scan_valid (src := ⟨src, d.entry⟩) (mode := d.mode) h
+  Full.Read.scan_valid (src := ⟨src, d.entry, .typescript⟩) (mode := d.mode) h
 
 theorem scan_progress {src : Source} {pos : Nat} {goal : Goal} {t : Token}
     {d : Initial.Doc.Reader} (h : d.scan src pos goal = .ok t) (hn : t.kind ≠ .eof) :

@@ -13,8 +13,9 @@ def Ahead.Of (a : Ahead) (src : Slice U8) : Prop :=
 class Input.Fresh (src : Input) : Prop where
   known : ∀ a, src.ahead = some a → a.Of src.src
 
-instance Input.fresh_plain (bytes : Slice U8) (entry : Option Usize) :
-    Input.Fresh ⟨bytes, entry, none⟩ := ⟨by simp⟩
+instance Input.fresh_plain (bytes : Slice U8) (entry : Option Usize)
+    (js : Option full.javascript.SourceType) :
+    Input.Fresh ⟨bytes, entry, none, js⟩ := ⟨by simp⟩
 
 abbrev Input.seeing (src : Input) (a : Ahead) : Input := { src with ahead := some a }
 

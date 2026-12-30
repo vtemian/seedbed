@@ -76,6 +76,12 @@ import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.FullFileName
+import Proofs.TypeScript.JavaScript.Annotation
+import Proofs.TypeScript.JavaScript.Checked
+import Proofs.TypeScript.JavaScript.Driver
+import Proofs.TypeScript.JavaScript.File
+import Proofs.TypeScript.JavaScript.FileKind
+import Proofs.TypeScript.JavaScript.ModuleSyntax
 import Proofs.TypeScript.Parser.FullPragma
 import Proofs.TypeScript.Parser.FullFileModule
 import Proofs.TypeScript.Parser.FullFileReadSelected
@@ -703,6 +709,127 @@ theorem coverage.of_name : ∀ (src : Slice U8) (path : String)
     parser.full.file_name.of_name src ⦃ kind =>
       kind.map parser.full.file.FileKind.spec = Spec.TypeScript.FileKind.ofName path ⦄ :=
   @parser.full.file_name.of_name_spec
+
+theorem coverage.javascript_of_name : ∀ (src : Slice U8),
+    parser.full.javascript.of_name src ⦃ kind =>
+      kind.map parser.full.javascript.FileKind.spec = Spec.TypeScript.JavaScript.FileKind.ofBytes (specSource src) ⦄ :=
+  @parser.full.javascript.javascript_of_name_spec
+
+theorem coverage.javascript_source_type : ∀ (kind : parser.full.javascript.FileKind)
+    (base : parser.full.javascript.SourceType),
+    kind.source_type base ⦃ r => r.spec = kind.spec.sourceType base.spec ⦄ :=
+  @parser.full.javascript.javascript_source_type_spec
+
+theorem coverage.javascript_scanner_mode : ∀ (kind : parser.full.javascript.FileKind),
+    kind.scanner_mode ⦃ r => specMode r = kind.spec.scannerMode ⦄ :=
+  @parser.full.javascript.javascript_scanner_mode_spec
+
+theorem coverage.javascript_disjoint : ∀ (src : Slice U8) (path : String)
+    (_ : specSource src = Spec.Lexical.utf8_text path),
+    parser.full.javascript.of_name src ⦃ js =>
+      parser.full.file_name.of_name src ⦃ ts => js ≠ none → ts = none ⦄ ⦄ :=
+  @parser.full.javascript.javascript_disjoint_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_probe : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (k : parser.rule.Rule) (goal : parser.full.javascript.SourceType)
+    (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : parser.driver.EntryContext (specSource src) s (parser.rule.decode k) q.context ctx)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q k goal ⦃ r out =>
+      parser.dispatch.CompletePost
+        (parser.driver.EntryRel (specSource src) q.pos.val (parser.rule.decode k)) s r out
+        (Initial.run (JavaScript.grammar (.javascript goal.spec)) (specSource src)
+          q.depth.val (parser.rule.decode k) ctx q.pos.val) ⦄ :=
+  @parser.full.javascript.javascript_probe_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_comparisons : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (goal : parser.full.javascript.SourceType)
+    (_ : specSource src = Initial.ascii "f<T>(x)") (_ : q.pos.val = 0)
+    (_ : q.depth.val = 96) (_ : q.context = parser.full.project (.root (specMode s.mode)))
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q (.Node .Expression) goal ⦃ r out =>
+      parser.full.javascript.ExpressionView (specSource src) s r out JavaScript.Angle.comparisons ⦄ :=
+  @parser.full.javascript.javascript_comparisons_spec
+
+open Spec.TypeScript in
+theorem coverage.typescript_call : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (_ : specSource src = Initial.ascii "f<T>(x)") (_ : q.pos.val = 0)
+    (_ : q.depth.val = 96) (_ : q.context = parser.full.project (.root (specMode s.mode)))
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.driver.probe_incremental src s q (.Node .Expression) ⦃ r out =>
+      parser.full.javascript.ExpressionView (specSource src) s r out JavaScript.Angle.call ⦄ :=
+  @parser.full.javascript.typescript_call_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_typed_miss : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (k : parser.rule.Rule) (goal : parser.full.javascript.SourceType)
+    (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : parser.driver.EntryContext (specSource src) s (parser.rule.decode k) q.context ctx)
+    (_ : JavaScript.typedOnly (parser.rule.decode k) = true) (d : Nat) (_ : q.depth.val = d + 1)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q k goal ⦃ r out =>
+      parser.dispatch.CompletePost
+        (parser.driver.EntryRel (specSource src) q.pos.val (parser.rule.decode k)) s r out
+        (.fail .miss) ⦄ :=
+  @parser.full.javascript.javascript_typed_miss_spec
+
+open Spec.TypeScript in
+theorem coverage.javascript_binding_error : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (goal : parser.full.javascript.SourceType)
+    (_ : specSource src = JavaScript.Annotation.binding) (_ : q.pos.val = 0)
+    (_ : q.depth.val = 128) (_ : q.context = parser.full.project (.root (specMode s.mode)))
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.full.javascript.probe_incremental src s q (.Items .File) goal ⦃ r out =>
+      (∃ p : Usize, r = .Err (.Parse (.SyntaxError p)) ∧ p.val = 11) ∨
+      (r = .Err (.Parse .TooLarge) ∧
+        (U32.max < out.nodes.val.length ∨ Usize.max ≤ out.log.slots.val.length)) ⦄ :=
+  @parser.full.javascript.javascript_binding_error_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_parse_source_file : ∀ (src : Slice U8) (kind : FileKind)
+    (base : SourceType) (depth : Usize) (_ : U32.max < Usize.max),
+    source.parse_source_file src kind base depth ⦃ r => source.SourcePost src kind base depth r ⦄ :=
+  @source.javascript_parse_source_file_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_file_view : ∀ (src : Slice U8) (kind : FileKind) (base : SourceType)
+    (depth : Usize) (_ : U32.max < Usize.max) (x : source.SourceFile)
+    (_ : source.parse_source_file src kind base depth = ok (.Ok x)),
+    ∃ f tr, Spec.TypeScript.JavaScript.parseFile (specSource src) kind.spec base.spec =
+      .hit f (specSource src).length tr ∧ source.FileView (specSource src) kind base x f tr :=
+  @source.javascript_file_view_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_sufficient_depth : ∀ (src : Slice U8) (kind : FileKind)
+    (base : SourceType) (_ : U32.max < Usize.max) (depth : Usize)
+    (_ : parser.driver.memory.sufficient_depth (Slice.len src) = ok (some depth)),
+    source.parse_source_file src kind base depth ⦃ r => r ≠ .Err (.Parse .Exhausted) ⦄ :=
+  @source.javascript_sufficient_depth_spec
+
+open parser.full.javascript parser.full.check_stack Spec.TypeScript in
+theorem coverage.javascript_module_run : ∀ (src : Slice U8) (x : source.SourceFile) (limit : Usize)
+    (root : Full.Node) (_ : x.tree (specSource src) = some root),
+    module_syntax.run x limit ⦃ r => PostFor JavaScript.checkAlternatives limit.val
+      (root.visits []) (JavaScript.ModuleSyntax.check root) r ⦄ :=
+  @module_syntax.javascript_module_run_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_read : ∀ (src : Slice U8) (kind : FileKind) (base : SourceType)
+    (depth limit : Usize) (_ : U32.max < Usize.max),
+    checked.read src kind base depth limit ⦃ r => checked.ReadPost src kind base depth limit r ⦄ :=
+  @checked.javascript_read_spec
+
+open parser.full.javascript in
+theorem coverage.javascript_import_type : ∀ (src : Slice U8)
+    (_ : specSource src = Spec.TypeScript.JavaScript.ModuleExamples.importSource)
+    (_ : U32.max < Usize.max),
+    checked.read src .Js .Module 128#usize 3#usize ⦃ r =>
+      (∃ i, r = .Err (.Violation i) ∧ specSpan i.span = ⟨0, 22⟩ ∧ i.priority.val = 352) ∨
+      (r = .Err (.File (.Parse .TooLarge)) ∧
+        source.SourcePost src .Js .Module 128#usize (.Err (.Parse .TooLarge))) ⦄ :=
+  @checked.javascript_import_type_spec
 
 theorem coverage.issues : ∀ src : Slice U8,
     parser.full.pragma.issues src ⦃ xs =>

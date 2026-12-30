@@ -68,7 +68,7 @@ theorem parse_this_expression_spec (src : Slice U8) (s : full.Parser) (q : full.
       (Initial.run Full.grammar (specSource src) q.depth.val .this_expression ctx q.pos.val) ⦄ := by
   rw [parse_this_expression]
   simpa only [reader.Input.run_plain] using
-    read_this_expression_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_this_expression_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_super_keyword_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -91,7 +91,7 @@ theorem parse_super_keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .super_keyword ctx q.pos.val) ⦄ := by
   rw [parse_super_keyword]
   simpa only [reader.Input.run_plain] using
-    read_super_keyword_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_super_keyword_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_private_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -114,6 +114,6 @@ theorem parse_private_name_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run Full.grammar (specSource src) q.depth.val .private_name ctx q.pos.val) ⦄ := by
   rw [parse_private_name]
   simpa only [reader.Input.run_plain] using
-    read_private_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_private_name_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary

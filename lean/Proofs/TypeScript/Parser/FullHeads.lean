@@ -77,7 +77,7 @@ theorem parse_import_head_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       (Initial.run Full.grammar (specSource src) q.depth.val .import_head ctx q.pos.val) ⦄ := by
   rw [parse_import_head]
   simpa only [reader.Input.run_plain] using
-    read_import_head_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_import_head_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_super_expression_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -150,7 +150,7 @@ theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .super_expression ctx q.pos.val) ⦄ := by
   rw [parse_super_expression]
   simpa only [reader.Input.run_plain] using
-    read_super_expression_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_super_expression_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_identifier_or_keyword_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -204,6 +204,6 @@ theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q :
       (Initial.run Full.grammar (specSource src) q.depth.val .identifier_or_keyword ctx q.pos.val) ⦄ := by
   rw [parse_identifier_or_keyword]
   simpa only [reader.Input.run_plain] using
-    read_identifier_or_keyword_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_identifier_or_keyword_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.keyword_head

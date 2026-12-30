@@ -18,6 +18,7 @@ pub fn parse_import_head(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -58,6 +59,7 @@ pub fn parse_super_expression(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -102,6 +104,7 @@ pub fn parse_identifier_or_keyword(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -199,6 +202,7 @@ pub fn parse_meta_property(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -355,6 +359,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

@@ -12,7 +12,7 @@ private theorem walk_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ct
     (hc : q.context = full.project ctx)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken word))
     (bound : src.spec.bytes.length - q.pos.val < fuel) :
-    walk_loop src.src src.entry src.ahead mode q word =
+    walk_loop src.src src.entry src.ahead src.javascript mode q word =
       ok (Full.declarationWalk src.spec ctx q.pos.val fuel) := by
   induction fuel generalizing q word with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)

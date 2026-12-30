@@ -77,6 +77,6 @@ theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parse
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export_declaration ctx q.pos.val) ⦄ := by
   rw [parse_namespace_export_declaration]
   simpa only [reader.Input.run_plain] using
-    read_namespace_export_declaration_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_namespace_export_declaration_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.export_namespace

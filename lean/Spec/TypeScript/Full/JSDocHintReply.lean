@@ -31,7 +31,7 @@ theorem logical_entered {Out : Rule → Type} (g : Grammar Out) (src : Input) (p
   obtain ⟨entry, eq⟩ : ∃ start, jsdocEntry src.entry .jsdoc_parameter_type p = some start := by
     cases src.entry <;> exact ⟨_, rfl⟩
   rw [Input.entered, eq, run_some]
-  exact Doc.run_logical g src.bytes d (some entry) r ctx pos
+  exact Doc.run_logical (JavaScript.specialize src.language g) src.bytes d (some entry) r ctx pos
 
 theorem stable_entered {Out : Rule → Type} (g : Grammar Out) (src : Input) (p d : Nat)
     (r : Rule) (ctx : Context) (pos : Nat) :
