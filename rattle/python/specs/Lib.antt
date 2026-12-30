@@ -57,6 +57,9 @@ pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
 pub mod InterpolationExamples
+pub mod JoinedActions
+pub mod JoinedResults
+pub mod JoinedShapes
 pub mod KeywordAgreement
 pub mod KeywordDispatch
 pub mod KeywordExamples

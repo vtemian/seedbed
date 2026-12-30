@@ -1,0 +1,30 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.JoinedActions use Form, form, format, template
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, atom, ref, next, end, loop
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kFstringStart : Syntax Rule expr
+kFstringStart = atom (λ t. elim t.kind [ | rt.token-TokenKind.FstringStart ↦ true | _ ↦ false ]) false
+abbrev kFstringEnd : Syntax Rule expr
+kFstringEnd = atom (λ t. elim t.kind [ | rt.token-TokenKind.FstringEnd ↦ true | _ ↦ false ]) false
+abbrev kTstringStart : Syntax Rule expr
+kTstringStart = atom (λ t. elim t.kind [ | rt.token-TokenKind.TstringStart ↦ true | _ ↦ false ]) false
+abbrev kTstringEnd : Syntax Rule expr
+kTstringEnd = atom (λ t. elim t.kind [ | rt.token-TokenKind.TstringEnd ↦ true | _ ↦ false ]) false
+
+abbrev body : Syntax Rule expr → Rule → Syntax Rule expr → Syntax Rule expr
+body first middle last = choose (alternative (group
+    (next first (next (loop false (ref middle)) (next last end)))) none)
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax format = body kFstringStart py.r_fstring_middle kFstringEnd
+syntax template = body kTstringStart py.r_tstring_middle kTstringEnd
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub strings : Checked py.r_fstring format × Checked py.r_tstring template
+strings = ((refl, refl), (refl, refl))
