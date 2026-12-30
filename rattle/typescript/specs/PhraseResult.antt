@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Result, Option
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, property, destructure, target, element, declaration,
-    namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
+    import-statement, export-statement, namespace-body, decoration, decorated-class, function, method, class, class-member, field, summary, modifiers,
     arrow-signature, arrow-probe, ArrowHead, arrow, precedence, rejected-infix, type-arguments, type-parameters, parameter, parameters,
     doc-value, doc-parameter, template, seq, unary-in, operand-in, chain, jsx-element, probe as attempt
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
@@ -34,6 +34,28 @@ from Rattle.seedbed_typescript.specs.DocParameterGrammar use Module
 use Rattle.seedbed_typescript.specs.DocParameterCorrespondence as doc-path-proof
 use Rattle.seedbed_typescript.specs.DocRules as docs
 pub from Rattle.seedbed_typescript.specs.ValueResult ⊤ use Route, Spec, Unique, Normal, answer, Checked, conclude
+
+abbrev pub Import : ℕ → Mark → Parser → Parser → Step → Type 0
+Import cap m a b r = Checked (import-statement m) cap a b r (Ready cap 6 a)
+
+pub imported : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    Run cap (import-statement m a b r) → Import cap m a b r
+imported {cap} {m} {a} {b} {r} d =
+    conclude (import-statement m) a
+        (λ limit c s proof. agreement limit {g = import-statement m a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d
+        (binding.imported cap m a)
+
+abbrev pub Export : ℕ → Mark → Parser → Parser → Step → Type 0
+Export cap m a b r = Checked (export-statement m) cap a b r (Ready cap 6 a)
+
+pub exported : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    Run cap (export-statement m a b r) → Export cap m a b r
+exported {cap} {m} {a} {b} {r} d =
+    conclude (export-statement m) a
+        (λ limit c s proof. agreement limit {g = export-statement m a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d
+        (binding.exported cap m a)
 
 abbrev pub JsxElement : ℕ → Parser → Parser → Step → Type 0
 JsxElement cap a b r = Checked jsx-element cap a b r (Ready cap 2 a)

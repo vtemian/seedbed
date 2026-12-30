@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, Ok, Err, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+from Rattle.seedbed_typescript.specs.CompilerLists use StopImportOrExportSpecifiers
+from Rattle.seedbed_typescript.specs.ModuleLookahead use one, TypeOnly
+from Rattle.seedbed_typescript.specs.Names use ModuleName
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+
+abbrev pub Label : Parser → Parser → Step → Type 0
+Label a b (Ok _) = ModuleName a.token.kind × b ≡ leaf (cond (eqb a.token.kind 11) 11 80) a
+Label a b (Err e) = ¬ (ModuleName a.token.kind) × b ≡ a × e ≡ issue a.token 1003
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a x =
+    ¬ (a.token.kind ≡ 161 × (one a).kind ≡ 11) ×
+    (TypeOnly a → Expected 156 a x (Ok tt)) × (¬ (TypeOnly a) → x ≡ a)
+
+abbrev pub Target : Parser → Parser → Type 0
+Target a p =
+    (x : Parser) × Start a x ×
+    ((one x).kind ≡ 130 → (y : Parser) × Label x y (Ok tt) × Expected 130 y p (Ok tt)) ×
+    (¬ ((one x).kind ≡ 130) → p ≡ x)
+
+abbrev pub Invalid : Bool → Parser → Type 0
+Invalid importing p =
+    let k = p.token.kind in
+    importing ≡ true × ¬ (k ≡ 81) × ¬ (k ≤ 166 × Name p.generator p.in_async k)
+
+pub data Single (importing : Bool) (a : Parser) : Parser → Step → Type 0 where
+    stray : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 161 → (one a).kind ≡ 11 →
+        b ≡ a → e ≡ issue a.token 1005 → Single importing a b (Err e)
+    source : {x b : Parser} {e : Diagnostic} → Start a x → (one x).kind ≡ 130 →
+        Label x b (Err e) → Single importing a b (Err e)
+    alias : {x y b : Parser} {e : Diagnostic} → Start a x → (one x).kind ≡ 130 →
+        Label x y (Ok tt) → Expected 130 y b (Err e) → Single importing a b (Err e)
+    absent : {b : Parser} {e : Diagnostic} → Target a b → b.token.kind ≡ 1 →
+        e ≡ record { code = 1003; offset = b.end } → Single importing a b (Err e)
+    invalid : {p b : Parser} {e : Diagnostic} → Target a p → ¬ (p.token.kind ≡ 1) →
+        Invalid importing p → b ≡ p → e ≡ issue p.token 1003 → Single importing a b (Err e)
+    binding : {p q b : Parser} {r : Step} → Target a p → ¬ (p.token.kind ≡ 1) →
+        ¬ (Invalid importing p) → Label p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 277 282) q ] → Single importing a b r
+
+abbrev pub Stop : Parser → Type 0
+Stop p = StopImportOrExportSpecifiers p.token.kind
+
+pub data Prefix (importing : Bool) (a : Parser) : Parser → Type 0 where
+    opening : {p : Parser} → Expected 19 a p (Ok tt) → Prefix importing a p
+    append : {p x b : Parser} → Prefix importing a p → ¬ (Stop p) → Single importing p x (Ok tt) →
+        Expected 28 x b (Ok tt) → p.token.start < b.token.start → Prefix importing a b
+
+abbrev pub End : Bool → Parser → Parser → Type 0
+End importing a p =
+    (Prefix importing a p × Stop p) ⊎
+    ((x : Parser) × Prefix importing a x × ¬ (Stop x) × Single importing x p (Ok tt) × ¬ (p.token.kind ≡ 28))
+
+pub data Match (importing : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → Expected 19 a b (Err e) → Match importing a b (Err e)
+    failed : {p b : Parser} {e : Diagnostic} → Prefix importing a p → ¬ (Stop p) →
+        Single importing p b (Err e) → Match importing a b (Err e)
+    blocked : {p x b : Parser} {e : Diagnostic} → Prefix importing a p → ¬ (Stop p) →
+        Single importing p x (Ok tt) → Expected 28 x b (Ok tt) → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Match importing a b (Err e)
+    done : {p q b : Parser} {r : Step} → End importing a p → Expected 20 p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 276 280) q ] → Match importing a b r

@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use Ok, Err, inl, inr, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, advance
+from Rattle.seedbed_typescript.specs.SpecifierResult use Rule, Exact, conclude
+from Rattle.seedbed_typescript.specs.ExportBindingProof use unique
+from Rattle.seedbed_typescript.specs.BindingsDriver use exports
+from Rattle.seedbed_typescript.specs.ExportBindingGrammar use Start, Named, Star, Match, braces, absent,
+    invalid, missing, source
+use Rattle.seedbed_typescript.specs.SpecifierCorrespondence as list
+use Rattle.seedbed_typescript.specs.ModuleBindings as local
+
+start : (a p : Parser) → local.TypeOnly a p ↔ Start a p
+start a p = grind only (advance {a = a} {b = p})
+
+named : (a p q : Parser) → local.StarAs a p q ↔ Named a p q
+named a p q =
+    (λ d. ((start a p).0 d.0, d.1, (expect {k = 42} {a = p} {b = d.1} {r = Ok tt}).0 d.2,
+        (expect {k = 130} {a = d.1} {b = q} {r = Ok tt}).0 d.3),
+     λ h. ((start a p).1 h.0, h.1, (expect {k = 42} {a = p} {b = h.1} {r = Ok tt}).1 h.2,
+        (expect {k = 130} {a = h.1} {b = q} {r = Ok tt}).1 h.3))
+
+star : (a b : Parser) → local.StarExport a b ↔ Star a b
+star a b =
+    (λ d. elim d [
+        | inl v ↦ inl (v.0, (start a v.0).0 v.1, (expect {k = 42} {a = v.0} {b = b} {r = Ok tt}).0 v.2, v.3)
+        | inr v ↦ inr (v.0, v.1, v.2, (named a v.0 v.1).0 v.3, v.4, (list.label v.1 v.2 (Ok tt)).0 v.5, v.6) ],
+     λ h. elim h [
+        | inl v ↦ inl (v.0, (start a v.0).1 v.1, (expect {k = 42} {a = v.0} {b = b} {r = Ok tt}).1 v.2, v.3)
+        | inr v ↦ inr (v.0, v.1, v.2, (named a v.0 v.1).1 v.3, v.4, (list.label v.1 v.2 (Ok tt)).1 v.5, v.6) ])
+
+pub extract : {a b : Parser} {r : Step} → local.ExportBindings a b r → Match a b r
+extract {a} (local.named-exports {p} intro test d) = braces ((start a p).0 intro) test (list.extract d)
+extract {a} {b} (local.star-eof {p} intro eof err) = absent {p = p} ((named a p b).0 intro) eof err
+extract {a} {b} (local.star-error {p} {q} {e = e} intro test err) =
+    invalid {p = p} {q = q} ((named a p q).0 intro) test ((list.label q b (Err e)).0 err)
+extract {a} {b} (local.missing-from intro test err) = missing ((star a b).0 intro) test err
+extract {a} {b} (local.reexport intro test) = source ((star a b).0 intro) test
+
+pub restore : {a b : Parser} {r : Step} → Match a b r → local.ExportBindings a b r
+restore {a} (braces {p} intro test h) = local.named-exports ((start a p).1 intro) test (list.restore h)
+restore {a} {b} (absent {p} intro eof err) = local.star-eof {p = p} ((named a p b).1 intro) eof err
+restore {a} {b} (invalid {p} {q} {e = e} intro test err) =
+    local.star-error {p = p} {q = q} ((named a p q).1 intro) test ((list.label q b (Err e)).1 err)
+restore {a} {b} (missing intro test err) = local.missing-from ((star a b).1 intro) test err
+restore {a} {b} (source intro test) = local.reexport ((star a b).1 intro) test
+
+abbrev pub Bindings : Rule
+Bindings = Exact Match
+
+pub bindings : {a b : Parser} {r : Step} → local.ExportBindings a b r → Bindings a b r
+bindings d = conclude local.ExportBindings Match unique (λ _ _ _. (extract, restore)) exports d

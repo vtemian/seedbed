@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod AliasCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, semi
+from Rattle.seedbed_typescript.specs.ModuleLookahead use one
+from Rattle.seedbed_typescript.specs.ModuleLookaheadProof use following
+from Rattle.seedbed_typescript.specs.ModuleSourceCorrespondence cap use path, path-back
+from Rattle.seedbed_typescript.specs.ImportClauseCorrespondence use name
+from Rattle.seedbed_typescript.specs.AliasGrammar use Start, Internal, Require, External, Target, reference, loaded,
+    target, Match, invalid, equals, unknown, opening, argument, closing, done, calls
+use Rattle.seedbed_typescript.specs.QualifiedCorrespondence as entity
+use Rattle.seedbed_typescript.specs.ModuleBindings as form
+use Rattle.seedbed_typescript.specs.ModuleRules cap as local
+
+start : (a p : Parser) → form.AliasStart a p ↔ Start a p
+start a p =
+    (λ d. (d.0, (name a d.0 (Ok tt)).0 d.1, (expect {k = 64} {a = d.0} {b = p} {r = Ok tt}).0 d.2),
+     λ h. (h.0, (name a h.0 (Ok tt)).1 h.1, (expect {k = 64} {a = h.0} {b = p} {r = Ok tt}).1 h.2))
+
+internal : (p : Parser) → form.Internal p ↔ Internal p
+internal p =
+    (λ d h. let n = d h.0 in n.2 (grind only ((following p n.0).0 n.1, h.1)),
+     λ h kw. ((one p).kind, (following p _).1 refl, λ left. h (kw, left)))
+
+require : (p x : Parser) → form.Require p x ↔ Require p x
+require p x = grind only (following p 21, expect {k = 149} {a = p} {b = x} {r = Ok tt})
+
+external : (p x : Parser) → form.External p x ↔ External p x
+external p x =
+    (λ d. (d.0, (require p d.0).0 d.1, (expect {k = 21} {a = d.0} {b = x} {r = Ok tt}).0 d.2),
+     λ h. (h.0, (require p h.0).1 h.1, (expect {k = 21} {a = h.0} {b = x} {r = Ok tt}).1 h.2))
+
+before : {a b : Parser} → (d : local.AliasHead a b) → (h : Target a b) × target h ≡ local.AliasHeadCalls d
+before {a} (local.local-name {p} intro test d) =
+    (reference {p = p} ((start a p).0 intro) ((internal p).0 test) (entity.extract d), refl)
+before {a} (local.loaded {p} {x} {y} {z} intro test d right out) =
+    (loaded {p = p} {x = x} {y = y} {z = z} ((start a p).0 intro) ((external p x).0 test)
+        (path {a = x} {b = y} {r = Ok tt} d) ((expect {k = 22} {a = y} {b = z} {r = Ok tt}).0 right) out, refl)
+
+back : {a b : Parser} → (h : Target a b) → Children (target h) →
+    (d : local.AliasHead a b) × local.AliasHeadCalls d ≡ target h
+back {a} (reference {p} intro test h) _ =
+    (local.local-name {p = p} ((start a p).1 intro) ((internal p).1 test) (entity.restore h), refl)
+back {a} (loaded {p} {x} {y} {z} intro test h right out) kids =
+    (local.loaded {p = p} {x = x} {y = y} {z = z} ((start a p).1 intro) ((external p x).1 test)
+        (path-back {a = x} {b = y} {r = Ok tt} h kids) ((expect {k = 22} {a = y} {b = z} {r = Ok tt}).1 right) out, refl)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} →
+    (d : local.Alias m a b r) → (h : Match m a b r) × calls h ≡ local.AliasCalls d
+extract {a = a} {b} (local.no-local {e = e} err) = (invalid ((name a b (Err e)).0 err), refl)
+extract {a = a} {b} (local.no-equals {p} {e = e} key err) =
+    (equals {p = p} ((name a p (Ok tt)).0 key) ((expect {k = 64} {a = p} {b = b} {r = Err e}).0 err), refl)
+extract {a = a} (local.entity-error {p} intro test err) =
+    (unknown {p = p} ((start a p).0 intro) ((internal p).0 test) (entity.extract err), refl)
+extract {a = a} {b} (local.no-paren {p} {x} {e = e} intro test err) =
+    (opening {p = p} {x = x} ((start a p).0 intro) ((require p x).0 test)
+        ((expect {k = 21} {a = x} {b = b} {r = Err e}).0 err), refl)
+extract {a = a} {b} (local.load-error {p} {x} {e = e} intro test err) =
+    (argument {p = p} {x = x} ((start a p).0 intro) ((external p x).0 test) (path {a = x} {b = b} {r = Err e} err), refl)
+extract {a = a} {b} (local.close-error {p} {x} {y} {e = e} intro test d err) =
+    (closing {p = p} {x = x} {y = y} ((start a p).0 intro) ((external p x).0 test)
+        (path {a = x} {b = y} {r = Ok tt} d) ((expect {k = 22} {a = y} {b = b} {r = Err e}).0 err), refl)
+extract {r = r} (local.terminate {p} {q} d finish out) =
+    let l = before d in (done {q = q} l.0 ((semi {a = p} {b = q} {r = r}).0 finish) out, l.1)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : local.Alias m a b r) × local.AliasCalls d ≡ calls h
+restore {a = a} {b} (invalid {e = e} err) _ = (local.no-local ((name a b (Err e)).1 err), refl)
+restore {a = a} {b} (equals {p} {e = e} key err) _ =
+    (local.no-equals {p = p} ((name a p (Ok tt)).1 key) ((expect {k = 64} {a = p} {b = b} {r = Err e}).1 err), refl)
+restore {a = a} (unknown {p} intro test err) _ =
+    (local.entity-error {p = p} ((start a p).1 intro) ((internal p).1 test) (entity.restore err), refl)
+restore {a = a} {b} (opening {p} {x} {e = e} intro test err) _ =
+    (local.no-paren {p = p} {x = x} ((start a p).1 intro) ((require p x).1 test)
+        ((expect {k = 21} {a = x} {b = b} {r = Err e}).1 err), refl)
+restore {a = a} {b} (argument {p} {x} {e = e} intro test err) kids =
+    (local.load-error {p = p} {x = x} ((start a p).1 intro) ((external p x).1 test)
+        (path-back {a = x} {b = b} {r = Err e} err kids), refl)
+restore {a = a} {b} (closing {p} {x} {y} {e = e} intro test h err) kids =
+    (local.close-error {p = p} {x = x} {y = y} ((start a p).1 intro) ((external p x).1 test)
+        (path-back {a = x} {b = y} {r = Ok tt} h kids) ((expect {k = 22} {a = y} {b = b} {r = Err e}).1 err), refl)
+restore {r = r} (done {p} {q} h finish out) kids =
+    let l = back h kids in (local.terminate {q = q} l.0 ((semi {a = p} {b = q} {r = r}).1 finish) out, l.1)

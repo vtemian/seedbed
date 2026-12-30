@@ -223,6 +223,15 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Chain', '')), /Unlisted grammar clause parse_chain grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Left', '')), /Unlisted grammar clause parse_left grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.JsxElement', '')), /Unlisted grammar clause parse_jsx grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=SpecifierResult.One', '')), /Unlisted grammar clause parse_specifier grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=SpecifierResult.List', '')), /Unlisted grammar clause parse_specifiers grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=QualifiedResult.Exact', '')), /Unlisted grammar clause entity_name grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ImportClauseCorrespondence.Bindings', '')), /Unlisted grammar clause import_bindings grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ImportClauseCorrespondence.Clause', '')), /Unlisted grammar clause import_clause grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=AliasResult.Result', '')), /Unlisted grammar clause parse_alias grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Import', '')), /Unlisted grammar clause parse_import grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ExportBindingCorrespondence.Bindings', '')), /Unlisted grammar clause export_bindings grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Export', '')), /Unlisted grammar clause parse_export grammar/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -1491,6 +1500,10 @@ test('terminal projections require the matching methods, compiler helpers and lo
   assert.throws(change('(BaseEnd k ↔ ((k ≡ 1) ⊎ (k ≡ 19) ⊎ ts.IsHeritageClause2 k))', 'BaseEnd k'),
     /Missing terminal proof isHeritageClause2/)
   assert.throws(change('abbrev pub IsBinaryOperator2 :', ''), /Missing token decision isBinaryOperator2/)
+  assert.throws(change('module_start.TypeOnly p.now', 'module_start.Phase p.now'),
+    /Changed decision contract type_specifier/)
+  assert.throws(change('module_start.Phase p.now', 'module_start.TypeOnly p.now'),
+    /Changed decision contract import_phase/)
   assert.throws(change('token_evidence.Decision p.now result', 'token_evidence.Decision p.now false'),
     /Changed decision contract follows_instantiation/)
   assert.throws(change('predict.Instantiation p.now result', 'predict.Instantiation p.now true'),

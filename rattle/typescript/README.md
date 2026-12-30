@@ -1692,6 +1692,12 @@ include `import defer from "m"` and `import defer x from "m"`. The
 126 namespace imports and 96 whole import declarations check the local
 name, phase choice, source, attributes and terminator together.
 
+The import grammar follows the pinned TypeScript 5.9.3 rule for attributes.
+For example, after `import "m"` or `import {x} from "m"`, a newline before
+`with { type: "json" };` ends the import. The compiler reports TS1005 at
+byte 16 or 25 respectively. TypeScript 6.0.3 attaches those attributes to
+the import. Both versions still reject a re-export with the same newline.
+
 The table includes 84 namespace exports, 117 export expressions and
 lists, and 246 declaration cases. The latter cover decorator placement,
 line breaks in default exports, repeated static modifiers and `defer`
@@ -2310,9 +2316,51 @@ expression and a missing closer. Leaving `in` enabled after the expression
 broke both translations. Requiring `]` in the implementation broke the
 [return proof](proofs/Control.antt).
 
+[ImportGrammar](specs/ImportGrammar.antt) takes the clause start immediately
+after `import`. [ModuleLookahead](specs/ModuleLookahead.antt) distinguishes
+`type` and `defer` modifiers from default names. A default name without a
+deferred phase starts an alias unless a comma or `from` follows.
+[ImportClauseGrammar](specs/ImportClauseGrammar.antt) closes the clause
+before testing for `from`. A namespace import needs a strict identifier.
+[SpecifierGrammar](specs/SpecifierGrammar.antt) distinguishes the exported
+name from the local name in a brace list.
+
+[AliasGrammar](specs/AliasGrammar.antt) reads a qualified name or an
+external reference. Only `require` followed by `(` takes the external path.
+[QualifiedGrammar](specs/QualifiedGrammar.antt) checks the line break
+before a private name after a dot. [ModuleSourceGrammar](specs/ModuleSourceGrammar.antt)
+requires an expression tree for an unquoted argument even if the closing
+parenthesis fails. The alias and ordinary source rules preserve the failed
+expression requests too.
+
+[ImportCorrespondence](specs/ImportCorrespondence.antt) proves both translations
+at any depth limit. The [six returns](proofs/Modules.antt) of `parse_import`
+require [PhraseResult.Import](specs/PhraseResult.antt). A proposed state
+and result must equal the actual pair exactly when the grammar derives
+them, including on failure. An ordinary result persists at larger limits.
+`Ready cap 6 a` suffices to rule out depth exhaustion. Changing the phase
+test from `defer` to `type` or discarding the alias child requests failed
+both translations.
+
+[ExportGrammar](specs/ExportGrammar.antt) distinguishes assignments,
+`export as namespace`, local lists and re-exports. The assignment and list
+paths enable `await`. The namespace path keeps the caller's context.
+[ExportBindingGrammar](specs/ExportBindingGrammar.antt) starts the namespace
+node at the star after an optional `type`. A star export requires `from`
+but leaves that keyword for the enclosing declaration.
+
+[ExportCorrespondence](specs/ExportCorrespondence.antt) preserves the
+assignment or module source requests on success and failure. It restores
+the outer await context only after a successful terminator. Restoring it
+on failure or omitting the failed assignment request broke both proofs.
+All eight [return proofs](proofs/Modules.antt) require
+[PhraseResult.Export](specs/PhraseResult.antt) at the implementation's
+limit of 256. The proof gives the same result at every larger limit for
+an ordinary answer and excludes exhaustion under `Ready cap 6 a`.
+
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Fifty of the 54 goal constructors have separate bodies
+statement series. Fifty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
@@ -2321,11 +2369,10 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `modifiers`, `decorated-class`, `function`, `method`, `class`, `class-member`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
-`doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in`, `chain`
-and `jsx-element`.
-The four remaining goals are `typed`, `constraint-body`,
-`import-statement` and `export-statement`. Each uses `pending`, which keeps
-its local derivation and checks its children recursively.
+`doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in`, `chain`,
+`jsx-element`, `import-statement` and `export-statement`.
+The two remaining goals, `typed` and `constraint-body`, use `pending`.
+This keeps each local derivation and checks its children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
@@ -2345,7 +2392,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same four pending child bodies remain.
+structural check rules. The same two pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and

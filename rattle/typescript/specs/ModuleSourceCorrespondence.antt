@@ -1,0 +1,119 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod ModuleSourceCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Goals use Calls
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, advance, next, Optional
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.ListAgreement cap use options
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ModuleSourceGrammar use Name, Key, Entry, Prefix, first, append, prefix,
+    Attributes, opening, name, colon, value, stalled, closing, attrs, Path, expression, Match,
+    invalid, plain, attributed, calls
+use Rattle.seedbed_typescript.specs.SourceRules cap as local
+
+pub label : (a b : Parser) (r : Step) → local.AttributeName a b r ↔ Name a b r
+label a b (Ok _) = grind only (emission {k = 11} {a = a} {b = b}, emission {k = 80} {a = a} {b = b})
+label a b (Err _) = grind
+
+pub comma : (x : Parser) (more : Bool) (b : Parser) → local.Delimiter x more b ↔ Optional 28 x b more
+comma x more b = grind only (advance {a = x} {b = b})
+
+key : (p q : Parser) → local.AttributeKey p q ↔ Key p q
+key p q =
+    (λ d. (d.0, (options p).0 d.1, (label p d.0 (Ok tt)).0 d.2,
+        (expect {k = 59} {a = d.0} {b = q} {r = Ok tt}).0 d.3),
+     λ h. (h.0, (options p).1 h.1, (label p h.0 (Ok tt)).1 h.2,
+        (expect {k = 59} {a = h.0} {b = q} {r = Ok tt}).1 h.3))
+
+before : {a b : Parser} {more : Bool} →
+    (d : local.Prefix a more b) → (h : Prefix a more b) × prefix h ≡ local.AttributeSteps d
+before {a} {b} (local.first left) = (first ((expect {k = 19} {a = a} {b = b} {r = Ok tt}).0 left), refl)
+before {b = b} {more} (local.append {p} {q} {x} pre d lt) =
+    let l = before pre in
+    (append {q = q} {x = x} l.0 ((key p q).0 d.0, (comma (close (mark p) 302 x) more b).0 d.2) lt, rw l.1 refl)
+
+back : {a b : Parser} {more : Bool} → (h : Prefix a more b) → Children (prefix h) →
+    (d : local.Prefix a more b) × local.AttributeSteps d ≡ prefix h
+back {a} {b} (first left) _ = (local.first ((expect {k = 19} {a = a} {b = b} {r = Ok tt}).1 left), refl)
+back {b = b} {more} (append {p} {q} {x} pre h lt) kids =
+    let l = back pre (λ g n. kids g (inl n)) in
+    (local.append {q = q} {x = x} l.0 ((key p q).1 h.0, project (kids _ (inr refl)),
+        (comma (close (mark p) 302 x) more b).1 h.1) lt, rw l.1 refl)
+
+pub attributes : {m : Mark} {a b : Parser} {r : Step} →
+    (d : local.AttributeList m a b r) → (h : Attributes m a b r) × attrs h ≡ local.AttributeCalls d
+attributes {a = a} {b} (local.opening {e = e} err) =
+    (opening ((expect {k = 19} {a = a} {b = b} {r = Err e}).0 err), refl)
+attributes {b = b} (local.name {p} {e = e} pre test err) =
+    let l = before pre in (name l.0 ((options p).0 test) ((label p b (Err e)).0 err), l.1)
+attributes {b = b} (local.colon {p} {x} {e = e} pre test key-name err) =
+    let l = before pre in (colon {x = x} l.0 ((options p).0 test) ((label p x (Ok tt)).0 key-name)
+        ((expect {k = 59} {a = x} {b = b} {r = Err e}).0 err), l.1)
+attributes (local.value {p} {q} pre d _) =
+    let l = before pre in (value {q = q} l.0 ((key p q).0 d), rw l.1 refl)
+attributes {b = b} (local.stalled {p} {q} {x} {more = more} pre d le err) =
+    let l = before pre in
+    (stalled {q = q} {x = x} {more = more} l.0
+        ((key p q).0 d.0, (comma (close (mark p) 302 x) more b).0 d.2) le err, rw l.1 refl)
+attributes {r = r} (local.closing {p} {q} pre test right out) =
+    let l = before pre in
+    (closing {q = q} l.0 (λ cont. grind only (test cont))
+        ((expect {k = 20} {a = p} {b = q} {r = r}).0 right) out, l.1)
+
+pub rebuild : {m : Mark} {a b : Parser} {r : Step} → (h : Attributes m a b r) → Children (attrs h) →
+    (d : local.AttributeList m a b r) × local.AttributeCalls d ≡ attrs h
+rebuild {a = a} {b} (opening {e = e} err) _ =
+    (local.opening ((expect {k = 19} {a = a} {b = b} {r = Err e}).1 err), refl)
+rebuild {b = b} (name {p} {e = e} pre test err) kids =
+    let l = back pre kids in (local.name l.0 ((options p).1 test) ((label p b (Err e)).1 err), l.1)
+rebuild {b = b} (colon {p} {x} {e = e} pre test key-name err) kids =
+    let l = back pre kids in (local.colon {x = x} l.0 ((options p).1 test) ((label p x (Ok tt)).1 key-name)
+        ((expect {k = 59} {a = x} {b = b} {r = Err e}).1 err), l.1)
+rebuild (value {p} {q} pre h) kids =
+    let l = back pre (λ g n. kids g (inl n)) in
+    (local.value {q = q} l.0 ((key p q).1 h) (project (kids _ (inr refl))), rw l.1 refl)
+rebuild {b = b} (stalled {p} {q} {x} {more = more} pre h le err) kids =
+    let l = back pre (λ g n. kids g (inl n)) in
+    (local.stalled {q = q} {x = x} {more = more} l.0
+        ((key p q).1 h.0, project (kids _ (inr refl)), (comma (close (mark p) 302 x) more b).1 h.1)
+        le err, rw l.1 refl)
+rebuild {r = r} (closing {p} {q} pre test right out) kids =
+    let l = back pre kids in
+    (local.closing {q = q} l.0 (λ cont hit. (options p).0 hit (test cont))
+        ((expect {k = 20} {a = p} {b = q} {r = r}).1 right) out, l.1)
+
+pub path : {a b : Parser} {r : Step} → local.ModuleSpecifier a b r → Path a b r
+path {a} {b} d quote = ((emission {k = 11} {a = a} {b = b}).0 (d.0 quote).0, (d.0 quote).1)
+
+pub path-back : {a b : Parser} {r : Step} → Path a b r → Children (expression a b r) → local.ModuleSpecifier a b r
+path-back {a} {b} h kids =
+    (λ quote. ((emission {k = 11} {a = a} {b = b}).1 (h quote).0, (h quote).1), λ n. project (kids _ (n, refl)))
+
+align : (p : Parser) (m : Mark) (x b : Parser) (r : Step) (wanted : Calls) →
+    m ≡ mark p → x ≡ next p → (h : Attributes m x b r) → attrs h ≡ wanted →
+    (k : Attributes (mark p) (next p) b r) × attrs k ≡ wanted
+align p m x b r wanted eq move = rw (eq, move) (λ h same. (h, same))
+
+pub extract : {a b : Parser} {r : Step} →
+    (d : local.ModuleSource a b r) → (h : Match a b r) × calls h ≡ local.SourceCalls d
+extract {a} {b} (local.source-error {e = e} d) = (invalid (path {a = a} {b = b} {r = Err e} d), refl)
+extract {a} {b} (local.standalone d test) = (plain (path {a = a} {b = b} {r = Ok tt} d) test, refl)
+extract {a} {b} {r} (local.attributed {p} {x} {m = m} d test eq skip fields) =
+    let move = (advance {a = p} {b = x}).0 skip in
+    let t = attributes fields in
+    let l = align p m x b r (local.AttributeCalls fields) eq move t.0 t.1 in
+    (attributed {p = p} (path {a = a} {b = p} {r = Ok tt} d) test l.0, rw l.1 refl)
+
+pub restore : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) →
+    (d : local.ModuleSource a b r) × local.SourceCalls d ≡ calls h
+restore {a} {b} (invalid {e = e} h) kids =
+    (local.source-error (path-back {a = a} {b = b} {r = Err e} h kids), refl)
+restore {a} {b} (plain h test) kids =
+    (local.standalone (path-back {a = a} {b = b} {r = Ok tt} h kids) test, refl)
+restore {a} (attributed {p} h test fields) kids =
+    let d = path-back {a = a} {b = p} {r = Ok tt} h (λ g n. kids g (inl n)) in
+    let l = rebuild fields (λ g n. kids g (inr n)) in
+    (local.attributed {p = p} {x = next p} {m = mark p} d test refl
+        ((advance {a = p} {b = next p}).1 refl) l.0, rw l.1 refl)

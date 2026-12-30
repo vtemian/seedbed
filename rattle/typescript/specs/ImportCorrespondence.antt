@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod ImportCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use import-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, advance, semi
+from Rattle.seedbed_typescript.specs.ModuleLookahead use Phase, one
+from Rattle.seedbed_typescript.specs.ModuleLookaheadProof use following, prefix
+from Rattle.seedbed_typescript.specs.BindingsDriver cap use phase
+from Rattle.seedbed_typescript.specs.AtomDecision use identifier
+from Rattle.seedbed_typescript.specs.ImportGrammar use Start, Follows, Ordinary, Head, Match, missing,
+    alias, invalid, failed, complete, calls
+use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as clause
+use Rattle.seedbed_typescript.specs.ModuleSourceCorrespondence cap as source
+use Rattle.seedbed_typescript.specs.AliasCorrespondence cap as rename
+use Rattle.seedbed_typescript.specs.ModuleBindings as form
+use Rattle.seedbed_typescript.specs.ModuleRules cap as local
+
+defer : (p : Parser) (mode deferred : Bool) → (mode ≡ true ↔ Phase p) →
+    (deferred ≡ cond mode (eqb p.token.kind 166) false ↔ (deferred ≡ true ↔ Phase p × p.token.kind ≡ 166))
+defer p true deferred test = grind only (test)
+defer p false deferred test = grind only (test)
+
+start : (a : Parser) (m : Mark) (def deferred : Bool) (x : Parser) →
+    form.ImportStart a m def deferred x ↔ Start a m def deferred x
+start a m def deferred x =
+    let id = identifier {p = x} {k = x.token.kind} {answer = def} in
+    (λ d. let v = (prefix d.0 d.3).0 d.4 in
+        (d.0, (expect {k = 102} {a = a} {b = d.0} {r = Ok tt}).0 d.1, d.2,
+         λ hit. (advance {a = d.0} {b = x}).0 (d.5 (v.1 hit)),
+         λ miss. d.6 (grind only (v, miss)), (defer d.0 d.3 deferred v).0 d.7, id.0 d.8),
+     λ h. let t = phase h.0 in let v = (prefix h.0 t.0).0 t.1 in
+        (h.0, (expect {k = 102} {a = a} {b = h.0} {r = Ok tt}).1 h.1, h.2, t.0, t.1,
+         λ hit. (advance {a = h.0} {b = x}).1 (h.3 (v.0 hit)),
+         λ miss. h.4 (λ test. absurd (grind only (miss, v.1 test))), (defer h.0 t.0 deferred v).1 h.5, id.1 h.6))
+
+ordinary : (def deferred : Bool) (x : Parser) → form.OrdinaryImport def deferred x ↔ Ordinary def deferred x
+ordinary def deferred x =
+    (λ d first plain. let n = d first plain in grind only ((following x n.0).0 n.1, n.2),
+     λ h first plain. ((one x).kind, (following x _).1 refl, h first plain))
+
+head : (a p : Parser) → form.ImportHead a p ↔ Head a p
+head a p =
+    (λ d. (d.0, d.1, d.2, d.3, (start a d.1 d.2 d.3 d.0).0 d.4,
+        (ordinary d.2 d.3 d.0).0 d.5, λ test. clause.extract (d.6 test), d.7),
+     λ h. (h.0, h.1, h.2, h.3, (start a h.1 h.2 h.3 h.0).1 h.4,
+        (ordinary h.2 h.3 h.0).1 h.5, λ test. clause.restore (h.6 test), h.7))
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} →
+    (d : local.Import m a b r) → (h : Match m a b r) × calls h ≡ local.ImportCalls d
+extract {a = a} {b} (local.missing-import {e = e} err) =
+    (missing ((expect {k = 102} {a = a} {b = b} {r = Err e}).0 err), refl)
+extract {a = a} (local.alias {start = m} {x} {n = n} intro next test d) =
+    let h = rename.extract d in
+    (alias {start = m} ((start a m true false x).0 intro) (grind only (test, (following x n).0 next)) h.0, h.1)
+extract {a = a} (local.bad-clause {start = m} {x} {def = def} {deferred} intro test hit err) =
+    (invalid {deferred = deferred} ((start a m def deferred x).0 intro)
+        ((ordinary def deferred x).0 test) hit (clause.extract err), refl)
+extract {a = a} (local.bad-module {p} intro err) =
+    let h = source.extract err in (failed ((head a p).0 intro) h.0, h.1)
+extract {a = a} {r = r} (local.imported {p} {x} {y} intro d finish out) =
+    let h = source.extract d in
+    (complete {y = y} ((head a p).0 intro) h.0 ((semi {a = x} {b = y} {r = r}).0 finish) out, h.1)
+
+pub replay : {m : Mark} {a b : Parser} {r : Step} →
+    (h : Match m a b r) → Children (calls h) → Run (import-statement m a b r)
+replay {a = a} {b} (missing {e = e} err) kids =
+    node (local.missing-import ((expect {k = 102} {a = a} {b = b} {r = Err e}).1 err)) kids
+replay {a = a} (alias {start = m} {x} intro test h) kids =
+    let d = rename.restore h kids in
+    node (local.alias {start = m} {n = (one x).kind} ((start a m true false x).1 intro)
+        ((following x _).1 refl) test d.0) (rw d.1 kids)
+replay {a = a} (invalid {start = m} {x} {def = def} {deferred} intro test hit err) kids =
+    node (local.bad-clause {deferred = deferred} ((start a m def deferred x).1 intro)
+        ((ordinary def deferred x).1 test) hit (clause.restore err)) kids
+replay {a = a} (failed {p} intro err) kids =
+    let d = source.restore err kids in node (local.bad-module ((head a p).1 intro) d.0) (rw d.1 kids)
+replay {a = a} {r = r} (complete {p} {x} {y} intro h finish out) kids =
+    let d = source.restore h kids in
+    node (local.imported {y = y} ((head a p).1 intro) d.0 ((semi {a = x} {b = y} {r = r}).1 finish) out)
+        (rw d.1 kids)

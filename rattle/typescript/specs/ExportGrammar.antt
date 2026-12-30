@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, Finish, next
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, operand
+use Rattle.seedbed_typescript.specs.QualifiedGrammar as entity
+use Rattle.seedbed_typescript.specs.ExportBindingGrammar as group
+use Rattle.seedbed_typescript.specs.ModuleSourceGrammar as source
+
+abbrev pub enabled : Parser → Parser
+enabled a = record a { in_async = true }
+
+abbrev pub Value : Parser → Parser → Type 0
+Value a x =
+    (p : Parser) × Expected 95 a p (Ok tt) × ((p.token.kind ≡ 90) ⊎ (p.token.kind ≡ 64)) × x ≡ next p
+
+abbrev pub Global : Parser → Parser → Type 0
+Global a x = (p : Parser) × Expected 95 a p (Ok tt) × Expected 130 p x (Ok tt)
+
+abbrev pub List : Parser → Parser → Type 0
+List a p =
+    Expected 95 a p (Ok tt) × ¬ (p.token.kind ≡ 90) × ¬ (p.token.kind ≡ 64) × ¬ (p.token.kind ≡ 130)
+
+abbrev pub Reexport : Parser → Parser → Type 0
+Reexport a x = (p q : Parser) × List a p × group.Match (enabled p) q (Ok tt) × Expected 161 q x (Ok tt)
+
+pub data Head (a : Parser) : ℕ → Parser → Type 0 where
+    assigned : {x b : Parser} → Value a x → Head a 278 b
+    global : {p x b : Parser} → Global a p → Expected 145 p x (Ok tt) → entity.Head true 1003 x b (Ok tt) →
+        Head a 271 b
+    local-list : {p b : Parser} → List a p → group.Match (enabled p) b (Ok tt) →
+        ¬ (b.token.kind ≡ 161) → Head a 279 b
+    remote : {x b : Parser} → Reexport a x → source.Match x b (Ok tt) → Head a 279 b
+
+abbrev pub head : {a : Parser} {k : ℕ} {b : Parser} → Head a k b → Calls
+head (assigned {x} {b} _) = one (operand (enabled x) b (Ok tt))
+head (global _ _ _) = empty
+head (local-list _ _ _) = empty
+head (remote _ h) = source.calls h
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → Expected 95 a b (Err e) → Match m a b (Err e)
+    expression : {x b : Parser} {e : Diagnostic} → Value a x → Match m a b (Err e)
+    keyword : {x b : Parser} {e : Diagnostic} → Global a x → Expected 145 x b (Err e) → Match m a b (Err e)
+    name : {p x b : Parser} {e : Diagnostic} → Global a p → Expected 145 p x (Ok tt) →
+        entity.Head true 1003 x b (Err e) → Match m a b (Err e)
+    bindings : {p b : Parser} {e : Diagnostic} → List a p → group.Match (enabled p) b (Err e) → Match m a b (Err e)
+    failed : {x b : Parser} {e : Diagnostic} → Reexport a x → source.Match x b (Err e) → Match m a b (Err e)
+    complete : {k : ℕ} {x y b : Parser} {r : Step} → Head a k x → Finish x y r →
+        b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m k (record y { in_async = a.in_async }) ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (missing _) = empty
+calls (expression {x} {b} {e} _) = one (operand (enabled x) b (Err e))
+calls (keyword _ _) = empty
+calls (name _ _ _) = empty
+calls (bindings _ _) = empty
+calls (failed _ h) = source.calls h
+calls (complete h _ _) = head h

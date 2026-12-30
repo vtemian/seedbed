@@ -7,6 +7,12 @@ ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.TagError as tags };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
+ghost { use Rattle.seedbed_typescript.specs.SpecifierResult as specifier_result };
+ghost { use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import_clause_result };
+ghost { use Rattle.seedbed_typescript.specs.ExportBindingCorrespondence as export_binding };
+ghost { use Rattle.seedbed_typescript.specs.AliasResult as alias_result };
+ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
@@ -942,6 +948,7 @@ fn module_name_kind(k: usize) -> bool
 #[total]
 fn type_specifier(p: &Parser) -> bool
     ensures prediction { predict.TypeSpecifier p.now result }
+    ensures decision { (result ≡ true) ↔ module_start.TypeOnly p.now }
 {
     if !p.at(TYPE_KW) {
         return false;
@@ -960,6 +967,7 @@ fn type_specifier(p: &Parser) -> bool
 #[total]
 fn parse_specifier(p: &mut Parser, importing: bool) -> Step
     ensures derivation { modules.Specifier importing p.old p.new result }
+    ensures grammar { specifier_result.One importing p.old p.new result }
     ensures fields { result ≡ Ok tt → specifiers.Item importing p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -991,6 +999,7 @@ fn parse_specifier(p: &mut Parser, importing: bool) -> Step
 #[total]
 fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
     ensures derivation { modules.Specifiers importing p.old p.new result }
+    ensures grammar { specifier_result.List importing p.old p.new result }
     ensures fields { result ≡ Ok tt → specifiers.Meaning importing p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond importing 276 280) p.new }
@@ -1090,6 +1099,7 @@ pub(super) fn parse_attribute_list(p: &mut Parser, list: Mark) -> Step
 #[total]
 fn parse_alias(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Alias mark p.old p.new result }
+    ensures grammar { alias_result.Result 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 272 p.new }
@@ -1116,6 +1126,7 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn import_phase(p: &Parser) -> bool
     ensures prediction { predict.ImportPhase p.now result }
+    ensures decision { (result ≡ true) ↔ module_start.Phase p.now }
 {
     if !matches!(p.kind(), DEFER_KW | TYPE_KW) {
         return false;
@@ -1136,6 +1147,7 @@ fn import_phase(p: &Parser) -> bool
 #[total]
 fn import_bindings(p: &mut Parser) -> Step
     ensures derivation { modules.Bindings p.old p.new result }
+    ensures grammar { import_clause_result.Bindings p.old p.new result }
     ensures fields { result ≡ Ok tt → clauses.Group p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
@@ -1153,6 +1165,7 @@ fn import_bindings(p: &mut Parser) -> Step
 #[total]
 fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
     ensures derivation { modules.Clause clause default p.old p.new result }
+    ensures grammar { import_clause_result.Clause clause default p.old p.new result }
     ensures fields { result ≡ Ok tt → clauses.Meaning clause default p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
@@ -1172,6 +1185,7 @@ fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
 #[total]
 pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Import mark p.old p.new result }
+    ensures grammar { checked_phrase.Import 256 mark p.old p.new result }
     ensures fields { result ≡ Ok tt → import_fields.Meaning 256 mark p.old p.new }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -1203,6 +1217,7 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn export_bindings(p: &mut Parser) -> Step
     ensures derivation { modules.ExportBindings p.old p.new result }
+    ensures grammar { export_binding.Bindings p.old p.new result }
     ensures compiler { result ≡ Ok tt → export_fields.Group 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
@@ -1229,6 +1244,7 @@ fn export_bindings(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Export mark p.old p.new result }
+    ensures grammar { checked_phrase.Export 256 mark p.old p.new result }
     ensures fields { result ≡ Ok tt → export_fields.Meaning 256 mark p.old p.new }
     ensures context { result ≡ Ok tt → p.new.in_async ≡ p.old.in_async }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }

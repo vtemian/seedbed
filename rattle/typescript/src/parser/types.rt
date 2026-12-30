@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
 ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
+ghost { use Rattle.seedbed_typescript.specs.QualifiedResult as qualified_result };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
@@ -1117,6 +1118,7 @@ pub(super) fn entity_right(p: &mut Parser, strict: bool) -> Step
 #[total]
 pub(super) fn entity_name(p: &mut Parser, strict: bool, missing: usize) -> Step
     ensures derivation { modules.Entity strict missing p.old p.new result }
+    ensures grammar { qualified_result.Exact strict missing p.old p.new result }
     ensures fields { result ≡ Ok tt → entity_fields.Meaning p.old p.new }
     ensures compiler { result ≡ Ok tt → entity_fields.Named p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod ExportCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use export-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect, advance, semi
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ExportGrammar use Value, Global, List, Reexport, Head, assigned,
+    global, local-list, remote, head, Match, missing, expression, keyword, name, bindings, failed, complete, calls
+use Rattle.seedbed_typescript.specs.QualifiedCorrespondence as entity
+use Rattle.seedbed_typescript.specs.ExportBindingCorrespondence as group
+use Rattle.seedbed_typescript.specs.ModuleSourceCorrespondence cap as source
+use Rattle.seedbed_typescript.specs.ModuleBindings as form
+use Rattle.seedbed_typescript.specs.ModuleRules cap as local
+
+value : (a x : Parser) → form.ExportValue a x ↔ Value a x
+value a x =
+    (λ d. (d.0, (expect {k = 95} {a = a} {b = d.0} {r = Ok tt}).0 d.1, d.2, (advance {a = d.0} {b = x}).0 d.3),
+     λ h. (h.0, (expect {k = 95} {a = a} {b = h.0} {r = Ok tt}).1 h.1, h.2, (advance {a = h.0} {b = x}).1 h.3))
+
+namespace : (a x : Parser) → form.ExportAs a x ↔ Global a x
+namespace a x =
+    (λ d. (d.0, (expect {k = 95} {a = a} {b = d.0} {r = Ok tt}).0 d.1,
+        (expect {k = 130} {a = d.0} {b = x} {r = Ok tt}).0 d.2),
+     λ h. (h.0, (expect {k = 95} {a = a} {b = h.0} {r = Ok tt}).1 h.1,
+        (expect {k = 130} {a = h.0} {b = x} {r = Ok tt}).1 h.2))
+
+list : (a p : Parser) → form.ExportList a p ↔ List a p
+list a p = grind only (expect {k = 95} {a = a} {b = p} {r = Ok tt})
+
+reexport : (a x : Parser) → form.Reexport a x ↔ Reexport a x
+reexport a x =
+    (λ d. (d.0, d.1, (list a d.0).0 d.2, group.extract d.3,
+        (expect {k = 161} {a = d.1} {b = x} {r = Ok tt}).0 d.4),
+     λ h. (h.0, h.1, (list a h.0).1 h.2, group.restore h.3,
+        (expect {k = 161} {a = h.1} {b = x} {r = Ok tt}).1 h.4))
+
+before : {a : Parser} {k : ℕ} {b : Parser} →
+    (d : local.ExportHead a k b) → (h : Head a k b) × head h ≡ local.ExportHeadCalls d
+before {a} (local.assigned {x} intro _) = (assigned {x = x} ((value a x).0 intro), refl)
+before {a} {b = b} (local.global-name {p} {x} intro kw id) =
+    (global {p = p} {x = x} ((namespace a p).0 intro) ((expect {k = 145} {a = p} {b = x} {r = Ok tt}).0 kw)
+        ((entity.head true 1003 x b (Ok tt)).0 id), refl)
+before {a} (local.local-list {p} intro d test) = (local-list {p = p} ((list a p).0 intro) (group.extract d) test, refl)
+before {a} (local.remote-list {x} intro d) = let h = source.extract d in (remote ((reexport a x).0 intro) h.0, h.1)
+
+back : {a : Parser} {k : ℕ} {b : Parser} → (h : Head a k b) → Children (head h) →
+    (d : local.ExportHead a k b) × local.ExportHeadCalls d ≡ head h
+back {a} (assigned {x} intro) kids = (local.assigned {x = x} ((value a x).1 intro) (project (kids _ refl)), refl)
+back {a} {b = b} (global {p} {x} intro kw id) _ =
+    (local.global-name {p = p} {x = x} ((namespace a p).1 intro) ((expect {k = 145} {a = p} {b = x} {r = Ok tt}).1 kw)
+        ((entity.head true 1003 x b (Ok tt)).1 id), refl)
+back {a} (local-list {p} intro h test) _ =
+    (local.local-list {p = p} ((list a p).1 intro) (group.restore h) test, refl)
+back {a} (remote {x} intro h) kids =
+    let d = source.restore h kids in (local.remote-list ((reexport a x).1 intro) d.0, d.1)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} →
+    (d : local.Export m a b r) → (h : Match m a b r) × calls h ≡ local.ExportCalls d
+extract {a = a} {b} (local.missing-export {e = e} err) =
+    (missing ((expect {k = 95} {a = a} {b = b} {r = Err e}).0 err), refl)
+extract {a = a} (local.bad-assignment {x} intro _) = (expression {x = x} ((value a x).0 intro), refl)
+extract {a = a} {b} (local.bad-namespace {x} {e = e} intro err) =
+    (keyword {x = x} ((namespace a x).0 intro) ((expect {k = 145} {a = x} {b = b} {r = Err e}).0 err), refl)
+extract {a = a} {b} (local.bad-global {p} {x} {e = e} intro kw err) =
+    (name {p = p} {x = x} ((namespace a p).0 intro) ((expect {k = 145} {a = p} {b = x} {r = Ok tt}).0 kw)
+        ((entity.head true 1003 x b (Err e)).0 err), refl)
+extract {a = a} (local.bad-list {p} intro err) = (bindings {p = p} ((list a p).0 intro) (group.extract err), refl)
+extract {a = a} (local.bad-reexport {x} intro err) =
+    let h = source.extract err in (failed ((reexport a x).0 intro) h.0, h.1)
+extract {r = r} (local.exported {x = x} {y} d finish out) =
+    let h = before d in (complete {y = y} h.0 ((semi {a = x} {b = y} {r = r}).0 finish) out, h.1)
+
+pub replay : {m : Mark} {a b : Parser} {r : Step} →
+    (h : Match m a b r) → Children (calls h) → Run (export-statement m a b r)
+replay {a = a} {b} (missing {e = e} err) kids =
+    node (local.missing-export ((expect {k = 95} {a = a} {b = b} {r = Err e}).1 err)) kids
+replay {a = a} (expression {x} intro) kids =
+    node (local.bad-assignment {x = x} ((value a x).1 intro) (project (kids _ refl))) kids
+replay {a = a} {b} (keyword {x} {e = e} intro err) kids =
+    node (local.bad-namespace {x = x} ((namespace a x).1 intro)
+        ((expect {k = 145} {a = x} {b = b} {r = Err e}).1 err)) kids
+replay {a = a} {b} (name {p} {x} {e = e} intro kw err) kids =
+    node (local.bad-global {p = p} {x = x} ((namespace a p).1 intro)
+        ((expect {k = 145} {a = p} {b = x} {r = Ok tt}).1 kw) ((entity.head true 1003 x b (Err e)).1 err)) kids
+replay {a = a} (bindings {p} intro err) kids = node (local.bad-list {p = p} ((list a p).1 intro) (group.restore err)) kids
+replay {a = a} (failed {x} intro err) kids =
+    let d = source.restore err kids in node (local.bad-reexport ((reexport a x).1 intro) d.0) (rw d.1 kids)
+replay {r = r} (complete {x = x} {y} h finish out) kids =
+    let d = back h kids in node (local.exported {y = y} d.0 ((semi {a = x} {b = y} {r = r}).1 finish) out) (rw d.1 kids)

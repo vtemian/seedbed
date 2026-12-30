@@ -36,7 +36,7 @@ select _ (forms.listed n d) = inl (n, d)
 select _ (forms.missing-keyword {p} h d) = inr (p, h, stop d)
 select _ (forms.namespace {p} {q} {x} h k d eq) = inr (p, h, next k (x, d, eq))
 
-bindings : Unique Bindings
+pub bindings : Unique Bindings
 bindings a b c r s l u = choice a b c r s (select true l) (select false u)
 
 abbrev Rest : Clause
