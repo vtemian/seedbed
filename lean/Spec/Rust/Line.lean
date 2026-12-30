@@ -41,4 +41,16 @@ example : lineComment [47, 47, 33, 13, 13, 10] 0 = .error 3 := by rfl
 
 example : lineComment [47, 47, 47, 47, 13] 0 = .ok (some (.ordinary, 5)) := by rfl
 
+def bareCrAt (src : Source) (pos : Nat) : Bool :=
+  src[pos]? == some 13 && src[pos + 1]? != some 10
+
+def firstBareCr (src : Source) (pos stop : Nat) : Option Nat :=
+  (List.range' pos (min stop src.length - pos)).find? (bareCrAt src)
+
+example : firstBareCr [13, 10, 13, 13, 10] 0 5 = some 2 := by rfl
+
+example : firstBareCr [13, 10] 0 1 = none := by rfl
+
+example : firstBareCr [13] 0 100 = some 0 := by rfl
+
 end Spec.Rust

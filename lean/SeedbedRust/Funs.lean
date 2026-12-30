@@ -395,6 +395,45 @@ def line.line_comment
         ok (core.result.Result.Ok (some (style, stop)))
       | core.result.Result.Err «at» => ok (core.result.Result.Err «at»)
 
+/-- [seedbed_rust::line::first_bare_cr]: loop 0:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 58:4-67:1
+    Visibility: public -/
+@[rust_loop]
+def line.first_bare_cr_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if pos < stop
+  then
+    let i := Slice.len src
+    if pos < i
+    then
+      let o ← line.after_byte src pos 13#u8
+      match o with
+      | none =>
+        let pos1 ← pos + 1#usize
+        line.first_bare_cr_loop src pos1 stop
+      | some next =>
+        let o1 ← line.after_byte src next 10#u8
+        let b := core.option.Option.is_none o1
+        if b
+        then ok (some pos)
+        else let pos1 ← pos + 1#usize
+             line.first_bare_cr_loop src pos1 stop
+    else ok none
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_rust::line::first_bare_cr]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 57:0-67:1
+    Visibility: public -/
+@[reducible]
+def line.first_bare_cr
+  (src : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  line.first_bare_cr_loop src pos stop
+
 /-- [seedbed_rust::whitespace::whitespace]:
     Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
 def whitespace.whitespace (value : Std.U32) : Result Bool := do

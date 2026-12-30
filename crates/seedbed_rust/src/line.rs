@@ -53,10 +53,48 @@ pub fn line_comment(src: &[u8], pos: usize) -> Result<Option<(CommentStyle, usiz
     }
 }
 
+#[must_use]
+pub fn first_bare_cr(src: &[u8], mut pos: usize, stop: usize) -> Option<usize> {
+    while pos < stop && pos < src.len() {
+        if let Some(next) = after_byte(src, pos, b'\r')
+            && after_byte(src, next, b'\n').is_none()
+        {
+            return Some(pos);
+        }
+        pos += 1;
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::CommentStyle::{Inner, Ordinary, Outer};
-    use super::{after_byte, line_comment, line_end};
+    use super::{after_byte, first_bare_cr, line_comment, line_end};
+
+    #[test]
+    fn bounded_bare_cr_uses_file_normalization() {
+        let src = "λ\r\n\r\r\n\0😀\r".as_bytes();
+        assert_eq!(first_bare_cr(src, 0, 3), None);
+        assert_eq!(first_bare_cr(src, 0, 4), None);
+        assert_eq!(first_bare_cr(src, 0, 5), Some(4));
+        assert_eq!(first_bare_cr(src, 5, 12), None);
+        assert_eq!(first_bare_cr(src, 5, usize::MAX), Some(12));
+        assert_eq!(first_bare_cr(src, 5, 4), None);
+        assert_eq!(first_bare_cr(src, 12, 13), Some(12));
+        assert_eq!(first_bare_cr(src, 13, usize::MAX), None);
+        assert_eq!(first_bare_cr(b"", 0, usize::MAX), None);
+        for pair in u16::MIN..=u16::MAX {
+            let src @ [a, b] = pair.to_be_bytes();
+            let expected = match [a, b] {
+                [b'\r', b'\n'] => None,
+                [b'\r', _] => Some(0),
+                [_, b'\r'] => Some(1),
+                _ => None,
+            };
+            assert_eq!(first_bare_cr(&src, 0, 2), expected);
+            assert_eq!(first_bare_cr(&src, 0, 1), expected.filter(|&i| i == 0));
+        }
+    }
 
     #[test]
     fn line_openers_and_empty_bodies() {

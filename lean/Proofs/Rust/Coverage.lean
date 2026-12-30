@@ -93,6 +93,16 @@ theorem coverage.line_comment : ∀ (src : Slice U8) (pos : Usize),
     line.line_comment src pos ⦃ r => line.specComment r = Spec.Rust.lineComment (specSource src) pos.val ⦄ :=
   @line.line_comment_spec
 
+theorem coverage.first_bare_cr_loop : ∀ (src : Slice U8) (pos stop : Usize),
+    line.first_bare_cr_loop src pos stop ⦃ r =>
+      r.map (·.val) = Spec.Rust.firstBareCr (specSource src) pos.val stop.val ⦄ :=
+  @line.first_bare_cr_loop_spec
+
+theorem coverage.first_bare_cr : ∀ (src : Slice U8) (pos stop : Usize),
+    line.first_bare_cr src pos stop ⦃ r =>
+      r.map (·.val) = Spec.Rust.firstBareCr (specSource src) pos.val stop.val ⦄ :=
+  @line.first_bare_cr_spec
+
 theorem coverage.after_pair : ∀ (src : Slice U8) (pos : Usize) (a b : U8),
     block.after_pair src pos a b ⦃ r =>
       r.map (·.val) = Spec.Rust.afterPair (specSource src) pos.val a.val b.val ⦄ :=
@@ -183,6 +193,12 @@ def evidence : List Evidence := [
   ⟨"helper.line_style", ``Spec.Rust.lineStyle,
     some ⟨``line.line_style, `Proofs.Rust.Line, ``coverage.line_style⟩,
     ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩,
+  ⟨"helper.first_bare_cr_loop", ``Spec.Rust.firstBareCr,
+    some ⟨``line.first_bare_cr_loop, `Proofs.Rust.Line, ``coverage.first_bare_cr_loop⟩,
+    ["line::tests::bounded_bare_cr_uses_file_normalization"]⟩,
+  ⟨"helper.first_bare_cr", ``Spec.Rust.firstBareCr,
+    some ⟨``line.first_bare_cr, `Proofs.Rust.Line, ``coverage.first_bare_cr⟩,
+    ["line::tests::bounded_bare_cr_uses_file_normalization"]⟩,
   ⟨"helper.after_pair", ``Spec.Rust.afterPair,
     some ⟨``block.after_pair, `Proofs.Rust.Block, ``coverage.after_pair⟩,
     ["block::tests::nested_and_overlapping_pairs"]⟩,
