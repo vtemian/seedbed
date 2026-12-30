@@ -126,6 +126,7 @@ pub mod PegRunBounds
 pub mod PegStability
 pub mod PegSyntax
 pub mod PegTermination
+pub mod PrefixRules
 pub mod PythonActions
 pub mod PythonCertificates
 pub mod PythonGrammar

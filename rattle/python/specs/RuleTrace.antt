@@ -7,6 +7,7 @@ use Rattle.seedbed_python.specs.LambdaParameter as param
 use Rattle.seedbed_python.specs.Language as language
 use Rattle.seedbed_python.specs.LeafRules as leaves
 use Rattle.seedbed_python.specs.NumericRule as numeric
+use Rattle.seedbed_python.specs.PrefixRules as prefix
 use Rattle.seedbed_python.specs.PythonActions as actions
 use Rattle.seedbed_python.specs.RuleCall as call
 from Rattle.seedbed_python.types use
@@ -23,12 +24,14 @@ pub data Key : Type 0 where
     parameter : Key
     number : numeric.Key → Key
     guard : guarded.Key → Key
+    doubleStar : Key
 
 abbrev pub rule : Key → Rule
 rule (single k) = language.rule k
 rule parameter = r_lambda_param
 rule (number k) = numeric.rule k
 rule (guard k) = guarded.rule k
+rule doubleStar = prefix.rule prefix.doubleStar
 
 abbrev pub Routed : List ℕ → Rule → Parser → Parser → ℕ → ℕ → Out → Type 0
 Routed s r old new p d out =
@@ -37,7 +40,8 @@ Routed s r old new p d out =
     aug.Routed (aug.key r) old new p d out ×
     param.Routed (param.key r) old new p d out ×
     numeric.Routed (numeric.key r) s old new p d out ×
-    guarded.Routed (guarded.key r) s old new p d out
+    guarded.Routed (guarded.key r) s old new p d out ×
+    prefix.Routed (prefix.key r) s old new p d out
 
 mod _ (s : List ℕ) (old new : Parser) (p d : ℕ) (out : Out) where
   pub dispatch : (k : Key) → Routed s (rule k) old new p d out →
@@ -55,6 +59,7 @@ mod _ (s : List ℕ) (old new : Parser) (p d : ℕ) (out : Out) where
   dispatch parameter h = param.dispatch s old new p d out h.3
   dispatch (number k) h = numeric.dispatch k s old new p d out h.4
   dispatch (guard k) h = guarded.dispatch k s old new p d out h.5
+  dispatch doubleStar h = prefix.dispatch s old new p d out h.6
 
 mod _ (s : List ℕ) (raw : List Token) (r : Rule) (a : Answer) where
   abbrev pub Public : Type 0

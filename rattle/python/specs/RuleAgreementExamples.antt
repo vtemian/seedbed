@@ -3,6 +3,10 @@ use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.RuleCall as call
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.GuardedRules as guarded
+use Rattle.seedbed_python.specs.PrefixRules as prefix
+from Rattle.seedbed_python.specs.PythonGrammar use r_double_star_pattern
+from Rattle.seedbed_python.specs.Statements use Step
+from std.Path use ap, ◌∙◌
 use Rattle.seedbed_python.specs.Language as language
 use Rattle.seedbed_python.specs.PythonActions as actions
 from Rattle.seedbed_python.specs.ParserInput use Ready, filtered, eof
@@ -164,3 +168,28 @@ pub patterns :
     guarded.Accepts guarded.wildcard [ 95 ] (followed rt.Dot) 0 ×
     ¬ guarded.Accepts guarded.wildcard [ 95 ] (followed rt.Equal) 0
 patterns = grind
+
+abbrev starred : List Token
+starred = [
+    record { kind = rt.DoubleStar; range = record { start = 0; end = 2 } },
+    record { kind = rt.Name; range = record { start = 2; end = 3 } }, eof 3
+]
+
+pub double_star :
+    language.parse [ 42, 42, 97 ] starred 2 r_double_star_pattern 0 ≡
+      hit (ast.node (ast.name rt.tree-ExprContext.Store (record { start = 2; end = 3 }))) 2 ×
+    language.parse [ 42, 42, 95 ] starred 2 r_double_star_pattern 0 ≡ miss
+double_star =
+    let yes = [ 42, 42, 97 ] in
+    let no = [ 42, 42, 95 ] in
+    let matched = (guarded.generated yes starred 1 guarded.target 0).0 grind in
+    let missed = (guarded.generated no starred 1 guarded.target 0).1 grind in
+    ((prefix.generated yes starred 0 prefix.doubleStar 1).0 refl ∙ ap prefix.lift matched,
+     (prefix.generated no starred 0 prefix.doubleStar 1).0 refl ∙ ap prefix.lift missed)
+
+pub star_depth : (s : List ℕ) (old new : rt.parser-Parser) (out : Step) →
+    old.tokens ≡ starred → prefix.Starred s old new 0 1 out →
+    new ≡ old × out ≡ Err (TooDeep 2)
+star_depth s old new out seen checked =
+    let sub = (checked.1 grind).1 (grind only seen) in
+    grind only (seen, sub.0 refl)
