@@ -1,0 +1,41 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ArgumentActions use Form, form, parameters, lambdaParameters, lambda
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, loop, opt
+from RattleGenerated.Prelude use Some, Bool, true, false, refl, ◌≡◌
+
+abbrev kLambda : Syntax Rule expr
+kLambda = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwLambda ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+
+abbrev defaults : Bool → Rule → Rule → Syntax Rule items
+defaults plus d s = next (loop plus (ref d)) (next (opt (ref s)) end)
+
+abbrev regular : Bool → Rule → Rule → Rule → Syntax Rule items
+regular plus a d s = next (loop plus (ref a)) (defaults false d s)
+
+abbrev groups : Rule → Rule → Rule → Rule → Rule → Syntax Rule expr
+groups plain divided a d s = choose
+    (alternative (group (next (ref plain) (regular false a d s)))
+    (alternative (group (next (ref divided) (defaults false d s)))
+    (alternative (group (regular true a d s))
+    (alternative (group (defaults true d s))
+    (alternative (group (next (ref s) end)) none)))))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax parameters = groups py.r_slash_no_default py.r_slash_with_default
+    py.r_param_no_default py.r_param_with_default py.r_star_etc
+syntax lambdaParameters = groups py.r_lambda_slash_no_default py.r_lambda_slash_with_default
+    py.r_lambda_param_no_default py.r_lambda_param_with_default py.r_lambda_star_etc
+syntax lambda = choose (alternative (group (next kLambda (next (opt (ref py.r_lambda_params))
+    (next kColon (next (ref py.r_expression) end))))) none)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub definitions : Checked py.r_parameters parameters × Checked py.r_lambda_parameters lambdaParameters ×
+    Checked py.r_lambdef lambda
+definitions = ((refl, refl), (refl, refl), (refl, refl))
