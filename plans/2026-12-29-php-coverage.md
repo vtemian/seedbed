@@ -12,7 +12,7 @@
 | Initial echo keyword | ASCII spelling and fragment boundary | `initial::echo_keyword` | [Exact result and four-byte span](../lean/Proofs/PHP/Echo.lean) | All capitalizations, single-byte substitutions and two-byte suffixes |
 | Initial scan outside PHP | HTML, either opening tag or EOF | `initial::next_outside` | [Exact kind and span, progress and EOF equivalence](../lean/Proofs/PHP/Outside.lean) | Mixed HTML, binary prefix, EOF and maximum offset |
 | Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
-| Initial file scan | Repeated reads and mode changes | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
+| Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
 | Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
@@ -67,6 +67,23 @@ fragment. PHP 8.5.3 matched its expected raw kind and bytes in a separate probe.
 It kept `++`, `+=`, `**` and `*=` intact. The probe also checked each digit
 followed by addition or multiplication in 20 complete files in both modes.
 
+The scanner stores one token per nonempty span. The Lean view recovers the
+start from the previous end and appends EOF at the final byte offset. The loop
+proof bounds the token count by the consumed byte count and shows that extending
+the vector preserves the entire decoded prefix for any continuation.
+The theorem uses the Aeneas vector model. It assumes allocation succeeds and
+does not account for the allocator's byte capacity limit.
+
+Spark probe `php-aebc56-scan04` compared release Rust with PHP 8.5.3 by token
+name or punctuation, start and exclusive end. The 73,995 inputs include all
+73,728 combinations of eight long tag spellings, six separators, six closing
+suffixes, sixteen echo spellings and sixteen arithmetic groupings. Another
+256 inputs vary the HTML byte around an echo tag. Eleven cases cover the mixed
+examples, adjacent tags, binary HTML, empty input, unary plus and syntax errors.
+PHP returned identical tokens in both modes for 73,991 inputs. Only the raw
+mode returned tokens for `<?=?>`, `<?=1* *2?>`, `<?php echo 1` and `<?=1+*2?>`.
+These comparisons exercise lexing. They do not establish parser acceptance.
+
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each
 resulting tree against `Initial.derives`. These examples leave the general LR proof open.
@@ -94,7 +111,23 @@ warmup. Each scan borrows the input and returns a single offset without allocati
 
 The comparison ran single-threaded in the exclusive benchmark lane on a shared
 host. Peak RSS of the whole process including the input was 2,628 KiB.
-Full-file tokenization, parsing, tree destruction and retained memory remain unmeasured.
+
+## Initial file scan measurement
+
+Spark job `php-aebc56-scanbench01` ran single-threaded on the same host in the
+exclusive lane with the same Rust settings. PHP 8.5.3 CLI used `-O2` and short
+tags off. Each process warmed up once. The medians cover nine samples of four
+raw scans including result destruction. RSS is the process peak in KiB.
+
+| Repeated input | Bytes | Tokens | Rust MiB/s | Rust RSS | PHP MiB/s | PHP RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `<p><?php echo 1 + 2 * 3; ?></p>` and LF | 1,048,576 | 524,289 | 1113.2 | 10,948 | 38.9 | 121,076 |
+| `<?=1+2*3?>` | 1,048,570 | 733,999 | 1064.4 | 14,140 | 33.5 | 141,580 |
+
+Rust returned 16-byte tokens in a vector with capacity 1,048,576 in both cases.
+PHP's `token_get_all` materialized text and arrays and supports the full language.
+The synthetic inputs exercise only the initial fragment. Project throughput,
+parsing, tree destruction and retained memory remain unmeasured.
 
 ## Reference inputs
 

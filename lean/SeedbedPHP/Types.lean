@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace seedbed_php
 
 /-- [seedbed_php::initial::Kind]
-    Source: 'crates/seedbed_php/src/initial.rs', lines 4:0-16:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 6:0-18:1
     Visibility: public -/
 @[discriminant isize]
 inductive initial.Kind where
@@ -38,7 +38,7 @@ inductive initial.Kind where
 | Eof : initial.Kind
 
 /-- [seedbed_php::initial::Token]
-    Source: 'crates/seedbed_php/src/initial.rs', lines 18:0-21:1
+    Source: 'crates/seedbed_php/src/initial.rs', lines 20:0-23:1
     Visibility: public -/
 structure initial.Token where
   kind : initial.Kind

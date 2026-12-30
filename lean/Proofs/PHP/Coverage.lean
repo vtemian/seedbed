@@ -1,4 +1,4 @@
-import Proofs.PHP.Inside
+import Proofs.PHP.Scan
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -81,6 +81,19 @@ theorem coverage.next_inside : ∀ (src : Slice U8) (pos : Usize),
       Spec.PHP.Initial.nextInside ((specSource src).drop pos.val) pos.val ⦄ :=
   @initial.next_inside_spec
 
+theorem coverage.next_token : ∀ (src : Slice U8) (pos : Usize) (script : Bool),
+    initial.next_token src pos script ⦃ r => r.map (initial.specToken pos.val) =
+      Spec.PHP.Initial.nextToken ((specSource src).drop pos.val) pos.val script ⦄ :=
+  @initial.next_token_spec
+
+theorem coverage.script_after : ∀ (k : initial.Kind),
+    initial.script_after k ⦃ r => r = Spec.PHP.Initial.scriptAfter (initial.specKind k) ⦄ :=
+  @initial.script_after_spec
+
+theorem coverage.scan : ∀ src : Slice U8,
+    initial.scan src ⦃ r => r.map initial.specTokens = Spec.PHP.Initial.scan (specSource src) 0 false ⦄ :=
+  @initial.scan_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -111,7 +124,10 @@ run_cmd do
       (``initial.next_outside, ``coverage.next_outside, `Proofs.PHP.Outside),
       (``initial.paired, ``coverage.paired, `Proofs.PHP.Inside),
       (``initial.digit, ``coverage.digit, `Proofs.PHP.Inside),
-      (``initial.next_inside, ``coverage.next_inside, `Proofs.PHP.Inside)] do
+      (``initial.next_inside, ``coverage.next_inside, `Proofs.PHP.Inside),
+      (``initial.next_token, ``coverage.next_token, `Proofs.PHP.Scan),
+      (``initial.script_after, ``coverage.script_after, `Proofs.PHP.Scan),
+      (``initial.scan, ``coverage.scan, `Proofs.PHP.Scan)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin

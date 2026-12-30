@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use crate::whitespace::space;
 use crate::{Opening, closing_width, html_end, opening, read_byte, whitespace_end};
 
@@ -135,9 +137,117 @@ pub fn next_inside(source: &[u8], pos: usize) -> Option<Token> {
     Some(Token { kind, stop })
 }
 
+fn next_token(source: &[u8], pos: usize, script: bool) -> Option<Token> {
+    if script {
+        next_inside(source, pos)
+    } else {
+        Some(next_outside(source, pos))
+    }
+}
+
+fn script_after(kind: &Kind) -> bool {
+    match kind {
+        Kind::Html | Kind::CloseTag => false,
+        Kind::OpenTag
+        | Kind::EchoTag
+        | Kind::Whitespace
+        | Kind::Echo
+        | Kind::Integer
+        | Kind::Plus
+        | Kind::Star
+        | Kind::Semicolon
+        | Kind::Eof => true,
+    }
+}
+
+#[must_use]
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+pub fn scan(source: &[u8]) -> Option<Vec<Token>> {
+    let mut tokens = Vec::new();
+    let mut pos = 0;
+    let mut script = false;
+    while pos < source.len() {
+        let Some(token) = next_token(source, pos, script) else {
+            return None;
+        };
+        pos = token.stop;
+        script = script_after(&token.kind);
+        tokens.push(token);
+    }
+    Some(tokens)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Token, echo_keyword, echo_word, next_inside, next_outside};
+    use super::{Kind, Token, echo_keyword, echo_word, next_inside, next_outside, scan};
+
+    fn check_scan(source: &[u8], kinds: &[u8], stops: &[usize]) {
+        let tokens = scan(source).unwrap();
+        assert_eq!(tokens.len(), kinds.len());
+        assert_eq!(tokens.len(), stops.len());
+        let mut pos = 0;
+        for (i, t) in tokens.iter().enumerate() {
+            let code = match t.kind {
+                Kind::Html => b'h',
+                Kind::OpenTag => b'<',
+                Kind::EchoTag => b'=',
+                Kind::CloseTag => b'>',
+                Kind::Whitespace => b' ',
+                Kind::Echo => b'e',
+                Kind::Integer => b'n',
+                Kind::Plus => b'+',
+                Kind::Star => b'*',
+                Kind::Semicolon => b';',
+                Kind::Eof => b'$',
+            };
+            assert_eq!(code, kinds[i]);
+            assert_eq!(t.stop, stops[i]);
+            assert!(pos < t.stop);
+            pos = t.stop;
+        }
+        assert_eq!(pos, source.len());
+    }
+
+    #[test]
+    fn mixed_files() {
+        check_scan(
+            b"A<?php echo 1 + 2 * 3; ?>B",
+            b"h<e n + n * n; >h",
+            &[
+                1, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26,
+            ],
+        );
+        check_scan(
+            b"A<?=1+2*3?>\r\nB",
+            b"h=n+n*n>h",
+            &[1, 4, 5, 6, 7, 8, 9, 13, 14],
+        );
+        check_scan(
+            b"<?=1?>\r\n<?=2?>\n\r<?PHP",
+            b"=n>=n>h<",
+            &[3, 4, 8, 11, 12, 15, 16, 21],
+        );
+        check_scan(
+            b"<?phpX<<?=0;?>\0<?php",
+            b"h=n;>h<",
+            &[7, 10, 11, 12, 14, 15, 20],
+        );
+        check_scan(b"", b"", &[]);
+    }
+
+    #[test]
+    fn fragment_boundaries_are_lexical() {
+        for source in [
+            b"<?=1**2?>".as_slice(),
+            b"<?=10?>",
+            b"<?php echo1;",
+            b"<?=1.0;",
+        ] {
+            assert!(scan(source).is_none());
+        }
+        check_scan(b"<?=1* *2?>", b"=n* *n>", &[3, 4, 5, 6, 7, 8, 10]);
+        check_scan(b"<?=?>", b"=>", &[3, 5]);
+    }
 
     #[test]
     fn script_lookahead() {
