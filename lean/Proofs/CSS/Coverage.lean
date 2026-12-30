@@ -2,6 +2,7 @@ import Proofs.CSS.Body
 import Proofs.CSS.Components
 import Proofs.CSS.File
 import Proofs.CSS.Forest
+import Proofs.CSS.Links
 import Proofs.CSS.Row
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
@@ -88,6 +89,14 @@ theorem coverage.check : ∀ (rows : Slice row.Row) (size : Usize),
     file.check rows size ⦃ b => b = true ↔ Spec.CSS.File (rows.val.map specRow) size.val ⦄ :=
   @file.check_spec
 
+theorem coverage.component_links : ∀ ts : Slice token.Token,
+    links.component_links ts ⦃ r => specLinks r = Spec.CSS.componentEnds (ts.val.map specToken) ⦄ :=
+  @links.component_links_spec
+
+theorem coverage.component_end : ∀ (table : links.CssLinks) (i : Usize),
+    links.component_end table i ⦃ r => r.val = Spec.CSS.componentEnd (specLinks table) i.val ⦄ :=
+  @links.component_end_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -130,6 +139,9 @@ run_cmd do
         `Proofs.CSS.Row, ``coverage.valid_body_row),
       (``body.check_body, ``Spec.CSS.BodyPrefix, `Spec.CSS.Body, `Proofs.CSS.Body, ``coverage.check_body),
       (``file.check, ``Spec.CSS.File, `Spec.CSS.File, `Proofs.CSS.File, ``coverage.check),
+      (``links.component_links, ``Spec.CSS.componentEnds, `Spec.CSS.Components,
+        `Proofs.CSS.Links, ``coverage.component_links),
+      (``links.component_end, ``Spec.CSS.componentEnd, `Spec.CSS.Links, `Proofs.CSS.Links, ``coverage.component_end),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -163,6 +175,7 @@ run_cmd do
       ``Spec.CSS.File.interpret, ``Spec.CSS.File.trailer,
       ``Spec.CSS.componentEnds_bounds, ``Spec.CSS.Pairing.Represents.opening,
       ``Spec.CSS.Pairing.Represents.plain, ``Spec.CSS.Pairing.Represents.closing,
+      ``Spec.CSS.componentEnd_bounds, ``links.close_for_spec, ``links.closes_spec,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

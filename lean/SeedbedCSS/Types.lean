@@ -113,4 +113,10 @@ inductive run.CssRun where
 | Digits : run.CssRun
 | Spaces : run.CssRun
 
+/-- [seedbed_css::links::CssLinks]
+    Source: 'crates/seedbed_css/src/links.rs', lines 4:0-6:1
+    Visibility: public -/
+structure links.CssLinks where
+  slots : alloc.vec.Vec Std.Usize
+
 end seedbed_css

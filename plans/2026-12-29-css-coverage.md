@@ -25,7 +25,7 @@ byte policy, recovery decisions and later grammar layers.
 | Body row kinds and ranges | `Spec.CSS.ValidBodyRow` | `valid_body_row` | `boundary_spec`, `shape_spec`, `valid_body_row_spec` | Byte gaps, bounds, trailer kinds, empty values and zero-width wrappers |
 | Body prefix and subtree boundaries | `Spec.CSS.BodyPrefix` | `check_body` | `Layout.children`, `children_spec`, `check_body_spec` | Crossing intervals that pass local checks, invalid indices, wide and deep forests |
 | Structural validation | `Spec.CSS.File` | `check` | `check_spec`, `File.interpret`, `File.trailer` | Empty and recovered files, duplicate and missing trailer rows, uncovered suffix, invalid ranges |
-| Component boundaries | `Spec.CSS.componentEnds` | Open | `componentEnds_bounds`, `Pairing.Represents.opening`, `plain`, `closing` | Lean examples for mismatches, implicit closes and balanced groups |
+| Component boundaries | `Spec.CSS.componentEnds`, `componentEnd` | `component_links`, `component_end` | `componentEnd_bounds`, `Pairing.Represents.opening`, `plain`, `closing`, `component_links_spec`, `component_end_spec` | Mismatches, implicit closes, balanced groups, 4,096 unfinished groups and out-of-range queries |
 | Component construction, rules and declarations | Open | Open | Open | Open |
 | Parser token projection and byte reconstruction | Open | Open | Open | Open |
 | Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
@@ -206,4 +206,9 @@ The representation proof relates this stack to a single table. Each
 pending opener holds its parent's index or the list length if outermost.
 Closing it replaces the parent index with a forward jump. Decoding the
 table yields the specified boundaries after each of the three operations.
-The Rust implementation and its translation proof remain open.
+
+`component_links` builds the table in one pass with one `usize` per
+token and no separate stack. Its translation proof covers arbitrary
+token slices. `component_end` reads an endpoint by token index, returning
+the list length for an out-of-range query. As for tokenization, the
+vector must fit and allocation must succeed.

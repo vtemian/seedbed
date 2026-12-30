@@ -1131,6 +1131,129 @@ def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
   cloneInst := input.Scalar.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::links::close_for]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 8:0-38:1 -/
+def links.close_for
+  (kind : token.CssKind) : Result (Option token.CssKind) := do
+  match kind with
+  | token.CssKind.Bom => ok none
+  | token.CssKind.Whitespace => ok none
+  | token.CssKind.Comment => ok none
+  | token.CssKind.Ident => ok none
+  | token.CssKind.Function => ok (some token.CssKind.CloseParen)
+  | token.CssKind.AtKeyword => ok none
+  | token.CssKind.Hash => ok none
+  | token.CssKind.IdHash => ok none
+  | token.CssKind.String => ok none
+  | token.CssKind.BadString => ok none
+  | token.CssKind.Url => ok none
+  | token.CssKind.BadUrl => ok none
+  | token.CssKind.Delim => ok none
+  | token.CssKind.Number => ok none
+  | token.CssKind.Percentage => ok none
+  | token.CssKind.Dimension => ok none
+  | token.CssKind.Cdo => ok none
+  | token.CssKind.Cdc => ok none
+  | token.CssKind.Colon => ok none
+  | token.CssKind.Semicolon => ok none
+  | token.CssKind.Comma => ok none
+  | token.CssKind.OpenParen => ok (some token.CssKind.CloseParen)
+  | token.CssKind.CloseParen => ok none
+  | token.CssKind.OpenBracket => ok (some token.CssKind.CloseBracket)
+  | token.CssKind.CloseBracket => ok none
+  | token.CssKind.OpenBrace => ok (some token.CssKind.CloseBrace)
+  | token.CssKind.CloseBrace => ok none
+  | token.CssKind.Eof => ok none
+
+/-- [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}::eq]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31
+    Visibility: public -/
+def token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+  (self : token.CssKind) (other : token.CssKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [seedbed_css::links::closes]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 40:0-45:1 -/
+def links.closes
+  («open» : token.CssKind) (next : token.CssKind) : Result Bool := do
+  let o ← links.close_for «open»
+  match o with
+  | none => ok false
+  | some expected =>
+    token.CssKind.Insts.CoreCmpPartialEqCssKind.eq expected next
+
+/-- [seedbed_css::links::component_links]: loop 0:
+    Source: 'crates/seedbed_css/src/links.rs', lines 52:4-67:5
+    Visibility: public -/
+@[rust_loop]
+def links.component_links_loop
+  (tokens : Slice token.Token) (slots : alloc.vec.Vec Std.Usize)
+  (top : Std.Usize) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let t ← Slice.index_usize tokens i
+    let «end» ← i + 1#usize
+    let o ← links.close_for t.kind
+    let b := core.option.Option.is_some o
+    if b
+    then
+      let slots1 ← alloc.vec.Vec.push slots top
+      links.component_links_loop tokens slots1 i «end»
+    else
+      let (slots1, top1) ←
+        if top < i
+        then
+          do
+          let t1 ← Slice.index_usize tokens top
+          let b1 ← links.closes t1.kind t.kind
+          if b1
+          then
+            let parent ←
+              alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+                Std.Usize) slots top
+            let (_, index_mut_back) ←
+              alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+                Std.Usize) slots top
+            let slots2 := index_mut_back «end»
+            ok (slots2, parent)
+          else ok (slots, top)
+        else ok (slots, top)
+      let slots2 ← alloc.vec.Vec.push slots1 «end»
+      links.component_links_loop tokens slots2 top1 «end»
+  else ok slots
+partial_fixpoint
+
+/-- [seedbed_css::links::component_links]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 48:0-69:1
+    Visibility: public -/
+def links.component_links
+  (tokens : Slice token.Token) : Result links.CssLinks := do
+  let top := Slice.len tokens
+  let slots ←
+    links.component_links_loop tokens (alloc.vec.Vec.new Std.Usize) top 0#usize
+  ok { slots }
+
+/-- [seedbed_css::links::component_end]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 72:0-77:1
+    Visibility: public -/
+def links.component_end
+  (links : links.CssLinks) (i : Std.Usize) : Result Std.Usize := do
+  let i1 := alloc.vec.Vec.len links.slots
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        links.slots i
+    if i2 > i
+    then ok i2
+    else ok (alloc.vec.Vec.len links.slots)
+  else ok (alloc.vec.Vec.len links.slots)
+
 /-- [seedbed_css::marker::marker_token]:
     Source: 'crates/seedbed_css/src/marker.rs', lines 5:0-38:1
     Visibility: public -/
@@ -1417,15 +1540,6 @@ def row.CssNodeKind.Insts.CoreMarkerCopy : core.marker.Copy row.CssNodeKind
   := {
   cloneInst := row.CssNodeKind.Insts.CoreCloneClone
 }
-
-/-- [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}::eq]:
-    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31
-    Visibility: public -/
-def token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
-  (self : token.CssKind) (other : token.CssKind) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
 
 /-- Trait implementation: [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}]
     Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
