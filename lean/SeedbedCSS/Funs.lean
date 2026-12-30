@@ -888,6 +888,60 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::spelling::ascii_lower]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 4:0-6:1 -/
+def spelling.ascii_lower (c : Std.U32) : Result Std.U32 := do
+  let b ←
+    if 65#u32 <= c
+    then if c <= 90#u32
+         then ok true
+         else ok false
+    else ok false
+  if b
+  then c + 32#u32
+  else ok c
+
+/-- [seedbed_css::spelling::name_matches]: loop 0:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 11:4-25:1
+    Visibility: public -/
+@[rust_loop]
+def spelling.name_matches_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len lowercase
+  if i < i1
+  then
+    if pos >= stop
+    then ok false
+    else
+      let o ← run.run_point source pos run.CssRun.Name
+      match o with
+      | none => ok false
+      | some s =>
+        let i2 ← spelling.ascii_lower s.value
+        let i3 ← Slice.index_usize lowercase i
+        let i4 ← lift (core.convert.num.FromU32U8.from i3)
+        if i2 != i4
+        then ok false
+        else
+          let i5 ← i + 1#usize
+          spelling.name_matches_loop source s.next stop lowercase i5
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::spelling::name_matches]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 9:0-25:1
+    Visibility: public -/
+@[reducible]
+def spelling.name_matches
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) :
+  Result Bool
+  := do
+  spelling.name_matches_loop source pos stop lowercase 0#usize
+
 /-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
     Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
     Visibility: public -/
