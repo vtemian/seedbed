@@ -209,8 +209,58 @@ walk limit 3, the translated entry reports priority 352 over bytes
 0 through 22 exclusive. The only other outcome requires evidence of
 arena or token capacity exhaustion. A walk limit of 2 fails in Rust.
 
-## External evidence still needed
+## Project probes at the file-entry milestone
 
-Track test262 outcomes by goal, compiler comparisons by version and phase,
-project results by corpus revision and benchmarks by host and build profile.
-No JavaScript corpus, compiler parity or performance result is claimed yet.
+The [batch driver](../crates/seedbed_typescript/examples/ts_scan/javascript.rs)
+uses `ts_scan js-corpus`. Each request consists of a UTF-8 header
+`path<TAB>script|module<TAB>byte-count<LF>` followed by exactly that many
+source bytes. The next header follows immediately. Success reports the EOF
+byte and token count including EOF. Rejections distinguish lexical names,
+syntax offsets and later issues with priority and range. A resource limit,
+miss or pending rule cannot count as a syntax error.
+
+The first release-driver probe used the parser from
+[e0dd83c7](https://github.com/vtemian/seedbed/commit/e0dd83c74b038414e923aff71e333448319d7a92).
+It read every file with the listed suffix below each root without executing
+the sources. RxJS 7.8.2 came from the npm archive with SHA-256
+`2312f8ffd9726ffd7bd53ea12c5f13663d09a3dc3326f448c70b88f5ef6fac82`.
+The Preact 10.27.2 checkout was
+[0dbe6367](https://github.com/preactjs/preact/tree/0dbe6367842c055637ba67814b37f488a9ad7211).
+
+| Root | Suffix | Goal | Files | Bytes | Accepted |
+|---|---|---|---:|---:|---:|
+| RxJS dist/esm | .js | Module | 251 | 243,579 | 251 |
+| RxJS dist/cjs | .js | Script | 250 | 411,546 | 250 |
+| Preact | .js | Module | 165 | 1,056,490 | 73 |
+| Preact | .jsx | Module | 34 | 43,397 | 34 |
+
+On Node 26.13.1, TypeScript 5.9.3 and 6.0.3 reported zero parse diagnostics
+for all 700 files. Their `getChildren` traversals agreed on symbolic kinds,
+ordering and UTF-16 positions with JSDoc parsing disabled. Both versions
+allow JSX in JS mode. The 92 Preact JS files that Seedbed rejected all
+contained JSX and passed in Seedbed's JSX mode. In 73 files the syntax
+offset matched a JSX root's UTF-8 start. The other 19 offsets need review.
+These probes cover acceptance and compiler version differences. Exact
+Rust and Lean trees, committed tokens, later diagnostics and test262 remain
+separate work.
+
+## Shared TypeScript performance
+
+On Spark Linux ARM64, rustc 1.96.0 release builds of `ts_corpus` for base
+`c799fe74` and PR 181 candidate `d9c75d3b` accepted the same 291 TS and TSX
+files from RxJS src and Preact, including 19 TSX files, totaling 1,133,818
+bytes. The single-threaded driver loaded and checked files before timing.
+Each build ran seven repetitions in each order under the exclusive queue
+lock with no CPU pinning. One-minute host load ranged from 19 to 22 on
+20 cores. Parse and whole-file timings include destruction.
+
+| Stage | Base median (range), ms | Candidate median (range), ms |
+|---|---:|---:|
+| Parse | 98.71 (98.43–99.34) | 99.93 (98.88–100.65) |
+| Checks | 78.23 (77.44–85.73) | 77.34 (76.63–81.06) |
+| Parse and check | 177.57 (176.58–182.33) | 177.03 (176.17–178.10) |
+
+Peak process RSS reached 14,052 KiB and 14,064 KiB respectively.
+Parsing took longer in both orders. The shared reader carries an additional
+language field and several probes branch on it. The timing does not isolate
+the cost of either change. JavaScript timings remain open.

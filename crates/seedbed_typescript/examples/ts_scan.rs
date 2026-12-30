@@ -1,5 +1,7 @@
 #[path = "ts_scan/file_info.rs"]
 mod file_info;
+#[path = "ts_scan/javascript.rs"]
+mod javascript;
 #[path = "ts_scan/tree.rs"]
 mod tree;
 
@@ -774,6 +776,9 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
 }
 
 fn main() -> io::Result<()> {
+    if env::args_os().skip(1).eq(["js-corpus"]) {
+        return javascript::rows();
+    }
     if env::args_os().skip(1).eq(["file-info"]) {
         return file_info::rows();
     }
@@ -788,6 +793,10 @@ fn main() -> io::Result<()> {
             .collect();
         return io::stdout().lock().write_all(&classes);
     }
+    scan_rows()
+}
+
+fn scan_rows() -> io::Result<()> {
     let punct = env::args_os().skip(1).eq(["punct"]);
     let rule = env::args_os().skip(1).eq(["rule"]);
     let has_mode = punct || rule || env::args_os().skip(1).eq(["scan"]);
@@ -808,7 +817,7 @@ fn main() -> io::Result<()> {
     if !(has_mode || utf8 || unit || names || jsx || literals || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|jsx|digits|prefixed|decimal|numbers|strings|regex|templates|scan|punct|rule|depth|file-info",
+            "usage: ts_scan line|utf8|unicode|unit|names|jsx|digits|prefixed|decimal|numbers|strings|regex|templates|scan|punct|rule|depth|file-info|js-corpus",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
