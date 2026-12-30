@@ -125,5 +125,5 @@ parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreemen
 parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
 parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed,grammar=IndexResult.Result	ParameterListDriver.index
 parse_member	composition	derivation=Links.TypeMember,compiler=TypeMemberAgreement.Meaning	TypeMemberDriver.total
-parse_signature	composition	derivation=Links.Signature,compiler=TypeSignatureAgreement.Meaning	TypeSignatureDriver.total
+parse_signature	composition	derivation=Links.Signature,compiler=TypeSignatureAgreement.Meaning,grammar=TypeSignatureResult.Result	TypeSignatureDriver.total
 member_end	terminal	transition=Grammar.MemberEnd	TerminalDriver.member

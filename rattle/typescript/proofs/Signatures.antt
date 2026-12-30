@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
+use Rattle.seedbed_typescript.specs.TypeSignatureResult as type-signature
 use Rattle.seedbed_typescript.specs.DecoratorAgreement 256 as decorators
 use Rattle.seedbed_typescript.specs.KeyAgreement 256 as key-fields
 use Rattle.seedbed_typescript.specs.GenericAgreement 256 as generic-fields
@@ -1076,6 +1077,41 @@ parser-types-parse_signature-returns-clause-derivation known =
     (method.signature-end {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
         (grind) (grind), (grind, (grind, grind)))
+
+pub parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation known)
+
+pub parser-types-parse_signature-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_parameters-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_parameters-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_parameters-clause-derivation known)
+
+pub parser-types-parse_signature-returns-then-at-clause-grammar :
+    needs.parser-types-parse_signature-returns-then-at-clause-grammar-goal
+parser-types-parse_signature-returns-then-at-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-then-at-clause-derivation known)
+
+pub parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation known)
+
+pub parser-types-parse_signature-returns-in_err-parse_block-clause-grammar :
+    needs.parser-types-parse_signature-returns-in_err-parse_block-clause-grammar-goal
+parser-types-parse_signature-returns-in_err-parse_block-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-in_err-parse_block-clause-derivation known)
+
+pub parser-types-parse_signature-returns-then-at-2-clause-grammar :
+    needs.parser-types-parse_signature-returns-then-at-2-clause-grammar-goal
+parser-types-parse_signature-returns-then-at-2-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-then-at-2-clause-derivation known)
+
+pub parser-types-parse_signature-returns-clause-grammar :
+    needs.parser-types-parse_signature-returns-clause-grammar-goal
+parser-types-parse_signature-returns-clause-grammar known =
+    type-signature.conclude (parser-types-parse_signature-returns-clause-derivation known)
 
 pub parser-types-parse_member-returns-then-not-type_member_start-clause-derivation :
     needs.parser-types-parse_member-returns-then-not-type_member_start-clause-derivation-goal

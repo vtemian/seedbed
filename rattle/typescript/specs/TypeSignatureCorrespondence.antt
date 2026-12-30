@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌≡◌
+mod TypeSignatureCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TypeSignatureGrammar cap use Match, Arrow, header, bad-generics, bad-list, arrow,
+    bad-return, body, end, calls
+from Rattle.seedbed_typescript.specs.MethodGrammar cap use Generic
+from Rattle.seedbed_typescript.specs.MethodCorrespondence cap use generics
+from Rattle.seedbed_typescript.specs.IndexCorrespondence cap use ending
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.TypeMembers cap as local
+
+pub extract : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → (d : local.TypeSignature m k a b r) →
+    (h : Match m k a b r) × calls h ≡ local.SignatureCalls d
+extract (local.signature-generic d) = (bad-generics (d.1, d.2), refl)
+extract (local.signature-parameter {q} d _) = (bad-list {q = q} (d.1, d.2), refl)
+extract (local.signature-arrow {p} d n tok err) =
+    (arrow {q = d.0} {p = p} (d.1.1, d.1.2) (n, tok) err.0 err.1, refl)
+extract (local.signature-return {p} d) =
+    (bad-return {q = d.0.0} {p = p} (d.0.1.1, d.0.1.2) d.1, refl)
+extract (local.signature-body {p} {x} {y} d k _ eq) =
+    (body {q = d.0.0} {p = p} {x = x} {y = y} (d.0.1.1, d.0.1.2) d.1 k eq, refl)
+extract {m} {k} {b = b} {r} (local.signature-end {p} {x} d n last) =
+    (end {q = d.0.0} {p = p} {x = x} (d.0.1.1, d.0.1.2) d.1 n ((ending m k x b r).0 last), refl)
+
+annotated : (k : ℕ) (a q p x : Parser) (r : Step) → Generic a q (Ok tt) → ¬ (Arrow k p) →
+    Children (header a q p x r) → (d : local.Annotated k a p x r) × d.0.0 ≡ q
+annotated _ _ q _ _ _ h n kids =
+    (((q, generics h (kids _ (inl refl)), project (kids _ (inr (inl refl)))), n,
+        project (kids _ (inr (inr refl)))), refl)
+
+pub restore : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → (h : Match m k a b r) → Children (calls h) →
+    (d : local.TypeSignature m k a b r) × local.SignatureCalls d ≡ calls h
+restore (bad-generics h) kids = (local.signature-generic (generics h (kids _ refl)), refl)
+restore (bad-list {q} h) kids =
+    (local.signature-parameter {q = q} (generics h (kids _ (inl refl))) (project (kids _ (inr refl))), refl)
+restore (arrow {q} {p} h k eq err) kids =
+    (local.signature-arrow {p = p} (q, generics h (kids _ (inl refl)), project (kids _ (inr refl)))
+        k.0 k.1 (eq, err), refl)
+restore {k = k} {a} {b} (bad-return {q} {p} {e = e} h n) kids =
+    let d = annotated k a q p b (Err e) h n kids in (local.signature-return {p = p} d.0, rw d.1 refl)
+restore {k = k} {a} (body {q} {p} {x} {y} h n hit eq) kids =
+    let d = annotated k a q p x (Ok tt) h n (λ g i. kids g (inl i)) in
+    (local.signature-body {p = p} {x = x} {y = y} d.0 hit (project (kids _ (inr refl))) eq, rw d.1 refl)
+restore {m} {k} {a} {b} {r} (end {q} {p} {x} h n done last) kids =
+    let d = annotated k a q p x (Ok tt) h n kids in
+    (local.signature-end {p = p} {x = x} d.0 done ((ending m k x b r).1 last), rw d.1 refl)

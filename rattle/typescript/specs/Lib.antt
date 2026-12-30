@@ -347,6 +347,9 @@ pub mod ExportProof
 pub mod EnumProof
 pub mod ModifierPath
 pub mod TypeSignatureProof
+pub mod TypeSignatureGrammar
+pub mod TypeSignatureCorrespondence
+pub mod TypeSignatureResult
 pub mod TypeMemberProof
 pub mod TypeBodyProof
 pub mod TypeDeclarationProof
