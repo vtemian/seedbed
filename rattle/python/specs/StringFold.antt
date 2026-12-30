@@ -1,0 +1,107 @@
+from Prim.Native.Nat use suc, zero
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Constant, constant
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, ltb, true, ℕ, refl,
+    ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_elem?, take, drop
+from std.List use [], ◌∷◌, ◌++◌
+
+pub record Item : Type 0 where
+    pub value : Node
+    pub lit : Option (Constant × Span)
+    pub empty : Bool
+
+abbrev pub litOf : Node → Option (Constant × Span)
+litOf (constant k s) = Some (k, s)
+litOf _ = None
+
+abbrev pub item : Node → Item
+item n = record { value = n; lit = litOf n; empty = false }
+
+unfoldable pub items : List Node → List Item
+items [] = []
+items (n ∷ ns) = item n ∷ items ns
+
+unfoldable pub all : List Item → Bool
+all [] = true
+all (x ∷ xs) = x.empty && all xs
+
+mod _ (xs : List Item) where
+  abbrev pub literal : ℕ → Option (Constant × Span)
+  literal i = elim (get_elem? xs i) [
+    | Some a ↦ a.lit
+    | None ↦ None
+  ]
+
+  abbrev pub isLiteral : ℕ → Bool
+  isLiteral i = elim (literal i) [ | Some _ ↦ true | None ↦ false ]
+
+  unfoldable pub run : ℕ → ℕ → ℕ
+  run zero i = i
+  run (suc fuel) i = cond (ltb i (length xs) && isLiteral i) (run fuel (i + 1)) i
+
+  abbrev pub runEnd : ℕ → ℕ
+  runEnd i = cond (isLiteral i) (run (length xs) (i + 1)) (i + 1)
+
+  abbrev pub allEmpty : ℕ → ℕ → Bool
+  allEmpty i j = all (take (j - i) (drop i xs))
+
+  abbrev pub stop : ℕ → ℕ → ℕ
+  stop j fallback = elim (literal (j - 1)) [
+    | Some p ↦ p.1.end
+    | None ↦ fallback
+  ]
+
+  abbrev pub emit : ℕ → ℕ → List Node
+  emit i j = elim (get_elem? xs i) [
+    | None ↦ []
+    | Some a ↦ elim a.lit [
+        | None ↦ [ a.value ]
+        | Some p ↦ cond (allEmpty i j) []
+            (cond (eqb j (i + 1)) [ a.value ]
+                [ constant p.0 (record { start = p.1.start; end = stop j p.1.end }) ])
+      ]
+  ]
+
+  unfoldable pub fold : ℕ → ℕ → List Node → List Node
+  fold zero _ acc = acc
+  fold (suc fuel) i acc =
+      let j = runEnd i in
+      cond (ltb i (length xs)) (fold fuel j (acc ++ emit i j)) acc
+
+  abbrev pub foldItems : List Node
+  foldItems = fold (length xs) 0 []
+
+  pub bounds : (fuel i : ℕ) → i ≤ length xs → i ≤ run fuel i × run fuel i ≤ length xs
+  unfolding run
+  bounds zero i valid = (grind, valid)
+  bounds (suc fuel) i valid = grind only (valid, bounds fuel (i + 1))
+
+  pub progress : (i : ℕ) → i < length xs → i < runEnd i × runEnd i ≤ length xs
+  progress i valid = grind only (valid, bounds (length xs) (i + 1))
+
+  pub stable : (fuel i : ℕ) (acc : List Node) → length xs ≤ i + fuel →
+      fold (suc fuel) i acc ≡ fold fuel i acc
+  unfolding fold
+  stable zero i acc room = grind only room
+  stable (suc fuel) i acc room =
+      let j = runEnd i in
+      grind only (room, progress i, stable fuel j (acc ++ emit i j))
+
+  pub longest : (fuel i : ℕ) → length xs < i + fuel →
+      let j = run fuel i in
+      ((k : ℕ) → i ≤ k → k < j → isLiteral k ≡ true) ×
+      (j < length xs → isLiteral j ≡ false)
+  unfolding run
+  longest zero i room = (λ k lo hi. absurd (grind only (lo, hi)), λ h. absurd (grind only (h, room)))
+  longest (suc fuel) i room =
+      let h = longest fuel (i + 1) (grind only room) in
+      (λ k lo hi. grind only (lo, hi, h.0 k), λ inside. grind only (inside, h.1))
+
+  pub maximal : (i : ℕ) → isLiteral i ≡ true →
+      ((k : ℕ) → i ≤ k → k < runEnd i → isLiteral k ≡ true) ×
+      (runEnd i < length xs → isLiteral (runEnd i) ≡ false)
+  maximal i first =
+      let h = longest (length xs) (i + 1) grind in
+      (λ k lo hi. grind only (first, lo, hi, h.0 k), λ inside. grind only (first, inside, h.1))

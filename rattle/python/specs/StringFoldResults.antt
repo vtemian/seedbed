@@ -1,0 +1,89 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Constant, constant
+from Rattle.seedbed_python.specs.StringFold use
+    Item, item, items, all, literal, run, runEnd, allEmpty, stop, emit, fold, foldItems
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, false, length, true, ℕ, refl, ◌+◌, ◌-◌, ◌≡◌, ◌<◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌, ◌++◌, append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+mod _ (xs : List Item) where
+  pub missing : (i j : ℕ) (acc : List Node) → get_elem? xs i ≡ None → acc ++ emit xs i j ≡ acc
+  missing i j acc miss = grind only (miss, append-nil acc)
+
+  pub other : (i j : ℕ) (a : Item) → get_elem? xs i ≡ Some a → a.lit ≡ None →
+      runEnd xs i ≡ i + 1 × emit xs i j ≡ [ a.value ]
+  other i j a hit absent = grind only (hit, absent)
+
+  mod _ (i j : ℕ) (a : Item) (k : Constant) (s : Span)
+      (hit : get_elem? xs i ≡ Some a) (lit : a.lit ≡ Some (k, s)) where
+    pub skip : (acc : List Node) → allEmpty xs i j ≡ true → acc ++ emit xs i j ≡ acc
+    skip acc empty = grind only (hit, lit, empty, append-nil acc)
+
+    pub single : allEmpty xs i j ≡ false → j ≡ i + 1 → emit xs i j ≡ [ a.value ]
+    single nonempty eq = grind only (hit, lit, nonempty, eq)
+
+    pub merged : allEmpty xs i j ≡ false → i + 1 < j →
+        emit xs i j ≡ [ constant k (record { start = s.start; end = stop xs j s.end }) ]
+    merged nonempty many = grind only (hit, lit, nonempty, many)
+
+  pub last : (j fallback : ℕ) (k : Constant) (s : Span) → literal xs (j - 1) ≡ Some (k, s) →
+      stop xs j fallback ≡ s.end
+  last j fallback k s found = grind only found
+
+  pub fallback : (j e : ℕ) → literal xs (j - 1) ≡ None → stop xs j e ≡ e
+  fallback j e miss = grind only miss
+
+  pub prefix : (fuel i : ℕ) (acc rest : List Node) →
+      fold xs fuel i (acc ++ rest) ≡ acc ++ fold xs fuel i rest
+  unfolding fold
+  prefix zero _ _ _ = refl
+  prefix (suc fuel) i acc rest =
+      let j = runEnd xs i in
+      let more = ap (fold xs fuel j) (append_assoc acc rest (emit xs i j)) ∙
+          prefix fuel j acc (rest ++ emit xs i j) in
+      grind only more
+
+  pub ordered : (acc : List Node) → fold xs (length xs) 0 acc ≡ acc ++ foldItems xs
+  ordered acc = ap (fold xs (length xs) 0) (sym (append-nil acc)) ∙ prefix (length xs) 0 acc []
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev part : Constant → ℕ → ℕ → Bool → Item
+part k i j empty = record (item (constant k (span i j))) { empty = empty }
+
+pub edgeLiterals :
+    let a = part ast.bytes 1 4 true in
+    let b = part ast.string 6 9 false in
+    let c = part ast.string 10 12 true in
+    foldItems [ a, b, c ] ≡ [ constant ast.bytes (span 1 12) ] ×
+    foldItems [ a, c ] ≡ [] × foldItems [ a ] ≡ [] × foldItems [ b ] ≡ [ b.value ] ×
+    foldItems [ b, a ] ≡ [ constant ast.string (span 6 4) ]
+unfolding fold run all
+edgeLiterals = (refl, refl, refl, refl, refl)
+
+pub groups : (v : Node) →
+    let a = constant ast.string (span 0 2) in
+    let b = constant ast.bytes (span 4 7) in
+    let f = ast.formatted v 114 ast.absent (span 7 11) in
+    let t = ast.interpolation v 115 ast.absent (span 11 15) in
+    let c = constant ast.bytes (span 15 18) in
+    let d = constant ast.string (span 20 24) in
+    let xs = items [ a, b, f, t, c, d ] in
+    runEnd xs 0 ≡ 2 × runEnd xs 2 ≡ 3 × runEnd xs 3 ≡ 4 × runEnd xs 4 ≡ 6 ×
+    foldItems xs ≡ [ constant ast.string (span 0 7), f, t, constant ast.bytes (span 15 24) ]
+unfolding fold run all items
+groups _ = (refl, refl, refl, refl, refl)
+
+pub boundaries :
+    let a = part ast.string 3 6 false in
+    let b : Item = record { value = ast.pass (span 7 9); lit = None; empty = true } in
+    let c : Item = record { value = b.value; lit = a.lit; empty = false } in
+    foldItems [] ≡ [] × foldItems [ b ] ≡ [ b.value ] × foldItems [ c ] ≡ [ c.value ] ×
+    emit [ a, b ] 0 2 ≡ [ a.value ] × emit [ a ] 1 4 ≡ [] × allEmpty [ a ] 1 0 ≡ true
+unfolding fold run all
+boundaries = (refl, refl, refl, refl, refl, refl)

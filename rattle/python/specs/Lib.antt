@@ -123,6 +123,8 @@ pub mod StringBody
 pub mod StringContent
 pub mod StringContentResults
 pub mod StringConversion
+pub mod StringFold
+pub mod StringFoldResults
 pub mod StringPairs
 pub mod StringPairsResults
 pub mod StringPrefix
