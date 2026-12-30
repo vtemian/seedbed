@@ -1,6 +1,8 @@
+import Proofs.Rust.Block
 import Proofs.Rust.Character
 import Proofs.Rust.Input
 import Proofs.Rust.Line
+import Proofs.Rust.Nesting
 import Proofs.Rust.Source
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
@@ -92,6 +94,42 @@ theorem coverage.line_comment : ∀ (src : Slice U8) (pos : Usize),
     line.line_comment src pos ⦃ r => line.specComment r = Spec.Rust.lineComment (specSource src) pos.val ⦄ :=
   @line.line_comment_spec
 
+theorem coverage.first_bare_cr_loop : ∀ (src : Slice U8) (pos stop : Usize),
+    line.first_bare_cr_loop src pos stop ⦃ r =>
+      r.map (·.val) = Spec.Rust.firstBareCr (specSource src) pos.val stop.val ⦄ :=
+  @line.first_bare_cr_loop_spec
+
+theorem coverage.first_bare_cr : ∀ (src : Slice U8) (pos stop : Usize),
+    line.first_bare_cr src pos stop ⦃ r =>
+      r.map (·.val) = Spec.Rust.firstBareCr (specSource src) pos.val stop.val ⦄ :=
+  @line.first_bare_cr_spec
+
+theorem coverage.after_pair : ∀ (src : Slice U8) (pos : Usize) (a b : U8),
+    block.after_pair src pos a b ⦃ r =>
+      r.map (·.val) = Spec.Rust.afterPair (specSource src) pos.val a.val b.val ⦄ :=
+  @block.after_pair_spec
+
+theorem coverage.block_end_loop : ∀ (src : Slice U8) (pos depth : Usize)
+    (_ : 2 * depth.val ≤ pos.val),
+    block.block_end_loop src pos depth ⦃ r =>
+      r.map (·.val) = Spec.Rust.blockEnd (specSource src) pos.val depth.val ⦄ :=
+  @block.block_end_loop_spec
+
+theorem coverage.block_end : ∀ (src : Slice U8) (pos : Usize),
+    block.block_end src pos ⦃ r =>
+      r.map (·.val) = Spec.Rust.blockEnd (specSource src) pos.val 0 ⦄ :=
+  @block.block_end_spec
+
+theorem coverage.block_style : ∀ (src : Slice U8) (body : Usize),
+    block.block_style src body ⦃ r =>
+      line.specStyle r = Spec.Rust.blockStyle (specSource src) body.val ⦄ :=
+  @block.block_style_spec
+
+theorem coverage.block_comment : ∀ (src : Slice U8) (pos : Usize),
+    block.block_comment src pos ⦃ r =>
+      block.specBlock r = Spec.Rust.blockComment (specSource src) pos.val ⦄ :=
+  @block.block_comment_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -111,6 +149,23 @@ def lineComments : List Evidence :=
     ⟨key, ``Spec.Rust.lineComment,
      some ⟨``line.line_comment, `Proofs.Rust.Line, ``coverage.line_comment⟩,
      ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
+
+def blockComments : List Evidence :=
+  ["COMMENT.4", "COMMENT.5", "COMMENT.6",
+   "BLOCK_COMMENT.1", "BLOCK_COMMENT.g1.1", "BLOCK_COMMENT.g1.2",
+   "INNER_BLOCK_DOC.1", "INNER_BLOCK_DOC.g1.1", "INNER_BLOCK_DOC.g1.2",
+   "OUTER_BLOCK_DOC.1", "OUTER_BLOCK_DOC.g1.1", "OUTER_BLOCK_DOC.g2.1", "OUTER_BLOCK_DOC.g2.2",
+   "BLOCK_CHAR.1", "BLOCK_CHAR.g2.1", "BLOCK_CHAR.g2.2"].map fun key =>
+    ⟨key, ``Spec.Rust.blockComment,
+     some ⟨``block.block_comment, `Proofs.Rust.Block, ``coverage.block_comment⟩,
+     ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error",
+      "block::tests::nested_and_overlapping_pairs"]⟩
+
+def nestedBlocks : List Evidence :=
+  ["BLOCK_COMMENT_OR_DOC.1", "BLOCK_COMMENT_OR_DOC.2", "BLOCK_COMMENT_OR_DOC.3"].map fun key =>
+    ⟨key, ``Spec.Rust.blockEnd,
+     some ⟨``block.block_end, `Proofs.Rust.Block, ``coverage.block_end⟩,
+     ["block::tests::resume_after_each_nested_style", "block::tests::first_balanced_close"]⟩
 
 def evidence : List Evidence := [
   ⟨"helper.read_byte", ``Spec.Rust.readByte,
@@ -165,8 +220,26 @@ def evidence : List Evidence := [
     ["line::tests::line_openers_and_empty_bodies"]⟩,
   ⟨"helper.line_style", ``Spec.Rust.lineStyle,
     some ⟨``line.line_style, `Proofs.Rust.Line, ``coverage.line_style⟩,
-    ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩
-] ++ lineComments ++ (List.range 11).map fun i =>
+    ["line::tests::line_openers_and_empty_bodies", "line::tests::doc_cr_and_original_byte_ranges"]⟩,
+  ⟨"helper.first_bare_cr_loop", ``Spec.Rust.firstBareCr,
+    some ⟨``line.first_bare_cr_loop, `Proofs.Rust.Line, ``coverage.first_bare_cr_loop⟩,
+    ["line::tests::bounded_bare_cr_uses_file_normalization"]⟩,
+  ⟨"helper.first_bare_cr", ``Spec.Rust.firstBareCr,
+    some ⟨``line.first_bare_cr, `Proofs.Rust.Line, ``coverage.first_bare_cr⟩,
+    ["line::tests::bounded_bare_cr_uses_file_normalization"]⟩,
+  ⟨"helper.after_pair", ``Spec.Rust.afterPair,
+    some ⟨``block.after_pair, `Proofs.Rust.Block, ``coverage.after_pair⟩,
+    ["block::tests::nested_and_overlapping_pairs"]⟩,
+  ⟨"helper.block_end_loop", ``Spec.Rust.blockEnd,
+    some ⟨``block.block_end_loop, `Proofs.Rust.Block, ``coverage.block_end_loop⟩,
+    ["block::tests::first_balanced_close"]⟩,
+  ⟨"helper.block_end", ``Spec.Rust.blockEnd,
+    some ⟨``block.block_end, `Proofs.Rust.Block, ``coverage.block_end⟩,
+    ["block::tests::first_balanced_close", "block::tests::nested_and_overlapping_pairs"]⟩,
+  ⟨"helper.block_style", ``Spec.Rust.blockStyle,
+    some ⟨``block.block_style, `Proofs.Rust.Block, ``coverage.block_style⟩,
+    ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩
+] ++ lineComments ++ blockComments ++ nestedBlocks ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
     ["whitespace::tests::pattern_whitespace_over_every_scalar"]⟩

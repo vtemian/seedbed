@@ -21,6 +21,165 @@ set_option maxRecDepth 2048
 
 namespace seedbed_rust
 
+/-- [seedbed_rust::line::after_byte]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 22:0-28:1 -/
+def line.after_byte
+  (src : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let i1 ← Slice.index_usize src pos
+    if i1 = byte
+    then let i2 ← pos + 1#usize
+         ok (some i2)
+    else ok none
+  else ok none
+
+/-- [seedbed_rust::block::after_pair]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 3:0-9:1 -/
+def block.after_pair
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) (second : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let o ← line.after_byte src pos first
+  match o with
+  | none => ok none
+  | some next => line.after_byte src next second
+
+/-- [seedbed_rust::block::block_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 14:4-29:1
+    Visibility: public -/
+@[rust_loop]
+def block.block_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (depth : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let o ← block.after_pair src pos 47#u8 42#u8
+    match o with
+    | none =>
+      let o1 ← block.after_pair src pos 42#u8 47#u8
+      match o1 with
+      | none => let pos1 ← pos + 1#usize
+                block.block_end_loop src pos1 depth
+      | some next =>
+        if depth = 0#usize
+        then ok o1
+        else
+          let depth1 ← depth - 1#usize
+          block.block_end_loop src next depth1
+    | some next =>
+      let depth1 ← depth + 1#usize
+      block.block_end_loop src next depth1
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_rust::block::block_end]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 12:0-29:1
+    Visibility: public -/
+@[reducible]
+def block.block_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  block.block_end_loop src pos 0#usize
+
+/-- [seedbed_rust::block::block_style]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 36:0-47:1 -/
+def block.block_style
+  (src : Slice Std.U8) (body : Std.Usize) : Result line.CommentStyle := do
+  let o ← line.after_byte src body 33#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok line.CommentStyle.Inner
+  else
+    let o1 ← line.after_byte src body 42#u8
+    match o1 with
+    | none => ok line.CommentStyle.Ordinary
+    | some next =>
+      let o2 ← line.after_byte src next 42#u8
+      let b1 := core.option.Option.is_none o2
+      if b1
+      then
+        let o3 ← line.after_byte src next 47#u8
+        let b2 := core.option.Option.is_none o3
+        if b2
+        then ok line.CommentStyle.Outer
+        else ok line.CommentStyle.Ordinary
+      else ok line.CommentStyle.Ordinary
+
+/-- [seedbed_rust::line::first_bare_cr]: loop 0:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 58:4-67:1
+    Visibility: public -/
+@[rust_loop]
+def line.first_bare_cr_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if pos < stop
+  then
+    let i := Slice.len src
+    if pos < i
+    then
+      let o ← line.after_byte src pos 13#u8
+      match o with
+      | none =>
+        let pos1 ← pos + 1#usize
+        line.first_bare_cr_loop src pos1 stop
+      | some next =>
+        let o1 ← line.after_byte src next 10#u8
+        let b := core.option.Option.is_none o1
+        if b
+        then ok (some pos)
+        else let pos1 ← pos + 1#usize
+             line.first_bare_cr_loop src pos1 stop
+    else ok none
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_rust::line::first_bare_cr]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 57:0-67:1
+    Visibility: public -/
+@[reducible]
+def line.first_bare_cr
+  (src : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  line.first_bare_cr_loop src pos stop
+
+/-- [seedbed_rust::block::block_comment]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 49:0-63:1
+    Visibility: public -/
+def block.block_comment
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (line.CommentStyle × Std.Usize))
+    block.BlockError)
+  := do
+  let o ← block.after_pair src pos 47#u8 42#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some body =>
+    let style ← block.block_style src body
+    let o1 ← block.block_end src body
+    match o1 with
+    | none =>
+      ok (core.result.Result.Err (block.BlockError.Unterminated style pos))
+    | some stop =>
+      let b ←
+        match style with
+        | line.CommentStyle.Ordinary => ok true
+        | line.CommentStyle.Inner => ok false
+        | line.CommentStyle.Outer => ok false
+      if b
+      then ok (core.result.Result.Ok (some (style, stop)))
+      else
+        let o2 ← line.first_bare_cr src body stop
+        match o2 with
+        | none => ok (core.result.Result.Ok (some (style, stop)))
+        | some i => ok (core.result.Result.Err (block.BlockError.BareCr i))
+
 /-- [seedbed_rust::input::read_byte]:
     Source: 'crates/seedbed_rust/src/input.rs', lines 8:0-17:1 -/
 def input.read_byte
@@ -282,22 +441,6 @@ def line.line_end
   Result (core.result.Result Std.Usize Std.Usize)
   := do
   line.line_end_loop pos src doc
-
-/-- [seedbed_rust::line::after_byte]:
-    Source: 'crates/seedbed_rust/src/line.rs', lines 22:0-28:1 -/
-def line.after_byte
-  (src : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
-  Result (Option Std.Usize)
-  := do
-  let i := Slice.len src
-  if pos < i
-  then
-    let i1 ← Slice.index_usize src pos
-    if i1 = byte
-    then let i2 ← pos + 1#usize
-         ok (some i2)
-    else ok none
-  else ok none
 
 /-- [seedbed_rust::line::line_style]:
     Source: 'crates/seedbed_rust/src/line.rs', lines 30:0-40:1 -/

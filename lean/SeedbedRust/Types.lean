@@ -20,13 +20,6 @@ set_option maxRecDepth 2048
 
 namespace seedbed_rust
 
-/-- [seedbed_rust::input::ByteStep]
-    Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
-    Visibility: public -/
-structure input.ByteStep where
-  value : Std.U8
-  next : Std.Usize
-
 /-- [seedbed_rust::line::CommentStyle]
     Source: 'crates/seedbed_rust/src/line.rs', lines 16:0-20:1
     Visibility: public -/
@@ -35,5 +28,20 @@ inductive line.CommentStyle where
 | Ordinary : line.CommentStyle
 | Inner : line.CommentStyle
 | Outer : line.CommentStyle
+
+/-- [seedbed_rust::block::BlockError]
+    Source: 'crates/seedbed_rust/src/block.rs', lines 31:0-34:1
+    Visibility: public -/
+@[discriminant isize]
+inductive block.BlockError where
+| Unterminated : line.CommentStyle → Std.Usize → block.BlockError
+| BareCr : Std.Usize → block.BlockError
+
+/-- [seedbed_rust::input::ByteStep]
+    Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
+    Visibility: public -/
+structure input.ByteStep where
+  value : Std.U8
+  next : Std.Usize
 
 end seedbed_rust
