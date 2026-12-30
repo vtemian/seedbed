@@ -70,8 +70,9 @@ grammar: ts-grammar rust-grammar php-grammar
 php-inventory:
 	$(PYTHON) tools/php/inventory.py --write "$(PHP_SOURCE)"
 
-php-reference:
-	$(PYTHON) tools/php/inventory.py --compare "$(PHP_SOURCE)"
+php-reference: tools php-grammar
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Rules
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/php/inventory.py --compare "$(PHP_SOURCE)"
 
 php-generate:
 	$(PYTHON) tools/php/grammar.py --write

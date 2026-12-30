@@ -7,6 +7,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from reference import check_reference
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "crates/seedbed_php/grammar"
 GRAMMAR = "f108f2c2ff4c98c68b6478e7fbdebc16d8afb8bbbc3ae6079e5b285b448dac0c"
@@ -41,6 +43,7 @@ def symbols(xml: ET.Element, c: str) -> tuple[bytes, dict[str, str], dict[str, i
     enum = c.split("enum zendtokentype\n  {", 1)[1].split("};", 1)[0]
     names = {int(n): k for k, n in re.findall(r"^ +(\w+) = (\d+)", enum, re.M)}
     translate = array(c, "yytranslate", 413)
+    declared = set()
     elements = list(xml.findall("grammar/terminals/terminal"))
     elements.append(ET.Element("terminal", {
         "symbol-number": "2", "token-number": "257", "name": '"invalid token"', "usefulness": "reserved",
@@ -58,8 +61,9 @@ def symbols(xml: ET.Element, c: str) -> tuple[bytes, dict[str, str], dict[str, i
         name = display
         if i < 185:
             token = int(x["token-number"])
-            if translate[token] != i:
+            if not 0 <= token < len(translate) or translate[token] != i:
                 raise ValueError(f"inconsistent translation for {display}")
+            declared.add(token)
             name = names.get(token, display)
         if name in ids or display in aliases or len(name.split()) != 1:
             raise ValueError(f"ambiguous symbol {display}")
@@ -69,6 +73,8 @@ def symbols(xml: ET.Element, c: str) -> tuple[bytes, dict[str, str], dict[str, i
                                x.get("prec", "-"), x.get("assoc", "-"), x["usefulness"])))
     if len(ids) != 374:
         raise ValueError("unexpected PHP symbol count")
+    if any(value != 2 for i, value in enumerate(translate) if i not in declared):
+        raise ValueError("unassigned token does not translate to invalid")
     return ("\n".join(rows) + "\n").encode(), aliases, ids
 
 
@@ -93,7 +99,7 @@ def productions(xml: ET.Element, c: str, aliases: dict[str, str], ids: dict[str,
     return ("\n".join(rows) + "\n").encode()
 
 
-def render(source: Path) -> dict[str, bytes]:
+def render(source: Path) -> tuple[dict[str, bytes], ET.Element]:
     grammar = pinned(source / "Zend/zend_language_parser.y", GRAMMAR)
     license_text = pinned(source / "Zend/LICENSE", LICENSE)
     env = dict(os.environ, LC_ALL="C")
@@ -116,7 +122,7 @@ def render(source: Path) -> dict[str, bytes]:
         "productions.tsv": productions(xml, c, aliases, ids),
         "NOTICE": (b"This product includes the Zend Engine, freely available at http://www.zend.com\n\n"
                    + notice + b"\n\n" + license_text),
-    }
+    }, xml
 
 
 def main() -> None:
@@ -129,7 +135,7 @@ def main() -> None:
         source = args.write or args.compare
         if not (source / "Zend/zend_language_parser.y").is_file():
             parser.error("set PHP_SOURCE to the PHP 8.5.3 source directory")
-        generated = render(source)
+        generated, xml = render(source)
         if {name: hashlib.sha256(data).hexdigest() for name, data in generated.items()} != SNAPSHOTS:
             raise ValueError("unexpected PHP inventory, check Bison and the generator")
         if args.write:
@@ -141,6 +147,7 @@ def main() -> None:
             for name, data in generated.items():
                 if data != (OUT / name).read_bytes():
                     raise ValueError(f"{name} differs from GNU Bison 3.8.2")
+            check_reference(xml, ROOT / "lean")
     for name, expected in SNAPSHOTS.items():
         pinned(OUT / name, expected)
     print("PHP 8.5.3 grammar, 185 terminal slots, 189 nonterminals, 635 rules including accept")

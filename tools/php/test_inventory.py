@@ -1,11 +1,13 @@
 import re
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
 from grammar import TARGET, render as render_grammar
 from inventory import OUT, PRODUCTIONS, SNAPSHOTS, SYMBOLS, main, pinned, render
+from reference import check_reference, equations
 
 
 def rows(filename, header):
@@ -18,6 +20,46 @@ def rows(filename, header):
 class InventoryTests(unittest.TestCase):
     def test_lean_grammar(self):
         self.assertEqual(TARGET.read_bytes(), render_grammar().encode())
+
+    def test_reference_equations(self):
+        xml = ET.fromstring("""
+            <report>
+              <grammar>
+                <terminals>
+                  <terminal name="+" symbol-number="12" token-number="43" prec="24" assoc="left"/>
+                  <terminal name="integer" symbol-number="21" token-number="260"/>
+                </terminals>
+                <nonterminals><nonterminal name="expr" symbol-number="331"/></nonterminals>
+                <rules>
+                  <rule number="1"><lhs>expr</lhs><rhs><empty/></rhs></rule>
+                  <rule number="2" percent_prec="+"><lhs>expr</lhs>
+                    <rhs><symbol>+</symbol><symbol>integer</symbol></rhs></rule>
+                </rules>
+              </grammar>
+              <automaton><state><solved-conflicts>
+                <resolution rule="2" symbol="+" type="reduce"/>
+                <resolution rule="1" symbol="+" type="shift"/>
+                <resolution rule="2" symbol="integer" type="error"/>
+              </solved-conflicts></state></automaton>
+            </report>
+        """)
+        cases = equations(xml)
+        self.assertEqual(cases[:5], [
+            "rule 1 = some ⟨331, [], none⟩",
+            "rule 2 = some ⟨331, [12, 21], some 12⟩",
+            "priority 2 = none", "priority 12 = some ⟨24, .left⟩", "priority 21 = none",
+        ])
+        self.assertEqual(len(cases[5:-3]), 413)
+        for token, expected in [(43, "some 12"), (38, "none"), (257, "some 2"), (260, "some 21")]:
+            self.assertEqual(cases[5 + token], f"terminal {token} = {expected}")
+        self.assertEqual(cases[-3:], [
+            "conflict 2 12 = .reduce", "conflict 1 12 = .shift", "conflict 2 21 = .reject",
+        ])
+        with self.assertRaisesRegex(ValueError, "unexpected PHP conflict"):
+            check_reference(xml, TARGET.parent)
+        xml.find("grammar/terminals/terminal").set("assoc", "other")
+        with self.assertRaisesRegex(ValueError, "unknown associativity"):
+            equations(xml)
 
     def test_pins_reject_drift(self):
         for name, expected in SNAPSHOTS.items():
@@ -89,7 +131,7 @@ class InventoryTests(unittest.TestCase):
             saved = path / "symbols.tsv"
             saved.write_bytes(b"existing")
             with patch("sys.argv", ["inventory.py", "--write", folder]), patch("inventory.OUT", path), \
-                    patch("inventory.render", return_value={"symbols.tsv": b"changed"}):
+                    patch("inventory.render", return_value=({"symbols.tsv": b"changed"}, None)):
                 with self.assertRaisesRegex(ValueError, "unexpected PHP inventory"):
                     main()
             self.assertEqual(saved.read_bytes(), b"existing")

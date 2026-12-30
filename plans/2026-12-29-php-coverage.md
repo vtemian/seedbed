@@ -42,11 +42,15 @@ when the tree derives the shifts and the trace is its postorder encoding.
 Each tree determines its symbol and terminal sequence. An input may still have
 several trees. The decoder does not choose which action to take next.
 
-On Spark, `php-aebc56-gramprobe` checked 3,182 equalities in the Lean kernel
-against the separate Bison XML report. These cover every rule, external
-number and priority slot including the reserved invalid token, and all 2,177
-reported conflicts. Lean selected 1,237 shifts, 899 reductions and 41
-nonassociative errors. This probe assumes the reported conflict sites.
+On Spark, `php-aebc56-ref01` ran `make php-reference` with the PHP 8.5.3
+sources and GNU Bison 3.8.2. The Lean kernel checked 3,410 equalities
+against the fresh report. These cover 635 rules, 185 priority slots,
+all 413 external numbers including gaps, and all 2,177 reported conflicts.
+Lean selected 1,237 shifts, 899 reductions and 41 nonassociative errors.
+In a separate in-memory copy, `php-aebc56-refnegative` changed rule 448,
+moved the integer token from 260 to 38 and swapped a shift with a reduction.
+Lean rejected all five affected equalities. This comparison assumes the
+reported conflict sites.
 Proving their completeness, the LR states, lookaheads, transitions and table
 encoding, and tracking witnesses and near misses per rule remain open.
 
