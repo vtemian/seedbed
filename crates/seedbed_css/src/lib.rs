@@ -2,8 +2,10 @@
 
 extern crate alloc;
 
+mod body;
 mod comment;
 mod escape;
+mod file;
 mod ident;
 mod identifier;
 mod input;
@@ -11,6 +13,7 @@ mod marker;
 mod number;
 mod prefixed;
 mod quoted;
+mod row;
 mod run;
 mod scan;
 mod spelling;
@@ -18,8 +21,10 @@ mod token;
 mod tokenize;
 mod url;
 
+pub use crate::body::check_body;
 pub use crate::comment::comment_token;
 pub use crate::escape::read_escaped;
+pub use crate::file::check;
 pub use crate::ident::ident_like;
 pub use crate::identifier::starts_identifier;
 pub use crate::input::{Scalar, read_scalar};
@@ -27,6 +32,7 @@ pub use crate::marker::marker_token;
 pub use crate::number::{number_end, numeric_token};
 pub use crate::prefixed::prefixed_token;
 pub use crate::quoted::string_token;
+pub use crate::row::{CssBranch, CssNodeKind, Row, valid_body_row};
 pub use crate::run::{CssRun, run_end};
 pub use crate::scan::scan;
 pub use crate::spelling::name_matches;

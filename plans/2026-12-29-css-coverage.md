@@ -21,9 +21,13 @@ byte policy, recovery decisions and later grammar layers.
 | Identifiers, functions and URLs | `Spec.CSS.identLike` | `ident_like` | `urlSpaces_exact`, `urlForm_advances`, `identLike_advances`, `ident_like_spec` | Escaped names and parentheses, quoted arguments after CRLF, bad URLs, malformed bytes and EOF |
 | Token selection and recovery | `Spec.CSS.scan` | `scan` | `scan_advances`, `scan_eof_iff`, `scan_spec`, `scan_outcome` | Competing token families, malformed inputs, progress and EOF for every byte pair |
 | Token stream | `Spec.CSS.Tokenization`, `tokenize` | `tokenize` | `tokenization_unique`, `Trace.ordered`, `Trace.covers`, `tokenize_spec`, `tokenize_exact`, `tokenize_lossless` | Reconstruction for every byte pair and every prefix of selected experimental inputs, exact recovery ranges and EOF |
+| Postorder forests and recursive token projection | `Spec.CSS.Means`, `View.rows`, `View.tokens` | Flat `Row` storage, recursive view in Lean | `Means.unique`, `Means.encode`, `Means.full`, `Layout.forest` | Lean examples for the empty stylesheet and crossing subtrees |
+| Body row kinds and ranges | `Spec.CSS.ValidBodyRow` | `valid_body_row` | `boundary_spec`, `shape_spec`, `valid_body_row_spec` | Byte gaps, bounds, trailer kinds, empty values and zero-width wrappers |
+| Body prefix and subtree boundaries | `Spec.CSS.BodyPrefix` | `check_body` | `Layout.children`, `children_spec`, `check_body_spec` | Crossing intervals that pass local checks, invalid indices, wide and deep forests |
+| Structural validation | `Spec.CSS.File` | `check` | `check_spec`, `File.interpret`, `File.trailer` | Empty and recovered files, duplicate and missing trailer rows, uncovered suffix, invalid ranges |
 | Components, rules and declarations | Open | Open | Open | Open |
-| Flat and recursive tree token projections and byte reconstruction | Open | Open | Open | Open |
-| Whole-file construction and structural checking | Open | Open | Open | Open |
+| Parser token projection and byte reconstruction | Open | Open | Open | Open |
+| Whole-file construction and acceptance of every raw parse | Open | Open | Open | Open |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -142,3 +146,44 @@ These comparisons cover tokenization only. CSSOM serialization, selector
 validity and computed property values are outside this layer.
 
 CSSTree comparisons, throughput and peak memory results are pending.
+
+## Postorder trees
+
+For a row at index `i`, the interval `[first, i)` contains its children
+and their descendants. Byte offsets are separate from these row indices.
+In a forest ending at `i + 1`, earlier siblings occupy the prefix before
+`first`. The two shorter intervals determine the recursive view uniquely.
+Re-encoding it recovers every row, including all subtree indices.
+Collecting tokens in the recursive view gives exactly the same list as
+reading leaf rows in order.
+
+`valid_body_row` checks a single row before the final EOF and stylesheet
+root. Its start must match the preceding boundary of its subtree. A leaf
+has positive width and no children. A branch ends at its last child's
+boundary. Only a value can be childless, in which case it must be empty
+and follow some input bytes. A nonempty set of children must span bytes.
+This rejects a zero-width block around an empty value, which the Rattle
+checker permits.
+
+`check_body` checks the rows before a given row index. For each new
+parent, it walks backwards over complete child subtrees. Each jump
+strictly decreases the index because the earlier rows already passed
+validation. A jump past the parent's first row would cross a subtree
+boundary. The proof relates reaching the boundary exactly to the
+existence of a recursive forest for those children.
+
+The walk needs no extra allocation. Each successful jump removes one
+root from the current forest and each accepted row adds one. A failed
+walk stops at the first crossing, so the total work is linear in the
+number of rows inspected.
+
+`check(rows, size)` accepts exactly the tables satisfying `File`. The
+body must end at the supplied byte count, even for an empty stylesheet.
+The only EOF leaf has range `[size, size)`. The only stylesheet root
+comes last, covers the entire file and has the EOF leaf as its last
+child. The table determines exactly one recursive stylesheet view.
+
+The checker sees the byte count and rows. It cannot verify token
+spellings or decide whether a recovered file is valid CSS. The proofs
+that a raw parse always passes and that its leaves correspond to the
+input stream remain open.

@@ -1,3 +1,7 @@
+import Proofs.CSS.Body
+import Proofs.CSS.File
+import Proofs.CSS.Forest
+import Proofs.CSS.Row
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
 
@@ -69,6 +73,20 @@ theorem coverage.tokenize : ∀ (src : Slice U8), src.length < Usize.max →
     tokenize.tokenize src ⦃ r => r.val.map specToken = Spec.CSS.tokenize (specSource src) ⦄ :=
   @tokenize.tokenize_spec
 
+theorem coverage.valid_body_row : ∀ (rows : Slice row.Row) (size i : Usize),
+    row.valid_body_row rows size i ⦃ b =>
+      b = true ↔ Spec.CSS.ValidBodyRow (rows.val.map specRow) size.val i.val ⦄ :=
+  @row.valid_body_row_spec
+
+theorem coverage.check_body : ∀ (rows : Slice row.Row) (size stop : Usize),
+    body.check_body rows size stop ⦃ b =>
+      b = true ↔ Spec.CSS.BodyPrefix (rows.val.map specRow) size.val stop.val ⦄ :=
+  @body.check_body_spec
+
+theorem coverage.check : ∀ (rows : Slice row.Row) (size : Usize),
+    file.check rows size ⦃ b => b = true ↔ Spec.CSS.File (rows.val.map specRow) size.val ⦄ :=
+  @file.check_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -107,6 +125,10 @@ run_cmd do
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
       (``scan.scan, ``Spec.CSS.scan, `Spec.CSS.Scan, `Proofs.CSS.Scan, ``coverage.scan),
+      (``row.valid_body_row, ``Spec.CSS.ValidBodyRow, `Spec.CSS.Row,
+        `Proofs.CSS.Row, ``coverage.valid_body_row),
+      (``body.check_body, ``Spec.CSS.BodyPrefix, `Spec.CSS.Body, `Proofs.CSS.Body, ``coverage.check_body),
+      (``file.check, ``Spec.CSS.File, `Spec.CSS.File, `Proofs.CSS.File, ``coverage.check),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -135,6 +157,9 @@ run_cmd do
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
       ``Spec.CSS.Trace.ordered, ``Spec.CSS.Trace.covers, ``tokenize.tokenize_exact, ``tokenize.tokenize_lossless,
+      ``Spec.CSS.Means.unique, ``Spec.CSS.Means.encode, ``Spec.CSS.Means.full, ``Spec.CSS.Layout.forest,
+      ``Spec.CSS.Layout.children, ``body.children_spec,
+      ``Spec.CSS.File.interpret, ``Spec.CSS.File.trailer,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl
