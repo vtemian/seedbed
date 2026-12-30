@@ -52,7 +52,7 @@ private theorem specifier_spec (all : Complete (specSource src) x)
   cases n.kind == .importSpecifier <;> cases n.hasRole "propertyName" <;>
     exact (WP.spec_ok _).mpr rfl
 
-private theorem issue_spec (all : Complete (specSource src) x)
+theorem issue_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : List Full.Ancestor) :
     issue x h info ⦃ r => BestRel r (ModuleSyntax.atVisit ⟨n, path⟩) ⦄ := by

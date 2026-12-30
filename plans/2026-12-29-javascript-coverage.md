@@ -21,7 +21,7 @@ TypeScript coverage alone does not close it.
 | Expressions, patterns and JSX | Open | Open | Open | Open |
 | Statements, functions and classes | Open | Open | Open | Open |
 | Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
-| Jump targets, switch, throw and return | `Checks.flow_exact`, `clean`, `minimum`, `cursor` | Open | Open | Nineteen Lean examples including error order, JSX and static blocks |
+| Jump targets, switch, throw and return | `Checks.flow_exact`, `clean`, `minimum`, `cursor` | `checked::read` | `javascript_read_spec` | Nineteen Lean examples, Rust tests with all four suffixes, test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -202,7 +202,8 @@ relates the translated visitor to the minimum over the whole source tree.
 
 For one call use [`javascript::checked::read`](../crates/seedbed_typescript/src/parser/full/javascript/checked.rs)
 with source bytes, kind, default source type, parser depth and walk limit.
-This first checked entry runs only the type-only ES module restrictions.
+The checked entry combines the type-only ES module restrictions with
+the control flow checks below.
 Its [proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean) preserves
 the raw parser failures and the successful tree and trace. In particular,
 for `import type X from 'm'` in a JavaScript module at depth 128 and
@@ -236,8 +237,14 @@ prefix. A [setter](https://tc39.es/ecma262/2026/#sec-method-definitions)
 may return a value in JavaScript, so priority 18 stays specific to
 TypeScript. Duplicate labels at priority 11 need a separate rule because
 [static blocks](https://tc39.es/ecma262/2026/#sec-class-definitions-static-semantics-early-errors)
-start a fresh label scope. The Rust checked entry still runs only the
-module group.
+start a fresh label scope.
+
+The [translated visitor proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean)
+uses the TypeScript proofs for switch, throw, jumps and returns. Each visit
+selects the best shared result and compares it with the module issue before
+updating the best result for the whole file. A skipped TypeScript check
+cannot displace a JavaScript diagnostic. The separate `module_syntax::run`
+API still checks only the module group.
 
 ## Project probes at the file-entry milestone
 
@@ -353,3 +360,9 @@ of these and 2,168 unexpected acceptances. Open cases include class
 fields named `get` before a line break, strict directives with non-simple
 parameters, assignment targets, regular expressions, Unicode 16 and 17
 identifier characters and HTML comments in Scripts.
+
+After enabling the nine control flow checks, 93 standard variants changed
+from unexpected acceptance to expected rejection. All other results matched
+the first report exactly. The standard group now has 2,353 expected
+rejections observed, 6,021 unexpected acceptances and 137 unexpected
+rejections. All nine priorities occurred among the 93 newly rejected cases.
