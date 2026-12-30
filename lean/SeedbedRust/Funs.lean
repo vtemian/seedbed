@@ -180,6 +180,58 @@ def block.block_comment
         | none => ok (core.result.Result.Ok (some (style, stop)))
         | some i => ok (core.result.Result.Err (block.BlockError.BareCr i))
 
+/-- [seedbed_rust::cursor::significant]:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 3:0-21:1 -/
+def cursor.significant (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Bom => ok false
+  | token.TokenKind.Shebang => ok false
+  | token.TokenKind.Whitespace => ok false
+  | token.TokenKind.Line cs =>
+    match cs with
+    | line.CommentStyle.Ordinary => ok false
+    | line.CommentStyle.Inner => ok true
+    | line.CommentStyle.Outer => ok true
+  | token.TokenKind.Block cs =>
+    match cs with
+    | line.CommentStyle.Ordinary => ok false
+    | line.CommentStyle.Inner => ok true
+    | line.CommentStyle.Outer => ok true
+  | token.TokenKind.Word => ok true
+  | token.TokenKind.OpenParen => ok true
+  | token.TokenKind.CloseParen => ok true
+  | token.TokenKind.OpenBracket => ok true
+  | token.TokenKind.CloseBracket => ok true
+  | token.TokenKind.OpenBrace => ok true
+  | token.TokenKind.CloseBrace => ok true
+  | token.TokenKind.Eof => ok true
+
+/-- [seedbed_rust::cursor::next_significant]: loop 0:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 25:4-30:5
+    Visibility: public -/
+@[rust_loop]
+def cursor.next_significant_loop
+  (tokens : Slice token.Token) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len tokens
+  if pos < i
+  then
+    let t ← Slice.index_usize tokens pos
+    let b ← cursor.significant t.kind
+    if b
+    then ok pos
+    else let pos1 ← pos + 1#usize
+         cursor.next_significant_loop tokens pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::cursor::next_significant]:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 24:0-32:1
+    Visibility: public -/
+@[reducible]
+def cursor.next_significant
+  (tokens : Slice token.Token) (pos : Std.Usize) : Result Std.Usize := do
+  cursor.next_significant_loop tokens pos
+
 /-- [seedbed_rust::initial::delimiter]:
     Source: 'crates/seedbed_rust/src/initial.rs', lines 3:0-13:1 -/
 def initial.delimiter (byte : Std.U8) : Result (Option token.TokenKind) := do

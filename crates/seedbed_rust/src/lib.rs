@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod block;
+mod cursor;
 mod initial;
 mod input;
 mod line;
@@ -14,6 +15,7 @@ mod whitespace;
 mod word;
 
 pub use block::{BlockError, block_comment, block_end};
+pub use cursor::next_significant;
 pub use initial::scan_initial;
 pub use input::utf8::{decode_at, validate_utf8};
 pub use input::{ByteStep, normalized_byte, read_character, source_start};

@@ -1,6 +1,7 @@
 import Proofs.Rust.Block
 import Proofs.Rust.Character
 import Proofs.Rust.Collect
+import Proofs.Rust.Cursor
 import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
@@ -220,6 +221,20 @@ theorem coverage.tokenize_initial : ∀ (src : Slice U8) (limit : Usize),
       stream.specOutput r = Spec.Rust.tokenizeInitial (specSource src) Usize.max limit.val ⦄ :=
   @stream.tokenize_initial_spec
 
+theorem coverage.significant : ∀ (kind : token.TokenKind),
+    cursor.significant kind ⦃ r => r = Spec.Rust.significant (token.specKind kind) ⦄ :=
+  @cursor.significant_spec
+
+theorem coverage.next_significant_loop : ∀ (ts : Slice token.Token) (pos : Usize),
+    cursor.next_significant_loop ts pos ⦃ r =>
+      r.val = Spec.Rust.nextSignificant (cursor.specTokens ts) pos.val ⦄ :=
+  @cursor.next_significant_loop_spec
+
+theorem coverage.next_significant : ∀ (ts : Slice token.Token) (pos : Usize),
+    cursor.next_significant ts pos ⦃ r =>
+      r.val = Spec.Rust.nextSignificant (cursor.specTokens ts) pos.val ⦄ :=
+  @cursor.next_significant_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -388,7 +403,18 @@ def evidence : List Evidence := [
   ⟨"helper.tokenize_initial", ``Spec.Rust.tokenizeInitial,
     some ⟨``stream.tokenize_initial, `Proofs.Rust.Collect, ``coverage.tokenize_initial⟩,
     ["stream::tests::lossless_function_and_all_smaller_budgets",
-     "stream::tests::validation_and_first_failure", "stream::tests::eof_and_long_streams"]⟩
+     "stream::tests::validation_and_first_failure", "stream::tests::eof_and_long_streams"]⟩,
+  ⟨"helper.significant", ``Spec.Rust.significant,
+    some ⟨``cursor.significant, `Proofs.Rust.Cursor, ``coverage.significant⟩,
+    ["cursor::tests::document_markers_and_delimiters_stay_visible"]⟩,
+  ⟨"helper.next_significant_loop", ``Spec.Rust.nextSignificant,
+    some ⟨``cursor.next_significant_loop, `Proofs.Rust.Cursor, ``coverage.next_significant_loop⟩,
+    ["cursor::tests::document_markers_and_delimiters_stay_visible",
+     "cursor::tests::empty_exhausted_and_past_end"]⟩,
+  ⟨"helper.next_significant", ``Spec.Rust.nextSignificant,
+    some ⟨``cursor.next_significant, `Proofs.Rust.Cursor, ``coverage.next_significant⟩,
+    ["cursor::tests::document_markers_and_delimiters_stay_visible",
+     "cursor::tests::empty_exhausted_and_past_end"]⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

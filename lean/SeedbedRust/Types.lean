@@ -56,6 +56,13 @@ inductive token.TokenKind where
 | CloseBrace : token.TokenKind
 | Eof : token.TokenKind
 
+/-- [seedbed_rust::token::Token]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  stop : Std.U32
+
 /-- [seedbed_rust::input::ByteStep]
     Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
     Visibility: public -/
@@ -82,12 +89,5 @@ structure token.LexError where
   issue : token.LexIssue
   start : Std.Usize
   stop : Std.Usize
-
-/-- [seedbed_rust::token::Token]
-    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
-    Visibility: public -/
-structure token.Token where
-  kind : token.TokenKind
-  stop : Std.U32
 
 end seedbed_rust
