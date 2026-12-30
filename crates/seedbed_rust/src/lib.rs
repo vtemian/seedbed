@@ -7,6 +7,7 @@ mod shebang;
 mod token;
 mod trivia;
 mod whitespace;
+mod word;
 
 pub use block::{BlockError, block_comment, block_end};
 pub use input::utf8::{decode_at, validate_utf8};
@@ -16,3 +17,4 @@ pub use shebang::source_prefix;
 pub use token::{LexError, LexIssue, Token, TokenKind, pack_token, token_span};
 pub use trivia::{scan_trivia, trivia_end};
 pub use whitespace::whitespace_end;
+pub use word::ascii_word_end;

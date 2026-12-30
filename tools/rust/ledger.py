@@ -15,7 +15,8 @@ HELPERS = ["helper.read_byte", "helper.tail_byte", "helper.continuation", "helpe
            "helper.after_pair", "helper.block_end_loop", "helper.block_end",
            "helper.first_bare_cr_loop", "helper.first_bare_cr", "helper.block_style",
            "helper.scan_trivia", "helper.trivia_step", "helper.trivia_end_loop", "helper.trivia_end",
-           "helper.pack_token", "helper.token_span"]
+           "helper.pack_token", "helper.token_span",
+           "helper.ascii_word_byte", "helper.ascii_word_end_loop", "helper.ascii_word_end"]
 INPUT = ["input.encoding.utf8", "input.encoding.invalid", "input.byte-order-mark",
          "input.crlf", "input.shebang.removal", "input.tokenization"]
 

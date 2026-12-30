@@ -777,4 +777,77 @@ def trivia.scan_trivia
       ok (core.result.Result.Err
         { issue := token.LexIssue.BareCr, start := i, stop := i1 })
 
+/-- [seedbed_rust::word::ascii_word_byte]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 1:0-7:1 -/
+def word.ascii_word_byte (byte : Std.U8) (first : Bool) : Result Bool := do
+  match byte with
+  | 95#uscalar => ok true
+  | _ =>
+    if 65#u8 <= byte
+    then
+      if byte <= 90#u8
+      then ok true
+      else
+        if 97#u8 <= byte
+        then
+          if byte <= 122#u8
+          then ok true
+          else
+            if 48#u8 <= byte
+            then if byte <= 57#u8
+                 then ok (¬ first)
+                 else ok false
+            else ok false
+        else
+          if 48#u8 <= byte
+          then if byte <= 57#u8
+               then ok (¬ first)
+               else ok false
+          else ok false
+    else
+      if 97#u8 <= byte
+      then
+        if byte <= 122#u8
+        then ok true
+        else
+          if 48#u8 <= byte
+          then if byte <= 57#u8
+               then ok (¬ first)
+               else ok false
+          else ok false
+      else
+        if 48#u8 <= byte
+        then if byte <= 57#u8
+             then ok (¬ first)
+             else ok false
+        else ok false
+
+/-- [seedbed_rust::word::ascii_word_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 12:4-18:5
+    Visibility: public -/
+@[rust_loop]
+def word.ascii_word_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Bool) :
+  Result Std.Usize
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let i1 ← Slice.index_usize src pos
+    let b ← word.ascii_word_byte i1 first
+    if b
+    then let pos1 ← pos + 1#usize
+         word.ascii_word_end_loop src pos1 false
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::word::ascii_word_end]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 10:0-20:1
+    Visibility: public -/
+@[reducible]
+def word.ascii_word_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  word.ascii_word_end_loop src pos true
+
 end seedbed_rust

@@ -10,6 +10,7 @@ import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
 import Proofs.Rust.Whitespace
+import Proofs.Rust.Word
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -172,6 +173,20 @@ theorem coverage.token_span : ∀ (tokens : Slice token.Token) (index : Usize),
         Spec.Rust.tokenSpan (tokens.val.map token.specEntry) index.val ⦄ :=
   @token.token_span_spec
 
+theorem coverage.ascii_word_byte : ∀ (byte : U8) (first : Bool),
+    word.ascii_word_byte byte first ⦃ r => r = Spec.Rust.asciiWordByte byte.val first ⦄ :=
+  @word.ascii_word_byte_spec
+
+theorem coverage.ascii_word_end_loop : ∀ (src : Slice U8) (pos : Usize) (first : Bool),
+    word.ascii_word_end_loop src pos first ⦃ r =>
+      r.val = Spec.Rust.asciiWordEnd (specSource src) pos.val first ⦄ :=
+  @word.ascii_word_end_loop_spec
+
+theorem coverage.ascii_word_end : ∀ (src : Slice U8) (pos : Usize),
+    word.ascii_word_end src pos ⦃ r =>
+      r.val = Spec.Rust.asciiWordEnd (specSource src) pos.val true ⦄ :=
+  @word.ascii_word_end_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -308,7 +323,16 @@ def evidence : List Evidence := [
     ["token::tests::compact_offsets", "token::tests::original_ranges_from_ends"]⟩,
   ⟨"helper.token_span", ``Spec.Rust.tokenSpan,
     some ⟨``token.token_span, `Proofs.Rust.Token, ``coverage.token_span⟩,
-    ["token::tests::original_ranges_from_ends"]⟩
+    ["token::tests::original_ranges_from_ends"]⟩,
+  ⟨"helper.ascii_word_byte", ``Spec.Rust.asciiWordByte,
+    some ⟨``word.ascii_word_byte, `Proofs.Rust.Word, ``coverage.ascii_word_byte⟩,
+    ["word::tests::every_ascii_word_pair"]⟩,
+  ⟨"helper.ascii_word_end_loop", ``Spec.Rust.asciiWordEnd,
+    some ⟨``word.ascii_word_end_loop, `Proofs.Rust.Word, ``coverage.ascii_word_end_loop⟩,
+    ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩,
+  ⟨"helper.ascii_word_end", ``Spec.Rust.asciiWordEnd,
+    some ⟨``word.ascii_word_end, `Proofs.Rust.Word, ``coverage.ascii_word_end⟩,
+    ["word::tests::every_ascii_word_pair", "word::tests::ascii_word_boundaries"]⟩
 ] ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
