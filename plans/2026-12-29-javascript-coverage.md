@@ -13,7 +13,7 @@ TypeScript coverage alone does not close it.
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
-| Type-only imports and exports | Open | Open | Open | Open |
+| Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | Open | Open | Lean examples for eight forms, ordinary names, UTF-8 ranges, competing errors and TS/TSX |
 | Other TypeScript exclusions | Open | Open | Open | Open |
 | Lexical goals and Annex B | Open | Open | Open | Open |
 | Expressions, patterns and JSX | Open | Open | Open | Open |
@@ -147,6 +147,27 @@ The [coverage check](../tools/typescript/coverage.py) registers JavaScript
 parser entries separately. It requires the exact Rust path and the generated
 ledger row naming the proof, module and witness. A JavaScript entry cannot
 discharge either `source_file` alternative in the TypeScript inventory.
+
+## Type-only module syntax
+
+[ModuleSyntax.lean](../lean/Spec/TypeScript/JavaScript/ModuleSyntax.lean)
+checks the completed tree. An import or export marked type-only reports
+the whole declaration. A type-only specifier reports its own range,
+including any alias. The check reads flags set by the shared grammar.
+For example, `import type from 'm'` binds a value named `type`, whereas
+`import type from from 'm'` imports the type named `from`.
+
+The eight alternatives occupy priorities 352 through 359. Shared check
+keys keep their indices. The list reserves those indices without enabling
+the corresponding TypeScript checks in JavaScript. The cursor returns
+the same minimum as the list of reachable violations, ordered by byte
+start and then priority. Parse failures take precedence over all later
+issues. A clean result preserves the original tree, stop and trace.
+
+The [examples](../lean/Spec/TypeScript/JavaScript/ModuleExamples.lean)
+include both spellings of `type as`, a multibyte alias range, a later
+parse error and successful checked TypeScript files. Import-equals
+declarations, module placement and the remaining restrictions are open.
 
 ## External evidence still needed
 
