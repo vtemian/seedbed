@@ -59,7 +59,7 @@ tree and proves that a successful decoding stays unique as the arena grows.
 It distinguishes a miss, a syntax error, depth exhaustion and storage overflow.
 
 The [separate caller](obligations/src/lib.rt) connects `parse_rule` to
-the semantic grammar for seven rules. Given tokens satisfying
+the semantic grammar for nine rules. Given tokens satisfying
 `ParserInput.Ready`, it proves that a proposed reply matches the returned
 result [if and only if](specs/OneToken.antt) it is the rule's eventual
 answer. A hit consumes one significant token. The public end position is
@@ -78,11 +78,15 @@ the byte offset just past that token. A miss gives `Ok(None)`.
 * [Lambda parameters](specs/LambdaParameter.antt) accept a name and build
   an argument without an annotation. The proof covers the exact token
   range, the returned tree and the effect of exhausting the parser budget.
+* [Numeric patterns](specs/NumericRule.antt) accept a `Number` token for
+  both `real_number` and `imaginary_number`. Its source text determines
+  whether the raw tree stores `Int`, `Float` or `Complex`. All three
+  project to the same numeric AST category with the token's range.
 
 [Language](specs/Language.antt) uses the complete set of AST actions.
 For each of the 199 rules, the [dispatcher](specs/PythonActions.antt) selects
 exactly one family and the [certificate](specs/PythonCertificates.antt)
-connects that family to the rule's grammar. The seven public rule proofs
+connects that family to the rule's grammar. The nine public rule proofs
 above use this same dispatcher.
 
 [File parsing](specs/LanguageFile.antt) filters trivia, checks the final
@@ -93,7 +97,7 @@ nodes, in source order. The proof records the index of the endmarker
 actually consumed, even when the input contains more than one.
 
 Agreement between the executable parser and the grammar remains open
-for 192 rules, including the file entry point.
+for 190 rules, including the file entry point.
 
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use

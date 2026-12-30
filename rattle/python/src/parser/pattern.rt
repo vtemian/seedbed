@@ -21,6 +21,7 @@ use crate::tree::{
 };
 
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
 
 pub(super) fn parse_match_stmt(
     source: &[u8],
@@ -674,6 +675,7 @@ pub(super) fn parse_real_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures numeric { numeric.Checked source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
@@ -694,6 +696,7 @@ pub(super) fn parse_imaginary_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures numeric { numeric.Checked source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens

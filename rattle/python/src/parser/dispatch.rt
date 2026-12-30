@@ -601,6 +601,8 @@ pub enum PatternRule1 {
     PatternCaptureTarget,
 }
 
+ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
+
 impl PatternRule1 {
     pub(super) fn parse(
         self,
@@ -610,6 +612,7 @@ impl PatternRule1 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures numeric { numeric.Routed (numeric.pattern self) source.now state.old state.new pos budget result }
         total_if { ⊤ }
         panics_only_if { ¬ (specs.ValidMemo state.old) }
     {
@@ -1000,6 +1003,7 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        ensures numeric { numeric.Routed (numeric.key self) source.now state.old state.new pos budget result }
         ensures parameter { param.Routed (param.key self) state.old state.new pos budget result }
         ensures augassign { aug.Routed (aug.key self) state.old state.new pos budget result }
         ensures leaves { leaves.Routed (leaves.key self) state.old state.new pos budget result }

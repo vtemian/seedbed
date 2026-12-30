@@ -1,0 +1,236 @@
+from Prim.Native.Nat use suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NodeMeaning as store
+use Rattle.seedbed_python.specs.NumericLiteral as numeric
+use Rattle.seedbed_python.specs.OneToken as one
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule,
+    parser-dispatch-PatternRule1 as Pattern,
+    token-Token as Token, tree-Node as Raw, Number, TooDeep
+from Rattle.seedbed_python.specs.Grammar use of_fuel
+from Rattle.seedbed_python.specs.ParserInput use Has, Ready, Started, begin, filtered
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, timeout, choice, sequence
+from Rattle.seedbed_python.specs.PegRules use run, keep, lookup
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_real_number, r_imaginary_number
+from Rattle.seedbed_python.specs.RuleAgreement use NodeAgrees
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, ℕ, refl, ⊤,
+    ◌+◌, ◌<◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Checked s old new p d out =
+    (d ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep (begin old.tokens p))) ×
+    (0 < d → (¬ Has old.tokens p Number → (new ≡ old) × out ≡ Ok None) ×
+      (Has old.tokens p Number → numeric.Numeric s old new p out))
+
+pub data Key : Type 0 where
+    real : Key
+    imaginary : Key
+
+abbrev pub rule : Key → Rule
+rule real = r_real_number
+rule imaginary = r_imaginary_number
+
+abbrev pub pattern : Pattern → Option Key
+pattern rt.parser-dispatch-PatternRule1.RealNumber = Some real
+pattern rt.parser-dispatch-PatternRule1.ImaginaryNumber = Some imaginary
+pattern _ = None
+
+abbrev pub key : Rule → Option Key
+key (rt.parser-dispatch-Rule.Pattern1 r) = pattern r
+key _ = None
+
+pub selects : (k : Key) → key (rule k) ≡ Some k
+selects real = refl
+selects imaginary = refl
+
+abbrev pub Routed : Option Key → List ℕ → Parser → Parser → ℕ → ℕ → route.Out → Type 0
+Routed None _ _ _ _ _ _ = ⊤
+Routed (Some _) s old new p d out = elim (route.project out) [
+  | Some v ↦ Checked s old new p d v
+  | None ↦ ⊥
+]
+
+abbrev pub value : Token → ast.Value
+value t = ast.node (ast.constant ast.number t.range)
+
+abbrev pub reply : List Token → ℕ → Reply ast.Value
+reply xs p = elim (get_elem? xs p) [
+  | Some t ↦ elim t.kind [ | Number ↦ hit (value t) (p + 1) | _ ↦ miss ]
+  | None ↦ miss
+]
+
+pub generated : (k : Key) (s : List ℕ) (xs : List Token) (p n : ℕ) →
+    language.parse s xs (suc n) (rule k) p ≡ reply xs p
+unfolding run keep lookup eval choice sequence
+generated real s xs p n = grind
+generated imaginary s xs p n = grind
+
+pub answer : (k : Key) (s : List ℕ) (xs : List Token) (p : ℕ) →
+    language.Answer s xs (rule k) p (reply xs p)
+answer k s xs p = of_fuel s xs (actions.action s xs) 1 (rule k) p (reply xs p) grind (generated k s xs p 0)
+
+mod _ (k : Key) (s : List ℕ) (old new : Parser) (p d : ℕ) where
+  abbrev pub Agrees : Step → Type 0
+  Agrees = NodeAgrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena
+
+  pub sound : (out : Step) → Checked s old new p d out → Agrees out
+  unfolding run
+  sound out checked =
+      let split : (d ≡ 0) ⊎ 0 < d = grind in
+      elim split [
+        | inl eq ↦ subst Agrees (sym (checked.0 eq).1)
+            (ap (λ i. language.parse s old.tokens (i / 2) (rule k) p) eq)
+        | inr positive ↦ decide (get_elem? old.tokens p) refl positive
+      ]
+    where
+      absent : 0 < d → ¬ Has old.tokens p Number → Agrees out
+      absent positive absentNumber =
+          let gone : reply old.tokens p ≡ miss = grind only absentNumber in
+          subst Agrees (sym ((checked.1 positive).0 absentNumber).1)
+            (subst (language.Answer s old.tokens (rule k) p) gone (answer k s old.tokens p))
+
+      decide : (o : Option Token) → get_elem? old.tokens p ≡ o → 0 < d → Agrees out
+      decide None missing positive = absent positive (λ h. absurd (grind only (h, missing)))
+      decide (Some t) seen positive =
+          let kind : (t.kind ≡ Number) ⊎ ¬ (t.kind ≡ Number) = grind in
+          elim kind [
+            | inr other ↦ absent positive (λ h. other (grind only (seen, h)))
+            | inl isNumber ↦
+                let xs = old.tokens in
+                let span = install.range xs p (p + 1) in
+                let found : reply xs p ≡ hit (ast.node (ast.constant ast.number span)) (p + 1) =
+                    grind only (seen, isNumber, store.single xs p t seen) in
+                let ok = (checked.1 positive).1 (grind only (seen, isNumber)) in
+                store.confirms old new (numeric.constant (numeric.number s span) None) span
+                  s (actions.action s xs) (rule k) p (p + 1) (d / 2) (ast.constant ast.number span) out ok
+                  (numeric.project old.arena span (numeric.kind s span) None (numeric.classified s span))
+                  (subst (language.Answer s xs (rule k) p) found (answer k s xs p))
+          ]
+
+abbrev pub leaf : List ℕ → Token → Raw
+leaf s t = record { kind = numeric.constant (numeric.number s t.range) None; range = t.range }
+
+abbrev pub returned : List ℕ → List Token → route.Answer
+returned _ [] = Ok None
+returned s (t ∷ _) = elim t.kind [ | Number ↦ route.single (leaf s t) | _ ↦ Ok None ]
+
+abbrev pub Public : List ℕ → List Token → Rule → route.Answer → Type 0
+Public s xs r a = (k : Key) → r ≡ rule k → Ready xs → a ≡ returned s (filtered xs)
+
+mod _ (s : List ℕ) (xs : List Token) (old new : Parser) (out : route.Out) (a : route.Answer)
+    (start : Started xs old) (finish : route.Finish new out a) where
+  read : (step : Step) → route.project out ≡ Some step → Checked s old new 0 1200 step →
+      a ≡ returned s old.tokens
+  read step projected h = decide old.tokens refl
+    where
+      gone : ¬ Has old.tokens 0 Number → a ≡ Ok None
+      gone other =
+          let empty = (h.1 grind).0 other in
+          let eq : out ≡ Ok None = grind only (projected, empty.1) in
+          subst (λ u. route.Finish new u a) eq finish
+
+      decide : (ts : List Token) → old.tokens ≡ ts → a ≡ returned s ts
+      decide [] empty = gone (λ yesNumber. absurd (grind only (yesNumber, empty)))
+      decide (t ∷ ts) seen =
+          let split : (t.kind ≡ Number) ⊎ ¬ (t.kind ≡ Number) = grind in
+          elim split [
+            | inr other ↦
+                let miss = gone (λ isNumber. other (grind only (isNumber, seen))) in
+                grind only (other, miss)
+            | inl isNumber ↦
+                let append = (h.1 grind).1 (grind only (seen, isNumber)) in
+                let ok = append.0 (grind only start.3) in
+                let id : rt.tree-NodeId = record { field-0 = 0 } in
+                let hit : out ≡ Ok (Some record { value = rt.parser-RuleValue.Node id; end = 1 }) =
+                    grind only (projected, ok.0, start.3) in
+                let done = subst (λ u. route.Finish new u a) hit finish in
+                let stop = done.1.0 (grind, grind only (ok.1, seen)) in
+                let range = store.single old.tokens 0 t (grind only seen) in
+                grind only (range, done.2, stop, ok.1, seen, isNumber, start.3)
+          ]
+
+  pub publish : (r : Rule) → Routed (key r) s old new 0 1200 out → Public s xs r a
+  publish r routed k which ready =
+      let checked = subst (λ u. Routed u s old new 0 1200 out) (ap key which ∙ selects k) routed in
+      go (route.project out) refl checked ∙ ap (returned s) start.1
+    where
+      go : (v : Option Step) → route.project out ≡ v → elim v [
+        | Some step ↦ Checked s old new 0 1200 step
+        | None ↦ ⊥
+      ] → a ≡ returned s old.tokens
+      go None _ bad = absurd bad
+      go (Some step) seen h = read step seen h
+
+observe : (s : List ℕ) (xs : List Token) → one.Matches xs (returned s xs) (reply xs 0)
+observe _ [] = tt
+observe s (t ∷ ts) =
+    let split : (t.kind ≡ Number) ⊎ ¬ (t.kind ≡ Number) = grind in
+    elim split [
+      | inl isNumber ↦
+          let node = route.single (leaf s t) in
+          let x = hit (value t) 1 in
+          let a : returned s (t ∷ ts) ≡ node = grind only isNumber in
+          let b : reply (t ∷ ts) 0 ≡ x = grind only isNumber in
+          subst (one.Matches (t ∷ ts) _) (sym b)
+            (subst (λ answer. one.Matches (t ∷ ts) answer x) (sym a)
+              (refl, refl, result.node_value _ _ _
+                (store.appended one.empty (leaf s t) (ast.constant ast.number t.range)
+                  (numeric.project one.empty t.range (numeric.kind s t.range) None (numeric.classified s t.range)))))
+      | inr other ↦
+          let a : returned s (t ∷ ts) ≡ Ok None = grind only other in
+          let b : reply (t ∷ ts) 0 ≡ miss = grind only other in
+          subst (one.Matches (t ∷ ts) _) (sym b)
+            (subst (λ answer. one.Matches (t ∷ ts) answer miss) (sym a) tt)
+    ]
+
+pub exact : (k : Key) (s : List ℕ) (xs : List Token) (a : route.Answer) →
+    a ≡ returned s xs → (out : Reply ast.Value) →
+    one.Matches xs a out ↔ language.result s xs (rule k) 0 ≡ out
+exact k s xs a eq out =
+    let x = reply xs 0 in
+    let seen = subst (λ u. one.Matches xs u x) (sym eq) (observe s xs) in
+    let parsed = (language.agrees s xs (rule k) 0 x grind).0 (answer k s xs 0) in
+    (λ h. parsed ∙ one.determined xs a x out seen h,
+     λ h. subst (one.Matches xs a) (sym parsed ∙ h) seen)
+
+pub dispatch : (k : Key) (s : List ℕ) (old new : Parser) (p d : ℕ) (out : route.Out) →
+    Routed (key (rule k)) s old new p d out →
+    result.Agrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena out
+dispatch k s old new p d out routed = solve (route.project out) refl
+    (subst (λ u. Routed u s old new p d out) (selects k) routed)
+  where
+    solve : (u : Option Step) → route.project out ≡ u → elim u [
+      | None ↦ ⊥
+      | Some step ↦ Checked s old new p d step
+    ] → result.Agrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena out
+    solve None _ bad = absurd bad
+    solve (Some step) seen checked =
+        let eq : out ≡ result.wrap rt.parser-RuleValue.Node step = grind only seen in
+        subst (result.Agrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena)
+          (sym eq) (sound k s old new p d step checked)
+
+pub retained : (s : List ℕ) (old new : Parser) (p d : ℕ) (out : Step) → Checked s old new p d out →
+    new.tokens ≡ old.tokens × new.memo ≡ old.memo × new.openers ≡ old.openers × new.patterns ≡ old.patterns
+retained s old new p d out h =
+    let cases : (d ≡ 0) ⊎ 0 < d = grind in
+    elim cases [
+      | inl eq ↦ grind only (h.0 eq).0
+      | inr positive ↦
+          let split : Has old.tokens p Number ⊎ ¬ Has old.tokens p Number = grind in
+          elim split [
+            | inr other ↦ grind only ((h.1 positive).0 other).0
+            | inl yesNumber ↦ let write = (h.1 positive).1 yesNumber in grind only (write.0, write.1)
+          ]
+    ]

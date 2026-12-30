@@ -103,6 +103,7 @@ pub mod NumeralExamples
 pub mod Numerals
 pub mod NumericLiteral
 pub mod NumericExamples
+pub mod NumericRule
 pub mod OneToken
 pub mod OperatorActions
 pub mod OperatorResults

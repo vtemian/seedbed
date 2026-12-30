@@ -22,6 +22,7 @@ ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };
 ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
+ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
 ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Peg as peg };
@@ -168,6 +169,15 @@ pub fn rule(source: &[u8], tokens: &[Token], which: Rule) -> Result<Option<RuleM
         (next : full.Action ast.Value) (out : peg.Reply ast.Value) →
         let xs = input.filtered tokens.now in
         one_token.Matches xs result out ↔ full.Answer source.now xs (one_token.actions xs (aug.actions next)) which 0 out
+    }
+    ensures numeric {
+        (k : numeric.Key) → which ≡ numeric.rule k → input.Ready tokens.now →
+        result ≡ numeric.returned source.now (input.filtered tokens.now)
+    }
+    ensures numeric_ast {
+        (k : numeric.Key) → which ≡ numeric.rule k → input.Ready tokens.now →
+        (out : peg.Reply ast.Value) → let xs = input.filtered tokens.now in
+        one_token.Matches xs result out ↔ language.result source.now xs which 0 ≡ out
     }
     ensures parameter {
         which ≡ r_lambda_param → input.Ready tokens.now →

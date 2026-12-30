@@ -26,6 +26,7 @@ use Rattle.seedbed_python.specs.LambdaParameter as param
 use Rattle.seedbed_python.specs.StringContext as context
 use Rattle.seedbed_python.specs.NodeInstall as install
 use Rattle.seedbed_python.specs.NumericLiteral as numeric
+use Rattle.seedbed_python.specs.NumericRule as numbers
 from Rattle.seedbed_python.specs.AstSpans use solid_iff
 from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
 from native.List use get_elem?, length, get_or-append
@@ -39,6 +40,9 @@ from Rattle.seedbed_python.crate.needs use
     parser-parse_rule-returns-in_err-state-clause-parameter-goal,
     parser-parse_rule-returns-in_err-found-clause-parameter-goal,
     parser-parse_rule-returns-clause-parameter-goal,
+    parser-parse_rule-returns-in_err-state-clause-numeric-goal,
+    parser-parse_rule-returns-in_err-found-clause-numeric-goal,
+    parser-parse_rule-returns-clause-numeric-goal,
     parser-action-node_range-returns-clause-exact-goal,
     parser-action-finish_solid-returns-clause-installed-goal,
     parser-string-string_openers-loop-i-init-goal,
@@ -1392,3 +1396,24 @@ pub parser-action-has_float_mark-returns-clause-exact {𝓁} :
 parser-action-has_float_mark-returns-clause-exact known =
     numeric.done known.args.source.now known.args.start known.args.end known.loop-index.index
       known.loop-index.invariant (grind default_tactic)
+
+pub parser-parse_rule-returns-in_err-state-clause-numeric {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-numeric-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-numeric known k which ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-numeric {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-numeric-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-numeric known =
+    numbers.publish known.args.source.now known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.numeric
+
+pub parser-parse_rule-returns-clause-numeric {𝓁} : parser-parse_rule-returns-clause-numeric-goal {𝓁}
+parser-parse_rule-returns-clause-numeric known =
+    numbers.publish known.args.source.now known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.numeric
