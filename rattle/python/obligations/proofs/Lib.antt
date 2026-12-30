@@ -12,6 +12,7 @@ from Rattle.python_obligations.crate.needs use
     rule-returns-clause-leaf_ast-goal,
     rule-returns-clause-augmented_ast-goal,
     rule-returns-clause-language-goal,
+    rule-returns-clause-parameter_ast-goal,
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
     tokenizers-returns-clause-well_formed-goal,
@@ -30,6 +31,7 @@ from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
 from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
 from Rattle.seedbed_python.specs.KeywordGrammar use action_for
 use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LambdaParameter as param
 use Rattle.seedbed_python.specs.KeywordDispatch as route
 use Rattle.seedbed_python.specs.LeafRules as leaves
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
@@ -106,6 +108,14 @@ rule-returns-clause-augmented_ast known which ready next out =
     let build = one_token.actions xs (aug.actions next) in
     subst (λ r. one_token.Matches xs a out ↔ Answer s xs build r 0 out)
       (sym which) (aug.exact s xs next a seen out)
+
+pub rule-returns-clause-parameter_ast {𝓁} : rule-returns-clause-parameter_ast-goal {𝓁}
+rule-returns-clause-parameter_ast known which ready =
+    let tokens = known.args.tokens.now in
+    let a = known.parse_rule in
+    let s = known.args.source.now in
+    subst (language.Observed s tokens a.result) (sym which)
+      (param.exact s (filtered tokens) a.result (a.ensures.parameter which ready))
 
 pub rule-returns-clause-language {𝓁} : rule-returns-clause-language-goal {𝓁}
 rule-returns-clause-language known k which ready =

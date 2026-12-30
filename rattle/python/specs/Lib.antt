@@ -72,6 +72,7 @@ pub mod KeywordDispatch
 pub mod KeywordExamples
 pub mod KeywordGrammar
 pub mod Keywords
+pub mod LambdaParameter
 pub mod Language
 pub mod LanguageFile
 pub mod LanguageStep

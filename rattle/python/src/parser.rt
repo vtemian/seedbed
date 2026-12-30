@@ -33,6 +33,7 @@ ghost { use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route };
 ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
 ghost { use Rattle.seedbed_python.specs.OneToken as one_token };
 ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
+ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };
 
 const MAX_DEPTH: usize = 1200;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -275,6 +276,7 @@ pub fn parse_rule(
     ensures keywords { keyword_route.Public tokens.now rule result }
     ensures leaves { one_token.Public tokens.now rule result }
     ensures augassign { aug.Public tokens.now rule result }
+    ensures parameter { param.Public tokens.now rule result }
 {
     let mut state = start_parser(tokens)?;
     let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;
