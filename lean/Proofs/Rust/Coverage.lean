@@ -4,6 +4,7 @@ import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Source
+import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
 import Proofs.Rust.Whitespace
@@ -130,6 +131,19 @@ theorem coverage.block_comment : ∀ (src : Slice U8) (pos : Usize),
       block.specBlock r = Spec.Rust.blockComment (specSource src) pos.val ⦄ :=
   @block.block_comment_spec
 
+theorem coverage.trivia_step : ∀ (src : Slice U8) (pos : Usize),
+    trivia.trivia_step src pos ⦃ r => r.val = Spec.Rust.triviaStep (specSource src) pos.val ⦄ :=
+  @trivia.trivia_step_spec
+
+theorem coverage.trivia_end_loop : ∀ (src : Slice U8) (pos : Usize),
+    trivia.trivia_end_loop src pos ⦃ r =>
+      r.val = Spec.Rust.triviaEnd (specSource src) pos.val ⦄ :=
+  @trivia.trivia_end_loop_spec
+
+theorem coverage.trivia_end : ∀ (src : Slice U8) (pos : Usize),
+    trivia.trivia_end src pos ⦃ r => r.val = Spec.Rust.triviaEnd (specSource src) pos.val ⦄ :=
+  @trivia.trivia_end_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -238,7 +252,16 @@ def evidence : List Evidence := [
     ["block::tests::first_balanced_close", "block::tests::nested_and_overlapping_pairs"]⟩,
   ⟨"helper.block_style", ``Spec.Rust.blockStyle,
     some ⟨``block.block_style, `Proofs.Rust.Block, ``coverage.block_style⟩,
-    ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩
+    ["block::tests::block_openers_and_doc_styles", "block::tests::first_block_error"]⟩,
+  ⟨"helper.trivia_step", ``Spec.Rust.triviaStep,
+    some ⟨``trivia.trivia_step, `Proofs.Rust.Trivia, ``coverage.trivia_step⟩,
+    ["trivia::tests::ordinary_comments_across_lines"]⟩,
+  ⟨"helper.trivia_end_loop", ``Spec.Rust.triviaEnd,
+    some ⟨``trivia.trivia_end_loop, `Proofs.Rust.Trivia, ``coverage.trivia_end_loop⟩,
+    ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩,
+  ⟨"helper.trivia_end", ``Spec.Rust.triviaEnd,
+    some ⟨``trivia.trivia_end, `Proofs.Rust.Trivia, ``coverage.trivia_end⟩,
+    ["trivia::tests::ordinary_comments_across_lines", "trivia::tests::stop_before_documentation_or_error"]⟩
 ] ++ lineComments ++ blockComments ++ nestedBlocks ++ (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,
