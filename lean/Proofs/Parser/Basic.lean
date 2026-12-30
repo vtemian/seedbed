@@ -121,18 +121,36 @@ theorem token_at_spec (s : Parser) (pos : Usize) (h : pos.val < s.tokens.val.len
   unfold token_at
   step*
 
-@[step]
-theorem at_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
-    (kind : token.TokenKind) (hg : Good toks s) :
-    parser.«at» s pos kind ⦃ b => b = true → pos.val < toks.val.length ⦄ := by
+theorem at_discriminant_spec (s : Parser) (pos : Usize) (k : token.TokenKind) :
+    parser.«at» s pos k ⦃ b => b = true ↔ ∃ h : pos.val < s.tokens.val.length,
+      (s.tokens.val[pos.val]).kind.read_discriminant = k.read_discriminant ⦄ := by
   unfold parser.«at»
   dsimp only
   split
   · rename_i hlt
     step*
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok]
-    exact fun _ => by rw [← hg.1]; scalar_tac
-  · simp
+    subst_vars
+    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok, decide_eq_true_eq]
+    exact ⟨fun h => ⟨by scalar_tac, h⟩, fun ⟨_, h⟩ => h⟩
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_exists]
+    intro h
+    scalar_tac
+
+theorem at_kind_spec (s : Parser) (pos : Usize) (k : token.TokenKind)
+    (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k) :
+    parser.«at» s pos k ⦃ b => b = true ↔
+      ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k ⦄ := by
+  simpa only [hk] using at_discriminant_spec s pos k
+
+@[step]
+theorem at_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
+    (kind : token.TokenKind) (hg : Good toks s) :
+    parser.«at» s pos kind ⦃ b => b = true → pos.val < toks.val.length ⦄ := by
+  apply WP.spec_mono (at_discriminant_spec s pos kind)
+  intro b hb h
+  obtain ⟨hlt, _⟩ := hb.mp h
+  rw [← hg.1]
+  exact hlt
 
 @[step]
 theorem start_offset_spec (s : Parser) (pos : Usize) : start_offset s pos ⦃ _ => True ⦄ := by

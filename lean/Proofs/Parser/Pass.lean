@@ -22,22 +22,7 @@ theorem kind_pass_iff (k : token.TokenKind) :
 theorem at_pass_spec (s : Parser) (pos : Usize) :
     parser.«at» s pos .KwPass ⦃ b => b = true ↔
       ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = .KwPass ⦄ := by
-  unfold parser.«at»
-  dsimp only
-  split
-  · rename_i hlt
-    step*
-    subst_vars
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok, decide_eq_true_eq,
-      kind_pass_iff]
-    constructor
-    · intro h
-      exact ⟨by scalar_tac, h⟩
-    · intro ⟨_, h⟩
-      exact h
-  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_exists]
-    intro h
-    scalar_tac
+  exact at_kind_spec s pos .KwPass kind_pass_iff
 
 theorem descend_exact (s : Parser) (pos : Usize) (budget : Usize) :
     descend s pos budget ⦃ r => (∃ v, r = .Ok v) ∨ (budget.val = 0 ∧ ∃ o, r = .Err (.TooDeep o)) ⦄ := by

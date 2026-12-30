@@ -66,22 +66,6 @@ theorem kind_colon (k : token.TokenKind) :
     k.read_discriminant = token.TokenKind.ColonEqual.read_discriminant ↔ k = .ColonEqual := by
   cases k <;> simp [token.TokenKind.read_discriminant]
 
-theorem at_kind_spec (s : Parser) (pos : Usize) (k : token.TokenKind)
-    (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k) :
-    parser.«at» s pos k ⦃ b => b = true ↔
-      ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k ⦄ := by
-  unfold parser.«at»
-  dsimp only
-  split
-  · rename_i hlt
-    step*
-    subst_vars
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok, decide_eq_true_eq, hk]
-    exact ⟨fun h => ⟨by scalar_tac, h⟩, fun ⟨_, h⟩ => h⟩
-  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_exists]
-    intro h
-    scalar_tac
-
 theorem store_name_exact (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hr : Room toks) (h : pos.val < s.tokens.val.length) :
     action.store_name s pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
