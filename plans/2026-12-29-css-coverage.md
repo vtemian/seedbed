@@ -6,10 +6,13 @@ byte policy, recovery decisions and later grammar layers.
 | Operation | Lean specification | Rust | Proof | Tests |
 | --- | --- | --- | --- | --- |
 | Raw bytes and preprocessing | `Spec.CSS.readScalar` | `read_scalar` | `readScalar_none`, `readScalar_progress`, `input.read_scalar_spec` | Lean examples and Rust tests for newlines, NUL, malformed bytes, every scalar and all truncated scalar prefixes |
-| Leading BOM as trivia | `Spec.CSS.initialBOM` | Open | Open | Lean examples |
+| Leading BOM as trivia, CDO and CDC | `Spec.CSS.initialBOM`, `markerToken` | `marker_token` | `markerToken_bom`, `markerToken_advances`, `marker_token_spec` | Every truncated prefix, second BOM, malformed bytes and near misses |
 | Identifier lookahead | `Spec.CSS.Identifier` | `starts_identifier` | `peek_zero`, `peek_progress`, `startsIdentifier_live`, `starts_identifier_spec` | Hyphens, Unicode range boundaries, malformed sequences, escapes and EOF |
 | Escaped code points | `Spec.CSS.readEscaped` | `read_escaped` | `hexTail_bounds`, `readEscaped_progress`, `hex_tail_loop_spec`, `read_escaped_spec` | Hex classification for every byte, limits, CRLF, surrogates, malformed input, EOF |
 | Name, digit and whitespace runs | `Spec.CSS.RunPrefix`, `runEnd` | `run_end` | `runPoint_progress`, `runEnd_complete`, `runEnd_bounds`, `run_end_spec`, `run_end_longest` | Maximal runs, invalid escapes, Unicode, EOF |
+| Punctuation, whitespace and delimiter fallback | `Spec.CSS.fallbackToken` | `fallback_token` | `punctuation_spec`, `fallback_token_spec`, `fallbackToken_advances`, `fallbackToken_eof` | All nine punctuation kinds, CRLF, nonbreaking space, NUL, malformed bytes and EOF |
+| Block comments and EOF recovery | `Spec.CSS.commentToken` | `comment_token` | `commentEnd_first`, `commentToken_advances`, `comment_end_loop_spec`, `comment_token_spec` | Adjacent and unfinished comments, embedded openers, escapes, malformed bytes and EOF |
+| Quoted strings and bad strings | `Spec.CSS.stringToken` | `string_token` | `stringTail_eof`, `stringTail_newline`, `stringToken_advances`, `string_tail_loop_spec`, `string_token_spec` | Both quotes, hex escapes, continuations, unescaped newlines, malformed bytes and trailing backslashes |
 | Token stream | `Spec.CSS.Stream` | Open | `Trace.total`, `unique`, `exact_iff`, `final_eof`, `length_bound`, `lossless` | Empty and BOM traces |
 | Token selection and recovery | Open | Open | Open | Open |
 | Components, rules and declarations | Open | Open | Open | Open |
@@ -23,7 +26,7 @@ decoder before using its UTF-8 theorem. The CSS crate has no dependencies.
 Run `make verify-css` for import checks, translation drift and the focused
 Lean build. Only CSS specification modules, the shared character definition
 and Lean toolchain modules may occur in CSS specification imports.
-`Proofs.CSS.Coverage` fixes the required statements of the four public Rust
+`Proofs.CSS.Coverage` fixes the required statements of the public Rust
 operations and checks their defining modules and assumptions. It also checks
 the assumptions in the progress, maximality and token stream theorems.
 
@@ -32,11 +35,28 @@ source NUL, so this sentinel cannot match a live scalar. A backslash at EOF
 starts a valid escape. A backslash before a normalized newline does not.
 The lookahead result precedes token selection. For example, `-->` passes
 the identifier test but the tokenizer must give the CDC token priority.
+`marker_token` recognizes both HTML comment markers at any byte boundary.
+Only the exact bytes EF BB BF at offset zero yield a BOM token.
 
 `read_escaped` starts immediately after a valid backslash. It consumes
 one scalar or up to six hex digits with one optional CSS whitespace scalar.
 At EOF it returns U+FFFD at the same offset. The backslash has already
 advanced the caller. Six digits fit in 24 bits before scalar validation.
+
+`fallback_token` applies after other token families decline. It consumes
+one maximal whitespace run, one punctuation mark or one scalar as a
+delimiter. On its own it treats even an identifier start as a delimiter.
+At and beyond the source length it returns EOF at the source length.
+
+Block comments keep both delimiters when closed. The first `*/` after
+the opener ends the token, even after a backslash or another opener.
+If there is no such pair, the token ends at EOF. Both delimiters are
+ASCII byte pairs and cannot split a multibyte scalar.
+
+An unescaped newline ends a bad string just before the newline. A
+backslash followed by a newline consumes the full line break, including
+both bytes of CRLF. EOF before a matching quote still yields a string
+token through the last input byte. The token retains raw spelling only.
 
 `Trace` requires each non-EOF token to equal the scanner result at the
 previous boundary and to advance within the source. Its totality theorem

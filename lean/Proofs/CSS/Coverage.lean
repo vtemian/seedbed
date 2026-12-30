@@ -1,5 +1,6 @@
-import Proofs.CSS.Run
-import Spec.CSS.Stream
+import Proofs.CSS.Comment
+import Proofs.CSS.Marker
+import Proofs.CSS.Quoted
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_css
@@ -20,6 +21,22 @@ theorem coverage.run_end : ∀ (src : Slice U8) (p : Usize) (k : run.CssRun),
     run.run_end src p k ⦃ r => r.val = Spec.CSS.runEnd (specSource src) p.val (run.specRun k) ⦄ :=
   @run.run_end_spec
 
+theorem coverage.fallback_token : ∀ (src : Slice U8) (p : Usize),
+    token.fallback_token src p ⦃ r => specToken r = Spec.CSS.fallbackToken (specSource src) p.val ⦄ :=
+  @token.fallback_token_spec
+
+theorem coverage.marker_token : ∀ (src : Slice U8) (p : Usize),
+    marker.marker_token src p ⦃ r => r.map specToken = Spec.CSS.markerToken (specSource src) p.val ⦄ :=
+  @marker.marker_token_spec
+
+theorem coverage.comment_token : ∀ (src : Slice U8) (p : Usize),
+    comment.comment_token src p ⦃ r => r.map specToken = Spec.CSS.commentToken (specSource src) p.val ⦄ :=
+  @comment.comment_token_spec
+
+theorem coverage.string_token : ∀ (src : Slice U8) (p : Usize),
+    quoted.string_token src p ⦃ r => r.map specToken = Spec.CSS.stringToken (specSource src) p.val ⦄ :=
+  @quoted.string_token_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -38,7 +55,15 @@ run_cmd do
         `Proofs.CSS.Identifier, ``coverage.starts_identifier),
       (``escape.read_escaped, ``Spec.CSS.readEscaped, `Spec.CSS.Escape,
         `Proofs.CSS.Escape, ``coverage.read_escaped),
-      (``run.run_end, ``Spec.CSS.runEnd, `Spec.CSS.Run, `Proofs.CSS.Run, ``coverage.run_end)] do
+      (``run.run_end, ``Spec.CSS.runEnd, `Spec.CSS.Run, `Proofs.CSS.Run, ``coverage.run_end),
+      (``token.fallback_token, ``Spec.CSS.fallbackToken, `Spec.CSS.Token,
+        `Proofs.CSS.Token, ``coverage.fallback_token),
+      (``marker.marker_token, ``Spec.CSS.markerToken, `Spec.CSS.Marker,
+        `Proofs.CSS.Marker, ``coverage.marker_token),
+      (``comment.comment_token, ``Spec.CSS.commentToken, `Spec.CSS.Comment,
+        `Proofs.CSS.Comment, ``coverage.comment_token),
+      (``quoted.string_token, ``Spec.CSS.stringToken, `Spec.CSS.Quoted,
+        `Proofs.CSS.Quoted, ``coverage.string_token)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedCSS.Funs
     checkModule spec specModule
@@ -54,6 +79,10 @@ run_cmd do
     checkProof witness
   for decl in [``Spec.CSS.readScalar_progress, ``Spec.CSS.peek_zero, ``Spec.CSS.startsIdentifier_live,
       ``Spec.CSS.readEscaped_progress, ``Spec.CSS.runPoint_progress, ``run.run_end_longest,
+      ``Spec.CSS.fallbackToken_advances, ``Spec.CSS.fallbackToken_eof,
+      ``Spec.CSS.markerToken_advances, ``Spec.CSS.markerToken_bom,
+      ``Spec.CSS.commentToken_advances, ``Spec.CSS.commentEnd_first,
+      ``Spec.CSS.stringToken_advances, ``Spec.CSS.stringTail_eof, ``Spec.CSS.stringTail_newline,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

@@ -21,6 +21,67 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
+/-- [seedbed_css::comment::pair_at]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 3:0-8:1 -/
+def comment.pair_at
+  (source : Slice Std.U8) (pos : Std.Usize) (a : Std.U8) (b : Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 < 2#usize
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      if i3 = a
+      then
+        let i4 ← pos + 1#usize
+        let i5 ← Slice.index_usize source i4
+        ok (i5 = b)
+      else ok false
+
+/-- [seedbed_css::comment::comment_end]: loop 0:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 11:4-18:1 -/
+@[rust_loop]
+def comment.comment_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← comment.pair_at source pos 42#u8 47#u8
+    if b
+    then pos + 2#usize
+    else let pos1 ← pos + 1#usize
+         comment.comment_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_css::comment::comment_end]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 10:0-18:1 -/
+@[reducible]
+def comment.comment_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  comment.comment_end_loop source pos
+
+/-- [seedbed_css::comment::comment_token]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 21:0-30:1
+    Visibility: public -/
+def comment.comment_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let b ← comment.pair_at source start 47#u8 42#u8
+  if b
+  then
+    let i ← start + 2#usize
+    let i1 ← comment.comment_end source i
+    ok (some { kind := token.CssKind.Comment, start, stop := i1 })
+  else ok none
+
 /-- [seedbed_css::escape::whitespace]:
     Source: 'crates/seedbed_css/src/escape.rs', lines 4:0-6:1 -/
 def escape.whitespace (c : Std.U32) : Result Bool := do
@@ -516,6 +577,109 @@ def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
   cloneInst := input.Scalar.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::marker::marker_token]:
+    Source: 'crates/seedbed_css/src/marker.rs', lines 5:0-38:1
+    Visibility: public -/
+def marker.marker_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let a ← identifier.peek source start
+  if a.value = 65279#u32
+  then
+    if start = 0#usize
+    then ok (some { kind := token.CssKind.Bom, start, stop := a.next })
+    else ok none
+  else
+    if a.value = 60#u32
+    then
+      let b ← identifier.peek source a.next
+      let c ← identifier.peek source b.next
+      let d ← identifier.peek source c.next
+      if b.value = 33#u32
+      then
+        if c.value = 45#u32
+        then
+          if d.value = 45#u32
+          then ok (some { kind := token.CssKind.Cdo, start, stop := d.next })
+          else ok none
+        else ok none
+      else ok none
+    else
+      if a.value = 45#u32
+      then
+        let b ← identifier.peek source a.next
+        let c ← identifier.peek source b.next
+        if b.value = 45#u32
+        then
+          if c.value = 62#u32
+          then ok (some { kind := token.CssKind.Cdc, start, stop := c.next })
+          else ok none
+        else ok none
+      else ok none
+
+/-- [seedbed_css::quoted::is_quote]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
+def quoted.is_quote (c : Std.U32) : Result Bool := do
+  match c with
+  | 34#uscalar => ok true
+  | 39#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_css::quoted::string_next]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 8:0-14:1 -/
+def quoted.string_next
+  (source : Slice Std.U8) (s : input.Scalar) : Result Std.Usize := do
+  if s.value = 92#u32
+  then let s1 ← escape.read_escaped source s.next
+       ok s1.next
+  else ok s.next
+
+/-- [seedbed_css::quoted::string_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 17:4-30:1 -/
+@[rust_loop]
+def quoted.string_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U32) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  let s ← identifier.peek source pos
+  if s.value = 0#u32
+  then ok (token.CssKind.String, pos)
+  else
+    if s.value = quote
+    then ok (token.CssKind.String, s.next)
+    else
+      if s.value = 10#u32
+      then ok (token.CssKind.BadString, pos)
+      else
+        let pos1 ← quoted.string_next source s
+        quoted.string_tail_loop source pos1 quote
+partial_fixpoint
+
+/-- [seedbed_css::quoted::string_tail]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 16:0-30:1 -/
+@[reducible]
+def quoted.string_tail
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U32) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  quoted.string_tail_loop source pos quote
+
+/-- [seedbed_css::quoted::string_token]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 33:0-40:1
+    Visibility: public -/
+def quoted.string_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let s ← identifier.peek source start
+  let b ← quoted.is_quote s.value
+  if b
+  then
+    let (kind, stop) ← quoted.string_tail source s.next s.value
+    ok (some { kind, start, stop })
+  else ok none
+
 /-- [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}::clone]:
     Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14
     Visibility: public -/
@@ -608,5 +772,114 @@ def run.run_end
   Result Std.Usize
   := do
   run.run_end_loop kind source pos
+
+/-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
+    Visibility: public -/
+def token.CssKind.Insts.CoreCloneClone.clone
+  (self : token.CssKind) : Result token.CssKind := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14 -/
+@[reducible]
+def token.CssKind.Insts.CoreCloneClone : core.clone.Clone token.CssKind := {
+  clone := token.CssKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::marker::Copy for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:16-5:20 -/
+@[reducible]
+def token.CssKind.Insts.CoreMarkerCopy : core.marker.Copy token.CssKind := {
+  cloneInst := token.CssKind.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}::eq]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31
+    Visibility: public -/
+def token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+  (self : token.CssKind) (other : token.CssKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
+@[reducible]
+def token.CssKind.Insts.CoreCmpPartialEqCssKind : core.cmp.PartialEq
+  token.CssKind token.CssKind := {
+  eq := token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::marker::StructuralPartialEq for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
+@[reducible]
+def token.CssKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq token.CssKind := {
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::cmp::Eq for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:33-5:35 -/
+@[reducible]
+def token.CssKind.Insts.CoreCmpEq : core.cmp.Eq token.CssKind := {
+  partialEqInst := token.CssKind.Insts.CoreCmpPartialEqCssKind
+}
+
+/-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::Token}::clone]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 37:9-37:14
+    Visibility: public -/
+def token.Token.Insts.CoreCloneClone.clone
+  (self : token.Token) : Result token.Token := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::Token}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 37:9-37:14 -/
+@[reducible]
+def token.Token.Insts.CoreCloneClone : core.clone.Clone token.Token := {
+  clone := token.Token.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::marker::Copy for seedbed_css::token::Token}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 37:16-37:20 -/
+@[reducible]
+def token.Token.Insts.CoreMarkerCopy : core.marker.Copy token.Token := {
+  cloneInst := token.Token.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::token::punctuation]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 44:0-57:1 -/
+def token.punctuation (c : Std.U32) : Result token.CssKind := do
+  match c with
+  | 40#uscalar => ok token.CssKind.OpenParen
+  | 41#uscalar => ok token.CssKind.CloseParen
+  | 91#uscalar => ok token.CssKind.OpenBracket
+  | 93#uscalar => ok token.CssKind.CloseBracket
+  | 123#uscalar => ok token.CssKind.OpenBrace
+  | 125#uscalar => ok token.CssKind.CloseBrace
+  | 58#uscalar => ok token.CssKind.Colon
+  | 59#uscalar => ok token.CssKind.Semicolon
+  | 44#uscalar => ok token.CssKind.Comma
+  | _ => ok token.CssKind.Delim
+
+/-- [seedbed_css::token::fallback_token]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 60:0-81:1
+    Visibility: public -/
+def token.fallback_token
+  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
+  let first ← identifier.peek source start
+  if first.value = 0#u32
+  then
+    let i := Slice.len source
+    let i1 := Slice.len source
+    ok { kind := token.CssKind.Eof, start := i, stop := i1 }
+  else
+    let b ← escape.whitespace first.value
+    if b
+    then
+      let i ← run.run_end source first.next run.CssRun.Spaces
+      ok { kind := token.CssKind.Whitespace, start, stop := i }
+    else
+      let ck ← token.punctuation first.value
+      ok { kind := ck, start, stop := first.next }
 
 end seedbed_css
