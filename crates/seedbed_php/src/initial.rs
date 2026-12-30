@@ -1,5 +1,48 @@
-use crate::closing_width;
 use crate::whitespace::space;
+use crate::{Opening, closing_width, html_end, opening};
+
+pub enum Kind {
+    Html,
+    OpenTag,
+    EchoTag,
+    CloseTag,
+    Whitespace,
+    Echo,
+    Integer,
+    Plus,
+    Star,
+    Semicolon,
+    Eof,
+}
+
+pub struct Token {
+    pub kind: Kind,
+    pub stop: usize,
+}
+
+#[must_use]
+pub fn next_outside(source: &[u8], pos: usize) -> Token {
+    if pos >= source.len() {
+        return Token {
+            kind: Kind::Eof,
+            stop: pos,
+        };
+    }
+    match opening(source, pos) {
+        Some((Opening::Php, width)) => Token {
+            kind: Kind::OpenTag,
+            stop: pos + width,
+        },
+        Some((Opening::Echo, width)) => Token {
+            kind: Kind::EchoTag,
+            stop: pos + width,
+        },
+        None => Token {
+            kind: Kind::Html,
+            stop: html_end(source, pos),
+        },
+    }
+}
 
 fn boundary(source: &[u8], pos: usize) -> bool {
     if pos >= source.len() {
@@ -33,7 +76,28 @@ pub fn echo_keyword(source: &[u8], pos: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{echo_keyword, echo_word};
+    use super::{Kind, Token, echo_keyword, echo_word, next_outside};
+
+    #[test]
+    fn outside_tokens_end_at_exact_byte_offsets() {
+        let src = b"A<?php echo 1 + 2 * 3; ?>B";
+        let html = next_outside(src, 0);
+        assert!(matches!(html.kind, Kind::Html));
+        assert_eq!(html.stop, 1);
+        let open = next_outside(src, html.stop);
+        assert!(matches!(open.kind, Kind::OpenTag));
+        assert_eq!(open.stop, 7);
+        assert_eq!(next_outside(src, 25).stop, 26);
+        let echo = next_outside(b"\0\xff<?=1?>", 2);
+        assert!(matches!(echo.kind, Kind::EchoTag));
+        assert_eq!(echo.stop, 5);
+        for pos in [src.len(), usize::MAX] {
+            let token = next_outside(src, pos);
+            assert!(matches!(token.kind, Kind::Eof));
+            assert_eq!(token.stop, pos);
+        }
+        assert!(size_of::<Token>() <= 2 * size_of::<usize>());
+    }
 
     #[test]
     fn spelling_ignores_only_ascii_case() {

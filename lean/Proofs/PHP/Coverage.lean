@@ -1,5 +1,5 @@
 import Proofs.PHP.Echo
-import Proofs.PHP.Html
+import Proofs.PHP.Outside
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -64,6 +64,11 @@ theorem coverage.echo_keyword : ∀ (src : Slice U8) (pos : Usize),
     initial.echo_keyword src pos ⦃ r => r = Spec.PHP.Initial.echoKeyword ((specSource src).drop pos.val) ⦄ :=
   @initial.echo_keyword_spec
 
+theorem coverage.next_outside : ∀ (src : Slice U8) (pos : Usize),
+    initial.next_outside src pos ⦃ r => initial.specToken pos.val r =
+      Spec.PHP.Initial.nextOutside ((specSource src).drop pos.val) pos.val ⦄ :=
+  @initial.next_outside_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -90,7 +95,8 @@ run_cmd do
       (``initial.boundary, ``coverage.boundary, `Proofs.PHP.Echo),
       (``initial.letter, ``coverage.letter, `Proofs.PHP.Echo),
       (``initial.echo_word, ``coverage.echo_word, `Proofs.PHP.Echo),
-      (``initial.echo_keyword, ``coverage.echo_keyword, `Proofs.PHP.Echo)] do
+      (``initial.echo_keyword, ``coverage.echo_keyword, `Proofs.PHP.Echo),
+      (``initial.next_outside, ``coverage.next_outside, `Proofs.PHP.Outside)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -102,7 +108,8 @@ run_cmd do
     checkProof witness
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
-      ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span] do
+      ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
+      ``initial.next_outside_eof] do
     checkProof decl
 
 end seedbed_php
