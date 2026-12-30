@@ -5,6 +5,7 @@ from RattleOwnership.References use MutValue
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 use Rattle.seedbed_typescript.crate.contracts {𝓁} as contracts
 use Rattle.seedbed_typescript.specs.BaseResult as base-result
+use Rattle.seedbed_typescript.specs.NamedGrammarResult as named-grammar
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.TypeTemplateResult as template-result
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
@@ -455,6 +456,13 @@ base-selection _ _ _ _ _ written eq =
         d.nested, d.transition, d.run,
         d.rescan, d.failure, d.template),
        d.bang))
+
+pub named-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    m ≡ gram.mark p.old → named-grammar.Result 256 p.old p.new r
+named-selection ghost call p m r written eq =
+    named-grammar.conclude (base-selection ghost call p m r written eq)
 
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal

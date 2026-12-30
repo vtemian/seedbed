@@ -790,6 +790,9 @@ pub mod MappedHeadDriver
 pub mod MappedDecision
 pub mod AtomDecision
 pub mod NamedProduction
+pub mod NamedGrammar
+pub mod NamedCorrespondence
+pub mod NamedGrammarResult
 pub mod NamedSite
 pub mod GroupedType
 pub mod LiteralProduction

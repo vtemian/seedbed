@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Ok, inl, inr, refl, ◌↔◌, ◌≡◌
+mod NamedCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, close
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedBase, NamedSyntax, NamedCalls
+from Rattle.seedbed_typescript.specs.NamedGrammar cap use Match, calls
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, join, guard, equal
+from Rattle.seedbed_typescript.specs.AtomDecision use look, decision
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.ReferenceCorrespondence cap as ref
+use Rattle.seedbed_typescript.specs.AssertionProduction cap as predicate
+use Rattle.seedbed_typescript.specs.DocFunctionCorrespondence cap as doc
+
+keyword : (k : ℕ) (a b : Parser) (r : Step) →
+    (Emit k a b × r ≡ Ok tt) ↔ (b ≡ leaf k a × r ≡ Ok tt)
+keyword k a b r = grind only (emission {k = k} {a = a} {b = b})
+
+identifier : (m : Mark) (a b : Parser) (r : Step) →
+    ((q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt) ↔
+        (b ≡ close m 184 (leaf 80 a) × r ≡ Ok tt)
+identifier m a b r =
+    (λ d. (rw (← (emission {k = 80} {a = a} {b = d.0}).0 d.1) d.2, d.3),
+     λ h. (leaf 80 a, (emission {k = 80} {a = a} {b = leaf 80 a}).1 refl, h.0, h.1))
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : NamedBase NamedSyntax m a b r) →
+    (h : Match m a b r) × Same (calls h) (NamedCalls d)
+extract {m} {a} {b} {r} d =
+    ((λ w. (ref.extract (d.0 w)).0, λ k. (keyword 116 a b r).0 (d.1 k),
+      λ prim other. let n = d.2 prim other in
+          (n.0, (look {p = a}).0 n.1, λ dot. (ref.extract (n.2 dot)).0,
+              λ plain. (keyword a.token.kind a b r).0 (n.3 plain)),
+      λ k. let n = d.3 k in
+          (n.0, (decision {p = a}).0 n.1, λ word. (predicate.extract (n.2 word)).0,
+              λ small. (ref.extract (n.3 small)).0),
+      λ k. let n = d.4 k in
+          (n.0, (look {p = a}).0 n.1, λ paren. (doc.extract (n.2 paren)).0,
+              λ bare. (identifier m a b r).0 (n.3 bare)), d.5),
+     join (guard (λ k. guard (λ paren. equal (doc.extract ((d.4 k).2 paren)).1)))
+        (join (guard (λ w. equal (ref.extract (d.0 w)).1))
+            (join (guard (λ p. guard (λ dot. equal (ref.extract ((d.2 p.0 p.1).2 dot)).1)))
+                (guard (λ k. join (guard (λ word. equal (predicate.extract ((d.3 k).2 word)).1))
+                    (guard (λ small. equal (ref.extract ((d.3 k).3 small)).1)))))))
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : NamedBase NamedSyntax m a b r) × Same (NamedCalls d) (calls h)
+restore {m} {a} {b} {r} h kids =
+    ((λ w. (ref.restore (h.0 w) (λ g i. kids g (inr (inl (w, i))))).0, λ k. (keyword 116 a b r).1 (h.1 k),
+      λ prim other. let n = h.2 prim other in
+          (n.0, (look {p = a}).1 n.1, λ dot. (ref.restore (n.2 dot)
+              (λ g i. kids g (inr (inr (inl ((prim, other), (dot, i))))))).0,
+              λ plain. (keyword a.token.kind a b r).1 (n.3 plain)),
+      λ k. let n = h.3 k in
+          (n.0, (decision {p = a}).1 n.1, λ word. (predicate.restore (n.2 word)).0,
+              λ small. (ref.restore (n.3 small) (λ g i. kids g (inr (inr (inr (k, inr (small, i))))))).0),
+      λ k. let n = h.4 k in
+          (n.0, (look {p = a}).1 n.1, λ paren. (doc.restore (n.2 paren) (λ g i. kids g (inl (k, (paren, i))))).0,
+              λ bare. (identifier m a b r).1 (n.3 bare)), h.5),
+     join (guard (λ k. guard (λ paren. equal (doc.restore ((h.4 k).2 paren)
+          (λ g i. kids g (inl (k, (paren, i))))).1)))
+        (join (guard (λ w. equal (ref.restore (h.0 w) (λ g i. kids g (inr (inl (w, i))))).1))
+            (join (guard (λ p. guard (λ dot. equal (ref.restore ((h.2 p.0 p.1).2 dot)
+                    (λ g i. kids g (inr (inr (inl (p, (dot, i))))))).1)))
+                (guard (λ k. join (guard (λ word. equal (predicate.restore ((h.3 k).2 word)).1))
+                    (guard (λ small. equal (ref.restore ((h.3 k).3 small)
+                        (λ g i. kids g (inr (inr (inr (k, inr (small, i))))))).1)))))))
