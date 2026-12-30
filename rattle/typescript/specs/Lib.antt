@@ -738,6 +738,8 @@ pub mod ImportGrammar
 pub mod ImportCorrespondence
 pub mod ExportBindingGrammar
 pub mod ExportBindingCorrespondence
+pub mod ExportGrammar
+pub mod ExportCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver
