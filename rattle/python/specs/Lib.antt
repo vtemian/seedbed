@@ -125,6 +125,8 @@ pub mod StreamExamples
 pub mod StringBody
 pub mod StringContent
 pub mod StringContentResults
+pub mod StringContext
+pub mod StringContextResults
 pub mod StringConversion
 pub mod StringFold
 pub mod StringFoldResults
