@@ -6,10 +6,10 @@ use Rattle.seedbed_python.specs.KeywordDispatch as route
 use Rattle.seedbed_python.specs.RuleAgreement as result
 use Rattle.seedbed_python.specs.MemoCorrect as memo
 from Rattle.seedbed_python.types use
-    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span,
+    tree-Tree as Tree, tree-NodeId as Id, text-TextRange as Span,
     parser-Parser as Parser, token-Token as Token, TooDeep, TooLarge
 from Rattle.seedbed_python.specs.ArenaGrowth use Extends, push, unchanged
-from Rattle.seedbed_python.specs.ArenaRead use meaning
+from Rattle.seedbed_python.specs.NodeMeaning use pushed as add, fresh, appended as installed
 from Rattle.seedbed_python.specs.Ast use Node, Value
 from Rattle.seedbed_python.specs.AstMeaning use Means
 from Rattle.seedbed_python.specs.AstSpans use extra, extra_of_solid
@@ -25,8 +25,7 @@ from Rattle.seedbed_python.specs.Statements use Step, Append
 from RattleGenerated.Prelude use
     List, Option, Some, None, Err, Ok, true, false, length, ℕ, refl,
     ◌≡◌, ◌+◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr
-from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append
-from std.List use [], ◌∷◌, ◌++◌
+from native.List use get_elem?
 from std.Path use ap, subst, sym, ◌∙◌
 
 abbrev pub node : Key → Span → Node
@@ -48,24 +47,11 @@ pub unchanged_action : (xs : List Token) (next : Action Value) (r : rt.parser-di
     route.key r ≡ None → (p q : ℕ) (t : Capture Value) → actions xs next r p q t ≡ next r p q t
 unchanged_action xs next r other p q t = grind only other
 
-abbrev add : Tree → Raw → Tree
-add a x = record a { nodes = a.nodes ++ [ x ] }
-
-abbrev fresh : Tree → Id
-fresh a = record { field-0 = length a.nodes }
-
-last : (a : Tree) (x : Raw) → get_elem? (add a x).nodes (fresh a).field-0 ≡ Some x
-last a x =
-    let size = length-append a.nodes [ x ] in
-    let at = get_or-append_right a.nodes [ x ] x (length a.nodes) (grind) in
-    grind only (size, at, get_elem?-eq-get_or (a.nodes ++ [ x ]) x)
-
 pub appended : (a : Tree) (k : Key) (t : Token) →
     Means (add a (leaf k t)) (fresh a) (node k t.range)
-unfolding meaning
-appended a pass t = (1, grind only (last a (leaf pass t)))
-appended a brk t = (1, grind only (last a (leaf brk t)))
-appended a cont t = (1, grind only (last a (leaf cont t)))
+appended a pass t = installed a (leaf pass t) (node pass t.range) (0, refl)
+appended a brk t = installed a (leaf brk t) (node brk t.range) (0, refl)
+appended a cont t = installed a (leaf cont t) (node cont t.range) (0, refl)
 
 solid : (k : Key) → layout (expected k) ≡ false
 solid pass = refl

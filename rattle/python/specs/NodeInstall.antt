@@ -1,0 +1,61 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, tree-NodeId as Id, tree-NodeKind as Kind,
+    text-TextRange as Span, error-ParseError as Error, token-Token as Token
+from Rattle.seedbed_python.specs.AstSpans use extra, solid_iff
+from Rattle.seedbed_python.specs.ParserInput use begin, stop, EndOffset
+from Rattle.seedbed_python.specs.Statements use Step, Append
+from RattleGenerated.Prelude use
+    List, Bool, true, Option, Some, None, Ok, Err, Result, cond, ltb, leb, length, ℕ, ◌+◌, ◌≡◌, ◌&&◌
+
+abbrev pub solid : List Token → ℕ → ℕ → Span
+solid = extra
+
+abbrev pub range : List Token → ℕ → ℕ → Span
+range xs p q =
+    let direct = ltb p q && leb q (length xs) in
+    record { start = begin xs p; end = cond direct (stop xs q) (extra xs p q).end }
+
+pub ranged : (xs : List Token) (p q : ℕ) (s : Span) →
+    s.start ≡ begin xs p → EndOffset xs p q s.end → s ≡ range xs p q
+ranged xs p q s first last =
+    grind only (first, last.0, last.1, (solid_iff xs p q s.end).0)
+
+abbrev pub mark : Bool → Kind → Bool
+mark _ (rt.tree-NodeKind.Pattern _) = true
+mark old _ = old
+
+abbrev pub tracked : Parser → Kind → Parser
+tracked old kind = record old { patterns = mark old.patterns kind }
+
+abbrev pub returned : ℕ → Result Id Error → Step
+returned q (Ok id) = Ok (Some record { value = id; end = q })
+returned _ (Err e) = Err e
+
+abbrev pub Finished : Parser → Parser → Kind → Span → ℕ → Step → Type 0
+Finished old new kind s q answer =
+    Append (tracked old kind) new (record { kind = kind; range = s }) q answer
+
+abbrev pub Added : Parser → Parser → Kind → Span → Result Id Error → Type 0
+Added old new kind s out = Finished old new kind s 0 (returned 0 out)
+
+pub finish : (old new : Parser) (kind : Kind) (s : Span) (q : ℕ) (out : Result Id Error) →
+    Added old new kind s out → Finished old new kind s q (returned q out)
+finish old new kind s q (Ok id) h = grind only (h.0, h.1)
+finish old new kind s q (Err e) h = grind only (h.0, h.1)
+
+abbrev pub name : rt.tree-ExprContext → Span → Kind
+name ctx s = rt.tree-NodeKind.Expr (rt.tree-Expr.Name s ctx)
+
+abbrev pub Named : Parser → Parser → rt.tree-ExprContext → ℕ → Result Id Error → Type 0
+Named old new ctx p =
+    let s = range old.tokens p (p + 1) in
+    Added old new (name ctx s) s
+
+abbrev pub argument : Span → Option Id → Kind
+argument s annotation = rt.tree-NodeKind.Arg (record { arg = s; annotation = annotation; type_comment = None })
+
+abbrev pub Argument : Parser → Parser → Option Id → ℕ → ℕ → Step → Type 0
+Argument old new annotation p q =
+    let kind = argument (range old.tokens p (p + 1)) annotation in
+    Finished old new kind (range old.tokens p q) q
