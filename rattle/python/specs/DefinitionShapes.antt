@@ -1,0 +1,59 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.DefinitionActions use Form, form, function, classDef, rawFunction, rawClass
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, opt
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kClass : Syntax Rule expr
+kClass = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwClass ↦ true | _ ↦ false ]) false
+abbrev kDef : Syntax Rule expr
+kDef = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwDef ↦ true | _ ↦ false ]) false
+abbrev kAsync : Syntax Rule expr
+kAsync = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAsync ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kRarrow : Syntax Rule expr
+kRarrow = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rarrow ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+
+abbrev pair : Syntax Rule items → Syntax Rule items → Syntax Rule expr
+pair a b = choose (alternative (group a) (alternative (group b) none))
+
+abbrev decorated : Rule → Syntax Rule expr
+decorated r = pair (next (ref py.r_decorators) (next (ref r) end)) (next (ref r) end)
+
+abbrev header : Syntax Rule expr → Syntax Rule items → Syntax Rule items
+header k rest = next k (next kName (next (opt (ref py.r_type_params)) rest))
+
+abbrev result : Syntax Rule expr
+result = opt (group (next kRarrow (next (ref py.r_expression) end)))
+
+abbrev definition : Syntax Rule items
+definition = header kDef (next kLpar (next (opt (ref py.r_params)) (next kRpar (next result
+    (next kColon (next (opt (ref py.r_func_type_comment)) (next (ref py.r_block) end)))))))
+
+abbrev bases : Syntax Rule expr
+bases = opt (group (next kLpar (next (opt (ref py.r_arguments)) (next kRpar end))))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax function = decorated py.r_function_def_raw
+syntax classDef = decorated py.r_class_def_raw
+syntax rawFunction = pair definition (next kAsync definition)
+syntax rawClass = choose (alternative
+    (group (header kClass (next bases (next kColon (next (ref py.r_block) end))))) none)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub functions : Checked py.r_function_def function × Checked py.r_function_def_raw rawFunction
+functions = ((refl, refl), (refl, refl))
+
+pub classes : Checked py.r_class_def classDef × Checked py.r_class_def_raw rawClass
+classes = ((refl, refl), (refl, refl))

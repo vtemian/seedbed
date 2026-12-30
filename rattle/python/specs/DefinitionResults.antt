@@ -1,0 +1,108 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ListActions as lists
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.DefinitionActions use actions, build, function, classDef, rawFunction, rawClass
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, ℕ, refl, ◌+◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev types : List Node → Tree Value
+types ts = present (val (nodes ts))
+
+abbrev returns : Node → Tree Value
+returns r = present (seq (snoc (snoc nil (tok 8)) (val (node r))))
+
+abbrev plain : ℕ → ℕ → Tree Value → Tree Value → Tree Value → Tree Value → List Node → Tree Value
+plain n l tp ps r tag b = alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok n)) tp) (tok l)) ps) (tok 7)) r) (tok 10)) tag) (val (nodes b))))
+
+abbrev asyncDef : ℕ → ℕ → Tree Value → Tree Value → Tree Value → Tree Value → List Node → Tree Value
+asyncDef n l tp ps r tag b = alt 1 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok 1)) (tok n)) tp) (tok l)) ps) (tok 7)) r) (tok 10)) tag) (val (nodes b))))
+
+abbrev withBases : Tree Value → Tree Value
+withBases args = present (seq (snoc (snoc (snoc nil (tok 5)) args) (tok 10)))
+
+abbrev cls : ℕ → Tree Value → Tree Value → List Node → Tree Value
+cls n tp g b = alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok n)) tp) g) (tok 11)) (val (nodes b))))
+
+abbrev decorated : Value → Value → Tree Value
+decorated ds v = alt 0 (seq (snoc (snoc nil (val ds)) (val v)))
+
+abbrev bare : Value → Tree Value
+bare v = alt 1 (seq (snoc nil (val v)))
+
+mod _ (xs : List Token) (s : Span) where
+  pub empty : (n l : ℕ) (tag : Tree Value) (b : List Node) →
+      let a = ast.arguments ast.nil ast.nil ast.absent ast.nil ast.noSlots ast.absent ast.nil
+          (extra xs (l + 1) (l + 1)) in
+      build rawFunction xs s (plain n l absent absent absent tag b) ≡
+          node (ast.functionDef (tokenSpan xs n) a (children b) ast.nil ast.absent (children []) s) ×
+      build rawFunction xs s (asyncDef n l absent absent absent tag b) ≡
+          node (ast.asyncFunctionDef (tokenSpan xs n) a (children b) ast.nil ast.absent (children []) s)
+  empty _ _ _ _ = (refl, refl)
+
+  pub annotated : (n l : ℕ) (tag : Tree Value) (ts b : List Node) (a r : Node) →
+      let ps = present (val (node a)) in
+      build rawFunction xs s (plain n l (types ts) ps (returns r) tag b) ≡
+          node (ast.functionDef (tokenSpan xs n) a (children b) ast.nil (ast.present r) (children ts) s) ×
+      build rawFunction xs s (asyncDef n l (types ts) ps (returns r) tag b) ≡
+          node (ast.asyncFunctionDef (tokenSpan xs n) a (children b) ast.nil (ast.present r) (children ts) s)
+  annotated _ _ _ _ _ _ _ = (refl, refl)
+
+  pub classes : (n : ℕ) (bs ks b ts : List Node) →
+      let base = withBases (present (val (ast.args bs ks))) in
+      build rawClass xs s (cls n absent absent b) ≡
+          node (ast.classDef (tokenSpan xs n) (children []) (children []) (children b) ast.nil (children []) s) ×
+      build rawClass xs s (cls n absent (withBases absent) b) ≡ build rawClass xs s (cls n absent absent b) ×
+      build rawClass xs s (cls n (types ts) base b) ≡
+          node (ast.classDef (tokenSpan xs n) (children bs) (children ks) (children b) ast.nil (children ts) s)
+  classes _ _ _ _ _ = (refl, refl, refl)
+
+  pub replace : (n p : Span) (a : Node) (ds : List Node) (b old ts bs ks : ast.Ast ast.many)
+      (r : ast.Ast ast.optional) →
+      build function xs s (decorated (nodes ds) (node (ast.functionDef n a b old r ts p))) ≡
+          node (ast.functionDef n a b (children ds) r ts p) ×
+      build function xs s (decorated (nodes ds) (node (ast.asyncFunctionDef n a b old r ts p))) ≡
+          node (ast.asyncFunctionDef n a b (children ds) r ts p) ×
+      build classDef xs s (decorated (nodes ds) (node (ast.classDef n bs ks b old ts p))) ≡
+          node (ast.classDef n bs ks b (children ds) ts p)
+  replace _ _ _ _ _ _ _ _ _ _ = (refl, refl, refl)
+
+  pub forward : (v : Value) → build function xs s (bare v) ≡ v × build classDef xs s (bare v) ≡ v
+  forward _ = (refl, refl)
+
+  pub malformed : (n : Node) →
+      build rawFunction xs s (plain 1 2 absent (types []) absent absent []) ≡ ast.none ×
+      build rawFunction xs s (asyncDef 2 3 absent absent (present (val (node n))) absent []) ≡ ast.none ×
+      build rawClass xs s (cls 1 absent (withBases (present (val (nodes [])))) []) ≡ ast.none ×
+      build rawClass xs s (cls 1 (present (val (node n))) absent []) ≡ ast.none ×
+      build function xs s (decorated (nodes []) (node (ast.pass s))) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl, refl)
+
+abbrev decorator : ℕ → Node → ℕ → Tree Value
+decorator i d j = seq (snoc (snoc (snoc nil (tok i)) (val (node d))) (tok j))
+
+abbrev decoratedAsync : List Token → Action Value → Node → Node → List Node → Value
+decoratedAsync xs next d e b =
+    let run = lists.actions (actions xs next) in
+    let items = snoc (snoc nil (decorator 0 d 2)) (decorator 3 e 5) in
+    let ds = run py.r_decorators 0 6 (alt 0 (seq (snoc nil (many items)))) in
+    let f = run py.r_function_def_raw 6 14 (alt 1 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc
+        (snoc nil (tok 6)) (tok 7)) (tok 8)) absent) (tok 9)) absent) (tok 10)) absent) (tok 11)) absent)
+        (val (nodes b))))) in
+    run py.r_function_def 0 14 (decorated ds f)
+
+pub ordered : (xs : List Token) (next : Action Value) (d e : Node) (b : List Node) →
+    decoratedAsync xs next d e b ≡
+        node (ast.asyncFunctionDef (tokenSpan xs 8)
+            (ast.arguments ast.nil ast.nil ast.absent ast.nil ast.noSlots ast.absent ast.nil (extra xs 10 10))
+            (children b) (children [ d, e ]) ast.absent (children []) (extra xs 6 14))
+unfolding gather
+ordered _ _ _ _ _ = refl

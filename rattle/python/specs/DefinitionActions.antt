@@ -1,0 +1,89 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ControlActions use optionalSuite
+from Rattle.seedbed_python.specs.ForwardActions use passOn
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, absent, present, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StatementActions use following
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌+◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    function : Form
+    classDef : Form
+    rawFunction : Form
+    rawClass : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDef) = Some function
+form (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDef) = Some classDef
+form (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.FunctionDefRaw) = Some rawFunction
+form (rt.parser-dispatch-Rule.Definition rt.parser-dispatch-DefinitionRule.ClassDefRaw) = Some rawClass
+form _ = None
+
+abbrev pub emptyParameters : List Token → ℕ → Node
+emptyParameters xs l = ast.arguments ast.nil ast.nil ast.absent ast.nil ast.noSlots ast.absent ast.nil
+    (extra xs (l + 1) (l + 1))
+
+abbrev parameters : List Token → ℕ → Tree Value → (Node → Value) → Value
+parameters xs l absent f = f (emptyParameters xs l)
+parameters _ _ (present (val (node a))) f = f a
+parameters _ _ _ _ = ast.none
+
+abbrev signature : List Token → ℕ → Tree Value → Tree Value → Tree Value →
+    (Node → ast.Ast ast.optional → ast.Ast ast.many → Node) → Value
+signature xs l tp ps result make = optionalSuite tp (λ ts. parameters xs l ps (λ a. elim (following result) [
+  | Some r ↦ node (make a r (children ts))
+  | None ↦ ast.none
+]))
+
+abbrev bases : Tree Value → (List Node → List Node → Value) → Value
+bases absent f = f [] []
+bases (present (seq (snoc (snoc (snoc nil (tok _)) absent) (tok _)))) f = f [] []
+bases (present (seq (snoc (snoc (snoc nil (tok _)) (present (val (ast.args bs ks)))) (tok _)))) f = f bs ks
+bases _ _ = ast.none
+
+abbrev pub decorate : List Node → Node → Value
+decorate ds (ast.functionDef n a b _ r t s) = node (ast.functionDef n a b (children ds) r t s)
+decorate ds (ast.asyncFunctionDef n a b _ r t s) = node (ast.asyncFunctionDef n a b (children ds) r t s)
+decorate ds (ast.classDef n bs ks b _ t s) = node (ast.classDef n bs ks b (children ds) t s)
+decorate _ _ = ast.none
+
+abbrev definition : Tree Value → Value
+definition (alt zero (seq (snoc (snoc nil (val (nodes ds))) (val (node n))))) = decorate ds n
+definition (alt (suc zero) t) = passOn t
+definition _ = ast.none
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build function _ _ t = definition t
+build classDef _ _ t = definition t
+build rawFunction xs s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok n)) tp) (tok l)) ps) (tok _)) r) (tok _)) _) (val (nodes b))))) =
+    signature xs l tp ps r (λ a result ts. ast.functionDef (tokenSpan xs n) a (children b) ast.nil result ts s)
+build rawFunction xs s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (tok n)) tp) (tok l)) ps) (tok _)) r) (tok _)) _) (val (nodes b))))) =
+    signature xs l tp ps r (λ a result ts. ast.asyncFunctionDef (tokenSpan xs n) a (children b) ast.nil result ts s)
+build rawClass xs s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok n)) tp) g) (tok _)) (val (nodes b))))) =
+    optionalSuite tp (λ ts. bases g (λ bs ks. node (ast.classDef (tokenSpan xs n)
+        (children bs) (children ks) (children b) ast.nil (children ts) s)))
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other
