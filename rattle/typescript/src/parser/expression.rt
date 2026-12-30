@@ -1003,7 +1003,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
         } else if eat_index(p, decorated, optional) {
             if p.at(CLOSE_BRACKET) {
-                return Err(p.fail(1011));
+                return Err(Diagnostic { code: 1011, offset: p.end });
             }
             grouped(p, CLOSE_BRACKET)?;
             p.finish(m, ELEMENT_ACCESS_EXPRESSION);

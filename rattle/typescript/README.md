@@ -2055,6 +2055,12 @@ Parentheses and argument lists allow `in` and restore the enclosing mode
 before checking the closing token. Passing the outer mode to a grouped
 sequence broke both proofs.
 
+The `empty-index` group covers 80 TS and TSX files. In `a?.[/**/];`, TS1011
+points just after `[`, at byte 4. The closer starts at byte 8. The earlier
+binary pointed to the closer in 42 cases with trivia. Restoring that offset
+broke the [empty-index return proof](proofs/Atoms.antt). The controls include
+unclosed comments and the different interpretation of `new A<T>[ ];`.
+
 [TailGrammar](specs/TailGrammar.antt) requires a type argument list after
 `<` in a heritage clause and uses a speculative parse otherwise. A constructor
 requests argument children only at `(` and then stops. Ordinary calls continue.

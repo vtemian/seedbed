@@ -1256,6 +1256,22 @@ mod tests {
     }
 
     #[test]
+    fn empty_element_access_points_after_the_opening_bracket() {
+        fn check(s: &[u8], offset: usize) {
+            let Err(e) = parse(s, false) else {
+                assert!(false);
+                return;
+            };
+            assert_eq!(e.code, 1011);
+            assert_eq!(e.offset, offset);
+        }
+        check(b"a[];", 2);
+        check(b"a[ ];", 2);
+        check(b"a?.[/**/];", 4);
+        check(b"new C()[//comment\n];", 8);
+    }
+
+    #[test]
     fn nested_missing_type_argument_respects_the_outer_follower() {
         fn check(s: &[u8], code: usize, offset: usize) {
             let Err(e) = parse(s, false) else {
