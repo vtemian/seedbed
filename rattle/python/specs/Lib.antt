@@ -20,6 +20,7 @@ pub mod CallShapes
 pub mod ControlActions
 pub mod ControlResults
 pub mod ControlShapes
+pub mod ConversionExamples
 pub mod Declaration
 pub mod DefinitionActions
 pub mod DefinitionResults
@@ -105,6 +106,7 @@ pub mod PegTermination
 pub mod PythonGrammar
 pub mod RuleAgreement
 pub mod RuleAgreementExamples
+pub mod ScalarRead
 pub mod SourceText
 pub mod StatementActions
 pub mod StatementResults
@@ -112,6 +114,7 @@ pub mod Statements
 pub mod StatementShapes
 pub mod StreamExamples
 pub mod StringBody
+pub mod StringConversion
 pub mod StringPrefix
 pub mod Strings
 pub mod StringToken

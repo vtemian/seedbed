@@ -1,0 +1,64 @@
+use Rattle.seedbed_python.specs.ScalarRead as scalarRead
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, length, ltb, true, ℕ,
+    ◌-◌, ◌<◌, ◌≤◌, ◌&&◌, ◌||◌, ◌≡◌, ◌↔◌, ◌⊎◌
+from native.List use get_or
+from std.Path use ap
+
+abbrev pub ascii : ℕ → Bool
+ascii c = eqb c 0xaa || eqb c 0x1d43 || eqb c 0x2090 || eqb c 0xff41 ||
+    eqb c 0x1d41a || eqb c 0x1d44e || eqb c 0x1d482 || eqb c 0x1d4b6 || eqb c 0x1d4ea ||
+    eqb c 0x1d51e || eqb c 0x1d552 || eqb c 0x1d586 || eqb c 0x1d5ba || eqb c 0x1d5ee ||
+    eqb c 0x1d622 || eqb c 0x1d656 || eqb c 0x1d68a
+
+abbrev pub repr : ℕ → Bool
+repr c = eqb c 0x2b3 || eqb c 0x1d63 || eqb c 0xff52 ||
+    eqb c 0x1d42b || eqb c 0x1d45f || eqb c 0x1d493 || eqb c 0x1d4c7 || eqb c 0x1d4fb ||
+    eqb c 0x1d52f || eqb c 0x1d563 || eqb c 0x1d597 || eqb c 0x1d5cb || eqb c 0x1d5ff ||
+    eqb c 0x1d633 || eqb c 0x1d667 || eqb c 0x1d69b
+
+abbrev pub str : ℕ → Bool
+str c = eqb c 0x17f || eqb c 0x2e2 || eqb c 0x209b || eqb c 0xff53 ||
+    eqb c 0x1d42c || eqb c 0x1d460 || eqb c 0x1d494 || eqb c 0x1d4c8 || eqb c 0x1d4fc ||
+    eqb c 0x1d530 || eqb c 0x1d564 || eqb c 0x1d598 || eqb c 0x1d5cc || eqb c 0x1d600 ||
+    eqb c 0x1d634 || eqb c 0x1d668 || eqb c 0x1d69c
+
+abbrev pub scalar : ℕ → ℕ → ℕ
+scalar code first = cond (ascii code) 97 (cond (repr code) 114 (cond (str code) 115 first))
+
+abbrev pub decoded : ℕ → Option (ℕ × ℕ) → ℕ × ℕ
+decoded first None = (first, 1)
+decoded first (Some p) = (scalar p.0 first, p.1)
+
+abbrev pub letter : List ℕ → ℕ → ℕ × ℕ
+letter src i =
+    let first = get_or src i 0 in
+    cond (ltb first 128) (first, 1) (decoded first (scalarRead.read src i))
+
+abbrev pub codeAt : List ℕ → ℕ → ℕ
+codeAt src i = cond (ltb i (length src)) (letter src i).0 4294967295
+
+abbrev pub valid : ℕ → Bool
+valid c = eqb c 115 || eqb c 114 || eqb c 97
+
+abbrev pub nameOk : List ℕ → Span → Bool
+nameOk src s =
+    let p = letter src s.start in
+    ltb s.start s.end && eqb (s.end - s.start) p.1 && valid p.0
+
+pub single : (src : List ℕ) (i : ℕ) → get_or src i 0 < 128 → letter src i ≡ (get_or src i 0, 1)
+single src i small = grind only small
+
+pub multi : (src : List ℕ) (i : ℕ) (out : Option (ℕ × ℕ)) → 128 ≤ get_or src i 0 →
+    Decodes src i out → decoded (get_or src i 0) out ≡ letter src i
+multi src i out large result =
+    let same = ap (decoded (get_or src i 0)) (scalarRead.unique src i out result) in
+    grind only (large, same)
+
+pub accepted : (src : List ℕ) (s : Span) →
+    let p = letter src s.start in
+    (nameOk src s ≡ true) ↔ (s.start < s.end × (s.end - s.start ≡ p.1) ×
+        ((p.0 ≡ 97) ⊎ (p.0 ≡ 114) ⊎ (p.0 ≡ 115)))
+accepted _ _ = grind

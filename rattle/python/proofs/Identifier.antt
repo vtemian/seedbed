@@ -3,11 +3,28 @@ mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_python.crate.needs {𝓁} as needs
 use Rattle.seedbed_python.specs.Identifier as ident
 use Rattle.seedbed_python.specs.NameToken as word
+use Rattle.seedbed_python.specs.StringConversion as conversion
 use Rattle.seedbed_python.specs.XidData as xid
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use None, Some, inl, inr, refl
-from std.Path use subst
+from std.Path use subst, sym, ◌∙◌
+
+pub lexer-name-conversion_letter-returns-clause-exact :
+    needs.lexer-name-conversion_letter-returns-clause-exact-goal
+lexer-name-conversion_letter-returns-clause-exact known =
+    let src = known.args.source.now in
+    let i = known.args.start in
+    let first = known.byte_at-first.ensures.value in
+    let exact = conversion.multi src i known.decode.result
+        (grind only (first, known.if-first-lt128.is)) known.decode.ensures.value in
+    elim known.match-decode.branch [
+      | inl way ↦ way.value-is ∙
+          (λ j. (way.conversion_scalar.ensures.exact j, way.in-Some.field-0.1)) ∙
+          (λ j. conversion.decoded (first j) (sym way.in-Some.is j)) ∙ exact
+      | inr way ↦ way.value-is ∙
+          (λ j. conversion.decoded (first j) (sym way.in-None.is j)) ∙ exact
+    ]
 
 pub lexer-name-start_width-returns-then-byte-lt128-clause-exact :
     needs.lexer-name-start_width-returns-then-byte-lt128-clause-exact-goal
