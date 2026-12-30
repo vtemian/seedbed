@@ -1,0 +1,65 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.StructuralActions use Form, form, mapping, keyValue, classPattern, keyword
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, choose, group, alternative, none, atom, ref, next, end, opt
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kLbrace : Syntax Rule expr
+kLbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lbrace ↦ true | _ ↦ false ]) false
+abbrev kRbrace : Syntax Rule expr
+kRbrace = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rbrace ↦ true | _ ↦ false ]) false
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+abbrev kEqual : Syntax Rule expr
+kEqual = atom (λ t. elim t.kind [ | rt.token-TokenKind.Equal ↦ true | _ ↦ false ]) false
+
+abbrev four : Syntax Rule items → Syntax Rule items → Syntax Rule items → Syntax Rule items → Syntax Rule expr
+four a b c d = choose (alternative (group a) (alternative (group b)
+    (alternative (group c) (alternative (group d) none))))
+
+abbrev dictionary : Syntax Rule items → Syntax Rule items
+dictionary xs = next kLbrace xs
+
+abbrev fields : Syntax Rule items → Syntax Rule items
+fields xs = next (ref py.r_name_or_attr) (next kLpar xs)
+
+abbrev close : Syntax Rule expr → Syntax Rule items
+close right = next (opt kComma) (next right end)
+
+abbrev rest : Syntax Rule items
+rest = next (ref py.r_double_star_pattern) (close kRbrace)
+
+abbrev named : Syntax Rule items
+named = next (ref py.r_keyword_patterns) (close kRpar)
+
+abbrev key : Syntax Rule expr
+key = choose (alternative (ref py.r_literal_expr) (alternative (ref py.r_attr) none))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax mapping = four (dictionary (next kRbrace end)) (dictionary rest)
+    (dictionary (next (ref py.r_items_pattern) (next kComma rest)))
+    (dictionary (next (ref py.r_items_pattern) (close kRbrace)))
+syntax keyValue = choose (alternative (group (next key (next kColon (next (ref py.r_pattern) end)))) none)
+syntax classPattern = four (fields (next kRpar end))
+    (fields (next (ref py.r_positional_patterns) (close kRpar))) (fields named)
+    (fields (next (ref py.r_positional_patterns) (next kComma named)))
+syntax keyword = choose (alternative (group (next kName (next kEqual (next (ref py.r_pattern) end)))) none)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub dictionaries : Checked py.r_mapping_pattern mapping × Checked py.r_key_value_pattern keyValue
+dictionaries = ((refl, refl), (refl, refl))
+
+pub classes : Checked py.r_class_pattern classPattern × Checked py.r_keyword_pattern keyword
+classes = ((refl, refl), (refl, refl))

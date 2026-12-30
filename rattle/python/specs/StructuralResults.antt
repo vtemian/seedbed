@@ -1,0 +1,115 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ListActions as lists
+use Rattle.seedbed_python.specs.ForwardActions as forward
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span, tree-ExprContext as Context
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children, pair, pairs
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather
+from Rattle.seedbed_python.specs.StructuralActions use
+    actions, build, mapping, keyValue, classPattern, keyword, presentNodes, keywordNames
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, refl, ◌+◌, ◌-◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev rest : Value → Tree Value → ℕ → Tree Value
+rest n o r = alt 1 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (val n)) o) (tok r)))
+
+abbrev both : Value → Value → Tree Value → ℕ → Tree Value
+both v n o r = alt 2 (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (val v)) (tok 8)) (val n)) o) (tok r)))
+
+abbrev entries : Value → Tree Value → Tree Value
+entries v o = alt 3 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (val v)) o) (tok 5)))
+
+abbrev key : ℕ → ℕ → Node → Node → Tree Value
+key i j k n = alt 0 (seq (snoc (snoc (snoc nil (alt i (val (node k)))) (tok j)) (val (node n))))
+
+abbrev name : ℕ → Node → Tree Value
+name i n = alt 0 (seq (snoc (snoc (snoc nil (tok i)) (tok (i + 1))) (val (node n))))
+
+abbrev fields : ℕ → Node → Value → Tree Value → Tree Value
+fields i c v o = alt i (seq (snoc (snoc (snoc (snoc (snoc nil
+    (val (node c))) (tok 1)) (val v)) o) (tok 5)))
+
+abbrev mixed : Node → Value → Value → Tree Value → Tree Value
+mixed c ps vs o = alt 3 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (val (node c))) (tok 1)) (val ps)) (tok 3)) (val vs)) o) (tok 11)))
+
+mod _ (xs : List Token) (s : Span) where
+  pub empty_patterns : (c : Node) →
+      build mapping xs s (alt 0 (seq (snoc (snoc nil (tok 0)) (tok 1)))) ≡
+          node (ast.matchMapping ast.nil ast.nil None s) ×
+      build classPattern xs s (alt 0 (seq (snoc (snoc (snoc nil (val (node c))) (tok 1)) (tok 2)))) ≡
+          node (ast.matchClass c ast.nil [] ast.nil s)
+  empty_patterns _ = (refl, refl)
+
+  pub capture : (n : Node) (i r : ℕ) →
+      build mapping xs s (rest (node n) absent r) ≡
+          node (ast.matchMapping ast.nil ast.nil (Some (tokenSpan xs (r - 1))) s) ×
+      build mapping xs s (rest (node n) (present (tok i)) r) ≡
+          node (ast.matchMapping ast.nil ast.nil (Some (tokenSpan xs (i - 1))) s) ×
+      build mapping xs s (rest (node n) empty 0) ≡
+          node (ast.matchMapping ast.nil ast.nil (Some (tokenSpan xs 0)) s)
+  capture _ _ _ = (refl, refl, refl)
+
+  pub mappings : (ks : List (Option Node)) (vs : List Node) (n : Node) (i r : ℕ) →
+      build mapping xs s (entries (pairs ks vs) absent) ≡
+          node (ast.matchMapping (children (presentNodes ks)) (children vs) None s) ×
+      build mapping xs s (both (pairs ks vs) (node n) (present (tok i)) r) ≡
+          node (ast.matchMapping (children (presentNodes ks)) (children vs) (Some (tokenSpan xs (i - 1))) s)
+  mappings _ _ _ _ _ = (refl, refl)
+
+  pub classes : (c : Node) (ks : List (Option Node)) (ps vs : List Node) (o : Tree Value) →
+      build classPattern xs s (fields 1 c (nodes ps) absent) ≡
+          node (ast.matchClass c (children ps) [] ast.nil s) ×
+      build classPattern xs s (fields 2 c (pairs ks vs) (present o)) ≡
+          node (ast.matchClass c ast.nil (keywordNames ks) (children vs) s) ×
+      build classPattern xs s (mixed c (nodes ps) (pairs ks vs) absent) ≡
+          node (ast.matchClass c (children ps) (keywordNames ks) (children vs) s)
+  classes _ _ _ _ _ = (refl, refl, refl)
+
+  pub keys : (i : ℕ) (k n : Node) →
+      build keyValue xs s (key i 2 k n) ≡ pair (Some k) n ×
+      build keyword xs s (name i n) ≡ pair (Some (ast.name rt.tree-ExprContext.Load (tokenSpan xs i))) n
+  keys _ _ _ = (refl, refl)
+
+  pub malformed : (n : Node) →
+      build mapping xs s (entries (pairs [] []) empty) ≡ ast.none ×
+      build mapping xs s (rest (nodes []) absent 1) ≡ ast.none ×
+      build classPattern xs s (fields 1 n (pairs [] []) absent) ≡ ast.none ×
+      build classPattern xs s (mixed n (nodes []) (pairs [] []) empty) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl)
+
+pub filtered : (s t : Span) (ctx : Context) (ks : List (Option Node)) →
+    let a = ast.name ctx s in
+    let ns = None ∷ Some (ast.pass t) ∷ Some a ∷ ks in
+    presentNodes ns ≡ ast.pass t ∷ a ∷ presentNodes ks × keywordNames ns ≡ s ∷ keywordNames ks
+unfolding presentNodes keywordNames
+filtered _ _ _ _ = (refl, refl)
+
+abbrev two : Value → Value → Tree Value
+two a b = alt 0 (seq (snoc nil (many (snoc (snoc nil (val a)) (val b)))))
+
+pub dictionary : (xs : List Token) (next : Action Value) (k h a b n : Node) →
+    let run = forward.actions (lists.actions (actions xs next)) in
+    let v = run py.r_key_value_pattern 1 4 (key 0 2 k a) in
+    let w = run py.r_key_value_pattern 5 8 (key 1 6 h b) in
+    let items = run py.r_items_pattern 1 8 (two v w) in
+    let tail = run py.r_double_star_pattern 9 11 (alt 0 (seq (snoc (snoc nil (tok 9)) (val (node n))))) in
+    run py.r_mapping_pattern 0 12 (both items tail absent 11) ≡
+        node (ast.matchMapping (children [ k, h ]) (children [ a, b ]) (Some (tokenSpan xs 10)) (extra xs 0 12))
+unfolding gather presentNodes
+dictionary _ _ _ _ _ _ _ = refl
+
+pub attributes : (xs : List Token) (next : Action Value) (c p a b : Node) →
+    let run = lists.actions (actions xs next) in
+    let v = run py.r_keyword_pattern 4 7 (name 4 a) in
+    let w = run py.r_keyword_pattern 8 11 (name 8 b) in
+    let items = run py.r_keyword_patterns 4 11 (two v w) in
+    run py.r_class_pattern 0 12 (mixed c (nodes [ p ]) items absent) ≡
+        node (ast.matchClass c (children [ p ]) [ tokenSpan xs 4, tokenSpan xs 8 ] (children [ a, b ]) (extra xs 0 12))
+unfolding gather keywordNames
+attributes _ _ _ _ _ _ = refl
