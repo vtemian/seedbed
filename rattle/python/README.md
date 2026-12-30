@@ -58,6 +58,14 @@ shapes to grammar values. It decodes node references against the returned
 tree and proves that a successful decoding stays unique as the arena grows.
 It distinguishes a miss, a syntax error, depth exhaustion and storage overflow.
 
+All eleven `from_*` functions in [the parser](src/parser.rt) have native
+contracts. [RuleTag](specs/RuleTag.antt) proves that each tagged hit
+preserves the internal payload, its variant and its end token. A single
+node and a singleton list of nodes remain distinct. The reverse conversion
+recovers both lists of arguments in order, optional keys and every
+parameter field. [Examples](specs/RuleTagExamples.antt) also check that
+the conversions preserve misses and error offsets.
+
 The [separate caller](obligations/src/lib.rt) connects `parse_rule` to
 the semantic grammar for fifteen rules. Given tokens satisfying
 `ParserInput.Ready`, the caller proves that a proposed reply matches a
