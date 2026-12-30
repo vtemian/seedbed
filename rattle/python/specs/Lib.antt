@@ -24,6 +24,9 @@ pub mod DisplayActions
 pub mod DisplayResults
 pub mod DisplayShapes
 pub mod EndOfInput
+pub mod ExceptionActions
+pub mod ExceptionResults
+pub mod ExceptionShapes
 pub mod ExpressionActions
 pub mod ExpressionResults
 pub mod ExpressionShapes

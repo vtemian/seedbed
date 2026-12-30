@@ -1,0 +1,73 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule, token-Token as Token, KwTry, Name
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.ExceptionActions use Form, form, attempt, handler, starred
+from Rattle.seedbed_python.specs.Peg use sequence, choice, fatal, miss
+from Rattle.seedbed_python.specs.PegRules use Calls
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, alternatives, choose, group, alternative, none, atom, ref, next, end, loop, opt, eval
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev kTry : Syntax Rule expr
+kTry = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwTry ↦ true | _ ↦ false ]) false
+abbrev kExcept : Syntax Rule expr
+kExcept = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwExcept ↦ true | _ ↦ false ]) false
+abbrev kAs : Syntax Rule expr
+kAs = atom (λ t. elim t.kind [ | rt.token-TokenKind.KwAs ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+
+abbrev required : Syntax Rule expr
+required = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) true
+
+abbrev body : Syntax Rule items → Syntax Rule expr
+body rest = group (next kTry (next required (next (ref py.r_block) rest)))
+
+abbrev handlers : Rule → Syntax Rule expr
+handlers r = body (next (loop true (ref r))
+    (next (opt (ref py.r_else_block)) (next (opt (ref py.r_finally_block)) end)))
+
+abbrev suite : Syntax Rule items
+suite = next kColon (next (ref py.r_block) end)
+
+abbrev regular : Syntax Rule items → Syntax Rule expr
+regular rest = group (next kExcept rest)
+
+abbrev star : Syntax Rule items → Syntax Rule expr
+star rest = regular (next kStar rest)
+
+abbrev typed : (Syntax Rule items → Syntax Rule expr) → Syntax Rule alternatives → Syntax Rule expr
+typed start rest = choose
+    (alternative (start (next (ref py.r_expression) suite))
+    (alternative (start (next (ref py.r_expression) (next kAs (next kName suite))))
+    (alternative (start (next (ref py.r_expressions) suite)) rest)))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax attempt = choose (alternative (body (next (ref py.r_finally_block) end))
+    (alternative (handlers py.r_except_block) (alternative (handlers py.r_except_star_block) none)))
+syntax handler = typed regular (alternative (regular suite) none)
+syntax starred = typed star none
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub clauses : Checked py.r_try_stmt attempt × Checked py.r_except_block handler × Checked py.r_except_star_block starred
+clauses = ((refl, refl), (refl, refl), (refl, refl))
+
+abbrev first : Token
+first = record { kind = KwTry; range = record { start = 0; end = 3 } }
+abbrev name : Token
+name = record { kind = Name; range = record { start = 4; end = 5 } }
+
+pub colon : (call : Calls Rule Value) →
+    eval [] [ first ] call (py.body py.r_try_stmt) 0 ≡ fatal ×
+    eval [] [ first, name ] call (py.body py.r_try_stmt) 0 ≡ fatal ×
+    eval [] [ name ] call (py.body py.r_try_stmt) 0 ≡ miss
+unfolding eval sequence choice
+colon _ = (refl, refl, refl)
