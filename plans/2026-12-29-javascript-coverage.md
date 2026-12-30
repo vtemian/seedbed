@@ -18,7 +18,7 @@ TypeScript coverage alone does not close it.
 | Lexical goals and Annex B | Open | Open | Open | Open |
 | Expressions, patterns and JSX | Open | Open | Open | Open |
 | Statements, functions and classes | Open | Open | Open | Open |
-| File, modules, await and EOF | Open | Open | Open | Open |
+| Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | Open | Open | Lean examples for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
 | Early errors and diagnostic order | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -87,8 +87,7 @@ stack pushes and pops. The original TS and TSX entry still has its full
 `probe_complete_spec` statement.
 
 Other typed syntax and the interaction between JSX attributes and generic
-arrow lookahead still need separate treatment. The file entry will supply
-the initial await context and require EOF.
+arrow lookahead still need separate treatment.
 
 ## Required type operands
 
@@ -109,6 +108,25 @@ and issue TS8010 later on the type at bytes 12–13. The compiler's diagnostic
 phase and range differ from the grammar's required-operand failure.
 Forms that require no type operand, including optional parameter markers
 and type-only module clauses, still need their own checks.
+
+## Raw file
+
+[File.lean](../lean/Spec/TypeScript/JavaScript/File.lean) validates all bytes,
+sets the initial await context from the selected source type and runs the
+shared file rule once. The statement list ends before trailing trivia.
+The EOF token owns that trivia. A different token reports its own starting
+byte. The source root has no TypeScript declaration or reparse metadata.
+For every success, `parse_replay` proves that replaying the recorded lexical
+goals gives exactly the committed tokens and rebuilding them gives the
+original bytes. At any depth, the result is either exhaustion or the same
+as at full fuel. At full fuel only a hit or a lexical or syntax error remains.
+
+The [examples](../lean/Spec/TypeScript/JavaScript/FileExamples.lean) distinguish
+division from a regular expression in `await /x/g` and two statements from
+one across the newline in `await\nx`. A later export cannot change a Script
+to a Module. The raw tree can represent a forbidden static export in Script
+or a forbidden identifier in a nested function. The source-type restrictions
+and other early errors remain open.
 
 ## External evidence still needed
 
