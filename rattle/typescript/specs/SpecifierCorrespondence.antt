@@ -1,0 +1,112 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Module
+from Rattle.seedbed_typescript.specs.ModuleLookahead use one
+from Rattle.seedbed_typescript.specs.ModuleLookaheadProof use following, modifier
+from Rattle.seedbed_typescript.specs.SpecifierDriver 0 use typed
+from Rattle.seedbed_typescript.specs.ListAgreement 256 use specifiers
+from Rattle.seedbed_typescript.specs.LiteralProduction use emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.SpecifierGrammar use Label, Start, Target, Invalid, Single, stray, source,
+    alias, absent, invalid, binding, Prefix, opening, append, End, Match, missing, failed, blocked, done
+use Rattle.seedbed_typescript.specs.ModuleBindings as local
+
+pub label : (a b : Parser) (r : Step) → Module a b r ↔ Label a b r
+label a b (Ok _) =
+    let h = emission {k = cond (eqb a.token.kind 11) 11 80} {a = a} {b = b} in
+    (λ d. (d.0, h.0 d.1), λ d. (d.0, h.1 d.1))
+label a b (Err _) = (λ d. (d.0, d.1.0, d.1.1), λ d. (d.0, (d.1, d.2)))
+
+start : (a x : Parser) → local.SpecifierStart a x ↔ Start a x
+start a x =
+    let k = expect {k = 156} {a = a} {b = x} {r = Ok tt} in
+    (λ d.
+        let h = (modifier a d.1).0 d.2 in
+        (λ bad. let n = d.0 bad.0 in n.2 (grind only (bad.1, (following a n.0).0 n.1)),
+            λ bare. k.0 (d.3 (h.1 bare)), λ no-type. d.4 (grind only (h, no-type))),
+     λ d.
+        let t = typed a in let h = (modifier a t.0).0 t.1 in
+        (λ from-word. ((one a).kind, (following a _).1 refl, λ quote. d.0 (from-word, quote)),
+            t.0, t.1, λ hit. k.1 (d.1 (h.0 hit)), λ miss. d.2 (λ test. absurd (grind only (miss, h.1 test)))))
+
+target : (a p : Parser) → local.SpecifierTarget a p ↔ Target a p
+target a p =
+    (λ d. let eq = (following d.0 d.2).0 d.3 in
+        (d.0, (start a d.0).0 d.1,
+         λ hit. let v = d.4 (grind only (eq, hit)) in
+            (v.0, (label d.0 v.0 (Ok tt)).0 v.1, (expect {k = 130} {a = v.0} {b = p} {r = Ok tt}).0 v.2),
+         λ miss. d.5 (grind only (eq, miss))),
+     λ h. (h.0, (start a h.0).1 h.1, (one h.0).kind, (following h.0 _).1 refl,
+         λ hit. let v = h.2 hit in
+            (v.0, (label h.0 v.0 (Ok tt)).1 v.1, (expect {k = 130} {a = v.0} {b = p} {r = Ok tt}).1 v.2),
+         h.3))
+
+bad : (i : Bool) (p : Parser) → local.BadBinding i p ↔ Invalid i p
+bad i p = grind
+
+pub item : {i : Bool} {a b : Parser} {r : Step} → local.Specifier i a b r → Single i a b r
+item {a = a} (local.stray-from kw test err) = stray kw (grind only ((following a 11).0 test)) err.0 err.1
+item {a = a} {b} (local.bad-source {x} {e = e} d test err) =
+    source {x = x} ((start a x).0 d) (grind only ((following x 130).0 test)) ((label x b (Err e)).0 err)
+item {a = a} {b} (local.missing-as {x} {y} {e = e} d test key err) =
+    alias {x = x} {y = y} ((start a x).0 d) (grind only ((following x 130).0 test))
+        ((label x y (Ok tt)).0 key) ((expect {k = 130} {a = y} {b = b} {r = Err e}).0 err)
+item {a = a} {b} (local.missing-name d end err) = absent ((target a b).0 d) end err
+item {i} {a} (local.bad-binding {p} d test reject err) =
+    invalid {p = p} ((target a p).0 d) test ((bad i p).0 reject) err.0 err.1
+item {i} {a} {r = r} (local.specifier {p} {q} d test ok key out) =
+    binding {p = p} {q = q} ((target a p).0 d) test (λ x. ok ((bad i p).1 x)) ((label p q r).0 key) out
+
+pub item-back : {i : Bool} {a b : Parser} {r : Step} → Single i a b r → local.Specifier i a b r
+item-back {a = a} (stray kw test eq err) =
+    local.stray-from kw ((following a 11).1 (grind only (test))) (eq, err)
+item-back {a = a} {b} (source {x} {e = e} h test err) =
+    local.bad-source {x = x} ((start a x).1 h) ((following x 130).1 (grind only (test))) ((label x b (Err e)).1 err)
+item-back {a = a} {b} (alias {x} {y} {e = e} h test key err) =
+    local.missing-as {x = x} {y = y} ((start a x).1 h) ((following x 130).1 (grind only (test)))
+        ((label x y (Ok tt)).1 key) ((expect {k = 130} {a = y} {b = b} {r = Err e}).1 err)
+item-back {a = a} {b} (absent h end err) = local.missing-name ((target a b).1 h) end err
+item-back {i} {a} (invalid {p} h test reject eq err) =
+    local.bad-binding {p = p} ((target a p).1 h) test ((bad i p).1 reject) (eq, err)
+item-back {i} {a} {r = r} (binding {p} {q} h test ok key out) =
+    local.specifier {p = p} {q = q} ((target a p).1 h) test (λ x. ok ((bad i p).0 x)) ((label p q r).1 key) out
+
+prefix : {i : Bool} {a p : Parser} → local.SpecifierPrefix i a p → Prefix i a p
+prefix {a = a} {p} (local.left-brace d) = opening ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).0 d)
+prefix {p = b} (local.another {p} {x} pre test d comma lt) =
+    append {x = x} (prefix pre) ((specifiers p).0 test) (item d)
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 comma) lt
+
+prefix-back : {i : Bool} {a p : Parser} → Prefix i a p → local.SpecifierPrefix i a p
+prefix-back {a = a} {p} (opening h) = local.left-brace ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).1 h)
+prefix-back {p = b} (append {p} {x} pre test h comma lt) =
+    local.another {x = x} (prefix-back pre) ((specifiers p).1 test) (item-back h)
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 comma) lt
+
+end : (i : Bool) (a p : Parser) → local.EndSpecifiers i a p ↔ End i a p
+end i a p =
+    (λ d. elim d [
+       | inl l ↦ inl (prefix l.0, grind only (l.1))
+       | inr r ↦ inr (r.0, prefix r.1, (specifiers r.0).0 r.2, item r.3, r.4)
+     ], λ h. elim h [
+       | inl l ↦ inl (prefix-back l.0, λ hit. (specifiers p).0 hit l.1)
+       | inr r ↦ inr (r.0, prefix-back r.1, (specifiers r.0).1 r.2, item-back r.3, r.4)
+     ])
+
+pub extract : {i : Bool} {a b : Parser} {r : Step} → local.Specifiers i a b r → Match i a b r
+extract {a = a} {b} (local.no-brace {e = e} err) = missing ((expect {k = 19} {a = a} {b = b} {r = Err e}).0 err)
+extract (local.bad-specifier {p} pre test d) = failed (prefix pre) ((specifiers p).0 test) (item d)
+extract {b = b} (local.no-progress {p} {x} pre test d comma le err) =
+    blocked {x = x} (prefix pre) ((specifiers p).0 test) (item d)
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 comma) le err
+extract {i} {a} {r = r} (local.right-brace {p} {q} d right out) =
+    done {p = p} {q = q} ((end i a p).0 d) ((expect {k = 20} {a = p} {b = q} {r = r}).0 right) out
+
+pub restore : {i : Bool} {a b : Parser} {r : Step} → Match i a b r → local.Specifiers i a b r
+restore {a = a} {b} (missing {e = e} err) = local.no-brace ((expect {k = 19} {a = a} {b = b} {r = Err e}).1 err)
+restore (failed {p} pre test h) = local.bad-specifier (prefix-back pre) ((specifiers p).1 test) (item-back h)
+restore {b = b} (blocked {p} {x} pre test h comma le err) =
+    local.no-progress {x = x} (prefix-back pre) ((specifiers p).1 test) (item-back h)
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 comma) le err
+restore {i} {a} {r = r} (done {p} {q} h right out) =
+    local.right-brace {p = p} {q = q} ((end i a p).1 h) ((expect {k = 20} {a = p} {b = q} {r = r}).1 right) out

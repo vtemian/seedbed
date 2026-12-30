@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.SpecifierGrammar use Single, Match
+from Rattle.seedbed_typescript.specs.ModuleBindings use Specifier, Specifiers
+from Rattle.seedbed_typescript.specs.SpecifierCorrespondence use item, item-back, extract, restore
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique
+use Rattle.seedbed_typescript.specs.SpecifierProof as same
+use Rattle.seedbed_typescript.specs.SpecifierDriver as driver
+
+abbrev pub Rule : Type 1
+Rule = Parser → Parser → Step → Type 0
+
+abbrev pub Exact : Rule → Parser → Parser → Step → Type 0
+Exact f a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ f a c s)) ×
+    ((cap : ℕ) → State a → Done cap a b r)
+
+pub conclude : (local spec : Rule) → Unique local →
+    ((a b : Parser) (r : Step) → local a b r ↔ spec a b r) →
+    ((cap : ℕ) (a : Parser) → State a → Answer cap local a) →
+    {a b : Parser} {r : Step} → local a b r → Exact spec a b r
+conclude local spec unique bridge total {a} {b} {r} d =
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) ((bridge a b r).0 d),
+              λ h. unique a b c r s d ((bridge a c s).1 h)),
+     λ cap cur. let x = total cap a cur in
+        let eq = unique a b x.0 r x.1 d x.2 in rw (eq.0, eq.1) x.3)
+
+abbrev pub One : Bool → Rule
+One i = Exact (Single i)
+
+abbrev pub List : Bool → Rule
+List i = Exact (Match i)
+
+pub single : {i : Bool} {a b : Parser} {r : Step} → Specifier i a b r → One i a b r
+single {i} d = conclude (Specifier i) (Single i) (same.item i) (λ _ _ _. (item, item-back)) (λ cap. driver.one cap i) d
+
+pub list : {i : Bool} {a b : Parser} {r : Step} → Specifiers i a b r → List i a b r
+list {i} d = conclude (Specifiers i) (Match i) (same.unique i) (λ _ _ _. (extract, restore)) (λ cap. driver.total cap i) d

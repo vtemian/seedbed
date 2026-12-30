@@ -721,6 +721,9 @@ pub mod JsxElementGrammar
 pub mod JsxElementCorrespondence
 pub mod ModuleLookahead
 pub mod ModuleLookaheadProof
+pub mod SpecifierGrammar
+pub mod SpecifierCorrespondence
+pub mod SpecifierResult
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver

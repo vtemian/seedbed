@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.TagError as tags };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.ModuleLookahead as module_start };
+ghost { use Rattle.seedbed_typescript.specs.SpecifierResult as specifier_result };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
@@ -962,6 +963,7 @@ fn type_specifier(p: &Parser) -> bool
 #[total]
 fn parse_specifier(p: &mut Parser, importing: bool) -> Step
     ensures derivation { modules.Specifier importing p.old p.new result }
+    ensures grammar { specifier_result.One importing p.old p.new result }
     ensures fields { result ≡ Ok tt → specifiers.Item importing p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -993,6 +995,7 @@ fn parse_specifier(p: &mut Parser, importing: bool) -> Step
 #[total]
 fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
     ensures derivation { modules.Specifiers importing p.old p.new result }
+    ensures grammar { specifier_result.List importing p.old p.new result }
     ensures fields { result ≡ Ok tt → specifiers.Meaning importing p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond importing 276 280) p.new }
