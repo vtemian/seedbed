@@ -751,6 +751,8 @@ pub mod ChainDriver
 pub mod SignatureModifierDriver
 pub mod SignatureModifierGrammar
 pub mod SignatureModifierCorrespondence
+pub mod FunctionLookahead
+pub mod FunctionLookaheadProof
 pub mod TypeSignatureDriver
 pub mod TypeMemberDriver
 pub mod TypeBodyDriver

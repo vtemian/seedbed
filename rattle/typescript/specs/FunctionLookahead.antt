@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, destructure, target
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.Prediction use BoundAt
+use Rattle.seedbed_typescript.specs.ModuleLookahead as look
+use Rattle.seedbed_typescript.specs.SignatureModifierGrammar as modifiers
+
+abbrev pub Constructor : Parser → Type 0
+Constructor a = (a.token.kind ≡ 105) ⊎ (a.token.kind ≡ 128 × (look.one a).kind ≡ 105)
+
+abbrev pub Immediate : Parser → Type 0
+Immediate q = (q.token.kind ≡ 22) ⊎ (q.token.kind ≡ 26)
+
+abbrev pub Parameters : Parser → Parser → Type 0
+Parameters a p = a.token.kind ≡ 21 × ¬ (Immediate (next a)) × modifiers.Match false (next a) p
+
+abbrev pub Pattern : Parser → Type 0
+Pattern p = (p.token.kind ≡ 19) ⊎ (p.token.kind ≡ 23)
+
+abbrev pub Word : Parser → Type 0
+Word p = (p.token.kind ≡ 80) ⊎ (p.token.kind ≡ 110) ⊎ (119 ≤ p.token.kind × p.token.kind ≤ 166)
+
+abbrev pub Tail : ℕ → ℕ → Type 0
+Tail k t = (k ≡ 28) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 22 × t ≡ 39)
+
+abbrev pub Named : Parser → Type 0
+Named p = Word p × Tail (look.one p).kind (look.two p).kind
+
+abbrev pub After : Parser → Step → Bool → Type 0
+After x (Ok _) b = b ≡ true ↔ Tail x.token.kind (look.one x).kind
+After x (Err e) b = ¬ (e.code ≡ 2321) × b ≡ false
+
+pub data Start (cap : ℕ) (a : Parser) : Bool → Type 0 where
+    angle : {b : Bool} → ¬ (a.token.kind ≡ 21) → (b ≡ true ↔ a.token.kind ≡ 30) → Start cap a b
+    direct : a.token.kind ≡ 21 → Immediate (next a) → Start cap a true
+    named : {p : Parser} {b : Bool} → Parameters a p → ¬ (Pattern p) → (b ≡ true ↔ Named p) → Start cap a b
+    binding : {p x : Parser} {r : Step} {b : Bool} → Parameters a p → Pattern p →
+        BoundAt cap p x r → After x r b → Start cap a b
+
+abbrev pub calls : {cap : ℕ} {a : Parser} {b : Bool} → Start cap a b → Calls
+calls (angle _ _) = empty
+calls (direct _ _) = empty
+calls (named _ _ _) = empty
+calls (binding {p} {x} {r} _ _ _ _) = one (destructure target p x r)
+
+abbrev pub Exhausted : ℕ → Parser → Diagnostic → Type 0
+Exhausted cap a e = (p x : Parser) × Parameters a p × Pattern p × BoundAt cap p x (Err e) × e.code ≡ 2321
+
+abbrev pub failed : {cap : ℕ} {a : Parser} {e : Diagnostic} → Exhausted cap a e → Calls
+failed {e = e} h = one (destructure target h.0 h.1 (Err e))
