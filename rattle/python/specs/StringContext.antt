@@ -1,8 +1,8 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
-    token-Token as Token, token-TokenKind as Kind, FstringStart, TstringStart, FstringEnd, TstringEnd
+    parser-Parser as Parser, token-Token as Token, token-TokenKind as Kind, FstringStart, TstringStart, FstringEnd, TstringEnd
 from Rattle.seedbed_python.specs.AstSpans use tokenSpan
-from Rattle.seedbed_python.specs.ParserInput use eof
+from Rattle.seedbed_python.specs.ParserInput use eof, Started
 from Rattle.seedbed_python.specs.StringPrefix use raw
 from RattleGenerated.Prelude use
     Bool, List, None, Some, cond, eqb, false, leb, length, ltb, true, ℕ, refl,
@@ -122,3 +122,42 @@ mod _ (xs : List Token) where
             λ hit. let h = agree hit in
               grind only (h.0, h.1 src 0, hit, complete.0, valid) in
       grind only found
+
+  pub record Walk (i top : ℕ) (ys : List ℕ) : Type 0 where
+      pub room : i ≤ length xs
+      pub exact : (ys, top) ≡ build i
+
+  pub begin : Walk 0 0 []
+  unfolding build
+  begin = record { room = grind; exact = refl }
+
+  pub more : (i top : ℕ) (ys : List ℕ) (j newTop : ℕ) (zs : List ℕ) (t : Token) →
+      Walk i top ys → i < length xs → get_elem? xs i ≡ Some t →
+      zs ≡ ys ++ [ top ] → j ≡ i + 1 → newTop ≡ advance zs i top t.kind → Walk j newTop zs
+  unfolding build
+  more i top ys j newTop zs t known room read grew step moved =
+      let token = get_elem?-eq-get_or xs (eof 0) room in
+      let aligned : j ≡ suc i = grind only step in
+      let same : (zs, newTop) ≡ build (suc i) = grind only (known.exact, read, token, grew, moved) in
+      record { room = grind only (room, aligned); exact = grind only (same, aligned) }
+
+  pub finish : (i top : ℕ) (ys : List ℕ) → Walk i top ys → length xs ≤ i → ys ≡ table
+  finish i top ys h done = grind only (h.room, h.exact, done)
+
+abbrev pub Prepared : Parser → Parser → Type 0
+Prepared old new = (new ≡ old) ⊎
+    (length old.openers ≡ 0 × new ≡ record old { openers = table old.tokens })
+
+pub retained : (old new : Parser) → Prepared old new → Valid old.tokens old.openers → Valid new.tokens new.openers
+retained old new (inl same) valid positive = grind only (same, valid, positive)
+retained old new (inr made) _ _ = grind only made.1
+
+pub started : (xs : List Token) (state : Parser) → Started xs state → Valid state.tokens state.openers
+started xs state init positive = absurd (grind only (init.5, positive))
+
+pub prepared_raw : (old new : Parser) (src : List ℕ) (i : ℕ) →
+    Prepared old new → Valid old.tokens old.openers →
+    cached new.tokens src new.openers i ≡ enclosingRaw old.tokens src i
+prepared_raw old new src i change valid =
+    let h = correct new.tokens src new.openers i (retained old new change valid) in
+    grind only (h, change)

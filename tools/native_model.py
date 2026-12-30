@@ -5880,9 +5880,8 @@ def openers(target):
     text = link.replace_once(inv.read_text(), "now.i ≤ length now.tokens.now;",
                              """now.i ≤ length now.tokens.now ×
       WalkWide now.tokens.now now.args.pos now.i;""")
-    text = link.replace_once(text, "get_elem? now.openers j ≡ some k → k ≤ j);",
-                             """get_elem? now.openers j ≡ some k → k ≤ j) ×
-      WalkOpeners now.tokens.now now.i now.top now.openers;""")
+    walk = "context.Walk now.tokens.now now.i now.top now.openers"
+    text = link.replace_once(text, walk + ";", walk + " ×\n      WalkOpeners now.tokens.now now.i now.top now.openers;")
     inv.write_text(f"from {module} use WalkWide, Walk as WalkOpeners\n" + text)
     xs = "known.args.tokens.now"
     track = "known.loop-i.i known.loop-i.invariant.1"
@@ -5900,7 +5899,7 @@ def openers(target):
           "Openers", "Wide", "wide_model", tuple(branch for branch in exits if branch), ("tokens.now", "pos"),
           evidence=exits)
     paths(target, "parser/string", "string_openers", "fn string_openers(tokens: &[Token]) -> Vec<usize>",
-          "Openers", "Openers", "openers_model", (), witnesses=("loop-i.i", "loop-i.top", "loop-i.invariant.3"))
+          "Openers", "Openers", "openers_model", (), witnesses=("loop-i.i", "loop-i.top", "loop-i.invariant.4"))
     paths(target, "parser/string", "prepare_format", "fn prepare_format(state: &mut Parser, pos: usize)",
           "Openers", "Prepared", "prepare_model", (), ("state.old", "pos", "state.new"), unit=True,
           evidence="""(elim known.after-if-is_empty.branch [
@@ -5912,9 +5911,6 @@ def openers(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs,
-                             "from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌\n"
-                             "from native.List use get_elem?, length, get_or-append\n"
-                             "from std.List use ◌∷◌, ◌++◌\n"
                              f"from {module} use begin_wide, more_wide, begin_openers, more_openers\n" + needs)
     for role, proof in (
         ("has_wide_format-loop-i-init", f"""(grind default_tactic,
@@ -5922,28 +5918,25 @@ def openers(target):
         ("has_wide_format-loop-i-preserved", f"""(grind default_tactic,
     more_wide {xs} known.args.pos {track} known.i.result known.element-tokens.value
         {seen} (grind default_tactic) (grind default_tactic))"""),
-        ("string_openers-loop-i-init", f"(grind, grind, grind, begin_openers {xs} _ (grind default_tactic))"),
-        ("string_openers-loop-i-preserved", f"""
-    let xs = known.loop-i.openers in
-    let t = known.loop-i.top in
-    let ys = known.borrow-push.new in
-    let grew : ys ≡ xs ++ [ t ] = grind default_tactic in
-    let kept : (j k : ℕ) → get_elem? ys j ≡ Some k → k ≤ j = λ j k found.
-        grind only (known.loop-i.invariant.0, known.loop-i.invariant.1, known.loop-i.invariant.2 j k,
-          grew, found, with_elements, get_elem?-eq-none ys {{n = j}}, get_elem?-eq-get_or ys 0 {{n = j}},
-          get_elem?-eq-get_or xs 0 {{n = j}}, get_or-append xs [ t ] 0 j) in
-    (grind with_elements, grind (with_elements, kept (t - 1) known.if-is_string_start.top), kept,
-    more_openers {xs} known.loop-i.i known.loop-i.top known.loop-i.openers known.loop-i.invariant.3
+    ):
+        goal = f"parser-string-{role}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+    for ending, proof in (
+        ("init", f"begin_openers {xs} _ (grind default_tactic)"),
+        ("preserved", f"""more_openers {xs} known.loop-i.i known.loop-i.top known.loop-i.openers known.loop-i.invariant.4
         known.i.result known.if-is_string_start.top known.borrow-push.new known.element-tokens.value {read}
         known.loop-i.invariant.0 (grind only (known.ranges.tokens-length, known.wide_words.address_space))
         grew known.i.is (elim known.if-is_string_start.branch [
           | inl way ↦ inl (grind default_tactic)
           | inr way ↦ inr (grind default_tactic, way.is_string_end.result, way.is_string_end.ensures.model,
-              grind with_elements, grind default_tactic) ]))"""),
+              grind with_elements, grind default_tactic) ])"""),
     ):
-        goal = f"parser-string-{role}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+        goal = f"parser-string-string_openers-loop-i-{ending} known =\n"
+        body = text.split(goal, 1)[1].split("\n\n", 1)[0]
+        if not body.endswith(")"):
+            raise SystemExit(f"expected a tuple for {goal}")
+        text = link.replace_once(text, goal + body, goal + body[:-1] + f",\n      {proof})")
     lib.write_text(text)
 
 
