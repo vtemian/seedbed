@@ -1,4 +1,4 @@
-import Proofs.PHP.File
+import Proofs.PHP.Embedding
 import Spec.PHP.Full.Examples
 open Aeneas Aeneas.Std Result
 
@@ -203,7 +203,9 @@ run_cmd do
       ``initial.parser.parse_echo_tag, ``Spec.PHP.Full.Forest.arity, ``Spec.PHP.Full.echo_file,
       ``Spec.PHP.Full.perform_sound, ``Spec.PHP.Full.replay_sound, ``Spec.PHP.Full.Derives.replay,
       ``Spec.PHP.Full.Forest.replay, ``Spec.PHP.Full.decode_iff, ``Spec.PHP.Full.derives_iff,
-      ``Spec.PHP.Full.Derives.unique, ``Spec.PHP.Full.echo_trace] do
+      ``Spec.PHP.Full.Derives.unique, ``Spec.PHP.Full.echo_trace, ``Spec.PHP.Full.projectKind_skip,
+      ``Spec.PHP.Full.projectKind_eof, ``Spec.PHP.Full.projectKind_bound, ``Spec.PHP.Full.project_leaf,
+      ``Spec.PHP.Full.project_initial, ``Spec.PHP.Full.embed_derives, ``initial.parser.parse_full_derivation] do
     checkProof decl
 
 end seedbed_php

@@ -20,6 +20,8 @@
 | Initial file parser | [Byte length at EOF and encoded derivations](../lean/Spec/PHP/File.lean) | `initial::parser::parse` | [Exact result for all bytes, decoded tree iff derivable, exclusion on error and both mixed trees](../lean/Proofs/PHP/File.lean) | 73,989 Bison trees, four shared errors, two unary plus differences and a long chain |
 | Full context-free grammar | [Ordered tree derivations](../lean/Spec/PHP/Full/Grammar.lean) and [all 635 productions](../lean/Spec/PHP/Full/Rules.lean) | Open | Forest arity and [a projected echo file](../lean/Spec/PHP/Full/Examples.lean) | Rule bodies, external token numbers, precedence and conflict decisions |
 | Full tree encoding | [Shifts and reductions in postorder](../lean/Spec/PHP/Full/Replay.lean) | Open | Exact decoding both ways, unique symbol and terminal yield per tree | Echo file, empty rule, missing and reversed children, extra roots, wrong symbols and unknown rule |
+| Full terminal projection | [External token numbers to parser symbols](../lean/Spec/PHP/Full/Projection.lean) | Open | Exact skips, EOF, symbol bound and retained leaf spans | Both tag rewrites, zero-width string content, bad character, gaps and out-of-range IDs |
+| Initial trees in the full grammar | [Expansion into productions](../lean/Spec/PHP/Full/Embedding.lean) | Existing initial parser | [Every successful translated parse gives a full grammar derivation](../lean/Proofs/PHP/Embedding.lean) | Echo tag expansion matches the explicit full tree |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -41,6 +43,22 @@ when the tree derives the shifts and the trace is its postorder encoding.
 `Full.derives_iff` gives the converse starting from a proposed tree and input.
 Each tree determines its symbol and terminal sequence. An input may still have
 several trees. The decoder does not choose which action to take next.
+
+`Full.projectKind` skips exactly comments, documentation comments, opening
+tags without echo and whitespace. It projects an echo tag to echo and a
+closing tag to a semicolon. Only token zero gives EOF. The invalid slot
+receives unassigned numbers, including a literal ampersand. Both classified
+ampersands have their own symbols. The projection preserves both endpoints
+even on a zero-width terminal. It does not interpret lexical errors or
+decide which tokens actually reach the parser.
+
+`parse_full_derivation` connects every success of the translated initial
+parser to the full grammar. It decodes the Rust rows and expands the initial
+tree into numbered productions, preserving operator grouping. The resulting
+tree derives exactly the projected initial scan from the augmented start,
+including EOF at the source length. This proves inclusion in the context-free
+grammar. It makes no claim about the full scanner, LR selection or rejection
+of files outside the initial fragment.
 
 On Spark, `php-aebc56-ref01` ran `make php-reference` with the PHP 8.5.3
 sources and GNU Bison 3.8.2. The Lean kernel checked 3,410 equalities
