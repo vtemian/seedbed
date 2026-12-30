@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err
+mod GroupedGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty as none, one, typed
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.GroupedType cap use Child, ParenthesesForm, invalid, wrap, ReceiverForm,
+    simple, predicate, PrefixForm, empty, unknown, nullable, resume
+
+abbrev pub Group : Child
+Group = ParenthesesForm Entry
+
+abbrev pub Receiver : Child
+Receiver = ReceiverForm Entry
+
+abbrev pub Prefix : Child
+Prefix = PrefixForm Entry
+
+abbrev pub group : {a b : Parser} {r : Step} → Group a b r → Calls
+group {a} (invalid {b} {e} _) = one (typed true (next a) b (Err e))
+group {a} (wrap {x} _ _ _) = one (typed true (next a) x (Ok tt))
+
+abbrev pub receiver : {a b : Parser} {r : Step} → Receiver a b r → Calls
+receiver (simple _ _) = none
+receiver (predicate {p} {x} {r = r} _ _ _ _) = one (typed true (next p) x r)
+
+abbrev pub prefix : {a b : Parser} {r : Step} → Prefix a b r → Calls
+prefix (empty _ _) = none
+prefix (unknown _ _ _) = none
+prefix {a} (nullable {x} {r = r} _ _ _ _) = one (typed true (resume a) x r)

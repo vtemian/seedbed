@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, refl, ◌≡◌
+mod GroupedCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.TypeForms cap use Parenthesized, ThisType, Nullable, ParenCalls,
+    ThisCalls, NullableCalls, missing-inner, grouped, receiver, narrowed, empty-question, unknown-type, nullable-type
+from Rattle.seedbed_typescript.specs.GroupedType cap use invalid, wrap, simple, predicate, empty, unknown, nullable,
+    resume, split
+use Rattle.seedbed_typescript.specs.GroupedGrammar cap as spec
+
+pub group : {a b : Parser} {r : Step} → (d : Parenthesized (mark a) a b r) →
+    (h : spec.Group a b r) × spec.group h ≡ ParenCalls d
+group {a} (missing-inner {p} step d) =
+    let eq = (advance {a = a} {b = p}).0 step in
+    (invalid (rw eq at d), rw eq refl)
+group {a} {r = r} (grouped {p} {x} {y} step d right end) =
+    let eq = (advance {a = a} {b = p}).0 step in
+    (wrap {x = x} {y = y} (rw eq at d) ((expect {k = 22} {a = x} {b = y} {r = r}).0 right) end, rw eq refl)
+
+pub ungroup : {a b : Parser} {r : Step} → (h : spec.Group a b r) →
+    (d : Parenthesized (mark a) a b r) × ParenCalls d ≡ spec.group h
+ungroup {a} (invalid d) = (missing-inner ((advance {a = a}).1 refl) d, refl)
+ungroup {a} {r = r} (wrap {x} {y} d right eq) =
+    (grouped {y = y} ((advance {a = a}).1 refl) d ((expect {k = 22} {a = x} {b = y} {r = r}).1 right) eq, refl)
+
+pub subject : {a b : Parser} {r : Step} → (d : ThisType (mark a) a b r) →
+    (h : spec.Receiver a b r) × spec.receiver h ≡ ThisCalls d
+subject (receiver d n) = (simple d (grind only (n)), refl)
+subject (narrowed {p} {q} d k step child end) =
+    let eq = (advance {a = p} {b = q}).0 step in
+    (predicate d (grind only (k)) (rw eq at child) end, rw eq refl)
+
+pub narrow : {a b : Parser} {r : Step} → (h : spec.Receiver a b r) →
+    (d : ThisType (mark a) a b r) × ThisCalls d ≡ spec.receiver h
+narrow (simple d n) = (receiver d (grind only (n)), refl)
+narrow (predicate {p} d k child eq) =
+    (narrowed d (grind only (k)) ((advance {a = p}).1 refl) child eq, refl)
+
+pub prefix : {a b : Parser} {r : Step} → (d : Nullable (mark a) a b r) →
+    (h : spec.Prefix a b r) × spec.prefix h ≡ NullableCalls d
+prefix (empty-question short e) = (empty short e, refl)
+prefix {a} (unknown-type {p} s k eq) =
+    let d = (split {a = a} {p = p}).0 s in
+    (unknown d.0 (grind only (k, d.1)) (rw d.1 at eq), refl)
+prefix {a} (nullable-type {p} {x} s n child eq) =
+    let d = (split {a = a} {p = p}).0 s in
+    (nullable {x = x} d.0 (grind only (n, d.1)) (rw d.1 at child) eq, rw d.1 refl)
+
+pub restore : {a b : Parser} {r : Step} → (h : spec.Prefix a b r) →
+    (d : Nullable (mark a) a b r) × NullableCalls d ≡ spec.prefix h
+restore (empty short e) = (empty-question short e, refl)
+restore {a} (unknown wide k eq) =
+    (unknown-type {p = resume a} ((split {a = a}).1 (wide, refl)) (grind only (k)) eq, refl)
+restore {a} (nullable wide n child eq) =
+    (nullable-type {p = resume a} ((split {a = a}).1 (wide, refl)) (grind only (n)) child eq, refl)

@@ -12,13 +12,19 @@ from Rattle.seedbed_typescript.specs.DocScan use ahead, mode
 use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
 use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
 
+abbrev pub Child : Type 1
+Child = Parser → Parser → Step → Type 0
+
 abbrev pub Group : Parser → Parser → Step → Type 0
 Group a b r = (d : Parenthesized (mark a) a b r) × Children (ParenCalls d)
 
-pub data Parentheses (a : Parser) : Parser → Step → Type 0 where
-    invalid : {b : Parser} {e : Diagnostic} → Parameter (next a) b (Err e) → Parentheses a b (Err e)
-    wrap : {x y b : Parser} {r : Step} → Parameter (next a) x (Ok tt) → Expected 22 x y r →
-        b ≡ elim r [ | Ok _ ↦ close (mark a) 197 y | Err _ ↦ y ] → Parentheses a b r
+pub data ParenthesesForm (child : Child) (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → child (next a) b (Err e) → ParenthesesForm child a b (Err e)
+    wrap : {x y b : Parser} {r : Step} → child (next a) x (Ok tt) → Expected 22 x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 197 y | Err _ ↦ y ] → ParenthesesForm child a b r
+
+abbrev pub Parentheses : Child
+Parentheses = ParenthesesForm Parameter
 
 open-group : {a b : Parser} {r : Step} → Group a b r → Parentheses a b r
 open-group {a} (missing-inner s d, children) =
@@ -40,10 +46,13 @@ group = (open-group, close-group)
 abbrev pub This : Parser → Parser → Step → Type 0
 This a b r = (d : ThisType (mark a) a b r) × Children (ThisCalls d)
 
-pub data Receiver (a : Parser) : Parser → Step → Type 0 where
-    simple : {b : Parser} → Emit 198 a b → ¬ (ts.Receiver b.token.kind b.line) → Receiver a b (Ok tt)
+pub data ReceiverForm (child : Child) (a : Parser) : Parser → Step → Type 0 where
+    simple : {b : Parser} → Emit 198 a b → ¬ (ts.Receiver b.token.kind b.line) → ReceiverForm child a b (Ok tt)
     predicate : {p x b : Parser} {r : Step} → Emit 198 a p → ts.Receiver p.token.kind p.line →
-        Parameter (next p) x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 183 x | Err _ ↦ x ] → Receiver a b r
+        child (next p) x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 183 x | Err _ ↦ x ] → ReceiverForm child a b r
+
+abbrev pub Receiver : Child
+Receiver = ReceiverForm Parameter
 
 subject : {a b : Parser} {r : Step} → This a b r → Receiver a b r
 subject (receiver d n, _) = simple d (grind only (n))
@@ -72,12 +81,15 @@ split {a} {p} =
 abbrev pub Question : Parser → Parser → Step → Type 0
 Question a b r = (d : Nullable (mark a) a b r) × Children (NullableCalls d)
 
-pub data Prefix (a : Parser) : Parser → Step → Type 0 where
-    empty : {b : Parser} {e : Diagnostic} → a.token.end ≤ a.token.start → Reject 1110 a b e → Prefix a b (Err e)
+pub data PrefixForm (child : Child) (a : Parser) : Parser → Step → Type 0 where
+    empty : {b : Parser} {e : Diagnostic} → a.token.end ≤ a.token.start → Reject 1110 a b e → PrefixForm child a b (Err e)
     unknown : {b : Parser} → a.token.start < a.token.end → ts.Stop (resume a).token.kind →
-        b ≡ close (mark a) 314 (resume a) → Prefix a b (Ok tt)
+        b ≡ close (mark a) 314 (resume a) → PrefixForm child a b (Ok tt)
     nullable : {x b : Parser} {r : Step} → a.token.start < a.token.end → ¬ (ts.Stop (resume a).token.kind) →
-        Parameter (resume a) x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 315 x | Err _ ↦ x ] → Prefix a b r
+        child (resume a) x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 315 x | Err _ ↦ x ] → PrefixForm child a b r
+
+abbrev pub Prefix : Child
+Prefix = PrefixForm Parameter
 
 read : {a b : Parser} {r : Step} → Question a b r → Prefix a b r
 read (empty-question short e, _) = empty short e

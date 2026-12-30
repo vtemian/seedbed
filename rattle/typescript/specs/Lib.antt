@@ -826,6 +826,8 @@ pub mod NamedCorrespondence
 pub mod NamedGrammarResult
 pub mod NamedSite
 pub mod GroupedType
+pub mod GroupedGrammar
+pub mod GroupedCorrespondence
 pub mod LiteralProduction
 pub mod AtomicProduction
 pub mod BaseProduction
