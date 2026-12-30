@@ -115,7 +115,7 @@ entity_name	composition	derivation=Modules.Entity,compiler=EntityFields.Named,gr
 parse_reference	composition	derivation=Modules.Reference,compiler=ReferenceAgreement.Meaning,choice=ReferenceResult.Result,grammar=ReferenceGrammarResult.Result	ReferenceDriver.total
 parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.OptionsMeaning,grammar=ImportOptionsResult.Result	AttributeDriver.options
 parse_template_type	composition	derivation=Links.TypeTemplate,compiler=TemplateTypeAgreement.Meaning,choice=TypeTemplateResult.Result	TemplateDriver.literal
-parse_tuple	composition	derivation=Links.Tuple,compiler=TupleAgreement.Meaning,choice=TupleResult.Result	TupleDriver.total
+parse_tuple	composition	derivation=Links.Tuple,compiler=TupleAgreement.Meaning,choice=TupleResult.Result,grammar=TupleGrammarResult.Result	TupleDriver.total
 parse_tuple_member	composition	derivation=Links.TupleMember,compiler=TupleAgreement.Item,choice=TupleMemberResult.Checked,grammar=TupleMemberGrammarResult.Result	TupleDriver.member
 parse_tuple_type	composition	derivation=Links.TupleValue,compiler=TupleAgreement.Element,choice=TupleElementResult.Result,grammar=TupleValueResult.Result	TupleValueDriver.total
 mapped_modifier	terminal	transition=Types.MappedModifier	MappedHeadDriver.modifier

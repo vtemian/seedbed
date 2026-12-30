@@ -248,6 +248,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',grammar=EnumResult.Result', '')), /Unlisted grammar clause enumeration grammar/)
   assert.throws(() => inventory(table.replace(',grammar=TupleValueResult.Result', '')), /Unlisted grammar clause parse_tuple_type grammar/)
   assert.throws(() => inventory(table.replace(',grammar=TupleMemberGrammarResult.Result', '')), /Unlisted grammar clause parse_tuple_member grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TupleGrammarResult.Result', '')), /Unlisted grammar clause parse_tuple grammar/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)

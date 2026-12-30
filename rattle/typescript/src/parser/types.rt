@@ -10,6 +10,7 @@ ghost { use Rattle.seedbed_typescript.specs.TupleValueResult as tuple_value };
 ghost { use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple_member };
 ghost { use Rattle.seedbed_typescript.specs.TupleMemberGrammarResult as tuple_named };
 ghost { use Rattle.seedbed_typescript.specs.TupleResult as tuple_result };
+ghost { use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple_grammar };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
@@ -1265,6 +1266,7 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
     ensures derivation { links.Tuple mark p.old p.new result }
     ensures choice { tuple_result.Result 256 mark p.old p.new result }
+    ensures grammar { tuple_grammar.Result 256 mark p.old p.new result }
     ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → tuple_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 190 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }

@@ -18,6 +18,7 @@ use Rattle.seedbed_typescript.specs.TupleValueResult as tuple-value
 use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
 use Rattle.seedbed_typescript.specs.TupleMemberGrammarResult as tuple-named
 use Rattle.seedbed_typescript.specs.TupleResult as tuple-result
+use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple-grammar
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix-test
@@ -474,6 +475,13 @@ pub object-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call 
 object-selection _ _ p _ r written eq =
     let d = rw eq at written in
     object-grammar.conclude {a = p.old} {b = p.new} {r = r} d.grammar
+
+pub tuple-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    tuple-grammar.Selection 256 m p.old p.new r
+tuple-selection _ _ p m r written =
+    tuple-grammar.select {m = m} {a = p.old} {b = p.new} {r = r} written.nested
 
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal
@@ -1220,6 +1228,26 @@ pub parser-types-parse_tuple-returns-clause-choice :
 parser-types-parse_tuple-returns-clause-choice known =
     let d = parser-types-parse_tuple-returns-clause-derivation known in
     tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar :
+    needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar-goal
+parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice known)
+
+pub parser-types-parse_tuple-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_tuple-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_tuple-returns-in_err-progress-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-in_err-progress-clause-choice known)
+
+pub parser-types-parse_tuple-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_tuple-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_tuple-returns-in_err-expect-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-in_err-expect-clause-choice known)
+
+pub parser-types-parse_tuple-returns-clause-grammar :
+    needs.parser-types-parse_tuple-returns-clause-grammar-goal
+parser-types-parse_tuple-returns-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-clause-choice known)
 
 pub parser-types-parse_template_type-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_template_type-returns-in_err-parse_type-clause-choice-goal
