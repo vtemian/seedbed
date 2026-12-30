@@ -1,5 +1,9 @@
 from Rattle.seedbed_rust.types use literal-Token as Token
-from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ, ◌<◌, ◌≡◌, ◌++◌
+from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ, ◌<◌, ◌≡◌, ◌++◌, ◌⊎◌
+
+abbrev pub ModuleStart : ℕ → ℕ → ℕ → Type 0
+ModuleStart scope first next =
+    scope ≡ 0 × ((first ≡ 44) ⊎ (first ≡ 58 × next ≡ 44))
 
 pub data Run : List Token → ℕ → Type 0 where
     empty : Run [] 0

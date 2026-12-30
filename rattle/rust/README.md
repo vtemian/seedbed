@@ -97,7 +97,7 @@ Every successful `parse_checked` result satisfies the
 diagnostic returns such as depth exhaustion. They assume adequate machine
 stack and heap. The comparison with rustc 1.96.0 tests Rust 2024 examples.
 Full grammar equivalence remains open. For example, rustc accepts
-`pub unsafe mod foo {}` and this parser currently rejects it.
+`trait X<T: > {}` and this parser currently rejects it.
 
 ## Let expressions in conditions
 
