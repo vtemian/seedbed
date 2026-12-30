@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod JsxElementCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.Goals use jsx-element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.JsxElementGrammar cap use Start, Name, arguments, Head, fragment, named,
+    head, End, interrupted, mismatch, closing, Match, exhausted, angle, bad-tag, bad-types, bad-attributes,
+    self-closing, bad-head, paired, calls
+use Rattle.seedbed_typescript.specs.JsxRules cap as local
+use Rattle.seedbed_typescript.specs.JsxTokens as tokens
+use Rattle.seedbed_typescript.specs.JsxAttributeCorrespondence cap as attr
+use Rattle.seedbed_typescript.specs.JsxChildrenCorrespondence cap as body
+
+start : (a p : Parser) → local.Start a p ↔ Start a p
+start a p =
+    let k = expect {k = 30} {a = enter a} {b = p} {r = Ok tt} in
+    (λ h. (h.0, k.0 h.1), λ h. (h.0, k.1 h.1))
+
+strip : {a : Parser} {i j loc : ℕ} {x : Parser} → local.Named a i j loc x → Name a i j loc x
+strip {a} d = (d.0, d.1, (start a d.0).0 d.2, d.3, d.4, d.5, d.6, d.7, d.9)
+
+fill : {a : Parser} {i j loc : ℕ} {x : Parser} → (n : Name a i j loc x) →
+    Children (arguments n.1 x) → local.Named a i j loc x
+fill {a} n kids = (n.0, n.1, (start a n.0).1 n.2, n.3, n.4, n.5, n.6, n.7,
+    (λ k. project (kids _ (k, refl))), n.8)
+
+forward : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → (d : local.Head a f i j loc p) →
+    (h : Head a f i j loc p) × head h ≡ local.HeadCalls d
+unfolding strip
+forward {a} {p = p} (local.fragment intro test flag i j loc) =
+    (fragment ((start a p).0 intro) test flag i j loc, refl)
+forward {a} (local.named {x} n flag attrs test) =
+    let t = attr.extract attrs in
+    (named {x = x} (strip {a = a} n) flag t.0 test, rw t.1 refl)
+
+back : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → (h : Head a f i j loc p) →
+    Children (head h) → (d : local.Head a f i j loc p) × local.HeadCalls d ≡ head h
+unfolding fill
+back {a} {p = p} (fragment intro test flag i j loc) _ =
+    (local.fragment ((start a p).1 intro) test flag i j loc, refl)
+back {a} (named {x} n flag attrs test) kids =
+    let t = attr.restore attrs (λ g k. kids g (inr k)) in
+    (local.named {x = x} (fill {a = a} n (λ g k. kids g (inl k))) flag t.0 test, rw t.1 refl)
+
+finish : {a y b : Parser} {f : Bool} {i j : ℕ} {u r : Step} →
+    tokens.Finish a f i j y u b r → End a f i j y u b r
+finish tokens.child-failed = interrupted
+finish (tokens.close-failed d) = mismatch d
+finish (tokens.closing {z} {w} {r = r} d right out) =
+    closing {z = z} {w = w} d ((expect {k = 32} {a = z} {b = w} {r = r}).0 right) out
+
+end-back : {a y b : Parser} {f : Bool} {i j : ℕ} {u r : Step} →
+    End a f i j y u b r → tokens.Finish a f i j y u b r
+end-back interrupted = tokens.child-failed
+end-back (mismatch d) = tokens.close-failed d
+end-back (closing {z} {w} {r = r} d right out) =
+    tokens.closing {z = z} {w = w} d ((expect {k = 32} {a = z} {b = w} {r = r}).1 right) out
+
+pub extract : {a b : Parser} {r : Step} →
+    (d : local.Element a b r) → (h : Match a b r) × calls h ≡ local.JsxElementCalls d
+unfolding strip
+extract (local.depth limit err) = (exhausted limit err.0 err.1, refl)
+extract {a} {b} (local.angle {e = e} lt err) =
+    (angle lt ((expect {k = 30} {a = enter a} {b = b} {r = Err e}).0 err), refl)
+extract {a} (local.bad-tag {p} intro test err) = (bad-tag {p = p} ((start a p).0 intro) test err, refl)
+extract {a} (local.bad-types {p} {x} {err = e} intro test tag lt _ answer) =
+    (bad-types {p = p} {x = x} {err = e} ((start a p).0 intro) test tag lt answer, refl)
+extract {a} (local.bad-attributes {i} {j} {loc} {x} n attrs answer) =
+    let t = attr.extract attrs in
+    (bad-attributes {i = i} {j = j} {loc = loc} {x = x} (strip {a = a} n) t.0 answer, rw t.1 refl)
+extract {a} {r = r} (local.self-closing {i} {j} {loc} {x} {p} {q} {z} n attrs slash right out) =
+    let t = attr.extract attrs in
+    (self-closing {i = i} {j = j} {loc = loc} {x = x} {p = p} {q = q} {z = z} (strip {a = a} n) t.0
+        ((expect {k = 44} {a = p} {b = q} {r = Ok tt}).0 slash)
+        ((expect {k = 32} {a = q} {b = z} {r = r}).0 right) out, rw t.1 refl)
+extract {b = b} (local.bad-head {q = q} {e = e} d err) =
+    let h = forward d in (bad-head h.0 ((expect {k = 32} {a = q} {b = b} {r = Err e}).0 err), h.1)
+extract (local.paired-element {q = q} {x = x} d right out k end) =
+    let h = forward d in let t = body.extract k in
+    (paired {x = x} h.0 ((expect {k = 32} {a = q} {b = x} {r = Ok tt}).0 right) out t.0 (finish end),
+        rw (h.1, t.1) refl)
+
+pub replay : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) → Run (jsx-element a b r)
+unfolding fill
+replay (exhausted limit eq err) kids = node (local.depth limit (eq, err)) kids
+replay {a} {b} (angle {e = e} lt err) kids =
+    node (local.angle lt ((expect {k = 30} {a = enter a} {b = b} {r = Err e}).1 err)) kids
+replay {a} (bad-tag {p} intro test err) kids = node (local.bad-tag {p = p} ((start a p).1 intro) test err) kids
+replay {a} (bad-types {p} {x} {err = e} intro test tag lt answer) kids =
+    node (local.bad-types {p = p} {x = x} {err = e} ((start a p).1 intro) test tag lt (project (kids _ refl)) answer) kids
+replay {a} (bad-attributes {i} {j} {loc} {x} n attrs answer) kids =
+    let t = attr.restore attrs (λ g k. kids g (inr k)) in
+    node (local.bad-attributes {i = i} {j = j} {loc = loc} {x = x}
+        (fill {a = a} n (λ g k. kids g (inl k))) t.0 answer) (rw t.1 kids)
+replay {a} {r = r} (self-closing {i} {j} {loc} {x} {p} {q} {z} n attrs slash right out) kids =
+    let t = attr.restore attrs (λ g k. kids g (inr k)) in
+    node (local.self-closing {i = i} {j = j} {loc = loc} {x = x} {p = p} {q = q} {z = z}
+        (fill {a = a} n (λ g k. kids g (inl k))) t.0
+        ((expect {k = 44} {a = p} {b = q} {r = Ok tt}).1 slash)
+        ((expect {k = 32} {a = q} {b = z} {r = r}).1 right) out) (rw t.1 kids)
+replay {b = b} (bad-head {q = q} {e = e} h err) kids =
+    let d = back h kids in node (local.bad-head d.0 ((expect {k = 32} {a = q} {b = b} {r = Err e}).1 err)) (rw d.1 kids)
+replay {a} (paired {i} {j} {loc} {f} {q} {x} h right out k end) kids =
+    let d = back h (λ g n. kids g (inl n)) in
+    let t = body.restore (cond f a.end loc, i, j) f k (λ g n. kids g (inr n)) in
+    node (local.paired-element {x = x} d.0 ((expect {k = 32} {a = q} {b = x} {r = Ok tt}).1 right)
+        out t.0 (end-back end)) (rw (d.1, t.1) kids)

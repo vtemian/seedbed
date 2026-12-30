@@ -717,6 +717,8 @@ pub mod JsxAttributeGrammar
 pub mod JsxAttributeCorrespondence
 pub mod JsxChildrenGrammar
 pub mod JsxChildrenCorrespondence
+pub mod JsxElementGrammar
+pub mod JsxElementCorrespondence
 pub mod TailDriver
 pub mod AccessNameProof
 pub mod SuffixDriver

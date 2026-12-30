@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, length, ◌+◌, ◌≡◌, ◌<◌, ◌≤◌
+mod JsxElementGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, close, depth-limit
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty, type-arguments
+from Rattle.seedbed_typescript.specs.Prediction use TagAngle
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.JsxTokens use TagName, ClosingName, ArgumentError, leave, unclosed, complete
+from Rattle.seedbed_typescript.specs.JsxOpeningError use Diagnosis
+use Rattle.seedbed_typescript.specs.JsxAttributeGrammar cap as attr
+use Rattle.seedbed_typescript.specs.JsxChildrenGrammar cap as kids
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a p = a.depth < cap × Expected 30 (enter a) p (Ok tt)
+
+abbrev pub Name : Parser → ℕ → ℕ → ℕ → Parser → Type 0
+Name a first last loc x =
+    (p y : Parser) × Start a p × ¬ (p.token.kind ≡ 32) × first ≡ length p.nodes × loc ≡ p.token.start ×
+    TagName true p y (Ok tt) × last ≡ length y.nodes × (¬ (TagAngle y) → x ≡ y)
+
+abbrev pub arguments : Parser → Parser → Calls
+arguments y x = provided (TagAngle y) (λ _. one (type-arguments y x (Ok tt)))
+
+pub data Head (a : Parser) (f : Bool) (i j loc : ℕ) : Parser → Type 0 where
+    fragment : {p : Parser} → Start a p → p.token.kind ≡ 32 → f ≡ true →
+        i ≡ length p.nodes → j ≡ i → loc ≡ p.token.start → Head a f i j loc p
+    named : {x q : Parser} → Name a i j loc x → f ≡ false → attr.Attributes x q (Ok tt) →
+        ¬ (q.token.kind ≡ 44) → Head a f i j loc q
+
+abbrev pub head : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → Head a f i j loc p → Calls
+head (fragment _ _ _ _ _ _) = empty
+head (named {x} n _ attrs _) = both (arguments n.1 x) (attr.calls attrs)
+
+pub data End (a : Parser) (f : Bool) (i j : ℕ) (y : Parser) : Step → Parser → Step → Type 0 where
+    interrupted : {e : Diagnostic} → End a f i j y (Err e) y (Err e)
+    mismatch : {b : Parser} {e : Diagnostic} → ClosingName f i j y b (Err e) → End a f i j y (Ok tt) b (Err e)
+    closing : {z w b : Parser} {r : Step} → ClosingName f i j y z (Ok tt) → Expected 32 z w r →
+        b ≡ elim r [ | Err _ ↦ w | Ok _ ↦ complete a f y w ] → End a f i j y (Ok tt) b r
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    exhausted : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Match a b (Err e)
+    angle : {b : Parser} {e : Diagnostic} → a.depth < cap → Expected 30 (enter a) b (Err e) → Match a b (Err e)
+    bad-tag : {p b : Parser} {e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p b (Err e) →
+        Match a b (Err e)
+    bad-types : {p x b : Parser} {err e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) →
+        TagName true p x (Ok tt) → TagAngle x → ArgumentError p.token.start b err e → Match a b (Err e)
+    bad-attributes : {i j loc : ℕ} {x b : Parser} {err e : Diagnostic} → Name a i j loc x →
+        attr.Attributes x b (Err err) → Diagnosis loc (mark a) (a.depth + 1) b err e → Match a b (Err e)
+    self-closing : {i j loc : ℕ} {x p q z b : Parser} {r : Step} → Name a i j loc x →
+        attr.Attributes x p (Ok tt) → Expected 44 p q (Ok tt) → Expected 32 q z r →
+        b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ leave (close (mark a) 286 z) ] → Match a b r
+    bad-head : {i j loc : ℕ} {f : Bool} {q b : Parser} {e : Diagnostic} → Head a f i j loc q →
+        Expected 32 q b (Err e) → Match a b (Err e)
+    paired : {i j loc : ℕ} {f : Bool} {q x p y b : Parser} {u r : Step} → Head a f i j loc q →
+        Expected 32 q x (Ok tt) → p ≡ close (mark a) (cond f 290 287) x →
+        kids.Kids (unclosed (cond f a.end loc) f, i, j) p y u → End a f i j y u b r → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (exhausted _ _ _) = empty
+calls (angle _ _) = empty
+calls (bad-tag _ _ _) = empty
+calls (bad-types {x} {b} {err} _ _ _ _ _) = one (type-arguments x b (Err err))
+calls (bad-attributes {x} n attrs _) = both (arguments n.1 x) (attr.calls attrs)
+calls (self-closing {x} n attrs _ _ _) = both (arguments n.1 x) (attr.calls attrs)
+calls (bad-head h _) = head h
+calls (paired h _ _ d _) = both (head h) (kids.calls d)
