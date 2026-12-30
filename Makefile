@@ -1,6 +1,7 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
 ORACLE_VERSION := $(shell cat tools/python-oracle-version)
+PHP_INVENTORY := $(addprefix crates/seedbed_php/grammar/,symbols.tsv productions.tsv NOTICE)
 LOCAL_PYTHON := $(wildcard .tools/python/cpython-$(ORACLE_VERSION)-*/bin/python3.14)
 PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 
@@ -31,7 +32,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage
 .PHONY: translate-css verify-css verify-css-translation css-tools css-tokens
-.PHONY: php-grammar translate-php verify-php verify-php-translation
+.PHONY: php-inventory php-reference php-grammar translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -52,6 +53,7 @@ test:
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
 	PYTHONPATH=tools $(PYTHON) -m unittest discover -s tools/perf
+	$(PYTHON) -m unittest discover -s tools/php
 	$(PYTHON) -m unittest discover -s tools/rust
 	$(PYTHON) -m unittest discover -s tools/typescript
 	node tools/typescript/probe_audit.mjs
@@ -64,7 +66,16 @@ core:
 grammar: ts-grammar rust-grammar php-grammar
 	$(PYTHON) tools/check_grammar.py
 
+php-inventory:
+	$(PYTHON) tools/php/inventory.py --write "$(PHP_SOURCE)"
+
+php-reference:
+	$(PYTHON) tools/php/inventory.py --compare "$(PHP_SOURCE)"
+
 php-grammar:
+	git ls-files --error-unmatch -- $(PHP_INVENTORY)
+	git diff --exit-code -- $(PHP_INVENTORY)
+	$(PYTHON) tools/php/inventory.py
 	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
 generate: ts-generate

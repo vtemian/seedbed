@@ -20,6 +20,12 @@
 | Initial file parser | [Byte length at EOF and encoded derivations](../lean/Spec/PHP/File.lean) | `initial::parser::parse` | [Exact result for all bytes, decoded tree iff derivable, exclusion on error and both mixed trees](../lean/Proofs/PHP/File.lean) | 73,989 Bison trees, four shared errors, two unary plus differences and a long chain |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
+The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
+productions including artificial acceptance, 49 empty rules, 185 terminal slots
+and 189 nonterminals. Four rules override precedence. The inventory is a
+reference for coverage. Full Lean derivations, parser implementations, proofs
+and positive or negative witnesses for these rules remain open.
+
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
 terminals. Products can occur inside sums. A sum cannot be a product operand.
 A literal semicolon before a closing tag leaves an empty statement. A closing tag
