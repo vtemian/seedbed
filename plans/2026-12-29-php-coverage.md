@@ -8,7 +8,8 @@
 | Closing tags | `?>` followed by at most one CRLF, CR or LF | `closing_width` | [Exact lookahead, newline width, tag width and progress](../lean/Proofs/PHP/Boundaries.lean) | All two-byte inputs and all two-byte suffixes, truncated input and maximum offset |
 | Opening tags | Long and echo openings, short tags off | `opening` | [Exact kind, width, separator and progress](../lean/Proofs/PHP/Opening.lean) | All eight capitalizations, all separator bytes, truncations, echo and short tags |
 | HTML | Longest prefix without an opening | `html_end` | [Termination, exact span, uniqueness and progress](../lean/Proofs/PHP/Html.lean) | All two-byte prefixes before an echo tag and a truncated long tag, offsets and near misses |
-| Initial scanner | Whitespace, echo, single digits, plus, star, semicolon, EOF | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
+| Script whitespace | Space, tab, CR and LF | `whitespace_end` | [Exact longest run, termination and progress](../lean/Proofs/PHP/Whitespace.lean) | All two-byte prefixes, vertical tab, form feed, EOF and maximum offset |
+| Initial scanner | Echo, single digits, plus, star, semicolon, EOF | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
 | Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
 | Full scanner, grammar and checks | Open | Open | Open | Open |
 
@@ -40,6 +41,12 @@ The HTML tests put each possible two-byte prefix before `<?=` and `<?ph`. In a
 separate probe PHP 8.5.3 returned those same HTML spans with `<?=0?>` and `<?ph`
 in both modes. The Rust scan returns the original offset for an immediate opening,
 EOF or a position beyond EOF. It advances on nonempty HTML.
+
+The whitespace probe put each possible byte pair and a line feed after `<?=0;`.
+In all 65,536 raw streams the next token was whitespace exactly when the prefix
+started with space, tab, CR or LF. Each such token covered the maximal run. Six
+accepted files with whitespace on both sides of `0;` agreed in both PHP modes.
+Rust unit tests check the endpoint at a nonzero offset for all the same byte pairs.
 
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each

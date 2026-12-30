@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace seedbed_php
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 8:0-14:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 10:0-16:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -175,5 +175,41 @@ partial_fixpoint
 def tags.html_end
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   tags.html_end_loop source pos
+
+/-- [seedbed_php::whitespace::space]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 1:0-3:1 -/
+def whitespace.space (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 32#uscalar => ok true
+  | 9#uscalar => ok true
+  | 10#uscalar => ok true
+  | 13#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_php::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 7:4-12:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← whitespace.space i1
+    if b
+    then let pos1 ← pos + 1#usize
+         whitespace.whitespace_end_loop source pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 6:0-14:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop source pos
 
 end seedbed_php

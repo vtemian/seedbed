@@ -1,8 +1,10 @@
 #![no_std]
 
 mod tags;
+mod whitespace;
 
 pub use crate::tags::{Opening, closing_width, html_end, opening};
+pub use crate::whitespace::whitespace_end;
 
 #[must_use]
 pub fn read_byte(source: &[u8], pos: usize) -> Option<u8> {

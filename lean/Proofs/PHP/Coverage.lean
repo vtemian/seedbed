@@ -1,4 +1,5 @@
 import Proofs.PHP.Html
+import Proofs.PHP.Whitespace
 import Spec.PHP.Examples
 open Aeneas Aeneas.Std Result
 
@@ -39,6 +40,14 @@ theorem coverage.html_end : ∀ (src : Slice U8) (pos : Usize),
     tags.html_end src pos ⦃ r => r.val = Spec.PHP.htmlEnd (specSource src) pos.val ⦄ :=
   @tags.html_end_spec
 
+theorem coverage.space : ∀ (b : U8),
+    whitespace.space b ⦃ r => r = Spec.PHP.space b.val ⦄ :=
+  @whitespace.space_spec
+
+theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.whitespace_end src pos ⦃ r => r.val = Spec.PHP.whitespaceEnd (specSource src) pos.val ⦄ :=
+  @whitespace.whitespace_end_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -59,7 +68,9 @@ run_cmd do
       (``tags.php_word, ``coverage.php_word, `Proofs.PHP.Opening),
       (``tags.tag_gap, ``coverage.tag_gap, `Proofs.PHP.Opening),
       (``tags.opening, ``coverage.opening, `Proofs.PHP.Opening),
-      (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html)] do
+      (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html),
+      (``whitespace.space, ``coverage.space, `Proofs.PHP.Whitespace),
+      (``whitespace.whitespace_end, ``coverage.whitespace_end, `Proofs.PHP.Whitespace)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedPHP.Funs
     checkModule proof origin
@@ -70,7 +81,8 @@ run_cmd do
       throwError "Incorrect witness for {proof}"
     checkProof witness
   for decl in [``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
-      ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique] do
+      ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
+      ``whitespace.whitespace_end_progress] do
     checkProof decl
 
 end seedbed_php
