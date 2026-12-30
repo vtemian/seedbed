@@ -13,6 +13,7 @@ use crate::token::{Token, TokenKind};
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
 
 ghost { use Rattle.seedbed_python.specs.StringContent as content };
+ghost { use Rattle.seedbed_python.specs.StringContext as context };
 ghost { use Rattle.seedbed_python.specs.StringPairs as pairs };
 
 #[derive(Clone, Copy)]
@@ -144,12 +145,16 @@ fn plain_is_empty(source: &[u8], range: TextRange) -> bool {
 }
 
 #[total]
-fn is_string_start(kind: TokenKind) -> bool {
+fn is_string_start(kind: TokenKind) -> bool
+    ensures exact { result ≡ context.starts kind }
+{
     PartialEq::eq(&kind, &TokenKind::FstringStart) || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
 #[total]
-fn is_string_end(kind: TokenKind) -> bool {
+fn is_string_end(kind: TokenKind) -> bool
+    ensures exact { result ≡ context.ends kind }
+{
     PartialEq::eq(&kind, &TokenKind::FstringEnd) || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 

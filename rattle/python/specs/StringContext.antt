@@ -1,0 +1,124 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, FstringStart, TstringStart, FstringEnd, TstringEnd
+from Rattle.seedbed_python.specs.AstSpans use tokenSpan
+from Rattle.seedbed_python.specs.ParserInput use eof
+from Rattle.seedbed_python.specs.StringPrefix use raw
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, eqb, false, leb, length, ltb, true, ℕ, refl,
+    ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use
+    get_elem?, get_elem?-eq-get_or, get_or, get_or-append, get_or-append_right, length-append
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev pub starts : Kind → Bool
+starts FstringStart = true
+starts TstringStart = true
+starts _ = false
+
+abbrev pub ends : Kind → Bool
+ends FstringEnd = true
+ends TstringEnd = true
+ends _ = false
+
+pub disjoint : (k : Kind) → starts k ≡ true → ends k ≡ false
+disjoint k start = grind only start
+
+mod _ (xs : List Token) where
+  unfoldable pub depth : List ℕ → ℕ → ℕ → Bool
+  depth _ zero _ = false
+  depth src (suc i) d = elim (get_elem? xs i) [
+    | None ↦ false
+    | Some t ↦ cond (ends t.kind) (depth src i (d + 1))
+        (cond (starts t.kind) (cond (eqb d 0) (raw src t.range) (depth src i (d - 1))) (depth src i d))
+  ]
+
+  abbrev pub enclosingRaw : List ℕ → ℕ → Bool
+  enclosingRaw src i = depth src i 0
+
+  abbrev pub lookup : List ℕ → ℕ → ℕ → Bool
+  lookup src top d = cond (eqb top 0) false
+      (cond (eqb d 0) (raw src (tokenSpan xs (top - 1))) (depth src (top - 1) (d - 1)))
+
+  abbrev pub Opener : ℕ → ℕ → Type 0
+  Opener i top = top ≤ i × ((src : List ℕ) (d : ℕ) → depth src i d ≡ lookup src top d)
+
+  abbrev pub Indexed : List ℕ → Type 0
+  Indexed ys = (i : ℕ) → i < length ys → Opener i (get_or ys i 0)
+
+  pub initial : Opener 0 0
+  unfolding depth
+  initial = (grind, λ _ _. refl)
+
+  pub push : (ys : List ℕ) (top : ℕ) → Indexed ys → Opener (length ys) top → Indexed (ys ++ [ top ])
+  push ys top indexed valid i inside =
+      let earlier : (i < length ys) ⊎ (length ys ≤ i) = grind in
+      elim earlier [
+        | inl prev ↦ grind only (indexed i prev, get_or-append ys [ top ] 0 i, prev)
+        | inr last ↦ grind only (valid, length-append ys [ top ], inside, last,
+            get_or-append_right ys [ top ] 0 (length ys) grind)
+      ]
+
+  abbrev pub advance : List ℕ → ℕ → ℕ → Kind → ℕ
+  advance ys i top k = cond (starts k) (i + 1)
+      (cond (ends k && ltb 0 top) (get_or ys (top - 1) 0) top)
+
+  pub next : (ys : List ℕ) (i top : ℕ) (t : Token) → get_elem? xs i ≡ Some t →
+      i ≤ length ys → Indexed ys → Opener i top → Opener (suc i) (advance ys i top t.kind)
+  unfolding depth
+  next ys i top t read room indexed h =
+      let prev = indexed (top - 1) in
+      (grind only (h.0, room, prev),
+       λ src d.
+         let pop : 0 < top → depth src i (d + 1) ≡ lookup src (get_or ys (top - 1) 0) d =
+               λ pos. let old = prev (grind only (h.0, room, pos)) in
+                 grind only (h.1 src (d + 1), old.1 src d, pos) in
+         let cases : (ends t.kind ≡ true) ⊎ (ends t.kind ≡ false) = grind in
+         elim cases [
+           | inl closed ↦ grind only (read, closed, disjoint t.kind, pop, h.1 src (d + 1))
+           | inr other ↦ grind only (read, other, h.1 src d)
+         ])
+
+  unfoldable pub build : ℕ → List ℕ × ℕ
+  build zero = ([], 0)
+  build (suc i) =
+      let old = build i in
+      let ys = old.0 ++ [ old.1 ] in
+      (ys, advance ys i old.1 (get_or xs i (eof 0)).kind)
+
+  abbrev pub table : List ℕ
+  table = (build (length xs)).0
+
+  pub built : (i : ℕ) → i ≤ length xs →
+      let b = build i in length b.0 ≡ i × Indexed b.0 × Opener i b.1
+  unfolding build
+  built zero _ = (refl, λ _ h. absurd (grind only h), initial)
+  built (suc i) inside =
+      let b = build i in
+      let h = built i (grind only inside) in
+      let ys = b.0 ++ [ b.1 ] in
+      let more = push b.0 b.1 h.1 (grind only (h.0, h.2)) in
+      let size : length ys ≡ suc i = grind only (h.0, length-append b.0 [ b.1 ]) in
+      let t = get_or xs i (eof 0) in
+      let read : get_elem? xs i ≡ Some t = get_elem?-eq-get_or xs (eof 0) (grind only inside) in
+      (size, more, next ys i b.1 t read (grind only size) more h.2)
+
+  abbrev pub Valid : List ℕ → Type 0
+  Valid ys = 0 < length ys → ys ≡ table
+
+  abbrev pub cached : List ℕ → List ℕ → ℕ → Bool
+  cached src ys i =
+      let top = get_or ys i 0 in
+      cond (ltb i (length ys)) (cond (ltb 0 top && leb top (length xs))
+          (raw src (tokenSpan xs (top - 1))) false) (enclosingRaw src i)
+
+  pub correct : (src ys : List ℕ) (i : ℕ) → Valid ys → cached src ys i ≡ enclosingRaw src i
+  correct src ys i valid =
+      let complete = built (length xs) grind in
+      let agree : i < length ys → Opener i (get_or ys i 0) =
+            λ hit. let eq = valid (grind only hit) in
+              grind only (eq, complete.1 i, hit) in
+      let found : i < length ys → cached src ys i ≡ enclosingRaw src i =
+            λ hit. let h = agree hit in
+              grind only (h.0, h.1 src 0, hit, complete.0, valid) in
+      grind only found

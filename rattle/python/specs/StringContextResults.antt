@@ -1,0 +1,74 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, FstringStart, TstringStart, FstringEnd, TstringEnd, Name, Colon
+from Rattle.seedbed_python.specs.StringContext use
+    depth, enclosingRaw, cached, starts, ends, table, build, built, Indexed, Valid
+from Rattle.seedbed_python.specs.StringPrefix use raw, scan, contains
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, eqb, false, leb, length, true, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_elem?, get_elem?-eq-none
+from std.List use [], ◌∷◌
+
+mod _ (xs : List Token) where
+  unfoldable pub search : List ℕ → ℕ → ℕ → ℕ → Bool
+  search _ zero _ _ = false
+  search _ (suc _) zero _ = false
+  search src (suc fuel) (suc i) d = cond (leb (suc i) (length xs)) (elim (get_elem? xs i) [
+    | None ↦ false
+    | Some t ↦ cond (ends t.kind) (search src fuel i (d + 1))
+        (cond (starts t.kind) (cond (eqb d 0) (raw src t.range) (search src fuel i (d - 1)))
+            (search src fuel i d))
+  ]) false
+
+  pub agree : (src : List ℕ) (fuel i d : ℕ) → i ≤ fuel → search src fuel i d ≡ depth xs src i d
+  unfolding search depth
+  agree src zero zero _ _ = refl
+  agree src zero (suc i) _ enough = absurd (grind only enough)
+  agree src (suc fuel) zero _ _ = refl
+  agree src (suc fuel) (suc i) d enough =
+      let same = agree src fuel i in
+      let smaller : i ≤ fuel = grind only enough in
+      let cases : (get_elem? xs i ≡ None) ⊎ ((t : Token) × (get_elem? xs i ≡ Some t)) =
+            elim (get_elem? xs i) as (λ a. (a ≡ None) ⊎ ((t : Token) × (a ≡ Some t))) [
+              | None ↦ inl refl
+              | Some t ↦ inr (t, refl)
+            ] in
+      elim cases [
+        | inl missed ↦ grind only missed
+        | inr hit ↦ grind only (hit.1, get_elem?-eq-none xs {n = i},
+            same d smaller, same (d + 1) smaller, same (d - 1) smaller)
+      ]
+
+  pub complete : length (table xs) ≡ length xs × Indexed xs (table xs) × Valid xs (table xs)
+  complete =
+      let h = built xs (length xs) grind in
+      (h.0, h.1, λ _. refl)
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev nested : List Token
+nested = [ tok FstringStart 0 3, tok Name 3 4, tok TstringStart 4 6, tok Colon 6 7,
+    tok TstringEnd 7 8, tok Colon 8 9, tok FstringEnd 9 10, tok Name 10 11 ]
+
+pub positions : table nested ≡ [ 0, 1, 1, 3, 3, 1, 1, 0 ]
+unfolding build
+positions = refl
+
+pub flags :
+    let src = [ 82, 102, 34, 120, 116, 34, 58, 34, 58, 34, 120 ] in
+    enclosingRaw nested src 2 ≡ true × enclosingRaw nested src 3 ≡ false ×
+    depth nested src 3 1 ≡ true × enclosingRaw nested src 5 ≡ true ×
+    enclosingRaw nested src 7 ≡ false × cached nested src (table nested) 5 ≡ true ×
+    cached nested src [] 5 ≡ true × cached nested src (table nested) 12 ≡ false
+unfolding depth build scan contains
+flags = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub unmatched :
+    let xs = [ tok FstringEnd 0 1, tok TstringStart 1 4, tok Name 4 5 ] in
+    let src = [ 34, 114, 116, 34, 120 ] in
+    table xs ≡ [ 0, 0, 2 ] × enclosingRaw xs src 1 ≡ false ×
+    enclosingRaw xs src 3 ≡ true × enclosingRaw xs src 4 ≡ false
+unfolding depth build scan contains
+unmatched = (refl, refl, refl, refl)
