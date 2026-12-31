@@ -2,16 +2,18 @@ from Prim.Native.Nat use zero, suc
 from Rattle.core.specs.Text.Char use is_ascii_digit
 from Rattle.seedbed_python.types use
     token-Token as Token, error-ParseError as Error, Number, InvalidSyntax, TooDeep, TooLarge,
-    Comment, ByteOrderMark, NonLogicalNewline
+    Comment, ByteOrderMark, NonLogicalNewline, Exclamation
 from Rattle.seedbed_python.specs.DigitCheck use run, failure, success
+from Rattle.seedbed_python.specs.CheckWalk use Priority, early
+from Rattle.seedbed_python.specs.TokenScan use scan
 from Rattle.seedbed_python.specs.IntDigits use count, short_span, TooLong, Valid, First
 from Rattle.seedbed_python.specs.CheckResult use
     Out, Rejected, SyntaxOnly, Oversized, digit_rejection, follow
 from RattleGenerated.Prelude use
-    List, ℕ, Ok, Err, true, refl, inl, ◌≡◌, ◌≤◌, ◌<◌
+    List, ℕ, Ok, Err, true, refl, inl, length, ◌≡◌, ◌≤◌, ◌<◌, ◌+◌
 from native.List use replicate, get_or, get_or-replicate
-from std.List use [], ◌∷◌
-from std.Path use sym
+from std.List use [], ◌∷◌, filter_map
+from std.Path use sym, ◌∙◌
 
 abbrev ones : ℕ → List ℕ
 ones n = replicate n 49
@@ -67,3 +69,25 @@ excess n over =
 pub boundary : run (ones 4300) (sample 4300) ≡ Ok tt
 boundary = sym (success (ones 4300) (sample 4300)
     (λ j low t seen hit. absurd (grind only (low, seen, hit.0, hit, at_limit))))
+
+pub number_only : (n : ℕ) → early (ones n) (sample n) ≡ run (ones n) (sample n)
+unfolding scan filter_map
+number_only n = refl
+
+pub accepted_boundary : early (ones 4300) (sample 4300) ≡ Ok tt
+accepted_boundary = number_only 4300 ∙ boundary
+
+pub public_excess : (out : Out) → Priority (ones 4301) (sample 4301) out → out ≡ Err (InvalidSyntax 0)
+public_excess out h = h (InvalidSyntax 0) (number_only 4301 ∙ excess 4301 grind)
+
+abbrev trailing_bang : ℕ → List Token
+trailing_bang n = [ number n, record { kind = Exclamation; range = record { start = n; end = n + 1 } } ]
+
+pub conversion_before_digits : (s : List ℕ) (n : ℕ) (out : Out) → TooLong s (number n) →
+    Priority s (trailing_bang n) out →
+    (run s (trailing_bang n) ≡ Err (InvalidSyntax 0)) × out ≡ Err (InvalidSyntax (length s))
+unfolding scan filter_map
+conversion_before_digits s n out bad h =
+    (sym (failure s (trailing_bang n) (InvalidSyntax 0)
+        (0, number n, grind, refl, λ j low. absurd (grind only low), bad, refl)),
+     h (InvalidSyntax (length s)) refl)

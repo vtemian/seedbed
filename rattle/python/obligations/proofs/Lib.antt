@@ -7,6 +7,7 @@ from Rattle.python_obligations.crate.needs use
     checks-returns-clause-conversion-goal,
     checks-returns-clause-mixed-goal, checks-returns-clause-next_conversion-goal,
     checks-returns-clause-escape-goal, checks-returns-clause-next_escape-goal,
+    checks-returns-clause-literals-goal, checks-returns-clause-next_digits-goal,
     rule-returns-clause-keywords-goal,
     rule-returns-clause-generated-goal,
     rule-returns-clause-eventual-goal,
@@ -35,7 +36,7 @@ from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
 from Rattle.seedbed_python.specs.CheckResult use digit_rejection, rejects
-from Rattle.seedbed_python.specs.CheckWalk use mixed_first, conversion_next, escape_third
+from Rattle.seedbed_python.specs.CheckWalk use mixed_first, conversion_next, escape_third, digits_last, literal_error
 use Rattle.seedbed_python.specs.ConversionCheck as conversions
 use Rattle.seedbed_python.specs.EscapeCheck as escapes
 from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
@@ -72,6 +73,14 @@ checks-returns-clause-conversion known bad =
 pub checks-returns-clause-mixed {𝓁} : checks-returns-clause-mixed-goal {𝓁}
 checks-returns-clause-mixed known =
     mixed_first known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-literals {𝓁} : checks-returns-clause-literals-goal {𝓁}
+checks-returns-clause-literals known =
+    literal_error known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-next_digits {𝓁} : checks-returns-clause-next_digits-goal {𝓁}
+checks-returns-clause-next_digits known =
+    digits_last known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
 
 pub checks-returns-clause-next_conversion {𝓁} : checks-returns-clause-next_conversion-goal {𝓁}
 checks-returns-clause-next_conversion known =

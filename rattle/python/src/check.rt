@@ -376,6 +376,7 @@ fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 
 #[total]
 fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures literals { result ≡ check_walk.early source.now tokens.now }
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
     ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }

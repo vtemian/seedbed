@@ -198,6 +198,7 @@ from Rattle.seedbed_python.crate.needs use
     check-string_prefix-loop-pos-init-goal, check-string_prefix-loop-pos-preserved-goal,
     check-string_prefix-returns-clause-flags-goal,
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
+    check-check_tokens-returns-in-Ok-clause-priority-goal,
     check-hex_run-loop-offset-init-goal, check-hex_run-loop-offset-preserved-goal,
     check-hex_run-returns-then-not-is_hex_digit-clause-digits-goal, check-hex_run-returns-clause-digits-goal,
     check-unicode_edge-returns-clause-edge-goal,
@@ -743,6 +744,15 @@ pub check-check_escapes-returns-clause-escapes {𝓁} : check-check_escapes-retu
 check-check_escapes-returns-clause-escapes known =
     escape_traversal.done known.args.source.now known.args.tokens.now _
         known.loop-index.index known.loop-index.nest known.loop-index.invariant.1 (grind default_tactic)
+
+pub check-check_tokens-returns-in-Ok-clause-priority {𝓁} : check-check_tokens-returns-in-Ok-clause-priority-goal {𝓁}
+check-check_tokens-returns-in-Ok-clause-priority known e err =
+    let ok = check_walk.accepted_all known.args.source.now known.args.tokens.now
+        (known.check_stream.ensures.mixed (grind default_tactic))
+        (known.check_stream.ensures.conversion (grind default_tactic))
+        (known.check_stream.ensures.escapes (grind default_tactic))
+        (known.check_stream.ensures.digit_limit (grind default_tactic)) in
+    sym ok ∙ err
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =

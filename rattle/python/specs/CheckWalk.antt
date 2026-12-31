@@ -4,7 +4,9 @@ from Rattle.seedbed_python.types use
     token-TokenKind as Kind, check-Run as Run, check-Nest as Nest, String, Name, InvalidSyntax,
     FstringMiddle, TstringMiddle
 from Rattle.seedbed_python.specs.ParserInput use filtered
-from Rattle.seedbed_python.specs.CheckResult use Out, follow, Rejected, reject_if
+from Rattle.seedbed_python.specs.CheckResult use Out, follow, Rejected, reject_if, Oversized
+from Rattle.seedbed_python.specs.IntDigits use First, Valid
+use Rattle.seedbed_python.specs.DigitCheck as digits
 from Rattle.seedbed_python.specs.CheckPrefix use read as read_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed
 use Rattle.seedbed_python.specs.ConversionCheck as conversions
@@ -15,6 +17,7 @@ use Rattle.seedbed_python.specs.EscapeNest as nest
 use Rattle.seedbed_python.specs.EscapeToken as escape
 use Rattle.seedbed_python.specs.EscapeTraversal as traversal
 from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, length, false, refl, ◌≡◌, ◌≤◌, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use ◌⊎◌
 from std.List use [], ◌∷◌, filter_map
 from native.List use drop, get_elem?
 use Rattle.seedbed_python.specs.TokenScan as tokens
@@ -26,11 +29,29 @@ Quiet k b r = (b.waiting ≡ false) × ¬ (k ≡ Exclamation) ×
     ¬ (k ≡ FstringMiddle) × ¬ (k ≡ TstringMiddle)
 
 mod _ (s : List ℕ) (ts : List Token) where
+  abbrev pub LiteralBad : Type 0
+  LiteralBad = mixed.Invalid s ts ⊎ (conversions.Invalid s ts ⊎ (escapes.Invalid s ts ⊎ digits.Invalid s ts))
+
   abbrev pub early : Out
-  early = follow (mixed.run s ts) (follow (conversions.run s ts) (escapes.run s ts))
+  early = follow (mixed.run s ts)
+      (follow (conversions.run s ts) (follow (escapes.run s ts) (digits.run s ts)))
+
+  pub literals : tokens.Verdict LiteralBad early
+  literals = tokens.chain (mixed.complete s ts) (tokens.chain (conversions.complete s ts)
+      (tokens.chain (escapes.complete s ts) (digits.complete s ts)))
+
+  pub accepted_all : mixed.run s ts ≡ Ok tt → conversions.run s ts ≡ Ok tt →
+      escapes.run s ts ≡ Ok tt → Valid s ts (length ts) → early ≡ Ok tt
+  accepted_all m c e d = grind only (m, c, e, digits.success s ts d)
 
   abbrev pub Priority : Out → Type 0
   Priority out = (e : Error) → early ≡ Err e → out ≡ Err e
+
+  pub literal_error : (out : Out) → Priority out → LiteralBad → (out ≡ early) × Rejected out
+  literal_error out priority bad =
+      let issue = reject_if LiteralBad early literals.0 bad in
+      let err = priority (InvalidSyntax issue.0) issue.1 in
+      (grind only (err, issue.1), (issue.0, err))
 
   pub mixed_first : (out : Out) → Priority out → mixed.Invalid s ts →
       (out ≡ mixed.run s ts) × Rejected out
@@ -56,6 +77,19 @@ mod _ (s : List ℕ) (ts : List Token) where
       let issue = reject_if (escapes.Invalid s ts) (escapes.run s ts) (escapes.complete s ts).0 bad in
       let err = priority (InvalidSyntax issue.0) (grind only (texts, names, issue.1)) in
       (grind only (err, issue.1), (issue.0, err))
+
+  pub digits_last : (out : Out) → Priority out → ¬ mixed.Invalid s ts → ¬ conversions.Invalid s ts →
+      ¬ escapes.Invalid s ts → Oversized s ts →
+      (e : Error) × out ≡ Err e × First s ts e × First s (filtered ts) e
+  digits_last out priority unmixed converted escaped bad =
+      let texts = (mixed.complete s ts).0.0.1 unmixed in
+      let names = (conversions.result s ts).0.1 converted in
+      let strings = (escapes.complete s ts).0.0.1 escaped in
+      let issue = reject_if (digits.Invalid s ts) (digits.run s ts) (digits.complete s ts).0
+          ((digits.significant_limit s ts).1 bad) in
+      let e = InvalidSyntax issue.0 in
+      let first = digits.rejected s ts e issue.1 in
+      (e, priority e (grind only (texts, names, strings, issue.1)), first.0, first.1)
 
   abbrev pub Conversion : ℕ → Bang → Type 0
   Conversion = tokens.Walk (conversions.advance s) (conversions.finish s) conversions.idle ts
