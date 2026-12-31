@@ -45,7 +45,7 @@ from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.CopyView as copied
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Prediction as predict
-use Rattle.seedbed_typescript.specs.Methods as method
+use Rattle.seedbed_typescript.specs.Methods 256 as method
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.ObjectFields 256 as object-fields
