@@ -369,6 +369,10 @@ pub mod UnionProof
 pub mod ConstituentAgreement
 pub mod SeriesAgreement
 pub mod SeriesResult
+pub mod SeriesGrammar
+pub mod ConstituentCorrespondence
+pub mod SeriesCorrespondence
+pub mod SeriesGrammarResult
 pub mod InferProof
 pub mod TypeSuffixProof
 pub mod TypeOperandProof
@@ -454,6 +458,7 @@ pub mod ReferenceReplay
 pub mod AtomicReplay
 pub mod OperandReplay
 pub mod SeparatedReplay
+pub mod SeparatedTransfer
 pub mod UnionReplay
 pub mod Cursor
 pub mod AssignmentSpelling
