@@ -1,0 +1,82 @@
+from Rattle.seedbed_python.types use
+    check-Nest as Nest, token-Token as Token, FstringStart, TstringStart, FstringMiddle, InvalidSyntax
+use Rattle.seedbed_python.specs.ActiveStack as stack
+from Rattle.seedbed_python.specs.CheckPrefix use prefix, read
+from Rattle.seedbed_python.specs.CheckResult use Out, Checked
+from Rattle.seedbed_python.specs.EscapeRange use result, scan, bad
+from Rattle.seedbed_python.specs.LiteralEscapes use checked
+from Rattle.seedbed_python.specs.EscapeWalk use report
+from Rattle.seedbed_python.specs.EscapeHex use run
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, cond, false, true, leb, ltb, ℕ, refl, length, ◌+◌, ◌-◌, ◌≤◌, ◌≡◌, ◌&&◌
+from native.List use get_or
+from std.List use [], ◌∷◌
+
+abbrev pub Valid : Nest → Type 0
+Valid n = n.depth ≤ length n.raws
+
+abbrev pub view : Nest → List Bool
+view n = stack.live n.raws n.depth
+
+pub size : (n : Nest) → Valid n → length (view n) ≡ n.depth
+size n = stack.size n.raws n.depth
+
+abbrev pub empty : Nest
+empty = record { raws = []; depth = 0 }
+
+abbrev pub leave : Nest → Nest
+leave n = record n { depth = n.depth - 1 }
+
+pub left : (n : Nest) → Valid n → Valid (leave n) × view (leave n) ≡ stack.tail (view n)
+left n fits = (grind only fits, stack.pop n.raws n.depth false fits)
+
+abbrev pub raw : Nest → Bool
+raw n = ltb 0 n.depth && leb n.depth (length n.raws) && get_or n.raws (n.depth - 1) false
+
+pub top : (n : Nest) → Valid n → raw n ≡ stack.head false (view n)
+top n fits = grind only (fits, stack.top n.raws n.depth false fits)
+
+mod _ (s : List ℕ) (t : Token) where
+  abbrev pub flag : Bool
+  flag = (prefix s t.range.start t.range.end).raw
+
+  abbrev pub enter : Nest → Nest
+  enter n = record { raws = stack.put n.raws n.depth flag; depth = n.depth + 1 }
+
+  pub growth : (n : Nest) → length (enter n).raws ≤ length n.raws + 1
+  growth n = stack.growth n.raws n.depth flag
+
+  pub entered : (n : Nest) → Valid n → Valid (enter n) × view (enter n) ≡ flag ∷ view n
+  entered n fits = (stack.fits_next n.raws n.depth flag fits, stack.push n.raws n.depth flag fits)
+
+  abbrev pub middle : Bool → Out
+  middle b = cond b (Ok tt) (report (result s t.range.end false t.range.start))
+
+  abbrev pub issue : Bool → Bool
+  issue b = cond b false (bad (result s t.range.end false t.range.start))
+
+  pub verdict : (b : Bool) → Checked (issue b ≡ true) (middle b)
+  verdict true = ((λ _ no. absurd (grind only no), λ _. refl), tt)
+  verdict false = checked (result s t.range.end false t.range.start)
+
+abbrev outer : Nest
+outer = enter [ 114, 102, 39 ] (record { kind = FstringStart; range = record { start = 0; end = 3 } }) empty
+
+abbrev inner : Nest
+inner = enter [ 116, 34 ] (record { kind = TstringStart; range = record { start = 0; end = 2 } }) outer
+
+abbrev again : Nest
+again = enter [ 82, 116, 34 ] (record { kind = TstringStart; range = record { start = 0; end = 3 } }) (leave inner)
+
+abbrev fragment : Bool → Out
+fragment = middle [ 92, 120 ] (record { kind = FstringMiddle; range = record { start = 0; end = 2 } })
+
+pub examples :
+    view (leave empty) ≡ [] × view inner ≡ [ false, true ] ×
+    fragment (raw inner) ≡ Err (InvalidSyntax 0) ×
+    fragment (raw (leave inner)) ≡ Ok tt ×
+    (leave inner).raws ≡ [ true, false ] × again.raws ≡ [ true, true ] ×
+    raw (record { raws = [ true ]; depth = 2 }) ≡ false ×
+    fragment (raw (record { raws = [ true ]; depth = 2 })) ≡ Err (InvalidSyntax 0)
+unfolding read scan run
+examples = (refl, refl, refl, refl, refl, refl, refl, refl)
