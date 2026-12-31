@@ -1,0 +1,49 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, Name, Exclamation, InvalidSyntax,
+    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile, Number
+from Rattle.seedbed_python.specs.ConversionCheck use
+    scan, run, Invalid, result, step, waiting
+from RattleGenerated.Prelude use Ok, Err, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, filter_map
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev bang : Token
+bang = tok Exclamation 0 1
+
+abbrev name : Token
+name = tok Name 1 2
+
+pub spellings :
+    run [ 33, 115 ] [ bang, name ] ≡ Ok tt ×
+    run [ 33, 114 ] [ bang, name ] ≡ Ok tt ×
+    run [ 33, 97 ] [ bang, name ] ≡ Ok tt ×
+    run [ 33, 0xef, 0xbd, 0x92 ] [ bang, tok Name 1 4 ] ≡ Ok tt ×
+    run [ 33, 0xc5, 0xbf ] [ bang, tok Name 1 2 ] ≡ Err (InvalidSyntax 1)
+unfolding scan filter_map
+spellings = (refl, refl, refl, refl, refl)
+
+pub adjacency :
+    run [ 33, 32, 114 ] [ bang, tok Name 2 3 ] ≡ Err (InvalidSyntax 2) ×
+    run [ 33, 115 ] [ bang, tok Number 1 2 ] ≡ Err (InvalidSyntax 1) ×
+    run [ 33, 115, 97 ] [ bang, tok Name 1 3 ] ≡ Err (InvalidSyntax 1) ×
+    run [ 33, 33 ] [ bang, tok Exclamation 1 2 ] ≡ Err (InvalidSyntax 1)
+unfolding scan filter_map
+adjacency = (refl, refl, refl, refl)
+
+pub trivia :
+    step [ 33, 115 ] (tok ByteOrderMark 0 0) (waiting 1) ≡ Ok (waiting 1) ×
+    run [ 33, 115 ] [ bang, tok NonLogicalNewline 1 1, name ] ≡ Ok tt ×
+    run [ 33, 35, 120 ] [ bang, tok Comment 1 3 ] ≡ Err (InvalidSyntax 3) ×
+    run [ 33, 35, 120 ] [ bang, tok Comment 1 3, tok EndOfFile 2 2 ] ≡ Err (InvalidSyntax 2)
+unfolding scan filter_map
+trivia = (refl, refl, refl, refl)
+
+pub second_bang :
+    Invalid [ 33, 115, 33 ] [ bang, name, tok Exclamation 2 3 ]
+unfolding filter_map
+second_bang = (2, (refl, refl))
+
+pub accepted : ¬ Invalid [ 33, 114 ] [ bang, name ]
+accepted = (result [ 33, 114 ] [ bang, name ]).0.0 spellings.1

@@ -50,6 +50,13 @@ The [boundary examples](specs/CheckResultExamples.antt) cover runs
 of 4,300 and 4,301 ones. The digit scan alone reports the first offending
 token's start. Another check can report an error before that scan runs.
 
+[Conversion checks](specs/ConversionCheck.antt) prove how each token
+updates a pending `!`. The scan over significant tokens succeeds exactly
+when each `!` has an adjacent, valid conversion name. A bad successor
+reports its start. A missing successor reports the source length.
+The [examples](specs/ConversionCheckExamples.antt) cover Unicode aliases,
+truncated names, comments and explicit end-of-file tokens.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

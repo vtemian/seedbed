@@ -26,6 +26,8 @@ pub mod ConcatShapes
 pub mod ControlActions
 pub mod ControlResults
 pub mod ControlShapes
+pub mod ConversionCheck
+pub mod ConversionCheckExamples
 pub mod ConversionExamples
 pub mod Declaration
 pub mod DefinitionActions

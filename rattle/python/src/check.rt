@@ -16,6 +16,8 @@ use crate::tree::{
 
 ghost { from native.List use get_elem?, set };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
+ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
+ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
@@ -540,7 +542,9 @@ fn all_ascii(source: &[u8], start: usize, end: usize) -> bool
 }
 
 #[total]
-fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
+fn conversion_name_ok(source: &[u8], tok: Token) -> bool
+    ensures accepted { result ≡ conversion_text.nameOk source.now tok.range }
+{
     let start = tok.range.start;
     let letter = conversion_letter(source, start);
     tok.range.end > start
@@ -549,7 +553,9 @@ fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
 }
 
 #[total]
-fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
+fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool
+    ensures follows { result ≡ conversion_check.follows source.now bang.stop tok }
+{
     PartialEq::eq(&tok.kind, &TokenKind::Name)
         && tok.range.start == bang.stop
         && conversion_name_ok(source, tok)
@@ -558,6 +564,7 @@ fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
 #[total]
 fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures step { result ≡ conversion_check.step source.now tok bang }
 {
     if !is_significant(tok.kind) {
         return Ok(bang);
