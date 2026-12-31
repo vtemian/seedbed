@@ -11,6 +11,7 @@ import Proofs.CSS.Links
 import Proofs.CSS.Parse
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Storage
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
 
@@ -222,6 +223,9 @@ run_cmd do
       ``Spec.CSS.Build.Built.beginMark, ``Spec.CSS.Build.Built.leaf,
       ``Spec.CSS.Build.Full.value, ``Spec.CSS.Build.Ready.endMark,
       ``Spec.CSS.Build.count_endMark, ``Spec.CSS.Build.tokens_leaf, ``Spec.CSS.Build.tokens_endMark,
+      ``parser.CssBuild.Valid.depth, ``parser.CssBuild.Valid.count,
+      ``parser.CssBuild.empty_spec, ``parser.CssBuild.at_depth_spec,
+      ``parser.CssBuild.begin_mark_spec, ``parser.CssBuild.leaf_spec, ``parser.CssBuild.end_mark_spec,
       ``Spec.CSS.Build.Ready.act, ``Spec.CSS.Build.tokens_act, ``Spec.CSS.Build.count_act,
       ``Spec.CSS.Build.act_close, ``Spec.CSS.Build.act_mismatch, ``Spec.CSS.Build.act_priority,
       ``Spec.CSS.Build.closing_iff, ``Spec.CSS.Build.runs_iff, ``Spec.CSS.Build.walk_trace,
