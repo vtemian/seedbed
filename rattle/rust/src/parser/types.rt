@@ -2,6 +2,16 @@
 
 use super::*;
 
+ghost { use Rattle.seedbed_rust.specs.Tokens as tokens };
+
+#[total]
+fn bound_end(k: usize) -> bool
+    ensures { (result ≡ true) ↔ tokens.BoundEnd k }
+{
+    matches!(k, WHERE_KW | RPAREN | RBRACKET | LBRACE | RBRACE | COMMA | SEMI |
+        EQ | GT | GE | SHR | SHR_EQ)
+}
+
 #[total]
 pub(super) fn lifetime(k: usize) -> bool {
     matches!(k, LIFETIME | RAW_LIFETIME)
@@ -84,6 +94,7 @@ impl<'a> Parser<'a> {
     pub(super) fn bounds(&mut self) -> Step
         ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
     {
+        if bound_end(self.kind()) { return Ok(()); }
         let m = self.mark();
         loop {
             let before = self.end;
@@ -92,7 +103,7 @@ impl<'a> Parser<'a> {
             if lifetime(self.kind()) { self.bump(); }
             else if self.eat(USE_KW) { self.generics(false)?; }
             else { self.type_atom()?; }
-            if !self.eat(PLUS) || matches!(self.kind(), COMMA | LBRACE | SEMI | EQ | GT) { break; }
+            if !self.eat(PLUS) || bound_end(self.kind()) { break; }
             self.progress(before)?;
         }
         self.finish(m, BOUNDS);
@@ -302,6 +313,23 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_bounds() {
+        let s = b"trait X<T: /* empty */ > { type Item: ; }";
+        let Ok(ns) = crate::parse_checked(s) else { assert!(false); return; };
+        let mut i = 0;
+        while i < ns.len() {
+            assert!(ns[i].kind != BOUNDS);
+            i += 1;
+        }
+        assert!(crate::parse_checked(b"fn f<T>() where T:  {}").is_ok());
+        assert!(crate::parse_checked(b"type T = A + ; type U = dyn ;").is_ok());
+        assert!(crate::parse_checked(b"type T = A<B<dyn Send +>>;").is_ok());
+        assert!(parse(b"type T = A + ?;").is_err());
+        assert!(parse(b"trait X<T: ? > {}").is_err());
+        assert!(parse(b"type T = dyn Send + ?;").is_err());
+    }
 
     #[test]
     fn data_and_types() {

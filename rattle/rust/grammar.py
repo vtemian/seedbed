@@ -33,17 +33,19 @@ def syntax():
             for template in ("trait X {%s}", "impl X {%s}", 'unsafe extern "C" {%s}'):
                 yield Case(rule, template % item, False)
 
-    for rule, template, offset in [
-        ("TypeParam.1", "trait X<T: %s> {}", 11),
-        ("TypeBoundWhereClauseItem.1", "fn f<T>() where T: %s {}", 20),
-        ("TypeAlias.1", "trait X {type T: %s;}", 17),
-        ("TypeParamBounds.1", "type T = A + %s;", 13),
-        ("TraitObjectType.1", "type T = dyn %s;", 13),
+    for rule, template in [
+        ("TypeParam.1", "trait X<T: %s> {}"),
+        ("TypeBoundWhereClauseItem.1", "fn f<T>() where T: %s {}"),
+        ("TypeAlias.1", "trait X {type T: %s;}"),
+        ("TypeParamBounds.1", "type T = A + %s;"),
+        ("TraitObjectType.1", "type T = dyn %s;"),
     ]:
-        for bound in ("Send", "Send +", "for<'a> Fn(&'a i32) +"):
+        for bound in ("", "Send", "Send +", "for<'a> Fn(&'a i32) +"):
             yield Case(rule, template % bound, True)
         yield Case(rule, template % "?", False)
-        yield Case(rule, template % "", True, (11, offset))
+    yield Case("TraitObjectType.1", "type T = A<B<dyn Send +>>;", True)
+    yield Case("TraitObjectType.1", "type T = dyn Send + ?;", False)
+    yield Case("TypeParam.1", "trait X<T: /* empty */ > { type Item: ; }", True)
 
     for rule, template in [
         ("IfExpression.1", "fn f(){ if %s {} }"),
