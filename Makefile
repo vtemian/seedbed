@@ -33,7 +33,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 .PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
-.PHONY: rust-evidence rust-coverage
+.PHONY: rust-evidence rust-coverage rust-initial
 .PHONY: translate-css verify-css verify-css-translation css-tools css-tokens
 .PHONY: php-inventory php-reference php-comments php-names php-generate php-grammar translate-php verify-php verify-php-translation
 
@@ -52,7 +52,7 @@ clippy:
 		-D clippy::cognitive_complexity -D clippy::let_underscore_must_use -D clippy::map_err_ignore \
 		-D clippy::or_fun_call -D clippy::string_add -D clippy::string_slice
 
-test:
+test: rust-initial
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
 	PYTHONPATH=tools $(PYTHON) -m unittest discover -s tools/perf
@@ -384,6 +384,10 @@ verify-css-translation:
 verify-css: verify-css-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/CSS lean/Spec/CSS
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedCSS $$(find Spec/CSS Proofs/CSS -name '*.lean')
+
+rust-initial: toolchain
+	cargo build --locked --quiet -p seedbed_rust --example rust_initial
+	$(PYTHON) tools/rust/initial.py
 
 rust-inventory:
 	$(PYTHON) tools/rust/reference.py --write
