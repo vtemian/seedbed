@@ -27,6 +27,7 @@
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
 | Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
 | Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
+| Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | Open | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -86,8 +87,32 @@ the next token. It includes a block's closing delimiter in the span.
 Parse mode required identical token arrays on success and the exact PHP
 error for the 65,538 unfinished blocks. The 1,280 raw-only cases start the
 line comment suffix with CR or LF, or put `[` immediately after `#`.
-The second byte can then be unrelated syntax. The special lookahead
-rules for `yield from`, `enum` and ampersands remain open.
+The second byte can then be unrelated syntax.
+
+The lookahead for `yield from`, `enum` and ampersands requires its own
+trivia grammar. A line must reach CR or LF, even across `?>`. Blocks
+must close and neither kind can contain NUL. A newline immediately
+after `#` can end the comment or count as its first body byte. The six
+states preserve both choices. Spark job `php-aebc56-gapstudy` observed
+that in `yield#\nfrom $x\nfrom $y` the token includes the second
+`from`. Here `\n` represents a single LF. Selecting the longest matching
+lookahead and returning the token's actual end remain open.
+
+Job `php-aebc56-gap01` placed each candidate between `$a & ` and `$b;`
+in a PHP script. It tried every two-byte sequence excluding dollar
+signs in four contexts. Each pair appeared alone, after `#` or `//`
+with a final LF, and inside `/*` and `*/`. Another 16 inputs covered
+edge cases. Only one dollar can occur after the ampersand.
+Lean accepted the entire intervening span exactly when PHP reported
+an ampersand before a variable, with 192,822 hits. All successful
+`TOKEN_PARSE` calls gave the raw arrays. Parse errors were counted
+separately without checking their diagnostics.
+
+The executable specification stores six booleans after each byte.
+An earlier function-valued representation timed out on the short probes
+in `php-aebc56-gap03`. Job `php-aebc56-gap04` checked the record version
+on 350,000 bytes of repeated hash and block comments, a complete and
+an incomplete continuation, and the same 260,116 PHP probes.
 
 Spark job `php-aebc56-nmoracle2` compared Lean with PHP 8.5.3 on 132,623
 raw probes. The label cases checked for a string token after `$x->` and
