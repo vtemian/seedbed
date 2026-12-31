@@ -1,9 +1,9 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
-    token-Token as Token, check-Bang as Bang, error-ParseError as Error
+    token-Token as Token, check-Bang as Bang, error-ParseError as Error, Exclamation
 from Rattle.seedbed_python.specs.ParserInput use filtered
 use Rattle.seedbed_python.specs.ConversionCheck as conversions
-from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, refl, length, ◌≡◌, ◌≤◌, ◌+◌
+from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, refl, length, false, ◌≡◌, ◌≤◌, ◌+◌
 from native.List use drop, drop_of_length-le, get_elem?
 from std.List use [], ◌∷◌, filter_map
 from std.Path use ap, sym, ◌∙◌
@@ -33,6 +33,11 @@ mod _ (s : List ℕ) (ts : List Token) where
       j ≡ i + 1 → Conversion j after
   more i b t j after h seen moved inc = grind only (read i b t h seen, moved, inc)
 
+  pub skip : (i : ℕ) (b : Bang) (t : Token) (j : ℕ) →
+      Conversion i b → get_elem? ts i ≡ Some t →
+      (b.waiting ≡ false × ¬ (t.kind ≡ Exclamation)) → j ≡ i + 1 → Conversion j b
+  skip i b t j h seen quiet = more i b t j b h seen (grind only (quiet.0, quiet.1))
+
   pub failed : (i : ℕ) (b : Bang) (t : Token) (e : Error) →
       Conversion i b → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Err e →
       Err e ≡ conversions.run s ts
@@ -42,3 +47,7 @@ mod _ (s : List ℕ) (ts : List Token) where
       conversions.finish s b ≡ conversions.run s ts
   unfolding conversions.scan filter_map
   done i b h exit = sym (h ∙ ap (λ xs. conversions.scan s b (filtered xs)) (drop_of_length-le ts exit))
+
+  pub accepted : (i : ℕ) (b : Bang) → Conversion i b → length ts ≤ i → b.waiting ≡ false →
+      conversions.run s ts ≡ Ok tt
+  accepted i b h exit clear = grind only (done i b h exit, clear)

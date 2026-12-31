@@ -117,7 +117,8 @@ check-check_int_digits = record {
 abbrev pub check-check_stream {𝓁} : check-check_stream-given {𝓁, _}
 check-check_stream = record {
   loop-index = λ now. now.index ≤ length now.tokens.now ×
-      DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index;
+      DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index ×
+      check_walk.Conversion now.source.now now.tokens.now now.index now.bang;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
