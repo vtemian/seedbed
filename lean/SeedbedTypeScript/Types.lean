@@ -2845,12 +2845,13 @@ inductive check.strict_names.Owner where
 | Never : check.strict_names.Owner
 
 /-- [seedbed_typescript::check::strict_names::Place]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 177:0-182:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 177:0-183:1 -/
 structure check.strict_names.Place where
   src : Slice Std.U8
   file : parser.full.source_file.SourceFile
   node : parser.full.check_stack.Handle
   path : parser.full.check_stack.Stack
+  external : Bool
 
 /-- [seedbed_typescript::check::super_check::owner::Query]
     Source: 'crates/seedbed_typescript/src/check/super_check/owner.rs', lines 9:0-14:1 -/

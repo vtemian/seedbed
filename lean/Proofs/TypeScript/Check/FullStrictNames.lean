@@ -141,16 +141,23 @@ private theorem outside_spec (all : Complete (specSource src) x)
     rw [Option.any_some]
     cases Full.Ancestor.identifierName ⟨parent, role⟩ <;> exact (WP.spec_ok _).mpr rfl
 
+private theorem is_strict_spec (all : Complete (specSource src) x)
+    (node : At (specSource src) x h n)
+    (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv)
+    (bytes : env.src = specSource src) :
+    is_strict ⟨src, x, h, s, env.externalModule⟩ ⦃ r =>
+      r = (Full.Visit.mk n (Full.CheckCursor.path fs)).strict env ⦄ := by
+  exact strict.strict_spec all node path env bytes
+
 private theorem awaits_spec (all : Complete (specSource src) x)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv)
-    (external : x.external.isSome = env.externalModule) {info : Header}
+    (h : Handle) {info : Header}
     (hdr : HeaderRel info n) (reads : key.Reads src xs) :
-    awaits src x s info key ⦃ r => r =
+    awaits ⟨src, x, h, s, env.externalModule⟩ info key ⦃ r => r =
       Full.StrictCheck.awaits env ⟨n, Full.CheckCursor.path fs⟩ xs ⦄ := by
   have flag : info.flags.await_context = n.flags.awaitContext :=
     congrArg Full.Flags.awaitContext hdr.flags
-  simp only [awaits, lift, Std.bind_ok, flag, SourceFile.indicator, Full.StrictCheck.awaits,
-    ← external]
+  simp only [awaits, lift, Std.bind_ok, flag, Full.StrictCheck.awaits]
   apply WP.spec_bind (words _ "await" rfl reads)
   rintro _ rfl
   cases xs == Initial.ascii "await" with
@@ -159,9 +166,9 @@ private theorem awaits_spec (all : Complete (specSource src) x)
     cases n.flags.awaitContext with
     | true => exact (WP.spec_ok _).mpr rfl
     | false =>
-      cases x.external with
-      | none => exact (WP.spec_ok _).mpr rfl
-      | some _ => exact container.top_level_spec all path n
+      cases env.externalModule with
+      | false => exact (WP.spec_ok _).mpr rfl
+      | true => exact container.top_level_spec all path n
 
 private theorem yields_spec {info : Header} (hdr : HeaderRel info n) (reads : key.Reads src xs) :
     yields src info key ⦃ r => r = Full.StrictCheck.yields n xs ⦄ := by
@@ -175,12 +182,12 @@ private theorem yields_spec {info : Header} (hdr : HeaderRel info n) (reads : ke
 private theorem contextual_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv)
-    (bytes : env.src = specSource src) (external : x.external.isSome = env.externalModule)
+    (bytes : env.src = specSource src)
     {info : Header} (hdr : HeaderRel info n) (reads : key.Reads src xs) :
-    contextual ⟨src, x, h, s⟩ info key ⦃ r => r.view =
+    contextual ⟨src, x, h, s, env.externalModule⟩ info key ⦃ r => r.view =
       Full.StrictCheck.context env ⟨n, Full.CheckCursor.path fs⟩ xs ⦄ := by
   have later : (do
-      let b1 ← awaits src x s info key
+      let b1 ← awaits ⟨src, x, h, s, env.externalModule⟩ info key
       if b1 then do
         let hits ← empty
         ok {hits with contextual := some info.span}
@@ -196,7 +203,7 @@ private theorem contextual_spec (all : Complete (specSource src) x)
       else Full.StrictCheck.empty ⦄ := by
     rw [← hdr.span]
     simp only [empty, Std.bind_ok]
-    apply WP.spec_bind (awaits_spec all path env external hdr reads)
+    apply WP.spec_bind (awaits_spec all path env h hdr reads)
     rintro _ rfl
     cases Full.StrictCheck.awaits env ⟨n, Full.CheckCursor.path fs⟩ xs with
     | true => exact (WP.spec_ok _).mpr rfl
@@ -213,7 +220,7 @@ private theorem contextual_spec (all : Complete (specSource src) x)
   | false => exact later
   | true =>
     simp only [↓reduceIte, Bool.true_and]
-    apply WP.spec_bind (strict.strict_spec all node path env bytes external)
+    apply WP.spec_bind (is_strict_spec all node path env bytes)
     rintro _ rfl
     cases (Full.Visit.mk n (Full.CheckCursor.path fs)).strict env with
     | false => exact later
@@ -270,9 +277,9 @@ private theorem bound_spec (all : Complete (specSource src) x)
 private theorem identifier_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv)
-    (bytes : env.src = specSource src) (external : x.external.isSome = env.externalModule)
+    (bytes : env.src = specSource src)
     {info : Header} (hdr : HeaderRel info n) :
-    identifier ⟨src, x, h, s⟩ info ⦃ r => r.view =
+    identifier ⟨src, x, h, s, env.externalModule⟩ info ⦃ r => r.view =
       Full.StrictCheck.identifier env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   have flag : info.flags.ambient = n.flags.ambient := congrArg Full.Flags.ambient hdr.flags
   rw [identifier, Full.StrictCheck.identifier]
@@ -298,7 +305,7 @@ private theorem identifier_spec (all : Complete (specSource src) x)
       | false => exact (WP.spec_ok _).mpr rfl
       | true =>
         simp only [↓reduceIte, Bool.true_and]
-        apply WP.spec_bind (strict.strict_spec all node path env bytes external)
+        apply WP.spec_bind (is_strict_spec all node path env bytes)
         rintro _ rfl
         cases (Full.Visit.mk n (Full.CheckCursor.path fs)).strict env with
         | false => exact (WP.spec_ok _).mpr rfl
@@ -316,7 +323,7 @@ private theorem identifier_spec (all : Complete (specSource src) x)
         rintro _ rfl
         cases Full.StrictCheck.outside (Full.CheckCursor.path fs) with
         | false => exact (WP.spec_ok _).mpr rfl
-        | true => exact contextual_spec all node path env bytes external hdr reads
+        | true => exact contextual_spec all node path env bytes hdr reads
 
 private theorem labelled_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n) :
@@ -377,20 +384,22 @@ private theorem gated {m : Result Bool} {on : Bool} (strict : m ⦃ r => r = on 
   | true => exact inner
   | false => exact (WP.spec_ok _).mpr rfl
 
-theorem check_strict_names_using (all : Complete (specSource src) x)
+theorem check_strict_names_in_spec (all : Complete (specSource src) x)
     (seen : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
-    (kind : x.source_kind.spec = env.kind) (external : x.external.isSome = env.externalModule) :
-    check_strict_names src x h info s ⦃ r =>
+    (kind : x.source_kind.spec = env.kind) :
+    check_strict_names_in src x h info (s, env.externalModule) ⦃ r =>
       r.view = Full.StrictCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
-  rw [check_strict_names, Full.StrictCheck.result_eq, Full.StrictCheck.evaluate]
-  have mode := strict.strict_spec all seen path env bytes external
+  change located ⟨src, x, h, s, env.externalModule⟩ info ⦃ r =>
+    r.view = Full.StrictCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄
+  rw [Full.StrictCheck.result_eq, Full.StrictCheck.evaluate]
+  have mode := is_strict_spec all seen path env bytes
   dsimp only
   rw [located, site_eq, hdr.tag, Std.bind_ok]
   by_cases a : n.kind = .identifier
   · rw [a]
-    exact identifier_spec all seen path env bytes external hdr
+    exact identifier_spec all seen path env bytes hdr
   · by_cases b : n.kind = .withStatement
     · rw [b]
       apply gated mode
@@ -418,5 +427,20 @@ theorem check_strict_names_using (all : Complete (specSource src) x)
           rw [other, beq_eq_false_iff_ne.mpr a, beq_eq_false_iff_ne.mpr b,
             beq_eq_false_iff_ne.mpr c, beq_eq_false_iff_ne.mpr d]
           exact (WP.spec_ok _).mpr rfl
+
+theorem check_strict_names_using (all : Complete (specSource src) x)
+    (seen : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (path : (projection (specSource src) x).Path s fs)
+    (env : Full.CheckEnv) (bytes : env.src = specSource src)
+    (kind : x.source_kind.spec = env.kind) (external : x.external.isSome = env.externalModule) :
+    check_strict_names src x h info s ⦃ r =>
+      r.view = Full.StrictCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+  have same : core.option.Option.is_some x.external = env.externalModule := by
+    rw [← external]
+    cases x.external <;> rfl
+  rw [check_strict_names, SourceFile.indicator, Std.bind_ok]
+  dsimp only
+  rw [same]
+  exact check_strict_names_in_spec all seen hdr path env bytes kind
 
 end seedbed_typescript.check.strict_names

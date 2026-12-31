@@ -122,6 +122,12 @@ fn inherited(src: &[u8], file: &SourceFile, path: &Stack) -> bool {
     false
 }
 
-pub(super) fn strict(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> bool {
-    file.indicator().is_some() || enters(src, file, node, path, 0) || inherited(src, file, path)
+pub(super) fn strict(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    path: &Stack,
+    external: bool,
+) -> bool {
+    external || enters(src, file, node, path, 0) || inherited(src, file, path)
 }
