@@ -21,6 +21,7 @@ from Rattle.seedbed_python.specs.Tokenization use Active
 from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -337,7 +338,8 @@ lexer-name-scan_name = record {
 
 abbrev pub lexer-name-constant_word {𝓁} : parser_frames.lexer-name-constant_word-given {𝓁, _}
 lexer-name-constant_word = record {
-  loop-index = λ now. now.index ≤ length now.word.now;
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      constant_match.Walk now.source.now now.args.start now.args.end now.word.now now.index now.pos;
   loop-index-measure = λ now. length now.word - now.index;
 }
 

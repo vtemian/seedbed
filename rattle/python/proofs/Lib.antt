@@ -18,6 +18,7 @@ from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Ru
 from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
@@ -200,6 +201,9 @@ from Rattle.seedbed_python.crate.needs use
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
     check-check_tokens-returns-in-Ok-clause-priority-goal,
     check-hex_run-loop-offset-init-goal, check-hex_run-loop-offset-preserved-goal,
+    lexer-name-constant_word-loop-index-init-goal, lexer-name-constant_word-loop-index-preserved-goal,
+    lexer-name-constant_word-returns-then-letter-sub-clause-exact-goal,
+    lexer-name-constant_word-returns-clause-exact-goal,
     check-hex_run-returns-then-not-is_hex_digit-clause-digits-goal, check-hex_run-returns-clause-digits-goal,
     check-unicode_edge-returns-clause-edge-goal,
     check-unicode_name-loop-pos-init-goal, check-unicode_name-loop-pos-preserved-goal,
@@ -573,6 +577,34 @@ check-scan_digits-returns-then-byte-ne95-clause-exact known =
 pub check-scan_digits-returns-clause-exact {𝓁} : check-scan_digits-returns-clause-exact-goal {𝓁}
 check-scan_digits-returns-clause-exact known =
     digit_span.exact known.args.source.now known.args.start known.args.end _ (grind default_tactic)
+
+pub lexer-name-constant_word-loop-index-init {𝓁} : lexer-name-constant_word-loop-index-init-goal {𝓁}
+lexer-name-constant_word-loop-index-init known =
+    (grind default_tactic,
+     constant_match.begin known.args.source.now known.args.start known.args.end known.args.word.now
+        (grind default_tactic))
+
+pub lexer-name-constant_word-loop-index-preserved {𝓁} : lexer-name-constant_word-loop-index-preserved-goal {𝓁}
+lexer-name-constant_word-loop-index-preserved known =
+    (grind default_tactic,
+     constant_match.more known.args.source.now known.args.start known.args.end known.args.word.now
+        known.loop-index.index known.loop-index.pos known.loop-index.invariant.1
+        known.constant_letter-letter.result known.element-word.value known.element-word.is
+        known.constant_letter-letter.ensures.exact known.index.result known.pos.result
+        (grind default_tactic) (grind default_tactic) (grind default_tactic) known.index.is known.pos.is)
+
+pub lexer-name-constant_word-returns-then-letter-sub-clause-exact {𝓁} :
+    lexer-name-constant_word-returns-then-letter-sub-clause-exact-goal {𝓁}
+lexer-name-constant_word-returns-then-letter-sub-clause-exact known =
+    constant_match.failed known.args.source.now known.args.start known.args.end known.args.word.now
+        known.loop-index.index known.loop-index.pos known.loop-index.invariant.1
+        known.constant_letter-letter.result known.element-word.value known.element-word.is
+        known.constant_letter-letter.ensures.exact (grind default_tactic)
+
+pub lexer-name-constant_word-returns-clause-exact {𝓁} : lexer-name-constant_word-returns-clause-exact-goal {𝓁}
+lexer-name-constant_word-returns-clause-exact known =
+    constant_match.done known.args.source.now known.args.start known.args.end known.args.word.now
+        known.loop-index.index known.loop-index.pos known.loop-index.invariant.1 (grind default_tactic)
 
 pub check-hex_run-loop-offset-init {𝓁} : check-hex_run-loop-offset-init-goal {𝓁}
 check-hex_run-loop-offset-init known =

@@ -6112,6 +6112,7 @@ class ImplementationLinks(unittest.TestCase):
     def test_constant_words_link_guards_each_letter_and_the_three_spellings(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
         source.write_text(original)
         invariant = self.root / "proofs/Invariants.antt"
@@ -6124,8 +6125,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("ensures model { conversionscalar.Constant code first result }", linked)
         self.assertIn("ensures model { constantword.Match source.now start end word.now result }", linked)
         self.assertIn("ensures model { constantname.Name source.now start end result }", linked)
-        self.assertIn("WalkWord now.source.now now.args.start now.args.end", invariant.read_text())
+        args = "now.source.now now.args.start now.args.end now.word.now now.index now.pos"
+        self.assertIn(f"constant_match.Walk {args} ×\n      WalkWord {args};", invariant.read_text())
         proofs = self.lib.read_text()
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\nlexer-name-constant_word-loop-index-{role} known ="
+            self.assertEqual(1, proofs.count(head))
+            body = proofs.split(head, 1)[1].split("\n\n", 1)[0]
+            native, model = body.split(f"word_{step} known.args.source.now")
+            self.assertIn(f"constant_match.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-index.invariant.1", native)
+                self.assertIn("known.loop-index.invariant.2", model)
+        for branch in ("-then-letter-sub", ""):
+            for label, slot in (("exact", 1), ("model", 2)):
+                head = f"\nlexer-name-constant_word-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proofs.count(head))
+                body = proofs.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
         self.assertEqual(proofs.count("known = constant_scalar_model "), 9)
         self.assertIn("known.conversion_scalar.ensures.model", proofs)
         self.assertIn("way.constant_scalar.ensures.model", proofs)
