@@ -31,7 +31,7 @@ byte policy, recovery decisions and later grammar layers.
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
 | Row construction | `Spec.CSS.Build` | `CssBuild` | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, `empty_spec`, `at_depth_spec`, `begin_mark_spec`, `leaf_spec`, `end_mark_spec` | A failed qualified rule, an empty value and 4,096 unfinished blocks |
 | Component, rule and declaration decisions | `Spec.CSS.action`, `openGroup` | `action`, `open_group` | `component_close_spec`, `action_spec`, `open_group_spec` | Rust tests for mismatches, markers, semicolons, braces, value and priority candidates |
-| Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`. Rust proof open | Mismatches, semicolon ownership, nested rules and scoped priority |
+| Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`, `finish_item_spec`, `shift_spec`, `act_spec`, `act_step` | Mismatches, semicolon ownership, nested rules and scoped priority |
 | Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode`. Rust proof open | Selected leaf ranges and subtree boundaries |
 | Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties`. Rust proof open | Empty input, unfinished rules, implicit closes and an empty value |
 
@@ -317,4 +317,13 @@ Reading past the live stack gives `Stylesheet`. Closing at zero depth
 leaves the state unchanged. Appending a leaf or opening a mark needs
 space for one more in the combined count. A close needs no increase.
 The test with 4,096 opening braces exercises 8,192 live marks and the
-exact row bound. Action execution and whole-file proofs are still open.
+exact row bound.
+
+`act_spec` proves that all eight actions in Rust give the specified
+rows and pending marks. It assumes valid storage, an in-range token
+index and room for three more marks or rows in total. For a state
+satisfying `Ready` and a token advancing from the current cursor,
+`act_step` proves the new state satisfies `Ready` at the token end,
+emits exactly that token and stays within the growth bound. Neither
+proof assumes that the token or component table came from a scanner.
+The Rust whole-file proof remains open.
