@@ -957,10 +957,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.check_fields.ensures.model", proof)
 
     def test_future_import_checks_follow_the_module_prefix(self):
-        for path in ("src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
-        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
         check = native_model.native_check
         for step in (check.future_names, check.tree_views, check.alias_checks, check.future_step, check.future_scan):
             step(self.root, native_model.paths)
@@ -980,7 +979,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(2, invariants.count("WalkAliases"))
         self.assertEqual(2, invariants.count("WalkName"))
         self.assertEqual(2, invariants.count("WalkFuture"))
+        args = "now.source.now now.args.name now.pos now.text"
+        self.assertIn(f"future_buffer.Walk {args} ×\n      WalkName {args};", invariants)
         proof = self.lib.read_text()
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-future_name-loop-pos-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"{step}_name known.args.source.now")
+            self.assertIn(f"future_buffer.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-pos.invariant.1", native)
+                self.assertIn("known.future_letter-letter.ensures.exact", native)
+                self.assertIn("known.loop-pos.invariant.2", linked)
+                self.assertIn("known.future_letter-letter.ensures.model", linked)
+        for branch in ("-then-len-ge16", ""):
+            for label, slot in (("normalized", 1), ("model", 2)):
+                head = f"\ncheck-future_name-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-pos.invariant.{slot}", body)
         for goal in ("check_aliases-returns-in_err-check_alias-clause-model",
                      "future_name-loop-pos-preserved", "future_name-returns-then-len-ge16-clause-model",
                      "future_matches-returns-then-all_ascii-clause-model", "future_matches-returns-clause-model",

@@ -240,6 +240,13 @@ character expands to `iv`, `vi` or `st`. The [examples](specs/FutureTextExamples
 cover all 246 additional single-letter mappings, the four characters that
 expand to two letters, truncated input and reads at EOF.
 
+The [name buffer proof](specs/FutureBuffer.antt) connects `future_name`
+to a scan that spends at most one step per input byte. It checks the
+16-byte limit before each character. A final two-letter expansion can
+therefore leave 17 bytes. Any further character makes the result empty.
+The scan also returns an empty buffer if a decoded character crosses the
+end of the requested range.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
