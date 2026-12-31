@@ -110,8 +110,8 @@ def reference(source, expected):
     return [tokens, items]
 
 
-def read_rows(driver, path, width):
-    result = subprocess.run([driver, path], capture_output=True, timeout=10)
+def read_rows(driver, path, width, *flags):
+    result = subprocess.run([driver, path, *flags], capture_output=True, timeout=10)
     require(result.returncode in (0, 1), (driver, result.stdout[:100], result.stderr[:200]))
     if result.returncode == 1:
         match = re.fullmatch(rb"error ([1-9]|1[0-3]) (\d+)\n", result.stdout)

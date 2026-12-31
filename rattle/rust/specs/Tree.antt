@@ -20,6 +20,19 @@ Binary nodes i node =
     left.start ≡ node.start × left.end ≤ op.start × op.end ≤ right.start ×
     right.end ≡ node.end × Operator op.kind
 
+abbrev pub Conjunction : List Node → ℕ → Node → Type 0
+Conjunction nodes i node =
+    let right = get_or nodes (i - 1) node in
+    let op = get_or nodes (right.first - 1) node in
+    node.kind ≡ 159 × 0 < i × 2 ≤ right.first × right.first < i × op.kind ≡ 123
+
+abbrev pub Condition : List Node → Node → Node → Type 0
+Condition nodes parent child =
+    let marker = get_or nodes (child.first - 1) parent in
+    parent.first < child.first × child.first ≤ length nodes ×
+    ((((parent.kind ≡ 175) ⊎ (parent.kind ≡ 185)) × marker.kind ≡ 38) ⊎
+        (parent.kind ≡ 178 × marker.kind ≡ 61))
+
 abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
 Prefix nodes size stop =
     (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →

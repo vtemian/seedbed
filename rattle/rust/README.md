@@ -57,8 +57,10 @@ syntax rejection.
   kinds. [Syntax kinds](src/syntax.rt) start at 128. Ordinary trivia is
   omitted. Type arguments can split a shift operator into separate leaves.
 * `check(nodes, size)` validates the arena bounds, root, EOF and binary operands.
-  `parse_checked(source)` applies it to a successful parse. The tree driver uses
-  this entry point. On rejection it prints `error code offset` and exits with
+  `parse_checked(source)` applies it to a successful parse and checks the placement
+  of `let` expressions. The tree driver uses this entry point by default. Pass
+  `--raw` after the path to inspect the tree before these checks.
+  On rejection it prints `error code offset` and exits with
   status 1. Both drivers return 2 for missing or unreadable input.
 
 Codes 1–5 cover unknown tokens, unterminated comments, numbers, quoted literals
@@ -96,8 +98,8 @@ Every successful `parse_checked` result satisfies the
 [structural tree predicate](specs/Tree.antt). The totality contracts include
 diagnostic returns such as depth exhaustion. They assume adequate machine
 stack and heap. The comparison with rustc 1.96.0 tests Rust 2024 examples.
-Full grammar equivalence remains open. For example, the parser accepts
-`fn f(){ if let x=a || b {} }` and rustc rejects it.
+Full grammar equivalence remains open. The nesting cases in `grammar.py`
+include valid inputs beyond the parser's depth limit.
 
 ## Let expressions in conditions
 
@@ -112,9 +114,16 @@ incoming stack before processing the rest of the events. `postorder` proves
 that this stack algorithm agrees with the top-down visitor for every modeled
 expression, both inside and outside a condition.
 
+The runtime walks the postorder arena with a stack of subtree indices that
+still need a condition. An `&&` carries that requirement to its parent.
+An `if`, `while` or match guard discharges it only immediately after the
+condition keyword. Any other parent rejects it. Each row is pushed at most
+once. AnTT checks the two decisions against `Conjunction` and `Condition`
+in [Tree.antt](specs/Tree.antt).
+
 With the tree driver built, put the pinned `antt` and `antt-core` binaries on
 `PATH` and run `make -C rattle/rust conditions`. Set `ANTT_STD` to the checkout's
 `antt/lib` for a separate installation. [The test](conditions.py) projects
-tree rows into the model, checks the decisions against rustc and rechecks the
-proofs with both kernels. The projection and its connection to rustc are
-tested on examples. The Rattle parser still accepts invalid let chains.
+raw tree rows into the model, compares the checked driver and model decisions
+with rustc and rechecks the proofs with both kernels. The links between the
+concrete arena traversal, model and rustc are tested on examples.

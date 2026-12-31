@@ -1,7 +1,7 @@
 #![dialect(Rust)]
 
 use crate::kind::*;
-use crate::syntax::{BINARY, SOURCE_FILE};
+use crate::syntax::{BINARY, IF, LET_EXPR, MATCH_ARM, SOURCE_FILE, WHILE};
 use crate::{Diagnostic, Node, parse};
 
 ghost { use Rattle.seedbed_rust.specs.Tree as tree };
@@ -27,6 +27,50 @@ fn binary(nodes: &[Node], i: usize, node: Node) -> bool
     left.first == node.first && op.first == right.first - 1
         && left.start == node.start && left.end <= op.start && op.end <= right.start
         && right.end == node.end && operator(op.kind)
+}
+
+#[total]
+fn conjunction(nodes: &[Node], i: usize, node: Node) -> bool
+    requires { i < length nodes.now }
+    ensures { (result ≡ true) ↔ tree.Conjunction nodes.now i node }
+{
+    if node.kind != BINARY || i == 0 { return false; }
+    let right = nodes[i - 1];
+    right.first >= 2 && right.first < i && nodes[right.first - 1].kind == AND
+}
+
+#[total]
+fn condition(nodes: &[Node], parent: Node, child: Node) -> bool
+    ensures { (result ≡ true) ↔ tree.Condition nodes.now parent child }
+{
+    if child.first <= parent.first || child.first > nodes.len() { return false; }
+    let marker = nodes[child.first - 1].kind;
+    (matches!(parent.kind, IF | MATCH_ARM) && marker == IF_KW)
+        || (parent.kind == WHILE && marker == WHILE_KW)
+}
+
+#[total]
+fn placements(nodes: &[Node]) -> Result<(), Diagnostic> {
+    let mut stack: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < nodes.len() {
+        let parent = nodes[i];
+        let mut pending = parent.kind == LET_EXPR;
+        while !stack.is_empty() {
+            let j = stack[stack.len() - 1];
+            if j < parent.first { break; }
+            if j >= i { return Err(Diagnostic { code: 0, offset: parent.start }); }
+            if conjunction(nodes, i, parent) {
+                pending = true;
+            } else if !condition(nodes, parent, nodes[j]) {
+                return Err(Diagnostic { code: 13, offset: nodes[j].start });
+            }
+            stack.pop();
+        }
+        if pending { stack.push(i); }
+        i += 1;
+    }
+    if stack.is_empty() { Ok(()) } else { Err(Diagnostic { code: 13, offset: 0 }) }
 }
 
 #[total]
@@ -61,6 +105,7 @@ pub fn parse_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 {
     let nodes = parse(source)?;
     if check(&nodes, source.len()) {
+        placements(&nodes)?;
         Ok(nodes)
     } else {
         Err(Diagnostic { code: 0, offset: source.len() })
@@ -70,6 +115,21 @@ pub fn parse_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn let_placement() {
+        let bad = b"fn f(){ if let x=a || b {} }";
+        assert!(parse(bad).is_ok());
+        assert!(matches!(parse_checked(bad), Err(Diagnostic { code: 13, offset: 11 })));
+        assert!(parse_checked(b"fn f(){ while (let x=a) {} }").is_err());
+        assert!(parse_checked(b"fn f(){ match t { p if f(let x=a) => 0 } }").is_err());
+        assert!(parse_checked(b"fn f(){ match t { p if a => let x=y } }").is_err());
+        assert!(parse_checked(b"fn f(){ let _ = let x=a; }").is_err());
+        assert!(parse_checked(b"fn f(){ if let x=a && let y=(b || c) {} }").is_ok());
+        assert!(parse_checked(b"fn f(){ if let x=a && (if let y=b {c} else {d}) {} }").is_ok());
+        assert!(parse_checked(b"fn f(){ while a && let x=b { m!(let y=z); } }").is_ok());
+        assert!(parse_checked(b"fn f(){ match t { p if let x=a && b => 0 } }").is_ok());
+    }
 
     #[test]
     fn verify_operands_and_ranges() {

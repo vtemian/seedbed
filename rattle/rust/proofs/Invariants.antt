@@ -55,6 +55,14 @@ name-contains = record {
   loop-lo-measure = λ now. now.hi - now.lo;
 }
 
+abbrev pub check-placements {𝓁} : given.check-placements-given {𝓁, _}
+check-placements = record {
+  loop-i = λ now. now.i ≤ length now.nodes.now;
+  loop-i-measure = λ now. length now.nodes - now.i;
+  loop-stack = λ now. now.i < length now.nodes.now;
+  loop-stack-measure = λ now. length now.stack;
+}
+
 abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
 check-spans = record {
   loop-i = λ now. TreePrefix now.nodes.now now.size now.i;
