@@ -14,6 +14,7 @@ import Proofs.CSS.Parser
 import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Pseudo
 import Proofs.CSS.Storage
 import Proofs.CSS.Tokenize
@@ -74,6 +75,12 @@ theorem coverage.pseudo_role : ∀ (src : Slice U8) (p stop : Usize),
     selectors.pseudo_role src p stop ⦃ r => r.map selectors.specPseudo =
       Spec.CSS.Selector.pseudoRole (specSource src) p.val stop.val ⦄ :=
   @selectors.pseudo_role_spec
+
+theorem coverage.namespace_bound : ∀ (src : Slice U8) (p stop : Usize) (names : Slice (alloc.vec.Vec U32)),
+    selectors.namespace.namespace_bound src p stop names ⦃ r => r =
+      Spec.CSS.Selector.namespaceBound (specSource src) p.val stop.val
+        (names.val.map selectors.namespace.specName) ⦄ :=
+  @selectors.namespace.namespace_bound_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -183,6 +190,8 @@ run_cmd do
         `Proofs.CSS.Spelling, ``coverage.name_matches),
       (``selectors.pseudo_role, ``Spec.CSS.Selector.pseudoRole, `Spec.CSS.Selector.Name,
         `Proofs.CSS.Selector.Pseudo, ``coverage.pseudo_role),
+      (``selectors.namespace.namespace_bound, ``Spec.CSS.Selector.namespaceBound,
+        `Spec.CSS.Selector.Namespace, `Proofs.CSS.Selector.Namespace, ``coverage.namespace_bound),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -232,6 +241,7 @@ run_cmd do
       ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
       ``Spec.CSS.Selector.folded_iff, ``Spec.CSS.Selector.pseudoRole_iff,
       ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
+      ``Spec.CSS.Selector.namespaceBound_iff, ``selectors.namespace.same_name_spec,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,

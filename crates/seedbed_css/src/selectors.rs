@@ -1,8 +1,10 @@
+mod namespace;
 mod pseudos;
 
 use crate::CssRun;
 use crate::run::run_point;
 use crate::spelling::ascii_lower;
+pub use namespace::namespace_bound;
 pub use pseudos::CssPseudo;
 use pseudos::PSEUDOS;
 

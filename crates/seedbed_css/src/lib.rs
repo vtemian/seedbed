@@ -49,7 +49,7 @@ pub use crate::quoted::string_token;
 pub use crate::row::{CssBranch, CssNodeKind, Row, valid_body_row};
 pub use crate::run::{CssRun, run_end};
 pub use crate::scan::scan;
-pub use crate::selectors::{CssPseudo, pseudo_role};
+pub use crate::selectors::{CssPseudo, namespace_bound, pseudo_role};
 pub use crate::spelling::name_matches;
 pub use crate::stylesheet::parse_checked;
 pub use crate::token::{CssKind, Token, fallback_token};

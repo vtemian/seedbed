@@ -2692,6 +2692,78 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::selectors::namespace::same_name]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 7:4-21:1 -/
+@[rust_loop]
+def selectors.namespace.same_name_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (word : Slice Std.U32) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len word
+  if i < i1
+  then
+    if pos >= stop
+    then ok false
+    else
+      let o ← run.run_point source pos run.CssRun.Name
+      match o with
+      | none => ok false
+      | some s =>
+        let i2 ← Slice.index_usize word i
+        if s.value != i2
+        then ok false
+        else
+          let i3 ← i + 1#usize
+          selectors.namespace.same_name_loop source s.next stop word i3
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::selectors::namespace::same_name]:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 5:0-21:1 -/
+@[reducible]
+def selectors.namespace.same_name
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (word : Slice Std.U32) :
+  Result Bool
+  := do
+  selectors.namespace.same_name_loop source pos stop word 0#usize
+
+/-- [seedbed_css::selectors::namespace::namespace_bound]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 29:4-36:1
+    Visibility: public -/
+@[rust_loop]
+def selectors.namespace.namespace_bound_loop
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (names : Slice (alloc.vec.Vec Std.U32)) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len names
+  if i < i1
+  then
+    let v ← Slice.index_usize names i
+    let s := alloc.vec.Vec.deref v
+    let b ← selectors.namespace.same_name source start stop s
+    if b
+    then ok true
+    else
+      let i2 ← i + 1#usize
+      selectors.namespace.namespace_bound_loop source start stop names i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_css::selectors::namespace::namespace_bound]:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 24:0-36:1
+    Visibility: public -/
+def selectors.namespace.namespace_bound
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (names : Slice (alloc.vec.Vec Std.U32)) :
+  Result Bool
+  := do
+  if start >= stop
+  then ok false
+  else selectors.namespace.namespace_bound_loop source start stop names 0#usize
+
 /-- [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}::clone]:
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14
     Visibility: public -/
@@ -2840,7 +2912,7 @@ def selectors.pseudos.PSEUDOS
     ]
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 9:0-18:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 11:0-20:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -2864,7 +2936,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 22:4-33:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 24:4-35:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -2888,7 +2960,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 20:0-33:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 22:0-35:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -2897,7 +2969,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 38:4-51:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 40:4-53:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -2923,7 +2995,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 35:0-51:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 37:0-53:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -2932,7 +3004,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 54:0-56:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 56:0-58:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
