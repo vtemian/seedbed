@@ -152,8 +152,6 @@ for `url-whitespace-consumption`, `cdc-vs-ident-tokens` and `escaped-eof`.
 These comparisons cover tokenization only. CSSOM serialization, selector
 validity and computed property values are outside this layer.
 
-CSSTree comparisons, throughput and peak memory results are pending.
-
 ## Postorder trees
 
 For a row at index `i`, the interval `[first, i)` contains its children
@@ -357,5 +355,92 @@ resource assumptions, the result is always `Some` of the exact raw vector.
 Tests compare raw and checked rows, match each leaf against the scanner
 and reconstruct the bytes for all 65,536 byte pairs and every byte prefix
 of five inputs. Recovery continues across a bad string and a bad URL
-before an empty declaration value at EOF. Tree comparisons and
-benchmarks remain open.
+before an empty declaration value at EOF.
+
+## Tree comparisons
+
+After `make css-tools`, run `make css-trees`. This adds the 192 complete
+stylesheets from the experimental generator and two recovery and nesting
+probes to the token comparison. On ARM64 Spark, all 27,039 kinds and
+27,037 spans matched CSSTools across 1,745 inputs. The same two quoted
+URL spans differ. A separate stack walk verified all 36,513 postorder
+rows across the 40 leaf and branch kinds. It checks subtree boundaries,
+byte ranges, the EOF and root positions and the entire leaf projection
+against the token stream used for reconstruction.
+
+CSSTree 3.2.1 matched 1,175 projected nodes on 200 complete sheets,
+including modern-normalize. The comparison enables positions, disables
+rule prelude, at-rule prelude and value parsing and fails on recovery.
+It compares stylesheet, at-rule, rule, block and declaration kinds,
+byte ranges, first projected descendant indices and declaration priority.
+CSSTree has no corresponding row for every lossless component.
+
+Three probes run separately. With an invalid `bad;` item, CSSTree reports
+a missing colon at byte 5 and retains a raw node at `[2, 6)`. Seedbed
+retains an invalid item at `[2, 5)` and keeps the semicolon separate.
+The remaining projection agrees. A separate assertion checks Seedbed's
+function and bracket recovery. The projections also agree after a bad
+string, a bad URL and an empty value at EOF. For `b:hover{}x:f(!important)` after a
+custom property, CSSTree under these options gives a single declaration
+at `[11, 35)`. Seedbed gives a nested rule at `[11, 20)` followed by a
+declaration at `[20, 35)`. The test asserts both interpretations.
+
+The Rust integration tests in `tests/syntax.rs` adapt four more
+[CSS Syntax web platform tests](https://github.com/web-platform-tests/wpt/tree/542a238f92a317d1c6bb0e4a172f8d75904b3435/css/css-syntax).
+They walk direct children by subtree index and compare their kinds
+and exact source spans. `custom-property-rule-ambiguity` checks how
+the same text consumes a following sibling inside a block but leaves
+it intact at stylesheet level, including with a stray bracket.
+`invalid-nested-rules` retains a malformed selector and the next rule.
+`at-rule-in-declaration-list` checks that the declaration following a
+block or semicolon survives. `var-with-blocks` distinguishes a whole
+brace value from a partial one. These assertions end at generic syntax.
+CSSOM may later discard invalid properties and selectors.
+
+## Release measurements
+
+On Linux, run `make css-tools`, then `make css-trees css-bench-build`.
+This builds the locked release example and checks the input and result
+counts once per mode without timing. Run `make css-bench` separately.
+It uses the existing binary, so rebuild after source or toolchain changes.
+
+Each operation takes the same 531,366 bytes. Join the 200 complete sheets
+above with a newline after each and repeat the batch 33 times as one
+stylesheet. Both tokenizers produced 201,005 tokens. The Rust tree has
+259,119 rows. CSSTree reached the end at 527,340 UTF-16 units with the
+same options as the complete tree comparison. Any recovery callback
+fails the benchmark.
+
+Run each mode in three fresh processes, rotating the order between rounds.
+Each worker reads the input once, warms up twice and times seven calls.
+The table gives median throughput in decimal MB/s with the full range
+of 21 calls. Peak RSS is the median of the three process high-water marks
+in MiB from Linux `/proc/self/status` (`VmHWM`). It includes loading,
+input buffers, warmup and the runtime. No file I/O or serialization is
+timed. Rust consumes bytes and drops each new vector inside the timer.
+The checker alone reuses one prebuilt tree, whose construction counts
+toward peak RSS. The raw and checked parsers both include tokenization.
+Node starts with decoded strings and uses normal garbage collection.
+CSSTools builds token objects and CSSTree builds a different, selective
+tree. Compare the operations with those differences in mind.
+
+| Operation | Default MB/s | Peak MiB | One CPU MB/s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Rust tokenize | 95.25 (91.04–191.66) | 6.76 | 166.19 (119.33–182.20) | 6.75 |
+| CSSTools 4.0.3 | 16.52 (7.88–31.15) | 221.25 | 9.96 (2.46–25.78) | 246.30 |
+| Rust parse | 90.60 (69.67–104.71) | 16.24 | 53.88 (36.43–76.37) | 16.24 |
+| CSSTree 3.2.1 | 13.15 (8.23–21.87) | 177.59 | 7.85 (2.50–12.43) | 142.66 |
+| Rust check | 319.63 (248.03–407.60) | 16.16 | 447.70 (203.90–921.99) | 16.15 |
+| Rust parse_checked | 48.94 (37.78–67.67) | 16.24 | 38.70 (25.44–80.96) | 16.23 |
+
+Spark, 31 December 2026, 20 ARM64 CPUs, Linux 6.17.0-1029-nvidia,
+rustc 1.96.0 with fat LTO and one codegen unit, Node 26.13.1. Both
+jobs ran in the exclusive Seedbed benchmark queue on a shared machine.
+`css-aebc56-timing01` allowed CPUs 0–19 at one-minute load 15.87–16.12
+at start and finish. `css-aebc56-timing02` ran `taskset -c 5 make css-bench`
+at load 9.52–9.60. CPU 5 was the most idle of the CPUs with a reported
+3.9 GHz maximum in a one-second sample. This also restricted Node's
+helper threads. The spread and differing loads limit comparisons across
+runs. Both used the same release binary and staged source tree
+`94c694e9adeec50e5f51abec66ec937178bf359d` on `2b262b8c` before the
+documentation update.

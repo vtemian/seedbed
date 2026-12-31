@@ -1,20 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { TokenType, tokenize } from "@csstools/css-tokenizer";
+import { fixtures, generated, style } from "./stylesheets.mjs";
 
 const kinds = new Map(Object.entries(TokenType).map(([name, value]) => [value, name]));
-const style = readFileSync("crates/seedbed_css/resources/style.css", "utf8");
-const normalize = new URL("./node_modules/modern-normalize/modern-normalize.css", import.meta.url);
 
 function* samples() {
-  yield ["empty", ""];
-  yield ["style", style];
-  yield ["animation", "@keyframes élève { from, 20% { opacity: .25 } to { opacity: 1 } }"];
-  yield ["font", '@font-face{font-family:"文";src:url(./a.woff2) format("woff2")}'];
-  yield ["support", "@supports (display:grid){a:is(b,c){--v:1{a:b}2;display:grid!important}}"];
-  yield ["priority", "a{ --a:;b:foo(!important);c:red !/**/IMPORTANT ; d: var(--a, [1]) }"];
-  yield ["comments", "/*! é */\r\n.a /* 🌱 */ { color: red /* space */; }\n"];
   yield ["bom", "\ufeff<!--\r\n--> \0é\u00a0\r🌱~ #id #12"];
   yield ["numbers", "-.5e+2px 3% 1e+ .1.2e-2% 5. +7E-2 2\\65 m 4--a 3e3%"];
   yield ["escapes", "\\000061b \\d800 \\0 \\110000 \\32\r\nx 'a\\\r\nb' @\\6D edia \\\n\\"];
@@ -30,7 +21,6 @@ function* samples() {
   }
   yield ["escaped-eof hash", "#foo\\"];
   yield ["escaped-eof numeric hash", "#123"];
-  yield ["modern-normalize", readFileSync(normalize, "utf8")];
   let prefix = "";
   for (const scalar of style) {
     yield ["prefix " + prefix.length, prefix];
@@ -42,7 +32,7 @@ function* samples() {
   }
 }
 
-function reference(css) {
+function byteOffsets(css) {
   const offsets = [0];
   let units = 0, bytes = 0;
   for (const scalar of css) {
@@ -50,6 +40,12 @@ function reference(css) {
     bytes += Buffer.byteLength(scalar);
     offsets[units] = bytes;
   }
+  return offsets;
+}
+
+function reference(css) {
+  const offsets = byteOffsets(css);
+  const bytes = offsets[css.length];
   const bom = Number(css.startsWith("\ufeff"));
   const rows = bom ? [["BOM", 0, 3]] : [];
   for (const [type, , start, end, data] of tokenize({ css: css.slice(bom) })) {
@@ -73,15 +69,17 @@ function frame(css) {
   return [size, source];
 }
 
-function rust(cases) {
+function rust(cases, trees = false) {
   const input = Buffer.concat(cases.flatMap(([, css]) => frame(css)));
-  const output = execFileSync(process.argv[2], [], { input, encoding: "utf8", maxBuffer: 8 << 20 });
+  const args = trees ? ["--trees"] : [];
+  const output = execFileSync(process.argv[2], args, { input, encoding: "utf8", maxBuffer: 8 << 20 });
   const streams = [];
   let rows = [];
   for (const line of output.trimEnd().split("\n")) {
-    const [kind, start, stop] = line.split(" ");
-    rows.push([kind, Number(start), Number(stop)]);
-    if (kind === "EOF") {
+    const [kind, ...range] = line.split(" ");
+    assert.equal(range.length, trees ? 3 : 2);
+    rows.push([kind, ...range.map(Number)]);
+    if (kind === (trees ? "+StyleSheet" : "EOF")) {
       streams.push(rows);
       rows = [];
     }
@@ -106,7 +104,16 @@ function rebuild(css, rows) {
   assert.deepEqual(Buffer.concat(chunks), source);
 }
 
-const cases = [...samples()];
+const trees = process.argv[3] === "--trees";
+const cases = [...fixtures()].map(([name, css]) => [name, css, true]);
+cases.push(...samples());
+const baseline = cases.length;
+assert.equal(baseline, 1551);
+if (trees) {
+  for (const [name, css] of generated()) cases.push([name, css, true]);
+  cases.push(["eof-recovery", "a{p:\"bad\n;q:url(x y);z:"]);
+  cases.push(["pseudo-class", "a{--v:1{}2;b:hover{}x:f(!important);y:!important}"]);
+}
 const streams = rust(cases);
 const seen = new Set();
 let count = 0;
@@ -127,10 +134,14 @@ for (const [i, [name, css]] of cases.entries()) {
   }
   for (const [kind] of tokens) seen.add(kind);
   count += tokens.length;
+  if (i + 1 === baseline) assert.equal(count, 21638);
 }
 assert.equal(seen.size, 28);
-assert.equal(cases.length, 1551);
-assert.equal(count, 21638);
+assert.equal(count, trees ? 27039 : 21638);
 assert.equal(different, 2);
 console.log("Compared", count, "tokens across", cases.length, "CSS inputs and", seen.size, "kinds");
 console.log("Exact matches", count - different, "and pinned quoted URL span differences", different);
+if (trees) {
+  const { compare } = await import("./trees.mjs");
+  compare(cases, streams, rust(cases, true), byteOffsets);
+}

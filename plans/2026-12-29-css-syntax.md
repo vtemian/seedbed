@@ -6,6 +6,13 @@ Charon and Aeneas translation against that definition in `lean/Proofs/CSS`.
 Keep generated files in `lean/SeedbedCSS`. Track evidence and remaining work
 in the [coverage report](2026-12-29-css-coverage.md).
 
+The eight checkpoints below are implemented. The coverage report lists
+the proof statements, resource assumptions, reference differences and
+measurements. Use `make verify-css` for focused verification and
+`make check` for the workspace suite. The optional comparisons and
+benchmarks use pinned test dependencies installed with `make css-tools`.
+Grammar-specific validation remains separate.
+
 ## Input and scope
 
 Use the [1 October 2026 CSS Syntax Level 3 draft](https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/),
