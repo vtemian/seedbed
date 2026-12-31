@@ -30,6 +30,14 @@ of seven plus eight times its byte length. It proves stability for the raw
 and checked grammars at every greater budget. This is a sufficient bound
 in the specification. The executable still uses 256.
 
+[`sufficient_depth(bytes)`](src/parser.rt) computes this bound for a
+UTF-8 byte count. It returns `None` if and only if the result exceeds
+the largest 64-bit `usize`. [SourceDepth.exact](specs/SourceDepth.antt)
+equates every returned value with the bound in the specification.
+`SourceDepth.sufficient` shows that a file result verified at that limit
+has an ordinary answer, even when the answer is a syntax error.
+Computing the bound alone does not change the active parser limit.
+
 [FileResult](specs/FileResult.antt) connects `parse` and `parse_checked`
 to that construction. Each result equals the corresponding ordinary
 answer exactly when the parser returns a tree or a diagnostic other than 2321.
@@ -748,8 +756,8 @@ missing. [PropertyCorrespondence](specs/PropertyCorrespondence.antt)
 proves that the same child calls are required in both directions,
 including the initializer exactly when a shorthand key is followed by
 `=`. Disabling `in` in that initializer or transferring the async flag to
-an accessor broke both translations. The recursive assignment body is
-still pending.
+an accessor broke both translations. The initializer request uses the
+recursive [assignment grammar](specs/AssignmentGrammar.antt).
 
 All 12 returns of [`parse_property`](src/parser/expression.rt) require
 [ObjectProperty](specs/PhraseResult.antt). Given the mark at entry,
@@ -1222,7 +1230,7 @@ the left operand of `**` can start an update expression.
 [UnaryCorrespondence](specs/UnaryCorrespondence.antt) preserves these
 requests through both translations. Treating a nested operand as an
 outer one or replacing TS17007 with TS17006 for a type assertion broke
-both proofs. The `typed` child still has a pending body.
+both proofs. The type assertion requests the `typed` production.
 
 All 14 returns of [`parse_unary`](src/parser/expression.rt) require
 the [recursive grammar result](specs/PhraseResult.antt) for the actual
@@ -1280,7 +1288,6 @@ The [JSDoc parser contracts](src/parser/types.rt) require the
 At limit 256 the recursive grammar derives exactly the returned state
 and result, including failures. Ordinary answers persist at larger limits.
 A valid, fresh cursor with `Ready 256 3` rules out depth exhaustion.
-The type child still uses the pending type production.
 All three returns of `parse_doc_path` require exact agreement with
 `Module` and exclude depth exhaustion without a cursor or budget
 assumption. The only possible error is TS1005 at the returned end byte.
@@ -2360,8 +2367,10 @@ an ordinary answer and excludes exhaustion under `Ready cap 6 a`.
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Fifty-two of the 54 goal constructors have separate bodies
-so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
+statement series. [PhraseGrammar.select](specs/PhraseGrammar.antt) covers
+all 54 goal constructors with 55 rules. The two modes of `seq` select
+different rules. The other constructors are
+`condition`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
@@ -2370,10 +2379,12 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `field`, `arrow-signature`, `arrow-probe`, `arrow`, `precedence`, `rejected-infix`,
 `type-arguments`, `type-parameters`, `parameter`, `parameters`, `doc-value`,
 `doc-parameter`, `template`, `unary-in`, `property`, `probe`, `operand-in`, `chain`,
-`jsx-element`, `import-statement` and `export-statement`.
-The two remaining goals, `typed` and `constraint-body`, use `pending`.
-This keeps each local derivation and checks its children recursively.
-These counts are separate from the function contracts and compiler inventory.
+`jsx-element`, `import-statement`, `export-statement`, `typed` and `constraint-body`.
+There is no default rule. Adding a goal now requires an explicit selection.
+The grammar still carries type-entry conditions at some sites, including
+casts and type arguments. This count covers the recursive goals of the
+Rattle parser. Function contracts, compiler coverage and the Rust/Lean
+alternatives and later checks have separate inventories.
 
 [FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
 non-EOF step expands the top-level statement at the active await context
@@ -2392,7 +2403,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same two pending child bodies remain.
+structural check rules.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -2706,8 +2717,7 @@ extension reports the current token error or TS1128. Its child has
 already succeeded, even for a stalled binary pair. The
 [correspondence](specs/InfixCorrespondence.antt) preserves every child
 request in both directions. The cast also retains the type entry
-certificate. Independent grammar bodies for its type and for the
-initial unary operand are still pending.
+certificate. Its type and initial unary operand have their own child trees.
 
 All seven exits of `parse_binary` require
 [PhraseResult.Infix](specs/PhraseResult.antt). For any proposed final
@@ -3222,10 +3232,34 @@ At limit 256 a proposed state and result have a recursive derivation
 exactly when the parser returns them. The same stability and sufficient
 depth conditions apply. Dropping the outer guard in the parser or using
 the constructor diagnostic for a function in the grammar broke the proof.
-The `typed` and `constraint-body` children still use the pending cases.
 
-[TypeProduction](specs/TypeProduction.antt) gives the actual `parse_type`
-return at budget 256 a unique final state and result for this grammar.
+[ConditionalGrammar](specs/ConditionalGrammar.antt) selects a scoped
+entry for `typed` and a body with conditionals disabled for `constraint-body`.
+A same-line `extends` after a union starts a conditional when the mode
+permits it. The bound runs in the current scope with conditionals disabled.
+Both branches start a fresh type scope and allow conditionals. An entry
+restores the outer async, generator and decorator flags even on failure.
+
+[ConditionalCorrespondence](specs/ConditionalCorrespondence.antt)
+translates all twelve outcomes in both directions. The first failure
+determines which requests survive. A missing colon retains the head,
+bound and true branch but makes no request for the false branch.
+Disabling conditionals in the false branch or requiring a second `?`
+in place of `:` broke both directions. Allowing a line break before
+`extends` in the parser broke the prefix proof. Forcing the conditional
+mode to true in [the return contract](src/parser/types.rt) failed at
+all sixteen returns.
+
+[PhraseResult.TypeEntry](specs/PhraseResult.antt) is required on the
+return from [`parse_type`](src/parser/types.rt). All sixteen returns from
+`type_expression` require [ConditionalResult.Result](specs/ConditionalResult.antt)
+in either mode. A proposed state and result have a recursive grammar tree
+at limit 256 exactly when the function returns them. This covers failure
+of the speculative function test as well as errors in the bound and arms.
+For a constraint, the body uses the same mode as `PhraseResult.Constraint`.
+
+[TypeProduction](specs/TypeProduction.antt) also gives the actual `parse_type`
+return at budget 256 a unique final state and result for the local grammar.
 A result other than depth exhaustion agrees with every larger budget and
 with every other budget that avoids exhaustion. The entry condition
 `Ready cap 3 a` suffices to rule out exhaustion. For any valid, fresh
@@ -3257,8 +3291,7 @@ ways and preserves the exact child requests. Generic and parameter lists
 inherit the conditional-type flag. The type after `=>` enables conditionals.
 Requiring square brackets for parameters, reading `static` in place of
 `abstract`, or fixing the inherited mode to true each broke the proof.
-The `typed` and `constraint-body` child goals still use the pending
-grammar cases. Compiler error recovery remains a separate comparison.
+Compiler error recovery remains a separate comparison.
 
 [TypeStepProof](specs/TypeStepProof.antt) compares one level of
 type parsing given atomic and recursive child agreement. It separates
@@ -4975,8 +5008,7 @@ the modifiers to the next token broke the proof.
 [TypeDeclarationCorrespondence](specs/TypeDeclarationCorrespondence.antt)
 preserves type parameters and the results of both the heritage list and
 the interface body. After the equals sign of an alias, `intrinsic` alone
-uses a keyword node. A following dot requests a type. Nested type requests
-still reach the pending `typed` case. All eleven exits of
+uses a keyword node. A following dot requests a type. All eleven exits of
 `type_declaration` require [TypeDeclarationResult](specs/TypeDeclarationResult.antt).
 AnTT rejected a colon in place of the alias equals sign, an alias node
 on an interface, an incorrect EOF offset for a missing name and TS1003
@@ -5270,8 +5302,7 @@ AnTT rejected changes that dropped a failed type argument request, replaced
 TS1003 with TS1110 for a missing query name, allowed a stalled JSDoc list
 to continue or used an ordinary annotation for its return. It also
 rejected changes to the parser that consumed `as` in place of `is` or
-let the `asserts` lookahead cross a line break. The nested `typed` and
-`constraint-body` goals still use the pending grammar cases.
+let the `asserts` lookahead cross a line break.
 
 [ObjectTypeGrammar](specs/ObjectTypeGrammar.antt) distinguishes mapped
 types from ordinary type literals. For a call of `parse_base` with the
@@ -5305,8 +5336,7 @@ requires each successful member to advance the next token's start or
 report TS1128. AnTT rejected twelve deliberate changes, including using
 the class method kind for a type member, changing the annotation mode,
 expecting `]` instead of `}`, swapping `as` for `in` on a failed remap and
-creating a literal node after a failed body. Child derivations still
-use the pending cases for `typed` and `constraint-body`.
+creating a literal node after a failed body.
 
 [ReferenceSite](specs/ReferenceSite.antt) proves the optional argument
 operation at each reference or import site reached. Absence preserves
@@ -5388,8 +5418,7 @@ returns an exact state and result at depth limit 256, with the same
 stability and sufficient depth bounds as the local contracts. Outside
 the operator and `infer` branches, both conditional modes satisfy the
 same postfix grammar. Forcing one mode for the entire operand broke the
-proof. The `typed` and `constraint-body` children still use the pending
-cases in [PhraseGrammar](specs/PhraseGrammar.antt).
+proof.
 
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
@@ -5431,8 +5460,7 @@ that the parser returns a proposed state and result if and only if
 256. The proof failed when a nested prefix lost its child requests,
 when the type after `this is` began on `is`, when `??` advanced by a
 whole token, and when TS1110 moved from the preceding token end to
-the start of an unterminated block comment. The recursive `typed` and
-`constraint-body` goals still use the pending cases.
+the start of an unterminated block comment.
 
 [AtomBranch](specs/AtomBranch.antt) proves both directions for each
 guarded action, including the signed numeric literal after a successful
@@ -5496,7 +5524,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 364 functions marked total, each with a
+The current library has 365 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
@@ -6496,7 +6524,18 @@ these medians in milliseconds.
 | 1 | 4.231 | 10.318 | 1.251 | 11.361 | 39.290 | 313.777 |
 | 2 | 4.300 | 10.303 | 1.261 | 11.388 | 38.713 | 305.235 |
 
-All seven builds passed 127 unit tests. Both dumpers agreed on 32,221
+After removing the grammar fallback and checking every type expression
+return at `328128774`, the optimized scanner, tree dumper and benchmark
+still matched the preceding binaries byte for byte. The two six-round
+runs on 2026-12-31 used the same 353 files and gave these medians in
+milliseconds.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.219 | 10.270 | 1.231 | 11.350 | 39.119 | 285.010 |
+| 2 | 4.216 | 10.281 | 1.232 | 11.349 | 38.865 | 271.985 |
+
+All eight builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose

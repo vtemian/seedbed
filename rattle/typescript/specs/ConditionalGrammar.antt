@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌
+mod ConditionalGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit, close, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, both
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, entry, body
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, next
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ConditionalStart, boundMode, trueBranchMode,
+    falseBranchMode, conditionalQuestion, conditionalColon
+use Rattle.seedbed_typescript.specs.FunctionLookahead as look
+use Rattle.seedbed_typescript.specs.CallableGrammar cap as signature
+use Rattle.seedbed_typescript.specs.SeriesGrammar cap as series
+
+abbrev pub Initial : Bool → Parser → Parser → Step → Type 0
+Initial mode a p r = a.depth < cap × ¬ (look.Constructor (enter a)) ×
+    look.Start cap (enter a) false × series.Union mode (enter a) p r
+
+abbrev pub first : {mode : Bool} {a p : Parser} {r : Step} → Initial mode a p r → Calls
+first h = both (look.calls h.2) (series.union h.3)
+
+abbrev pub Starts : Bool → Parser → Type 0
+Starts mode p = ConditionalStart mode p.line p.token.kind
+
+abbrev pub Prefix : Bool → Parser → Parser → Type 0
+Prefix mode a q = (p : Parser) × Initial mode a p (Ok tt) × Starts mode p × q ≡ next p
+
+pub data Match : Phase → Parser → Parser → Step → Type 0 where
+    scope : {mode : Bool} {a x b : Parser} {r : Step} → Match (body mode) (type-start a) x r →
+        b ≡ type-return a x → Match (entry mode) a b r
+    limit : {mode : Bool} {a b : Parser} {e : Diagnostic} → cap ≤ a.depth →
+        b ≡ a → e ≡ depth-limit a → Match (body mode) a b (Err e)
+    probe : {mode : Bool} {a b : Parser} {e : Diagnostic} → a.depth < cap →
+        ¬ (look.Constructor (enter a)) → look.Exhausted cap (enter a) e → b ≡ enter a → Match (body mode) a b (Err e)
+    callable : {mode : Bool} {a b : Parser} {r : Step} → a.depth < cap →
+        signature.Match mode (enter a) b r → Match (body mode) a b r
+    invalid : {mode : Bool} {a b : Parser} {e : Diagnostic} →
+        Initial mode a b (Err e) → Match (body mode) a b (Err e)
+    simple : {mode : Bool} {a p b : Parser} → Initial mode a p (Ok tt) → ¬ (Starts mode p) →
+        b ≡ record p { depth = a.depth } → Match (body mode) a b (Ok tt)
+    constraint : {mode : Bool} {a q b : Parser} {e : Diagnostic} → Prefix mode a q →
+        Match (body boundMode) q b (Err e) → Match (body mode) a b (Err e)
+    question : {mode : Bool} {a q x b : Parser} {e : Diagnostic} → Prefix mode a q →
+        Match (body boundMode) q x (Ok tt) → Expected conditionalQuestion x b (Err e) → Match (body mode) a b (Err e)
+    left : {mode : Bool} {a q x y b : Parser} {e : Diagnostic} → Prefix mode a q →
+        Match (body boundMode) q x (Ok tt) → Expected conditionalQuestion x y (Ok tt) →
+        Match (entry trueBranchMode) y b (Err e) → Match (body mode) a b (Err e)
+    colon : {mode : Bool} {a q x y t b : Parser} {e : Diagnostic} → Prefix mode a q →
+        Match (body boundMode) q x (Ok tt) → Expected conditionalQuestion x y (Ok tt) →
+        Match (entry trueBranchMode) y t (Ok tt) → Expected conditionalColon t b (Err e) → Match (body mode) a b (Err e)
+    right : {mode : Bool} {a q x y t u b : Parser} {e : Diagnostic} → Prefix mode a q →
+        Match (body boundMode) q x (Ok tt) → Expected conditionalQuestion x y (Ok tt) →
+        Match (entry trueBranchMode) y t (Ok tt) → Expected conditionalColon t u (Ok tt) →
+        Match (entry falseBranchMode) u b (Err e) → Match (body mode) a b (Err e)
+    choose : {mode : Bool} {a q x y t u f b : Parser} → Prefix mode a q →
+        Match (body boundMode) q x (Ok tt) → Expected conditionalQuestion x y (Ok tt) →
+        Match (entry trueBranchMode) y t (Ok tt) → Expected conditionalColon t u (Ok tt) →
+        Match (entry falseBranchMode) u f (Ok tt) → b ≡ record (close (mark a) 195 f) { depth = a.depth } →
+        Match (body mode) a b (Ok tt)
+
+abbrev pub calls : {phase : Phase} {a b : Parser} {r : Step} → Match phase a b r → Calls
+calls (scope h _) = calls h
+calls (limit _ _ _) = empty
+calls (probe {a = a} {e = e} _ _ h _) = look.failed {cap = cap} {a = enter a} {e = e} h
+calls (callable _ h) = signature.calls h
+calls (invalid h) = first h
+calls (simple h _ _) = first h
+calls (constraint p d) = both (first p.1) (calls d)
+calls (question p d _) = both (first p.1) (calls d)
+calls (left p d _ t) = both (first p.1) (both (calls d) (calls t))
+calls (colon p d _ t _) = both (first p.1) (both (calls d) (calls t))
+calls (right p d _ t _ f) = both (first p.1) (both (calls d) (both (calls t) (calls f)))
+calls (choose p d _ t _ f _) = both (first p.1) (both (calls d) (both (calls t) (calls f)))

@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, Bool
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.RuleBudget use rank-bound
+from Rattle.seedbed_typescript.specs.StatementInduction use other, total
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Answer, actual
+from Rattle.seedbed_typescript.specs.TypeStepProof use Raw
+from Rattle.seedbed_typescript.specs.TypeRecursionProof use fixed
+from Rattle.seedbed_typescript.specs.TypeProof use basic
+from Rattle.seedbed_typescript.specs.SeparatedTypes use body
+from Rattle.seedbed_typescript.specs.SeriesGrammarResult use Trees, transfer
+from Rattle.seedbed_typescript.specs.UnionReplay use derive
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+use Rattle.seedbed_typescript.specs.ConditionalGrammar as spec
+use Rattle.seedbed_typescript.specs.ConditionalCorrespondence as proof
+use Rattle.seedbed_typescript.specs.ProductionTransfer as law
+
+abbrev Execution : Bool → Parser → Rule
+Execution mode a cap = Raw cap (body mode) a
+
+unique : (mode : Bool) (a : Parser) → Determined (Execution mode a)
+unique mode a cap b r d = fixed cap (basic cap) d.0 (λ g n. agreement cap (d.1 g n))
+
+move : (mode : Bool) (a : Parser) → Replay (Execution mode a)
+move mode a cap hi b r d clear le =
+    let moved = derive le clear d.0 in
+    let back = (read moved.1).0 in
+    (moved.0, λ g n. run le (d.1 g (back g n).0) (back g n).1)
+
+answer : (mode : Bool) (a : Parser) (cap : ℕ) → Ready cap 3 a → Answer (Execution mode a) cap
+answer mode a cap cur =
+    let n = rank-bound cap a in
+    let d = (other cap n (total cap n)).1 mode a cur (grind only (cur.1)) in
+    (d.0, d.1, (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Language : Bool → Parser → Rule
+Language mode a cap b r = Trees cap (spec.Match cap (body mode) a b r) (spec.calls cap)
+
+equivalent : (mode : Bool) (a : Parser) → law.Same (Execution mode a) (Language mode a)
+equivalent mode a cap b r = transfer cap (proof.extract cap) (proof.restore cap)
+
+abbrev pub Result : ℕ → Bool → Parser → Parser → Step → Type 0
+Result cap mode a b r = law.Result (Language mode a) cap b r (Ready cap 3 a)
+
+pub conclude : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Raw cap (body mode) a b r → Result cap mode a b r
+conclude {cap} {mode} {a} d =
+    law.transport (Execution mode a) (Language mode a) (equivalent mode a)
+        (actual (Execution mode a) (unique mode a) (move mode a) d (answer mode a cap))

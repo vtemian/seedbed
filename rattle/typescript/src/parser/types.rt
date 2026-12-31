@@ -47,6 +47,7 @@ ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
 ghost { use Rattle.seedbed_typescript.specs.TypeProduction as type_production };
 ghost { use Rattle.seedbed_typescript.specs.CallableResult as callable_result };
+ghost { use Rattle.seedbed_typescript.specs.ConditionalResult as conditional_result };
 ghost { use Rattle.seedbed_typescript.specs.DocFunctionAgreement as doc_functions };
 ghost { use Rattle.seedbed_typescript.specs.DocFunctionResult as doc_result };
 ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params };
@@ -482,6 +483,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures run { links.Run (links.typed conditional p.old p.new result) }
     ensures choice { type_production.Verified 256 conditional p.old p.new result }
     ensures nested { callable_result.Result 256 conditional p.old p.new result }
+    ensures transition { checked_phrase.TypeEntry 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_result.Meaning 256 p.old p.new }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures decoration { p.new.decorator_await ≡ p.old.decorator_await }
@@ -505,6 +507,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
 fn type_expression(p: &mut Parser, conditional: bool) -> Step
     ensures start { ty.Dispatch p.old p.new result }
     ensures derivation { joins.Derive links.BaseType (joins.body conditional) p.old p.new result }
+    ensures grammar { conditional_result.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_result.Body 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new ×
@@ -513,7 +516,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let mark = p.mark();
     let constructor = p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW;
     if constructor || function_type(p)? {
@@ -761,7 +764,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
     let mark = p.mark();
     if matches!(p.kind(), KEY_OF_KW | UNIQUE_KW | READONLY_KW) {
         p.bump();
-        p.enter()?;
+        p.enter(DEFAULT_DEPTH)?;
         parse_operand(p, conditional)?;
         p.leave();
         p.finish(mark, TYPE_OPERATOR);
@@ -854,7 +857,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         }
         EXCLAMATION => {
             p.bump();
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             let inner = p.mark();
             parse_base(p, inner)?;
             p.leave();

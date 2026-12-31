@@ -229,14 +229,21 @@ def escape_steps(target, paths):
     cases = escape_cases()
     home = "from Rattle.seedbed_python.specs.CloseLoop use"
     inputs = "known.args.source.now (known.args.from + 1) known.args.end"
-    loop_steps(target, "named_escape", ("loop-pos = λ _. Unit {0};", """loop-pos = λ now.
-      WalkClose now.source.now (now.args.from + 1) now.args.end now.pos;"""),
+    native = "escape_dispatch.Walk now.source.now now.args.end (now.args.from + 1) now.pos"
+    linked = "WalkClose now.source.now (now.args.from + 1) now.args.end now.pos"
+    loop_steps(target, "named_escape", (f"{native};", f"{native} ×\n      {linked};"),
                (f"from Prim.Native.Nat use ◌+◌\n{home} CloseWalk as WalkClose",
-                f"{home} close_begin, close_more, close_end"),
-               (("loop-pos-init", f"close_begin {inputs} _ (grind default_tactic)"),
-                ("loop-pos-preserved", f"""close_more {inputs} known.loop-pos.pos known.next_text_byte-pos.result
-    known.byte_at-then-pos-end.result known.loop-pos.invariant (grind default_tactic)
-    known.byte_at-then-pos-end.ensures.model (grind default_tactic) known.next_text_byte-pos.ensures.exact""")))
+                f"{home} close_begin, close_more, close_end"), ())
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    begin = f"close_begin {inputs} _ (grind default_tactic)"
+    more = f"""close_more {inputs} known.loop-pos.pos known.next_text_byte-pos.result
+        known.byte_at-then-pos-end.result known.loop-pos.invariant.1 (grind default_tactic)
+        known.byte_at-then-pos-end.ensures.model (grind default_tactic) known.next_text_byte-pos.ensures.exact"""
+    for role, proof in (("init", begin), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-named_escape-loop-pos-{role}", proof, index="pos")
+    text = paired_loop_proof(text, "check-named_escape-returns-clause-named", index="pos")
+    lib.write_text(text)
     paths(target, "check", "named_escape", "fn named_escape(source: &[u8], from: usize, end: usize) -> Escape",
           "EscapeStep", "Named", "named_escape_model", ("-then-byte_at-ne123",), ("source.now", "from", "end"), evidence={
               "-then-byte_at-ne123": """(grind default_tactic) (elim known.after-if-from-end-2.branch [
@@ -246,7 +253,7 @@ def escape_steps(target, paths):
               "": """(grind default_tactic) (inr (grind default_tactic, known.byte_at.result, known.byte_at.ensures.model,
         inr (grind default_tactic, known.loop-pos.pos,
             close_end known.args.source.now (known.args.from + 1) known.args.end known.loop-pos.pos
-                known.loop-pos.invariant (elim known.not-then-pos-end.branch [
+                known.loop-pos.invariant.1 (elim known.not-then-pos-end.branch [
                   | inl way ↦ inl (grind default_tactic)
                   | inr way ↦ inr (grind default_tactic, way.byte_at-then-pos-end.result,
                       way.byte_at-then-pos-end.ensures.model, grind default_tactic) ]),
@@ -267,24 +274,32 @@ def string_scans(target, paths):
     inputs = "known.args.source.now known.args.start known.args.end known.args.bytes"
     clear = """subst (ClearEscape known.args.source.now known.args.start known.args.end)
         known.if-no_escape.is known.no_escape.ensures.model"""
-    loop_steps(target, "scan_escapes", ("loop-pos = λ _. Unit {0};", """loop-pos = λ now.
-      WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos;"""),
+    native = "escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos"
+    linked = "WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos"
+    loop_steps(target, "scan_escapes", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} Walk as WalkScan", f"{home} slash_begin, slash_more",
-                "from Rattle.seedbed_python.specs.NoEscape use Clear as ClearEscape"),
-               (("loop-pos-init", f"slash_begin {inputs} ({clear})"),
-                ("loop-pos-preserved", f"""slash_more {inputs} known.loop-pos.pos _ known.loop-pos.invariant
-    (grind default_tactic) (known.byte_at.result, known.byte_at.ensures.model,
+                "from Rattle.seedbed_python.specs.NoEscape use Clear as ClearEscape"), ())
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    begin = f"slash_begin {inputs} ({clear})"
+    more = f"""slash_more {inputs} known.loop-pos.pos _ known.loop-pos.invariant.1
+        (grind default_tactic) (known.byte_at.result, known.byte_at.ensures.model,
         elim known.if-byte_at-eq92.branch [
           | inl way ↦ inl (way.if-byte_at-eq92.is, way.escape_step.result, way.escape_step.ensures.model, grind default_tactic)
-          | inr way ↦ inr (way.if-byte_at-eq92.is, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])""")))
+          | inr way ↦ inr (way.if-byte_at-eq92.is, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])"""
+    for role, proof in (("init", begin), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-scan_escapes-loop-pos-{role}", proof, index="pos")
+    for branch in ("-in-Invalid", ""):
+        text = paired_loop_proof(text, f"check-scan_escapes-returns{branch}-clause-scanned", index="pos")
+    lib.write_text(text)
     paths(target, "check", "scan_escapes", "fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan",
           "EscapeScan", "Scanned", "slash_end", ("-then-no_escape", "-in-Invalid"),
           ("source.now", "start", "end", "bytes"), evidence={
               "-then-no_escape": f"(inl ({clear}, refl))",
-              "-in-Invalid": """(inr (known.loop-pos.pos, known.loop-pos.invariant,
+              "-in-Invalid": """(inr (known.loop-pos.pos, known.loop-pos.invariant.1,
         inr (grind default_tactic, known.byte_at.result, known.byte_at.ensures.model, known.if-byte_at-eq92.is,
             known.escape_step.result, known.escape_step.ensures.model, known.in-Invalid.is, refl)))""",
-              "": "(inr (known.loop-pos.pos, known.loop-pos.invariant, inl (grind default_tactic, refl)))",
+              "": "(inr (known.loop-pos.pos, known.loop-pos.invariant.1, inl (grind default_tactic, refl)))",
           })
     paths(target, "check", "quote_len", "fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize",
           "StringEscapes", "Quotes", "quotes_model", (), ("source.now", "quote_at", "end"))
@@ -344,16 +359,18 @@ def escape_loop(target, paths):
         {after} known.escape_token.result _ (grind default_tactic) known.element-tokens.is
         known.escape_token.ensures.model (grind default_tactic))"""
 
-    loop_steps(target, "check_escapes", ("loop-index = λ now. now.nest.depth ≤ now.index;", """loop-index = λ now.
-      now.nest.depth ≤ now.index × WalkNest now.source.now now.tokens.now now.index now.nest;"""),
-               (f"{home} Walk as WalkNest", f"{home} begin_escapes, more_escapes, escape_read"),
-               (("loop-index-init", f"(grind default_tactic, begin_escapes {inputs} _ (grind default_tactic))"),
-                ("loop-index-preserved", f"""(grind default_tactic, more_escapes {inputs} known.loop-index.index
-    known.loop-index.nest known.index.result known.borrow-escape_token.new known.loop-index.invariant.1
-    {read("known.borrow-escape_token.new")} known.index.is)""")))
+    state = "now.source.now now.tokens.now now.index now.nest"
+    native = f"escape_traversal.Walk {state}"
+    loop_steps(target, "check_escapes", (f"{native};", f"{native} ×\n      WalkNest {state};"),
+               (f"{home} Walk as WalkNest", f"{home} begin_escapes, more_escapes, escape_read"), ())
+    more = f"""more_escapes {inputs} known.loop-index.index known.loop-index.nest
+        known.index.result known.borrow-escape_token.new known.loop-index.invariant.2
+        {read("known.borrow-escape_token.new")} known.index.is"""
+    append_loop_steps(target, "check-check_escapes-loop-index",
+                      (("init", f"begin_escapes {inputs} _ (grind default_tactic)"), ("preserved", more)))
     paths(target, "check", "check_escapes", "fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "EscapeLoop", "Finished", "end_escapes", ("-in_err-escape_token",), ("source.now", "tokens.now"),
-          witnesses=("loop-index.index", "loop-index.nest", "loop-index.invariant.1"), evidence={
+          witnesses=("loop-index.index", "loop-index.nest", "loop-index.invariant.2"), evidence={
               "-in_err-escape_token": f"(inl (_, {read('known.borrow-escape_token.new')}, refl))",
               "": "(inr (grind default_tactic, refl))"})
 
@@ -390,7 +407,7 @@ def stream_loop(target, paths):
         {need}
         {(chr(10) + " " * 8).join(passed)}
         known.index.is"""
-    native = "check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run"
+    native = "check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest"
     linked = "WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry"
     loop_steps(target, "check_stream", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream",

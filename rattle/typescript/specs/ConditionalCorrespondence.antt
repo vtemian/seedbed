@@ -1,0 +1,156 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl
+mod ConditionalCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, expect
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax
+from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
+from Rattle.seedbed_typescript.specs.Goals use both
+from Rattle.seedbed_typescript.specs.UnionRules cap use Ordinary, Union, UnionCalls, Bound, TypeHeadCalls, Derive, TypeCalls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, equal, join
+use Rattle.seedbed_typescript.specs.UnionRules cap as local
+use Rattle.seedbed_typescript.specs.ConditionalGrammar cap as spec
+use Rattle.seedbed_typescript.specs.SeriesCorrespondence cap as series
+use Rattle.seedbed_typescript.specs.CallableCorrespondence cap as signature
+use Rattle.seedbed_typescript.specs.FunctionLookaheadProof cap as look
+
+initial : {mode : Bool} {a p : Parser} {r : Step} →
+    (h : Ordinary BaseSyntax a) → (d : Union BaseSyntax mode (enter a) p r) →
+    (v : spec.Initial mode a p r) × Same (spec.first v) (both (FunctionTestCalls h.2.0) (UnionCalls d))
+initial {a = a} h d =
+    let test = look.extract {a = enter a} {b = false} h.2 in
+    let part = series.extract d in
+    ((h.0, λ k. absurd (grind only (((look.constructor (enter a) false).0 h.1).1 k)), test.0, part.0),
+     join (equal test.1) part.1)
+
+recover : {mode : Bool} {a p : Parser} {r : Step} → (v : spec.Initial mode a p r) → Children (spec.first v) →
+    (h : Ordinary BaseSyntax a) × (d : Union BaseSyntax mode (enter a) p r) ×
+    Same (both (FunctionTestCalls h.2.0) (UnionCalls d)) (spec.first v)
+recover {a = a} v kids =
+    let test = look.restore v.2 (λ g n. kids g (inl n)) in
+    let part = series.restore v.3 (λ g n. kids g (inr n)) in
+    ((v.0, (look.constructor (enter a) false).1 (grind only (v.1)), test.0), part.0, join (equal test.1) part.1)
+
+prefix : {mode : Bool} {a q : Parser} → (d : Bound BaseSyntax mode a q) →
+    (h : spec.Prefix mode a q) × Same (spec.first h.1) (TypeHeadCalls d.1)
+prefix {q = q} d =
+    let h = initial d.1.0 d.1.1 in
+    ((d.0, h.0, d.2, (advance {a = d.0} {b = q}).0 d.3), h.1)
+
+back : {mode : Bool} {a q : Parser} → (h : spec.Prefix mode a q) → Children (spec.first h.1) →
+    (d : Bound BaseSyntax mode a q) × Same (TypeHeadCalls d.1) (spec.first h.1)
+back {q = q} h kids =
+    let d = recover h.1 kids in
+    ((h.0, (d.0, d.1), h.2, (advance {a = h.0} {b = q}).1 h.3), d.2)
+
+pub extract : {phase : Phase} {a b : Parser} {r : Step} → (d : Derive BaseSyntax phase a b r) →
+    (h : spec.Match phase a b r) × Same (spec.calls h) (TypeCalls d)
+extract (local.scoped d eq) =
+    let h = extract d in (spec.scope h.0 eq, h.1)
+extract (local.exhausted le eq err) = (spec.limit le eq err, equal refl)
+extract (local.binding-error {a = a} {e = e} lt n d eq) =
+    let h = look.error (enter a) e d in
+    (spec.probe lt (λ k. absurd (grind only (((look.constructor (enter a) false).0 n).1 k))) h.0 eq, equal h.1)
+extract (local.signature lt d) =
+    let h = signature.extract d in (spec.callable lt h.0, equal h.1)
+extract (local.invalid-union h d) =
+    let v = initial h d in (spec.invalid v.0, v.1)
+extract (local.plain d n eq) =
+    let h = initial d.0 d.1 in (spec.simple h.0 n eq, h.1)
+extract (local.invalid-bound p d) =
+    let head = prefix p in
+    let bound = extract d in
+    (spec.constraint head.0 bound.0,
+     join head.1 bound.1)
+extract (local.question {x = x} {b} {e} p d q) =
+    let head = prefix p in
+    let bound = extract d in
+    (spec.question head.0 bound.0 ((expect {k = 58} {a = x} {b = b} {r = Err e}).0 q),
+     join head.1 bound.1)
+extract (local.then-type {x = x} {y} p d q tval) =
+    let head = prefix p in
+    let bound = extract d in
+    let left = extract tval in
+    (spec.left head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).0 q)
+        left.0,
+     join head.1 (join bound.1 left.1))
+extract (local.colon {x = x} {y} {t} {b} {e} p d q tval c) =
+    let head = prefix p in
+    let bound = extract d in
+    let left = extract tval in
+    (spec.colon head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).0 q)
+        left.0 ((expect {k = 59} {a = t} {b = b} {r = Err e}).0 c),
+     join head.1 (join bound.1 left.1))
+extract (local.else-type {x = x} {y} {t} {u} p d q tval c f) =
+    let head = prefix p in
+    let bound = extract d in
+    let left = extract tval in
+    let right = extract f in
+    (spec.right head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).0 q)
+        left.0 ((expect {k = 59} {a = t} {b = u} {r = Ok tt}).0 c) right.0,
+     join head.1 (join bound.1 (join left.1 right.1)))
+extract (local.conditional {x = x} {y} {t} {u} p d q tval c f eq) =
+    let head = prefix p in
+    let bound = extract d in
+    let left = extract tval in
+    let right = extract f in
+    (spec.choose head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).0 q)
+        left.0 ((expect {k = 59} {a = t} {b = u} {r = Ok tt}).0 c) right.0 eq,
+     join head.1 (join bound.1 (join left.1 right.1)))
+
+pub restore : {phase : Phase} {a b : Parser} {r : Step} → (h : spec.Match phase a b r) → Children (spec.calls h) →
+    (d : Derive BaseSyntax phase a b r) × Same (TypeCalls d) (spec.calls h)
+restore (spec.scope h eq) kids =
+    let d = restore h kids in (local.scoped d.0 eq, d.1)
+restore (spec.limit le eq err) _ = (local.exhausted le eq err, equal refl)
+restore (spec.probe {a = a} {e = e} lt n h eq) kids =
+    let d = look.recover (enter a) e h kids in
+    (local.binding-error lt ((look.constructor (enter a) false).1 (grind only (n))) d.0 eq, equal d.1)
+restore (spec.callable lt h) kids =
+    let d = signature.restore h kids in (local.signature lt d.0, equal d.1)
+restore (spec.invalid h) kids =
+    let d = recover h kids in (local.invalid-union d.0 d.1, d.2)
+restore (spec.simple h n eq) kids =
+    let d = recover h kids in (local.plain (d.0, d.1) n eq, d.2)
+restore (spec.constraint p d) kids =
+    let head = back p (λ g n. kids g (inl n)) in
+    let bound = restore d (λ g n. kids g (inr n)) in
+    (local.invalid-bound head.0 bound.0,
+     join head.1 bound.1)
+restore (spec.question {x = x} {b} {e} p d q) kids =
+    let head = back p (λ g n. kids g (inl n)) in
+    let bound = restore d (λ g n. kids g (inr n)) in
+    (local.question head.0 bound.0 ((expect {k = 58} {a = x} {b = b} {r = Err e}).1 q),
+     join head.1 bound.1)
+restore (spec.left {x = x} {y} p d q tval) kids =
+    let head = back p (λ g n. kids g (inl n)) in
+    let bound = restore d (λ g n. kids g (inr (inl n))) in
+    let left = restore tval (λ g n. kids g (inr (inr n))) in
+    (local.then-type head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).1 q)
+        left.0,
+     join head.1 (join bound.1 left.1))
+restore (spec.colon {x = x} {y} {t} {b} {e} p d q tval c) kids =
+    let head = back p (λ g n. kids g (inl n)) in
+    let bound = restore d (λ g n. kids g (inr (inl n))) in
+    let left = restore tval (λ g n. kids g (inr (inr n))) in
+    (local.colon head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).1 q)
+        left.0 ((expect {k = 59} {a = t} {b = b} {r = Err e}).1 c),
+     join head.1 (join bound.1 left.1))
+restore (spec.right {x = x} {y} {t} {u} p d q tval c f) kids =
+    let head = back p (λ g n. kids g (inl n)) in
+    let bound = restore d (λ g n. kids g (inr (inl n))) in
+    let left = restore tval (λ g n. kids g (inr (inr (inl n)))) in
+    let right = restore f (λ g n. kids g (inr (inr (inr n)))) in
+    (local.else-type head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).1 q)
+        left.0 ((expect {k = 59} {a = t} {b = u} {r = Ok tt}).1 c) right.0,
+     join head.1 (join bound.1 (join left.1 right.1)))
+restore (spec.choose {x = x} {y} {t} {u} p d q tval c f eq) kids =
+    let head = back p (λ g n. kids g (inl n)) in
+    let bound = restore d (λ g n. kids g (inr (inl n))) in
+    let left = restore tval (λ g n. kids g (inr (inr (inl n)))) in
+    let right = restore f (λ g n. kids g (inr (inr (inr n)))) in
+    (local.conditional head.0 bound.0 ((expect {k = 58} {a = x} {b = y} {r = Ok tt}).1 q)
+        left.0 ((expect {k = 59} {a = t} {b = u} {r = Ok tt}).1 c) right.0 eq,
+     join head.1 (join bound.1 (join left.1 right.1)))

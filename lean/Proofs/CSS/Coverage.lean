@@ -1,15 +1,20 @@
 import Proofs.CSS.Action
 import Proofs.CSS.Body
 import Proofs.CSS.Build
+import Proofs.CSS.Checked
 import Proofs.CSS.Classify
 import Proofs.CSS.Components
+import Proofs.CSS.Dispatch
 import Proofs.CSS.File
 import Proofs.CSS.Forest
 import Proofs.CSS.Head
 import Proofs.CSS.Links
 import Proofs.CSS.Parse
+import Proofs.CSS.Parser
+import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Storage
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
 
@@ -118,6 +123,24 @@ theorem coverage.classify : ∀ (src : Slice U8) (ts : Slice token.Token) (table
       Spec.CSS.classify (specSource src) (ts.val.map specToken) (specLinks table) i.val nested ⦄ :=
   @classify.classify_spec
 
+theorem coverage.action : ∀ (top parent : row.CssBranch) (k : token.CssKind),
+    dispatch.action top parent k ⦃ r => specAction r =
+      Spec.CSS.action (specBranch top) (specBranch parent) (specKind k) ⦄ :=
+  @dispatch.action_spec
+
+theorem coverage.open_group : ∀ (top : row.CssBranch) (k : token.CssKind),
+    dispatch.open_group top k ⦃ r => r.map specBranch = Spec.CSS.openGroup (specBranch top) (specKind k) ⦄ :=
+  @dispatch.open_group_spec
+
+theorem coverage.parse : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max →
+    parser.parse src ⦃ r => r.val.map specRow = Spec.CSS.parse (specSource src) ⦄ :=
+  @parser.parse_spec
+
+theorem coverage.parse_checked : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max →
+    stylesheet.parse_checked src ⦃ r => ∀ out,
+      r.map (fun v => v.val.map specRow) = out ↔ Spec.CSS.Checked (specSource src) out ⦄ :=
+  @stylesheet.parse_checked_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -169,6 +192,12 @@ run_cmd do
         `Proofs.CSS.Head, ``coverage.declaration_head),
       (``classify.classify, ``Spec.CSS.classify, `Spec.CSS.Classify,
         `Proofs.CSS.Classify, ``coverage.classify),
+      (``dispatch.action, ``Spec.CSS.action, `Spec.CSS.Action, `Proofs.CSS.Dispatch, ``coverage.action),
+      (``dispatch.open_group, ``Spec.CSS.openGroup, `Spec.CSS.Action,
+        `Proofs.CSS.Dispatch, ``coverage.open_group),
+      (``parser.parse, ``Spec.CSS.parse, `Spec.CSS.Parse, `Proofs.CSS.Parser, ``coverage.parse),
+      (``stylesheet.parse_checked, ``Spec.CSS.Checked, `Spec.CSS.Checked,
+        `Proofs.CSS.Checked, ``coverage.parse_checked),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -209,11 +238,21 @@ run_cmd do
       ``Spec.CSS.Build.Built.beginMark, ``Spec.CSS.Build.Built.leaf,
       ``Spec.CSS.Build.Full.value, ``Spec.CSS.Build.Ready.endMark,
       ``Spec.CSS.Build.count_endMark, ``Spec.CSS.Build.tokens_leaf, ``Spec.CSS.Build.tokens_endMark,
+      ``parser.CssBuild.Valid.depth, ``parser.CssBuild.Valid.count,
+      ``parser.CssBuild.empty_spec, ``parser.CssBuild.at_depth_spec,
+      ``parser.CssBuild.begin_mark_spec, ``parser.CssBuild.leaf_spec, ``parser.CssBuild.end_mark_spec,
       ``Spec.CSS.Build.Ready.act, ``Spec.CSS.Build.tokens_act, ``Spec.CSS.Build.count_act,
       ``Spec.CSS.Build.act_close, ``Spec.CSS.Build.act_mismatch, ``Spec.CSS.Build.act_priority,
+      ``parser.CssBuild.finish_item_spec, ``parser.CssBuild.shift_spec,
+      ``parser.CssBuild.act_spec, ``parser.CssBuild.act_step,
       ``Spec.CSS.Build.closing_iff, ``Spec.CSS.Build.runs_iff, ``Spec.CSS.Build.walk_trace,
       ``Spec.CSS.parse_exact, ``Spec.CSS.exact_unique, ``Spec.CSS.parse_properties,
       ``Spec.CSS.parse_lossless, ``Spec.CSS.parse_tree, ``Spec.CSS.tree_unique, ``Spec.CSS.Tree.encode,
+      ``parser.CssBuild.walk_loop_spec, ``parser.CssBuild.drain_loop_spec,
+      ``parser.CssBuild.drain_spec, ``parser.CssBuild.trailer_spec,
+      ``parser.parse_exact, ``parser.parse_lossless, ``parser.parse_passes,
+      ``Spec.CSS.checked_iff, ``Spec.CSS.checked_unique,
+      ``stylesheet.parse_checked_eq, ``stylesheet.parse_checked_lossless,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

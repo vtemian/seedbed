@@ -1,0 +1,87 @@
+from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use
+    Bool, List, length, ℕ, refl, true, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
+from native.List use
+    drop, take, replicate, lengths, length-take_of_le, get_or, get_or-eq_default,
+    get_or-append, get_or-append_right, get_or-drop, get_or-take, get_or-replicate
+from std.List use [], ◌∷◌, ◌++◌, all, any
+from std.Path use sym, ◌∙◌
+
+mod _ (p : ℕ → Bool) where
+  all_at : (xs : List ℕ) → all xs p ≡ true ↔
+      ((i : ℕ) → i < length xs → p (get_or xs i 0) ≡ true)
+  unfolding all
+  all_at [] = (λ _ _ h. absurd (grind only h), λ _. refl)
+  all_at (x ∷ xs) = (forward (all_at xs).0, backward (all_at xs).1)
+    where
+      Each : List ℕ → Type 0
+      Each ys = (i : ℕ) → i < length ys → p (get_or ys i 0) ≡ true
+
+      forward : (all xs p ≡ true → Each xs) → all (x ∷ xs) p ≡ true → Each (x ∷ xs)
+      forward ih h zero _ = grind only h
+      forward ih h (suc i) bound = ih (grind only h) i (grind only bound)
+
+      backward : (Each xs → all xs p ≡ true) → Each (x ∷ xs) → all (x ∷ xs) p ≡ true
+      backward ih h = grind only (h 0 grind, ih (λ i bound. h (suc i) (grind only bound)))
+
+  any_at : (xs : List ℕ) → any xs p ≡ true ↔
+      ((i : ℕ) × i < length xs × p (get_or xs i 0) ≡ true)
+  unfolding any
+  any_at [] = (λ h. absurd (grind only h), λ w. absurd (grind only w.1))
+  any_at (x ∷ xs) = (forward (any_at xs).0, backward (any_at xs).1)
+    where
+      Hit : List ℕ → Type 0
+      Hit ys = (i : ℕ) × i < length ys × p (get_or ys i 0) ≡ true
+
+      forward : (any xs p ≡ true → Hit xs) → any (x ∷ xs) p ≡ true → Hit (x ∷ xs)
+      forward ih h =
+          let split : (p x ≡ true) ⊎ (any xs p ≡ true) = grind only h in
+          elim split [
+            | inl first ↦ (0, grind, first)
+            | inr later ↦
+                let w = ih later in
+                (suc w.0, grind only w.1, w.2)
+          ]
+
+      backward : (Hit xs → any xs p ≡ true) → Hit (x ∷ xs) → any (x ∷ xs) p ≡ true
+      backward ih (zero, _, hit) = grind only hit
+      backward ih (suc i, bound, hit) = grind only (ih (i, grind only bound, hit))
+
+mod _ (s : List ℕ) (lo hi : ℕ) where
+  abbrev pub bytes : List ℕ
+  bytes = take (hi - lo) (drop lo (s ++ replicate hi 0))
+
+  pub size : length bytes ≡ hi - lo
+  size = length-take_of_le (hi - lo) (drop lo (s ++ replicate hi 0)) (grind only lengths)
+
+  padded : (j : ℕ) → j < hi → get_or (s ++ replicate hi 0) j 0 ≡ get_or s j 0
+  padded j bound =
+      let split : (j < length s) ⊎ (length s ≤ j) = grind in
+      elim split [
+        | inl before ↦ get_or-append s (replicate hi 0) 0 j before
+        | inr past ↦ get_or-append_right s (replicate hi 0) 0 j past ∙
+            get_or-replicate {A = ℕ} 0 0 {i = j - length s} hi (grind only bound) ∙
+            sym (get_or-eq_default s 0 {n = j} past)
+      ]
+
+  pub byte : (i : ℕ) → i < hi - lo → get_or bytes i 0 ≡ get_or s (lo + i) 0
+  byte i bound = get_or-take (hi - lo) (drop lo (s ++ replicate hi 0)) i 0 bound ∙
+      get_or-drop lo (s ++ replicate hi 0) i 0 ∙ padded (lo + i) (grind only bound)
+
+  pub every : (p : ℕ → Bool) → all bytes p ≡ true ↔
+      ((j : ℕ) → lo ≤ j → j < hi → p (get_or s j 0) ≡ true)
+  every p = (λ h j low high.
+      let hit = (all_at p bytes).0 h (j - lo) (grind only (size, low, high)) in
+      grind only (hit, low, byte (j - lo) (grind only (low, high))),
+    λ h. (all_at p bytes).1 (λ i inside.
+      let bound : i < hi - lo = grind only (size, inside) in
+      grind only (byte i bound, h (lo + i) grind (grind only bound))))
+
+  pub exists_at : (p : ℕ → Bool) → any bytes p ≡ true ↔
+      ((j : ℕ) × lo ≤ j × j < hi × p (get_or s j 0) ≡ true)
+  exists_at p = (λ h.
+      let w = (any_at p bytes).0 h in
+      let bound : w.0 < hi - lo = grind only (size, w.1) in
+      (lo + w.0, grind, grind only bound, grind only (w.2, byte w.0 bound)),
+    λ w. (any_at p bytes).1 (w.0 - lo, grind only (size, w.1, w.2),
+      grind only (w.3, w.1, byte (w.0 - lo) (grind only (w.1, w.2)))))

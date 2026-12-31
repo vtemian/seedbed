@@ -176,7 +176,7 @@ fn module(p: &mut Parser, mark: Mark, kind: usize) -> Step
     ensures root { result ≡ Ok tt → forms.Root mark 268 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let external = kind == MODULE_KW && p.at(STRING_LITERAL);
     let ambient = kind == GLOBAL_KW || external;
     if kind == DOT {
@@ -224,7 +224,7 @@ fn decorator(p: &mut Parser) -> Step
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let mark = p.mark();
     p.bump();
     if p.in_async && p.at(AWAIT_KW) && p.token.code == 0 {
@@ -526,7 +526,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
         return p.ident();
     }
     let outer = p.no_in;
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     p.bump();
     p.no_in = false;
     let close = if array { CLOSE_BRACKET } else { CLOSE_BRACE };

@@ -68610,13 +68610,14 @@ def check.site.role
   ok (value = key)
 
 /-- [seedbed_typescript::check::directives::parameter]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 67:0-85:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 67:0-86:1 -/
 def check.directives.parameter
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) (span : text.Span) :
+  (path : parser.full.check_stack.Stack) (request : (text.Span × Bool)) :
   Result (Option text.Span)
   := do
+  let (span, cooked) := request
   let b ← check.directives.complex file node
   if b
   then
@@ -68638,7 +68639,7 @@ def check.directives.parameter
             match o2 with
             | none => ok none
             | some body =>
-              let o3 ← check.strict.prologue src file body true
+              let o3 ← check.strict.prologue src file body cooked
               let b3 := core.option.Option.is_some o3
               if b3
               then ok (some span)
@@ -68648,14 +68649,14 @@ def check.directives.parameter
   else ok none
 
 /-- [seedbed_typescript::check::directives::same]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 87:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 88:0-90:1 -/
 def check.directives.same (a : text.Span) (b : text.Span) : Result Bool := do
   if a.start = b.start
   then ok (a.stop = b.stop)
   else ok false
 
 /-- [seedbed_typescript::check::directives::selected]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 91:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 92:0-97:1 -/
 def check.directives.selected
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (body : parser.full.check_stack.Handle) (span : text.Span) :
@@ -68667,7 +68668,7 @@ def check.directives.selected
   | some found => check.directives.same found span
 
 /-- [seedbed_typescript::check::directives::within]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 98:0-111:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 99:0-112:1 -/
 def check.directives.within
   (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) :
@@ -68707,7 +68708,7 @@ def check.directives.within
       else ok none
 
 /-- [seedbed_typescript::check::directives::statement]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 113:0-120:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 114:0-121:1 -/
 def check.directives.statement
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) (span : text.Span) :
@@ -68723,7 +68724,7 @@ def check.directives.statement
     else ok none
 
 /-- [seedbed_typescript::check::directives::hits]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 122:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 123:0-128:1 -/
 def check.directives.hits
   (parameter : Option text.Span) (statement : Option text.Span) :
   Result check.directives.Hits
@@ -68731,7 +68732,7 @@ def check.directives.hits
   ok { parameter, statement }
 
 /-- [seedbed_typescript::check::directives::check_directives]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 129:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 130:0-142:1 -/
 def check.directives.check_directives
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -68742,12 +68743,28 @@ def check.directives.check_directives
   let s ← check.directives.site info.tag
   match s with
   | check.directives.Site.Parameter =>
-    let o ← check.directives.parameter src file node path info.span
+    let o ← check.directives.parameter src file node path (info.span, true)
     check.directives.hits o none
   | check.directives.Site.Statement =>
     let o ← check.directives.statement src file path info.span
     check.directives.hits none o
   | check.directives.Site.Other => check.directives.hits none none
+
+/-- [seedbed_typescript::check::directives::strict_parameter]:
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 144:0-155:1 -/
+def check.directives.strict_parameter
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
+  Result (Option text.Span)
+  := do
+  let s ← check.directives.site info.tag
+  match s with
+  | check.directives.Site.Parameter =>
+    check.directives.parameter src file node path (info.span, false)
+  | check.directives.Site.Statement => ok none
+  | check.directives.Site.Other => ok none
 
 /-- [seedbed_typescript::check::dynamic_name::marks::emit_enum_member]:
     Source: 'crates/seedbed_typescript/src/check/dynamic_name/marks.rs', lines 4:0-9:1 -/
@@ -139433,20 +139450,18 @@ def check.strict.inherited
   check.strict.inherited_loop src file path 0#usize
 
 /-- [seedbed_typescript::check::strict::strict]:
-    Source: 'crates/seedbed_typescript/src/check/strict.rs', lines 125:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict.rs', lines 125:0-133:1 -/
 def check.strict.strict
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (path : parser.full.check_stack.Stack) (external : Bool) :
   Result Bool
   := do
-  let o ← parser.full.source_file.SourceFile.indicator file
-  let b := core.option.Option.is_some o
-  if b
+  if external
   then ok true
   else
-    let b1 ← check.strict.enters src file node path 0#usize
-    if b1
+    let b ← check.strict.enters src file node path 0#usize
+    if b
     then ok true
     else check.strict.inherited src file path
 
@@ -141643,24 +141658,21 @@ def check.strict_names.outside
 /-- [seedbed_typescript::check::strict_names::awaits]:
     Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 136:0-139:1 -/
 def check.strict_names.awaits
-  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (path : parser.full.check_stack.Stack) (info : parser.full.check_view.Header)
+  (place : check.strict_names.Place) (info : parser.full.check_view.Header)
   («name» : parser.full.check_keys.Key) :
   Result Bool
   := do
   let s ←
     lift (Array.to_slice
       (Array.make 5#usize [ 97#u8, 119#u8, 97#u8, 105#u8, 116#u8 ]))
-  let b ← parser.full.check_keys.word src «name» s
+  let b ← parser.full.check_keys.word place.src «name» s
   if b
   then
     if info.flags.await_context
     then ok true
     else
-      let o ← parser.full.source_file.SourceFile.indicator file
-      let b1 := core.option.Option.is_some o
-      if b1
-      then check.container.top_level file path
+      if place.external
+      then check.container.top_level place.file place.path
       else ok false
   else ok false
 
@@ -142230,8 +142242,14 @@ def check.strict_names.bound
           then check.write.assigns file frame.parent info.tag
           else ok false
 
+/-- [seedbed_typescript::check::strict_names::is_strict]:
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 185:0-193:1 -/
+def check.strict_names.is_strict
+  (place : check.strict_names.Place) : Result Bool := do
+  check.strict.strict place.src place.file place.node place.path place.external
+
 /-- [seedbed_typescript::check::strict_names::contextual]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 184:0-198:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 195:0-209:1 -/
 def check.strict_names.contextual
   (place : check.strict_names.Place) (info : parser.full.check_view.Header)
   («name» : parser.full.check_keys.Key) :
@@ -142240,14 +142258,13 @@ def check.strict_names.contextual
   let b ← check.strict_names.future place.src «name»
   if b
   then
-    let b1 ← check.strict.strict place.src place.file place.node place.path
+    let b1 ← check.strict_names.is_strict place
     if b1
     then
       let h ← check.strict_names.empty
       ok { h with reserved := (some info.span) }
     else
-      let b2 ←
-        check.strict_names.awaits place.src place.file place.path info «name»
+      let b2 ← check.strict_names.awaits place info «name»
       if b2
       then
         let h ← check.strict_names.empty
@@ -142260,8 +142277,7 @@ def check.strict_names.contextual
           ok { h with contextual := (some info.span) }
         else check.strict_names.empty
   else
-    let b1 ←
-      check.strict_names.awaits place.src place.file place.path info «name»
+    let b1 ← check.strict_names.awaits place info «name»
     if b1
     then
       let h ← check.strict_names.empty
@@ -142275,7 +142291,7 @@ def check.strict_names.contextual
       else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::restricted]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 200:0-208:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 211:0-219:1 -/
 def check.strict_names.restricted
   (place : check.strict_names.Place) (span : text.Span) :
   Result check.strict_names.Hits
@@ -142283,7 +142299,7 @@ def check.strict_names.restricted
   let b ← check.strict_names.bound place.file place.path
   if b
   then
-    let b1 ← check.strict.strict place.src place.file place.node place.path
+    let b1 ← check.strict_names.is_strict place
     if b1
     then
       let h ← check.strict_names.empty
@@ -142292,7 +142308,7 @@ def check.strict_names.restricted
   else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::identifier]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 210:0-220:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 221:0-231:1 -/
 def check.strict_names.identifier
   (place : check.strict_names.Place) (info : parser.full.check_view.Header) :
   Result check.strict_names.Hits
@@ -142316,7 +142332,7 @@ def check.strict_names.identifier
         else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::declaration]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 222:0-238:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 233:0-249:1 -/
 def check.strict_names.declaration
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -142565,7 +142581,7 @@ def check.strict_names.declaration
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::strict_names::simple]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 240:0-242:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 251:0-253:1 -/
 def check.strict_names.simple
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -142814,7 +142830,7 @@ def check.strict_names.simple
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::strict_names::labelled]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 244:0-255:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 255:0-266:1 -/
 def check.strict_names.labelled
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -142836,7 +142852,7 @@ def check.strict_names.labelled
     else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::deleted]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 257:0-267:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 268:0-278:1 -/
 def check.strict_names.deleted
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -142854,7 +142870,7 @@ def check.strict_names.deleted
     else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::statement]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 269:0-279:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 280:0-290:1 -/
 def check.strict_names.statement
   (place : check.strict_names.Place) (kind : check.strict_names.Site)
   (span : text.Span) :
@@ -142873,7 +142889,7 @@ def check.strict_names.statement
   | check.strict_names.Site.Other => check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::located]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 281:0-292:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 292:0-301:1 -/
 def check.strict_names.located
   (place : check.strict_names.Place) (info : parser.full.check_view.Header) :
   Result check.strict_names.Hits
@@ -142882,20 +142898,20 @@ def check.strict_names.located
   match kind with
   | check.strict_names.Site.Name => check.strict_names.identifier place info
   | check.strict_names.Site.With =>
-    let b ← check.strict.strict place.src place.file place.node place.path
+    let b ← check.strict_names.is_strict place
     if b
     then
       check.strict_names.statement place check.strict_names.Site.With info.span
     else check.strict_names.empty
   | check.strict_names.Site.Delete =>
-    let b ← check.strict.strict place.src place.file place.node place.path
+    let b ← check.strict_names.is_strict place
     if b
     then
       check.strict_names.statement place check.strict_names.Site.Delete
         info.span
     else check.strict_names.empty
   | check.strict_names.Site.Label =>
-    let b ← check.strict.strict place.src place.file place.node place.path
+    let b ← check.strict_names.is_strict place
     if b
     then
       check.strict_names.statement place check.strict_names.Site.Label
@@ -142903,8 +142919,20 @@ def check.strict_names.located
     else check.strict_names.empty
   | check.strict_names.Site.Other => check.strict_names.empty
 
+/-- [seedbed_typescript::check::strict_names::check_strict_names_in]:
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 303:0-319:1 -/
+def check.strict_names.check_strict_names_in
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
+  (context : (parser.full.check_stack.Stack × Bool)) :
+  Result check.strict_names.Hits
+  := do
+  let (path, external) := context
+  check.strict_names.located { src, file, node, path, external } info
+
 /-- [seedbed_typescript::check::strict_names::check_strict_names]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 294:0-308:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 321:0-329:1 -/
 def check.strict_names.check_strict_names
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -142912,7 +142940,9 @@ def check.strict_names.check_strict_names
   :
   Result check.strict_names.Hits
   := do
-  check.strict_names.located { src, file, node, path } info
+  let o ← parser.full.source_file.SourceFile.indicator file
+  let b := core.option.Option.is_some o
+  check.strict_names.check_strict_names_in src file node info (path, b)
 
 /-- [seedbed_typescript::check::super_check::owner::{impl core::clone::Clone for seedbed_typescript::check::super_check::owner::Query}::clone]:
     Source: 'crates/seedbed_typescript/src/check/super_check/owner.rs', lines 8:9-8:14
@@ -232140,7 +232170,7 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::flow]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 17:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 19:0-40:1 -/
 def parser.full.javascript.checked.flow
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232176,6 +232206,46 @@ def parser.full.javascript.checked.flow
       control.returns.outside
   parser.full.checked.record best7 parser.full.checked.STATIC_RETURN
     control.returns.in_static
+
+/-- [seedbed_typescript::parser::full::javascript::checked::is_module]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 42:0-44:1 -/
+def parser.full.javascript.checked.is_module
+  (goal : parser.full.javascript.SourceType) : Result Bool := do
+  match goal with
+  | parser.full.javascript.SourceType.Script => ok false
+  | parser.full.javascript.SourceType.Module => ok true
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::source_type]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 25:4-27:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.source_type
+  (self : parser.full.javascript.source.SourceFile) :
+  Result parser.full.javascript.SourceType
+  := do
+  ok self.goal
+
+/-- [seedbed_typescript::parser::full::javascript::checked::strict_names]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 46:0-58:1 -/
+def parser.full.javascript.checked.strict_names
+  (src : Slice Std.U8) (file : parser.full.javascript.source.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let st ← parser.full.javascript.source.SourceFile.source_type file
+  let b ← parser.full.javascript.checked.is_module st
+  let hits ←
+    check.strict_names.check_strict_names_in src file.storage node info (path,
+      b)
+  let best ←
+    parser.full.checked.record none parser.full.checked.STRICT_RESTRICTED
+      hits.restricted
+  let best1 ←
+    parser.full.checked.record best parser.full.checked.STRICT_WITH
+      hits.with_statement
+  parser.full.checked.record best1 parser.full.checked.STRICT_DELETE
+    hits.delete_identifier
 
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::import_name]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 24:0-26:1 -/
@@ -232788,7 +232858,7 @@ def parser.full.javascript.module_syntax.issue
     else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 50:4-63:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 70:4-87:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -232810,14 +232880,24 @@ def
     let control1 ←
       parser.full.checked.record control parser.full.checked.DUPLICATE_LABEL
         label
+    let parameter ←
+      check.directives.strict_parameter self.src self.file.storage node info
+        path
+    let «syntax» ←
+      parser.full.checked.record control1
+        parser.full.checked.DIRECTIVE_PARAMETER parameter
+    let names ←
+      parser.full.javascript.checked.strict_names self.src self.file node info
+        path
+    let syntax1 ← parser.full.check_stack.earlier «syntax» names
     let declaration ←
       parser.full.javascript.module_syntax.issue self.file.storage node info
-    let o1 ← parser.full.check_stack.earlier control1 declaration
+    let o1 ← parser.full.check_stack.earlier syntax1 declaration
     let o2 ← parser.full.check_stack.earlier progress.best o1
     ok { progress with best := o2 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 46:4-48:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 66:4-68:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -232829,7 +232909,7 @@ def
   parser.full.check_view.next self.file.storage parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 45:0-64:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 65:0-88:1 -/
 @[reducible]
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
@@ -233007,7 +233087,7 @@ def parser.full.javascript.source.parse_source_file
       (error.ParseError.Lexical e)))
 
 /-- [seedbed_typescript::parser::full::javascript::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 66:0-83:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 90:0-107:1
     Visibility: public -/
 def parser.full.javascript.checked.read
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
@@ -233103,15 +233183,6 @@ def parser.full.javascript.source.SourceFile.kind
   Result parser.full.javascript.FileKind
   := do
   ok self.source_kind
-
-/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::source_type]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 25:4-27:5
-    Visibility: public -/
-def parser.full.javascript.source.SourceFile.source_type
-  (self : parser.full.javascript.source.SourceFile) :
-  Result parser.full.javascript.SourceType
-  := do
-  ok self.goal
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::span]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 30:4-32:5

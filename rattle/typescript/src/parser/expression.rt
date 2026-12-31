@@ -85,13 +85,13 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     if p.at(IDENTIFIER) && p.token.code == 0 && p.token.end < p.source.len() {
         let j = p.token.end;
         let k = usize::from(crate::ascii::lead(p.source[j]));
         if matches!(k, CLOSE_PAREN | COMMA | SEMICOLON | CLOSE_BRACE | CLOSE_BRACKET | COLON) {
             // Reserve the same depth as parse_binary before consuming the name.
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             p.quick_name(k);
             p.leave();
             p.leave();
@@ -513,7 +513,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let m = p.mark();
     let jsx = p.tsx && p.at(LESS_THAN);
     parse_unary(p, true)?;
@@ -558,7 +558,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let mark = p.mark();
     parse_unary(p, true)?;
     if p.at(ASTERISK_ASTERISK) {
@@ -609,7 +609,7 @@ fn parse_unary(p: &mut Parser, outer: bool) -> Step
         }
     };
     prove! { unary.Choose args.p.old kind × ¬ (kind ≡ 0) × p.old ≡ args.p.old };
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     if kind == TYPE_ASSERTION_EXPRESSION {
         p.expect(LESS_THAN)?;
         parse_type(p, true)?;
@@ -1197,7 +1197,7 @@ fn decorated_expression(p: &mut Parser) -> Step
     if !p.at(CLASS_KW) {
         return Err(Diagnostic { code: 1109, offset: p.end });
     }
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     parse_class(p, mark, true, flags.exported)?;
     p.leave();
     Ok(())
@@ -1281,7 +1281,7 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
             return Ok(());
         }
         NEW_KW => {
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             p.bump();
             parse_chain(p, true, false, decorated)?;
             p.finish(m, NEW_EXPRESSION);
@@ -1311,7 +1311,7 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         }
         AT => return decorated_expression(p),
         CLASS_KW => {
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             parse_class(p, m, true, false)?;
             p.leave();
             return Ok(());

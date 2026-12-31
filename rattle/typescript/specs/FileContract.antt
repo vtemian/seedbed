@@ -5,6 +5,8 @@ from Rattle.seedbed_typescript.specs.FileBudget use Finite, Grammar, StableAt
 from Rattle.seedbed_typescript.specs.FileResult use Sufficient
 from Rattle.seedbed_typescript.specs.DepthRoom use budget
 from Rattle.seedbed_typescript.specs.Replay use Clear
+use Rattle.seedbed_typescript.specs.FileAgreement as unique
+use Rattle.seedbed_typescript.specs.FileBudget as limits
 use Rattle.seedbed_typescript.specs.FileRules as file
 use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
 use Rattle.seedbed_typescript.specs.FileResult as result
@@ -56,21 +58,30 @@ Declaration = Verified grammar.Declaration
 abbrev pub DeclarationChecked : ℕ → List ℕ → Bool → Output → Type 0
 DeclarationChecked = Verified grammar.DeclarationChecked
 
-pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (file.Parse 256) s tsx out →
-    StableAt 256 file.Parse s tsx out → result.Raw s tsx out → Raw 256 s tsx out
-raw {s} {tsx} {out} = prove file.Parse grammar.Parse s tsx out proof.raw 256 (result.parse s tsx).0
+pub raw : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    file.Parse cap s tsx out → Raw cap s tsx out
+raw {cap} {s} {tsx} {out} d =
+    let stable = limits.raw {tsx = tsx} d in
+    prove file.Parse grammar.Parse s tsx out proof.raw cap (result.parse s tsx).0
+        (unique.exact cap {tsx = tsx} d) stable (result.raw {tsx = tsx} stable)
 
-pub checked : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (file.Checked 256) s tsx out →
-    StableAt 256 file.Checked s tsx out → result.AfterCheck s tsx out → Checked 256 s tsx out
-checked {s} {tsx} {out} = prove file.Checked grammar.Checked s tsx out proof.checked 256 (result.check s tsx).0
+pub checked : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    file.Checked cap s tsx out → Checked cap s tsx out
+checked {cap} {s} {tsx} {out} d =
+    let stable = limits.after-check {tsx = tsx} d in
+    prove file.Checked grammar.Checked s tsx out proof.checked cap (result.check s tsx).0
+        (unique.checked-exact cap {tsx = tsx} d) stable (result.after-check {tsx = tsx} stable)
 
-pub declaration : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (ambient.Parse 256) s tsx out →
-    StableAt 256 ambient.Parse s tsx out → ambient.Raw s tsx out → Declaration 256 s tsx out
-declaration {s} {tsx} {out} =
-    prove ambient.Parse grammar.Declaration s tsx out proof.declaration 256 (ambient.parse s tsx).0
+pub declaration : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    ambient.Parse cap s tsx out → Declaration cap s tsx out
+declaration {cap} {s} {tsx} {out} d =
+    let stable = ambient.stable {tsx = tsx} d in
+    prove ambient.Parse grammar.Declaration s tsx out proof.declaration cap (ambient.parse s tsx).0
+        (ambient.exact {cap = cap} {tsx = tsx} d) stable (ambient.raw {tsx = tsx} stable)
 
-pub declaration-checked : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (ambient.Checked 256) s tsx out →
-    StableAt 256 ambient.Checked s tsx out → ambient.AfterCheck s tsx out → DeclarationChecked 256 s tsx out
-declaration-checked {s} {tsx} {out} =
-    prove ambient.Checked grammar.DeclarationChecked s tsx out proof.declaration-checked 256
-        (ambient.check s tsx).0
+pub declaration-checked : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    ambient.Checked cap s tsx out → DeclarationChecked cap s tsx out
+declaration-checked {cap} {s} {tsx} {out} d =
+    let stable = ambient.checked-stable {tsx = tsx} d in
+    prove ambient.Checked grammar.DeclarationChecked s tsx out proof.declaration-checked cap (ambient.check s tsx).0
+        (ambient.checked-exact {cap = cap} {tsx = tsx} d) stable (ambient.after-check {tsx = tsx} stable)
