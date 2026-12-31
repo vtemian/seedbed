@@ -3237,7 +3237,10 @@ translates all twelve outcomes in both directions. The first failure
 determines which requests survive. A missing colon retains the head,
 bound and true branch but makes no request for the false branch.
 Disabling conditionals in the false branch or requiring a second `?`
-in place of `:` broke both directions.
+in place of `:` broke both directions. Allowing a line break before
+`extends` in the parser broke the prefix proof. Forcing the conditional
+mode to true in [the return contract](src/parser/types.rt) failed at
+all sixteen returns.
 
 [PhraseResult.TypeEntry](specs/PhraseResult.antt) is required on the
 return from [`parse_type`](src/parser/types.rt). All sixteen returns from
@@ -6513,7 +6516,18 @@ these medians in milliseconds.
 | 1 | 4.231 | 10.318 | 1.251 | 11.361 | 39.290 | 313.777 |
 | 2 | 4.300 | 10.303 | 1.261 | 11.388 | 38.713 | 305.235 |
 
-All seven builds passed 127 unit tests. Both dumpers agreed on 32,221
+After removing the grammar fallback and checking every type expression
+return at `328128774`, the optimized scanner, tree dumper and benchmark
+still matched the preceding binaries byte for byte. The two six-round
+runs on 2026-12-31 used the same 353 files and gave these medians in
+milliseconds.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.219 | 10.270 | 1.231 | 11.350 | 39.119 | 285.010 |
+| 2 | 4.216 | 10.281 | 1.232 | 11.349 | 38.865 | 271.985 |
+
+All eight builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose
