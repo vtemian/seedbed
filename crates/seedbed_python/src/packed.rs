@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::parser::action::widen;
+use crate::parser::{append_significant, is_significant};
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 
@@ -9,6 +10,18 @@ struct TokenRow {
     kind: TokenKind,
     start: u32,
     end: u32,
+}
+
+impl TokenRow {
+    fn unpack(self) -> Token {
+        Token {
+            kind: self.kind,
+            range: TextRange {
+                start: widen(self.start),
+                end: widen(self.end),
+            },
+        }
+    }
 }
 
 pub struct PackedTokens {
@@ -80,14 +93,7 @@ impl PackedTokens {
     #[must_use]
     pub fn get(&self, index: usize) -> Option<Token> {
         if index < self.rows.len() {
-            let row = self.rows[index];
-            return Some(Token {
-                kind: row.kind,
-                range: TextRange {
-                    start: widen(row.start),
-                    end: widen(row.end),
-                },
-            });
+            return Some(self.rows[index].unpack());
         }
         let offset = index - self.rows.len();
         if offset < self.wide.len() {
@@ -107,6 +113,22 @@ impl PackedTokens {
             tokens.push(token);
         }
         tokens
+    }
+
+    #[must_use]
+    pub fn into_significant(self) -> Vec<Token> {
+        let count = self.len();
+        let capacity = if count > 65_536 { 65_536 } else { count };
+        let mut kept = Vec::with_capacity(capacity);
+        let mut index = 0;
+        while index < self.rows.len() {
+            let row = self.rows[index];
+            if is_significant(row.kind) {
+                kept.push(row.unpack());
+            }
+            index += 1;
+        }
+        append_significant(&self.wide, kept)
     }
 }
 
@@ -136,6 +158,20 @@ mod tests {
             assert_eq!(read.range.start, token.range.start);
             assert_eq!(read.range.end, token.range.end);
         }
+        let kept = PackedTokens::from_tokens(tokens).into_significant();
+        let mut expected = tokens.iter().filter(|t| {
+            !matches!(
+                t.kind,
+                TokenKind::Comment | TokenKind::NonLogicalNewline | TokenKind::ByteOrderMark
+            )
+        });
+        for token in kept {
+            let next = expected.next().unwrap();
+            assert!(next.kind == token.kind);
+            assert_eq!(next.range.start, token.range.start);
+            assert_eq!(next.range.end, token.range.end);
+        }
+        assert!(expected.next().is_none());
     }
 
     #[test]
@@ -159,6 +195,39 @@ mod tests {
             kind: TokenKind::Name,
             range: TextRange { start, end },
         }
+    }
+
+    #[test]
+    fn filtering_handles_trivia_on_both_sides_of_a_wide_endpoint() {
+        let Some(wide) = super::widen(u32::MAX).checked_add(1) else {
+            return;
+        };
+        let comment = Token {
+            kind: TokenKind::Comment,
+            ..name(0, 3)
+        };
+        let newline = Token {
+            kind: TokenKind::NonLogicalNewline,
+            ..name(wide, wide)
+        };
+        let eof = Token {
+            kind: TokenKind::EndOfFile,
+            ..name(usize::MAX, usize::MAX)
+        };
+        round_trip(
+            &[comment, name(7, 2), newline, name(wide, 4), comment, eof],
+            2,
+        );
+        round_trip(&[newline, comment], 0);
+    }
+
+    #[test]
+    fn initial_reservation_does_not_limit_the_significant_count() {
+        let tokens = alloc::vec![name(1, 0); 65_537];
+        let kept = PackedTokens::from_tokens(&tokens).into_significant();
+        assert_eq!(kept.len(), 65_537);
+        assert_eq!(kept[65_536].range.start, 1);
+        assert_eq!(kept[65_536].range.end, 0);
     }
 
     #[test]

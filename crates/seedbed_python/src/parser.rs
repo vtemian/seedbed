@@ -306,7 +306,7 @@ fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     }
 }
 
-fn is_significant(kind: TokenKind) -> bool {
+pub(crate) fn is_significant(kind: TokenKind) -> bool {
     kind != TokenKind::Comment
         && kind != TokenKind::NonLogicalNewline
         && kind != TokenKind::ByteOrderMark
@@ -318,7 +318,10 @@ fn ends_with_end_of_file(tokens: &[Token]) -> bool {
 }
 
 fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
-    let mut kept = Vec::with_capacity(tokens.len());
+    append_significant(tokens, Vec::with_capacity(tokens.len()))
+}
+
+pub(crate) fn append_significant(tokens: &[Token], mut kept: Vec<Token>) -> Vec<Token> {
     let mut index = 0;
     while index < tokens.len() {
         if is_significant(tokens[index].kind) {

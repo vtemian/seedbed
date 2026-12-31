@@ -153,19 +153,26 @@ theorem is_empty_spec (p : PackedTokens) (h : p.val.length ≤ Usize.max) :
   exact ⟨fun he => by rw [he]; rfl, fun he => UScalar.eq_of_val_eq he⟩
 
 @[step]
+theorem unpack_spec (row : TokenRow) : TokenRow.unpack row ⦃ t => t = row.decode ⦄ := by
+  unfold TokenRow.unpack
+  step with parser.widen_exact as ⟨start, hs⟩
+  step with parser.widen_exact as ⟨e, he⟩
+  have h1 : start = endpoint row.start := UScalar.eq_of_val_eq (hs.trans (endpoint_val _).symm)
+  have h2 : e = endpoint row.«end» := UScalar.eq_of_val_eq (he.trans (endpoint_val _).symm)
+  rw [h1, h2]
+  rfl
+
+@[step]
 theorem get_spec (p : PackedTokens) (i : Usize) :
     PackedTokens.get p i ⦃ r => r = p.val[i.val]? ⦄ := by
   unfold PackedTokens.get
   dsimp only
   split
   · step as ⟨row, hr⟩
-    step with parser.widen_exact as ⟨start, hs⟩
-    step with parser.widen_exact as ⟨e, he⟩
-    have h1 : start = endpoint row.start := UScalar.eq_of_val_eq (hs.trans (endpoint_val _).symm)
-    have h2 : e = endpoint row.«end» := UScalar.eq_of_val_eq (he.trans (endpoint_val _).symm)
+    step with unpack_spec as ⟨t, ht⟩
     unfold PackedTokens.val
     rw [List.getElem?_append_left (by simp only [List.length_map]; scalar_tac),
-      List.getElem?_map, List.getElem?_eq_getElem (by scalar_tac), ← hr, h1, h2]
+      List.getElem?_map, List.getElem?_eq_getElem (by scalar_tac), ← hr, ht]
     rfl
   · step as ⟨j, hj⟩
     simp only [alloc.vec.Vec.len_val, alloc.vec.Vec.length] at hj

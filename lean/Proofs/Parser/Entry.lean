@@ -27,8 +27,8 @@ theorem push_if_spec (b : Bool) (kept : alloc.vec.Vec token.Token) (t : token.To
 @[step]
 theorem significant_tokens_loop_spec (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
     (index : Usize) (hi : index.val ≤ tokens.length) (hk : kept.val.length ≤ index.val) :
-    significant_tokens_loop tokens kept index ⦃ v => v.val.length ≤ tokens.length ⦄ := by
-  unfold significant_tokens_loop
+    append_significant_loop tokens kept index ⦃ v => v.val.length ≤ tokens.length ⦄ := by
+  unfold append_significant_loop
   dsimp only
   split
   · step as ⟨t, ht⟩
@@ -42,7 +42,7 @@ decreasing_by scalar_decr_tac
 @[step]
 theorem significant_tokens_spec (tokens : Slice token.Token) :
     significant_tokens tokens ⦃ v => v.val.length ≤ tokens.length ⦄ := by
-  unfold significant_tokens alloc.vec.Vec.with_capacity
+  unfold significant_tokens append_significant alloc.vec.Vec.with_capacity
   step*
 
 private theorem memo_row_clone (row : MemoRow) :

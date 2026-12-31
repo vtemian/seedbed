@@ -1106,14 +1106,14 @@ structure lexer.indentation.Scan where
   joined : Std.Usize
 
 /-- [seedbed_python::packed::TokenRow]
-    Source: 'crates/seedbed_python/src/packed.rs', lines 8:0-12:1 -/
+    Source: 'crates/seedbed_python/src/packed.rs', lines 9:0-13:1 -/
 structure packed.TokenRow where
   kind : token.TokenKind
   start : Std.U32
   «end» : Std.U32
 
 /-- [seedbed_python::packed::PackedTokens]
-    Source: 'crates/seedbed_python/src/packed.rs', lines 14:0-17:1
+    Source: 'crates/seedbed_python/src/packed.rs', lines 27:0-30:1
     Visibility: public -/
 structure packed.PackedTokens where
   rows : alloc.vec.Vec packed.TokenRow
