@@ -3206,6 +3206,24 @@ the union, intersection and constituent productions. The actual functions
 carry the theorem on all ten returns. Each has a non-exhausted answer
 from `Ready cap 2 a`. Swapping the outer and inner flags broke verification.
 
+[SeriesGrammar](specs/SeriesGrammar.antt) uses the recursive operand
+grammar at the leaves. When either separator is active, it tests for a
+function before looking for a constructor. A failed binding probe that
+exhausts the depth budget keeps the binding request and returns TS2321.
+[ConstituentCorrespondence](specs/ConstituentCorrespondence.antt) also
+keeps the requests from an ordinary negative probe before the operand.
+
+[SeparatedTransfer](specs/SeparatedTransfer.antt) proves that translating
+each item preserves the requests of the whole list, including a rejected
+last item or a stalled separator. [SeriesCorrespondence](specs/SeriesCorrespondence.antt)
+applies this proof first to intersections and then to unions. Every one
+of the ten returns above requires [SeriesGrammarResult](specs/SeriesGrammarResult.antt).
+At limit 256 a proposed state and result have a recursive derivation
+exactly when the parser returns them. The same stability and sufficient
+depth conditions apply. Dropping the outer guard in the parser or using
+the constructor diagnostic for a function in the grammar broke the proof.
+The `typed` and `constraint-body` children still use the pending cases.
+
 [TypeProduction](specs/TypeProduction.antt) gives the actual `parse_type`
 return at budget 256 a unique final state and result for this grammar.
 A result other than depth exhaustion agrees with every larger budget and
@@ -6469,7 +6487,16 @@ second run.
 | 1 | 4.442 | 10.698 | 1.287 | 12.468 | 42.485 | 421.087 |
 | 2 | 4.503 | 14.839 | 1.283 | 17.313 | 56.605 | 525.811 |
 
-All six builds passed 127 unit tests. Both dumpers agreed on 32,221
+The union and intersection proofs at `9fdc38540` also left the binaries
+unchanged. Two six-round runs over the same files on 2026-12-31 gave
+these medians in milliseconds.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.231 | 10.318 | 1.251 | 11.361 | 39.290 | 313.777 |
+| 2 | 4.300 | 10.303 | 1.261 | 11.388 | 38.713 | 305.235 |
+
+All seven builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose
