@@ -1,0 +1,161 @@
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+use Rattle.seedbed_python.specs.ScalarRead as utf8
+use Rattle.seedbed_python.specs.ConstantText as constants
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, ltb, ℕ, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+from std.Path use ap
+
+abbrev pub upper_L : ℕ → Bool
+upper_L c =
+    eqb c 0x1d38 || eqb c 0x2112 || eqb c 0x216c || eqb c 0xff2c || eqb c 0x1d40b ||
+    eqb c 0x1d43f || eqb c 0x1d473 || eqb c 0x1d4db || eqb c 0x1d50f || eqb c 0x1d543 ||
+    eqb c 0x1d577 || eqb c 0x1d5ab || eqb c 0x1d5df || eqb c 0x1d613 || eqb c 0x1d647 ||
+    eqb c 0x1d67b
+
+abbrev pub upper_U : ℕ → Bool
+upper_U c =
+    eqb c 0x1d41 || eqb c 0xff35 || eqb c 0x1d414 || eqb c 0x1d448 || eqb c 0x1d47c ||
+    eqb c 0x1d4b0 || eqb c 0x1d4e4 || eqb c 0x1d518 || eqb c 0x1d54c || eqb c 0x1d580 ||
+    eqb c 0x1d5b4 || eqb c 0x1d5e8 || eqb c 0x1d61c || eqb c 0x1d650 || eqb c 0x1d684
+
+abbrev pub underscore : ℕ → Bool
+underscore c =
+    eqb c 0xfe33 || eqb c 0xfe34 || eqb c 0xfe4d || eqb c 0xfe4e || eqb c 0xfe4f ||
+    eqb c 0xff3f
+
+abbrev pub lower_b : ℕ → Bool
+lower_b c =
+    eqb c 0x1d47 || eqb c 0xff42 || eqb c 0x1d41b || eqb c 0x1d44f || eqb c 0x1d483 ||
+    eqb c 0x1d4b7 || eqb c 0x1d4eb || eqb c 0x1d51f || eqb c 0x1d553 || eqb c 0x1d587 ||
+    eqb c 0x1d5bb || eqb c 0x1d5ef || eqb c 0x1d623 || eqb c 0x1d657 || eqb c 0x1d68b
+
+abbrev pub lower_c : ℕ → Bool
+lower_c c =
+    eqb c 0x1d9c || eqb c 0x217d || eqb c 0xff43 || eqb c 0x1d41c || eqb c 0x1d450 ||
+    eqb c 0x1d484 || eqb c 0x1d4b8 || eqb c 0x1d4ec || eqb c 0x1d520 || eqb c 0x1d554 ||
+    eqb c 0x1d588 || eqb c 0x1d5bc || eqb c 0x1d5f0 || eqb c 0x1d624 || eqb c 0x1d658 ||
+    eqb c 0x1d68c
+
+abbrev pub lower_d : ℕ → Bool
+lower_d c =
+    eqb c 0x1d48 || eqb c 0x2146 || eqb c 0x217e || eqb c 0xff44 || eqb c 0x1d41d ||
+    eqb c 0x1d451 || eqb c 0x1d485 || eqb c 0x1d4b9 || eqb c 0x1d4ed || eqb c 0x1d521 ||
+    eqb c 0x1d555 || eqb c 0x1d589 || eqb c 0x1d5bd || eqb c 0x1d5f1 || eqb c 0x1d625 ||
+    eqb c 0x1d659 || eqb c 0x1d68d
+
+abbrev pub lower_f : ℕ → Bool
+lower_f c =
+    eqb c 0x1da0 || eqb c 0xff46 || eqb c 0x1d41f || eqb c 0x1d453 || eqb c 0x1d487 ||
+    eqb c 0x1d4bb || eqb c 0x1d4ef || eqb c 0x1d523 || eqb c 0x1d557 || eqb c 0x1d58b ||
+    eqb c 0x1d5bf || eqb c 0x1d5f3 || eqb c 0x1d627 || eqb c 0x1d65b || eqb c 0x1d68f
+
+abbrev pub lower_g : ℕ → Bool
+lower_g c =
+    eqb c 0x1d4d || eqb c 0x210a || eqb c 0xff47 || eqb c 0x1d420 || eqb c 0x1d454 ||
+    eqb c 0x1d488 || eqb c 0x1d4f0 || eqb c 0x1d524 || eqb c 0x1d558 || eqb c 0x1d58c ||
+    eqb c 0x1d5c0 || eqb c 0x1d5f4 || eqb c 0x1d628 || eqb c 0x1d65c || eqb c 0x1d690
+
+abbrev pub lower_h : ℕ → Bool
+lower_h c =
+    eqb c 0x2b0 || eqb c 0x2095 || eqb c 0x210e || eqb c 0xff48 || eqb c 0x1d421 ||
+    eqb c 0x1d489 || eqb c 0x1d4bd || eqb c 0x1d4f1 || eqb c 0x1d525 || eqb c 0x1d559 ||
+    eqb c 0x1d58d || eqb c 0x1d5c1 || eqb c 0x1d5f5 || eqb c 0x1d629 || eqb c 0x1d65d ||
+    eqb c 0x1d691
+
+abbrev pub lower_i : ℕ → Bool
+lower_i c =
+    eqb c 0x1d62 || eqb c 0x2071 || eqb c 0x2139 || eqb c 0x2148 || eqb c 0x2170 ||
+    eqb c 0xff49 || eqb c 0x1d422 || eqb c 0x1d456 || eqb c 0x1d48a || eqb c 0x1d4be ||
+    eqb c 0x1d4f2 || eqb c 0x1d526 || eqb c 0x1d55a || eqb c 0x1d58e || eqb c 0x1d5c2 ||
+    eqb c 0x1d5f6 || eqb c 0x1d62a || eqb c 0x1d65e || eqb c 0x1d692
+
+abbrev pub lower_m : ℕ → Bool
+lower_m c =
+    eqb c 0x1d50 || eqb c 0x2098 || eqb c 0x217f || eqb c 0xff4d || eqb c 0x1d426 ||
+    eqb c 0x1d45a || eqb c 0x1d48e || eqb c 0x1d4c2 || eqb c 0x1d4f6 || eqb c 0x1d52a ||
+    eqb c 0x1d55e || eqb c 0x1d592 || eqb c 0x1d5c6 || eqb c 0x1d5fa || eqb c 0x1d62e ||
+    eqb c 0x1d662 || eqb c 0x1d696
+
+abbrev pub lower_p : ℕ → Bool
+lower_p c =
+    eqb c 0x1d56 || eqb c 0x209a || eqb c 0xff50 || eqb c 0x1d429 || eqb c 0x1d45d ||
+    eqb c 0x1d491 || eqb c 0x1d4c5 || eqb c 0x1d4f9 || eqb c 0x1d52d || eqb c 0x1d561 ||
+    eqb c 0x1d595 || eqb c 0x1d5c9 || eqb c 0x1d5fd || eqb c 0x1d631 || eqb c 0x1d665 ||
+    eqb c 0x1d699
+
+abbrev pub lower_t : ℕ → Bool
+lower_t c =
+    eqb c 0x1d57 || eqb c 0x209c || eqb c 0xff54 || eqb c 0x1d42d || eqb c 0x1d461 ||
+    eqb c 0x1d495 || eqb c 0x1d4c9 || eqb c 0x1d4fd || eqb c 0x1d531 || eqb c 0x1d565 ||
+    eqb c 0x1d599 || eqb c 0x1d5cd || eqb c 0x1d601 || eqb c 0x1d635 || eqb c 0x1d669 ||
+    eqb c 0x1d69d
+
+abbrev pub lower_v : ℕ → Bool
+lower_v c =
+    eqb c 0x1d5b || eqb c 0x1d65 || eqb c 0x2174 || eqb c 0xff56 || eqb c 0x1d42f ||
+    eqb c 0x1d463 || eqb c 0x1d497 || eqb c 0x1d4cb || eqb c 0x1d4ff || eqb c 0x1d533 ||
+    eqb c 0x1d567 || eqb c 0x1d59b || eqb c 0x1d5cf || eqb c 0x1d603 || eqb c 0x1d637 ||
+    eqb c 0x1d66b || eqb c 0x1d69f
+
+abbrev pub lower_w : ℕ → Bool
+lower_w c =
+    eqb c 0x2b7 || eqb c 0xff57 || eqb c 0x1d430 || eqb c 0x1d464 || eqb c 0x1d498 ||
+    eqb c 0x1d4cc || eqb c 0x1d500 || eqb c 0x1d534 || eqb c 0x1d568 || eqb c 0x1d59c ||
+    eqb c 0x1d5d0 || eqb c 0x1d604 || eqb c 0x1d638 || eqb c 0x1d66c || eqb c 0x1d6a0
+
+abbrev pub lower_y : ℕ → Bool
+lower_y c =
+    eqb c 0x2b8 || eqb c 0xff59 || eqb c 0x1d432 || eqb c 0x1d466 || eqb c 0x1d49a ||
+    eqb c 0x1d4ce || eqb c 0x1d502 || eqb c 0x1d536 || eqb c 0x1d56a || eqb c 0x1d59e ||
+    eqb c 0x1d5d2 || eqb c 0x1d606 || eqb c 0x1d63a || eqb c 0x1d66e || eqb c 0x1d6a2
+
+unfoldable pub fallback : ℕ → ℕ → ℕ
+fallback code first = constants.scalar code first
+
+abbrev pub scalar : ℕ → ℕ → ℕ
+scalar code first = cond (upper_L code) 76
+    (cond (upper_U code) 85
+    (cond (underscore code) 95
+    (cond (lower_b code) 98
+    (cond (lower_c code) 99
+    (cond (lower_d code) 100
+    (cond (lower_f code) 102
+    (cond (lower_g code) 103
+    (cond (lower_h code) 104
+    (cond (lower_i code) 105
+    (cond (lower_m code) 109
+    (cond (lower_p code) 112
+    (cond (lower_t code) 116
+    (cond (lower_v code) 118
+    (cond (lower_w code) 119
+    (cond (lower_y code) 121 (fallback code first))))))))))))))))
+
+abbrev pub Letter : Type 0
+Letter = ℕ × ℕ × ℕ
+
+abbrev pub pair : ℕ → ℕ → ℕ → Letter
+pair code first width =
+    cond (eqb code 0x2173) (105, width, 118)
+    (cond (eqb code 0x2175) (118, width, 105)
+    (cond (eqb code 0xfb05 || eqb code 0xfb06) (115, width, 116)
+      (scalar code first, width, 0)))
+
+abbrev pub decoded : ℕ → Option (ℕ × ℕ) → Letter
+decoded first None = (first, 1, 0)
+decoded first (Some p) = pair p.0 first p.1
+
+mod _ (s : List ℕ) (i : ℕ) where
+  abbrev first : ℕ
+  first = get_or s i 0
+
+  abbrev pub letter : Letter
+  letter = cond (ltb first 128) (first, 1, 0) (decoded first (utf8.read s i))
+
+  pub single : first < 128 → letter ≡ (first, 1, 0)
+  single small = grind only small
+
+  pub multi : (out : Option (ℕ × ℕ)) → 128 ≤ first → Decodes s i out → decoded first out ≡ letter
+  multi out large result =
+      let same = ap (decoded first) (utf8.unique s i out result) in
+      grind only (large, same)

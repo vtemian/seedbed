@@ -234,6 +234,12 @@ significant token and its byte offset. A successful `parse_checked`,
 field scan. A [separate caller](obligations/src/lib.rt) proves these
 properties using the published contracts.
 
+[FutureText](specs/FutureText.antt) extends the constant name reader for
+`__future__` imports. The reader keeps the UTF-8 width even when a single
+character expands to `iv`, `vi` or `st`. The [examples](specs/FutureTextExamples.antt)
+cover all 246 additional single-letter mappings, the four characters that
+expand to two letters, truncated input and reads at EOF.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
