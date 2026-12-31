@@ -850,7 +850,20 @@ rustup target add x86_64-unknown-linux-gnu --toolchain nightly-2026-11-25
 make -C rattle/python verify
 ```
 
-The target checks both full exports in AnTT, proves the shared helper
+The Rattle lexer and memo rows use the standard layout. Keep Git object
+`c55d3e2711b70cf04499215b8298cc98fb95eab6` available for the replay.
+`tools/port_reference.py` creates a private indexed copy in `PROOFS/standard`.
+It takes the Python Rust library sources, generated model, Python proofs
+and grammar specialization adapter from that commit. The grammar,
+specification, Rattle sources and verification tools come from the current
+index. Stage all inputs before running the comparison. Run individual
+Rattle replay and linking commands below from that copy with an absolute
+compiler checkout path. The current checkout supplies the packed Rust export.
+
+The target checks all three full exports in AnTT. It compares all required
+Lean and AnTT statements between the two Rust models. The standard Rust
+and Rattle exports retain the full comparison including private theorems
+and examples. The target also proves the shared helper
 equivalence, compares the required statements, checks the 23 Rust
 reference contracts and the direct implementation contracts, and
 compares the optimized builds and quoted MIR. It leaves
