@@ -56,10 +56,10 @@ def syntax():
             yield Case(rule, template % condition, True)
         for condition in ("(let x=a)", "a && (let x=b)", "f(let x=a)", "let x=a || b",
                           "a || let x=b", "let x=a && b || c", "a || (b && let x=y)"):
-            yield Case(rule, template % condition, False, "accepted")
+            yield Case(rule, template % condition, False)
     yield Case("LetStatement.1", "fn f(){ let _ = x; }", True)
-    yield Case("LetStatement.1", "fn f(){ let _ = let x=a; }", False, "accepted")
-    yield Case("LetStatement.1", "fn f(){ let _ = (let x=a); }", False, "accepted")
+    yield Case("LetStatement.1", "fn f(){ let _ = let x=a; }", False)
+    yield Case("LetStatement.1", "fn f(){ let _ = (let x=a); }", False)
 
 
 def nesting():
