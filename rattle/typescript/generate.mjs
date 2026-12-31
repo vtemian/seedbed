@@ -1107,8 +1107,13 @@ for (const [text, kind] of keywords) {
 const slotLines = Array.from({ length: 16 }, (_, i) =>
   '    ' + slots.slice(32 * i, 32 * (i + 1)).join(', ')).join(',\n')
 const rowLines = rows.map(row => '    [ ' + row.join(', ') + ' ]').join(',\n')
+// Preselect the 16-byte candidate for every hash. The compact slots
+// still define the reference lookup and its exhaustive test.
+const candidates = Array.from({ length: slots.length / 8 }, (_, i) =>
+  '    ' + slots.slice(8 * i, 8 * i + 8).map(slot => `ROWS[${slot}]`).join(', ')).join(',\n')
 kinds.push('', 'pub(crate) const SLOTS: [u8; 512] = [', slotLines, '];', '',
-  'pub(crate) const ROWS: [[u8; 16]; 85] = [', rowLines, '];')
+  'pub(crate) const ROWS: [[u8; 16]; 85] = [', rowLines, '];', '',
+  'pub(crate) const CANDIDATES: [[u8; 16]; 512] = [', candidates, '];')
 save('kind', kinds)
 
 output('specs/KeywordRows.antt', [
