@@ -1,11 +1,12 @@
 from Rattle.seedbed_python.types use
-    token-Token as Token, token-TokenKind as Kind, check-Nest as Nest, Equal, Name, Exclamation, InvalidSyntax
+    token-Token as Token, token-TokenKind as Kind, check-Nest as Nest, Equal, Name, Exclamation, InvalidSyntax,
+    error-ParseError as Error
 from Rattle.seedbed_python.specs.ActiveStack use tail
 from Rattle.seedbed_python.specs.ConstantMatch use tail as word_tail
 from Rattle.seedbed_python.specs.FieldState use State
 from Rattle.seedbed_python.specs.FieldToken use step, next, third, advance, idle
-from Rattle.seedbed_python.specs.FieldCheck use run, Invalid, complete
-from Rattle.seedbed_python.specs.CheckResult use Out, follow
+from Rattle.seedbed_python.specs.FieldCheck use run, Invalid, complete, First, first
+from Rattle.seedbed_python.specs.CheckResult use Out, follow, reject_if
 from Rattle.seedbed_python.specs.CheckWalk use LiteralBad, early, literals
 from Rattle.seedbed_python.specs.EscapeToken use update
 from Rattle.seedbed_python.specs.PlainSource use NoName
@@ -70,6 +71,21 @@ mod _ (s : List ℕ) where
     pub accepted : early s ts ≡ Ok tt → run s ts ≡ Ok tt → Ok tt ≡ result
     accepted ok fields = grind only (ok, fields)
 
+    abbrev pub Priority : Out → Type 0
+    Priority out = (e : Error) → result ≡ Err e → out ≡ Err e
+
+    abbrev pub Failure : Out → Type 0
+    Failure out = (off : ℕ) × out ≡ Err (InvalidSyntax off) ×
+        (i : ℕ) × (t : Token) × First s ts i t off
+
+    pub field_error : (out : Out) → Priority out → ¬ LiteralBad s ts → Invalid s ts → Failure out
+    field_error out priority clear bad =
+        let literal = (literals s ts).0.0.1 clear in
+        let issue = reject_if (Invalid s ts) (run s ts) (complete s ts).0 bad in
+        let witness = first s ts issue.0 issue.1 in
+        (issue.0, priority (InvalidSyntax issue.0) (grind only (literal, issue.1)),
+         witness.0, witness.1, witness.2)
+
 pub retries :
     Retry false Equal 0 false × ¬ (Retry false Equal 1 false) × ¬ (Retry true Name 0 false)
 retries = (λ _. (refl, λ _. refl), λ h. absurd (grind only ((h refl).1 refl)),
@@ -90,3 +106,13 @@ pub competition :
     result src [ alias ] ≡ Err (InvalidSyntax 1)
 unfolding tokens.scan filter_map word_tail
 competition = (refl, refl, refl)
+
+pub chosen : (both single : Out) → Priority src [ alias, bang ] both →
+    Priority src [ alias ] single →
+    both ≡ Err (InvalidSyntax 8) × single ≡ Err (InvalidSyntax 1) × Failure src [ alias ] single
+unfolding tokens.scan filter_map word_tail
+chosen both single more fewer =
+    let clear = (literals src [ alias ]).0.0.0 refl in
+    let bad = (complete src [ alias ]).1 (InvalidSyntax 1) refl in
+    (more (InvalidSyntax 8) competition.1, fewer (InvalidSyntax 1) competition.2,
+     field_error src [ alias ] single fewer clear bad)

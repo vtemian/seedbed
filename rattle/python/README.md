@@ -227,6 +227,13 @@ If the combined scan fails, `check_tokens` repeats the checks in order.
 The result gives literal errors priority over field errors, even when
 the offending field appears earlier in the token list.
 
+The [public contracts](src/check.rt) preserve those priorities in `check`.
+When the literal checks pass, a field error identifies the first failing
+significant token and its byte offset. A successful `parse_checked`,
+`parse_checked_owned` or `parse_checked_reusing` also guarantees a clean
+field scan. A [separate caller](obligations/src/lib.rt) proves these
+properties using the published contracts.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

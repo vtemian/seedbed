@@ -8,6 +8,7 @@ from Rattle.python_obligations.crate.needs use
     checks-returns-clause-mixed-goal, checks-returns-clause-next_conversion-goal,
     checks-returns-clause-escape-goal, checks-returns-clause-next_escape-goal,
     checks-returns-clause-literals-goal, checks-returns-clause-next_digits-goal,
+    checks-returns-clause-invalid_field-goal, checks-returns-clause-next_field-goal,
     rule-returns-clause-keywords-goal,
     rule-returns-clause-generated-goal,
     rule-returns-clause-eventual-goal,
@@ -39,6 +40,8 @@ from Rattle.seedbed_python.specs.CheckResult use digit_rejection, rejects
 from Rattle.seedbed_python.specs.CheckWalk use mixed_first, conversion_next, escape_third, digits_last, literal_error
 use Rattle.seedbed_python.specs.ConversionCheck as conversions
 use Rattle.seedbed_python.specs.EscapeCheck as escapes
+use Rattle.seedbed_python.specs.FieldCheck as fields
+from Rattle.seedbed_python.specs.FieldStream use field_error
 from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
 from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
 from Rattle.seedbed_python.specs.KeywordGrammar use action_for
@@ -95,6 +98,16 @@ checks-returns-clause-escape known bad =
 pub checks-returns-clause-next_escape {𝓁} : checks-returns-clause-next_escape-goal {𝓁}
 checks-returns-clause-next_escape known =
     escape_third known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-invalid_field {𝓁} : checks-returns-clause-invalid_field-goal {𝓁}
+checks-returns-clause-invalid_field known bad =
+    let verdict = (fields.complete known.args.source.now known.args.tokens.now).0 in
+    rejects known.check.result known.check.ensures.refusal
+        (λ ok. verdict.0.0 (known.check.ensures.fields ok) bad)
+
+pub checks-returns-clause-next_field {𝓁} : checks-returns-clause-next_field-goal {𝓁}
+checks-returns-clause-next_field known =
+    field_error known.args.source.now known.args.tokens.now known.check.result known.check.ensures.token_priority
 
 pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
 rule-returns-clause-keywords known k which ready fuel =
