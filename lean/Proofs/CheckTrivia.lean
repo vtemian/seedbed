@@ -215,16 +215,15 @@ theorem filtered_calls (rule : parser.dispatch.Rule) (arena : tree.Tree) :
     parser.parse_rule source xs rule = parser.parse_rule source ys rule ∧
     check.check source xs arena = check.check source ys arena ∧
     check.parse_checked source xs = check.parse_checked source ys := by
-  have start : parser.start_parser xs = parser.start_parser ys := by
+  have filtered : parser.significant_tokens xs = parser.significant_tokens ys := by
     obtain ⟨a, ha, va⟩ := stream_inputs (parser.significant_tokens_eq xs)
-    obtain ⟨b, hb, vb⟩ := stream_inputs (parser.significant_tokens_eq ys)
-    have ab : a = b := alloc.vec.Vec.ext a b
-      ((va.trans h).trans (vb.trans (filtered_again xs ys h)).symm)
+    rw [ha, parser.significant_tokens_exact ys a ((va.trans h).trans (filtered_again xs ys h).symm)]
+  have start : parser.start_parser xs = parser.start_parser ys := by
     unfold parser.start_parser
-    rw [ha, hb, ab]
+    rw [filtered]
   have tracked : parser.parse_tracked source xs = parser.parse_tracked source ys := by
     unfold parser.parse_tracked
-    rw [start]
+    rw [filtered]
   exact ⟨by rw [parser.parse, parser.parse, tracked],
     by rw [parser.parse_rule, parser.parse_rule, start],
     check_parsed_filtered source xs ys h arena true,

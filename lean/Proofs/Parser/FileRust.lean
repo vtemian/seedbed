@@ -93,6 +93,15 @@ theorem ends_with_eq (tokens : Slice token.Token) :
   · have : tokens.val.length = 0 := by scalar_tac
     simp [WP.spec_ok, Spec.endsWithEndOfFile, List.length_eq_zero_iff.mp this]
 
+theorem significant_tokens_exact (tokens : Slice token.Token) (sig : alloc.vec.Vec token.Token)
+    (hs : sig.val = tokens.val.filter Significant) : significant_tokens tokens = ok sig := by
+  obtain ⟨v, hv, h⟩ := result_witness (significant_tokens_eq tokens)
+  rw [hv, alloc.vec.Vec.ext v sig (h.trans hs.symm)]
+
+theorem start_significant_eq (tokens : Slice token.Token) (sig : alloc.vec.Vec token.Token)
+    (hs : sig.val = tokens.val.filter Significant) : start_parser tokens = start_significant sig := by
+  rw [start_parser, significant_tokens_exact tokens sig hs, bind_ok]
+
 theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
     (hlen : tokens.length + 2 ≤ Usize.max) :
     start_parser tokens ⦃ r => match r with
@@ -102,7 +111,7 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
           p.memo.val.length = p.tokens.val.length
       | .Err e => e = .TooLarge ∨ ((∃ o, e = .InvalidSyntax o) ∧
           Spec.endsWithEndOfFile ((tokens.val.map specTok).filter Spec.isSignificant) = false) ⦄ := by
-  unfold start_parser alloc.vec.Vec.with_capacity
+  unfold start_parser start_significant alloc.vec.Vec.with_capacity
   step with significant_tokens_eq as ⟨sig, hsig⟩
   split
   · simp

@@ -98,11 +98,11 @@ theorem start_state (src : Slice U8)
   · rw [hu i hi rule] at he
     cases he
 
-theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
-    (hlen : tokens.length + 2 ≤ Usize.max) :
-    start_parser tokens ⦃ r => ∀ p, r = .Ok p → Good p.tokens p ∧ Room p.tokens ⦄ := by
-  unfold start_parser alloc.vec.Vec.with_capacity
-  step as ⟨k, hk⟩
+theorem start_significant_spec (tokens : alloc.vec.Vec token.Token) (h32 : U32.max < Usize.max)
+    (hlen : tokens.val.length + 2 ≤ Usize.max) :
+    start_significant tokens ⦃ r => ∀ p, r = .Ok p → Good p.tokens p ∧ Room p.tokens ⦄ := by
+  unfold start_significant alloc.vec.Vec.with_capacity
+  dsimp only
   split
   · simp
   rename_i hsmall
@@ -115,6 +115,13 @@ theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.ma
   simp only [] at hi ⊢
   rw [memo_post1 i hi rule]
   trivial
+
+theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
+    (hlen : tokens.length + 2 ≤ Usize.max) :
+    start_parser tokens ⦃ r => ∀ p, r = .Ok p → Good p.tokens p ∧ Room p.tokens ⦄ := by
+  unfold start_parser
+  step with significant_tokens_spec tokens as ⟨k, hk⟩
+  exact start_significant_spec k h32 (by scalar_tac)
 
 theorem refusal_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (hg : Good toks s) (hr : Room toks) :
@@ -157,12 +164,36 @@ theorem parse_of_tracked (source : Slice U8) (tokens : Slice token.Token)
     subst hr'
     exact hr
 
-theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
-    (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
-    parse source tokens ⦃ r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length ⦄ := by
-  refine parse_of_tracked source tokens (fun r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length) ?_
+theorem tracked_of_significant (source : Slice U8) (tokens : Slice token.Token)
+    (P : core.result.Result (tree.Tree × Bool) error.ParseError → Prop)
+    (h : significant_tokens tokens ⦃ k => parse_significant source k ⦃ r => match r with
+      | .Ok pair => P (.Ok (pair.1, pair.2.1))
+      | .Err e => P (.Err e) ⦄ ⦄) :
+    parse_tracked source tokens ⦃ r => P r ⦄ := by
   unfold parse_tracked
-  step with start_parser_spec tokens h32 hlen as ⟨r0, h0⟩
+  step with h as ⟨k, hk⟩
+  step with hk as ⟨r, hr⟩
+  cases r with
+  | Ok pair =>
+    obtain ⟨t, scan, kept⟩ := pair
+    step with core.result.Result.Insts.CoreOpsTry.branch_Ok.spec as ⟨cf, hcf⟩
+    subst hcf
+    change ok (core.result.Result.Ok (t, scan)) ⦃ r => P r ⦄
+    simp only [WP.spec_ok]
+    exact hr
+  | Err e =>
+    step with core.result.Result.Insts.CoreOpsTry.branch_Err.spec as ⟨cf, hcf⟩
+    subst hcf
+    step with from_residual_spec as ⟨r', hr'⟩
+    subst hr'
+    exact hr
+
+theorem parse_significant_returns (source : Slice U8) (tokens : alloc.vec.Vec token.Token)
+    (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max) :
+    parse_significant source tokens ⦃ r => ∀ p, r = .Ok p →
+      p.1.root.val < p.1.nodes.val.length ⦄ := by
+  unfold parse_significant
+  step with start_significant_spec tokens h32 hlen as ⟨r0, h0⟩
   step as ⟨cf, hcf⟩
   cases cf with
   | Continue v =>
@@ -182,11 +213,32 @@ theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
         | Continue val3 => simp_all [unbranch]
         | Break e2 => step*
       | some hit =>
-        simp only []
-        simp_all [unbranch, HitOk]
+        simp only [WP.spec_ok]
+        intro p hp
+        cases hp
+        have he : r = .Ok (some hit) := by simpa [unbranch] using hcf1
+        rw [he] at g3
+        exact g3.2.2
     | Break e1 => step*
   | Break e =>
     step*
+
+theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
+    (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
+    parse source tokens ⦃ r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length ⦄ := by
+  refine parse_of_tracked source tokens (fun r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length) ?_
+  apply tracked_of_significant
+  refine WP.spec_mono (significant_tokens_spec tokens) ?_
+  intro k hk
+  refine WP.spec_mono (parse_significant_returns source k h32 (by scalar_tac)) ?_
+  intro r h
+  cases r with
+  | Ok pair =>
+    simp only []
+    intro t ht
+    cases ht
+    exact h pair rfl
+  | Err _ => simp
 
 theorem tokenize_then_parse (source : Slice U8) (h32 : U32.max < Usize.max)
     (hsize : 2 * source.length + 4 ≤ Usize.max) :

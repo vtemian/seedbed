@@ -155,7 +155,10 @@ pub struct RuleMatch {
 }
 
 fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
-    let significant = significant_tokens(tokens);
+    start_significant(significant_tokens(tokens))
+}
+
+fn start_significant(significant: Vec<Token>) -> Result<Parser, ParseError> {
     if significant.len() > MAX_TOKENS {
         return Err(ParseError::TooLarge);
     }
@@ -186,13 +189,21 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
 }
 
 pub(crate) fn parse_tracked(source: &[u8], tokens: &[Token]) -> Result<(Tree, bool), ParseError> {
-    let mut state = start_parser(tokens)?;
+    let (tree, scan, _) = parse_significant(source, significant_tokens(tokens))?;
+    Ok((tree, scan))
+}
+
+fn parse_significant(
+    source: &[u8],
+    significant: Vec<Token>,
+) -> Result<(Tree, bool, Vec<Token>), ParseError> {
+    let mut state = start_significant(significant)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
             let mut arena = state.arena;
             arena.root = hit.value;
-            Ok((arena, state.patterns))
+            Ok((arena, state.patterns, state.tokens))
         }
         None => Err(refusal(source, &mut state)?),
     }
@@ -956,6 +967,31 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn file_returns_its_significant_tokens_in_place() {
+        let plain = b"\xef\xbb\xbf# heading\nx = (\n f'{item=}'\n)\n";
+        let pattern = b"match x:\n    case [first, *rest]: pass\n";
+        for (source, patterns) in [(plain.as_slice(), false), (pattern.as_slice(), true)] {
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let kept = super::significant_tokens(&tokens);
+            let address = kept.as_ptr();
+            let expected = kept.clone();
+            let Ok((_, scan, returned)) = super::parse_significant(source, kept) else {
+                panic!("parse error");
+            };
+            assert_eq!(scan, patterns);
+            assert_eq!(returned.as_ptr(), address);
+            assert_eq!(returned.len(), expected.len());
+            for (token, original) in returned.iter().zip(expected) {
+                assert!(token.kind == original.kind);
+                assert_eq!(token.range.start, original.range.start);
+                assert_eq!(token.range.end, original.range.end);
+            }
+        }
+    }
 
     #[test]
     fn caller_spans_survive_filtering_and_rule_matches() {

@@ -47,13 +47,15 @@ theorem endsEof_of_spec (toks : alloc.vec.Vec token.Token)
       rw [← hl] at h
       simpa [specTok] using h
 
-theorem parse_tracked_correct (source : Slice U8)
-    (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
-    (hlen : tokens.length + 2 ≤ Usize.max) :
-    parse_tracked source tokens ⦃ r => match r with
-      | .Ok pair => FileAgrees source tokens (.Ok pair.1) ∧ NoPatternsIfFalse pair.1 pair.2
+theorem parse_significant_correct (source : Slice U8) (tokens : Slice token.Token)
+    (sig : alloc.vec.Vec token.Token) (hs : sig.val = tokens.val.filter Significant)
+    (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
+    parse_significant source sig ⦃ r => match r with
+      | .Ok pair => FileAgrees source tokens (.Ok pair.1) ∧
+          NoPatternsIfFalse pair.1 pair.2.1 ∧ pair.2.2.val = sig.val
       | .Err e => FileAgrees source tokens (.Err e) ⦄ := by
-  unfold parse_tracked
+  unfold parse_significant
+  rw [← start_significant_eq tokens sig hs]
   step with start_parser_correct tokens h32 hlen as ⟨r0, h0⟩
   step as ⟨cf, hcf⟩
   cases cf with
@@ -134,7 +136,8 @@ theorem parse_tracked_correct (source : Slice U8)
         have hsafe : PatternSafe v := by
           rw [hveq]
           simp [PatternSafe, NoPatternsIfFalse]
-        refine ⟨?_, g2.preserve hsafe⟩
+        have hret : s'.tokens.val = sig.val := by rw [g1.1, hsig, hs]
+        refine ⟨?_, g2.preserve hsafe, hret⟩
         refine ⟨ns, hit.«end».val, ⟨n₀, fun n hn' => ?_⟩, hm, ge3, gf1, ?_, ?_⟩
         · rw [hfile]; exact hn n hn'
         · rw [← hsigspec]
@@ -177,6 +180,21 @@ theorem parse_tracked_correct (source : Slice U8)
       rw [h1]
       refine ⟨0, fun n _ => Or.inl ?_⟩
       simp [Spec.parseFile, hend]
+
+theorem parse_tracked_correct (source : Slice U8)
+    (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
+    (hlen : tokens.length + 2 ≤ Usize.max) :
+    parse_tracked source tokens ⦃ r => match r with
+      | .Ok pair => FileAgrees source tokens (.Ok pair.1) ∧ NoPatternsIfFalse pair.1 pair.2
+      | .Err e => FileAgrees source tokens (.Err e) ⦄ := by
+  apply tracked_of_significant
+  refine WP.spec_mono (significant_tokens_eq tokens) ?_
+  intro sig hs
+  refine WP.spec_mono (parse_significant_correct source tokens sig hs h32 hlen) ?_
+  intro r h
+  cases r with
+  | Ok _ => exact ⟨h.1, h.2.1⟩
+  | Err _ => exact h
 
 theorem parse_file_correct (source : Slice U8)
     (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
