@@ -87,7 +87,7 @@ ghost { use Rattle.seedbed_typescript.specs.ReferenceAgreement as references };
 ghost { use Rattle.seedbed_typescript.specs.TupleDecision as tuple_test };
 ghost { use Rattle.seedbed_typescript.specs.TupleAgreement as tuple_fields };
 ghost { use Rattle.seedbed_typescript.specs.EntityFields as entity_fields };
-ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
+ghost { use Rattle.seedbed_typescript.specs.Unions 256 as joins };
 ghost { use Rattle.seedbed_typescript.specs.UnionAgreement as union_fields };
 ghost { use Rattle.seedbed_typescript.specs.TypeResult as type_result };
 ghost { use Rattle.seedbed_typescript.specs.TemplateTypeAgreement as template_fields };

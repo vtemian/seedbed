@@ -94,7 +94,7 @@ use Rattle.seedbed_typescript.specs.Assignments 256 as assign
 use Rattle.seedbed_typescript.specs.Methods 256 as methods
 use Rattle.seedbed_typescript.specs.Modules as modules
 use Rattle.seedbed_typescript.specs.Types as ty
-use Rattle.seedbed_typescript.specs.Unions as joins
+use Rattle.seedbed_typescript.specs.Unions 256 as joins
 from Rattle.seedbed_typescript.specs.Signatures 256 use context
 use Rattle.seedbed_typescript.specs.Signatures 256 as sigs
 use Rattle.seedbed_typescript.specs.Classes 256 as classes
