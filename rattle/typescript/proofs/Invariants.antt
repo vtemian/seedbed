@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.crate.given use parser-impl-Parser-a-matching_ang
 use Rattle.seedbed_typescript.specs.TypeChecks as checks
 from Rattle.seedbed_typescript.crate.given use parser-statement-starts_declaration-given
 from Rattle.seedbed_typescript.crate.given use parser-types-entity_name-given
-from Rattle.seedbed_typescript.specs.Modules use EntityPrefix, SpecifierPrefix
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityPrefix, SpecifierPrefix
 from Rattle.seedbed_typescript.specs.Prediction use DeclPrefix
 from RattleGenerated.Prelude use ◌↔◌
 from Rattle.seedbed_typescript.specs.ConstructorText use Spells

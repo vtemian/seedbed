@@ -6,10 +6,9 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, Modul
 from Rattle.seedbed_typescript.specs.ModuleBindings use
     SpecifierStart, SpecifierTarget, BadBinding, Specifier, stray-from, bad-source, missing-as,
     missing-name, bad-binding, specifier, SpecifierPrefix, left-brace, another, EndSpecifiers,
-    Specifiers, no-brace, bad-specifier, no-progress, right-brace
+    Specifiers, no-brace, bad-specifier, no-progress, right-brace, Item
 from Rattle.seedbed_typescript.specs.Prediction use TypeSpecifier, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Names use ModuleName
-from Rattle.seedbed_typescript.specs.SourceRules 256 use Item
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
 from Rattle.seedbed_typescript.specs.DepthRoom use State
