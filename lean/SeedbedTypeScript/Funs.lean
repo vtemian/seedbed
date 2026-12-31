@@ -232170,7 +232170,7 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::flow]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 18:0-39:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 19:0-40:1 -/
 def parser.full.javascript.checked.flow
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232206,6 +232206,46 @@ def parser.full.javascript.checked.flow
       control.returns.outside
   parser.full.checked.record best7 parser.full.checked.STATIC_RETURN
     control.returns.in_static
+
+/-- [seedbed_typescript::parser::full::javascript::checked::is_module]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 42:0-44:1 -/
+def parser.full.javascript.checked.is_module
+  (goal : parser.full.javascript.SourceType) : Result Bool := do
+  match goal with
+  | parser.full.javascript.SourceType.Script => ok false
+  | parser.full.javascript.SourceType.Module => ok true
+
+/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::source_type]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 25:4-27:5
+    Visibility: public -/
+def parser.full.javascript.source.SourceFile.source_type
+  (self : parser.full.javascript.source.SourceFile) :
+  Result parser.full.javascript.SourceType
+  := do
+  ok self.goal
+
+/-- [seedbed_typescript::parser::full::javascript::checked::strict_names]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 46:0-58:1 -/
+def parser.full.javascript.checked.strict_names
+  (src : Slice Std.U8) (file : parser.full.javascript.source.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let st ← parser.full.javascript.source.SourceFile.source_type file
+  let b ← parser.full.javascript.checked.is_module st
+  let hits ←
+    check.strict_names.check_strict_names_in src file.storage node info (path,
+      b)
+  let best ←
+    parser.full.checked.record none parser.full.checked.STRICT_RESTRICTED
+      hits.restricted
+  let best1 ←
+    parser.full.checked.record best parser.full.checked.STRICT_WITH
+      hits.with_statement
+  parser.full.checked.record best1 parser.full.checked.STRICT_DELETE
+    hits.delete_identifier
 
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::import_name]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 24:0-26:1 -/
@@ -232818,7 +232858,7 @@ def parser.full.javascript.module_syntax.issue
     else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 51:4-66:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 70:4-87:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -232846,14 +232886,18 @@ def
     let «syntax» ←
       parser.full.checked.record control1
         parser.full.checked.DIRECTIVE_PARAMETER parameter
+    let names ←
+      parser.full.javascript.checked.strict_names self.src self.file node info
+        path
+    let syntax1 ← parser.full.check_stack.earlier «syntax» names
     let declaration ←
       parser.full.javascript.module_syntax.issue self.file.storage node info
-    let o1 ← parser.full.check_stack.earlier «syntax» declaration
+    let o1 ← parser.full.check_stack.earlier syntax1 declaration
     let o2 ← parser.full.check_stack.earlier progress.best o1
     ok { progress with best := o2 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 47:4-49:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 66:4-68:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -232865,7 +232909,7 @@ def
   parser.full.check_view.next self.file.storage parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 46:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 65:0-88:1 -/
 @[reducible]
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
@@ -233043,7 +233087,7 @@ def parser.full.javascript.source.parse_source_file
       (error.ParseError.Lexical e)))
 
 /-- [seedbed_typescript::parser::full::javascript::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 69:0-86:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 90:0-107:1
     Visibility: public -/
 def parser.full.javascript.checked.read
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
@@ -233139,15 +233183,6 @@ def parser.full.javascript.source.SourceFile.kind
   Result parser.full.javascript.FileKind
   := do
   ok self.source_kind
-
-/-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::source_type]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 25:4-27:5
-    Visibility: public -/
-def parser.full.javascript.source.SourceFile.source_type
-  (self : parser.full.javascript.source.SourceFile) :
-  Result parser.full.javascript.SourceType
-  := do
-  ok self.goal
 
 /-- [seedbed_typescript::parser::full::javascript::source::{seedbed_typescript::parser::full::javascript::source::SourceFile}::span]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/source.rs', lines 30:4-32:5

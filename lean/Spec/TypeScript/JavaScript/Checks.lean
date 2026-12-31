@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.CheckDirectiveRun
 import Spec.TypeScript.Full.CheckJumpRank
+import Spec.TypeScript.Full.CheckStrictRun
 import Spec.TypeScript.JavaScript.ModuleSyntax
 
 namespace Spec.TypeScript.JavaScript
@@ -61,10 +62,25 @@ theorem directive_key :
   rw [Full.checkAlternatives, List.getElem?_map, Full.DirectiveCheck.misplaced_index]
   rfl
 
+def strictMask : Full.CheckMask
+  | .strict_names, name => ["restricted", "with_statement", "delete_identifier"].contains name
+  | _, _ => false
+
+open Full.StrictCheck in
+def strictNames : Full.RankedChecks :=
+  [(restricted, 4), (withStatement, 5), (deleted, 6)]
+
+open Full.StrictCheck in
+theorem strict_exact : Full.rankedChecks strictMask = strictNames := by
+  rw [Full.ranked_at strictMask (positions := [4, 5, 6]) (by decide +kernel)]
+  simp only [strictNames, List.filterMap_cons, Full.indexedCheck, restricted_index, with_index,
+    deleted_index, Option.map_some, List.filterMap_nil]
+
 def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
   flow.filterMap (Full.SyntaxCheck.issue e v) ++
     (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
     (Full.SyntaxCheck.issue e v (strictParameter, 0)).toList ++
+    strictNames.filterMap (Full.SyntaxCheck.issue e v) ++
     (ModuleSyntax.atVisit v).toList
 
 def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=

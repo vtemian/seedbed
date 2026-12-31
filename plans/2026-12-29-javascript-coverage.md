@@ -23,6 +23,7 @@ TypeScript coverage alone does not close it.
 | Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
 | Jump targets, labels, switch, throw and return | `Checks.flow_exact`, `label_reset`, `clean`, `minimum`, `cursor` | `checked::read` | `javascript_read_spec`, `duplicate_in_scope_spec` | Twenty-five Lean examples, Rust tests with all four suffixes, test262 |
 | Strict directives and parameter lists | `Checks.strictParameter`, `directive_key` | `directives::strict_parameter` in `checked::read` | `strict_parameter_spec`, `javascript_read_spec` | Seventeen Lean examples, all four suffixes and TS/TSX preservation in Rust, test262 |
+| Strict bindings, direct writes, `with` and direct identifier deletion | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Twenty-one Lean examples, both source types, all four suffixes, TS/TSX and test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -204,7 +205,7 @@ relates the translated visitor to the minimum over the whole source tree.
 For one call use [`javascript::checked::read`](../crates/seedbed_typescript/src/parser/full/javascript/checked.rs)
 with source bytes, kind, default source type, parser depth and walk limit.
 The checked entry combines the type-only ES module restrictions with
-the directive and control flow checks below.
+the directive, strict mode and control flow checks below.
 Its [proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean) preserves
 the raw parser failures and the successful tree and trace. In particular,
 for `import type X from 'm'` in a JavaScript module at depth 128 and
@@ -230,6 +231,34 @@ comparison for TypeScript. The latter still reports the parameter at
 bytes 11–14 in TS and TSX. The [examples](../lean/Spec/TypeScript/JavaScript/DirectiveExamples.lean)
 cover escaped text followed by a real directive, a line continuation,
 an empty statement, methods, setters, generators and arrows.
+
+## Strict names and statements
+
+[Module and class code](https://tc39.es/ecma262/2026/#sec-strict-mode-code)
+is strict. A Script or function body can enter strict mode through
+its own directive prologue. A directive in an ordinary block has no
+such effect. The [visitor](../crates/seedbed_typescript/src/parser/full/javascript/checked.rs)
+uses the effective source type even in a file without imports or exports.
+The [shared checker proof](../lean/Proofs/TypeScript/Check/FullStrictNames.lean)
+accepts either setting. Its TypeScript entry still derives the setting
+from the file's module indicator.
+
+| Priority | Checked in strict code |
+|---:|---|
+| 4 | `eval` and `arguments` in variable, parameter, binding element and function names, direct assignments and updates |
+| 5 | The `with` keyword of a `with` statement |
+| 6 | The identifier in `delete x` |
+
+The [examples](../lean/Spec/TypeScript/JavaScript/StrictExamples.lean)
+distinguish a binding from a property key and an identifier from a
+property access. JavaScript permits `delete 0` and non-strict
+`delete x`. The latter reports priority 34 in a TS or TSX script.
+With a trailing `export {}`, the same operand instead reports priority
+6 in TypeScript. Both ranges cover the identifier.
+
+Open cases include strictness of function names and parameters from
+the function's own directive, class and import bindings, grouped targets,
+destructuring assignments, loop targets and contextual reserved words.
 
 ## Control flow and diagnostic order
 
@@ -390,6 +419,10 @@ the first report exactly. All nine priorities occurred among these cases.
 The duplicate label check corrected three more standard variants and
 left every other result unchanged. Checking raw strict directives on
 non-simple parameter lists corrected 220 further variants at priority 0.
-No other variant changed. The standard group now has 2,576 expected
-rejections observed, 5,798 unexpected acceptances and 137 unexpected
-rejections.
+No other variant changed.
+
+The strict mode checks corrected 133 more standard variants. Of these,
+122 were restricted names, ten were `with` statements and one was
+identifier deletion. No other variant changed. The standard group now
+has 2,709 expected rejections observed, 5,665 unexpected acceptances
+and 137 unexpected rejections.

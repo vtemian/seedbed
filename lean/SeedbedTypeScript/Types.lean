@@ -6350,7 +6350,7 @@ inductive parser.full.file.Next where
 | End : text.Span → parser.full.file.Next
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 12:0-16:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 13:0-17:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.checked.Error where
@@ -6379,7 +6379,7 @@ structure parser.full.javascript.source.SourceFile where
   storage : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 41:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 60:0-63:1 -/
 structure parser.full.javascript.checked.Suite where
   src : Slice Std.U8
   file : parser.full.javascript.source.SourceFile

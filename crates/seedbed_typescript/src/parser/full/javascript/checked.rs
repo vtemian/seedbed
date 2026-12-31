@@ -2,6 +2,7 @@ use super::{FileKind, SourceFile, SourceType, module_syntax, parse_source_file};
 use crate::check::directives::strict_parameter;
 use crate::check::flow::{check_control_flow, check_switch, check_throw};
 use crate::check::jump::duplicate_in_scope;
+use crate::check::strict_names::check_strict_names_in;
 use crate::parser::full::check_stack::{
     Cursor, Edge, Handle, Issue, Limit, Progress, Stack, View, earlier, walk,
 };
@@ -38,6 +39,24 @@ fn flow(
     record(best, shared::STATIC_RETURN, returns.in_static)
 }
 
+fn is_module(goal: SourceType) -> bool {
+    matches!(goal, SourceType::Module)
+}
+
+fn strict_names(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Option<Issue> {
+    let context = (path, is_module(file.source_type()));
+    let hits = check_strict_names_in(src, &file.storage, node, info, context);
+    let best = record(None, shared::STRICT_RESTRICTED, hits.restricted);
+    let best = record(best, shared::STRICT_WITH, hits.with_statement);
+    record(best, shared::STRICT_DELETE, hits.delete_identifier)
+}
+
 struct Suite<'a> {
     src: &'a [u8],
     file: &'a SourceFile,
@@ -58,6 +77,8 @@ impl View for Suite<'_> {
         let control = record(control, shared::DUPLICATE_LABEL, label);
         let parameter = strict_parameter(self.src, file, node, &info, path);
         let syntax = record(control, shared::DIRECTIVE_PARAMETER, parameter);
+        let names = strict_names(self.src, self.file, node, &info, path);
+        let syntax = earlier(syntax, names);
         let declaration = module_syntax::issue(file, node, &info);
         Progress {
             best: earlier(progress.best, earlier(syntax, declaration)),
@@ -98,6 +119,65 @@ mod tests {
             panic!("expected a violation for {src}")
         };
         (hit.priority, hit.span.start, hit.span.stop)
+    }
+
+    #[test]
+    fn module_strictness_does_not_require_imports_or_exports() {
+        for (src, priority, start, stop) in [
+            ("var eval;", 4, 4, 8),
+            ("var {x:arguments}=o", 4, 7, 16),
+            ("function f(arguments){}", 4, 11, 20),
+            ("arguments+=1", 4, 0, 9),
+            ("π;with(x){}", 5, 3, 7),
+            ("delete x", 6, 7, 8),
+        ] {
+            for kind in [Js, Jsx, Mjs] {
+                assert_eq!(violation(src, kind), (priority, start, stop), "{src}");
+            }
+            for kind in [Js, Jsx, Cjs] {
+                assert!(read(src.as_bytes(), kind, Script, 128, 128).is_ok());
+            }
+            assert!(read(src.as_bytes(), Cjs, Module, 128, 128).is_ok());
+            assert!(matches!(
+                read(src.as_bytes(), Mjs, Script, 128, 128),
+                Err(Error::Violation(_))
+            ));
+        }
+        assert_eq!(violation("with(x){};break;", Mjs), (5, 0, 4));
+        assert!(matches!(
+            read(b"with(x){}}", Mjs, Script, 128, 128),
+            Err(Error::File(StageError::Parse(ParseError::SyntaxError {
+                offset: 9
+            })))
+        ));
+    }
+
+    #[test]
+    fn strict_code_in_scripts_reports_the_identifier_or_keyword() {
+        for (src, priority, start, stop) in [
+            ("'use strict';var ev\\u0061l", 4, 17, 26),
+            ("'use strict';eval++", 4, 13, 17),
+            ("class C{m(){with(x){}}}", 5, 12, 16),
+            ("function f(){'use strict';delete x}", 6, 33, 34),
+            ("'use strict';delete π", 6, 20, 22),
+        ] {
+            assert_eq!(violation(src, Cjs), (priority, start, stop), "{src}");
+        }
+        for src in ["'use \\x73trict';with(x){}", "{'use strict';delete x}"] {
+            assert!(read(src.as_bytes(), Js, Script, 128, 128).is_ok());
+        }
+    }
+
+    #[test]
+    fn strict_javascript_allows_properties_values_and_labelled_var() {
+        for src in [
+            "const {eval:x}=o;o.arguments=x",
+            "delete 0;delete o.x;delete o[x]",
+            "'use strict';L:var x;",
+        ] {
+            assert!(read(src.as_bytes(), Mjs, Script, 128, 128).is_ok());
+        }
+        assert!(read(b"<A eval={o.arguments}/>", Jsx, Module, 128, 128).is_ok());
     }
 
     #[test]
