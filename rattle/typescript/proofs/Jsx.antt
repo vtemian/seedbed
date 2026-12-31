@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use refl, ◌≡◌, ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
-use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.Jsx 256 as rule
 use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
 use Rattle.seedbed_typescript.specs.JsxAgreement 256 as elements
 use Rattle.seedbed_typescript.specs.JsxLists 256 as lists
