@@ -176,6 +176,7 @@ pub mod StructuralShapes
 pub mod TargetActions
 pub mod TargetResults
 pub mod TargetShapes
+pub mod TokenScan
 pub mod TokenSyntax
 pub mod Tokenization
 pub mod TokenStream
