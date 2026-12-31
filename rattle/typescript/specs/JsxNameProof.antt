@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use Ok, Err, Option, Some, None, Bool, true, false,
     refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Jsx use Plain, EscapeIssue, Extended, Identifier, early, missing, escape, receiver, name
+from Rattle.seedbed_typescript.specs.JsxTokens use Plain, EscapeIssue, Extended, Identifier, early, missing, escape, receiver, name
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, IdentifierName
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed

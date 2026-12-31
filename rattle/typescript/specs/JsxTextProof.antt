@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic, parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Reset, mark, close
 from Rattle.seedbed_typescript.specs.TerminalProof use Unique
 use Rattle.seedbed_typescript.specs.Movement as move
-from Rattle.seedbed_typescript.specs.Jsx use
+from Rattle.seedbed_typescript.specs.JsxTokens use
     Padding, TextStart, TextRun, TextEnd, White, Boundary, NextIssue, begin, skip, initial, extend
 from Rattle.seedbed_typescript.specs.Tokens use Marker
 from Rattle.seedbed_typescript.specs.Identifier use Decoded

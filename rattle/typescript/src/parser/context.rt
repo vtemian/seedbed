@@ -19,7 +19,7 @@ ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.TemplatePiece as template_piece };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.TemplateAgreement as template_schema };
-ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
+ghost { use Rattle.seedbed_typescript.specs.JsxTokens as jsx };
 ghost { use Rattle.seedbed_typescript.specs.JsxTree as jsx_tree };
 ghost { use Rattle.seedbed_typescript.specs.JsxNames as jsx_names };
 ghost { use Rattle.seedbed_typescript.specs.JsxContainers as jsx_containers };
