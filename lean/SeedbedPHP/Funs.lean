@@ -477,7 +477,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 33:0-39:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 36:0-42:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -804,6 +804,139 @@ def initial.parser.parse
     | core.result.Result.Err e =>
       ok (core.result.Result.Err (initial.parser.Error.Unexpected e))
 
+/-- [seedbed_php::keyword::lower]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 3:0-8:1 -/
+def keyword.lower (b : Std.U8) : Result Std.U8 := do
+  if 65#u8 <= b
+  then if b <= 90#u8
+       then b + 32#u8
+       else ok b
+  else ok b
+
+/-- [seedbed_php::keyword::pack]: loop 0:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 13:4-16:5 -/
+@[rust_loop]
+def keyword.pack_loop
+  (text : Slice Std.U8) (key : Std.U128) (i : Std.Usize) :
+  Result Std.U128
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← 256#u128 * key
+    let i3 ← Slice.index_usize text i1
+    let i4 ← keyword.lower i3
+    let i5 ← lift (core.convert.num.FromU128U8.from i4)
+    let key1 ← i2 + i5
+    keyword.pack_loop text key1 i1
+  else ok key
+partial_fixpoint
+
+/-- [seedbed_php::keyword::pack]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 10:0-18:1 -/
+def keyword.pack (text : Slice Std.U8) : Result Std.U128 := do
+  let i := Slice.len text
+  keyword.pack_loop text 1#u128 i
+
+/-- [seedbed_php::keyword::lookup]: loop 0:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 23:4-36:1 -/
+@[rust_loop]
+def keyword.lookup_loop
+  (table : Slice (Std.U128 × Std.U16)) (key : Std.U128) (low : Std.Usize)
+  (high : Std.Usize) :
+  Result Std.U16
+  := do
+  if low < high
+  then
+    let i ← high - low
+    let i1 ← i / 2#usize
+    let mid ← low + i1
+    let p ← Slice.index_usize table mid
+    let (word, _) := p
+    let (_, token) := p
+    if word = key
+    then ok token
+    else
+      if key < word
+      then keyword.lookup_loop table key low mid
+      else let low1 ← mid + 1#usize
+           keyword.lookup_loop table key low1 high
+  else ok 262#u16
+partial_fixpoint
+
+/-- [seedbed_php::keyword::lookup]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 20:0-36:1 -/
+def keyword.lookup
+  (table : Slice (Std.U128 × Std.U16)) (key : Std.U128) : Result Std.U16 := do
+  let high := Slice.len table
+  keyword.lookup_loop table key 0#usize high
+
+/-- [seedbed_php::keywords::KEYWORDS]
+    Source: 'crates/seedbed_php/src/keywords.rs', lines 1:0-82:2 -/
+@[global_simps, irreducible]
+def keywords.KEYWORDS : Array (Std.U128 × Std.U16) 80#usize :=
+  Array.make 80#usize [
+    (91753#u128, 287#u16), (93798#u128, 311#u16), (94052#u128, 292#u16),
+    (94831#u128, 277#u16), (95073#u128, 301#u16), (23359073#u128, 279#u16),
+    (23423332#u128, 286#u16), (23425909#u128, 318#u16), (24273270#u128,
+    331#u16), (24276838#u128, 295#u16), (24276856#u128, 278#u16),
+    (24601966#u128, 284#u16), (24736372#u128, 314#u16), (5997027683#u128,
+    304#u16), (5997030501#u128, 289#u16), (6113293925#u128, 274#u16),
+    (6131379813#u128, 339#u16), (6164079461#u128, 291#u16), (6164868967#u128,
+    309#u16), (6248036453#u128, 286#u16), (6248687980#u128, 343#u16),
+    (1530826942841#u128, 281#u16), (1535122172023#u128, 293#u16),
+    (1535156120675#u128, 285#u16), (1539366481509#u128, 290#u16),
+    (1547856798051#u128, 315#u16), (1547856798061#u128, 306#u16),
+    (1560707166818#u128, 307#u16), (1565002721638#u128, 323#u16),
+    (1595368631395#u128, 336#u16), (1599429897845#u128, 332#u16),
+    (1599429899113#u128, 333#u16), (1599495828084#u128, 337#u16),
+    (1599580238448#u128, 280#u16), (1599664451427#u128, 312#u16),
+    (1612482504820#u128, 317#u16), (1620837560929#u128, 344#u16),
+    (1621156195685#u128, 334#u16), (390779417818480#u128, 326#u16),
+    (390779551970419#u128, 321#u16), (394077836373093#u128, 288#u16),
+    (396251340830579#u128, 302#u16), (400640495807591#u128, 320#u16),
+    (402912852600178#u128, 313#u16), (407297761504869#u128, 296#u16),
+    (98902661824536415#u128, 348#u16), (100597022178111081#u128, 272#u16),
+    (100612329441551716#u128, 299#u16), (100612363953202546#u128, 275#u16),
+    (100614528632975984#u128, 324#u16), (101440261580812134#u128, 297#u16),
+    (104537641670965349#u128, 340#u16), (104827942737438052#u128, 305#u16),
+    (106235278966810982#u128, 316#u16), (25319067146399407967#u128, 347#u16),
+    (25319067154989735775#u128, 346#u16), (25755068539595415907#u128, 345#u16),
+    (25755076266425609829#u128, 294#u16), (25757615043019435875#u128, 308#u16),
+    (26404439088901813606#u128, 310#u16), (26833398149011432033#u128, 322#u16),
+    (27196233674488112498#u128, 330#u16), (6481685137790244970335#u128,
+    349#u16), (6481685408270207180639#u128, 350#u16),
+    (6574351467623125840496#u128, 325#u16), (6592648751838320160361#u128,
+    338#u16), (6592648762837730943342#u128, 342#u16),
+    (6611961025912273858153#u128, 319#u16), (6647994335404249869925#u128,
+    303#u16), (1659310313292223212248927#u128, 351#u16),
+    (1687994783304072521084517#u128, 300#u16), (1692662095263900116414057#u128,
+    283#u16), (1701885179637786634120805#u128, 298#u16),
+    (1754145742341787880549737#u128, 341#u16),
+    (108744607915656024534077038431#u128, 352#u16),
+    (108744659954565366988309290847#u128, 353#u16),
+    (110606353677137756527519821417#u128, 273#u16),
+    (110606353677137771869294912882#u128, 276#u16),
+    (27838608689259310265329158872927#u128, 354#u16),
+    (1923206950301249097551428015077482335#u128, 335#u16)
+    ]
+
+/-- [seedbed_php::keyword::keyword_candidate]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 39:0-44:1
+    Visibility: public -/
+def keyword.keyword_candidate (text : Slice Std.U8) : Result Std.U16 := do
+  let i := Slice.len text
+  if i < 2#usize
+  then ok 262#u16
+  else
+    let i1 := Slice.len text
+    if i1 > 15#usize
+    then ok 262#u16
+    else
+      let s ← lift (Array.to_slice keywords.KEYWORDS)
+      let i2 ← keyword.pack text
+      keyword.lookup s i2
+
 /-- [seedbed_php::label::label_byte]:
     Source: 'crates/seedbed_php/src/label.rs', lines 3:0-9:1 -/
 def label.label_byte (b : Std.U8) (digits : Bool) : Result Bool := do
@@ -1001,7 +1134,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 20:0-30:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 23:0-33:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16

@@ -4,6 +4,8 @@ extern crate alloc;
 
 mod comment;
 pub mod initial;
+mod keyword;
+mod keywords;
 mod label;
 mod name;
 mod projection;
@@ -11,6 +13,7 @@ mod tags;
 mod whitespace;
 
 pub use crate::comment::{Comment, read_comment};
+pub use crate::keyword::keyword_candidate;
 pub use crate::label::{label_end, variable_end};
 pub use crate::name::{Name, NameShape, read_name};
 pub use crate::tags::{Opening, closing_width, html_end, opening};

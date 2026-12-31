@@ -25,8 +25,8 @@
 | Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
 | Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
-| Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | Open | Inventory, spelling uniqueness, exact lookup and misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
-| Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | Open | Injectivity on bytes, 128-bit bound through 15 bytes, exact candidate for every byte list | All keyword probes, empty input, zero bytes and the longest spelling |
+| Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
+| Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -143,6 +143,13 @@ position and a one immediately above the last byte. The marker keeps
 trailing zero bytes distinct. The length guard rejects inputs outside
 2 to 15 bytes before packing. Spark job `php-aebc56-key01` compared both
 Lean lookups with the same PHP probes.
+
+Rust folds the input in reverse and searches a sorted table of packed
+keys and external token IDs. The kernel checks that the translated table
+is strictly ordered and contains exactly the pairs from the independent
+vocabulary. Each search step preserves every possible hit in the smaller
+interval. Spark job `php-aebc56-kroracle` matched all 20,124 probes with
+Rust and confirmed that the generator detects changes to a key or ID.
 
 Candidate lookup takes a single spelling. The scanner must still apply
 the lookahead for `enum`, combine `yield from` and the three visibility

@@ -1,12 +1,28 @@
 import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
+import Proofs.PHP.Keyword
 import Proofs.PHP.Names
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
-import Spec.PHP.Full.KeywordKey
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.lower : ∀ b : U8,
+    keyword.lower b ⦃ r => r.val = Spec.PHP.Full.Keyword.lower b.val ⦄ :=
+  @keyword.lower_spec
+
+theorem coverage.pack : ∀ src : Slice U8, src.length ≤ 15 →
+    keyword.pack src ⦃ r => r.val = Spec.PHP.Full.Keyword.pack ((specSource src).map Spec.PHP.Full.Keyword.lower) ⦄ :=
+  @keyword.pack_spec
+
+theorem coverage.lookup : ∀ (table : Slice (U128 × U16)) (key : U128), keyword.Valid (keyword.rows table.val) →
+    keyword.lookup table key ⦃ r => r.val = (Spec.PHP.Full.Keyword.byKey key.val).getD 262 ⦄ :=
+  @keyword.lookup_spec
+
+theorem coverage.keyword_candidate : ∀ src : Slice U8,
+    keyword.keyword_candidate src ⦃ r => r.val = Spec.PHP.Full.Keyword.candidate (specSource src) ⦄ :=
+  @keyword.keyword_candidate_spec
 
 theorem coverage.link : ∀ (src : Slice U8) (pos : Usize),
     name.link src pos ⦃ r => r.map (·.val) = Spec.PHP.Full.Name.link (specSource src) pos.val ⦄ :=
@@ -214,6 +230,10 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``keyword.lower, ``coverage.lower, `Proofs.PHP.Keyword),
+      (``keyword.pack, ``coverage.pack, `Proofs.PHP.Keyword),
+      (``keyword.lookup, ``coverage.lookup, `Proofs.PHP.Keyword),
+      (``keyword.keyword_candidate, ``coverage.keyword_candidate, `Proofs.PHP.Keyword),
       (``name.link, ``coverage.link, `Proofs.PHP.Names),
       (``name.tail_end, ``coverage.name_tail, `Proofs.PHP.Names),
       (``name.relative, ``coverage.relative, `Proofs.PHP.Names),
@@ -265,7 +285,8 @@ run_cmd do
     unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
       throwError "Incorrect witness for {proof}"
     checkProof witness
-  for decl in [``name.read_name_progress, ``label.label_end_longest, ``label.variable_end_progress, ``comment.read_comment_progress,
+  for decl in [``keyword.table_valid, ``name.read_name_progress, ``label.label_end_longest,
+      ``label.variable_end_progress, ``comment.read_comment_progress,
       ``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
