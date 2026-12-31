@@ -20,6 +20,7 @@ ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.PlainSource as plain_source };
 ghost { use Rattle.seedbed_python.specs.ConstantMatch as constant_match };
+ghost { use Rattle.seedbed_python.specs.FieldState as field_state };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.DigitCheck as digit_check };
 ghost { use Rattle.seedbed_python.specs.DigitSpan as digit_span };
@@ -265,7 +266,9 @@ fn retry_fields(retry: bool, kind: TokenKind, depth: usize) -> bool {
 }
 
 #[total]
-fn is_debug_end(kind: TokenKind) -> bool {
+fn is_debug_end(kind: TokenKind) -> bool
+    ensures delimiter { result ≡ field_state.delimiter kind }
+{
     PartialEq::eq(&kind, &TokenKind::Exclamation)
         || PartialEq::eq(&kind, &TokenKind::Colon)
         || PartialEq::eq(&kind, &TokenKind::Rbrace)
@@ -283,6 +286,7 @@ fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, P
             next.level ≤ length next.saved × next.level ≤ fields.level + 1 × next.braces ≤ fields.braces + 1
     }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures transition { result ≡ field_state.execute source.now tok fields }
 {
     if !is_significant(tok.kind) {
         return Ok(fields);
@@ -341,7 +345,9 @@ fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, P
 
 #[inline(always)]
 #[total]
-fn needs_field(source: &[u8], tok: Token, pending: bool) -> bool {
+fn needs_field(source: &[u8], tok: Token, pending: bool) -> bool
+    ensures needed { result ≡ field_state.needed source.now tok pending }
+{
     let first = byte_at(source, tok.range.start);
     let control = matches!(
         tok.kind,

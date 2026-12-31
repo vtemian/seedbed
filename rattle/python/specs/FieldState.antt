@@ -1,0 +1,99 @@
+from Rattle.seedbed_python.types use
+    check-Fields as Fields, token-Token as Token, token-TokenKind as Kind, error-ParseError as Error,
+    Lbrace, Rbrace, Exclamation, Colon, Name, Equal, InvalidSyntax
+use Rattle.seedbed_python.specs.ActiveStack as stack
+from Rattle.seedbed_python.specs.StringContext use starts, ends
+from Rattle.seedbed_python.specs.ParserInput use significant
+from Rattle.seedbed_python.specs.ConstantMatch use name, skip
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, cond, eqb, false, true, length, ltb, leb, ℕ,
+    ◌&&◌, ◌||◌, ◌+◌, ◌-◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+from std.List use [], ◌∷◌
+
+abbrev pub State : Type 0
+State = List ℕ × ℕ × Bool
+
+abbrev pub empty : Fields
+empty = record { saved = []; level = 0; base = 0; braces = 0; active = false; pending = false }
+
+abbrev pub Valid : Fields → Type 0
+Valid f = f.level ≤ length f.saved × (f.active ≡ false → f.level ≡ 0)
+
+abbrev pub bases : Fields → List ℕ
+bases f = cond f.active (f.base ∷ stack.live f.saved f.level) []
+
+abbrev pub view : Fields → State
+view f = (bases f, f.braces, f.pending)
+
+abbrev pub enter : Fields → Fields
+enter f = record f {
+    saved = cond f.active (stack.put f.saved f.level f.base) f.saved;
+    level = cond f.active (f.level + 1) f.level;
+    base = f.braces; active = true; pending = false }
+
+abbrev pub leave : Fields → Fields
+leave f = cond (ltb 0 f.level)
+    (record f { level = f.level - 1; base = get_or f.saved (f.level - 1) 0; pending = false })
+    (record f { active = false; pending = false })
+
+pub entered : (f : Fields) → Valid f →
+    Valid (enter f) × length (enter f).saved ≤ length f.saved + 1 ×
+    bases (enter f) ≡ f.braces ∷ bases f
+entered f valid = grind only (valid.0, valid.1, stack.push f.saved f.level f.base valid.0,
+    stack.growth f.saved f.level f.base, stack.fits_next f.saved f.level f.base valid.0)
+
+pub left : (f : Fields) → Valid f →
+    Valid (leave f) × bases (leave f) ≡ stack.tail (bases f)
+left f valid = grind only (valid.0, valid.1, stack.last f.saved f.level 0)
+
+abbrev pub delimiter : Kind → Bool
+delimiter Exclamation = true
+delimiter Colon = true
+delimiter Rbrace = true
+delimiter _ = false
+
+abbrev pub is_name : Kind → Bool
+is_name Name = true
+is_name _ = false
+
+abbrev pub equal : Kind → Bool
+equal Equal = true
+equal _ = false
+
+abbrev pub braces : Kind → ℕ → ℕ
+braces Lbrace d = d + 1
+braces Rbrace d = d - 1
+braces _ d = d
+
+abbrev pub pending : Kind → Fields → Bool
+pending k f = equal k && f.active && leb 3 f.braces && eqb f.base (f.braces - 3)
+
+abbrev pub update : Kind → Fields → Fields
+update k f = cond (starts k) (enter f) (cond (ends k) (leave f)
+    (record f { braces = braces k f.braces; pending = pending k f }))
+
+abbrev pub fault : List ℕ → Token → Bool → Bool
+fault s t p = (p && delimiter t.kind) || (is_name t.kind && name s t.range.start t.range.end)
+
+abbrev pub execute : List ℕ → Token → Fields → Result Fields Error
+execute s t f = cond (significant t.kind) (cond (fault s t f.pending)
+    (Err (InvalidSyntax t.range.start)) (Ok (update t.kind f))) (Ok f)
+
+abbrev control : Kind → Bool
+control Lbrace = true
+control Rbrace = true
+control k = starts k || ends k || equal k
+
+abbrev candidate : ℕ → Bool
+candidate b = leb 128 b || eqb b 78 || eqb b 84 || eqb b 70
+
+abbrev pub needed : List ℕ → Token → Bool → Bool
+needed s t p = p || control t.kind || (is_name t.kind && candidate (get_or s t.range.start 0))
+
+pub skipped : (s : List ℕ) (t : Token) (f : Fields) → needed s t f.pending ≡ false → execute s t f ≡ Ok f
+skipped s t f quiet =
+    let clear : is_name t.kind ≡ true → name s t.range.start t.range.end ≡ false = λ named.
+        skip s t.range.start t.range.end (grind only (quiet, named)) (grind only (quiet, named))
+          (grind only (quiet, named)) (grind only (quiet, named)) in
+    grind only (quiet, clear)

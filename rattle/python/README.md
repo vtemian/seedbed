@@ -196,6 +196,23 @@ remain after the last letter. It also justifies skipping the check
 when the first byte is ASCII other than `N`, `T` or `F`, or when no
 non-ASCII character in the source maps to an ASCII letter.
 
+The [source scan](specs/PlainSource.antt) checks this last condition
+in windows of 256 bytes. ASCII windows pass immediately. In other
+windows the letter reader can read beyond the window to finish a
+character. One example splits `º` across bytes 255 and 256. The first
+window detects the alias for `o`.
+
+The [field state](specs/FieldState.antt) records the brace depth at
+the start of each open f-string or t-string. The [transition proof](specs/FieldToken.antt)
+shows that the current depth and the saved outer depths agree with a
+stack, including when a new string reuses a saved slot. Both the buffer
+length and the brace depth stay within the number of tokens processed.
+An equals sign exactly three braces above the innermost starting depth
+sets a pending flag. If the next significant token is `!`, `:` or `}`,
+the checker reports its start. A name that is an alias for a constant
+also fails at its start. The [examples](specs/FieldTokenExamples.antt)
+cover nesting, comments, adjacent depths and skipped names.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

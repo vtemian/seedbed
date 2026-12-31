@@ -1,0 +1,49 @@
+from Rattle.seedbed_python.types use
+    check-Fields as Fields, token-Token as Token, token-TokenKind as Kind, InvalidSyntax,
+    Lbrace, Rbrace, Exclamation, Colon, Name, Equal, FstringStart, TstringStart, TstringEnd, Comment
+from Rattle.seedbed_python.specs.FieldState use empty, update, execute, bases, view, needed, Valid
+from Rattle.seedbed_python.specs.FieldToken use step
+from Rattle.seedbed_python.specs.ConstantMatch use tail
+from RattleGenerated.Prelude use Ok, Err, true, false, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev tok : Kind → Token
+tok k = record { kind = k; range = record { start = 1; end = 7 } }
+
+abbrev outer : Fields
+outer = update FstringStart (record empty { braces = 2; saved = [ 99 ] })
+
+abbrev inner : Fields
+inner = update TstringStart (update Lbrace outer)
+
+abbrev restored : Fields
+restored = update TstringEnd inner
+
+pub reuse :
+    Valid outer × bases outer ≡ [ 2 ] × inner.saved ≡ [ 2 ] × bases inner ≡ [ 3, 2 ] ×
+    restored.saved ≡ [ 2 ] × view restored ≡ ([ 2 ], 3, false)
+reuse = (grind, refl, refl, refl, refl, refl)
+
+abbrev armed : Fields
+armed = update Equal (update Lbrace (update Lbrace restored))
+
+pub depth :
+    (update Equal (update Lbrace restored)).pending ≡ false × armed.pending ≡ true ×
+    (update Equal (update Lbrace armed)).pending ≡ false × (update Equal (update FstringStart empty)).pending ≡ false
+depth = (refl, refl, refl, refl)
+
+pub debugging :
+    execute [] (tok Comment) armed ≡ Ok armed × execute [] (tok Rbrace) armed ≡ Err (InvalidSyntax 1) ×
+    execute [] (tok Colon) armed ≡ Err (InvalidSyntax 1) ×
+    step [] (tok Exclamation) (view armed) ≡ Err (InvalidSyntax 1) ×
+    step [] (tok Name) (view armed) ≡ Ok ([ 2 ], 5, false)
+unfolding tail
+debugging = (refl, refl, refl, refl, refl)
+
+pub constants :
+    needed [ 32, 120 ] (tok Name) false ≡ false × needed [ 32, 120 ] (tok Name) true ≡ true ×
+    needed [ 32, 0xef, 0xbc, 0xae, 111, 110, 101 ] (tok Name) false ≡ true ×
+    execute [ 32, 0xef, 0xbc, 0xae, 111, 110, 101 ] (tok Name) empty ≡ Err (InvalidSyntax 1) ×
+    execute [] (tok Rbrace) empty ≡ Ok empty
+unfolding tail
+constants = (refl, refl, refl, refl, refl)
