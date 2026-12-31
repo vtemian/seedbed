@@ -144,13 +144,18 @@ when each `!` has an adjacent, valid conversion name. A bad successor
 reports its start. A missing successor reports the source length.
 The [loop invariant](specs/CheckWalk.antt) proves that `check_conversions`
 returns this exact result on the original token stream, including trivia.
-The combined scan tracks both mixed literals and conversions, including
-skipped tokens. A separate [caller](obligations/src/lib.rt) proves that
+The combined scan tracks mixed literals, conversions and escapes. Each
+skipped token preserves the state of all three checks.
+A separate [caller](obligations/src/lib.rt) proves that
 `check` reports a mixed pair ahead of any conversion error. In the token
 sequence for `!x b'' ''`, the conversion fails at byte 1 and the mixed
 pair at byte 7. The result is `InvalidSyntax 7`. With no mixed pair,
 `check` reports the exact conversion error if there is one.
-All three checked parsing entry points guarantee both checks on success.
+If both checks pass, the first invalid escape determines the error.
+For example, the tokens for `'\x'!x` contain a bad escape at byte 1 and
+a bad conversion at byte 5. The conversion wins. With just the string
+token, the result is `InvalidSyntax 1`. All three checked parsing entry
+points guarantee all three checks on success.
 The [examples](specs/ConversionCheckExamples.antt) cover Unicode aliases,
 truncated names, comments and explicit end-of-file tokens.
 
