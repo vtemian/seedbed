@@ -18,6 +18,8 @@ pub mod CallActions
 pub mod CallResults
 pub mod CallShapes
 pub mod CaptureRule
+pub mod CheckResult
+pub mod CheckResultExamples
 pub mod ConcatActions
 pub mod ConcatResults
 pub mod ConcatShapes

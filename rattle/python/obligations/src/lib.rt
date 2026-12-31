@@ -9,6 +9,7 @@ ghost { from Prim.Native.Nat use suc };
 ghost { use Rattle.seedbed_python.types as python };
 ghost { use Rattle.seedbed_python.specs.Ast as ast };
 ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
+ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Grammar as full };
@@ -224,6 +225,10 @@ pub fn file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
 #[total]
 pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseError>
     ensures limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+    ensures refusal { check_result.SyntaxOnly result }
+    ensures oversized {
+        check_result.Oversized source.now tokens.now → check_result.Rejected result
+    }
 {
     check(source, tokens, tree)
 }
