@@ -31,7 +31,7 @@ use Rattle.seedbed_typescript.specs.SignatureRows 256 as param-rows
 use Rattle.seedbed_typescript.specs.ParameterAgreement 256 as param-fields
 use Rattle.seedbed_typescript.specs.ParameterGuard 256 as guard
 use Rattle.seedbed_typescript.specs.FormalListCorrespondence 256 as formal-list
-use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.Signatures 256 as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeResult 256 as type-result
 use Rattle.seedbed_typescript.specs.TypeProduction as type-production
@@ -45,7 +45,7 @@ from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.CopyView as copied
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Prediction as predict
-use Rattle.seedbed_typescript.specs.Methods as method
+use Rattle.seedbed_typescript.specs.Methods 256 as method
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.ObjectFields 256 as object-fields

@@ -1,11 +1,13 @@
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Container, opening, vacant, ellipsis, absent, invalid, populated
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use bare, initialized, Prefix, empty, append, Attributes, failed, blocked
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use done, Child, nested, interpolation, content, Forest, start, more
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Children, eof, close-tag, child-error, text-eof, text-error
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use no-progress, Start, Named, Head, fragment, named, Element, depth
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use angle, bad-tag, bad-types, bad-attributes, self-closing, bad-head
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use paired-element
+from RattleGenerated.Prelude use ℕ
+mod Jsx (cap : ℕ) where
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use Container, opening, vacant, ellipsis, absent, invalid, populated
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use bare, initialized, Prefix, empty, append, Attributes, failed, blocked
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use done, Child, nested, interpolation, content, Forest, start, more
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use Children, eof, close-tag, child-error, text-eof, text-error
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use no-progress, Start, Named, Head, fragment, named, Element, depth
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use angle, bad-tag, bad-types, bad-attributes, self-closing, bad-head
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use paired-element
 pub from Rattle.seedbed_typescript.specs.JsxTokens use Raw, AttributeString, trivia, outside, unterminated, quoted, Opened
 pub from Rattle.seedbed_typescript.specs.JsxTokens use Priority, End, MissingDots, Plain, EscapeIssue, Extended, Identifier
 pub from Rattle.seedbed_typescript.specs.JsxTokens use early, missing, escape, receiver, name, Property, Path, simple, dotted

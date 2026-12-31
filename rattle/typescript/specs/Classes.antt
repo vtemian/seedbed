@@ -1,7 +1,9 @@
-pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassName, ClassHead, Parameters, Parents, More, Prefix, open-class
-pub from Rattle.seedbed_typescript.specs.ClassRules 256 use another, Class, class-error, parameters-error, bases-error
-pub from Rattle.seedbed_typescript.specs.ClassRules 256 use open-error, member-error, stalled, end-class
-pub from Rattle.seedbed_typescript.specs.MemberRules 256 use Nonempty, Head, Static, Missing, Ready, Named, Ordinary, Key
-pub from Rattle.seedbed_typescript.specs.MemberRules 256 use Callable, Member, invalid, semicolon, modifier-error, static-block
-pub from Rattle.seedbed_typescript.specs.MemberRules 256 use missing, index, accessor-error, accessor, constructor, name-error
-pub from Rattle.seedbed_typescript.specs.MemberRules 256 use method, field
+from RattleGenerated.Prelude use ℕ
+mod Classes (cap : ℕ) where
+pub from Rattle.seedbed_typescript.specs.ClassRules cap use ClassName, ClassHead, Parameters, Parents, More, Prefix, open-class
+pub from Rattle.seedbed_typescript.specs.ClassRules cap use another, Class, class-error, parameters-error, bases-error
+pub from Rattle.seedbed_typescript.specs.ClassRules cap use open-error, member-error, stalled, end-class
+pub from Rattle.seedbed_typescript.specs.MemberRules cap use Nonempty, Head, Static, Missing, Ready, Named, Ordinary, Key
+pub from Rattle.seedbed_typescript.specs.MemberRules cap use Callable, Member, invalid, semicolon, modifier-error, static-block
+pub from Rattle.seedbed_typescript.specs.MemberRules cap use missing, index, accessor-error, accessor, constructor, name-error
+pub from Rattle.seedbed_typescript.specs.MemberRules cap use method, field
