@@ -48,6 +48,7 @@ pub mod EscapeDispatch
 pub mod EscapeHex
 pub mod EscapeNest
 pub mod EscapeRange
+pub mod EscapeToken
 pub mod EscapeWalk
 pub mod ExceptionActions
 pub mod ExceptionResults
