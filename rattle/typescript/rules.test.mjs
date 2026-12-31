@@ -412,6 +412,7 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('syntax.Language source.now tsx restricted', 'syntax.Language source.now tsx false'), /parse_syntax language/)
   assert.throws(change('SyntaxFile as syntax', 'File as syntax'), /parse_syntax exact/)
   assert.throws(change('CheckedFile as checkedfile', 'Other as checkedfile'), /parse_checked verified/)
+  assert.throws(change('source_depth.Capacity bytes result', 'source_depth.Capacity 0 result'), /sufficient_depth capacity/)
   assert.throws(change('computed.Raw source.now tsx', 'computed.Raw source.now false'), /parse settled/)
   assert.throws(change('file_contract.Raw 256 source.now tsx', 'file_contract.Raw 255 source.now tsx'), /parse grammar/)
   assert.throws(change('file_contract.Declaration 256 source.now false', 'file_contract.Declaration 255 source.now false'), /parse_declaration_file grammar/)

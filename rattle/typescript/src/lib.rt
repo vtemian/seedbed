@@ -14,4 +14,4 @@ mod unicode;
 pub use check::{check, parse_checked, parse_declaration_file_checked, parse_javascript_checked, parse_syntax, syntax_issue};
 pub use lexer::{Token, tokenize};
 pub use origin::compiler_start;
-pub use parser::{Diagnostic, Node, parse, parse_declaration_file, parse_javascript};
+pub use parser::{Diagnostic, Node, parse, parse_declaration_file, parse_javascript, sufficient_depth};

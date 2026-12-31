@@ -516,7 +516,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let mark = p.mark();
     let constructor = p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW;
     if constructor || function_type(p)? {
@@ -764,7 +764,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
     let mark = p.mark();
     if matches!(p.kind(), KEY_OF_KW | UNIQUE_KW | READONLY_KW) {
         p.bump();
-        p.enter()?;
+        p.enter(DEFAULT_DEPTH)?;
         parse_operand(p, conditional)?;
         p.leave();
         p.finish(mark, TYPE_OPERATOR);
@@ -857,7 +857,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         }
         EXCLAMATION => {
             p.bump();
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             let inner = p.mark();
             parse_base(p, inner)?;
             p.leave();
