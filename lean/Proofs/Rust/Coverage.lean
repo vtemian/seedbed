@@ -19,6 +19,7 @@ import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
 import Proofs.Rust.Whitespace
 import Proofs.Rust.Word
+import Spec.Rust.Unicode
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -488,7 +489,9 @@ def evidence : List Evidence := [
     some ⟨``parser.parse_initial, `Proofs.Rust.Parser, ``coverage.parse_initial⟩,
     ["parser::tests::function_tree_retains_original_bytes",
      "parser::tests::first_mismatch_in_the_initial_grammar",
-     "parser::tests::collection_precedes_grammar"]⟩
+     "parser::tests::collection_precedes_grammar"]⟩,
+  ⟨"XID_Start.1", ``Spec.Rust.xidStart, none, []⟩,
+  ⟨"XID_Continue.1", ``Spec.Rust.xidContinue, none, []⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
