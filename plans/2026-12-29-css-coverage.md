@@ -152,8 +152,6 @@ for `url-whitespace-consumption`, `cdc-vs-ident-tokens` and `escaped-eof`.
 These comparisons cover tokenization only. CSSOM serialization, selector
 validity and computed property values are outside this layer.
 
-CSSTree comparisons, throughput and peak memory results are pending.
-
 ## Postorder trees
 
 For a row at index `i`, the interval `[first, i)` contains its children
@@ -357,5 +355,34 @@ resource assumptions, the result is always `Some` of the exact raw vector.
 Tests compare raw and checked rows, match each leaf against the scanner
 and reconstruct the bytes for all 65,536 byte pairs and every byte prefix
 of five inputs. Recovery continues across a bad string and a bad URL
-before an empty declaration value at EOF. Tree comparisons and
-benchmarks remain open.
+before an empty declaration value at EOF.
+
+## Tree comparisons
+
+After `make css-tools`, run `make css-trees`. This adds the 192 complete
+stylesheets from the experimental generator and two recovery and nesting
+probes to the token comparison. On ARM64 Spark, all 27,039 kinds and
+27,037 spans matched CSSTools across 1,745 inputs. The same two quoted
+URL spans differ. A separate stack walk verified all 36,513 postorder
+rows across the 40 leaf and branch kinds. It checks subtree boundaries,
+byte ranges, the EOF and root positions and the entire leaf projection
+against the token stream used for reconstruction.
+
+CSSTree 3.2.1 matched 1,175 projected nodes on 200 complete sheets,
+including modern-normalize. The comparison enables positions, disables
+rule prelude, at-rule prelude and value parsing and fails on recovery.
+It compares stylesheet, at-rule, rule, block and declaration kinds,
+byte ranges, first projected descendant indices and declaration priority.
+CSSTree has no corresponding row for every lossless component.
+
+Three probes run separately. With an invalid `bad;` item, CSSTree reports
+a missing colon at byte 5 and retains a raw node at `[2, 6)`. Seedbed
+retains an invalid item at `[2, 5)` and keeps the semicolon separate.
+The remaining projection agrees. A separate assertion checks Seedbed's
+function and bracket recovery. The projections also agree after a bad
+string, a bad URL and an empty value at EOF. For `b:hover{}x:f(!important)` after a
+custom property, CSSTree under these options gives a single declaration
+at `[11, 35)`. Seedbed gives a nested rule at `[11, 20)` followed by a
+declaration at `[20, 35)`. The test asserts both interpretations.
+
+Throughput and peak memory measurements remain open.

@@ -34,7 +34,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage
-.PHONY: translate-css verify-css verify-css-translation css-tools css-tokens
+.PHONY: translate-css verify-css verify-css-translation css-tools css-tokens css-trees
 .PHONY: php-inventory php-reference php-comments php-names php-generate php-grammar translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
@@ -356,10 +356,10 @@ verify-php: verify-php-translation
 css-tools:
 	cd tools/css && npm ci --ignore-scripts --no-audit --no-fund --engine-strict
 
-css-tokens:
+css-tokens css-trees:
 	@test -f tools/css/node_modules/@csstools/css-tokenizer/package.json || { echo "run make css-tools first"; exit 1; }
 	cargo build --locked --quiet --package seedbed_css --example css_tokens
-	node tools/css/tokens.mjs target/debug/examples/css_tokens
+	node tools/css/tokens.mjs target/debug/examples/css_tokens $(if $(filter css-trees,$@),--trees)
 
 translate-css: tools
 	mkdir -p lean/llbc

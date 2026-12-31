@@ -1,6 +1,6 @@
 use std::io::{self, Read, Write};
 
-use seedbed_css::{CssKind, tokenize};
+use seedbed_css::{CssBranch, CssKind, CssNodeKind, parse_checked, tokenize};
 
 fn name(kind: CssKind) -> &'static str {
     match kind {
@@ -35,7 +35,28 @@ fn name(kind: CssKind) -> &'static str {
     }
 }
 
+fn node(kind: CssNodeKind) -> &'static str {
+    match kind {
+        CssNodeKind::Leaf(k) => name(k),
+        CssNodeKind::Branch(k) => match k {
+            CssBranch::Stylesheet => "+StyleSheet",
+            CssBranch::AtRule => "+Atrule",
+            CssBranch::QualifiedRule => "+Rule",
+            CssBranch::Block => "+Block",
+            CssBranch::Declaration => "+Declaration",
+            CssBranch::Value => "+Value",
+            CssBranch::Important => "+Important",
+            CssBranch::FunctionValue => "+FunctionValue",
+            CssBranch::Parens => "+Parens",
+            CssBranch::Brackets => "+Brackets",
+            CssBranch::Curly => "+Curly",
+            CssBranch::Invalid => "+Invalid",
+        },
+    }
+}
+
 fn main() -> io::Result<()> {
+    let trees = std::env::args().nth(1).as_deref() == Some("--trees");
     let mut batch = Vec::new();
     io::stdin().read_to_end(&mut batch)?;
     let mut rest = batch.as_slice();
@@ -45,8 +66,15 @@ fn main() -> io::Result<()> {
         let n =
             usize::try_from(u32::from_be_bytes(*size)).map_err(|_| io::ErrorKind::InvalidData)?;
         let (source, tail) = body.split_at_checked(n).ok_or(io::ErrorKind::InvalidData)?;
-        for t in tokenize(source) {
-            writeln!(out, "{} {} {}", name(t.kind), t.start, t.stop)?;
+        if trees {
+            let rows = parse_checked(source).ok_or(io::ErrorKind::InvalidData)?;
+            for r in rows {
+                writeln!(out, "{} {} {} {}", node(r.kind), r.start, r.stop, r.first)?;
+            }
+        } else {
+            for t in tokenize(source) {
+                writeln!(out, "{} {} {}", name(t.kind), t.start, t.stop)?;
+            }
         }
         rest = tail;
     }
