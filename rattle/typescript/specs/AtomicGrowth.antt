@@ -14,7 +14,7 @@ from Rattle.seedbed_typescript.specs.TypeDeclarationGrowth enabled use mapped
 from Rattle.seedbed_typescript.specs.TypeMembers use TypeBody
 from Rattle.seedbed_typescript.specs.TypeDeclarations use Mapped
 from Rattle.seedbed_typescript.specs.TypeEntry use BaseStart
-from Rattle.seedbed_typescript.specs.Types use Negative, negative, LiteralStart
+from Rattle.seedbed_typescript.specs.TypeTokens use Negative, negative, LiteralStart
 from Rattle.seedbed_typescript.specs.AtomicRules use ObjectLayer, ObjectCalls, Atomic, AtomicCalls, Bang,
     bang-child, BangCalls, Question
 from Rattle.seedbed_typescript.specs.NamedProof use Word

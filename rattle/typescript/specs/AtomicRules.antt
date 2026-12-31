@@ -8,8 +8,8 @@ from Rattle.seedbed_typescript.specs.TemplateChildren use Components, spans, cal
 from Rattle.seedbed_typescript.specs.Budget cap use Frame
 from Rattle.seedbed_typescript.specs.Roots use Builds
 use Rattle.seedbed_typescript.specs.Prediction as predict
-from Rattle.seedbed_typescript.specs.Types use Literals, InvalidBase
-from Rattle.seedbed_typescript.specs.TypeEntry cap use Base, Lead, Entry
+from Rattle.seedbed_typescript.specs.TypeTokens use Literals
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Base, Lead, Entry, InvalidBase
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Asserts
 from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedRule, NamedBase, NamedSyntax, NamedCalls
 from Rattle.seedbed_typescript.specs.TypeDeclarations cap use Mapped, MappedCalls

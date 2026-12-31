@@ -22,11 +22,11 @@ pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use Separator, Prefix
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use stalled, stop, final, Angle, Decision, Speculate, exhausted
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt, recovered, Trail, opening, missing, TrailCalls
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
-pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected
+pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected, InvalidBase
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
 pub from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier, Numeric, LiteralStart, Negative, not-number, negative, Literals
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.Grammar use Skip
 from RattleGenerated.Prelude use ℕ, cond, Bool, true, false, ◌≡◌, ◌⊎◌
 
 abbrev pub Suffix : Parser → ℕ → Type 0
@@ -37,6 +37,3 @@ Suffix p answer =
         ((k ≡ 23) ⊎ (k ≡ 54) → answer ≡ k) ×
         (k ≡ 58 → (q : Parser) × (starts : Bool) × Skip p q × Start q starts × answer ≡ cond starts 0 58) ×
         (¬ (k ≡ 23) → ¬ (k ≡ 54) → ¬ (k ≡ 58) → answer ≡ 0))
-
-abbrev pub InvalidBase : Parser → Parser → Step → Type 0
-InvalidBase a b r = ¬ (BaseStart a.token.kind) → Rejected a b r

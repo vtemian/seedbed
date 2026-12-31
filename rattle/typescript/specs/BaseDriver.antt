@@ -3,8 +3,8 @@ from Prim.Native.Nat use zero, suc
 mod BaseDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
-from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart, missing-type
-from Rattle.seedbed_typescript.specs.Types use Literals, InvalidBase
+from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart, missing-type, InvalidBase
+from Rattle.seedbed_typescript.specs.TypeTokens use Literals
 from Rattle.seedbed_typescript.specs.TypeForms cap use Star
 from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, Question
 from Rattle.seedbed_typescript.specs.Budget cap use Frame
