@@ -46,6 +46,7 @@ pub mod EndOfInput
 pub mod EscapeDispatch
 pub mod EscapeHex
 pub mod EscapeRange
+pub mod EscapeWalk
 pub mod ExceptionActions
 pub mod ExceptionResults
 pub mod ExceptionShapes

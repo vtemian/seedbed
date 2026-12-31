@@ -24,6 +24,7 @@ use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
+use Rattle.seedbed_python.specs.EscapeWalk as escape_walk
 use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
@@ -205,7 +206,7 @@ check-no_escape = record {
 
 abbrev pub check-scan_escapes {𝓁} : parser_frames.check-scan_escapes-given {𝓁, _}
 check-scan_escapes = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 

@@ -1,0 +1,106 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use check-Scan as Scan, Clean, Bad, check-Escape as Escape, Next, Invalid, InvalidSyntax
+from Rattle.seedbed_python.specs.EscapeHex use byte
+from Rattle.seedbed_python.specs.EscapeDispatch use step
+from Rattle.seedbed_python.specs.EscapeRange use result, scan, padded, bad
+from Rattle.seedbed_python.specs.CheckResult use Out
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, length, false, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌, inl, inr
+from std.Path use sym, ◌∙◌
+
+abbrev pub report : Scan → Out
+report Clean = Ok tt
+report (Bad i) = Err (InvalidSyntax i)
+
+pub success : (out : Scan) → report out ≡ Ok tt ↔ bad out ≡ false
+success Clean = (λ _. refl, λ _. refl)
+success (Bad i) = (λ no. absurd (grind only no), λ no. absurd (grind only no))
+
+split : (e : Escape) → (e ≡ Invalid) ⊎ ((j : ℕ) × e ≡ Next j)
+split Invalid = inl refl
+split (Next j) = inr (j, refl)
+
+mod _ (s : List ℕ) (end : ℕ) (bytes : Bool) where
+  pub progress : (i j : ℕ) → i < end → step s end i bytes ≡ Next j → i < j
+  progress i j before moved = grind only (before, moved)
+
+  abbrev pub Fault : ℕ → ℕ → Type 0
+  Fault i j = i ≤ j × j < end × (byte s j ≡ 92) × (step s end j bytes ≡ Invalid)
+
+  earlier : (i k j : ℕ) → i < k → Fault k j → Fault i j
+  earlier i k j lt h = (grind only (lt, h.0), h.1, h.2, h.3)
+
+  pub locate : (n i j : ℕ) → scan s end bytes n i ≡ Bad j → Fault i j
+  unfolding scan
+  locate zero i j hit = absurd (grind only hit)
+  locate (suc n) i j hit =
+      let before : i < end = grind only hit in
+      let cases : (byte s i ≡ 92) ⊎ ¬ (byte s i ≡ 92) = grind in
+      elim cases [
+        | inl slash ↦ elim (split (step s end i bytes)) [
+            | inl invalid ↦ grind only (hit, before, slash, invalid)
+            | inr next ↦
+                let rest = locate n next.0 j (grind only (hit, before, slash, next.1)) in
+                earlier i next.0 j (progress i next.0 before next.1) rest
+          ]
+        | inr plain ↦ earlier i (i + 1) j (grind)
+            (locate n (i + 1) j (grind only (hit, before, plain)))
+      ]
+
+  abbrev pub Outcome : ℕ → Scan → Type 0
+  Outcome i out = (n : ℕ) → end - i ≤ n → scan s end bytes n i ≡ out
+
+  pub exact : (i : ℕ) (out : Scan) → Outcome i out → out ≡ result s end bytes i
+  exact i out h = sym (h (end - i) (grind))
+
+  pub done_at : (i : ℕ) → end ≤ i → Outcome i Clean
+  unfolding scan
+  done_at i past zero _ = refl
+  done_at i past (suc n) _ = grind only past
+
+  pub bad_at : (i : ℕ) → i < end → byte s i ≡ 92 → step s end i bytes ≡ Invalid → Outcome i (Bad i)
+  unfolding scan
+  bad_at i before slash invalid zero enough = absurd (grind only (before, enough))
+  bad_at i before slash invalid (suc n) enough = grind only (before, slash, invalid)
+
+  abbrev pub Advance : ℕ → ℕ → Type 0
+  Advance i j =
+      ((byte s i ≡ 92) × (step s end i bytes ≡ Next j)) ⊎
+      (¬ (byte s i ≡ 92) × ((i < length s → j ≡ i + 1) × (¬ (i < length s) → j ≡ end)))
+
+  pub previous : (i j : ℕ) → i < end → Advance i j → (out : Scan) → Outcome j out → Outcome i out
+  unfolding scan
+  previous i j before how out rest zero enough = absurd (grind only (before, enough))
+  previous i j before (inl escaped) out rest (suc n) enough =
+      let tail = rest n (grind only (enough, progress i j before escaped.1)) in
+      grind only (before, escaped.0, escaped.1, tail)
+  previous i j before (inr plain) out rest (suc n) enough =
+      let cases : (i < length s) ⊎ (length s ≤ i) = grind in
+      elim cases [
+        | inl inside ↦
+            let inc = plain.1.0 inside in
+            let tail = rest n (grind only (enough, inc)) in
+            grind only (before, plain.0, inc, tail)
+        | inr past ↦
+            let last = plain.1.1 (grind only past) in
+            let fits : end - j ≤ 0 = grind only last in
+            padded s end bytes (suc n) i past ∙ sym (done_at j (grind only last) 0 fits) ∙ rest 0 fits
+      ]
+
+  mod _ (start : ℕ) where
+    abbrev pub Walk : ℕ → Type 0
+    Walk i = (out : Scan) → Outcome i out → Outcome start out
+
+    pub begin : Walk start
+    begin out h = h
+
+    mod _ (i : ℕ) (h : Walk i) where
+      pub more : (j : ℕ) → i < end → Advance i j → Walk j
+      more j before how out rest = h out (previous i j before how out rest)
+
+      pub failed : i < end → byte s i ≡ 92 → step s end i bytes ≡ Invalid → Outcome start (Bad i)
+      failed before slash invalid = h (Bad i) (bad_at i before slash invalid)
+
+      pub done : end ≤ i → Outcome start Clean
+      done past = h Clean (done_at i past)

@@ -82,6 +82,12 @@ is in bounds, spans at least 32 bytes and contains no backslash. In this
 case the recursive escape scan returns `Clean` for both text and bytes
 for any number of steps. A shorter range always takes the ordinary scan.
 
+The [ordinary scan](specs/EscapeWalk.antt) agrees with the recursive scan
+for any budget of at least one step per remaining byte. Each successful
+escape advances the position. A failure identifies the first invalid
+escape reached by the scan. Its offset points at the backslash within the
+requested range, and `scan_result` returns `InvalidSyntax` at that offset.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness

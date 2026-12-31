@@ -22,6 +22,7 @@ ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
 ghost { use Rattle.seedbed_python.specs.EscapeRange as escape_range };
+ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
@@ -817,7 +818,9 @@ fn no_escape(source: &[u8], start: usize, end: usize) -> bool
 }
 
 #[total]
-fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
+fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan
+    ensures scanned { escape_walk.Outcome source.now end bytes start result }
+{
     if no_escape(source, start, end) {
         return Scan::Clean;
     }
@@ -854,6 +857,7 @@ fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize
 #[total]
 fn scan_result(found: Scan) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures report { result ≡ escape_walk.report found }
 {
     match found {
         Scan::Clean => Ok(()),

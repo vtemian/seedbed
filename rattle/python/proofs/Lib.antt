@@ -21,6 +21,7 @@ use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
+use Rattle.seedbed_python.specs.EscapeWalk as escape_walk
 use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
@@ -200,6 +201,9 @@ from Rattle.seedbed_python.crate.needs use
     check-named_escape-returns-clause-named-goal,
     check-no_escape-loop-pos-init-goal, check-no_escape-loop-pos-preserved-goal,
     check-no_escape-returns-then-sub-lt32-clause-fast-goal, check-no_escape-returns-clause-fast-goal,
+    check-scan_escapes-loop-pos-init-goal, check-scan_escapes-loop-pos-preserved-goal,
+    check-scan_escapes-returns-then-no_escape-clause-scanned-goal,
+    check-scan_escapes-returns-in-Invalid-clause-scanned-goal, check-scan_escapes-returns-clause-scanned-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
@@ -629,6 +633,35 @@ check-no_escape-returns-clause-fast known =
     escape_range.done known.args.source.now known.args.start known.args.end
         known.loop-pos.pos known.loop-pos.clean known.loop-pos.invariant.2
         (grind default_tactic) known.loop-pos.invariant.1
+
+pub check-scan_escapes-loop-pos-init {𝓁} : check-scan_escapes-loop-pos-init-goal {𝓁}
+check-scan_escapes-loop-pos-init known =
+    escape_walk.begin known.args.source.now known.args.end known.args.bytes known.args.start
+
+pub check-scan_escapes-loop-pos-preserved {𝓁} : check-scan_escapes-loop-pos-preserved-goal {𝓁}
+check-scan_escapes-loop-pos-preserved known =
+    escape_walk.more known.args.source.now known.args.end known.args.bytes known.args.start
+        known.loop-pos.pos known.loop-pos.invariant _ known.loop-pos-test.is
+        (elim known.if-byte_at-eq92.branch [
+          | inl way ↦ inl (grind default_tactic, grind default_tactic)
+          | inr way ↦ inr (grind default_tactic, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])
+
+pub check-scan_escapes-returns-then-no_escape-clause-scanned {𝓁} :
+    check-scan_escapes-returns-then-no_escape-clause-scanned-goal {𝓁}
+check-scan_escapes-returns-then-no_escape-clause-scanned known =
+    λ n _. known.no_escape.ensures.fast.1 known.if-no_escape.is known.args.bytes n
+
+pub check-scan_escapes-returns-in-Invalid-clause-scanned {𝓁} :
+    check-scan_escapes-returns-in-Invalid-clause-scanned-goal {𝓁}
+check-scan_escapes-returns-in-Invalid-clause-scanned known =
+    escape_walk.failed known.args.source.now known.args.end known.args.bytes known.args.start
+        known.loop-pos.pos known.loop-pos.invariant known.loop-pos-test.is
+        (grind default_tactic) (grind default_tactic)
+
+pub check-scan_escapes-returns-clause-scanned {𝓁} : check-scan_escapes-returns-clause-scanned-goal {𝓁}
+check-scan_escapes-returns-clause-scanned known =
+    escape_walk.done known.args.source.now known.args.end known.args.bytes known.args.start
+        known.loop-pos.pos known.loop-pos.invariant (grind default_tactic)
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =

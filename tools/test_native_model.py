@@ -771,6 +771,11 @@ class ImplementationLinks(unittest.TestCase):
         state = "now.source.now now.args.start now.args.end now.pos now.clean"
         self.assertIn(f"escape_range.Walk {state} ×\n      WalkClear {state};", invariants)
         position_loop("no_escape", "escape_range", "clear", "fast", ("",), slot=2)
+        self.assertIn("escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos ×\n"
+                      "      WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos;", invariants)
+        position_loop("scan_escapes", "escape_walk", "slash", "scanned", ("-in-Invalid", ""))
+        self.assertIn("ensures scanned { escape_walk.Outcome source.now end bytes start result }", source)
+        self.assertIn("ensures report { result ≡ escape_walk.report found }", source)
         self.assertIn("ensures fast { escape_range.Fast source.now start end result }", source)
         self.assertIn("ensures named { result ≡ escape_dispatch.named source.now end from }", source)
         self.assertIn("ensures step { result ≡ escape_dispatch.step source.now end at bytes }", source)
@@ -782,8 +787,9 @@ class ImplementationLinks(unittest.TestCase):
         for label in ("fast", "model"):
             self.assertEqual(1, proof.count(f"\ncheck-no_escape-returns-then-sub-lt32-clause-{label} known ="))
         self.assertEqual(2, proof.count("known.no_escape.ensures.model"))
-        for branch in ("-then-no_escape", "-in-Invalid", ""):
-            self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
+        for label in ("scanned", "model"):
+            self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns-then-no_escape-clause-{label} known ="))
+        self.assertEqual(1, proof.count("known.no_escape.ensures.fast.1"))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
         for step in ("close_begin", "close_more", "close_end"):
