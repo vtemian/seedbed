@@ -17,7 +17,7 @@ use Rattle.seedbed_typescript.specs.QualifiedResult as qualified-result
 use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
 use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
-use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.Modules 256 as m
 use Rattle.seedbed_typescript.specs.ModuleLookaheadProof as module-start
 use Rattle.seedbed_typescript.specs.SpecifierResult as specifier-result
 use Rattle.seedbed_typescript.specs.ImportClauseCorrespondence as import-clause

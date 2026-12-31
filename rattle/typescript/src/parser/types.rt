@@ -81,7 +81,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
 ghost { use Rattle.seedbed_typescript.specs.Methods 256 as method };
-ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
+ghost { use Rattle.seedbed_typescript.specs.Modules 256 as modules };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as sources };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceAgreement as references };
 ghost { use Rattle.seedbed_typescript.specs.TupleDecision as tuple_test };
