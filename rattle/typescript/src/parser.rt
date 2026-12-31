@@ -53,6 +53,7 @@ ghost { use Rattle.seedbed_typescript.specs.PassProduction as complete_pass };
 ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
 ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
 ghost { use Rattle.seedbed_typescript.specs.FileContract as file_contract };
+ghost { use Rattle.seedbed_typescript.specs.SourceDepth as source_depth };
 ghost { use Rattle.seedbed_typescript.specs.Language as language };
 ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
 ghost { use Rattle.seedbed_typescript.specs.ActionResult as actions };
@@ -1106,6 +1107,17 @@ fn report(p: Parser, status: Step) -> Result<Vec<Node>, Diagnostic>
 }
 
 #[total]
+pub fn sufficient_depth(bytes: usize) -> Option<usize>
+    ensures capacity { source_depth.Capacity bytes result }
+{
+    if bytes <= usize::MAX / 8 {
+        Some(7 + 8 * bytes)
+    } else {
+        None
+    }
+}
+
+#[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
     ensures exhaustion { budget.Limit source.now result }
@@ -1168,7 +1180,7 @@ mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, parse_javascript,
-        pass, prepare, reparse, significant,
+        pass, prepare, reparse, significant, sufficient_depth,
     };
 
     #[test]
@@ -1766,6 +1778,17 @@ mod tests {
     fn speculative_constituent_depth() {
         constituent_depth(b"type F = T | ([x = ", 1385);
         constituent_depth(b"type F = T & ([x = ", 1387);
+    }
+
+    #[test]
+    fn sufficient_depth_checks_machine_range() {
+        assert_eq!(sufficient_depth(0), Some(7));
+        assert_eq!(sufficient_depth(31), Some(255));
+        assert_eq!(sufficient_depth(32), Some(263));
+        let last = usize::MAX / 8;
+        assert_eq!(sufficient_depth(last), Some(usize::MAX));
+        assert_eq!(sufficient_depth(last + 1), None);
+        assert_eq!(sufficient_depth(usize::MAX), None);
     }
 
     #[test]

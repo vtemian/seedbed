@@ -30,6 +30,14 @@ of seven plus eight times its byte length. It proves stability for the raw
 and checked grammars at every greater budget. This is a sufficient bound
 in the specification. The executable still uses 256.
 
+[`sufficient_depth(bytes)`](src/parser.rt) computes this bound for a
+UTF-8 byte count. It returns `None` if and only if the result exceeds
+the largest 64-bit `usize`. [SourceDepth.exact](specs/SourceDepth.antt)
+equates every returned value with the bound in the specification.
+`SourceDepth.sufficient` shows that a file result verified at that limit
+has an ordinary answer, even when the answer is a syntax error.
+Computing the bound alone does not change the active parser limit.
+
 [FileResult](specs/FileResult.antt) connects `parse` and `parse_checked`
 to that construction. Each result equals the corresponding ordinary
 answer exactly when the parser returns a tree or a diagnostic other than 2321.
@@ -5516,7 +5524,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 364 functions marked total, each with a
+The current library has 365 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every

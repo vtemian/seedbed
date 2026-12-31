@@ -235,6 +235,7 @@ const required = {
     computed: 'result ≡ (RawDriver.tokenize source.now).0',
     rebuild: 'Rebuild.source source.now result ≡ source.now'
   }],
+  sufficient_depth: ['parser', { capacity: 'SourceDepth.Capacity bytes result' }],
   parse: ['parser', {
     run: 'File.Parse source.now tsx result',
     exact: 'FileProof.Exact File.Parse source.now tsx result',
