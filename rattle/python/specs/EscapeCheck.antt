@@ -1,0 +1,97 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, check-Scan as Scan, Bad, Clean, InvalidSyntax,
+    FstringStart, TstringStart, TstringEnd, FstringMiddle, TstringMiddle, String, Comment, ByteOrderMark
+use Rattle.seedbed_python.specs.ActiveStack as stack
+use Rattle.seedbed_python.specs.IndexedScan as indexed
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from Rattle.seedbed_python.specs.CheckPrefix use read
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.EscapeHex use run as hex_run
+from Rattle.seedbed_python.specs.EscapeNest use issue
+from Rattle.seedbed_python.specs.EscapeRange use bad, scan
+from Rattle.seedbed_python.specs.EscapeToken use next, probe
+from Rattle.seedbed_python.specs.LiteralEscapes use string_bad
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, Ok, Err, length, false, true, ℕ, refl, ◌<◌, ◌≡◌, ◌↔◌
+from native.List use get_elem?, take
+from std.List use [], ◌∷◌, ◌++◌, filter_map, foldl
+
+mod _ (s : List ℕ) where
+  abbrev pub raw_at : List Bool → List Token → ℕ → Bool
+  raw_at st xs i = stack.head false (foldl (next s) st (take i xs))
+
+  abbrev pub escape_at : List Bool → List Token → ℕ → Bool
+  escape_at st xs i = elim (get_elem? xs i) [
+    | None ↦ false
+    | Some t ↦ elim t.kind [
+      | String ↦ string_bad s t
+      | FstringMiddle ↦ issue s t (raw_at st xs i)
+      | TstringMiddle ↦ issue s t (raw_at st xs i)
+      | _ ↦ false ]
+  ]
+
+  abbrev pub at : List Bool → List Token → ℕ → Scan
+  at = indexed.at (next s) (probe s)
+
+  pub same : (st : List Bool) (xs : List Token) (i : ℕ) → escape_at st xs i ≡ bad (at st xs i)
+  same st xs i = grind
+
+  abbrev pub Escape : List Bool → List Token → Type 0
+  Escape st xs = (i : ℕ) × i < length xs × escape_at st xs i ≡ true
+
+  pub indices : (st : List Bool) (xs : List Token) →
+      Escape st xs ↔ indexed.Issue (next s) (probe s) st xs
+  indices st xs =
+      (λ w. (w.0, w.1, grind only (w.2, same st xs w.0)),
+       λ w. (w.0, w.1, grind only (w.2, same st xs w.0)))
+
+  pub detected : (st : List Bool) (xs : List Token) →
+      Escape st xs ↔ indexed.found (next s) (probe s) st xs ≡ true
+  detected st xs =
+      let h = indexed.detected (next s) (probe s) st xs in
+      (λ w. h.0 ((indices st xs).0 w), λ found. (indices st xs).1 (h.1 found))
+
+  abbrev pub Invalid : List Token → Type 0
+  Invalid ts = Escape [] (filtered ts)
+
+  abbrev pub run : List Token → Out
+  run = tokens.run (indexed.advance (next s) (probe s)) indexed.finish []
+
+  pub complete : (ts : List Token) → tokens.Verdict (Invalid ts) (run ts)
+  complete ts = tokens.transfer (Invalid ts) (indexed.Issue (next s) (probe s) [] (filtered ts))
+      (indices [] (filtered ts)) (run ts) (indexed.verdict (next s) (probe s) [] (filtered ts))
+
+  pub first : (ts : List Token) (off : ℕ) → run ts ≡ Err (InvalidSyntax off) →
+      (i : ℕ) × indexed.First (next s) (probe s) [] (filtered ts) i off
+  first ts = indexed.first (next s) (probe s) [] (filtered ts)
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev src : List ℕ
+src = [ 114, 102, 39, 92, 120, 116, 34, 92, 117, 34 ]
+
+abbrev opened : List Token
+opened = [ tok ByteOrderMark 0 0, tok FstringStart 0 3, tok FstringMiddle 3 5,
+           tok TstringStart 5 7, tok Comment 7 9 ]
+
+abbrev competing : List Token
+competing = opened ++ [ tok TstringMiddle 7 9, tok TstringMiddle 3 5 ]
+
+abbrev restored : List Token
+restored = opened ++ [ tok TstringEnd 9 10, tok FstringMiddle 3 5 ]
+
+pub examples :
+    raw_at src [] (filtered competing) 1 ≡ true ×
+    escape_at src [] (filtered competing) 1 ≡ false ×
+    raw_at src [] (filtered competing) 3 ≡ false ×
+    at src [] (filtered competing) 3 ≡ Bad 7 ×
+    at src [] (filtered competing) 4 ≡ Bad 3 ×
+    at src [] (filtered competing) 5 ≡ Clean ×
+    run src competing ≡ Err (InvalidSyntax 7) ×
+    raw_at src [] (filtered restored) 4 ≡ true ×
+    run src restored ≡ Ok tt ×
+    run src [ tok Comment 7 9, tok String 6 10 ] ≡ Err (InvalidSyntax 7)
+unfolding tokens.scan read scan hex_run filter_map
+examples = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)

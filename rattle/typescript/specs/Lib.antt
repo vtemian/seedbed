@@ -32,6 +32,9 @@ pub mod OperandResult
 pub mod BaseResult
 pub mod OperatorBranch
 pub mod ConditionalAgreement
+pub mod ConditionalGrammar
+pub mod ConditionalCorrespondence
+pub mod ConditionalResult
 pub mod ListAgreement
 pub mod ListDecision
 pub mod Operators
@@ -259,6 +262,7 @@ pub mod PhraseGrammar
 pub mod FileGrammar
 pub mod FileCorrespondence
 pub mod FileContract
+pub mod SourceDepth
 pub mod ValueResult
 pub mod PhraseResult
 pub mod StatementResult
@@ -369,6 +373,10 @@ pub mod UnionProof
 pub mod ConstituentAgreement
 pub mod SeriesAgreement
 pub mod SeriesResult
+pub mod SeriesGrammar
+pub mod ConstituentCorrespondence
+pub mod SeriesCorrespondence
+pub mod SeriesGrammarResult
 pub mod InferProof
 pub mod TypeSuffixProof
 pub mod TypeOperandProof
@@ -454,6 +462,7 @@ pub mod ReferenceReplay
 pub mod AtomicReplay
 pub mod OperandReplay
 pub mod SeparatedReplay
+pub mod SeparatedTransfer
 pub mod UnionReplay
 pub mod Cursor
 pub mod AssignmentSpelling

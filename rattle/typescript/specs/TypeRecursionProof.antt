@@ -73,13 +73,18 @@ resolve : Agrees Basic → Combine true
 resolve basic phase a b r _ _ left c s right =
     agree phase basic a b c r s left (fold false retain right.0 right.1)
 
+pub fixed : Agrees Basic → {phase : Phase} {a b : Parser} {r : Step} →
+    (d : Derive BaseSyntax phase a b r) →
+    ((g : Goal) → Need (TypeCalls d) g → Evidence true g) → Sub phase true a b r
+fixed basic d sub = resolve basic _ _ _ _ d sub (fold true (resolve basic) d sub)
+
 pub typed : Agrees Basic → (flag : Bool) (a b : Parser) (r : Step) →
     (d : Derive BaseSyntax (entry flag) a b r) →
     ((g : Goal) → Need (TypeCalls d) g → Evidence true g) → Fixed (links.typed flag) a b r
 typed basic _ _ _ _ d sub c s (node y other) =
-    resolve basic _ _ _ _ d sub (fold true (resolve basic) d sub) c s (y, other)
+    fixed basic d sub c s (y, other)
 
 pub constraint-body : Agrees Basic → (a b : Parser) (r : Step) → (d : Derive BaseSyntax (body false) a b r) →
     ((g : Goal) → Need (TypeCalls d) g → Evidence true g) → Fixed links.constraint-body a b r
 constraint-body basic _ _ _ d sub c s (node y other) =
-    resolve basic _ _ _ _ d sub (fold true (resolve basic) d sub) c s (y, other)
+    fixed basic d sub c s (y, other)

@@ -133,9 +133,9 @@ fn outside(file: &SourceFile, path: &Stack) -> bool {
     true
 }
 
-fn awaits(src: &[u8], file: &SourceFile, path: &Stack, info: &Header, name: Key) -> bool {
-    word(src, name, b"await")
-        && (info.flags.await_context || (file.indicator().is_some() && top_level(file, path)))
+fn awaits(place: &Place<'_>, info: &Header, name: Key) -> bool {
+    word(place.src, name, b"await")
+        && (info.flags.await_context || (place.external && top_level(place.file, place.path)))
 }
 
 fn yields(src: &[u8], info: &Header, name: Key) -> bool {
@@ -179,16 +179,27 @@ struct Place<'a> {
     file: &'a SourceFile,
     node: Handle,
     path: &'a Stack,
+    external: bool,
+}
+
+fn is_strict(place: &Place<'_>) -> bool {
+    strict(
+        place.src,
+        place.file,
+        place.node,
+        place.path,
+        place.external,
+    )
 }
 
 fn contextual(place: &Place<'_>, info: &Header, name: Key) -> Hits {
-    if future(place.src, name) && strict(place.src, place.file, place.node, place.path) {
+    if future(place.src, name) && is_strict(place) {
         return Hits {
             reserved: Some(info.span),
             ..empty()
         };
     }
-    if awaits(place.src, place.file, place.path, info, name) || yields(place.src, info, name) {
+    if awaits(place, info, name) || yields(place.src, info, name) {
         return Hits {
             contextual: Some(info.span),
             ..empty()
@@ -198,7 +209,7 @@ fn contextual(place: &Place<'_>, info: &Header, name: Key) -> Hits {
 }
 
 fn restricted(place: &Place<'_>, span: Span) -> Hits {
-    if bound(place.file, place.path) && strict(place.src, place.file, place.node, place.path) {
+    if bound(place.file, place.path) && is_strict(place) {
         return Hits {
             restricted: Some(span),
             ..empty()
@@ -283,12 +294,28 @@ fn located(place: &Place<'_>, info: &Header) -> Hits {
     if matches!(kind, Site::Name) {
         return identifier(place, info);
     }
-    if matches!(kind, Site::With | Site::Delete | Site::Label)
-        && strict(place.src, place.file, place.node, place.path)
-    {
+    if matches!(kind, Site::With | Site::Delete | Site::Label) && is_strict(place) {
         return statement(place, kind, info.span);
     }
     empty()
+}
+
+pub(crate) fn check_strict_names_in(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    context: (&Stack, bool),
+) -> Hits {
+    let (path, external) = context;
+    let place = Place {
+        src,
+        file,
+        node,
+        path,
+        external,
+    };
+    located(&place, info)
 }
 
 pub(crate) fn check_strict_names(
@@ -298,11 +325,30 @@ pub(crate) fn check_strict_names(
     info: &Header,
     path: &Stack,
 ) -> Hits {
-    let place = Place {
-        src,
-        file,
-        node,
-        path,
-    };
-    located(&place, info)
+    check_strict_names_in(src, file, node, info, (path, file.indicator().is_some()))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::full::{FileKind, checked};
+
+    fn violation(source: &str, kind: FileKind) -> (usize, usize, usize) {
+        let Err(checked::Error::Violation(hit)) = checked::read(source.as_bytes(), kind, 128, 128)
+        else {
+            panic!("expected an error for {source}")
+        };
+        (hit.priority, hit.span.start, hit.span.stop)
+    }
+
+    #[test]
+    fn typescript_uses_the_indicator_for_the_whole_file() {
+        for kind in [FileKind::Ts, FileKind::Tsx] {
+            assert!(checked::read(b"var eval;", kind, 128, 128).is_ok());
+            assert!(checked::read(b"with(x){}", kind, 128, 128).is_ok());
+            assert_eq!(violation("delete x;", kind), (34, 7, 8));
+            assert_eq!(violation("var eval;export {}", kind), (4, 4, 8));
+            assert_eq!(violation("with(x){}export {}", kind), (5, 0, 4));
+            assert_eq!(violation("delete x;export {}", kind), (6, 7, 8));
+        }
+    }
 }

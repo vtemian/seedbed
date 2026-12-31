@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, Option, Some, None, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌, ◌+◌
+from Prim.Native.Nat use ◌*◌
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileBudget use Grammar
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.FileContract use Verified
+from Rattle.seedbed_typescript.specs.FileResult use Sufficient
+
+abbrev pub Capacity : ℕ → Option ℕ → Type 0
+Capacity bytes (Some cap) = cap ≡ 7 + 8 * bytes × cap < 18446744073709551616
+Capacity bytes None = 18446744073709551616 ≤ 7 + 8 * bytes
+
+pub exact : (s : List ℕ) (answer : Option ℕ) → Capacity (length s) answer →
+    ((cap : ℕ) → (answer ≡ Some cap ↔ cap ≡ budget s × cap < 18446744073709551616)) ×
+    (answer ≡ None ↔ 18446744073709551616 ≤ budget s)
+exact s (Some cap) h = (λ n. grind only (h), grind only (h))
+exact s None h = (λ n. grind only (h), grind only (h))
+
+pub sufficient : {spec : Grammar} {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Capacity (length s) (Some cap) → Verified spec cap s tsx out → Sufficient spec s tsx out
+sufficient size parsed = parsed.3 (grind only (size.0))

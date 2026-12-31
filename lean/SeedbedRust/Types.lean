@@ -56,6 +56,13 @@ inductive token.TokenKind where
 | CloseBrace : token.TokenKind
 | Eof : token.TokenKind
 
+/-- [seedbed_rust::token::Token]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  stop : Std.U32
+
 /-- [seedbed_rust::input::ByteStep]
     Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
     Visibility: public -/
@@ -83,11 +90,53 @@ structure token.LexError where
   start : Std.Usize
   stop : Std.Usize
 
-/-- [seedbed_rust::token::Token]
-    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+/-- [seedbed_rust::terminal::Span]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 3:0-6:1
     Visibility: public -/
-structure token.Token where
-  kind : token.TokenKind
+structure terminal.Span where
+  start : Std.U32
   stop : Std.U32
+
+/-- [seedbed_rust::parser::InitialFunction]
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 7:0-12:1
+    Visibility: public -/
+structure parser.InitialFunction where
+  keyword : terminal.Span
+  «name» : terminal.Span
+  parameters : terminal.Span
+  body : terminal.Span
+
+/-- [seedbed_rust::parser::InitialFile]
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 24:0-28:1
+    Visibility: public -/
+structure parser.InitialFile where
+  tokens : alloc.vec.Vec token.Token
+  item : parser.InitialFunction
+  eof : terminal.Span
+
+/-- [seedbed_rust::terminal::InitialTerminal]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 8:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive terminal.InitialTerminal where
+| KeywordFn : terminal.InitialTerminal
+| NameMain : terminal.InitialTerminal
+| OpenParen : terminal.InitialTerminal
+| CloseParen : terminal.InitialTerminal
+| OpenBrace : terminal.InitialTerminal
+| CloseBrace : terminal.InitialTerminal
+| Eof : terminal.InitialTerminal
+
+/-- [seedbed_rust::terminal::InitialError]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 18:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive terminal.InitialError where
+| Lexical : token.LexError → terminal.InitialError
+| Expected :
+  terminal.InitialTerminal →
+  terminal.Span →
+  terminal.InitialError
+| InvalidStream : terminal.InitialError
 
 end seedbed_rust

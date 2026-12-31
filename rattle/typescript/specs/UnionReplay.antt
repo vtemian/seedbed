@@ -40,7 +40,7 @@ head : {lo hi : ℕ} {mode : Bool} {a p : Parser} →
 head h d = let probe = test h d.0.2 in let moved = union h tt d.1 in
     (((grind only (h, d.0.0), d.0.1, probe.0), moved.0), join probe.1 moved.1)
 
-derive : {lo hi : ℕ} {phase : Phase} {a b : Parser} {r : Step} →
+pub derive : {lo hi : ℕ} {phase : Phase} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Derive lo (BaseSyntax lo) phase a b r) →
     (u : Derive hi (BaseSyntax hi) phase a b r) × Carries (TypeCalls lo d) (TypeCalls hi u)
 derive h clear (scoped d end) = let moved = derive h clear d in (scoped moved.0 end, moved.1)

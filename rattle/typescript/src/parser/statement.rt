@@ -84,7 +84,7 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
     ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     if misplaced(p) {
         let missing = matches!(p.kind(), CATCH_KW | FINALLY_KW) || file && p.at(DEFAULT_KW);
         return Err(p.fail(if missing { 1005 } else { 1128 }));
@@ -652,7 +652,7 @@ fn required_statement(p: &mut Parser) -> Step
     let error = required_body_error(p);
     if error != 0 {
         if restricted(p.kind()) {
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             expression_statement(p)?;
             p.leave();
             return Ok(());

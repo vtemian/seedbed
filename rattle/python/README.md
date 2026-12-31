@@ -50,16 +50,100 @@ The [boundary examples](specs/CheckResultExamples.antt) cover runs
 of 4,300 and 4,301 ones. The digit scan alone reports the first offending
 token's start. Another check can report an error before that scan runs.
 
+The [digit scan](specs/DigitSpan.antt) agrees with filtering the
+[requested bytes](specs/ByteSpan.antt) for ASCII digits. Underscores
+are allowed and add nothing to the count. The nonzero flag records
+whether any digit is nonzero. A leading ASCII `0` exempts the token
+from the limit. Missing bytes have value zero and fail the decimal
+test. The proof covers arbitrary starting counts and flags.
+
+The [integer token check](specs/DigitCheck.antt) reports the first
+oversized number in token order. Filtering out comments, nonlogical
+newlines and the byte order mark preserves the complete result.
+On failure the proof identifies the first offending token in both
+lists and ties the reported byte offset to its start.
+
 [String prefixes in the checker](specs/CheckPrefix.antt) extend up to
 the first single or double quote in the token range. The two flags
 record the presence of `r` or `R` and `b` or `B` before that quote.
 The proof includes arbitrary token ranges. Missing bytes read as zero,
 and an inverted range gives an empty prefix at the starting position.
 
+The [hexadecimal scan](specs/EscapeHex.antt) succeeds exactly when every
+requested byte occurs before the end of the range and is a hex digit.
+An empty scan always succeeds. For `\U`, the checker requires eight digits
+and accepts values through `0010FFFF`. The examples cover that limit,
+`00110000`, a non-hex digit and a range that ends one byte early.
+
+The [Unicode name checker](specs/UnicodeEdges.antt) reads the 128 Rattle
+pages in order. Each word stores five 25-bit transitions. The proof covers
+the two array lookups, lane selection, ASCII case folding and the complete
+walk from the initial state. A missing transition rejects the name immediately.
+The examples include the alias `LF`, lowercase `lf` in a slice and a truncated
+name. The Unicode 16 generation tests check the table contents separately.
+
+The [escape checker](specs/EscapeDispatch.antt) requires two hex digits
+after `\x` in both bytes and text. Only text checks `\u`, `\U` and `\N`.
+For `\N{…}` it looks for the first closing brace and requires a nonempty,
+recognized name. When the input ends before the specified range, jumping
+to the end gives the same answer as reading the remaining bytes as zeros.
+The step returns the end position for a final backslash or a starting
+position at or beyond the end.
+
+The [fast path](specs/EscapeRange.antt) succeeds exactly when the range
+is in bounds, spans at least 32 bytes and contains no backslash. In this
+case the recursive escape scan returns `Clean` for both text and bytes
+for any number of steps. A shorter range always takes the ordinary scan.
+
+The [ordinary scan](specs/EscapeWalk.antt) agrees with the recursive scan
+for any budget of at least one step per remaining byte. Each successful
+escape advances the position. A failure identifies the first invalid
+escape reached by the scan. Its offset points at the backslash within the
+requested range, and `scan_result` returns `InvalidSyntax` at that offset.
+
+The [literal check](specs/LiteralEscapes.antt) skips raw strings. For
+other strings it removes the opening and closing delimiters before the
+scan. A triple delimiter requires three identical opening bytes and room
+for six delimiter bytes in the range. If no content remains, the check
+succeeds. The examples distinguish `B"\x"` from `BR"\x"` at a nonzero
+starting offset and cover incomplete and inverted token ranges.
+
+For [nested f-strings and t-strings](specs/EscapeNest.antt), the checker
+keeps one raw flag per open string. The [stack proof](specs/ActiveStack.antt)
+reads the active part of the buffer from the top down. Closing a string
+restores the outer flag and leaves the buffer available for reuse. The
+next opening can overwrite that slot. Text fragments in a raw string
+skip escape checks. Other fragments report the exact error offset.
+
+The [per-token proof](specs/EscapeToken.antt) connects `escape_token` to
+that stack and the literal scanner. Opening and closing tokens change
+the stack. A fragment uses the top flag, with an empty stack treated as
+non-raw. A complete literal uses its own prefix even inside a raw string.
+The proof gives the exact stack and result on every branch, including
+the offset on failure. Trivia leaves the stack unchanged and succeeds.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
 to that problem and proves the error is a syntax error.
+
+For checks that can fail at a token and always succeed at EOF, the
+[indexed scan](specs/IndexedScan.antt) reconstructs the state before
+each token by folding over its predecessors. The recursive scan reports
+an error exactly when some index fails this test. It returns the offset
+of the first such token in traversal order.
+
+The [escape specification](specs/EscapeCheck.antt) starts with an empty
+stack and indexes significant tokens. Its examples include a raw outer
+string, an inner string and two invalid fragments. The earlier fragment
+reports byte 7 even though the next one would report byte 3.
+
+The [loop invariant](specs/EscapeTraversal.antt) connects `check_escapes`
+to this specification. At every step the remaining significant tokens
+and the active raw flags determine the same result as the entire scan.
+The flag buffer holds at most one slot per token already visited. The
+proof also covers starting at any index with a valid stack satisfying
+this bound, including a buffer with inactive slots.
 
 [Mixed literals](specs/MixedCheck.antt) are adjacent significant tokens
 where one ends a string, the other starts one and exactly one is a bytes
@@ -73,10 +157,18 @@ when each `!` has an adjacent, valid conversion name. A bad successor
 reports its start. A missing successor reports the source length.
 The [loop invariant](specs/CheckWalk.antt) proves that `check_conversions`
 returns this exact result on the original token stream, including trivia.
-The combined scan preserves the same invariant when it skips a token
-and when it runs the conversion step. A separate [caller](obligations/src/lib.rt)
-proves that an invalid conversion forces `check` to report a syntax error.
-All three checked parsing entry points guarantee valid conversions on success.
+The combined scan tracks mixed literals, conversions and escapes. Each
+skipped token preserves the state of all three checks.
+A separate [caller](obligations/src/lib.rt) proves that
+`check` reports a mixed pair ahead of any conversion error. In the token
+sequence for `!x b'' ''`, the conversion fails at byte 1 and the mixed
+pair at byte 7. The result is `InvalidSyntax 7`. With no mixed pair,
+`check` reports the exact conversion error if there is one.
+If both checks pass, the first invalid escape determines the error.
+For example, the tokens for `'\x'!x` contain a bad escape at byte 1 and
+a bad conversion at byte 5. The conversion wins. With just the string
+token, the result is `InvalidSyntax 1`. All three checked parsing entry
+points guarantee all three checks on success.
 The [examples](specs/ConversionCheckExamples.antt) cover Unicode aliases,
 truncated names, comments and explicit end-of-file tokens.
 

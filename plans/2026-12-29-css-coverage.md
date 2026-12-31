@@ -29,10 +29,12 @@ byte policy, recovery decisions and later grammar layers.
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
-| Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
-| Component, rule and declaration actions | `Spec.CSS.action`, `Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches, markers, semicolons, braces and empty values |
-| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | Open | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode` | Lean examples for mismatches, nested rules and scoped priority |
-| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | Open | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties` | Lean examples for empty input, unfinished rules, implicit closes and an empty value |
+| Row construction | `Spec.CSS.Build` | `CssBuild` | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, `empty_spec`, `at_depth_spec`, `begin_mark_spec`, `leaf_spec`, `end_mark_spec` | A failed qualified rule, an empty value and 4,096 unfinished blocks |
+| Component, rule and declaration decisions | `Spec.CSS.action`, `openGroup` | `action`, `open_group` | `component_close_spec`, `action_spec`, `open_group_spec` | Rust tests for mismatches, markers, semicolons, braces, value and priority candidates |
+| Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`, `finish_item_spec`, `shift_spec`, `act_spec`, `act_step` | Mismatches, semicolon ownership, nested rules and scoped priority |
+| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_tree`, `tree_unique`, `Tree.encode`, `parser.parse_lossless` | Selected leaf ranges and subtree boundaries |
+| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `exact_unique`, `parse_properties`, `parser.parse_spec`, `parser.parse_exact`, `parser.parse_passes` | Empty input, unfinished rules, implicit closes and an empty value |
+| Checked stylesheet | `Spec.CSS.Checked` | `parse_checked` | `checked_iff`, `checked_unique`, `parse_checked_spec`, `parse_checked_eq`, `parse_checked_lossless` | Every byte pair, fixture prefixes, malformed bytes, recovery across declarations and a crossing subtree mutation |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -150,8 +152,6 @@ for `url-whitespace-consumption`, `cdc-vs-ident-tokens` and `escaped-eof`.
 These comparisons cover tokenization only. CSSOM serialization, selector
 validity and computed property values are outside this layer.
 
-CSSTree comparisons, throughput and peak memory results are pending.
-
 ## Postorder trees
 
 For a row at index `i`, the interval `[first, i)` contains its children
@@ -191,7 +191,9 @@ child. The table determines exactly one recursive stylesheet view.
 The checker sees the byte count and rows. It cannot verify token
 spellings or decide whether a recovered file is valid CSS. The Lean
 parser produces structurally valid trees with the exact input tokens.
-Connecting Rust parsing to the checker remains open.
+`parser.parse_passes` composes both Rust translations. Checking the
+returned rows with the original byte count always gives true under
+the parser's resource assumptions.
 
 ## Component boundaries
 
@@ -274,7 +276,11 @@ Component values recognize only their own closing delimiter. In a rule
 block, a semicolon closes a declaration before the semicolon leaf, while
 an at-rule includes the semicolon. A closing brace finishes any pending
 item, adds its own leaf and closes both the rule block and its owner.
-Priority lookahead runs only for a delimiter directly inside a value.
+A priority row may begin only at a delimiter directly inside a value.
+Use `Stylesheet` for missing ancestors when calling `action`. After
+starting an item, use its kind as the top branch when calling
+`open_group`. A brace opens a rule block in an at-rule, qualified rule
+or invalid item. It opens a curly component elsewhere.
 
 Lean proves each action on an advancing token restores `Ready`, appends
 exactly that token to the projection and adds at most three to the sum
@@ -297,4 +303,144 @@ Every result satisfies `File`. Its token projection equals `tokenize`
 including EOF. The recursive tree re-encodes to the same rows and
 reconstructs every byte. Total rows are bounded by three times the
 source length plus two, including the EOF and stylesheet root.
-The Rust storage, dispatch and whole-file proofs are still pending.
+
+Rust `parse` returns the postorder rows. Its stack uses the live prefix of
+a reusable vector. A close lowers the depth and emits a row. The next
+open can reuse that slot. The token vector and component table go out
+of scope before the EOF loop closes any remaining marks. Neither loop
+recurses on the Rust call stack.
+
+`Proofs.CSS.Storage` interprets the live slots in reverse order, with
+the innermost mark first. Each translated storage operation preserves
+`Valid`. The depth fits in the slots vector. Its length, including
+inactive slots, is bounded by the depth plus the number of emitted rows.
+Reading past the live stack gives `Stylesheet`. Closing at zero depth
+leaves the state unchanged. Appending a leaf or opening a mark needs
+space for one more in the combined count. A close needs no increase.
+The test with 4,096 opening braces exercises 8,192 live marks and the
+exact row bound.
+
+`act_spec` proves that all eight actions in Rust give the specified
+rows and pending marks. It assumes valid storage, an in-range token
+index and room for three more marks or rows in total. For a state
+satisfying `Ready` and a token advancing from the current cursor,
+`act_step` proves the new state satisfies `Ready` at the token end,
+emits exactly that token and stays within the growth bound. Neither
+proof assumes that the token or component table came from a scanner.
+
+## Translated whole-file parser
+
+`parser.parse_spec` proves termination and equality to `Spec.CSS.parse`
+for every byte slice with `3 * source.len() + 2 ≤ usize::MAX` in
+mathematical integers. The proof uses the actual translated tokenizer
+and component table. The token loop follows the decreasing suffix of
+the scanner derivation. At byte offset `p`, the combined count of marks
+and rows is at most `3 * p`. The EOF loop decreases the length of the
+pending list and preserves that count, leaving space for the two final
+rows. The element bound covers index arithmetic. As with the scanner,
+the byte capacities of the Rust vectors for tokens, links, marks and
+rows, including growth, must fit the platform allocation size limit
+and allocation must succeed.
+
+`parser.parse_exact` characterizes the result by the token, action and
+EOF closure derivations. `parser.parse_lossless` gives the structural
+predicate, row bound, exact token projection, byte reconstruction and
+unique recursive interpretation. The recursive tree reproduces the same
+rows, tokens and bytes. These results include invalid and recovered CSS.
+
+`parse_checked` runs the structural checker on the raw rows. `Checked`
+allows failure only for a raw derivation violating the file predicate.
+`checked_iff` and `parse_checked_eq` exclude that case. Under the same
+resource assumptions, the result is always `Some` of the exact raw vector.
+Tests compare raw and checked rows, match each leaf against the scanner
+and reconstruct the bytes for all 65,536 byte pairs and every byte prefix
+of five inputs. Recovery continues across a bad string and a bad URL
+before an empty declaration value at EOF.
+
+## Tree comparisons
+
+After `make css-tools`, run `make css-trees`. This adds the 192 complete
+stylesheets from the experimental generator and two recovery and nesting
+probes to the token comparison. On ARM64 Spark, all 27,039 kinds and
+27,037 spans matched CSSTools across 1,745 inputs. The same two quoted
+URL spans differ. A separate stack walk verified all 36,513 postorder
+rows across the 40 leaf and branch kinds. It checks subtree boundaries,
+byte ranges, the EOF and root positions and the entire leaf projection
+against the token stream used for reconstruction.
+
+CSSTree 3.2.1 matched 1,175 projected nodes on 200 complete sheets,
+including modern-normalize. The comparison enables positions, disables
+rule prelude, at-rule prelude and value parsing and fails on recovery.
+It compares stylesheet, at-rule, rule, block and declaration kinds,
+byte ranges, first projected descendant indices and declaration priority.
+CSSTree has no corresponding row for every lossless component.
+
+Three probes run separately. With an invalid `bad;` item, CSSTree reports
+a missing colon at byte 5 and retains a raw node at `[2, 6)`. Seedbed
+retains an invalid item at `[2, 5)` and keeps the semicolon separate.
+The remaining projection agrees. A separate assertion checks Seedbed's
+function and bracket recovery. The projections also agree after a bad
+string, a bad URL and an empty value at EOF. For `b:hover{}x:f(!important)` after a
+custom property, CSSTree under these options gives a single declaration
+at `[11, 35)`. Seedbed gives a nested rule at `[11, 20)` followed by a
+declaration at `[20, 35)`. The test asserts both interpretations.
+
+The Rust integration tests in `tests/syntax.rs` adapt four more
+[CSS Syntax web platform tests](https://github.com/web-platform-tests/wpt/tree/542a238f92a317d1c6bb0e4a172f8d75904b3435/css/css-syntax).
+They walk direct children by subtree index and compare their kinds
+and exact source spans. `custom-property-rule-ambiguity` checks how
+the same text consumes a following sibling inside a block but leaves
+it intact at stylesheet level, including with a stray bracket.
+`invalid-nested-rules` retains a malformed selector and the next rule.
+`at-rule-in-declaration-list` checks that the declaration following a
+block or semicolon survives. `var-with-blocks` distinguishes a whole
+brace value from a partial one. These assertions end at generic syntax.
+CSSOM may later discard invalid properties and selectors.
+
+## Release measurements
+
+On Linux, run `make css-tools`, then `make css-trees css-bench-build`.
+This builds the locked release example and checks the input and result
+counts once per mode without timing. Run `make css-bench` separately.
+It uses the existing binary, so rebuild after source or toolchain changes.
+
+Each operation takes the same 531,366 bytes. Join the 200 complete sheets
+above with a newline after each and repeat the batch 33 times as one
+stylesheet. Both tokenizers produced 201,005 tokens. The Rust tree has
+259,119 rows. CSSTree reached the end at 527,340 UTF-16 units with the
+same options as the complete tree comparison. Any recovery callback
+fails the benchmark.
+
+Run each mode in three fresh processes, rotating the order between rounds.
+Each worker reads the input once, warms up twice and times seven calls.
+The table gives median throughput in decimal MB/s with the full range
+of 21 calls. Peak RSS is the median of the three process high-water marks
+in MiB from Linux `/proc/self/status` (`VmHWM`). It includes loading,
+input buffers, warmup and the runtime. No file I/O or serialization is
+timed. Rust consumes bytes and drops each new vector inside the timer.
+The checker alone reuses one prebuilt tree, whose construction counts
+toward peak RSS. The raw and checked parsers both include tokenization.
+Node starts with decoded strings and uses normal garbage collection.
+CSSTools builds token objects and CSSTree builds a different, selective
+tree. Compare the operations with those differences in mind.
+
+| Operation | Default MB/s | Peak MiB | One CPU MB/s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Rust tokenize | 95.25 (91.04–191.66) | 6.76 | 166.19 (119.33–182.20) | 6.75 |
+| CSSTools 4.0.3 | 16.52 (7.88–31.15) | 221.25 | 9.96 (2.46–25.78) | 246.30 |
+| Rust parse | 90.60 (69.67–104.71) | 16.24 | 53.88 (36.43–76.37) | 16.24 |
+| CSSTree 3.2.1 | 13.15 (8.23–21.87) | 177.59 | 7.85 (2.50–12.43) | 142.66 |
+| Rust check | 319.63 (248.03–407.60) | 16.16 | 447.70 (203.90–921.99) | 16.15 |
+| Rust parse_checked | 48.94 (37.78–67.67) | 16.24 | 38.70 (25.44–80.96) | 16.23 |
+
+Spark, 31 December 2026, 20 ARM64 CPUs, Linux 6.17.0-1029-nvidia,
+rustc 1.96.0 with fat LTO and one codegen unit, Node 26.13.1. Both
+jobs ran in the exclusive Seedbed benchmark queue on a shared machine.
+`css-aebc56-timing01` allowed CPUs 0–19 at one-minute load 15.87–16.12
+at start and finish. `css-aebc56-timing02` ran `taskset -c 5 make css-bench`
+at load 9.52–9.60. CPU 5 was the most idle of the CPUs with a reported
+3.9 GHz maximum in a one-second sample. This also restricted Node's
+helper threads. The spread and differing loads limit comparisons across
+runs. Both used the same release binary and staged source tree
+`94c694e9adeec50e5f51abec66ec937178bf359d` on `2b262b8c` before the
+documentation update.

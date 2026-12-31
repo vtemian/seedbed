@@ -1,13 +1,18 @@
 import Proofs.Rust.Block
 import Proofs.Rust.Character
 import Proofs.Rust.Collect
+import Proofs.Rust.Cursor
+import Proofs.Rust.Function
 import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
+import Proofs.Rust.Parser
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
+import Proofs.Rust.Spelling
 import Proofs.Rust.Stream
+import Proofs.Rust.Terminal
 import Proofs.Rust.Token
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
@@ -220,6 +225,64 @@ theorem coverage.tokenize_initial : ∀ (src : Slice U8) (limit : Usize),
       stream.specOutput r = Spec.Rust.tokenizeInitial (specSource src) Usize.max limit.val ⦄ :=
   @stream.tokenize_initial_spec
 
+theorem coverage.significant : ∀ (kind : token.TokenKind),
+    cursor.significant kind ⦃ r => r = Spec.Rust.significant (token.specKind kind) ⦄ :=
+  @cursor.significant_spec
+
+theorem coverage.next_significant_loop : ∀ (ts : Slice token.Token) (pos : Usize),
+    cursor.next_significant_loop ts pos ⦃ r =>
+      r.val = Spec.Rust.nextSignificant (cursor.specTokens ts) pos.val ⦄ :=
+  @cursor.next_significant_loop_spec
+
+theorem coverage.next_significant : ∀ (ts : Slice token.Token) (pos : Usize),
+    cursor.next_significant ts pos ⦃ r =>
+      r.val = Spec.Rust.nextSignificant (cursor.specTokens ts) pos.val ⦄ :=
+  @cursor.next_significant_spec
+
+theorem coverage.byte_index : ∀ (offset : U32),
+    spelling.byte_index offset ⦃ r => r.val = Spec.Rust.byteIndex ⟨offset.bv⟩ ⦄ :=
+  @spelling.byte_index_spec
+
+theorem coverage.equal_bytes : ∀ (left right : Slice U8),
+    (Slice.Insts.CoreCmpPartialEqSlice core.cmp.PartialEqU8).eq left right ⦃ r =>
+      r = Spec.Rust.equalBytes (specSource left) (specSource right) ⦄ :=
+  @Slice.Insts.CoreCmpPartialEqSlice_spec
+
+theorem coverage.spells : ∀ (src : Slice U8) (start stop : U32) (key : Slice U8),
+    spelling.spells src start stop key ⦃ r =>
+      r = Spec.Rust.spells (specSource src) start.val stop.val (specSource key) ⦄ :=
+  @spelling.spells_spec
+
+theorem coverage.accepts_initial : ∀ (src : Slice U8) (kind : token.TokenKind)
+    (span : terminal.Span) (want : terminal.InitialTerminal),
+    terminal.accepts_initial src kind span want ⦃ r =>
+      r = Spec.Rust.Initial.accepts (specSource src) (token.specKind kind)
+        (terminal.specSpan span) (terminal.specWant want) ⦄ :=
+  @terminal.accepts_initial_spec
+
+theorem coverage.demand_initial : ∀ (src : Slice U8) (ts : Slice token.Token) (pos : Usize)
+    (want : terminal.InitialTerminal),
+    terminal.demand_initial src ts pos want ⦃ r =>
+      terminal.specReply (cursor.specTokens ts) r = Spec.Rust.Initial.demand (specSource src)
+        (Spec.Rust.visibleSuffix (cursor.specTokens ts) pos.val) (terminal.specWant want) ∧
+      terminal.exactIndex (cursor.specTokens ts) pos.val r ⦄ :=
+  @terminal.demand_initial_spec
+
+theorem coverage.initial_function_span : ∀ (f : parser.InitialFunction),
+    parser.InitialFunction.span f ⦃ r =>
+      terminal.specSpan r = Spec.Rust.Initial.Function.span (parser.specFunction f) ⦄ :=
+  @parser.InitialFunction.span_spec
+
+theorem coverage.initial_file_span : ∀ (f : parser.InitialFile),
+    parser.InitialFile.span f ⦃ r =>
+      terminal.specSpan r = Spec.Rust.Initial.File.span (parser.specFile f) ⦄ :=
+  @parser.InitialFile.span_spec
+
+theorem coverage.parse_initial : ∀ (src : Slice U8) (limit : Usize),
+    parser.parse_initial src limit ⦃ r =>
+      parser.specParse r = Spec.Rust.Initial.parseInitial (specSource src) Usize.max limit.val ⦄ :=
+  @parser.parse_initial_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -388,7 +451,44 @@ def evidence : List Evidence := [
   ⟨"helper.tokenize_initial", ``Spec.Rust.tokenizeInitial,
     some ⟨``stream.tokenize_initial, `Proofs.Rust.Collect, ``coverage.tokenize_initial⟩,
     ["stream::tests::lossless_function_and_all_smaller_budgets",
-     "stream::tests::validation_and_first_failure", "stream::tests::eof_and_long_streams"]⟩
+     "stream::tests::validation_and_first_failure", "stream::tests::eof_and_long_streams"]⟩,
+  ⟨"helper.significant", ``Spec.Rust.significant,
+    some ⟨``cursor.significant, `Proofs.Rust.Cursor, ``coverage.significant⟩,
+    ["cursor::tests::document_markers_and_delimiters_stay_visible"]⟩,
+  ⟨"helper.next_significant_loop", ``Spec.Rust.nextSignificant,
+    some ⟨``cursor.next_significant_loop, `Proofs.Rust.Cursor, ``coverage.next_significant_loop⟩,
+    ["cursor::tests::document_markers_and_delimiters_stay_visible",
+     "cursor::tests::empty_exhausted_and_past_end"]⟩,
+  ⟨"helper.next_significant", ``Spec.Rust.nextSignificant,
+    some ⟨``cursor.next_significant, `Proofs.Rust.Cursor, ``coverage.next_significant⟩,
+    ["cursor::tests::document_markers_and_delimiters_stay_visible",
+     "cursor::tests::empty_exhausted_and_past_end"]⟩,
+  ⟨"helper.byte_index", ``Spec.Rust.byteIndex,
+    some ⟨``spelling.byte_index, `Proofs.Rust.Spelling, ``coverage.byte_index⟩,
+    ["spelling::tests::every_byte_of_an_offset"]⟩,
+  ⟨"helper.equal_bytes", ``Spec.Rust.equalBytes,
+    some ⟨``Slice.Insts.CoreCmpPartialEqSlice, `Proofs.Rust.Spelling, ``coverage.equal_bytes⟩,
+    ["spelling::tests::exact_original_range"]⟩,
+  ⟨"helper.spells", ``Spec.Rust.spells,
+    some ⟨``spelling.spells, `Proofs.Rust.Spelling, ``coverage.spells⟩,
+    ["spelling::tests::exact_original_range"]⟩,
+  ⟨"helper.accepts_initial", ``Spec.Rust.Initial.accepts,
+    some ⟨``terminal.accepts_initial, `Proofs.Rust.Terminal, ``coverage.accepts_initial⟩,
+    ["terminal::tests::consume_one_visible_token", "terminal::tests::wrong_spelling_kind_or_stream"]⟩,
+  ⟨"helper.demand_initial", ``Spec.Rust.Initial.demand,
+    some ⟨``terminal.demand_initial, `Proofs.Rust.Terminal, ``coverage.demand_initial⟩,
+    ["terminal::tests::consume_one_visible_token", "terminal::tests::wrong_spelling_kind_or_stream"]⟩,
+  ⟨"helper.initial_function_span", ``Spec.Rust.Initial.Function.span,
+    some ⟨``parser.InitialFunction.span, `Proofs.Rust.Parser, ``coverage.initial_function_span⟩,
+    ["parser::tests::function_tree_retains_original_bytes"]⟩,
+  ⟨"helper.initial_file_span", ``Spec.Rust.Initial.File.span,
+    some ⟨``parser.InitialFile.span, `Proofs.Rust.Parser, ``coverage.initial_file_span⟩,
+    ["parser::tests::function_tree_retains_original_bytes"]⟩,
+  ⟨"helper.parse_initial", ``Spec.Rust.Initial.parseInitial,
+    some ⟨``parser.parse_initial, `Proofs.Rust.Parser, ``coverage.parse_initial⟩,
+    ["parser::tests::function_tree_retains_original_bytes",
+     "parser::tests::first_mismatch_in_the_initial_grammar",
+     "parser::tests::collection_precedes_grammar"]⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

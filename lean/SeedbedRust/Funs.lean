@@ -21,6 +21,16 @@ set_option maxRecDepth 2048
 
 namespace seedbed_rust
 
+/-- Trait implementation: [core::slice::cmp::{impl core::cmp::PartialEq<[U]> for [T]}]
+    Source: '/rustc/library/core/src/slice/cmp.rs', lines 14:0-16:28
+    Name pattern: [core::cmp::PartialEq<[@T], [@U]>] -/
+@[reducible, rust_trait_impl "core::cmp::PartialEq<[@T], [@U]>"]
+def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
+  (cmpPartialEqInst : core.cmp.PartialEq T U) : core.cmp.PartialEq (Slice T)
+  (Slice U) := {
+  eq := core.slice.cmp.PartialEqSlice.eq cmpPartialEqInst
+}
+
 /-- [seedbed_rust::line::after_byte]:
     Source: 'crates/seedbed_rust/src/line.rs', lines 22:0-28:1 -/
 def line.after_byte
@@ -179,6 +189,58 @@ def block.block_comment
         match o2 with
         | none => ok (core.result.Result.Ok (some (style, stop)))
         | some i => ok (core.result.Result.Err (block.BlockError.BareCr i))
+
+/-- [seedbed_rust::cursor::significant]:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 3:0-21:1 -/
+def cursor.significant (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Bom => ok false
+  | token.TokenKind.Shebang => ok false
+  | token.TokenKind.Whitespace => ok false
+  | token.TokenKind.Line cs =>
+    match cs with
+    | line.CommentStyle.Ordinary => ok false
+    | line.CommentStyle.Inner => ok true
+    | line.CommentStyle.Outer => ok true
+  | token.TokenKind.Block cs =>
+    match cs with
+    | line.CommentStyle.Ordinary => ok false
+    | line.CommentStyle.Inner => ok true
+    | line.CommentStyle.Outer => ok true
+  | token.TokenKind.Word => ok true
+  | token.TokenKind.OpenParen => ok true
+  | token.TokenKind.CloseParen => ok true
+  | token.TokenKind.OpenBracket => ok true
+  | token.TokenKind.CloseBracket => ok true
+  | token.TokenKind.OpenBrace => ok true
+  | token.TokenKind.CloseBrace => ok true
+  | token.TokenKind.Eof => ok true
+
+/-- [seedbed_rust::cursor::next_significant]: loop 0:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 25:4-30:5
+    Visibility: public -/
+@[rust_loop]
+def cursor.next_significant_loop
+  (tokens : Slice token.Token) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len tokens
+  if pos < i
+  then
+    let t ← Slice.index_usize tokens pos
+    let b ← cursor.significant t.kind
+    if b
+    then ok pos
+    else let pos1 ← pos + 1#usize
+         cursor.next_significant_loop tokens pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::cursor::next_significant]:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 24:0-32:1
+    Visibility: public -/
+@[reducible]
+def cursor.next_significant
+  (tokens : Slice token.Token) (pos : Std.Usize) : Result Std.Usize := do
+  cursor.next_significant_loop tokens pos
 
 /-- [seedbed_rust::initial::delimiter]:
     Source: 'crates/seedbed_rust/src/initial.rs', lines 3:0-13:1 -/
@@ -728,6 +790,293 @@ def input.source_start
       else ok (core.result.Result.Ok 0#usize)
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
 
+/-- [seedbed_rust::parser::{seedbed_rust::parser::InitialFunction}::span]:
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 16:4-21:5
+    Visibility: public -/
+def parser.InitialFunction.span
+  (self : parser.InitialFunction) : Result terminal.Span := do
+  ok { self.keyword with stop := self.body.stop }
+
+/-- [seedbed_rust::parser::{seedbed_rust::parser::InitialFile}::span]:
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 32:4-37:5
+    Visibility: public -/
+def parser.InitialFile.span
+  (self : parser.InitialFile) : Result terminal.Span := do
+  ok { self.eof with start := 0#u32 }
+
+/-- [seedbed_rust::token::token_span]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 48:0-62:1
+    Visibility: public -/
+def token.token_span
+  (tokens : Slice token.Token) (index : Std.Usize) :
+  Result (Option (Std.U32 × Std.U32))
+  := do
+  let i := Slice.len tokens
+  if index >= i
+  then ok none
+  else
+    let start ←
+      if index = 0#usize
+      then ok 0#u32
+      else
+        do
+        let i1 ← index - 1#usize
+        let t ← Slice.index_usize tokens i1
+        ok t.stop
+    let t ← Slice.index_usize tokens index
+    if start > t.stop
+    then ok none
+    else ok (some (start, t.stop))
+
+/-- [seedbed_rust::spelling::byte_index]:
+    Source: 'crates/seedbed_rust/src/spelling.rs', lines 1:0-7:1 -/
+def spelling.byte_index (offset : Std.U32) : Result Std.Usize := do
+  let b ← lift (core.num.U32.to_le_bytes offset)
+  let i ← Array.index_usize b 0#usize
+  let i1 ← lift (core.convert.num.FromUsizeU8.from i)
+  let i2 ← Array.index_usize b 1#usize
+  let i3 ← lift (core.convert.num.FromUsizeU8.from i2)
+  let i4 ← 256#usize * i3
+  let i5 ← i1 + i4
+  let i6 ← Array.index_usize b 2#usize
+  let i7 ← lift (core.convert.num.FromUsizeU8.from i6)
+  let i8 ← 65536#usize * i7
+  let i9 ← i5 + i8
+  let i10 ← Array.index_usize b 3#usize
+  let i11 ← lift (core.convert.num.FromUsizeU8.from i10)
+  let i12 ← 16777216#usize * i11
+  i9 + i12
+
+/-- [seedbed_rust::spelling::spells]:
+    Source: 'crates/seedbed_rust/src/spelling.rs', lines 10:0-14:1
+    Visibility: public -/
+def spelling.spells
+  (src : Slice Std.U8) (start : Std.U32) (stop : Std.U32) (key : Slice Std.U8)
+  :
+  Result Bool
+  := do
+  let lo ← spelling.byte_index start
+  let hi ← spelling.byte_index stop
+  if lo <= hi
+  then
+    let i := Slice.len src
+    if hi <= i
+    then
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
+          { start := lo, «end» := hi }
+      core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s key
+    else ok false
+  else ok false
+
+/-- [seedbed_rust::terminal::accepts_initial]:
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 24:0-38:1 -/
+def terminal.accepts_initial
+  (src : Slice Std.U8) (kind : token.TokenKind) (span : terminal.Span)
+  (want : terminal.InitialTerminal) :
+  Result Bool
+  := do
+  match want with
+  | terminal.InitialTerminal.KeywordFn =>
+    let b ←
+      match kind with
+      | token.TokenKind.Bom => ok false
+      | token.TokenKind.Shebang => ok false
+      | token.TokenKind.Whitespace => ok false
+      | token.TokenKind.Line _ => ok false
+      | token.TokenKind.Block _ => ok false
+      | token.TokenKind.Word => ok true
+      | token.TokenKind.OpenParen => ok false
+      | token.TokenKind.CloseParen => ok false
+      | token.TokenKind.OpenBracket => ok false
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let s ← lift (Array.to_slice (Array.make 2#usize [ 102#u8, 110#u8 ]))
+      spelling.spells src span.start span.stop s
+    else ok false
+  | terminal.InitialTerminal.NameMain =>
+    let b ←
+      match kind with
+      | token.TokenKind.Bom => ok false
+      | token.TokenKind.Shebang => ok false
+      | token.TokenKind.Whitespace => ok false
+      | token.TokenKind.Line _ => ok false
+      | token.TokenKind.Block _ => ok false
+      | token.TokenKind.Word => ok true
+      | token.TokenKind.OpenParen => ok false
+      | token.TokenKind.CloseParen => ok false
+      | token.TokenKind.OpenBracket => ok false
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 109#u8, 97#u8, 105#u8, 110#u8 ]))
+      spelling.spells src span.start span.stop s
+    else ok false
+  | terminal.InitialTerminal.OpenParen =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok true
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.CloseParen =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok true
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.OpenBrace =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok true
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.CloseBrace =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok true
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.Eof =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok true
+
+/-- [seedbed_rust::terminal::demand_initial]:
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 40:0-56:1
+    Visibility: public -/
+def terminal.demand_initial
+  (src : Slice Std.U8) (tokens : Slice token.Token) (pos : Std.Usize)
+  (want : terminal.InitialTerminal) :
+  Result (core.result.Result (terminal.Span × Std.Usize)
+    terminal.InitialError)
+  := do
+  let i ← cursor.next_significant tokens pos
+  let o ← token.token_span tokens i
+  match o with
+  | none => ok (core.result.Result.Err terminal.InitialError.InvalidStream)
+  | some p =>
+    let (start, stop) := p
+    let t ← Slice.index_usize tokens i
+    let b ← terminal.accepts_initial src t.kind { start, stop } want
+    if b
+    then
+      let i1 ← i + 1#usize
+      ok (core.result.Result.Ok ({ start, stop }, i1))
+    else
+      ok (core.result.Result.Err (terminal.InitialError.Expected want
+        { start, stop }))
+
+/-- [seedbed_rust::token::pack_token]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 40:0-45:1
+    Visibility: public -/
+def token.pack_token
+  (kind : token.TokenKind) (stop : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from stop
+  match r with
+  | core.result.Result.Ok stop1 => ok (some { kind, stop := stop1 })
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_rust::stream::stream_token]:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 6:0-32:1 -/
+def stream.stream_token
+  (src : Slice Std.U8) (header : (Std.Usize × Std.Usize)) (pos : Std.Usize) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) token.LexError)
+  := do
+  let (i, i1) := header
+  if pos < i
+  then ok (core.result.Result.Ok (token.TokenKind.Bom, i))
+  else
+    if pos < i1
+    then ok (core.result.Result.Ok (token.TokenKind.Shebang, i1))
+    else
+      let r ← initial.scan_initial src pos
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          let r1 ← input.read_character src pos
+          match r1 with
+          | core.result.Result.Ok o =>
+            match o with
+            | none =>
+              let i2 ← pos + 1#usize
+              ok (core.result.Result.Err
+                { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2
+                })
+            | some p =>
+              let (_, stop) := p
+              ok (core.result.Result.Err
+                { issue := token.LexIssue.Unsupported, start := pos, stop })
+          | core.result.Result.Err _ =>
+            let i2 ← pos + 1#usize
+            ok (core.result.Result.Err
+              { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2 })
+        | some token => ok (core.result.Result.Ok token)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (token.TokenKind × Std.Usize) (core.convert.FromSame token.LexError)
+          residual
+
 /-- [seedbed_rust::trivia::trivia_step]:
     Source: 'crates/seedbed_rust/src/trivia.rs', lines 34:0-46:1 -/
 def trivia.trivia_step
@@ -854,60 +1203,6 @@ def shebang.source_prefix
     ok (core.result.Result.Ok (start, i))
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
 
-/-- [seedbed_rust::stream::stream_token]:
-    Source: 'crates/seedbed_rust/src/stream.rs', lines 6:0-32:1 -/
-def stream.stream_token
-  (src : Slice Std.U8) (header : (Std.Usize × Std.Usize)) (pos : Std.Usize) :
-  Result (core.result.Result (token.TokenKind × Std.Usize) token.LexError)
-  := do
-  let (i, i1) := header
-  if pos < i
-  then ok (core.result.Result.Ok (token.TokenKind.Bom, i))
-  else
-    if pos < i1
-    then ok (core.result.Result.Ok (token.TokenKind.Shebang, i1))
-    else
-      let r ← initial.scan_initial src pos
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        match val with
-        | none =>
-          let r1 ← input.read_character src pos
-          match r1 with
-          | core.result.Result.Ok o =>
-            match o with
-            | none =>
-              let i2 ← pos + 1#usize
-              ok (core.result.Result.Err
-                { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2
-                })
-            | some p =>
-              let (_, stop) := p
-              ok (core.result.Result.Err
-                { issue := token.LexIssue.Unsupported, start := pos, stop })
-          | core.result.Result.Err _ =>
-            let i2 ← pos + 1#usize
-            ok (core.result.Result.Err
-              { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2 })
-        | some token => ok (core.result.Result.Ok token)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (token.TokenKind × Std.Usize) (core.convert.FromSame token.LexError)
-          residual
-
-/-- [seedbed_rust::token::pack_token]:
-    Source: 'crates/seedbed_rust/src/token.rs', lines 40:0-45:1
-    Visibility: public -/
-def token.pack_token
-  (kind : token.TokenKind) (stop : Std.Usize) :
-  Result (Option token.Token)
-  := do
-  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from stop
-  match r with
-  | core.result.Result.Ok stop1 => ok (some { kind, stop := stop1 })
-  | core.result.Result.Err _ => ok none
-
 /-- [seedbed_rust::stream::tokenize_initial]: loop 0:
     Source: 'crates/seedbed_rust/src/stream.rs', lines 60:4-82:5
     Visibility: public -/
@@ -978,28 +1273,111 @@ def stream.tokenize_initial
     ok (core.result.Result.Err
       { issue := token.LexIssue.SourceTooLong, start := 0#usize, stop := i1 })
 
-/-- [seedbed_rust::token::token_span]:
-    Source: 'crates/seedbed_rust/src/token.rs', lines 48:0-62:1
+/-- [seedbed_rust::parser::parse_initial]:
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 40:0-65:1
     Visibility: public -/
-def token.token_span
-  (tokens : Slice token.Token) (index : Std.Usize) :
-  Result (Option (Std.U32 × Std.U32))
+def parser.parse_initial
+  (src : Slice Std.U8) (limit : Std.Usize) :
+  Result (core.result.Result parser.InitialFile terminal.InitialError)
   := do
-  let i := Slice.len tokens
-  if index >= i
-  then ok none
-  else
-    let start ←
-      if index = 0#usize
-      then ok 0#u32
-      else
-        do
-        let i1 ← index - 1#usize
-        let t ← Slice.index_usize tokens i1
-        ok t.stop
-    let t ← Slice.index_usize tokens index
-    if start > t.stop
-    then ok none
-    else ok (some (start, t.stop))
+  let r ← stream.tokenize_initial src limit
+  match r with
+  | core.result.Result.Ok ts =>
+    let s := alloc.vec.Vec.deref ts
+    let r1 ←
+      terminal.demand_initial src s 0#usize terminal.InitialTerminal.KeywordFn
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (keyword, pos) := val
+      let s1 := alloc.vec.Vec.deref ts
+      let r2 ←
+        terminal.demand_initial src s1 pos terminal.InitialTerminal.NameMain
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let («name», pos1) := val1
+        let s2 := alloc.vec.Vec.deref ts
+        let r3 ←
+          terminal.demand_initial src s2 pos1
+            terminal.InitialTerminal.OpenParen
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let (lp, pos2) := val2
+          let s3 := alloc.vec.Vec.deref ts
+          let r4 ←
+            terminal.demand_initial src s3 pos2
+              terminal.InitialTerminal.CloseParen
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let (rp, pos3) := val3
+            let s4 := alloc.vec.Vec.deref ts
+            let r5 ←
+              terminal.demand_initial src s4 pos3
+                terminal.InitialTerminal.OpenBrace
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let (lb, pos4) := val4
+              let s5 := alloc.vec.Vec.deref ts
+              let r6 ←
+                terminal.demand_initial src s5 pos4
+                  terminal.InitialTerminal.CloseBrace
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                let (rb, pos5) := val5
+                let s6 := alloc.vec.Vec.deref ts
+                let r7 ←
+                  terminal.demand_initial src s6 pos5
+                    terminal.InitialTerminal.Eof
+                let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf6 with
+                | core.ops.control_flow.ControlFlow.Continue val6 =>
+                  let (eof, _) := val6
+                  ok (core.result.Result.Ok
+                    {
+                      tokens := ts,
+                      item :=
+                        {
+                          keyword,
+                          «name»,
+                          parameters := { lp with stop := rp.stop },
+                          body := { lb with stop := rb.stop }
+                        },
+                      eof
+                    })
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    parser.InitialFile (core.convert.FromSame
+                    terminal.InitialError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  parser.InitialFile (core.convert.FromSame
+                  terminal.InitialError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                parser.InitialFile (core.convert.FromSame
+                terminal.InitialError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              parser.InitialFile (core.convert.FromSame terminal.InitialError)
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.InitialFile (core.convert.FromSame terminal.InitialError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.InitialFile (core.convert.FromSame terminal.InitialError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.InitialFile (core.convert.FromSame terminal.InitialError)
+        residual
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (terminal.InitialError.Lexical e))
 
 end seedbed_rust

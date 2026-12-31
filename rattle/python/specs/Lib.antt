@@ -1,3 +1,4 @@
+pub mod ActiveStack
 pub mod ArenaExamples
 pub mod ArenaGrowth
 pub mod ArenaRead
@@ -14,6 +15,7 @@ pub mod BatchCursor
 pub mod BindingActions
 pub mod BindingResults
 pub mod BindingShapes
+pub mod ByteSpan
 pub mod CallActions
 pub mod CallResults
 pub mod CallShapes
@@ -39,10 +41,20 @@ pub mod DelegateRules
 pub mod DelegateExamples
 pub mod DelimiterExamples
 pub mod Delimiters
+pub mod DigitCheck
+pub mod DigitSpan
 pub mod DisplayActions
 pub mod DisplayResults
 pub mod DisplayShapes
 pub mod EndOfInput
+pub mod EscapeCheck
+pub mod EscapeDispatch
+pub mod EscapeHex
+pub mod EscapeNest
+pub mod EscapeRange
+pub mod EscapeToken
+pub mod EscapeTraversal
+pub mod EscapeWalk
 pub mod ExceptionActions
 pub mod ExceptionResults
 pub mod ExceptionShapes
@@ -70,6 +82,7 @@ pub mod ImportActions
 pub mod ImportResults
 pub mod ImportShapes
 pub mod Indentation
+pub mod IndexedScan
 pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
@@ -94,6 +107,7 @@ pub mod ListActions
 pub mod ListResults
 pub mod ListShapes
 pub mod LiteralActions
+pub mod LiteralEscapes
 pub mod LiteralResults
 pub mod LiteralShapes
 pub mod Marks
@@ -181,6 +195,7 @@ pub mod TokenScan
 pub mod TokenSyntax
 pub mod Tokenization
 pub mod TokenStream
+pub mod UnicodeEdges
 pub mod Utf8
 pub mod Xid
 pub mod XidData

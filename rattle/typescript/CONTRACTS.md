@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 364 |
+| Total with postcondition | 365 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 364 |
+| All | 365 |
 
 ## Grammar obligations
 
@@ -426,7 +426,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `append_nodes`, `group_atom`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `quick_name`, `save`, `restore`, `missing_group`, `angle_step`, `matching_angle`, `nested_close`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_javascript`, `parse_declaration_file`
+**Total with postcondition** — `append_nodes`, `group_atom`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `quick_name`, `save`, `restore`, `missing_group`, `angle_step`, `matching_angle`, `nested_close`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `sufficient_depth`, `parse`, `parse_javascript`, `parse_declaration_file`
 
 ## [src/parser/awaits.rt](src/parser/awaits.rt)
 

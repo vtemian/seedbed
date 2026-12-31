@@ -283,12 +283,13 @@ decreasing_by scalar_decr_tac
 theorem strict_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv)
-    (bytes : env.src = specSource src) (external : x.external.isSome = env.externalModule) :
-    strict src x h s ⦃ r => r = (Full.Visit.mk n (Full.CheckCursor.path fs)).strict env ⦄ := by
-  rw [strict, Full.Visit.strict, ← external, bytes, SourceFile.indicator, Std.bind_ok]
-  cases x.external with
-  | some _ => exact (WP.spec_ok _).mpr rfl
-  | none =>
+    (bytes : env.src = specSource src) :
+    strict src x h s env.externalModule ⦃ r =>
+      r = (Full.Visit.mk n (Full.CheckCursor.path fs)).strict env ⦄ := by
+  rw [strict, Full.Visit.strict, bytes]
+  cases env.externalModule with
+  | true => exact (WP.spec_ok _).mpr rfl
+  | false =>
     have own := enters_spec all node path 0#usize
     rw [show (0#usize).val = 0 from rfl, List.drop_zero] at own
     apply WP.spec_bind own

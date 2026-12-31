@@ -1,0 +1,109 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use check-Escape as Escape, Next, Invalid
+from Rattle.seedbed_python.specs.EscapeHex use byte, run, wide
+from Rattle.seedbed_python.specs.UnicodeEdges use name, tail
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, true, length, ltb, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌&&◌, ◌⊎◌, inl, inr
+from native.List use get_or-eq_default
+from std.List use [], ◌∷◌
+from std.Path use ap, sym, ◌∙◌
+
+mod _ (s : List ℕ) (end : ℕ) where
+  unfoldable pub seek : ℕ → ℕ → ℕ
+  seek zero i = i
+  seek (suc n) i = cond (ltb i end) (cond (eqb (byte s i) 125) i (seek n (i + 1))) i
+
+  abbrev close : ℕ → ℕ
+  close i = seek (end - i) i
+
+  stop : (i : ℕ) → end ≤ i → close i ≡ i
+  unfolding seek
+  stop i past =
+      let count : end - i ≡ zero = grind only past in
+      ap (λ n. seek n i) count
+
+  first : (i : ℕ) → i < end → close i ≡ cond (eqb (byte s i) 125) i (close (i + 1))
+  unfolding seek
+  first i before =
+      let count : end - i ≡ suc (end - (i + 1)) = grind only before in
+      ap (λ n. seek n i) count ∙ (grind only before)
+
+  pub stable : (n i : ℕ) → end - i ≤ n → seek n i ≡ close i
+  unfolding seek
+  stable zero i enough = sym (stop i (grind only enough))
+  stable (suc n) i enough =
+      let cases : (i < end) ⊎ (end ≤ i) = grind in
+      elim cases [
+        | inl before ↦
+            let rest = stable n (i + 1) (grind only (before, enough)) in
+            grind only (before, first i before, rest)
+        | inr past ↦ grind only (past, stop i past)
+      ]
+
+  padded : (n i : ℕ) → length s ≤ i → i + n ≡ end → seek n i ≡ end
+  unfolding seek
+  padded zero i outside count = grind only count
+  padded (suc n) i outside count =
+      let rest = padded n (i + 1) (grind only outside) (grind only count) in
+      grind only (get_or-eq_default s 0 outside, count, rest)
+
+  mod _ (start : ℕ) where
+    abbrev pub Walk : ℕ → Type 0
+    Walk i = seek end start ≡ close i
+
+    pub begin : (i : ℕ) → i ≡ start → Walk i
+    begin i eq = stable end start (grind) ∙ ap close (sym eq)
+
+    mod _ (i : ℕ) (h : Walk i) where
+      pub more : (j : ℕ) → i < end → ¬ (byte s i ≡ 125) →
+          ((i < length s → j ≡ i + 1) × (¬ (i < length s) → j ≡ end)) → Walk j
+      more j before other next =
+          let cases : (i < length s) ⊎ (length s ≤ i) = grind in
+          elim cases [
+            | inl inside ↦ grind only (h, first i before, other, next.0 inside)
+            | inr past ↦
+                let out = next.1 (grind only past) in
+                let tail = padded (end - i) i past (grind only before) in
+                grind only (h, tail, out, stop j (grind only out))
+          ]
+
+      pub done : (i < end → byte s i ≡ 125) → seek end start ≡ i
+      done found =
+          let cases : (i < end) ⊎ (end ≤ i) = grind in
+          elim cases [
+            | inl before ↦ grind only (h, first i before, found before)
+            | inr past ↦ h ∙ stop i past
+          ]
+
+  abbrev pub named : ℕ → Escape
+  named i =
+      let j = seek end (i + 1) in
+      cond (ltb i end && eqb (byte s i) 123 && ltb j end && ltb (i + 1) j && name s (i + 1) j)
+        (Next (j + 1)) Invalid
+
+  abbrev pub step : ℕ → Bool → Escape
+  step i bytes =
+      let c = byte s (i + 1) in
+      let j = i + 2 in
+      cond (ltb (i + 1) end)
+        (cond (eqb c 120) (cond (run s end 2 j) (Next (i + 4)) Invalid)
+        (cond bytes (Next j)
+        (cond (eqb c 117) (cond (run s end 4 j) (Next (i + 6)) Invalid)
+        (cond (eqb c 85) (wide s end j)
+        (cond (eqb c 78) (named j) (Next j))))))
+        (Next end)
+
+pub examples :
+    step [ 92, 78, 123, 108, 102, 125, 125 ] 7 0 false ≡ Next 6 ×
+    step [ 92, 78, 123, 76, 70, 125 ] 5 0 false ≡ Invalid ×
+    step [ 92, 78, 123, 125 ] 4 0 false ≡ Invalid ×
+    step [ 92, 78, 123, 76 ] 8 0 false ≡ Invalid ×
+    step [ 92, 78 ] 2 0 true ≡ Next 2 ×
+    step [ 92, 120, 71, 48 ] 4 0 true ≡ Invalid ×
+    step [ 92, 117, 48, 48, 70, 102 ] 6 0 false ≡ Next 6 ×
+    step [ 92, 117 ] 2 0 true ≡ Next 2 ×
+    step [ 92 ] 1 0 false ≡ Next 1 ×
+    step [] 0 0 false ≡ Next 0 × step [] 3 4 true ≡ Next 3
+unfolding seek run tail
+examples = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)

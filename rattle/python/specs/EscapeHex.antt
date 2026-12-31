@@ -1,0 +1,84 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use check-Escape as Escape, Next, Invalid
+pub from Rattle.seedbed_python.specs.Numbers use hex
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, true, ltb, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌||◌, ◌&&◌, ◌⊎◌, ◌↔◌, inl, inr
+from native.List use get_or
+from std.List use [], ◌∷◌
+from std.Path use ap, sym, ◌∙◌
+
+mod _ (s : List ℕ) where
+  abbrev pub byte : ℕ → ℕ
+  byte i = get_or s i 0
+
+  abbrev pub range_ok : ℕ → Bool
+  range_ok i = eqb (byte i) 48 && eqb (byte (i + 1)) 48 &&
+      (eqb (byte (i + 2)) 48 || (eqb (byte (i + 2)) 49 && eqb (byte (i + 3)) 48))
+
+  mod _ (end : ℕ) where
+    unfoldable pub run : ℕ → ℕ → Bool
+    run zero _ = true
+    run (suc n) i = ltb i end && hex (byte i) && run n (i + 1)
+
+    abbrev pub Digits : ℕ → ℕ → Type 0
+    Digits n i = (j : ℕ) → j < n → i + j < end × hex (byte (i + j)) ≡ true
+
+    pub exact : (n i : ℕ) → run n i ≡ true ↔ Digits n i
+    unfolding run
+    exact zero i = (λ _ j impossible. absurd (grind only impossible), λ _. refl)
+    exact (suc n) i =
+        let tail = exact n (i + 1) in
+        (λ h j bound.
+            let parts : (j ≡ 0) ⊎ (0 < j) = grind in
+            elim parts [
+              | inl first ↦ grind only (h, first)
+              | inr later ↦
+                  let rest = tail.0 (grind only h) (j - 1) (grind only (bound, later)) in
+                  grind only (rest.0, rest.1, later) ],
+         λ all.
+            let head = all 0 (grind) in
+            let rest : Digits n (i + 1) = λ j bound.
+                let h = all (j + 1) (grind only bound) in
+                grind only (h.0, h.1) in
+            grind only (head.0, head.1, tail.1 rest))
+
+    abbrev pub wide : ℕ → Escape
+    wide i = cond (run 8 i && range_ok i) (Next (i + 8)) Invalid
+
+    mod _ (start count : ℕ) where
+      abbrev pub Walk : ℕ → ℕ → Type 0
+      Walk i k = run count start ≡ run (count - k) i
+
+      pub begin : Walk start 0
+      begin = ap (λ n. run n start) (grind)
+
+      mod _ (i k : ℕ) (h : Walk i k) where
+        pub step : k < count →
+            run count start ≡ (ltb i end && hex (byte i) && run (count - (k + 1)) (i + 1))
+        unfolding run
+        step before =
+            let eq : count - k ≡ suc (count - (k + 1)) = grind only before in
+            h ∙ ap (λ n. run n i) eq
+
+        pub more : (j l : ℕ) → k < count → i < end → hex (byte i) ≡ true →
+            j ≡ i + 1 → l ≡ k + 1 → Walk j l
+        more j l before inside digit move inc = grind only (step before, inside, digit, move, inc)
+
+        pub failed : k < count → (i < end → hex (byte i) ≡ false) → false ≡ run count start
+        failed before bad = grind only (step before, bad)
+
+        pub done : count ≤ k → true ≡ run count start
+        unfolding run
+        done exit =
+            let eq : count - k ≡ zero = grind only exit in
+            sym (h ∙ ap (λ n. run n i) eq)
+
+pub limits :
+    wide [ 48, 48, 49, 48, 70, 102, 70, 102 ] 8 0 ≡ Next 8 ×
+    wide [ 48, 48, 49, 49, 48, 48, 48, 48 ] 8 0 ≡ Invalid ×
+    wide [ 48, 48, 48, 48, 48, 48, 48, 71 ] 8 0 ≡ Invalid ×
+    wide [ 48, 48, 48, 48, 48, 48, 48, 48 ] 7 0 ≡ Invalid ×
+    run [ 97 ] 2 2 0 ≡ false × run [] 0 0 3 ≡ true
+unfolding run
+limits = (refl, refl, refl, refl, refl, refl)
