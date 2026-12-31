@@ -32,8 +32,8 @@ byte policy, recovery decisions and later grammar layers.
 | Row construction | `Spec.CSS.Build` | `CssBuild` | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, `empty_spec`, `at_depth_spec`, `begin_mark_spec`, `leaf_spec`, `end_mark_spec` | A failed qualified rule, an empty value and 4,096 unfinished blocks |
 | Component, rule and declaration decisions | `Spec.CSS.action`, `openGroup` | `action`, `open_group` | `component_close_spec`, `action_spec`, `open_group_spec` | Rust tests for mismatches, markers, semicolons, braces, value and priority candidates |
 | Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`, `finish_item_spec`, `shift_spec`, `act_spec`, `act_step` | Mismatches, semicolon ownership, nested rules and scoped priority |
-| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode`. Rust proof open | Selected leaf ranges and subtree boundaries |
-| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties`. Rust proof open | Empty input, unfinished rules, implicit closes and an empty value |
+| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_tree`, `tree_unique`, `Tree.encode`, `parser.parse_lossless` | Selected leaf ranges and subtree boundaries |
+| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `exact_unique`, `parse_properties`, `parser.parse_spec`, `parser.parse_exact`, `parser.parse_passes` | Empty input, unfinished rules, implicit closes and an empty value |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -192,7 +192,9 @@ child. The table determines exactly one recursive stylesheet view.
 The checker sees the byte count and rows. It cannot verify token
 spellings or decide whether a recovered file is valid CSS. The Lean
 parser produces structurally valid trees with the exact input tokens.
-Connecting Rust parsing to the checker remains open.
+`parser.parse_passes` composes both Rust translations. Checking the
+returned rows with the original byte count always gives true under
+the parser's resource assumptions.
 
 ## Component boundaries
 
@@ -326,4 +328,25 @@ satisfying `Ready` and a token advancing from the current cursor,
 `act_step` proves the new state satisfies `Ready` at the token end,
 emits exactly that token and stays within the growth bound. Neither
 proof assumes that the token or component table came from a scanner.
-The Rust whole-file proof remains open.
+
+## Translated whole-file parser
+
+`parser.parse_spec` proves termination and equality to `Spec.CSS.parse`
+for every byte slice with `3 * source.len() + 2 ≤ usize::MAX` in
+mathematical integers. The proof uses the actual translated tokenizer
+and component table. The token loop follows the decreasing suffix of
+the scanner derivation. At byte offset `p`, the combined count of marks
+and rows is at most `3 * p`. The EOF loop decreases the length of the
+pending list and preserves that count, leaving space for the two final
+rows. The element bound covers index arithmetic. As with the scanner,
+the byte capacities of the Rust vectors for tokens, links, marks and
+rows, including growth, must fit the platform allocation size limit
+and allocation must succeed.
+
+`parser.parse_exact` characterizes the result by the token, action and
+EOF closure derivations. `parser.parse_lossless` gives the structural
+predicate, row bound, exact token projection, byte reconstruction and
+unique recursive interpretation. The recursive tree reproduces the same
+rows, tokens and bytes. These results include invalid and recovered CSS.
+The checked entry point, broader parser fixtures, tree comparisons and
+benchmarks remain open.

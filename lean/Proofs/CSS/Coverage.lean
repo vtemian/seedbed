@@ -9,6 +9,7 @@ import Proofs.CSS.Forest
 import Proofs.CSS.Head
 import Proofs.CSS.Links
 import Proofs.CSS.Parse
+import Proofs.CSS.Parser
 import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
@@ -130,6 +131,10 @@ theorem coverage.open_group : ∀ (top : row.CssBranch) (k : token.CssKind),
     dispatch.open_group top k ⦃ r => r.map specBranch = Spec.CSS.openGroup (specBranch top) (specKind k) ⦄ :=
   @dispatch.open_group_spec
 
+theorem coverage.parse : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max →
+    parser.parse src ⦃ r => r.val.map specRow = Spec.CSS.parse (specSource src) ⦄ :=
+  @parser.parse_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -184,6 +189,7 @@ run_cmd do
       (``dispatch.action, ``Spec.CSS.action, `Spec.CSS.Action, `Proofs.CSS.Dispatch, ``coverage.action),
       (``dispatch.open_group, ``Spec.CSS.openGroup, `Spec.CSS.Action,
         `Proofs.CSS.Dispatch, ``coverage.open_group),
+      (``parser.parse, ``Spec.CSS.parse, `Spec.CSS.Parse, `Proofs.CSS.Parser, ``coverage.parse),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -234,6 +240,9 @@ run_cmd do
       ``Spec.CSS.Build.closing_iff, ``Spec.CSS.Build.runs_iff, ``Spec.CSS.Build.walk_trace,
       ``Spec.CSS.parse_exact, ``Spec.CSS.exact_unique, ``Spec.CSS.parse_properties,
       ``Spec.CSS.parse_lossless, ``Spec.CSS.parse_tree, ``Spec.CSS.tree_unique, ``Spec.CSS.Tree.encode,
+      ``parser.CssBuild.walk_loop_spec, ``parser.CssBuild.drain_loop_spec,
+      ``parser.CssBuild.drain_spec, ``parser.CssBuild.trailer_spec,
+      ``parser.parse_exact, ``parser.parse_lossless, ``parser.parse_passes,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl
