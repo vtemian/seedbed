@@ -139466,7 +139466,7 @@ def check.strict.strict
     else check.strict.inherited src file path
 
 /-- [seedbed_typescript::check::strict_names::empty]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 22:0-31:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 23:0-32:1 -/
 def check.strict_names.empty : Result check.strict_names.Hits := do
   ok
     {
@@ -139479,14 +139479,14 @@ def check.strict_names.empty : Result check.strict_names.Hits := do
     }
 
 /-- [seedbed_typescript::check::strict_names::{impl core::clone::Clone for seedbed_typescript::check::strict_names::Site}::clone]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 33:9-33:14
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 34:9-34:14
     Visibility: public -/
 def check.strict_names.Site.Insts.CoreCloneClone.clone
   (self : check.strict_names.Site) : Result check.strict_names.Site := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::check::strict_names::{impl core::clone::Clone for seedbed_typescript::check::strict_names::Site}]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 33:9-33:14 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 34:9-34:14 -/
 @[reducible]
 def check.strict_names.Site.Insts.CoreCloneClone : core.clone.Clone
   check.strict_names.Site := {
@@ -139494,7 +139494,7 @@ def check.strict_names.Site.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::check::strict_names::{impl core::marker::Copy for seedbed_typescript::check::strict_names::Site}]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 33:16-33:20 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 34:16-34:20 -/
 @[reducible]
 def check.strict_names.Site.Insts.CoreMarkerCopy : core.marker.Copy
   check.strict_names.Site := {
@@ -139502,7 +139502,7 @@ def check.strict_names.Site.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::check::strict_names::site]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 42:0-56:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 43:0-57:1 -/
 def check.strict_names.site
   (tag : parser.full.check_view.Tag) : Result check.strict_names.Site := do
   let b ←
@@ -140511,7 +140511,7 @@ def check.strict_names.site
         else ok check.strict_names.Site.Other
 
 /-- [seedbed_typescript::check::strict_names::future]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 58:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 59:0-69:1 -/
 def check.strict_names.future
   (src : Slice Std.U8) («name» : parser.full.check_keys.Key) :
   Result Bool
@@ -140595,7 +140595,7 @@ def check.strict_names.future
                   parser.full.check_keys.word src «name» s8
 
 /-- [seedbed_typescript::check::strict_names::restricted_word]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 70:0-72:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 71:0-73:1 -/
 def check.strict_names.restricted_word
   (src : Slice Std.U8) («name» : parser.full.check_keys.Key) :
   Result Bool
@@ -140615,7 +140615,7 @@ def check.strict_names.restricted_word
     parser.full.check_keys.word src «name» s1
 
 /-- [seedbed_typescript::check::strict_names::owner]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 82:0-114:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 83:0-115:1 -/
 def check.strict_names.owner
   (tag : parser.full.check_view.Tag) : Result check.strict_names.Owner := do
   let b ←
@@ -141624,7 +141624,7 @@ def check.strict_names.owner
         else ok check.strict_names.Owner.Never
 
 /-- [seedbed_typescript::check::strict_names::excluded]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 116:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 117:0-128:1 -/
 def check.strict_names.excluded
   (file : parser.full.source_file.SourceFile)
   (frame : parser.full.check_stack.Frame) :
@@ -141643,7 +141643,7 @@ def check.strict_names.excluded
     | check.strict_names.Owner.Never => ok false
 
 /-- [seedbed_typescript::check::strict_names::outside]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 129:0-134:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 130:0-135:1 -/
 def check.strict_names.outside
   (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) :
@@ -141656,7 +141656,7 @@ def check.strict_names.outside
                   ok (¬ b)
 
 /-- [seedbed_typescript::check::strict_names::awaits]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 136:0-139:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 137:0-140:1 -/
 def check.strict_names.awaits
   (place : check.strict_names.Place) (info : parser.full.check_view.Header)
   («name» : parser.full.check_keys.Key) :
@@ -141677,7 +141677,7 @@ def check.strict_names.awaits
   else ok false
 
 /-- [seedbed_typescript::check::strict_names::yields]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 141:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 142:0-144:1 -/
 def check.strict_names.yields
   (src : Slice Std.U8) (info : parser.full.check_view.Header)
   («name» : parser.full.check_keys.Key) :
@@ -141692,7 +141692,7 @@ def check.strict_names.yields
   else ok false
 
 /-- [seedbed_typescript::check::strict_names::declares]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 145:0-147:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 146:0-148:1 -/
 def check.strict_names.declares
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -141941,7 +141941,7 @@ def check.strict_names.declares
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::strict_names::functional]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 149:0-154:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 150:0-155:1 -/
 def check.strict_names.functional
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -142190,7 +142190,7 @@ def check.strict_names.functional
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::strict_names::binding]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 156:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 157:0-159:1 -/
 def check.strict_names.binding
   (info : parser.full.check_view.Header) : Result Bool := do
   let b ← check.strict_names.declares info.tag
@@ -142215,7 +142215,7 @@ def check.write.assigns
   else ok false
 
 /-- [seedbed_typescript::check::strict_names::bound]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 160:0-175:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 161:0-176:1 -/
 def check.strict_names.bound
   (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) :
@@ -142243,13 +142243,13 @@ def check.strict_names.bound
           else ok false
 
 /-- [seedbed_typescript::check::strict_names::is_strict]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 185:0-193:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 186:0-194:1 -/
 def check.strict_names.is_strict
   (place : check.strict_names.Place) : Result Bool := do
   check.strict.strict place.src place.file place.node place.path place.external
 
 /-- [seedbed_typescript::check::strict_names::contextual]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 195:0-209:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 196:0-210:1 -/
 def check.strict_names.contextual
   (place : check.strict_names.Place) (info : parser.full.check_view.Header)
   («name» : parser.full.check_keys.Key) :
@@ -142291,7 +142291,7 @@ def check.strict_names.contextual
       else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::restricted]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 211:0-219:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 212:0-220:1 -/
 def check.strict_names.restricted
   (place : check.strict_names.Place) (span : text.Span) :
   Result check.strict_names.Hits
@@ -142308,7 +142308,7 @@ def check.strict_names.restricted
   else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::identifier]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 221:0-231:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 222:0-232:1 -/
 def check.strict_names.identifier
   (place : check.strict_names.Place) (info : parser.full.check_view.Header) :
   Result check.strict_names.Hits
@@ -142332,7 +142332,7 @@ def check.strict_names.identifier
         else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::declaration]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 233:0-249:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 234:0-250:1 -/
 def check.strict_names.declaration
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -142581,7 +142581,7 @@ def check.strict_names.declaration
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::strict_names::simple]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 251:0-253:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 252:0-254:1 -/
 def check.strict_names.simple
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -142830,7 +142830,7 @@ def check.strict_names.simple
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::strict_names::labelled]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 255:0-266:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 256:0-267:1 -/
 def check.strict_names.labelled
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -142852,7 +142852,7 @@ def check.strict_names.labelled
     else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::deleted]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 268:0-278:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 269:0-279:1 -/
 def check.strict_names.deleted
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -142870,7 +142870,7 @@ def check.strict_names.deleted
     else check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::statement]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 280:0-290:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 281:0-291:1 -/
 def check.strict_names.statement
   (place : check.strict_names.Place) (kind : check.strict_names.Site)
   (span : text.Span) :
@@ -142889,7 +142889,7 @@ def check.strict_names.statement
   | check.strict_names.Site.Other => check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::located]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 292:0-301:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 293:0-302:1 -/
 def check.strict_names.located
   (place : check.strict_names.Place) (info : parser.full.check_view.Header) :
   Result check.strict_names.Hits
@@ -142920,7 +142920,7 @@ def check.strict_names.located
   | check.strict_names.Site.Other => check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::check_strict_names_in]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 303:0-319:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 304:0-320:1 -/
 def check.strict_names.check_strict_names_in
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -142932,7 +142932,7 @@ def check.strict_names.check_strict_names_in
   check.strict_names.located { src, file, node, path, external } info
 
 /-- [seedbed_typescript::check::strict_names::check_strict_names]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 321:0-329:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 322:0-330:1 -/
 def check.strict_names.check_strict_names
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -142943,6 +142943,30 @@ def check.strict_names.check_strict_names
   let o ← parser.full.source_file.SourceFile.indicator file
   let b := core.option.Option.is_some o
   check.strict_names.check_strict_names_in src file node info (path, b)
+
+/-- [seedbed_typescript::check::strict_names::strict_delete]:
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 332:0-347:1 -/
+def check.strict_names.strict_delete
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
+  (context : (parser.full.check_stack.Stack × Bool)) :
+  Result (Option text.Span)
+  := do
+  let (path, external) := context
+  let b ← check.strict_names.simple info.tag
+  if b
+  then
+    let o ← check.operator.outside file path
+    let b1 ← check.operator.deleted o
+    if b1
+    then
+      let b2 ← check.strict.strict src file node path external
+      if b2
+      then ok (some info.span)
+      else ok none
+    else ok none
+  else ok none
 
 /-- [seedbed_typescript::check::super_check::owner::{impl core::clone::Clone for seedbed_typescript::check::super_check::owner::Query}::clone]:
     Source: 'crates/seedbed_typescript/src/check/super_check/owner.rs', lines 8:9-8:14
@@ -232170,7 +232194,7 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::flow]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 19:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 20:0-41:1 -/
 def parser.full.javascript.checked.flow
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232208,7 +232232,7 @@ def parser.full.javascript.checked.flow
     control.returns.in_static
 
 /-- [seedbed_typescript::parser::full::javascript::checked::is_module]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 42:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 43:0-45:1 -/
 def parser.full.javascript.checked.is_module
   (goal : parser.full.javascript.SourceType) : Result Bool := do
   match goal with
@@ -232225,7 +232249,7 @@ def parser.full.javascript.source.SourceFile.source_type
   ok self.goal
 
 /-- [seedbed_typescript::parser::full::javascript::checked::strict_names]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 46:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 47:0-62:1 -/
 def parser.full.javascript.checked.strict_names
   (src : Slice Std.U8) (file : parser.full.javascript.source.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232238,14 +232262,20 @@ def parser.full.javascript.checked.strict_names
   let hits ←
     check.strict_names.check_strict_names_in src file.storage node info (path,
       b)
+  let «private» ←
+    check.operator.deletion src file.storage (node, info.tag) path true
   let best ←
     parser.full.checked.record none parser.full.checked.STRICT_RESTRICTED
       hits.restricted
   let best1 ←
     parser.full.checked.record best parser.full.checked.STRICT_WITH
       hits.with_statement
-  parser.full.checked.record best1 parser.full.checked.STRICT_DELETE
-    hits.delete_identifier
+  let best2 ←
+    parser.full.checked.record best1
+      parser.full.checked.OPERATOR_DELETE_PRIVATE «private»
+  let «name» ←
+    check.strict_names.strict_delete src file.storage node info (path, b)
+  parser.full.checked.record best2 parser.full.checked.STRICT_DELETE «name»
 
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::import_name]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 24:0-26:1 -/
@@ -232858,7 +232888,7 @@ def parser.full.javascript.module_syntax.issue
     else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 70:4-87:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 74:4-91:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -232897,7 +232927,7 @@ def
     ok { progress with best := o2 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 66:4-68:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 70:4-72:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -232909,7 +232939,7 @@ def
   parser.full.check_view.next self.file.storage parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 65:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 69:0-92:1 -/
 @[reducible]
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
@@ -233087,7 +233117,7 @@ def parser.full.javascript.source.parse_source_file
       (error.ParseError.Lexical e)))
 
 /-- [seedbed_typescript::parser::full::javascript::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 90:0-107:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 94:0-111:1
     Visibility: public -/
 def parser.full.javascript.checked.read
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)

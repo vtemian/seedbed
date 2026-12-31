@@ -36,4 +36,19 @@ example : accepted "delete 0;delete o.x;delete o[x]" .mjs = true := by decide +k
 example : accepted "'use strict';L:var x;" = true := by decide +kernel
 example : accepted "<A eval={o.arguments}/>" .jsx = true := by decide +kernel
 
+example : outcome "delete (((x)))" .mjs = deleted 10 11 := by decide +kernel
+example : outcome "'use strict';delete ((π))" = deleted 22 24 := by decide +kernel
+example : outcome "<A>{delete (x)}</A>" .jsx .module = deleted 12 13 := by decide +kernel
+example : outcome "class C{#x;m(){delete this.#x}}" =
+    .violation .operator_check "delete_private" ⟨22, 29⟩ 35 := by decide +kernel
+example : outcome "class C{#x;m(){delete ((this.#x))}}" .jsx =
+    .violation .operator_check "delete_private" ⟨24, 31⟩ 35 := by decide +kernel
+example : outcome "class C{#x;m(o){delete (o.#x)}}" =
+    .violation .operator_check "delete_private" ⟨24, 28⟩ 35 := by decide +kernel
+
+example : accepted "delete (((x)))" .cjs = true := by decide +kernel
+example : accepted "delete ((x,y))" .mjs = true := by decide +kernel
+example : accepted "delete (x?.a);delete (x).a" .mjs = true := by decide +kernel
+example : accepted "class C{#x;m(){delete this.#x.a}}" = true := by decide +kernel
+
 end Spec.TypeScript.JavaScript.StrictExamples

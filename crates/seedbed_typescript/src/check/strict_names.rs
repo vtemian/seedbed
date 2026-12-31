@@ -1,5 +1,6 @@
 use super::container::top_level;
 use super::operand::token_at;
+use super::operator;
 use super::site::role;
 use super::strict::strict;
 use super::write::{assigns, writes};
@@ -326,6 +327,23 @@ pub(crate) fn check_strict_names(
     path: &Stack,
 ) -> Hits {
     check_strict_names_in(src, file, node, info, (path, file.indicator().is_some()))
+}
+
+pub(crate) fn strict_delete(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    context: (&Stack, bool),
+) -> Option<Span> {
+    let (path, external) = context;
+    if simple(info.tag)
+        && operator::deleted(operator::outside(file, path))
+        && strict(src, file, node, path, external)
+    {
+        return Some(info.span);
+    }
+    None
 }
 
 #[cfg(test)]

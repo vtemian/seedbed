@@ -23,7 +23,8 @@ TypeScript coverage alone does not close it.
 | Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
 | Jump targets, labels, switch, throw and return | `Checks.flow_exact`, `label_reset`, `clean`, `minimum`, `cursor` | `checked::read` | `javascript_read_spec`, `duplicate_in_scope_spec` | Twenty-five Lean examples, Rust tests with all four suffixes, test262 |
 | Strict directives and parameter lists | `Checks.strictParameter`, `directive_key` | `directives::strict_parameter` in `checked::read` | `strict_parameter_spec`, `javascript_read_spec` | Seventeen Lean examples, all four suffixes and TS/TSX preservation in Rust, test262 |
-| Strict bindings, direct writes, `with` and direct identifier deletion | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Twenty-one Lean examples, both source types, all four suffixes, TS/TSX and test262 |
+| Strict bindings, direct writes and `with` | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Both source types, all four suffixes, TS/TSX and test262 |
+| Identifier and private field deletion | `Checks.delete_grouping`, `Full.OperatorCheck.deletePrivate` | `strict_names::strict_delete`, `operator::deletion` | `strict_delete_spec`, `deletion_spec`, `javascript_read_spec` | Lean and Rust for grouping, UTF-8, JSX, final and intermediate accesses, test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -247,7 +248,7 @@ from the file's module indicator.
 |---:|---|
 | 4 | `eval` and `arguments` in variable, parameter, binding element and function names, direct assignments and updates |
 | 5 | The `with` keyword of a `with` statement |
-| 6 | The identifier in `delete x` |
+| 6 | The identifier in `delete x` or `delete ((x))` |
 
 The [examples](../lean/Spec/TypeScript/JavaScript/StrictExamples.lean)
 distinguish a binding from a property key and an identifier from a
@@ -256,9 +257,19 @@ property access. JavaScript permits `delete 0` and non-strict
 With a trailing `export {}`, the same operand instead reports priority
 6 in TypeScript. Both ranges cover the identifier.
 
+The [delete operator](https://tc39.es/ecma262/2026/#sec-delete-operator)
+looks through parentheses. `delete_grouping` proves that one more pair
+does not change the identifier check. The first enclosing expression
+other than parentheses determines the operand. For example, a comma
+expression in `delete (x, y)` allows both names. Priority 35 marks
+the final private access in `delete (this.#x)`, excluding parentheses.
+Deleting a public property of the value in `this.#x.a` is allowed.
+
 Open cases include strictness of function names and parameters from
-the function's own directive, class and import bindings, grouped targets,
+the function's own directive, class and import bindings, grouped writes,
 destructuring assignments, loop targets and contextual reserved words.
+The shared optional-chain grammar rejects `this?.#x` before the deletion
+check can run, including in a valid read within the declaring class.
 
 ## Control flow and diagnostic order
 
@@ -423,6 +434,10 @@ No other variant changed.
 
 The strict mode checks corrected 133 more standard variants. Of these,
 122 were restricted names, ten were `with` statements and one was
-identifier deletion. No other variant changed. The standard group now
-has 2,709 expected rejections observed, 5,665 unexpected acceptances
-and 137 unexpected rejections.
+identifier deletion. No other variant changed.
+
+The deletion checks corrected another 385 standard variants. Of these,
+384 now report a private access at priority 35 and one reports a grouped
+identifier at priority 6. Every other variant kept its previous result.
+The standard group now has 89,442 expected acceptances, 3,094 expected
+rejections, 5,280 unexpected acceptances and 137 unexpected rejections.
