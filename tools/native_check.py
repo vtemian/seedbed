@@ -10,11 +10,12 @@ def string_flags(target, paths):
     start = text.index("check-string_prefix = record {")
     end = text.index("\n}", start)
     body = text[start:end]
-    new = link.replace_once(body, "loop-pos = λ _. Unit {0};", """loop-pos = λ now.
-      WalkFlags now.source.now now.args.start now.args.end now.pos now.raw now.bytes;""")
+    args = "now.source.now now.args.start now.args.end now.pos now.raw now.bytes"
+    native = f"check_prefix.Walk {args}"
+    new = link.replace_once(body, f"{native};", f"{native} ×\n      WalkFlags {args};")
     invariant.write_text(f"from {module} use Walk as WalkFlags\n" + text[:start] + new + text[end:])
     step = """known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.next_text_byte-pos.result known.byte_at.result
-        known.after-if-letter-eq114.raw known.after-if-letter-eq98.bytes known.loop-pos.invariant
+        known.after-if-letter-eq114.raw known.after-if-letter-eq98.bytes known.loop-pos.invariant.1
         (grind default_tactic, known.byte_at.ensures.model,
             subst (FlagQuote known.byte_at.result) (grind default_tactic) known.is_quote.ensures.model)
         known.next_text_byte-pos.ensures.exact (grind default_tactic) (grind default_tactic)"""
@@ -25,12 +26,12 @@ def string_flags(target, paths):
                              "from Rattle.seedbed_python.specs.ByteTests use Quote as FlagQuote\n" + needs)
     for ending, proof in (("init", f"flags_begin {inputs}"), ("preserved", f"flags_more {inputs} {step}")):
         goal = f"check-string_prefix-loop-pos-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+        text = paired_loop_proof(text, goal, proof, index="pos")
+    text = paired_loop_proof(text, "check-string_prefix-returns-clause-flags", index="pos")
     lib.write_text(text)
     paths(target, "check", "string_prefix", "fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix",
           "PrefixFlags", "Flags", "flags_end", (), ("source.now", "start", "end"),
-          witnesses=("loop-pos.invariant",))
+          witnesses=("loop-pos.invariant.1",))
 
 
 def mixed_step(target, paths):
@@ -1102,12 +1103,12 @@ def token_loops(target, paths):
         token_loop(target, paths, name, module, word, state, native, ending)
 
 
-def paired_token_proof(text, goal, linked=None):
+def paired_loop_proof(text, goal, linked=None, *, index="index"):
     head = f"{goal} known =\n    "
     body = text.split(head, 1)[1].split("\n\n", 1)[0].rstrip()
     native = body
     if not goal.endswith("-init"):
-        slot = "known.loop-index.invariant"
+        slot = f"known.loop-{index}.invariant"
         native = link.replace_once(body, slot, slot + ".0")
     proof = f"({native},\n     {linked})" if linked else native
     return link.replace_once(text, head + body, head + proof)
@@ -1137,13 +1138,13 @@ def token_loop(target, paths, name, module, word, state, native, ending):
     for part, proof in (("init", f"begin_{word} {inputs}"), ("preserved", more)):
         goal = f"check-{name}-loop-index-{part}"
         if native:
-            text = paired_token_proof(text, goal, proof)
+            text = paired_loop_proof(text, goal, proof)
         else:
             text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
             text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
     if native:
         for branch in (stopped, *ending, ""):
-            text = paired_token_proof(text, f"check-{name}-returns{branch}-clause-{word}")
+            text = paired_loop_proof(text, f"check-{name}-returns{branch}-clause-{word}")
     lib.write_text(text)
     evidence = {branch: "(inr (grind default_tactic, grind default_tactic))" for branch in (*ending, "")}
     evidence[stopped] = f"""(inl (known.in_err-{state}.field-0,

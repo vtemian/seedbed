@@ -50,6 +50,12 @@ The [boundary examples](specs/CheckResultExamples.antt) cover runs
 of 4,300 and 4,301 ones. The digit scan alone reports the first offending
 token's start. Another check can report an error before that scan runs.
 
+[String prefixes in the checker](specs/CheckPrefix.antt) extend up to
+the first single or double quote in the token range. The two flags
+record the presence of `r` or `R` and `b` or `B` before that quote.
+The proof includes arbitrary token ranges. Missing bytes read as zero,
+and an inverted range gives an empty prefix at the starting position.
+
 [Conversion checks](specs/ConversionCheck.antt) prove how each token
 updates a pending `!`. The scan over significant tokens succeeds exactly
 when each `!` has an adjacent, valid conversion name. A bad successor
