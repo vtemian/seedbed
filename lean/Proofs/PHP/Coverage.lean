@@ -5,6 +5,7 @@ import Proofs.PHP.Names
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
+import Spec.PHP.Full.Lookahead
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -314,7 +315,12 @@ run_cmd do
       ``Spec.PHP.Full.Keyword.pack_fits, ``Spec.PHP.Full.Keyword.pack_injective, ``Spec.PHP.Full.Keyword.byKey_eq,
       ``Spec.PHP.Full.Keyword.byKey_iff, ``Spec.PHP.Full.Keyword.packedCandidate_eq,
       ``Spec.PHP.Full.Gap.Piece.progress, ``Spec.PHP.Full.Gap.advance_iff, ``Spec.PHP.Full.Gap.run_iff,
-      ``Spec.PHP.Full.Gap.trivia_iff, ``Spec.PHP.Full.Gap.dead, ``Spec.PHP.Full.Gap.run_append] do
+      ``Spec.PHP.Full.Gap.trivia_iff, ``Spec.PHP.Full.Gap.dead, ``Spec.PHP.Full.Gap.run_append,
+      ``Spec.PHP.Full.Lookahead.Match.bounds, ``Spec.PHP.Full.Lookahead.best_iff,
+      ``Spec.PHP.Full.Lookahead.miss_iff, ``Spec.PHP.Full.Lookahead.dead,
+      ``Spec.PHP.Full.Lookahead.scan_eq, ``Spec.PHP.Full.Lookahead.find_iff,
+      ``Spec.PHP.Full.Lookahead.absent_iff, ``Spec.PHP.Full.Lookahead.from_bounds,
+      ``Spec.PHP.Full.Lookahead.read_bound] do
     checkProof decl
 
 end seedbed_php
