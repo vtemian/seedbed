@@ -23,6 +23,8 @@
 | Full terminal projection | [External token numbers to parser symbols](../lean/Spec/PHP/Full/Projection.lean) | `project_kind` | [Exact result for every 16-bit ID](../lean/Proofs/PHP/Projection.lean), skips, EOF, symbol bound and retained leaf spans | All 65,536 IDs and PHP's 152 named tokens |
 | Initial trees in the full grammar | [Expansion into productions](../lean/Spec/PHP/Full/Embedding.lean) | Existing initial parser | [Every successful translated parse gives a full grammar derivation](../lean/Proofs/PHP/Embedding.lean) | Echo tag expansion matches the explicit full tree |
 | Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
+| Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
+| Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -84,6 +86,42 @@ error for the 65,538 unfinished blocks. The 1,280 raw-only cases start the
 line comment suffix with CR or LF, or put `[` immediately after `#`.
 The second byte can then be unrelated syntax. The special lookahead
 rules for `yield from`, `enum` and ampersands remain open.
+
+Spark job `php-aebc56-nmoracle2` compared Lean with PHP 8.5.3 on 132,623
+raw probes. The label cases checked for a string token after `$x->` and
+the variable cases for a variable token starting at the dollar. Each
+considered all two-byte suffixes, including bytes above 127 and NUL.
+The name probes covered `namespace\X`, `namespace2\Foo` and
+`\namespace\Bar` in every capitalization of the word `namespace`.
+The comparison checked presence, kind and exclusive end. The 70,685
+cases consisting of a complete name, label or variable before the
+semicolon also matched the full token arrays in parse mode.
+Keyword classification of simple labels in script remains open.
+
+The Lean kernel checks the translated byte classifier on all 256 values
+in both positions. The scan proof uses the remaining byte count to show
+termination. A variable consumes the dollar and at least one label byte.
+An isolated dollar or one followed by a digit leaves the input untouched.
+Spark job `php-aebc56-laboracle` compared both Rust readers directly with
+PHP on 131,072 raw probes. The 69,142 complete labels and variables also
+had identical PHP token arrays with `TOKEN_PARSE`.
+
+Spark job `php-aebc56-nameoracle` repeated all 132,623 probes against
+both Rust and Lean, including 1,551 name cases. A separator joins a name
+only when followed by a label. A leading separator without a label is a
+token of its own. Only a first label of exactly nine bytes that spells
+`namespace` ignoring ASCII case can introduce a relative name.
+The name reader treats an unqualified keyword as a simple label. The
+script scanner still needs to classify it according to context.
+
+Run `make php-names PHP_CLI=/path/to/php` with 64-bit PHP 8.5.3 to
+compare all three readers. PHP emits the input bytes, start, token kind
+and end. Rust checks each row before forwarding it to Lean. The target
+adds four nullsafe property cases to the probes above, for 132,627 raw
+and 70,687 parse comparisons. In `$x?->if\Then` the property ends at
+`if`. Parse mode runs only for complete names, properties and variables.
+On Spark, `php-aebc56-np02` also checked that both readers of the rows
+reject a changed kind or end and that Lean rejects a truncated run.
 
 `parse_full_derivation` connects every success of the translated initial
 parser to the full grammar. It decodes the Rust rows and expands the initial

@@ -1,10 +1,46 @@
 import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
+import Proofs.PHP.Names
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.link : ∀ (src : Slice U8) (pos : Usize),
+    name.link src pos ⦃ r => r.map (·.val) = Spec.PHP.Full.Name.link (specSource src) pos.val ⦄ :=
+  @name.link_spec
+
+theorem coverage.name_tail : ∀ (src : Slice U8) (pos : Usize),
+    name.tail_end src pos ⦃ r => r.val = Spec.PHP.Full.Name.tailEnd (specSource src) pos.val ⦄ :=
+  @name.tail_end_spec
+
+theorem coverage.relative : ∀ (src : Slice U8) (pos first : Usize), pos.val ≤ first.val →
+    first.val ≤ src.length →
+    name.relative src pos first ⦃ r => r = Spec.PHP.Full.Name.relative (specSource src) pos.val first.val ⦄ :=
+  @name.relative_spec
+
+theorem coverage.read_name : ∀ (src : Slice U8) (pos : Usize),
+    name.read_name src pos ⦃ r => r.map name.specName = Spec.PHP.Full.Name.read (specSource src) pos.val ⦄ :=
+  @name.read_name_spec
+
+theorem coverage.label_byte : ∀ (b : U8) (digits : Bool),
+    label.label_byte b digits ⦃ r =>
+      r = if digits then Spec.PHP.Full.Label.part b.val else Spec.PHP.Full.Label.start b.val ⦄ :=
+  @label.label_byte_spec
+
+theorem coverage.label_tail : ∀ (src : Slice U8) (pos : Usize),
+    label.tail_end src pos ⦃ r => r.val = Spec.PHP.Full.Label.tailEnd (specSource src) pos.val ⦄ :=
+  @label.tail_end_spec
+
+theorem coverage.label_end : ∀ (src : Slice U8) (pos : Usize),
+    label.label_end src pos ⦃ r => r.map (·.val) = Spec.PHP.Full.Label.read ((specSource src).drop pos.val) pos.val ⦄ :=
+  @label.label_end_spec
+
+theorem coverage.variable_end : ∀ (src : Slice U8) (pos : Usize),
+    label.variable_end src pos ⦃ r =>
+      r.map (·.val) = Spec.PHP.Full.Label.readVariable ((specSource src).drop pos.val) pos.val ⦄ :=
+  @label.variable_end_spec
 
 theorem coverage.marker : ∀ (src : Slice U8) (pos : Usize) (mode : Bool),
     comment.marker src pos mode ⦃ r => r = Spec.PHP.Full.Comment.marker mode ((specSource src).drop pos.val) ⦄ :=
@@ -177,6 +213,14 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``name.link, ``coverage.link, `Proofs.PHP.Names),
+      (``name.tail_end, ``coverage.name_tail, `Proofs.PHP.Names),
+      (``name.relative, ``coverage.relative, `Proofs.PHP.Names),
+      (``name.read_name, ``coverage.read_name, `Proofs.PHP.Names),
+      (``label.label_byte, ``coverage.label_byte, `Proofs.PHP.Labels),
+      (``label.tail_end, ``coverage.label_tail, `Proofs.PHP.Labels),
+      (``label.label_end, ``coverage.label_end, `Proofs.PHP.Labels),
+      (``label.variable_end, ``coverage.variable_end, `Proofs.PHP.Labels),
       (``comment.marker, ``coverage.marker, `Proofs.PHP.Comments),
       (``comment.boundary, ``coverage.comment_boundary, `Proofs.PHP.Comments),
       (``comment.block, ``coverage.block, `Proofs.PHP.Comments),
@@ -220,7 +264,8 @@ run_cmd do
     unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
       throwError "Incorrect witness for {proof}"
     checkProof witness
-  for decl in [``comment.read_comment_progress, ``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
+  for decl in [``name.read_name_progress, ``label.label_end_longest, ``label.variable_end_progress, ``comment.read_comment_progress,
+      ``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
       ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds, ``Spec.PHP.Initial.parse_iff,
@@ -236,7 +281,11 @@ run_cmd do
       ``Spec.PHP.Full.projectKind_eof, ``Spec.PHP.Full.projectKind_bound, ``Spec.PHP.Full.project_leaf,
       ``Spec.PHP.Full.project_initial, ``Spec.PHP.Full.embed_derives, ``initial.parser.parse_full_derivation,
       ``Spec.PHP.Full.Comment.first, ``Spec.PHP.Full.Comment.First.unique, ``Spec.PHP.Full.Comment.boundary_step,
-      ``Spec.PHP.Full.Comment.unfinished_iff, ``Spec.PHP.Full.Comment.multi_bound, ``Spec.PHP.Full.Comment.progress] do
+      ``Spec.PHP.Full.Comment.unfinished_iff, ``Spec.PHP.Full.Comment.multi_bound, ``Spec.PHP.Full.Comment.progress,
+      ``Spec.PHP.Full.Label.read_iff, ``Spec.PHP.Full.Label.miss_iff, ``Spec.PHP.Full.Label.progress,
+      ``Spec.PHP.Full.Label.variable_iff, ``Spec.PHP.Full.Label.variable_progress, ``Spec.PHP.Full.Name.link_iff,
+      ``Spec.PHP.Full.Name.tail_iff, ``Spec.PHP.Full.Name.tail_bounds, ``Spec.PHP.Full.Name.read_iff,
+      ``Spec.PHP.Full.Name.progress] do
     checkProof decl
 
 end seedbed_php
