@@ -477,7 +477,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 31:0-37:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 33:0-39:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -1001,7 +1001,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 18:0-28:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 20:0-30:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16
@@ -1012,5 +1012,94 @@ def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
     if symbol = core.num.U8.MAX
     then ok none
     else ok (some symbol)
+
+/-- [seedbed_php::name::link]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 17:0-23:1 -/
+def name.link
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 92#u8
+  if b
+  then let i ← pos + 1#usize
+       label.label_end source i
+  else ok none
+
+/-- [seedbed_php::name::tail_end]: loop 0:
+    Source: 'crates/seedbed_php/src/name.rs', lines 26:4-28:5 -/
+@[rust_loop]
+def name.tail_end_loop
+  (pos : Std.Usize) (source : Slice Std.U8) : Result Std.Usize := do
+  let o ← name.link source pos
+  match o with
+  | none => ok pos
+  | some next => name.tail_end_loop next source
+partial_fixpoint
+
+/-- [seedbed_php::name::tail_end]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 25:0-30:1 -/
+@[reducible]
+def name.tail_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  name.tail_end_loop pos source
+
+/-- [seedbed_php::name::relative]: loop 0:
+    Source: 'crates/seedbed_php/src/name.rs', lines 37:4-44:1 -/
+@[rust_loop]
+def name.relative_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (i : Std.Usize) : Result Bool := do
+  if i < 9#usize
+  then
+    let i1 ← pos + i
+    let i2 ← Slice.index_usize source i1
+    let i3 ← lift (i2 ||| 32#u8)
+    let i4 ←
+      Array.index_usize
+        (Array.make 9#usize [
+          110#u8, 97#u8, 109#u8, 101#u8, 115#u8, 112#u8, 97#u8, 99#u8, 101#u8
+          ]) i
+    if i3 != i4
+    then ok false
+    else let i5 ← i + 1#usize
+         name.relative_loop source pos i5
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_php::name::relative]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 32:0-44:1 -/
+def name.relative
+  (source : Slice Std.U8) (pos : Std.Usize) (first : Std.Usize) :
+  Result Bool
+  := do
+  let i ← first - pos
+  if i != 9#usize
+  then ok false
+  else name.relative_loop source pos 0#usize
+
+/-- [seedbed_php::name::read_name]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 47:0-74:1
+    Visibility: public -/
+def name.read_name
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option name.Name) := do
+  let o ← label.label_end source pos
+  match o with
+  | none =>
+    let b ← tags.byte_is source pos 0#usize 92#u8
+    if b
+    then
+      let stop ← name.tail_end source pos
+      if stop = pos
+      then
+        let i ← pos + 1#usize
+        ok (some { shape := name.NameShape.Separator, stop := i })
+      else ok (some { shape := name.NameShape.Absolute, stop })
+    else ok none
+  | some first =>
+    let stop ← name.tail_end source first
+    if stop = first
+    then ok (some { shape := name.NameShape.Simple, stop })
+    else
+      let b ← name.relative source pos first
+      if b
+      then ok (some { shape := name.NameShape.Relative, stop })
+      else ok (some { shape := name.NameShape.Qualified, stop })
 
 end seedbed_php

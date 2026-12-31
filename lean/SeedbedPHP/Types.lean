@@ -114,4 +114,22 @@ inductive tags.Opening where
 | Php : tags.Opening
 | Echo : tags.Opening
 
+/-- [seedbed_php::name::NameShape]
+    Source: 'crates/seedbed_php/src/name.rs', lines 4:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive name.NameShape where
+| Simple : name.NameShape
+| Separator : name.NameShape
+| Absolute : name.NameShape
+| Relative : name.NameShape
+| Qualified : name.NameShape
+
+/-- [seedbed_php::name::Name]
+    Source: 'crates/seedbed_php/src/name.rs', lines 12:0-15:1
+    Visibility: public -/
+structure name.Name where
+  shape : name.NameShape
+  stop : Std.Usize
+
 end seedbed_php

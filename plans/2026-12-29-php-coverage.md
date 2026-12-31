@@ -24,7 +24,7 @@
 | Initial trees in the full grammar | [Expansion into productions](../lean/Spec/PHP/Full/Embedding.lean) | Existing initial parser | [Every successful translated parse gives a full grammar derivation](../lean/Proofs/PHP/Embedding.lean) | Echo tag expansion matches the explicit full tree |
 | Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
 | Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
-| Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | Open | Termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts and 15 other cases |
+| Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -105,6 +105,14 @@ An isolated dollar or one followed by a digit leaves the input untouched.
 Spark job `php-aebc56-laboracle` compared both Rust readers directly with
 PHP on 131,072 raw probes. The 69,142 complete labels and variables also
 had identical PHP token arrays with `TOKEN_PARSE`.
+
+Spark job `php-aebc56-nameoracle` repeated all 132,623 probes against
+both Rust and Lean, including 1,551 name cases. A separator joins a name
+only when followed by a label. A leading separator without a label is a
+token of its own. Only a first label of exactly nine bytes that spells
+`namespace` ignoring ASCII case can introduce a relative name.
+The name reader treats an unqualified keyword as a simple label. The
+script scanner still needs to classify it according to context.
 
 `parse_full_derivation` connects every success of the translated initial
 parser to the full grammar. It decodes the Rust rows and expands the initial
