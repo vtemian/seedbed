@@ -18,6 +18,7 @@ from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Ru
 from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
@@ -181,6 +182,8 @@ from Rattle.seedbed_python.crate.needs use
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
     check-int_digits_step-returns-then-sub-le4300-goal,
+    check-string_prefix-loop-pos-init-goal, check-string_prefix-loop-pos-preserved-goal,
+    check-string_prefix-returns-clause-flags-goal,
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
@@ -488,6 +491,24 @@ pub check-int_digits_step-returns-then-sub-le4300 {𝓁} :
     check-int_digits_step-returns-then-sub-le4300-goal {𝓁}
 check-int_digits_step-returns-then-sub-le4300 known =
     short_span known.args.source.now known.args.tok (grind)
+
+pub check-string_prefix-loop-pos-init {𝓁} : check-string_prefix-loop-pos-init-goal {𝓁}
+check-string_prefix-loop-pos-init known =
+    check_prefix.begin known.args.source.now known.args.start known.args.end
+
+pub check-string_prefix-loop-pos-preserved {𝓁} : check-string_prefix-loop-pos-preserved-goal {𝓁}
+check-string_prefix-loop-pos-preserved known =
+    check_prefix.more known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.loop-pos.invariant
+        known.next_text_byte-pos.result known.after-if-letter-eq114.raw known.after-if-letter-eq98.bytes
+        (grind default_tactic) (grind default_tactic) known.next_text_byte-pos.ensures.exact
+        (grind default_tactic) (grind default_tactic)
+
+pub check-string_prefix-returns-clause-flags {𝓁} : check-string_prefix-returns-clause-flags-goal {𝓁}
+check-string_prefix-returns-clause-flags known =
+    check_prefix.done known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.loop-pos.invariant
+        (grind default_tactic)
 
 pub check-scan_digits-loop-pos-init {𝓁} : check-scan_digits-loop-pos-init-goal {𝓁}
 unfolding count

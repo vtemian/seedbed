@@ -18,6 +18,7 @@ pub mod CallActions
 pub mod CallResults
 pub mod CallShapes
 pub mod CaptureRule
+pub mod CheckPrefix
 pub mod CheckResult
 pub mod CheckResultExamples
 pub mod CheckWalk

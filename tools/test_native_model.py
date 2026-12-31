@@ -611,6 +611,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(runtime, port_runtime.erase("check", source).split())
         self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
+        self.assertIn("ensures flags { result ≡ check_prefix.prefix source.now start end }", source)
+        args = "now.source.now now.args.start now.args.end now.pos now.raw now.bytes"
+        self.assertIn(f"check_prefix.Walk {args} ×\n      WalkFlags {args};", invariants)
+
+        def prefix_proof(goal):
+            head = f"\ncheck-string_prefix-{goal} known ="
+            self.assertEqual(proof.count(head), 1)
+            return proof.split(head, 1)[1].split("\n\n", 1)[0]
+
+        self.assertIn("check_prefix.begin", prefix_proof("loop-pos-init"))
+        self.assertIn("flags_begin", prefix_proof("loop-pos-init"))
+        native, linked = prefix_proof("loop-pos-preserved").split("flags_more")
+        self.assertIn("check_prefix.more", native)
+        self.assertIn("known.loop-pos.invariant.0", native)
+        self.assertIn("known.loop-pos.invariant.1", linked)
+        self.assertIn("known.loop-pos.invariant.0", prefix_proof("returns-clause-flags"))
+        self.assertIn("known.loop-pos.invariant.1", prefix_proof("returns-clause-model"))
         for name, module, walk, state in (
             ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
             ("check_conversions", "conversionloop", "WalkConversion", "bang"),
