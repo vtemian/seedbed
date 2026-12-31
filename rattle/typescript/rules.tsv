@@ -8,7 +8,7 @@ probe	composition	run=File.AttemptFor,choice=FileChoice.Response	FileDriver.rout
 prepare	composition	run=File.AttemptFor,choice=File.RouteFor	FileDriver.route
 reparse	composition	run=File.ScheduledFor	FileDriver.scheduled
 attribute_string	composition	derivation=JsxTokens.AttributeString	JsxStringDriver.total
-parse_regex	composition	derivation=Atoms.Regex	RegexDriver.total
+parse_regex	composition	derivation=AtomStart.Regex	RegexDriver.total
 template_value	composition	derivation=Links.Substitution,grammar=PhraseResult.Substitution	TemplateDriver.total
 parse_template	composition	derivation=Links.ExpressionTemplate,compiler=TemplateAgreement.Meaning,grammar=PhraseResult.Template	TemplateDriver.total
 jsx_ident	composition	derivation=JsxTokens.Identifier	JsxIdentifierDriver.total

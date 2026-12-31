@@ -38,7 +38,7 @@ ghost { use Rattle.seedbed_typescript.specs.Classes 256 as classes };
 ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
-ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.AtomStart as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };

@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌+◌, ◌⊎◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Atoms use Pattern, RegexMove, Regex, slash, byte, closed, outside, unterminated
+from Rattle.seedbed_typescript.specs.AtomStart use Pattern, RegexMove, Regex, slash, byte, closed, outside, unterminated
 from Rattle.seedbed_typescript.specs.Tokens use line
 from Rattle.seedbed_typescript.specs.Identifier use Suffix
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more, unique
