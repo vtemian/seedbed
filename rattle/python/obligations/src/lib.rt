@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_python.specs.CheckWalk as walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversions };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
+ghost { use Rattle.seedbed_python.specs.EscapeCheck as escapes };
 ghost { use Rattle.seedbed_python.specs.Grammar as full };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
@@ -244,6 +245,14 @@ pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseE
         ¬ mixed_check.Invalid source.now tokens.now → conversions.Invalid source.now tokens.now →
             (result ≡ conversions.run source.now tokens.now) × check_result.Rejected result
     }
+    ensures escape {
+        escapes.Invalid source.now tokens.now → check_result.Rejected result
+    }
+    ensures next_escape {
+        ¬ mixed_check.Invalid source.now tokens.now → ¬ conversions.Invalid source.now tokens.now →
+            escapes.Invalid source.now tokens.now →
+            (result ≡ escapes.run source.now tokens.now) × check_result.Rejected result
+    }
 {
     check(source, tokens, tree)
 }
@@ -255,7 +264,8 @@ pub fn checked_file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
         (t : python.tree-Tree) → result ≡ Ok t →
             statements.ModuleRoot t t.root × statements.FileSpan tokens.now t ×
             digits.Valid source.now tokens.now (length tokens.now) ×
-            (conversions.run source.now tokens.now ≡ Ok tt) × mixed_check.run source.now tokens.now ≡ Ok tt
+            (conversions.run source.now tokens.now ≡ Ok tt) × (mixed_check.run source.now tokens.now ≡ Ok tt) ×
+            escapes.run source.now tokens.now ≡ Ok tt
     }
 {
     parse_checked(source, tokens)
@@ -273,7 +283,8 @@ pub fn checked_owned(
         (t : python.tree-Tree) → result ≡ Ok t →
             statements.ModuleRoot t t.root × statements.FileSpan tokens t ×
             digits.Valid source.now tokens (length tokens) ×
-            (conversions.run source.now tokens ≡ Ok tt) × mixed_check.run source.now tokens ≡ Ok tt
+            (conversions.run source.now tokens ≡ Ok tt) × (mixed_check.run source.now tokens ≡ Ok tt) ×
+            escapes.run source.now tokens ≡ Ok tt
     }
 {
     if reuse {
