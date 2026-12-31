@@ -2692,6 +2692,19 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::stylesheet::parse_checked]:
+    Source: 'crates/seedbed_css/src/stylesheet.rs', lines 5:0-12:1
+    Visibility: public -/
+def stylesheet.parse_checked
+  (source : Slice Std.U8) : Result (Option (alloc.vec.Vec row.Row)) := do
+  let rows ← parser.parse source
+  let s := alloc.vec.Vec.deref rows
+  let i := Slice.len source
+  let b ← file.check s i
+  if b
+  then ok (some rows)
+  else ok none
+
 /-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
     Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
     Visibility: public -/

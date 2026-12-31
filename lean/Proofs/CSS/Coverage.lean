@@ -1,6 +1,7 @@
 import Proofs.CSS.Action
 import Proofs.CSS.Body
 import Proofs.CSS.Build
+import Proofs.CSS.Checked
 import Proofs.CSS.Classify
 import Proofs.CSS.Components
 import Proofs.CSS.Dispatch
@@ -135,6 +136,11 @@ theorem coverage.parse : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max 
     parser.parse src ⦃ r => r.val.map specRow = Spec.CSS.parse (specSource src) ⦄ :=
   @parser.parse_spec
 
+theorem coverage.parse_checked : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max →
+    stylesheet.parse_checked src ⦃ r => ∀ out,
+      r.map (fun v => v.val.map specRow) = out ↔ Spec.CSS.Checked (specSource src) out ⦄ :=
+  @stylesheet.parse_checked_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -190,6 +196,8 @@ run_cmd do
       (``dispatch.open_group, ``Spec.CSS.openGroup, `Spec.CSS.Action,
         `Proofs.CSS.Dispatch, ``coverage.open_group),
       (``parser.parse, ``Spec.CSS.parse, `Spec.CSS.Parse, `Proofs.CSS.Parser, ``coverage.parse),
+      (``stylesheet.parse_checked, ``Spec.CSS.Checked, `Spec.CSS.Checked,
+        `Proofs.CSS.Checked, ``coverage.parse_checked),
       (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
         `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
@@ -243,6 +251,8 @@ run_cmd do
       ``parser.CssBuild.walk_loop_spec, ``parser.CssBuild.drain_loop_spec,
       ``parser.CssBuild.drain_spec, ``parser.CssBuild.trailer_spec,
       ``parser.parse_exact, ``parser.parse_lossless, ``parser.parse_passes,
+      ``Spec.CSS.checked_iff, ``Spec.CSS.checked_unique,
+      ``stylesheet.parse_checked_eq, ``stylesheet.parse_checked_lossless,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

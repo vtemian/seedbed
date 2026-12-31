@@ -34,6 +34,7 @@ byte policy, recovery decisions and later grammar layers.
 | Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`, `finish_item_spec`, `shift_spec`, `act_spec`, `act_step` | Mismatches, semicolon ownership, nested rules and scoped priority |
 | Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_tree`, `tree_unique`, `Tree.encode`, `parser.parse_lossless` | Selected leaf ranges and subtree boundaries |
 | Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `exact_unique`, `parse_properties`, `parser.parse_spec`, `parser.parse_exact`, `parser.parse_passes` | Empty input, unfinished rules, implicit closes and an empty value |
+| Checked stylesheet | `Spec.CSS.Checked` | `parse_checked` | `checked_iff`, `checked_unique`, `parse_checked_spec`, `parse_checked_eq`, `parse_checked_lossless` | Every byte pair, fixture prefixes, malformed bytes, recovery across declarations and a crossing subtree mutation |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -348,5 +349,13 @@ EOF closure derivations. `parser.parse_lossless` gives the structural
 predicate, row bound, exact token projection, byte reconstruction and
 unique recursive interpretation. The recursive tree reproduces the same
 rows, tokens and bytes. These results include invalid and recovered CSS.
-The checked entry point, broader parser fixtures, tree comparisons and
+
+`parse_checked` runs the structural checker on the raw rows. `Checked`
+allows failure only for a raw derivation violating the file predicate.
+`checked_iff` and `parse_checked_eq` exclude that case. Under the same
+resource assumptions, the result is always `Some` of the exact raw vector.
+Tests compare raw and checked rows, match each leaf against the scanner
+and reconstruct the bytes for all 65,536 byte pairs and every byte prefix
+of five inputs. Recovery continues across a bad string and a bad URL
+before an empty declaration value at EOF. Tree comparisons and
 benchmarks remain open.
