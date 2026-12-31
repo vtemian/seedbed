@@ -54,6 +54,7 @@ ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
 ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
 ghost { use Rattle.seedbed_typescript.specs.FileContract as file_contract };
 ghost { use Rattle.seedbed_typescript.specs.SourceDepth as source_depth };
+ghost { use Rattle.seedbed_typescript.specs.Budget as depth_budget };
 ghost { use Rattle.seedbed_typescript.specs.Language as language };
 ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
 ghost { use Rattle.seedbed_typescript.specs.ActionResult as actions };
@@ -62,6 +63,8 @@ ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
 ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
 ghost { use Rattle.seedbed_typescript.specs.StatementProof as statements };
 ghost { use Rattle.seedbed_typescript.specs.InvalidFile as invalid };
+
+const DEFAULT_DEPTH: usize = 256;
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -844,8 +847,8 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn enter(&mut self) -> Step
-        ensures frame { grammar.Frame self.old self.new }
+    fn enter(&mut self, cap: usize) -> Step
+        ensures frame { depth_budget.Frame cap self.old self.new }
         ensures transition {
             elim result [
               | Ok _ ↦ self.new ≡ record self.old { depth = self.old.depth + 1 }
@@ -854,13 +857,13 @@ impl<'a> Parser<'a> {
         }
         ensures {
             elim result [
-              | Ok _ ↦ self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1
-              | Err e ↦ 256 ≤ self.old.depth × self.new.depth ≡ self.old.depth ×
+              | Ok _ ↦ self.old.depth < cap × self.new.depth ≡ self.old.depth + 1
+              | Err e ↦ cap ≤ self.old.depth × self.new.depth ≡ self.old.depth ×
                   e ≡ grammar.depth-limit self.old
             ]
         }
     {
-        if self.depth >= 256 {
+        if self.depth >= cap {
             return Err(Diagnostic { code: 2321, offset: self.token.start });
         }
         self.depth += 1;
@@ -1778,6 +1781,22 @@ mod tests {
     fn speculative_constituent_depth() {
         constituent_depth(b"type F = T | ([x = ", 1385);
         constituent_depth(b"type F = T & ([x = ", 1387);
+    }
+
+    #[test]
+    fn enter_respects_the_given_limit() {
+        let (mut p, _) = pass(b"", false, false, &[], false);
+        assert!(matches!(p.enter(0), Err(e) if e.code == 2321 && e.offset == 0));
+        assert_eq!(p.depth, 0);
+        p.depth = 256;
+        assert!(p.enter(257).is_ok());
+        assert_eq!(p.depth, 257);
+        assert!(matches!(p.enter(257), Err(e) if e.code == 2321));
+        assert_eq!(p.depth, 257);
+        p.depth = usize::MAX - 1;
+        assert!(p.enter(usize::MAX).is_ok());
+        assert!(matches!(p.enter(usize::MAX), Err(e) if e.code == 2321));
+        assert_eq!(p.depth, usize::MAX);
     }
 
     #[test]
