@@ -56,7 +56,7 @@ from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-give
 from Rattle.seedbed_typescript.specs.Signatures 256 use GenericPrefix
 from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, Pending, LiteralRun
 from Rattle.seedbed_typescript.crate.given use name-contains-given
-from Rattle.seedbed_typescript.specs.Atoms use Pattern
+from Rattle.seedbed_typescript.specs.AtomStart use Pattern
 from Rattle.seedbed_typescript.specs.JsxTokens use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
 from Rattle.seedbed_typescript.crate.given use parser-context-plain_name-given
 from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix, EscapeDigits

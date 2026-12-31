@@ -6,7 +6,7 @@ use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
 use Rattle.seedbed_typescript.specs.TemplatePiece as template-piece
-use Rattle.seedbed_typescript.specs.Atoms as rule
+use Rattle.seedbed_typescript.specs.Atoms 256 as rule
 use Rattle.seedbed_typescript.specs.FastChain as quick
 from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.OptionalChain as chain

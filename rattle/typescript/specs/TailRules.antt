@@ -1,7 +1,8 @@
-from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod TailRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use ◌&&◌
+pub from Rattle.seedbed_typescript.specs.Grammar use Continue
 from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, issue, close
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Speculate, Arguments
@@ -17,9 +18,6 @@ TypeList heritage applied a p =
 
 abbrev pub Later : Parser → Type 0
 Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)
-
-abbrev pub Continue : Type 0
-Continue = Result Bool Diagnostic
 
 abbrev pub Wrap : (Parser → Parser → Step → Type 0) → Mark → ℕ → Parser → Parser → Continue → Type 0
 Wrap child m k a b answer = elim answer [

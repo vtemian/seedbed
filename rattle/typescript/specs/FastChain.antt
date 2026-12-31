@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.FastLook use Visible, Direct, direct
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Reset, scanned, advance, Skip, Emit
 use Rattle.seedbed_typescript.specs.DocScan as doc
-use Rattle.seedbed_typescript.specs.Atoms as rule
+use Rattle.seedbed_typescript.specs.Atoms 256 as rule
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Types as ty
 

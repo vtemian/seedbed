@@ -99,7 +99,7 @@ from Rattle.seedbed_typescript.specs.Signatures 256 use context
 use Rattle.seedbed_typescript.specs.Signatures 256 as sigs
 use Rattle.seedbed_typescript.specs.Classes 256 as classes
 use Rattle.seedbed_typescript.specs.Declarations 256 as decl
-use Rattle.seedbed_typescript.specs.Atoms as atoms
+use Rattle.seedbed_typescript.specs.Atoms 256 as atoms
 use Rattle.seedbed_typescript.specs.Unary 256 as unary
 use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers
 use Rattle.seedbed_typescript.specs.Binary 256 as binary

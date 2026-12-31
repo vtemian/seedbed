@@ -24,7 +24,7 @@ ghost { use Rattle.seedbed_typescript.specs.JsxTree as jsx_tree };
 ghost { use Rattle.seedbed_typescript.specs.JsxNames as jsx_names };
 ghost { use Rattle.seedbed_typescript.specs.JsxContainers as jsx_containers };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
-ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.AtomStart as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[total]
