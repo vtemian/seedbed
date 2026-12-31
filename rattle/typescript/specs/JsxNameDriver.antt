@@ -4,7 +4,7 @@ from Prim.Native.Nat use zero, suc
 mod JsxNameDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use issue, mark, close
-from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
+from Rattle.seedbed_typescript.specs.ModuleBindings use Dot, EntityRight
 from Rattle.seedbed_typescript.specs.JsxTokens use
     Identifier, Path, Property, TagName, simple, dotted, first-error, attribute, namespace,
     right-error, right-escape, stalled, tag-end
