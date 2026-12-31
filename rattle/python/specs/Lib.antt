@@ -27,6 +27,7 @@ pub mod CheckWalk
 pub mod ConcatActions
 pub mod ConcatResults
 pub mod ConcatShapes
+pub mod ConstantMatch
 pub mod ConstantText
 pub mod ConstantTextExamples
 pub mod ControlActions

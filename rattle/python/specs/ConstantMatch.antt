@@ -1,0 +1,106 @@
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Prim.Native.String use String
+from Rattle.core.specs.Text.Utf8 use encode_all
+from Rattle.seedbed_python.specs.ConstantText use letter, single, PlainAt, plain
+from Rattle.seedbed_python.specs.Keywords use codes
+from RattleGenerated.Prelude use
+    Bool, List, Some, eqb, ltb, leb, true, false, ℕ, refl,
+    ◌≡◌, ◌&&◌, ◌||◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.List use drop, drop_of_length-le, get_elem?, get_or, length
+from std.List use [], ◌∷◌, all
+from std.Path use ap, sym, ◌∙◌
+
+abbrev fits : ℕ → ℕ → ℕ → ℕ × ℕ → Bool
+fits end pos b p = eqb p.0 b && ltb pos end && leb p.1 (end - pos)
+
+mod _ (s : List ℕ) (end : ℕ) where
+  unfoldable pub tail : ℕ → List ℕ → Bool
+  tail pos [] = eqb pos end
+  tail pos (b ∷ bs) =
+      let p = letter s pos in
+      fits end pos b p && tail (pos + p.1) bs
+
+mod _ (s : List ℕ) (start end : ℕ) where
+  abbrev pub word : List ℕ → Bool
+  word w = ltb (length w) (end - start) && tail s end start w
+
+  abbrev pub name : Bool
+  name = word (codes "None") || word (codes "True") || word (codes "False")
+
+  mod _ (w : List ℕ) where
+    abbrev pub Walk : ℕ → ℕ → Type 0
+    Walk i pos = word w ≡ tail s end pos (drop i w)
+
+    pub begin : length w < end - start → Walk 0 start
+    begin wide = grind only wide
+
+    mod _ (i pos : ℕ) (walk : Walk i pos) where
+      pub done : length w ≤ i → eqb pos end ≡ word w
+      unfolding tail
+      done exit = sym (walk ∙ ap (tail s end pos) (drop_of_length-le w exit))
+
+      mod _ (p : ℕ × ℕ) (b : ℕ) (seen : get_elem? w i ≡ Some b) (read : p ≡ letter s pos) where
+        step : word w ≡ (fits end pos b p && tail s end (pos + p.1) (drop (i + 1) w))
+        unfolding tail
+        step = walk ∙ ap (tail s end pos) (drop_next w i seen) ∙
+            (λ j. fits end pos b (sym read j) && tail s end (pos + (sym read j).1) (drop (i + 1) w))
+
+        pub more : (j after : ℕ) → p.0 ≡ b → pos < end → p.1 ≤ end - pos →
+            j ≡ i + 1 → after ≡ pos + p.1 → Walk j after
+        more j after match inside within inc advance = grind only (step, match, inside, within, inc, advance)
+
+        pub failed : (p.0 ≡ b → pos < end → p.1 ≤ end - pos → ⊥) → false ≡ word w
+        failed bad = grind only (step, bad)
+
+abbrev pub ascii : List ℕ → Bool
+ascii w = all w (λ b. ltb b 128)
+
+abbrev pub Plain : List ℕ → Type 0
+Plain s = (i : ℕ) → PlainAt s i
+
+mod _ (s : List ℕ) (safe : Plain s) (end : ℕ) where
+  pub plain_tail : (w : List ℕ) (i : ℕ) → ascii w ≡ true → length w < end - i → tail s end i w ≡ false
+  unfolding tail all
+  plain_tail [] i _ wide = grind only wide
+  plain_tail (b ∷ bs) i low wide =
+      let hit : (letter s i).0 ≡ b → (letter s i).1 ≡ 1 = λ match.
+          let same = plain s i (safe i) (grind only (match, low)) in
+          ap (λ p. p.1) same in
+      let no = plain_tail bs (i + 1) (grind only low) (grind only wide) in
+      grind only (hit, no)
+
+  pub plain_word : (start : ℕ) (w : List ℕ) → ascii w ≡ true → word s start end w ≡ false
+  plain_word start w low = grind only (plain_tail w start low)
+
+  pub plain_name : (start : ℕ) → name s start end ≡ false
+  unfolding all
+  plain_name start = grind only (plain_word start (codes "None") refl,
+      plain_word start (codes "True") refl, plain_word start (codes "False") refl)
+
+pub skip : (s : List ℕ) (start end : ℕ) → get_or s start 0 < 128 →
+    ¬ (get_or s start 0 ≡ 78) → ¬ (get_or s start 0 ≡ 84) → ¬ (get_or s start 0 ≡ 70) →
+    name s start end ≡ false
+unfolding tail
+skip s start end low n t f = grind only (single s start low, n, t, f)
+
+abbrev bytes : String → List ℕ
+bytes text = encode_all (codes text)
+
+pub plain_keywords :
+    name (bytes "None") 0 4 ≡ false × name (bytes "True") 0 4 ≡ false ×
+    name (bytes "False") 0 5 ≡ false
+unfolding tail
+plain_keywords = (refl, refl, refl)
+
+pub aliases :
+    name (bytes "Ｎone") 0 6 ≡ true × name (bytes "Nºne") 0 5 ≡ true ×
+    name (bytes "xＴrue") 1 7 ≡ true × name (bytes "Falſe") 0 6 ≡ true
+unfolding tail
+aliases = (refl, refl, refl, refl)
+
+pub boundaries :
+    name (bytes "Nonｅ!") 0 6 ≡ true × name (bytes "Nonｅ!") 0 5 ≡ false ×
+    name (bytes "Nonｅ!") 0 7 ≡ false × name (bytes "Nonｅ!") 6 0 ≡ false ×
+    name [ 78, 111, 110, 0xef, 0xbd ] 0 6 ≡ false × name [] 0 5 ≡ false
+unfolding tail
+boundaries = (refl, refl, refl, refl, refl, refl)

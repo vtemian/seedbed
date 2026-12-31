@@ -188,6 +188,14 @@ byte. A read at or beyond the end returns zero with width one.
 The [examples](specs/ConstantTextExamples.antt) check all 179 non-ASCII
 aliases in the Unicode 16 identifier table.
 
+The [constant name check](specs/ConstantMatch.antt) matches the whole
+byte range and requires it to be longer than the ASCII spelling.
+For example, `Ｎone` is an alias and `None` is an ordinary keyword.
+The proof rules out a match if a letter extends past the end or bytes
+remain after the last letter. It also justifies skipping the check
+when the first byte is ASCII other than `N`, `T` or `F`, or when no
+non-ASCII character in the source maps to an ASCII letter.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

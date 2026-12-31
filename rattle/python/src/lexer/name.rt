@@ -5,6 +5,7 @@ use crate::lexer::xid::{xid_continue, xid_start};
 ghost { use Rattle.seedbed_python.specs.Names as names };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.ConstantText as constant_text };
+ghost { use Rattle.seedbed_python.specs.ConstantMatch as constant_match };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion };
 ghost { from native.List use get_or };
 ghost { from Rattle.core.specs.Text.Str use lowest_after, highest_after };
@@ -409,7 +410,9 @@ pub(crate) fn constant_letter(source: &[u8], start: usize) -> (u8, usize)
 }
 
 #[total]
-fn constant_word(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool {
+fn constant_word(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool
+    ensures exact { result ≡ constant_match.word source.now start end word.now }
+{
     if start >= end || end - start <= word.len() {
         return false;
     }
@@ -427,7 +430,9 @@ fn constant_word(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool {
 }
 
 #[total]
-pub(crate) fn constant_name(source: &[u8], start: usize, end: usize) -> bool {
+pub(crate) fn constant_name(source: &[u8], start: usize, end: usize) -> bool
+    ensures exact { result ≡ constant_match.name source.now start end }
+{
     constant_word(source, start, end, b"None")
         || constant_word(source, start, end, b"True")
         || constant_word(source, start, end, b"False")
