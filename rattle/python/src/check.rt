@@ -26,6 +26,7 @@ ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
@@ -841,6 +842,7 @@ fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan
 #[total]
 fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize
     ensures { quote_at < end → quote_at + result ≤ end }
+    ensures width { result ≡ literal_escapes.width source.now quote_at end }
 {
     let quote = byte_at(source, quote_at);
     if end >= 6
@@ -868,6 +870,7 @@ fn scan_result(found: Scan) -> Result<(), ParseError>
 #[total]
 fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures literal { result ≡ literal_escapes.check source.now tok }
 {
     let prefix = string_prefix(source, tok.range.start, tok.range.end);
     if prefix.raw {

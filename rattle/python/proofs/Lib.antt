@@ -22,6 +22,7 @@ use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
 use Rattle.seedbed_python.specs.EscapeWalk as escape_walk
+use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes
 use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
@@ -204,6 +205,7 @@ from Rattle.seedbed_python.crate.needs use
     check-scan_escapes-loop-pos-init-goal, check-scan_escapes-loop-pos-preserved-goal,
     check-scan_escapes-returns-then-no_escape-clause-scanned-goal,
     check-scan_escapes-returns-in-Invalid-clause-scanned-goal, check-scan_escapes-returns-clause-scanned-goal,
+    check-string_escapes-returns-then-quote_at-end-clause-literal-goal, check-string_escapes-returns-clause-literal-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
@@ -662,6 +664,20 @@ pub check-scan_escapes-returns-clause-scanned {𝓁} : check-scan_escapes-return
 check-scan_escapes-returns-clause-scanned known =
     escape_walk.done known.args.source.now known.args.end known.args.bytes known.args.start
         known.loop-pos.pos known.loop-pos.invariant (grind default_tactic)
+
+pub check-string_escapes-returns-then-quote_at-end-clause-literal {𝓁} :
+    check-string_escapes-returns-then-quote_at-end-clause-literal-goal {𝓁}
+check-string_escapes-returns-then-quote_at-end-clause-literal known =
+    let empty = literal_escapes.missing known.args.source.now known.args.tok.range.end
+        known.string_prefix-prefix.result (grind default_tactic) in
+    grind (default_tactic, empty)
+
+pub check-string_escapes-returns-clause-literal {𝓁} : check-string_escapes-returns-clause-literal-goal {𝓁}
+check-string_escapes-returns-clause-literal known =
+    let scanned = escape_walk.exact known.args.source.now known.if-sub-quotes.end
+        known.string_prefix-prefix.result.bytes known.start.result known.scan_escapes.result
+        known.scan_escapes.ensures.scanned in
+    grind (default_tactic, scanned)
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =
