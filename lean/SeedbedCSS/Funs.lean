@@ -2692,6 +2692,256 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14
+    Visibility: public -/
+def selectors.pseudos.CssPseudo.Insts.CoreCloneClone.clone
+  (self : selectors.pseudos.CssPseudo) :
+  Result selectors.pseudos.CssPseudo
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreCloneClone : core.clone.Clone
+  selectors.pseudos.CssPseudo := {
+  clone := selectors.pseudos.CssPseudo.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::marker::Copy for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:16-1:20 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.pseudos.CssPseudo := {
+  cloneInst := selectors.pseudos.CssPseudo.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::pseudos::{impl core::cmp::PartialEq<seedbed_css::selectors::pseudos::CssPseudo> for seedbed_css::selectors::pseudos::CssPseudo}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:22-1:31
+    Visibility: public -/
+def selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo.eq
+  (self : selectors.pseudos.CssPseudo) (other : selectors.pseudos.CssPseudo) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::cmp::PartialEq<seedbed_css::selectors::pseudos::CssPseudo> for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:22-1:31 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo :
+  core.cmp.PartialEq selectors.pseudos.CssPseudo selectors.pseudos.CssPseudo
+  := {
+  eq := selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo.eq
+}
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:22-1:31 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.pseudos.CssPseudo := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::cmp::Eq for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:33-1:35 -/
+@[reducible]
+impl_def selectors.pseudos.CssPseudo.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.pseudos.CssPseudo := {
+  partialEqInst := selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.pseudos.CssPseudo.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::pseudos::PSEUDOS]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 24:0-102:2 -/
+@[global_simps, irreducible]
+def selectors.pseudos.PSEUDOS
+  : Array (Std.U128 × selectors.pseudos.CssPseudo) 77#usize :=
+  Array.make 77#usize [
+    (1331#u128, selectors.pseudos.CssPseudo.Forgiving), (37170#u128,
+    selectors.pseudos.CssPseudo.Direction), (41011#u128,
+    selectors.pseudos.CssPseudo.Relational), (47604#u128,
+    selectors.pseudos.CssPseudo.Negation), (1443271#u128,
+    selectors.pseudos.CssPseudo.Language), (1451467#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1556654#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1654260#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (34820274#u128,
+    selectors.pseudos.CssPseudo.Generated), (39240345#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (40341171#u128,
+    selectors.pseudos.CssPseudo.Action), (42457266#u128,
+    selectors.pseudos.CssPseudo.Action), (47681580#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (47894692#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (53591557#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (56668452#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (57939525#u128,
+    selectors.pseudos.CssPseudo.Forgiving), (1111107269#u128,
+    selectors.pseudos.CssPseudo.Action), (1146306117#u128,
+    selectors.pseudos.CssPseudo.Generated), (1511599282#u128,
+    selectors.pseudos.CssPseudo.Marker), (1612369060#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1629657400#u128,
+    selectors.pseudos.CssPseudo.Punctuation), (1733499192#u128,
+    selectors.pseudos.CssPseudo.Punctuation), (1746476212#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (37854751908#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (38305076692#u128,
+    selectors.pseudos.CssPseudo.Current), (38828823956#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (38829078692#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (40199336100#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44516290852#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (51944138183#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (54934218183#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (55433375908#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (58304286884#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1149743015371#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1157106967948#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1247252918436#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1423800580325#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1632768604204#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1723948386468#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (38111599470023#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44297500269844#u128,
+    selectors.pseudos.CssPseudo.Highlight), (51273322997124#u128,
+    selectors.pseudos.CssPseudo.NthChild), (55148588546457#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (56259948193262#u128,
+    selectors.pseudos.CssPseudo.Element), (58758647622820#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1347541291902405#u128,
+    selectors.pseudos.CssPseudo.FirstLine), (1360521726596270#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1549886196819332#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1669497814787460#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1764754842003077#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1885853590794532#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (43121321331402116#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (52503895557694981#u128,
+    selectors.pseudos.CssPseudo.NthType), (54466616237625522#u128,
+    selectors.pseudos.CssPseudo.Element), (57598538586658580#u128,
+    selectors.pseudos.CssPseudo.SearchText), (58602017295832852#u128,
+    selectors.pseudos.CssPseudo.Element), (1379882282904080562#u128,
+    selectors.pseudos.CssPseudo.FirstLetter), (1386112081800601902#u128,
+    selectors.pseudos.CssPseudo.Action), (1587083478351635973#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1709565775150999045#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1717701567234226405#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1746850960028188846#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1931114063461396772#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44156233056164406789#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44355586616544496005#u128,
+    selectors.pseudos.CssPseudo.Action), (45614054670096484850#u128,
+    selectors.pseudos.CssPseudo.Element), (47778886550438741637#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (62812457340618517668#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1720447539235857376644#u128,
+    selectors.pseudos.CssPseudo.NthChild), (1900208726972688845298#u128,
+    selectors.pseudos.CssPseudo.Element), (42708870821659145803220#u128,
+    selectors.pseudos.CssPseudo.Backed), (1236266607328487351199116#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1761738280177530762323461#u128,
+    selectors.pseudos.CssPseudo.NthType), (58483083866096045441433326#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1867928135628919528448742981#u128,
+    selectors.pseudos.CssPseudo.Ordinary),
+    (1516946842898148462407076958702#u128, selectors.pseudos.CssPseudo.Backed)
+    ]
+
+/-- [seedbed_css::selectors::extend]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 9:0-18:1 -/
+def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
+  if key = 0#u128
+  then ok 0#u128
+  else
+    let i ← 1#u128 <<< 123#i32
+    if key >= i
+    then ok 0#u128
+    else
+      match c with
+      | 45#uscalar => 32#u128 * key
+      | _ =>
+        if 97#u32 <= c
+        then
+          if c <= 122#u32
+          then
+            let i1 ← 32#u128 * key
+            let i2 ← c - 96#u32
+            let i3 ← lift (core.convert.num.FromU128U32.from i2)
+            i1 + i3
+          else ok 0#u128
+        else ok 0#u128
+
+/-- [seedbed_css::selectors::name_key]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 22:4-33:1 -/
+@[rust_loop]
+def selectors.name_key_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
+  :
+  Result Std.U128
+  := do
+  if pos < stop
+  then
+    let o ← run.run_point source pos run.CssRun.Name
+    match o with
+    | none => ok 0#u128
+    | some s =>
+      let i ← spelling.ascii_lower s.value
+      let key1 ← selectors.extend key i
+      if key1 = 0#u128
+      then ok 0#u128
+      else selectors.name_key_loop source s.next stop key1
+  else if pos = stop
+       then ok key
+       else ok 0#u128
+partial_fixpoint
+
+/-- [seedbed_css::selectors::name_key]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 20:0-33:1 -/
+@[reducible]
+def selectors.name_key
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Std.U128
+  := do
+  selectors.name_key_loop source pos stop 1#u128
+
+/-- [seedbed_css::selectors::lookup]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 38:4-51:1 -/
+@[rust_loop]
+def selectors.lookup_loop
+  (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
+  (low : Std.Usize) (high : Std.Usize) :
+  Result (Option selectors.pseudos.CssPseudo)
+  := do
+  if low < high
+  then
+    let i ← high - low
+    let i1 ← i / 2#usize
+    let mid ← low + i1
+    let p ← Slice.index_usize table mid
+    let (word, _) := p
+    let (_, role) := p
+    if word = key
+    then ok (some role)
+    else
+      if key < word
+      then selectors.lookup_loop table key low mid
+      else let low1 ← mid + 1#usize
+           selectors.lookup_loop table key low1 high
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_css::selectors::lookup]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 35:0-51:1 -/
+def selectors.lookup
+  (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
+  Result (Option selectors.pseudos.CssPseudo)
+  := do
+  let high := Slice.len table
+  selectors.lookup_loop table key 0#usize high
+
+/-- [seedbed_css::selectors::pseudo_role]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 54:0-56:1
+    Visibility: public -/
+def selectors.pseudo_role
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result (Option selectors.pseudos.CssPseudo)
+  := do
+  let s ← lift (Array.to_slice selectors.pseudos.PSEUDOS)
+  let i ← selectors.name_key source start stop
+  selectors.lookup s i
+
 /-- [seedbed_css::stylesheet::parse_checked]:
     Source: 'crates/seedbed_css/src/stylesheet.rs', lines 5:0-12:1
     Visibility: public -/

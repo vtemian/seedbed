@@ -14,6 +14,7 @@ import Proofs.CSS.Parser
 import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Selector.Pseudo
 import Proofs.CSS.Storage
 import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
@@ -68,6 +69,11 @@ theorem coverage.name_matches : ∀ (src : Slice U8) (p stop : Usize) (word : Sl
     spelling.name_matches src p stop word ⦃ r => r =
       Spec.CSS.nameMatches (specSource src) p.val stop.val (specSource word) ⦄ :=
   @spelling.name_matches_spec
+
+theorem coverage.pseudo_role : ∀ (src : Slice U8) (p stop : Usize),
+    selectors.pseudo_role src p stop ⦃ r => r.map selectors.specPseudo =
+      Spec.CSS.Selector.pseudoRole (specSource src) p.val stop.val ⦄ :=
+  @selectors.pseudo_role_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -175,6 +181,8 @@ run_cmd do
         `Proofs.CSS.Prefixed, ``coverage.prefixed_token),
       (``spelling.name_matches, ``Spec.CSS.nameMatches, `Spec.CSS.Spelling,
         `Proofs.CSS.Spelling, ``coverage.name_matches),
+      (``selectors.pseudo_role, ``Spec.CSS.Selector.pseudoRole, `Spec.CSS.Selector.Name,
+        `Proofs.CSS.Selector.Pseudo, ``coverage.pseudo_role),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -222,6 +230,8 @@ run_cmd do
       ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
       ``Spec.CSS.prefixedToken_advances, ``Spec.CSS.prefixedToken_name,
       ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
+      ``Spec.CSS.Selector.folded_iff, ``Spec.CSS.Selector.pseudoRole_iff,
+      ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,

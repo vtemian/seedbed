@@ -147,4 +147,29 @@ structure parser.CssBuild where
   depth : Std.Usize
   rows : alloc.vec.Vec row.Row
 
+/-- [seedbed_css::selectors::pseudos::CssPseudo]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.pseudos.CssPseudo where
+| Ordinary : selectors.pseudos.CssPseudo
+| Action : selectors.pseudos.CssPseudo
+| Forgiving : selectors.pseudos.CssPseudo
+| Negation : selectors.pseudos.CssPseudo
+| Relational : selectors.pseudos.CssPseudo
+| Direction : selectors.pseudos.CssPseudo
+| Language : selectors.pseudos.CssPseudo
+| NthChild : selectors.pseudos.CssPseudo
+| NthType : selectors.pseudos.CssPseudo
+| Generated : selectors.pseudos.CssPseudo
+| FirstLine : selectors.pseudos.CssPseudo
+| FirstLetter : selectors.pseudos.CssPseudo
+| Punctuation : selectors.pseudos.CssPseudo
+| Marker : selectors.pseudos.CssPseudo
+| Element : selectors.pseudos.CssPseudo
+| SearchText : selectors.pseudos.CssPseudo
+| Current : selectors.pseudos.CssPseudo
+| Highlight : selectors.pseudos.CssPseudo
+| Backed : selectors.pseudos.CssPseudo
+
 end seedbed_css
