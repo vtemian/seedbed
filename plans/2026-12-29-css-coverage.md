@@ -385,4 +385,16 @@ custom property, CSSTree under these options gives a single declaration
 at `[11, 35)`. Seedbed gives a nested rule at `[11, 20)` followed by a
 declaration at `[20, 35)`. The test asserts both interpretations.
 
+The Rust integration tests in `tests/syntax.rs` adapt four more
+[CSS Syntax web platform tests](https://github.com/web-platform-tests/wpt/tree/542a238f92a317d1c6bb0e4a172f8d75904b3435/css/css-syntax).
+They walk direct children by subtree index and compare their kinds
+and exact source spans. `custom-property-rule-ambiguity` checks how
+the same text consumes a following sibling inside a block but leaves
+it intact at stylesheet level, including with a stray bracket.
+`invalid-nested-rules` retains a malformed selector and the next rule.
+`at-rule-in-declaration-list` checks that the declaration following a
+block or semicolon survives. `var-with-blocks` distinguishes a whole
+brace value from a partial one. These assertions end at generic syntax.
+CSSOM may later discard invalid properties and selectors.
+
 Throughput and peak memory measurements remain open.
