@@ -1,0 +1,71 @@
+from Rattle.seedbed_python.specs.ConstantMatch use Plain, name, plain_name
+from Rattle.seedbed_python.specs.ConstantText use PlainAt, letter
+from Rattle.seedbed_python.specs.Future use AsciiSpan
+from RattleGenerated.Prelude use
+    Bool, List, Some, true, false, ℕ, refl, length, ◌≡◌, ◌↔◌, ◌<◌, ◌≤◌, ◌+◌, ◌&&◌, ltb
+from native.List use get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, replicate
+from std.List use [], ◌∷◌, ◌++◌
+
+mod _ (s : List ℕ) where
+  abbrev pub Span : ℕ → ℕ → Type 0
+  Span lo hi = (i : ℕ) → lo ≤ i → i < hi → PlainAt s i
+
+  abbrev pub Ascii : ℕ → ℕ → Type 0
+  Ascii lo hi = lo ≤ hi × hi ≤ length s × AsciiSpan s lo hi
+
+  abbrev pub Clear : ℕ → ℕ → Type 0
+  Clear lo hi = hi ≤ length s × Span lo hi
+
+  abbrev pub NoName : Type 0
+  NoName = (start end : ℕ) → name s start end ≡ false
+
+  pub no_name : Plain s → NoName
+  no_name safe start end = plain_name s safe end start
+
+  pub empty : (lo : ℕ) → Span lo lo
+  empty lo i lower upper = absurd (grind only (lower, upper))
+
+  pub join : (lo mid hi : ℕ) → Span lo mid → Span mid hi → Span lo hi
+  join lo mid hi left right i lower upper =
+      grind only (left i lower, right i, upper)
+
+  pub ascii : (lo hi : ℕ) → Ascii lo hi → Span lo hi
+  ascii lo hi good i lower upper _ = good.2 i lower upper (grind only (good.1, upper))
+
+  pub complete : (hi : ℕ) → Span 0 hi → length s ≤ hi → Plain s
+  complete hi span exit i = grind only (span i, exit, get_or-eq_default s 0 {n = i})
+
+  abbrev pub Fast : ℕ → ℕ → ℕ → Bool → Type 0
+  Fast lo hi pos clean = lo ≤ pos × pos ≤ hi × (clean ≡ true ↔ AsciiSpan s lo pos)
+
+  pub start : (lo hi : ℕ) → lo ≤ hi → Fast lo hi lo true
+  start lo hi le = (grind, le, (λ _ i left right. absurd (grind only (left, right)), λ _. refl))
+
+  pub next : (lo hi pos : ℕ) (clean : Bool) (b j : ℕ) →
+      Fast lo hi pos clean → pos < hi → hi ≤ length s → get_elem? s pos ≡ Some b → j ≡ pos + 1 →
+      Fast lo hi j (clean && ltb b 128)
+  next lo hi pos clean b j h inside bound seen inc =
+      let at = get_elem?-eq-get_or s 0 {n = pos} (grind only (inside, bound)) in
+      (grind only (h.0, inc), grind only (inside, inc),
+       (λ ok i lower upper fits. grind only (ok, inc, upper, at, seen, h.2.0 (grind only ok) i lower, fits),
+        λ span.
+          let before = h.2.1 (λ i lower upper. span i lower (grind only (upper, inc))) in
+          grind only (before, at, seen, span pos h.0 (grind only inc) (grind only (inside, bound)))))
+
+  pub done : (lo hi pos : ℕ) (clean : Bool) → Fast lo hi pos clean → hi ≤ length s → hi ≤ pos →
+      clean ≡ true ↔ Ascii lo hi
+  done lo hi pos clean h bound exit = grind only (h.0, h.1, h.2, bound, exit)
+
+  pub extend : (lo pos j : ℕ) → Span lo pos → PlainAt s pos → j ≡ pos + 1 → Span lo j
+  extend lo pos j before here inc i low high =
+      grind only (before i low, high, here, inc)
+
+abbrev split : List ℕ
+split = replicate 255 32 ++ [ 0xc2, 0xba ]
+
+pub across : (letter split 255 ≡ (111, 2)) × (letter split 256 ≡ (186, 1)) × ¬ Clear split 0 256
+unfolding replicate
+across = (refl, refl, λ h. absurd (grind only (h.1 255 grind grind grind)))
+
+pub inverted : ¬ Ascii [] 1 0 × Clear [] 1 0
+inverted = (λ h. absurd (grind only h.0), (grind, λ i lo hi. absurd (grind only (lo, hi))))

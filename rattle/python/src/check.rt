@@ -18,6 +18,8 @@ ghost { from native.List use get_elem?, set };
 ghost { use Rattle.seedbed_python.specs.CheckPrefix as check_prefix };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
+ghost { use Rattle.seedbed_python.specs.PlainSource as plain_source };
+ghost { use Rattle.seedbed_python.specs.ConstantMatch as constant_match };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.DigitCheck as digit_check };
 ghost { use Rattle.seedbed_python.specs.DigitSpan as digit_span };
@@ -199,7 +201,9 @@ fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 }
 
 #[total]
-fn ascii_span(source: &[u8], start: usize, end: usize) -> bool {
+fn ascii_span(source: &[u8], start: usize, end: usize) -> bool
+    ensures ascii { result ≡ true ↔ plain_source.Ascii source.now start end }
+{
     if end > source.len() || start > end {
         return false;
     }
@@ -213,7 +217,9 @@ fn ascii_span(source: &[u8], start: usize, end: usize) -> bool {
 }
 
 #[total]
-fn no_alias_span(source: &[u8], start: usize, end: usize) -> bool {
+fn no_alias_span(source: &[u8], start: usize, end: usize) -> bool
+    ensures clear { result ≡ true ↔ plain_source.Clear source.now start end }
+{
     if end > source.len() {
         return false;
     }
@@ -231,7 +237,10 @@ fn no_alias_span(source: &[u8], start: usize, end: usize) -> bool {
 }
 
 #[total]
-fn no_alias(source: &[u8]) -> bool {
+fn no_alias(source: &[u8]) -> bool
+    ensures plain { result ≡ true ↔ constant_match.Plain source.now }
+    ensures names { result ≡ true → plain_source.NoName source.now }
+{
     let mut start = 0;
     while start < source.len() {
         let mut end = source.len();

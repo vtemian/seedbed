@@ -155,6 +155,7 @@ pub mod PegRunBounds
 pub mod PegStability
 pub mod PegSyntax
 pub mod PegTermination
+pub mod PlainSource
 pub mod PrefixRules
 pub mod PythonActions
 pub mod PythonCertificates
