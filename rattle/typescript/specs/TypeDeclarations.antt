@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.TypeMembers cap use Members, MembersCalls, 
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageCalls
 from Rattle.seedbed_typescript.specs.AtomStart use complete
-from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier
 from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, AliasType, AliasTypeCalls

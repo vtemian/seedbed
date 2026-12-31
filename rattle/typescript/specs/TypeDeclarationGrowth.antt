@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, id
 from Rattle.seedbed_typescript.specs.ClassGrowth enabled use heritage
 from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use alias
 from Rattle.seedbed_typescript.specs.TypeMemberGrowth enabled use type-body, members
-from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier
 use Rattle.seedbed_typescript.specs.TupleRules as tuple
 use Rattle.seedbed_typescript.specs.TypeDeclarations as t
 

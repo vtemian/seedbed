@@ -3,7 +3,7 @@ mod MappedHeadDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, IdentifierName, Expect, mark, close
 from Rattle.seedbed_typescript.specs.Prediction use Mapped, MappedKey, ContextName
-from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier
 from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls, bad-name, missing-in, constraint
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
 from Rattle.seedbed_typescript.specs.DocScan use ahead
