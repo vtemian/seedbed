@@ -390,7 +390,7 @@ impl<'a> Suite<'a> {
     }
 }
 
-fn record(best: Option<Issue>, priority: usize, result: Option<Span>) -> Option<Issue> {
+pub(super) fn record(best: Option<Issue>, priority: usize, result: Option<Span>) -> Option<Issue> {
     match result {
         Some(span) => earlier(best, Some(Issue { priority, span })),
         None => best,

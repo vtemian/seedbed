@@ -1,10 +1,142 @@
 import Proofs.TypeScript.JavaScript.ModuleSyntax
-import Spec.TypeScript.JavaScript.ModuleExamples
+import Spec.TypeScript.JavaScript.FlowExamples
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.full.javascript.checked
 
-open Spec.TypeScript
+open Spec.TypeScript check_stack check_view
+open Suite.Insts
+
+private theorem shared_result {e : Full.CheckEnv} {v : Full.Visit} {xs : Full.RankedChecks}
+    {f : Evaluator} (h : Implements e v xs f) :
+    f none ⦃ r => BestRel r (Full.firstIssue (xs.filterMap (Full.SyntaxCheck.issue e v))) ⦄ := by
+  apply WP.spec_mono (h Winner.none)
+  intro r found
+  rw [Full.runRanked_eq] at found
+  exact shared_winner found
+
+open parser.full.checked in
+private theorem flow_spec {src : Slice U8} {x : source_file.SourceFile} {h : Handle} {n : Full.Node}
+    (all : Complete (specSource src) x) (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (projection (specSource src) x).Path s fs)
+    (e : Full.CheckEnv) (bytes : e.src = specSource src) (kind : x.source_kind.spec = e.kind) :
+    flow src x h info s ⦃ r => BestRel r (Full.firstIssue (JavaScript.Checks.flow.filterMap
+      (Full.SyntaxCheck.issue e ⟨n, Full.CheckCursor.path fs⟩))) ⦄ := by
+  rw [flow]
+  apply WP.spec_bind (check.flow.check_control_flow_using src all node path e bytes kind)
+  intro control seen
+  apply WP.spec_bind (check.flow.check_switch_using src all node hdr e bytes kind
+    (Full.CheckCursor.path fs))
+  intro duplicate dup
+  apply WP.spec_bind (check.flow.check_throw_using all node hdr e (Full.CheckCursor.path fs))
+  intro line br
+  let v : Full.Visit := ⟨n, Full.CheckCursor.path fs⟩
+  have unboundBreak := @record_slot e v UNBOUND_BREAK Full.JumpCheck.unboundBreak _
+    (by unfold UNBOUND_BREAK; exact Full.JumpCheck.unboundBreak_index) seen.jumps.unboundBreak
+  have unboundContinue := @record_slot e v UNBOUND_CONTINUE Full.JumpCheck.unboundContinue _
+    (by unfold UNBOUND_CONTINUE; exact Full.JumpCheck.unboundContinue_index) seen.jumps.unboundContinue
+  have cross := @record_slot e v CROSS_FUNCTION Full.JumpCheck.crossing _
+    (by unfold CROSS_FUNCTION; exact Full.JumpCheck.crossing_index) seen.jumps.crossing
+  have breakTarget := @record_slot e v BREAK_TARGET Full.JumpCheck.breakTarget _
+    (by unfold BREAK_TARGET; exact Full.JumpCheck.breakTarget_index) seen.jumps.breakTarget
+  have continueTarget := @record_slot e v CONTINUE_TARGET Full.JumpCheck.continueTarget _
+    (by unfold CONTINUE_TARGET; exact Full.JumpCheck.continueTarget_index) seen.jumps.continueTarget
+  have second := @record_slot e v DUPLICATE_DEFAULT Full.AbruptCheck.duplicate _
+    (by unfold DUPLICATE_DEFAULT; exact Full.AbruptCheck.duplicate_index) dup
+  have splitThrow := @record_slot e v THROW_LINE_BREAK Full.AbruptCheck.lineBreak _
+    (by unfold THROW_LINE_BREAK; exact Full.AbruptCheck.lineBreak_index) br
+  have top := @record_slot e v RETURN_OUTSIDE Full.AbruptCheck.outside _
+    (by unfold RETURN_OUTSIDE; exact Full.AbruptCheck.outside_index) seen.returns.outer
+  have block := @record_slot e v STATIC_RETURN Full.AbruptCheck.inStatic _
+    (by unfold STATIC_RETURN; exact Full.AbruptCheck.static_index) seen.returns.block
+  have result := shared_result (unboundBreak.append (unboundContinue.append
+    (cross.append (breakTarget.append (continueTarget.append (second.append
+      (splitThrow.append (top.append block))))))))
+  rw [show UNBOUND_BREAK.val = 8 by unfold UNBOUND_BREAK; rfl,
+    show UNBOUND_CONTINUE.val = 9 by unfold UNBOUND_CONTINUE; rfl,
+    show CROSS_FUNCTION.val = 10 by unfold CROSS_FUNCTION; rfl,
+    show BREAK_TARGET.val = 12 by unfold BREAK_TARGET; rfl,
+    show CONTINUE_TARGET.val = 13 by unfold CONTINUE_TARGET; rfl,
+    show DUPLICATE_DEFAULT.val = 14 by unfold DUPLICATE_DEFAULT; rfl,
+    show THROW_LINE_BREAK.val = 15 by unfold THROW_LINE_BREAK; rfl,
+    show RETURN_OUTSIDE.val = 16 by unfold RETURN_OUTSIDE; rfl,
+    show STATIC_RETURN.val = 17 by unfold STATIC_RETURN; rfl] at result
+  exact result
+
+private theorem single (hit : Full.Best) : Full.firstIssue hit.toList = hit := by
+  cases hit <;> rfl
+
+private theorem record_shared {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
+    {c : Full.SyntaxCheck} {s : Option text.Span} {best : Option Issue} {b : Full.Best}
+    (index : Full.syntaxChecks[p.val]? = some c) (found : s.map specSpan = c.run env v)
+    (prior : BestRel best b) :
+    parser.full.checked.record best p s ⦃ r =>
+      BestRel r (Full.earlier b (Full.SyntaxCheck.issue env v (c, p.val))) ⦄ := by
+  cases s with
+  | none =>
+    simp only [Full.SyntaxCheck.issue, ← found, Option.map_none, Full.earlier_none]
+    exact (WP.spec_ok _).mpr prior
+  | some span =>
+    exact earlier_for_spec prior (shared_winner (Winner.hit index found.symm))
+
+private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
+  ⟨Seedbed_typescriptParserFullCheck_stackView.next ⟨src, x⟩,
+   Seedbed_typescriptParserFullCheck_stackView.visit ⟨src, x⟩⟩
+
+private theorem sound {src : Slice U8} {x : source.SourceFile}
+    (all : Complete (specSource src) x.storage) (e : Full.CheckEnv)
+    (bytes : e.src = specSource src) (kind : x.storage.source_kind.spec = e.kind) :
+    Sound (ops src x) (projection (specSource src) x.storage)
+      (JavaScript.Checks.step e) (fun _ => True) JavaScript.checkAlternatives := by
+  constructor
+  · intro h n c xs node suffix
+    exact check_view.next_spec all node suffix
+  · intro h n s fs b a node path best _
+    change Seedbed_typescriptParserFullCheck_stackView.visit ⟨src, x⟩ h s b ⦃ r => BestRel r.best
+      (JavaScript.Checks.step e a ⟨n, Full.CheckCursor.path fs⟩) ∧ True ⦄
+    rw [Seedbed_typescriptParserFullCheck_stackView.visit]
+    apply WP.spec_bind (all.header node)
+    rintro _ ⟨info, rfl, hdr⟩
+    simp only [JavaScript.Checks.step, JavaScript.Checks.atVisit, Full.firstIssue_append, single]
+    apply WP.spec_bind (flow_spec all node hdr path e bytes kind)
+    intro control first
+    apply WP.spec_bind (check.jump.duplicate_in_scope_spec src all node path e bytes true)
+    intro label found
+    have recorded := record_shared (p := parser.full.checked.DUPLICATE_LABEL)
+      (c := Full.JumpCheck.duplicate)
+      (v := JavaScript.Checks.labelVisit ⟨n, Full.CheckCursor.path fs⟩) (env := e)
+      (by unfold parser.full.checked.DUPLICATE_LABEL; exact Full.JumpCheck.duplicate_index)
+      found first
+    rw [show parser.full.checked.DUPLICATE_LABEL.val = 11 by
+      unfold parser.full.checked.DUPLICATE_LABEL; rfl] at recorded
+    apply WP.spec_bind recorded
+    intro labeled withLabel
+    apply WP.spec_bind (module_syntax.issue_spec all node hdr (Full.CheckCursor.path fs))
+    intro decl second
+    apply WP.spec_bind (earlier_for_spec withLabel second)
+    intro candidate joint
+    apply WP.spec_bind (earlier_for_spec best joint)
+    intro r win
+    exact (WP.spec_ok _).mpr ⟨win, trivial⟩
+
+private theorem walk_spec (src : Slice U8) (x : source.SourceFile) (limit : Usize)
+    {kind : FileKind} {base : SourceType} {f : JavaScript.File} {tr : Initial.Derivation}
+    (valid : x.Valid (specSource src) kind base f tr) :
+    walk Seedbed_typescriptParserFullCheck_stackView ⟨src, x⟩ limit ⦃ r =>
+      PostFor JavaScript.checkAlternatives limit.val
+        ((JavaScript.tree (specSource src) f).visits [])
+        (JavaScript.Checks.check (JavaScript.Checks.env (specSource src) kind.spec base.spec)
+          (JavaScript.tree (specSource src) f)) r ⦄ := by
+  obtain ⟨loop, unroll, eq⟩ := walk_generates
+    Seedbed_typescriptParserFullCheck_stackView ⟨src, x⟩ limit
+  have schema : x.storage.source_kind.spec =
+      (JavaScript.Checks.env (specSource src) kind.spec base.spec).kind := by
+    rw [valid.schema, JavaScript.Checks.env, ← valid.mode]
+    cases x.storage.parser.mode <;> rfl
+  rw [eq, ← JavaScript.Checks.cursor]
+  exact walk_for_spec unroll (sound (x := x) (complete (specSource src) x.storage) _ rfl schema)
+    trivial valid.root
 
 abbrev ReadOutput := core.result.Result source.SourceFile Error
 
@@ -15,9 +147,9 @@ def ReadPost (src : Slice U8) (kind : FileKind) (base : SourceType) (depth limit
     JavaScript.parse (specSource src) kind.spec base.spec depth.val = .hit f stop tr ∧
       ∃ v ∈ (JavaScript.tree (specSource src) f).visits [], limit.val < v.path.length
   | .Err (.Violation issue) => ∃ i, issue.RelFor JavaScript.checkAlternatives i ∧
-    JavaScript.ModuleSyntax.read (specSource src) kind.spec base.spec depth.val = .violation i
+    JavaScript.read (specSource src) kind.spec base.spec depth.val = .violation i
   | .Ok x => ∃ f tr,
-    JavaScript.ModuleSyntax.read (specSource src) kind.spec base.spec depth.val =
+    JavaScript.read (specSource src) kind.spec base.spec depth.val =
       .hit f (specSource src).length tr ∧ x.Valid (specSource src) kind base f tr
 
 theorem javascript_read_spec (src : Slice U8) (kind : FileKind) (base : SourceType)
@@ -30,10 +162,11 @@ theorem javascript_read_spec (src : Slice U8) (kind : FileKind) (base : SourceTy
   | Err error => exact (WP.spec_ok _).mpr post
   | Ok x =>
     obtain ⟨f, tr, hit, valid⟩ := post
-    apply WP.spec_bind (module_syntax.javascript_module_run_spec src x limit _ valid.tree)
+    apply WP.spec_bind (walk_spec src x limit valid)
     rintro (best | ⟨⟩) good
     · obtain ⟨win, _⟩ := good
-      cases found : JavaScript.ModuleSyntax.check (JavaScript.tree (specSource src) f) with
+      cases found : JavaScript.Checks.check (JavaScript.Checks.env (specSource src) kind.spec base.spec)
+          (JavaScript.tree (specSource src) f) with
       | none =>
         rw [found] at win
         cases win
@@ -69,16 +202,20 @@ theorem javascript_import_type_spec (src : Slice U8)
       (∃ i, r = .Err (.Violation i) ∧ specSpan i.span = ⟨0, 22⟩ ∧ i.priority.val = 352) ∨
       (r = .Err (.File (.Parse .TooLarge)) ∧
         source.SourcePost src .Js .Module 128#usize (.Err (.Parse .TooLarge))) ⦄ := by
-  obtain ⟨f, stop, tr, i, hit, later, span, priority, fits⟩ := JavaScript.ModuleExamples.import_result
-  rw [← bytes] at hit later fits
+  obtain ⟨f, stop, tr, _, hit, _, _, _, fits⟩ := JavaScript.ModuleExamples.import_result
+  rw [← bytes] at hit fits
+  have later : JavaScript.ModuleExamples.shape (JavaScript.read (specSource src) .js .module 128) =
+      .violation .import_clause "type" ⟨0, 22⟩ 352 := by
+    rw [bytes]
+    exact JavaScript.FlowExamples.import_type
   apply WP.spec_mono (javascript_read_spec src .Js .Module 128#usize 3#usize h32)
   intro r post
   cases r with
   | Ok x =>
     obtain ⟨_, _, accepted, _⟩ := post
-    change JavaScript.ModuleSyntax.read (specSource src) .js .module 128 = .hit _ _ _ at accepted
-    rw [later] at accepted
-    cases accepted
+    change JavaScript.read (specSource src) .js .module 128 = .hit _ _ _ at accepted
+    rw [accepted] at later
+    cases later
   | Err why =>
     cases why with
     | File error =>
@@ -92,9 +229,9 @@ theorem javascript_import_type_spec (src : Slice U8)
       exact False.elim (Nat.not_lt_of_le (fits v member) large)
     | Violation issue =>
       obtain ⟨j, rel, result⟩ := post
-      change JavaScript.ModuleSyntax.read (specSource src) .js .module 128 = .violation j at result
-      rw [later] at result
-      cases result
+      change JavaScript.read (specSource src) .js .module 128 = .violation j at result
+      rw [result] at later
+      obtain ⟨_, _, span, priority⟩ := JavaScript.ModuleExamples.Outcome.violation.inj later
       exact .inl ⟨issue, rfl, rel.span.trans span, rel.priority.trans priority⟩
 
 end seedbed_typescript.parser.full.javascript.checked

@@ -1,0 +1,99 @@
+import Spec.TypeScript.Full.CheckJumpRank
+import Spec.TypeScript.JavaScript.ModuleSyntax
+
+namespace Spec.TypeScript.JavaScript
+
+namespace Checks
+
+def env (src : Source) (kind : FileKind) (base : SourceType) : Full.CheckEnv :=
+  let dialect := match kind.scannerMode with
+    | .ts => TypeScript.FileKind.ts
+    | .tsx => TypeScript.FileKind.tsx
+  ⟨src, dialect, kind.sourceType base == .module, none⟩
+
+theorem mode (src : Source) (kind : FileKind) (base : SourceType) :
+    (env src kind base).kind.mode = kind.scannerMode := by
+  cases kind <;> rfl
+
+theorem external (src : Source) (kind : FileKind) (base : SourceType) :
+    (env src kind base).externalModule = true ↔ kind.sourceType base = .module := by
+  simp only [env, beq_iff_eq]
+
+def active : Full.CheckMask
+  | .control_flow, name =>
+    ["unbound_break", "unbound_continue", "cross_function", "return_outside", "static_return"].contains name
+  | .labels, name => name == "break_target" || name == "continue_target"
+  | .switch, name => name == "duplicate_default"
+  | .throw, name => name == "line_break"
+  | _, _ => false
+
+open Full.JumpCheck Full.AbruptCheck in
+def flow : Full.RankedChecks :=
+  [(unboundBreak, 8), (unboundContinue, 9), (crossing, 10),
+   (breakTarget, 12), (continueTarget, 13),
+   (Full.AbruptCheck.duplicate, 14), (lineBreak, 15), (outside, 16), (inStatic, 17)]
+
+open Full.JumpCheck Full.AbruptCheck in
+theorem flow_exact : Full.rankedChecks active = flow := by
+  rw [Full.ranked_at active (positions := [8, 9, 10, 12, 13, 14, 15, 16, 17]) (by decide +kernel)]
+  simp only [flow, List.filterMap_cons, Full.indexedCheck, unboundBreak_index,
+    unboundContinue_index, crossing_index, breakTarget_index, continueTarget_index,
+    Full.AbruptCheck.duplicate_index, lineBreak_index, outside_index, static_index,
+    Option.map_some, List.filterMap_nil]
+
+def labelVisit (v : Full.Visit) : Full.Visit :=
+  {v with path := v.path.takeWhile fun a => !a.parent.kind.jumpBoundary}
+
+theorem label_reset (n : Full.Node) (a : Full.Ancestor) (path : List Full.Ancestor)
+    (h : a.parent.kind.jumpBoundary = true) :
+    labelVisit ⟨n, a :: path⟩ = ⟨n, []⟩ := by
+  simp [labelVisit, h]
+
+def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
+  flow.filterMap (Full.SyntaxCheck.issue e v) ++
+    (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
+    (ModuleSyntax.atVisit v).toList
+
+def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=
+  (root.visits []).flatMap (atVisit e)
+
+def check (e : Full.CheckEnv) (root : Full.Node) : Full.Best :=
+  Full.firstIssue (candidates e root)
+
+theorem clean (e : Full.CheckEnv) (root : Full.Node) :
+    check e root = none ↔ ∀ v ∈ root.visits [], atVisit e v = [] := by
+  rw [check, Full.firstIssue_none, candidates, List.flatMap_eq_nil_iff]
+
+theorem minimum {e : Full.CheckEnv} {root : Full.Node} {issue : Full.SyntaxIssue}
+    (hit : check e root = some issue) :
+    (∃ v ∈ root.visits [], issue ∈ atVisit e v) ∧
+      (∀ v ∈ root.visits [], ∀ i ∈ atVisit e v, issue.noLater i) ∧
+      ∃ before after, candidates e root = before ++ issue :: after ∧
+        ∀ x ∈ before, ¬ x.noLater issue := by
+  obtain ⟨before, after, shape, prior, least⟩ := Full.firstIssue_stable hit
+  exact ⟨List.mem_flatMap.mp (Full.firstIssue_some hit).1,
+    fun v hv i hi => least i (List.mem_flatMap.mpr ⟨v, hv, hi⟩),
+    before, after, shape, prior⟩
+
+def step (e : Full.CheckEnv) (best : Full.Best) (v : Full.Visit) : Full.Best :=
+  Full.earlier best (Full.firstIssue (atVisit e v))
+
+theorem cursor (e : Full.CheckEnv) (root : Full.Node) :
+    Full.CheckCursor.run (step e) [] (.enter root) none = check e root := by
+  rw [Full.CheckCursor.run_eq, Full.Visit.reduce_eq]
+  change (Full.Visit.walk [⟨root, []⟩]).foldl (step e) none = _
+  rw [Full.Visit.walk_singleton]
+  calc
+    _ = (candidates e root).foldl Full.recordIssue none := by
+      rw [candidates, List.foldl_flatMap]
+      simp only [Full.fold_issues]
+      rfl
+    _ = _ := Full.fold_issues _ none
+
+end Checks
+
+def read (src : Source) (kind : FileKind) (base : SourceType) (depth : Nat) : CheckedReply :=
+  finishChecked (fun f => Checks.check (Checks.env src kind base) (tree src f))
+    (parse src kind base depth)
+
+end Spec.TypeScript.JavaScript

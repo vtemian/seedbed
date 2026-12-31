@@ -49,7 +49,7 @@ fn specifier(file: &source_file::SourceFile, node: Handle, tag: Tag) -> usize {
     }
 }
 
-fn issue(file: &source_file::SourceFile, node: Handle, info: &Header) -> Option<Issue> {
+pub(super) fn issue(file: &source_file::SourceFile, node: Handle, info: &Header) -> Option<Issue> {
     let priority = if type_only(file, node, info.tag) {
         declaration(file, node, info.tag)
     } else if marked(file, node, info.tag) {
