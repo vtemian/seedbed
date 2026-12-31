@@ -39,6 +39,9 @@ frame-compose x y =
 abbrev pub Step : Type 0
 Step = Result ⊤ Diagnostic
 
+abbrev pub Continue : Type 0
+Continue = Result Bool Diagnostic
+
 abbrev pub mark : Parser → Mark
 mark p = record { start = p.token.start; first = length p.nodes }
 
