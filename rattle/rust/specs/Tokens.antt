@@ -5,6 +5,11 @@ abbrev pub ModuleStart : ℕ → ℕ → ℕ → Type 0
 ModuleStart scope first next =
     scope ≡ 0 × ((first ≡ 44) ⊎ (first ≡ 58 × next ≡ 44))
 
+abbrev pub BoundEnd : ℕ → Type 0
+BoundEnd k =
+    (k ≡ 60) ⊎ (k ≡ 77) ⊎ (k ≡ 79) ⊎ (k ≡ 80) ⊎ (k ≡ 81) ⊎ (k ≡ 82) ⊎
+    (k ≡ 83) ⊎ (k ≡ 95) ⊎ (k ≡ 104) ⊎ (k ≡ 105) ⊎ (k ≡ 106) ⊎ (k ≡ 107)
+
 pub data Run : List Token → ℕ → Type 0 where
     empty : Run [] 0
     append : {xs : List Token} {i : ℕ} {t : Token} →

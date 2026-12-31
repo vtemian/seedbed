@@ -96,8 +96,8 @@ Every successful `parse_checked` result satisfies the
 [structural tree predicate](specs/Tree.antt). The totality contracts include
 diagnostic returns such as depth exhaustion. They assume adequate machine
 stack and heap. The comparison with rustc 1.96.0 tests Rust 2024 examples.
-Full grammar equivalence remains open. For example, rustc accepts
-`trait X<T: > {}` and this parser currently rejects it.
+Full grammar equivalence remains open. For example, the parser accepts
+`fn f(){ if let x=a || b {} }` and rustc rejects it.
 
 ## Let expressions in conditions
 
