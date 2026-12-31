@@ -19,6 +19,7 @@ ghost { use Rattle.seedbed_python.specs.CheckPrefix as check_prefix };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
+ghost { use Rattle.seedbed_python.specs.DigitCheck as digit_check };
 ghost { use Rattle.seedbed_python.specs.DigitSpan as digit_span };
 ghost { use Rattle.seedbed_python.specs.EscapeCheck as escape_check };
 ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
@@ -1056,6 +1057,7 @@ fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
         ]
     }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures digits { result ≡ digit_check.run source.now tokens.now }
 {
     let mut index = 0;
     while index < tokens.len() {

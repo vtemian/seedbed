@@ -1,7 +1,9 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.core.specs.Text.Char use is_ascii_digit
 from Rattle.seedbed_python.types use
-    token-Token as Token, error-ParseError as Error, Number, InvalidSyntax, TooDeep, TooLarge
+    token-Token as Token, error-ParseError as Error, Number, InvalidSyntax, TooDeep, TooLarge,
+    Comment, ByteOrderMark, NonLogicalNewline
+from Rattle.seedbed_python.specs.DigitCheck use run, failure, success
 from Rattle.seedbed_python.specs.IntDigits use count, short_span, TooLong, Valid, First
 from Rattle.seedbed_python.specs.CheckResult use
     Out, Rejected, SyntaxOnly, Oversized, digit_rejection, follow
@@ -9,6 +11,7 @@ from RattleGenerated.Prelude use
     List, ℕ, Ok, Err, true, refl, inl, ◌≡◌, ◌≤◌, ◌<◌
 from native.List use replicate, get_or, get_or-replicate
 from std.List use [], ◌∷◌
+from std.Path use sym
 
 abbrev ones : ℕ → List ℕ
 ones n = replicate n 49
@@ -49,3 +52,18 @@ other_errors = (λ h. h, λ h. h)
 pub priority : (i j : ℕ) →
     follow (Err (InvalidSyntax i)) (Err (InvalidSyntax j)) ≡ Err (InvalidSyntax i)
 priority i j = refl
+
+abbrev sample : ℕ → List Token
+sample n = [ record (number n) { kind = ByteOrderMark }, record (number n) { kind = Comment },
+             number n, record (number n) { kind = NonLogicalNewline } ]
+
+pub excess : (n : ℕ) → 4300 < n → run (ones n) (sample n) ≡ Err (InvalidSyntax 0)
+excess n over =
+    let w = long n over in
+    let bad : TooLong (ones n) (number n) = grind only (w.2, w.3, w.4) in
+    sym (failure (ones n) (sample n) (InvalidSyntax 0)
+      (2, number n, grind, refl, λ j low t seen hit. absurd (grind only (low, seen, hit.0)), bad, refl))
+
+pub boundary : run (ones 4300) (sample 4300) ≡ Ok tt
+boundary = sym (success (ones 4300) (sample 4300)
+    (λ j low t seen hit. absurd (grind only (low, seen, hit.0, hit, at_limit))))
