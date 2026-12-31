@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, refl, ◌≡◌
+mod InferGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+from Rattle.seedbed_typescript.specs.OperandRules cap use Infer, infer-name, infer-constraint, infer-finish, InferCalls
+from Rattle.seedbed_typescript.specs.InferProduction cap use Name, identify
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.InferConstraint cap as bound
+
+pub data Match (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing : {p b : Parser} {e : Diagnostic} → Expected ts.type_infer a p (Ok tt) →
+        Name p b (Err e) → Match mode a b (Err e)
+    rejected : {p q b : Parser} {e : Diagnostic} → Expected ts.type_infer a p (Ok tt) →
+        Name p q (Ok tt) → bound.Match mode q b (Err e) → Match mode a b (Err e)
+    named : {p q x b : Parser} → Expected ts.type_infer a p (Ok tt) →
+        Name p q (Ok tt) → bound.Match mode q x (Ok tt) →
+        b ≡ close (mark a) ts.type_inferNode (close (mark p) ts.type_inferParam x) → Match mode a b (Ok tt)
+
+abbrev pub calls : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → Calls
+calls (missing _ _) = empty
+calls (rejected _ _ h) = bound.calls h
+calls (named _ _ h _) = bound.calls h
+
+pub starts : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → a.token.kind ≡ ts.type_infer
+starts {a = a} (missing {p} k _) = ((expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 k).0
+starts {a = a} (rejected {p} k _ _) = ((expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 k).0
+starts {a = a} (named {p} k _ _ _) = ((expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 k).0
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : Infer mode a b r) →
+    (h : Match mode a b r) × calls h ≡ InferCalls d
+extract {a = a} (infer-name {p} k s bad) =
+    (missing {p = p} ((expect {k = 140} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (identify {a = a} s bad), refl)
+extract {a = a} (infer-constraint {p} k s name d) =
+    let h = bound.extract d in
+    (rejected {p = p} ((expect {k = 140} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (identify {a = a} s name) h.0, h.1)
+extract {a = a} (infer-finish {p} k s name d end) =
+    let h = bound.extract d in
+    (named {p = p} ((expect {k = 140} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (identify {a = a} s name) h.0 end, h.1)
+
+pub restore : {mode : Bool} {a b : Parser} {r : Step} → (h : Match mode a b r) →
+    (d : Infer mode a b r) × InferCalls d ≡ calls h
+restore {a = a} (missing {p} k name) =
+    let step = (expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 k in
+    (infer-name step.0 step.1 name.0, refl)
+restore {a = a} (rejected {p} k name h) =
+    let step = (expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 k in
+    let d = bound.restore h in
+    (infer-constraint step.0 step.1 name.0 d.0, d.1)
+restore {a = a} (named {p} k name h end) =
+    let step = (expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 k in
+    let d = bound.restore h in
+    (infer-finish step.0 step.1 name.0 d.0 end, d.1)

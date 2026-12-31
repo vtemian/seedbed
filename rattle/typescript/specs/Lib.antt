@@ -19,6 +19,8 @@ pub mod InferBoundResult
 pub mod InferConstraint
 pub mod InferConstraintResult
 pub mod InferProduction
+pub mod InferGrammar
+pub mod InferGrammarResult
 pub mod InferResult
 pub mod InferSite
 pub mod PostfixProduction
