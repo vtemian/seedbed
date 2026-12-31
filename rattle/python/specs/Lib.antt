@@ -103,6 +103,7 @@ pub mod MatchShapes
 pub mod Memo
 pub mod MemoCorrect
 pub mod MemoExamples
+pub mod MixedCheck
 pub mod NameFile
 pub mod Names
 pub mod NameToken

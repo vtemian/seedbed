@@ -22,6 +22,7 @@ ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
+ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
@@ -484,21 +485,27 @@ fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix
 }
 
 #[total]
-fn is_string_start(kind: TokenKind) -> bool {
+fn is_string_start(kind: TokenKind) -> bool
+    ensures starts { result ≡ mixed_check.starts kind }
+{
     PartialEq::eq(&kind, &TokenKind::String)
         || PartialEq::eq(&kind, &TokenKind::FstringStart)
         || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
 #[total]
-fn is_string_end(kind: TokenKind) -> bool {
+fn is_string_end(kind: TokenKind) -> bool
+    ensures ends { result ≡ mixed_check.ends kind }
+{
     PartialEq::eq(&kind, &TokenKind::String)
         || PartialEq::eq(&kind, &TokenKind::FstringEnd)
         || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 
 #[total]
-fn is_bytes_literal(source: &[u8], tok: Token) -> bool {
+fn is_bytes_literal(source: &[u8], tok: Token) -> bool
+    ensures literal { result ≡ mixed_check.literal source.now tok }
+{
     PartialEq::eq(&tok.kind, &TokenKind::String)
         && string_prefix(source, tok.range.start, tok.range.end).bytes
 }
@@ -506,6 +513,7 @@ fn is_bytes_literal(source: &[u8], tok: Token) -> bool {
 #[total]
 fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures step { result ≡ mixed_check.step source.now tok run }
 {
     if !is_significant(tok.kind) {
         return Ok(run);
@@ -523,6 +531,7 @@ fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError>
 #[total]
 fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures mixed { result ≡ mixed_check.run source.now tokens.now }
 {
     let mut run = Run {
         open: false,
