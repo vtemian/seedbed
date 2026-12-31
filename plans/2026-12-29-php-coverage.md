@@ -114,6 +114,15 @@ token of its own. Only a first label of exactly nine bytes that spells
 The name reader treats an unqualified keyword as a simple label. The
 script scanner still needs to classify it according to context.
 
+Run `make php-names PHP_CLI=/path/to/php` with 64-bit PHP 8.5.3 to
+compare all three readers. PHP emits the input bytes, start, token kind
+and end. Rust checks each row before forwarding it to Lean. The target
+adds four nullsafe property cases to the probes above, for 132,627 raw
+and 70,687 parse comparisons. In `$x?->if\Then` the property ends at
+`if`. Parse mode runs only for complete names, properties and variables.
+On Spark, `php-aebc56-np02` also checked that both readers of the rows
+reject a changed kind or end and that Lean rejects a truncated run.
+
 `parse_full_derivation` connects every success of the translated initial
 parser to the full grammar. It decodes the Rust rows and expands the initial
 tree into numbered productions, preserving operator grouping. The resulting
