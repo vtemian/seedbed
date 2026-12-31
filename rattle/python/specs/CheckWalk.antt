@@ -1,14 +1,44 @@
 from Prim.Native.Nat use suc
 from Rattle.seedbed_python.types use
-    token-Token as Token, check-Bang as Bang, error-ParseError as Error, Exclamation
+    token-Token as Token, check-Bang as Bang, error-ParseError as Error, Exclamation,
+    token-TokenKind as Kind, check-Run as Run, String, Name, InvalidSyntax
 from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.CheckResult use Out, follow, Rejected, reject_if
+from Rattle.seedbed_python.specs.CheckPrefix use read as read_prefix
+use Rattle.seedbed_python.specs.MixedCheck as mixed
 use Rattle.seedbed_python.specs.ConversionCheck as conversions
-from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, length, false, ◌≡◌, ◌≤◌, ◌+◌
+from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, length, false, refl, ◌≡◌, ◌≤◌, ◌+◌
+from std.List use [], ◌∷◌, filter_map
 from native.List use drop, get_elem?
 use Rattle.seedbed_python.specs.TokenScan as tokens
 pub from Rattle.seedbed_python.specs.TokenScan use token_at
 
+abbrev pub Quiet : Kind → Bang → Run → Type 0
+Quiet k b r = (b.waiting ≡ false) × ¬ (k ≡ Exclamation) ×
+    (r.«open» ≡ false) × (r.bytes ≡ false) × (mixed.ends k ≡ false) × ¬ (k ≡ String)
+
 mod _ (s : List ℕ) (ts : List Token) where
+  abbrev pub early : Out
+  early = follow (mixed.run s ts) (conversions.run s ts)
+
+  abbrev pub Priority : Out → Type 0
+  Priority out = (e : Error) → early ≡ Err e → out ≡ Err e
+
+  pub mixed_first : (out : Out) → Priority out → mixed.Invalid s ts →
+      (out ≡ mixed.run s ts) × Rejected out
+  mixed_first out priority bad =
+      let issue = reject_if (mixed.Invalid s ts) (mixed.run s ts) (mixed.complete s ts).0 bad in
+      let err = priority (InvalidSyntax issue.0) (grind only issue.1) in
+      (grind only (err, issue.1), (issue.0, err))
+
+  pub conversion_next : (out : Out) → Priority out → ¬ mixed.Invalid s ts → conversions.Invalid s ts →
+      (out ≡ conversions.run s ts) × Rejected out
+  conversion_next out priority clear bad =
+      let ok = (mixed.complete s ts).0.0.1 clear in
+      let issue = reject_if (conversions.Invalid s ts) (conversions.run s ts) (conversions.result s ts) bad in
+      let err = priority (InvalidSyntax issue.0) (grind only (ok, issue.1)) in
+      (grind only (err, issue.1), (issue.0, err))
+
   abbrev pub Conversion : ℕ → Bang → Type 0
   Conversion = tokens.Walk (conversions.advance s) (conversions.finish s) conversions.idle ts
 
@@ -43,3 +73,40 @@ mod _ (s : List ℕ) (ts : List Token) where
   pub accepted : (i : ℕ) (b : Bang) → Conversion i b → length ts ≤ i → b.waiting ≡ false →
       conversions.run s ts ≡ Ok tt
   accepted i b h exit clear = grind only (done i b h exit, clear)
+
+  abbrev pub Stream : ℕ → Bang → Run → Type 0
+  Stream i b r = Conversion i b × mixed.Walk s ts i r
+
+  pub stream_begin : Stream 0 conversions.idle mixed.idle
+  stream_begin = (begin, tokens.begin (mixed.advance s) mixed.finish mixed.idle ts)
+
+  pub stream_skip : (i : ℕ) (b : Bang) (r : Run) (t : Token) (j : ℕ) →
+      Stream i b r → get_elem? ts i ≡ Some t → Quiet t.kind b r → j ≡ i + 1 → Stream j b r
+  stream_skip i b r t j h seen quiet inc =
+      let same : mixed.step s t r ≡ Ok r = grind only (quiet.2, quiet.3, quiet.4, quiet.5) in
+      (skip i b t j h.0 seen (quiet.0, quiet.1) inc,
+       tokens.more (mixed.advance s) mixed.finish mixed.idle ts i r t j r h.1 seen same inc)
+
+  pub stream_more : (i : ℕ) (b : Bang) (r : Run) (t : Token) (j : ℕ) (after : Bang) (strings : Run) →
+      Stream i b r → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Ok after →
+      mixed.step s t r ≡ Ok strings → j ≡ i + 1 → Stream j after strings
+  stream_more i b r t j after strings h seen a c inc =
+      (more i b t j after h.0 seen a inc,
+       tokens.more (mixed.advance s) mixed.finish mixed.idle ts i r t j strings h.1 seen c inc)
+
+  pub unmixed : (i : ℕ) (r : Run) → mixed.Walk s ts i r → length ts ≤ i → Ok tt ≡ mixed.run s ts
+  unmixed = tokens.done (mixed.advance s) mixed.finish mixed.idle ts
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev source : List ℕ
+source = [ 33, 120, 32, 98, 39, 39, 32, 39, 39 ]
+
+abbrev competing : List Token
+competing = [ tok Exclamation 0 1, tok Name 1 2, tok String 3 6, tok String 7 9 ]
+
+pub precedence : (out : Out) → Priority source competing out →
+    (conversions.run source competing ≡ Err (InvalidSyntax 1)) × out ≡ Err (InvalidSyntax 7)
+unfolding tokens.scan read_prefix filter_map
+precedence out priority = (refl, priority (InvalidSyntax 7) refl)

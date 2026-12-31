@@ -751,7 +751,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-stream_needed-returns{branch}-clause-model known ="))
         self.assertIn("known.stream_needed.ensures.model", proof)
         self.assertIn("known.stream_needed.ensures.digit_limit", proof)
-        self.assertIn("check_walk.Conversion now.source.now now.tokens.now now.index now.bang ×\n"
+        self.assertIn("check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run ×\n"
                       "      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry;",
                       invariants)
         for role, step in (("init", "begin"), ("preserved", "skip"), ("preserved-2", "more")):
@@ -759,12 +759,12 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(head))
             body = proof.split(head, 1)[1].split("\n\n", 1)[0]
             native, linked = body.split(f"{step}_stream known.args.source.now")
-            self.assertIn(f"check_walk.{step} known.args.source.now", native)
+            self.assertIn(f"check_walk.stream_{step} known.args.source.now", native)
             if role != "init":
                 self.assertIn("known.loop-index.invariant.3", native)
                 self.assertIn("known.loop-index.invariant.4", linked)
         for branch in ("-then-no_alias", ""):
-            for label, slot in (("conversion", 3), ("model", 4)):
+            for label, slot in (("conversion", "3.0"), ("mixed", "3.1"), ("model", "4")):
                 head = f"\ncheck-check_stream-returns{branch}-clause-{label} known "
                 self.assertEqual(1, proof.count(head))
                 body = proof.split(head, 1)[1].split("\n\n", 1)[0]

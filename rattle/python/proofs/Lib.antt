@@ -190,6 +190,7 @@ from Rattle.seedbed_python.crate.needs use
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
+    check-check_stream-returns-then-no_alias-clause-mixed-goal, check-check_stream-returns-clause-mixed-goal,
     check-check_mixed_bytes-loop-index-init-goal, check-check_mixed_bytes-loop-index-preserved-goal,
     check-check_mixed_bytes-returns-in_err-run-clause-mixed-goal, check-check_mixed_bytes-returns-clause-mixed-goal,
     check-check_conversions-loop-index-init-goal, check-check_conversions-loop-index-preserved-goal,
@@ -525,35 +526,49 @@ check-scan_digits-loop-pos-preserved known = grind
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =
     (grind default_tactic, grind default_tactic, grind default_tactic,
-     check_walk.begin known.args.source.now known.args.tokens.now)
+     check_walk.stream_begin known.args.source.now known.args.tokens.now)
 
 pub check-check_stream-loop-index-preserved {𝓁} : check-check_stream-loop-index-preserved-goal {𝓁}
 check-check_stream-loop-index-preserved known =
     let short = skipped_span known.args.source.now known.element-tokens.value
         (known.stream_needed.ensures.digit_limit known.if-not-stream_needed.is) in
     (grind default_tactic, grind (default_tactic, short), grind default_tactic,
-     check_walk.skip known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+     check_walk.stream_skip known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.bang known.loop-index.run
         known.element-tokens.value known.index.result known.loop-index.invariant.3 known.element-tokens.is
         (known.stream_needed.ensures.quiet known.if-not-stream_needed.is) known.index.is)
 
 pub check-check_stream-loop-index-preserved-2 {𝓁} : check-check_stream-loop-index-preserved-2-goal {𝓁}
 check-check_stream-loop-index-preserved-2 known =
     (grind default_tactic, grind default_tactic, grind default_tactic,
-     check_walk.more known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
-        known.element-tokens.value known.index.result known.in_ok-bang.field-0
+     check_walk.stream_more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.bang known.loop-index.run
+        known.element-tokens.value known.index.result known.in_ok-bang.field-0 known.in_ok-run.field-0
         known.loop-index.invariant.3 known.element-tokens.is
-        (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is)) known.index.is)
+        (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is))
+        (grind only (known.mixed_step-run.ensures.step, known.in_ok-run.is)) known.index.is)
 
 pub check-check_stream-returns-then-no_alias-clause-conversion {𝓁} :
     check-check_stream-returns-then-no_alias-clause-conversion-goal {𝓁}
 check-check_stream-returns-then-no_alias-clause-conversion known ok =
     check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
-        known.loop-index.bang known.loop-index.invariant.3 (grind default_tactic) known.if-waiting.is
+        known.loop-index.bang known.loop-index.invariant.3.0 (grind default_tactic) known.if-waiting.is
 
 pub check-check_stream-returns-clause-conversion {𝓁} : check-check_stream-returns-clause-conversion-goal {𝓁}
 check-check_stream-returns-clause-conversion known ok =
     check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
-        known.loop-index.bang known.loop-index.invariant.3 (grind default_tactic) known.if-waiting.is
+        known.loop-index.bang known.loop-index.invariant.3.0 (grind default_tactic) known.if-waiting.is
+
+pub check-check_stream-returns-then-no_alias-clause-mixed {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-mixed-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-mixed known ok =
+    sym (check_walk.unmixed known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.run known.loop-index.invariant.3.1 (grind default_tactic))
+
+pub check-check_stream-returns-clause-mixed {𝓁} : check-check_stream-returns-clause-mixed-goal {𝓁}
+check-check_stream-returns-clause-mixed known ok =
+    sym (check_walk.unmixed known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.run known.loop-index.invariant.3.1 (grind default_tactic))
 
 pub check-check_mixed_bytes-loop-index-init {𝓁} : check-check_mixed_bytes-loop-index-init-goal {𝓁}
 check-check_mixed_bytes-loop-index-init known =

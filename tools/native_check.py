@@ -379,7 +379,7 @@ def stream_loop(target, paths):
         {need}
         {(chr(10) + " " * 8).join(passed)}
         known.index.is"""
-    native = "check_walk.Conversion now.source.now now.tokens.now now.index now.bang"
+    native = "check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run"
     linked = "WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry"
     loop_steps(target, "check_stream", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream",
