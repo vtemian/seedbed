@@ -248,8 +248,8 @@ SHEBANG.g3.2	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.
 IDENTIFIER_OR_KEYWORD.1	-	-	-	-
 IDENTIFIER_OR_KEYWORD.g1.1	-	-	-	-
 IDENTIFIER_OR_KEYWORD.g1.2	-	-	-	-
-XID_Start.1	-	-	-	-
-XID_Continue.1	-	-	-	-
+XID_Start.1	Spec.Rust.xidStart	-	-	-
+XID_Continue.1	Spec.Rust.xidContinue	-	-	-
 RAW_IDENTIFIER.1	-	-	-	-
 NON_KEYWORD_IDENTIFIER.1	-	-	-	-
 IDENTIFIER.1	-	-	-	-
