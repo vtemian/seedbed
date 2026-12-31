@@ -95,8 +95,8 @@ parse_type_parameters	composition	derivation=Links.GenericList,compiler=GenericA
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run,choice=ArgumentResult.Result,grammar=PhraseResult.TypeArguments	TypeArgumentDriver.total
 function_type	composition	derivation=Links.FunctionProbe,grammar=FunctionLookaheadResult.Result	CallablePrediction.total
 alias_type	composition	derivation=Links.AliasType	TypeDriver.alias
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run,compiler=TypeResult.Meaning,choice=TypeProduction.Verified,nested=CallableResult.Result	TypeDriver.total
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive,compiler=TypeResult.Body	TypeExpressionDriver.total
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run,compiler=TypeResult.Meaning,choice=TypeProduction.Verified,nested=CallableResult.Result,transition=PhraseResult.TypeEntry	TypeDriver.total
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive,compiler=TypeResult.Body,grammar=ConditionalResult.Result	TypeExpressionDriver.total
 parse_union	composition	derivation=Unions.Union,compiler=UnionAgreement.Disjunction,choice=SeriesAgreement.Union,grammar=SeriesResult.Union,nested=SeriesGrammarResult.Union	UnionDriver.total
 parse_intersection	composition	derivation=Unions.Intersection,compiler=UnionAgreement.Conjunction,choice=SeriesAgreement.Intersection,grammar=SeriesResult.Intersection,nested=SeriesGrammarResult.Intersection	UnionDriver.intersection
 parse_constituent	composition	derivation=Unions.Constituent,choice=ConstituentAgreement.Meaning,grammar=SeriesResult.Constituent,nested=SeriesGrammarResult.Constituent	UnionDriver.constituent

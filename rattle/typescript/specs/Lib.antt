@@ -32,6 +32,9 @@ pub mod OperandResult
 pub mod BaseResult
 pub mod OperatorBranch
 pub mod ConditionalAgreement
+pub mod ConditionalGrammar
+pub mod ConditionalCorrespondence
+pub mod ConditionalResult
 pub mod ListAgreement
 pub mod ListDecision
 pub mod Operators
