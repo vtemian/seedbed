@@ -115,6 +115,10 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
         (arena : types.tree-Tree) → result ≡ Ok arena →
             digits.Valid source.now tokens.now (length tokens.now)
     }
+    ensures conversion {
+        (arena : types.tree-Tree) → result ≡ Ok arena →
+            conversion_check.run source.now tokens.now ≡ Ok tt
+    }
 {
     let (arena, scan) = parse_tracked(source, tokens)?;
     check_parsed(source, tokens, &arena, scan)?;
@@ -125,6 +129,7 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
 {
     check_parsed(source, tokens, arena, true)
 }
@@ -138,6 +143,7 @@ fn check_parsed(
 ) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
 {
     check_tokens(source, tokens)?;
     check_future_imports(source, arena)?;
@@ -152,6 +158,7 @@ fn check_parsed(
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
 {
     if let Ok(()) = check_stream(source, tokens) {
         return Ok(());
@@ -340,6 +347,7 @@ fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
 {
     check_mixed_bytes(source, tokens)?;
     check_conversions(source, tokens)?;
@@ -349,6 +357,7 @@ fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 
 #[total]
 fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool
+    ensures quiet { result ≡ false → bang.waiting ≡ false × ¬ (kind ≡ types.Exclamation) }
 {
     run.open
         || run.bytes
@@ -369,6 +378,7 @@ fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool
 #[total]
 fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool
     ensures digit_limit { result ≡ false → tok.kind ≡ types.Number → tok.range.end - tok.range.start ≤ 4300 }
+    ensures quiet { result ≡ false → bang.waiting ≡ false × ¬ (tok.kind ≡ types.Exclamation) }
 {
     if needs_check(tok.kind, run, bang) {
         return true;
@@ -383,6 +393,7 @@ fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
 {
     let mut run = Run {
         open: false,
@@ -1862,6 +1873,10 @@ pub fn parse_checked_owned(source: &[u8], tokens: Vec<Token>) -> Result<Tree, Pa
         (arena : types.tree-Tree) → result ≡ Ok arena →
             digits.Valid source.now tokens (length tokens)
     }
+    ensures conversion {
+        (arena : types.tree-Tree) → result ≡ Ok arena →
+            conversion_check.run source.now tokens ≡ Ok tt
+    }
 {
     let mut buffers = ParseBuffers::new();
     parse_checked_reusing(source, tokens, &mut buffers)
@@ -1883,6 +1898,10 @@ pub fn parse_checked_reusing(
     ensures digit_limit {
         (arena : types.tree-Tree) → result ≡ Ok arena →
             digits.Valid source.now tokens (length tokens)
+    }
+    ensures conversion {
+        (arena : types.tree-Tree) → result ≡ Ok arena →
+            conversion_check.run source.now tokens ≡ Ok tt
     }
 {
     let checked = check_tokens(source, &tokens);

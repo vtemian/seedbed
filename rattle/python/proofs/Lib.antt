@@ -181,7 +181,10 @@ from Rattle.seedbed_python.crate.needs use
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
     check-int_digits_step-returns-then-sub-le4300-goal,
-    check-check_stream-loop-index-preserved-goal,
+    check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
+    check-check_stream-loop-index-preserved-2-goal,
+    check-check_stream-returns-then-no_alias-clause-conversion-goal,
+    check-check_stream-returns-clause-conversion-goal,
     check-check_conversions-loop-index-init-goal, check-check_conversions-loop-index-preserved-goal,
     check-check_conversions-returns-in_err-bang-clause-conversion-goal,
     check-check_conversions-returns-then-waiting-clause-conversion-goal,
@@ -494,11 +497,38 @@ pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-pre
 unfolding count
 check-scan_digits-loop-pos-preserved known = grind
 
+pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
+check-check_stream-loop-index-init known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     check_walk.begin known.args.source.now known.args.tokens.now)
+
 pub check-check_stream-loop-index-preserved {𝓁} : check-check_stream-loop-index-preserved-goal {𝓁}
 check-check_stream-loop-index-preserved known =
     let short = skipped_span known.args.source.now known.element-tokens.value
         (known.stream_needed.ensures.digit_limit known.if-not-stream_needed.is) in
-    (grind default_tactic, grind (default_tactic, short), grind default_tactic)
+    (grind default_tactic, grind (default_tactic, short), grind default_tactic,
+     check_walk.skip known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+        known.element-tokens.value known.index.result known.loop-index.invariant.3 known.element-tokens.is
+        (known.stream_needed.ensures.quiet known.if-not-stream_needed.is) known.index.is)
+
+pub check-check_stream-loop-index-preserved-2 {𝓁} : check-check_stream-loop-index-preserved-2-goal {𝓁}
+check-check_stream-loop-index-preserved-2 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     check_walk.more known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+        known.element-tokens.value known.index.result known.in_ok-bang.field-0
+        known.loop-index.invariant.3 known.element-tokens.is
+        (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is)) known.index.is)
+
+pub check-check_stream-returns-then-no_alias-clause-conversion {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-conversion-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-conversion known ok =
+    check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant.3 (grind default_tactic) known.if-waiting.is
+
+pub check-check_stream-returns-clause-conversion {𝓁} : check-check_stream-returns-clause-conversion-goal {𝓁}
+check-check_stream-returns-clause-conversion known ok =
+    check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant.3 (grind default_tactic) known.if-waiting.is
 
 pub check-check_conversions-loop-index-init {𝓁} : check-check_conversions-loop-index-init-goal {𝓁}
 check-check_conversions-loop-index-init known =

@@ -374,13 +374,13 @@ def stream_loop(target, paths):
     passed = [step(f"in_ok-{name}", law, call) for name, law, call in calls]
     failed = [step(f"in_err-{name}", law, call) for name, law, call in calls]
     more = f"""more_stream {inputs} {state} known.index.result {at} known.in_ok-run.field-0 known.in_ok-bang.field-0
-        known.borrow-escape_token.new known.loop-index.invariant.3 {here}
+        known.borrow-escape_token.new known.loop-index.invariant.4 {here}
         {need}
         {(chr(10) + " " * 8).join(passed)}
         known.index.is"""
-    keep = "grind default_tactic, " * 3
-    loop_steps(target, "check_stream", ("× now.nest.depth ≤ now.index;", """× now.nest.depth ≤ now.index ×
-      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry;"""),
+    native = "check_walk.Conversion now.source.now now.tokens.now now.index now.bang"
+    linked = "WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry"
+    loop_steps(target, "check_stream", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream",
                 "from Rattle.seedbed_python.specs.StreamNeeds use Needs as NeedsAt",
                 "from Rattle.seedbed_python.specs.NoAlias use Clear as AliasChecked",
@@ -388,13 +388,19 @@ def stream_loop(target, paths):
                 "from Rattle.seedbed_python.specs.ConversionStep use Converted as ConvertedAt",
                 "from Rattle.seedbed_python.specs.NestSteps use Token as TokenAt",
                 "from Rattle.seedbed_python.specs.DigitStep use Stepped as SteppedAt"),
-               (("loop-index-init", f"({keep}begin_stream {inputs} _ (grind default_tactic))"),
-                ("loop-index-preserved-2", f"({keep}{more})")))
+               ())
     lib = target / "proofs/Lib.antt"
-    skip = "(grind default_tactic, grind (default_tactic, short), grind default_tactic)"
-    lib.write_text(link.replace_once(lib.read_text(), skip, f"""{skip[:-1]},
-      skip_stream {inputs} {state} known.index.result {at}
-        known.loop-index.invariant.3 {here} {need} known.index.is)"""))
+    text = lib.read_text()
+    skip = f"""skip_stream {inputs} {state} known.index.result {at}
+        known.loop-index.invariant.4 {here} {need} known.index.is"""
+    for role, proof in (("init", f"begin_stream {inputs} _ (grind default_tactic)"),
+                        ("preserved", skip), ("preserved-2", more)):
+        head = f"check-check_stream-loop-index-{role} known =\n"
+        body = text.split(head, 1)[1].split("\n\n", 1)[0].rstrip()
+        if not body.endswith(")"):
+            raise ValueError(f"expected a tuple for {head.strip()}")
+        text = link.replace_once(text, head + body, f"{head}{body[:-1]},\n     {proof})")
+    lib.write_text(text)
     faults = {
         "run": f"(inl {failed[0]})",
         "bang": f"(inr (_, {passed[0]}, inl {failed[1]}))",
@@ -415,7 +421,7 @@ def stream_loop(target, paths):
     paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "StreamLoop", "Finished", "end_stream", tuple(evidence), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", "loop-index.run", "loop-index.bang", "loop-index.nest",
-                     "loop-index.retry", "loop-index.invariant.3"), evidence={**evidence, "": visit})
+                     "loop-index.retry", "loop-index.invariant.4"), evidence={**evidence, "": visit})
 
 
 def token_pass(target, paths):
