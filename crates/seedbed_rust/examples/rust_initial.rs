@@ -61,10 +61,18 @@ fn stream<W: Write>(out: &mut W, tokens: &[Token]) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
+    let mut args = std::env::args().skip(1);
+    let limit = match args.next() {
+        Some(value) => value.parse().map_err(|_| io::ErrorKind::InvalidInput)?,
+        None => usize::MAX,
+    };
+    if args.next().is_some() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let mut src = Vec::new();
     io::stdin().read_to_end(&mut src)?;
     let mut out = io::BufWriter::new(io::stdout().lock());
-    match parse_initial(&src, usize::MAX) {
+    match parse_initial(&src, limit) {
         Ok(file) => {
             stream(&mut out, &file.tokens)?;
             let item = &file.item;
@@ -81,8 +89,7 @@ fn main() -> io::Result<()> {
             }
         }
         Err(InitialError::Expected(want, s)) => {
-            let tokens =
-                tokenize_initial(&src, usize::MAX).map_err(|_| io::ErrorKind::InvalidData)?;
+            let tokens = tokenize_initial(&src, limit).map_err(|_| io::ErrorKind::InvalidData)?;
             stream(&mut out, &tokens)?;
             writeln!(out, "expected_{} {} {}", expected(&want), s.start, s.stop)?;
         }

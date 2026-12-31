@@ -12,10 +12,15 @@ WORDS = [("word", "fn"), ("word", "main"), ("open_paren", "("), ("close_paren", 
          ("open_brace", "{"), ("close_brace", "}")]
 
 
-def parse(source: str) -> list[Token]:
-    result = subprocess.run([DRIVER], input=source.encode(), check=True, capture_output=True, timeout=10)
+def read(data: bytes, limit: int | None = None) -> list[Token]:
+    args = [DRIVER] if limit is None else [DRIVER, str(limit)]
+    result = subprocess.run(args, input=data, check=True, capture_output=True, timeout=10)
     rows = result.stdout.decode().splitlines()
     return [(kind, int(a), int(b)) for kind, a, b in (row.split() for row in rows)]
+
+
+def parse(source: str) -> list[Token]:
+    return read(source.encode())
 
 
 def ranges(parts: list[tuple[str, str]]) -> list[Token]:
@@ -26,6 +31,29 @@ def ranges(parts: list[tuple[str, str]]) -> list[Token]:
         result.append((kind, start, end))
         start = end
     return result + [("eof", start, start)]
+
+
+def files():
+    gaps = [[("whitespace", ch)] for ch in "\t\n\v\f\r \x85\u200e\u200f\u2028\u2029"]
+    gaps += [
+        [("whitespace", "\r\r\n")], [("block", "/**/")], [("block", "/***/")],
+        [("block", "/*λ/*π*/x*/")], [("line", "////"), ("whitespace", "\n")],
+        [("line", "//😀"), ("whitespace", "\r\n")],
+    ]
+    for i in range(len(WORDS) + 1):
+        for gap in gaps:
+            parts = []
+            for j, word in enumerate(WORDS):
+                if j == i:
+                    parts.extend(gap)
+                elif j == 1:
+                    parts.append(("whitespace", " "))
+                parts.append(word)
+            if i == len(WORDS):
+                parts.extend(gap)
+            yield parts
+    yield [("bom", "\ufeff"), ("shebang", "#!λ\r\n"), ("block", "/*π*/"),
+           WORDS[0], ("line", "//x"), ("whitespace", "\n"), *WORDS[1:], ("line", "//z")]
 
 
 class InitialTests(unittest.TestCase):
@@ -49,30 +77,9 @@ class InitialTests(unittest.TestCase):
         ])
 
     def test_trivia_at_each_boundary(self):
-        gaps = [[("whitespace", ch)] for ch in "\t\n\v\f\r \x85\u200e\u200f\u2028\u2029"]
-        gaps += [
-            [("whitespace", "\r\r\n")], [("block", "/**/")], [("block", "/***/")],
-            [("block", "/*λ/*π*/x*/")], [("line", "////"), ("whitespace", "\n")],
-            [("line", "//😀"), ("whitespace", "\r\n")],
-        ]
-        for i in range(len(WORDS) + 1):
-            for gap in gaps:
-                parts = []
-                for j, word in enumerate(WORDS):
-                    if j == i:
-                        parts.extend(gap)
-                    elif j == 1:
-                        parts.append(("whitespace", " "))
-                    parts.append(word)
-                if i == len(WORDS):
-                    parts.extend(gap)
-                with self.subTest(index=i, gap=gap):
-                    self.accepted(parts)
-
-    def test_prefix_and_trailing_comment(self):
-        self.accepted([("bom", "\ufeff"), ("shebang", "#!λ\r\n"), ("block", "/*π*/"),
-                       WORDS[0], ("line", "//x"), ("whitespace", "\n"), *WORDS[1:],
-                       ("line", "//z")])
+        for parts in files():
+            with self.subTest(parts=parts):
+                self.accepted(parts)
 
     def test_errors(self):
         for src, error, span, message, code, primary in [
