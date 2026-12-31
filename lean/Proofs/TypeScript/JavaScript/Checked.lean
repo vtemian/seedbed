@@ -1,5 +1,7 @@
 import Proofs.TypeScript.JavaScript.ModuleSyntax
+import Spec.TypeScript.JavaScript.DirectiveExamples
 import Spec.TypeScript.JavaScript.FlowExamples
+import Spec.TypeScript.JavaScript.StrictExamples
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.full.javascript.checked
@@ -64,12 +66,51 @@ private theorem flow_spec {src : Slice U8} {x : source_file.SourceFile} {h : Han
     show STATIC_RETURN.val = 17 by unfold STATIC_RETURN; rfl] at result
   exact result
 
+private theorem shared_slot (e : Full.CheckEnv) (v : Full.Visit) (p : Usize)
+    {i : Nat} {c : Full.SyntaxCheck} {s : Option text.Span}
+    (index : Full.syntaxChecks[i]? = some c) (same : p.val = i)
+    (hit : s.map specSpan = c.run e v) :
+    Implements e v [(c, i)] (fun b => parser.full.checked.record b p s) := by
+  rw [← same] at index ⊢
+  exact parser.full.checked.record_slot index hit
+
+private theorem is_module_eq (goal : SourceType) :
+    is_module goal = ok (goal.spec == .module) := by
+  cases goal <;> rfl
+
+open parser.full.checked in
+private theorem strict_names_spec {src : Slice U8} {x : source.SourceFile} {h : Handle}
+    {n : Full.Node} (all : Complete (specSource src) x.storage)
+    (node : At (specSource src) x.storage h n) {info : Header} (hdr : HeaderRel info n)
+    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (projection (specSource src) x.storage).Path s fs)
+    (e : Full.CheckEnv) (bytes : e.src = specSource src) (kind : x.storage.source_kind.spec = e.kind)
+    (external : (x.goal.spec == .module) = e.externalModule) :
+    strict_names src x h info s ⦃ r => BestRel r
+      (Full.firstIssue (JavaScript.Checks.strictNames.filterMap
+        (Full.SyntaxCheck.issue e ⟨n, Full.CheckCursor.path fs⟩))) ⦄ := by
+  rw [strict_names, source.SourceFile.source_type, Std.bind_ok, is_module_eq, external, Std.bind_ok]
+  apply WP.spec_bind (check.strict_names.check_strict_names_in_spec all node hdr path e bytes kind)
+  intro hits seen
+  let v : Full.Visit := ⟨n, Full.CheckCursor.path fs⟩
+  have restricted := @shared_slot e v STRICT_RESTRICTED _ _ hits.restricted
+    Full.StrictCheck.restricted_index (by unfold STRICT_RESTRICTED; rfl)
+    (congrArg Full.StrictCheck.Result.restricted seen)
+  have withStatement := @shared_slot e v STRICT_WITH _ _ hits.with_statement
+    Full.StrictCheck.with_index (by unfold STRICT_WITH; rfl)
+    (congrArg Full.StrictCheck.Result.withStatement seen)
+  have deleted := @shared_slot e v STRICT_DELETE _ _ hits.delete_identifier
+    Full.StrictCheck.deleted_index (by unfold STRICT_DELETE; rfl)
+    (congrArg Full.StrictCheck.Result.deleted seen)
+  exact shared_result (restricted.append (withStatement.append deleted))
+
 private theorem single (hit : Full.Best) : Full.firstIssue hit.toList = hit := by
   cases hit <;> rfl
 
-private theorem record_shared {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
+private theorem record_key {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
     {c : Full.SyntaxCheck} {s : Option text.Span} {best : Option Issue} {b : Full.Best}
-    (index : Full.syntaxChecks[p.val]? = some c) (found : s.map specSpan = c.run env v)
+    (key : JavaScript.checkAlternatives[p.val]? = some (c.rule, c.alternative.val))
+    (found : s.map specSpan = c.run env v)
     (prior : BestRel best b) :
     parser.full.checked.record best p s ⦃ r =>
       BestRel r (Full.earlier b (Full.SyntaxCheck.issue env v (c, p.val))) ⦄ := by
@@ -78,7 +119,10 @@ private theorem record_shared {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
     simp only [Full.SyntaxCheck.issue, ← found, Option.map_none, Full.earlier_none]
     exact (WP.spec_ok _).mpr prior
   | some span =>
-    exact earlier_for_spec prior (shared_winner (Winner.hit index found.symm))
+    have hit : BestRel (some ⟨p, span⟩) (Full.SyntaxCheck.issue env v (c, p.val)) := by
+      simp only [Full.SyntaxCheck.issue, ← found, Option.map_some]
+      exact .some ⟨rfl, rfl, key⟩
+    exact earlier_for_spec prior hit
 
 private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
   ⟨Seedbed_typescriptParserFullCheck_stackView.next ⟨src, x⟩,
@@ -86,7 +130,8 @@ private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
 
 private theorem sound {src : Slice U8} {x : source.SourceFile}
     (all : Complete (specSource src) x.storage) (e : Full.CheckEnv)
-    (bytes : e.src = specSource src) (kind : x.storage.source_kind.spec = e.kind) :
+    (bytes : e.src = specSource src) (kind : x.storage.source_kind.spec = e.kind)
+    (external : (x.goal.spec == .module) = e.externalModule) :
     Sound (ops src x) (projection (specSource src) x.storage)
       (JavaScript.Checks.step e) (fun _ => True) JavaScript.checkAlternatives := by
   constructor
@@ -103,18 +148,43 @@ private theorem sound {src : Slice U8} {x : source.SourceFile}
     intro control first
     apply WP.spec_bind (check.jump.duplicate_in_scope_spec src all node path e bytes true)
     intro label found
-    have recorded := record_shared (p := parser.full.checked.DUPLICATE_LABEL)
+    have recorded := record_key (p := parser.full.checked.DUPLICATE_LABEL)
       (c := Full.JumpCheck.duplicate)
       (v := JavaScript.Checks.labelVisit ⟨n, Full.CheckCursor.path fs⟩) (env := e)
-      (by unfold parser.full.checked.DUPLICATE_LABEL; exact Full.JumpCheck.duplicate_index)
+      (by
+        apply JavaScript.shared_key
+        unfold parser.full.checked.DUPLICATE_LABEL
+        rw [Full.checkAlternatives, List.getElem?_map, show (11#usize).val = 11 by rfl,
+          Full.JumpCheck.duplicate_index]
+        rfl)
       found first
     rw [show parser.full.checked.DUPLICATE_LABEL.val = 11 by
       unfold parser.full.checked.DUPLICATE_LABEL; rfl] at recorded
     apply WP.spec_bind recorded
     intro labeled withLabel
+    apply WP.spec_bind (check.directives.strict_parameter_spec all node hdr path)
+    intro parameter restricted
+    have raw : parameter.map specSpan =
+        JavaScript.Checks.strictParameter.run e ⟨n, Full.CheckCursor.path fs⟩ := by
+      rw [JavaScript.Checks.strictParameter]
+      dsimp only
+      rw [bytes]
+      exact restricted
+    have selected := record_key (p := parser.full.checked.DIRECTIVE_PARAMETER)
+      (c := JavaScript.Checks.strictParameter) (v := ⟨n, Full.CheckCursor.path fs⟩) (env := e)
+      (by unfold parser.full.checked.DIRECTIVE_PARAMETER; exact JavaScript.Checks.directive_key)
+      raw withLabel
+    rw [show parser.full.checked.DIRECTIVE_PARAMETER.val = 0 by
+      unfold parser.full.checked.DIRECTIVE_PARAMETER; rfl] at selected
+    apply WP.spec_bind selected
+    intro syntaxBest withParameter
+    apply WP.spec_bind (strict_names_spec (x := x) all node hdr path e bytes kind external)
+    intro names strictHit
+    apply WP.spec_bind (earlier_for_spec withParameter strictHit)
+    intro afterStrict withNames
     apply WP.spec_bind (module_syntax.issue_spec all node hdr (Full.CheckCursor.path fs))
     intro decl second
-    apply WP.spec_bind (earlier_for_spec withLabel second)
+    apply WP.spec_bind (earlier_for_spec withNames second)
     intro candidate joint
     apply WP.spec_bind (earlier_for_spec best joint)
     intro r win
@@ -134,9 +204,13 @@ private theorem walk_spec (src : Slice U8) (x : source.SourceFile) (limit : Usiz
       (JavaScript.Checks.env (specSource src) kind.spec base.spec).kind := by
     rw [valid.schema, JavaScript.Checks.env, ← valid.mode]
     cases x.storage.parser.mode <;> rfl
+  have external : (x.goal.spec == .module) =
+      (JavaScript.Checks.env (specSource src) kind.spec base.spec).externalModule := by
+    rw [valid.sourceType]
+    rfl
   rw [eq, ← JavaScript.Checks.cursor]
-  exact walk_for_spec unroll (sound (x := x) (complete (specSource src) x.storage) _ rfl schema)
-    trivial valid.root
+  exact walk_for_spec unroll
+    (sound (x := x) (complete (specSource src) x.storage) _ rfl schema external) trivial valid.root
 
 abbrev ReadOutput := core.result.Result source.SourceFile Error
 

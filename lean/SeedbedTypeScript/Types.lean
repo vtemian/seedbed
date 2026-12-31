@@ -2845,12 +2845,13 @@ inductive check.strict_names.Owner where
 | Never : check.strict_names.Owner
 
 /-- [seedbed_typescript::check::strict_names::Place]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 177:0-182:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 177:0-183:1 -/
 structure check.strict_names.Place where
   src : Slice Std.U8
   file : parser.full.source_file.SourceFile
   node : parser.full.check_stack.Handle
   path : parser.full.check_stack.Stack
+  external : Bool
 
 /-- [seedbed_typescript::check::super_check::owner::Query]
     Source: 'crates/seedbed_typescript/src/check/super_check/owner.rs', lines 9:0-14:1 -/
@@ -6349,7 +6350,7 @@ inductive parser.full.file.Next where
 | End : text.Span → parser.full.file.Next
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 11:0-15:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 13:0-17:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.checked.Error where
@@ -6378,7 +6379,7 @@ structure parser.full.javascript.source.SourceFile where
   storage : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 40:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 60:0-63:1 -/
 structure parser.full.javascript.checked.Suite where
   src : Slice Std.U8
   file : parser.full.javascript.source.SourceFile

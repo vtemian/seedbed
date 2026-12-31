@@ -106,9 +106,9 @@ private theorem any_complex_spec (all : Complete (specSource src) x)
 private theorem parameter_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs) (span : text.Span)
-    (same : specSpan span = n.span) :
-    parameter src x h s span ⦃ r => r.map specSpan =
-      Full.DirectiveCheck.parameter (specSource src) n (Full.CheckCursor.path fs) ⦄ := by
+    (same : specSpan span = n.span) (cooked : Bool) :
+    parameter src x h s (span, cooked) ⦃ r => r.map specSpan =
+      Full.DirectiveCheck.parameter (specSource src) n (Full.CheckCursor.path fs) cooked ⦄ := by
   rw [parameter, Full.DirectiveCheck.parameter]
   apply WP.spec_bind (complex_spec all node)
   rintro _ rfl
@@ -144,7 +144,7 @@ private theorem parameter_spec (all : Complete (specSource src) x)
           | none => exact (WP.spec_ok _).mpr rfl
           | some child =>
             rw [Option.bind_some]
-            apply WP.spec_bind (strict.prologue_spec all child true)
+            apply WP.spec_bind (strict.prologue_spec all child cooked)
             intro got eq
             rw [← eq]
             cases got with
@@ -252,7 +252,7 @@ theorem check_directives_using (all : Complete (specSource src) x)
   rw [site_eq, hdr.tag, Std.bind_ok]
   by_cases a : n.kind = .parameter
   · rw [a]
-    apply WP.spec_bind (parameter_spec all seen path info.span hdr.span)
+    apply WP.spec_bind (parameter_spec all seen path info.span hdr.span true)
     intro got eq
     change hits got none ⦃ r => r.view = ⟨_, none⟩ ⦄
     rw [← eq]
@@ -268,6 +268,27 @@ theorem check_directives_using (all : Complete (specSource src) x)
         generalize n.kind = k at a b
         cases k <;> first | contradiction | rfl
       rw [other, beq_eq_false_iff_ne.mpr a, beq_eq_false_iff_ne.mpr b]
+      exact (WP.spec_ok _).mpr rfl
+
+theorem strict_parameter_spec (all : Complete (specSource src) x)
+    (seen : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (path : (projection (specSource src) x).Path s fs) :
+    strict_parameter src x h info s ⦃ r => r.map specSpan =
+      if n.kind == .parameter then
+        Full.DirectiveCheck.parameter (specSource src) n (Full.CheckCursor.path fs) false
+      else none ⦄ := by
+  rw [strict_parameter, site_eq, hdr.tag, Std.bind_ok]
+  by_cases a : n.kind = .parameter
+  · rw [a]
+    exact parameter_spec all seen path info.span hdr.span false
+  · rw [beq_eq_false_iff_ne.mpr a]
+    by_cases b : n.kind = .expressionStatement
+    · rw [b]
+      exact (WP.spec_ok _).mpr rfl
+    · have other : Site.of n.kind = .Other := by
+        generalize n.kind = k at a b
+        cases k <;> first | contradiction | rfl
+      rw [other]
       exact (WP.spec_ok _).mpr rfl
 
 end seedbed_typescript.check.directives

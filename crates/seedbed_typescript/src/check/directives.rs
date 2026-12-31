@@ -69,15 +69,16 @@ fn parameter(
     file: &SourceFile,
     node: Handle,
     path: &Stack,
-    span: Span,
+    request: (Span, bool),
 ) -> Option<Span> {
+    let (span, cooked) = request;
     if complex(file, node)
         && let Some(frame) = path.ancestor(0)
         && role(frame.role, 20)
         && let Some(owner) = header(file, frame.parent)
         && callable(owner.tag)
         && let Some(body) = first(file, frame.parent, 21)
-        && prologue(src, file, body, true).is_some()
+        && prologue(src, file, body, cooked).is_some()
     {
         return Some(span);
     }
@@ -134,8 +135,21 @@ pub(crate) fn check_directives(
     path: &Stack,
 ) -> Hits {
     match site(info.tag) {
-        Site::Parameter => hits(parameter(src, file, node, path, info.span), None),
+        Site::Parameter => hits(parameter(src, file, node, path, (info.span, true)), None),
         Site::Statement => hits(None, statement(src, file, path, info.span)),
         Site::Other => hits(None, None),
+    }
+}
+
+pub(crate) fn strict_parameter(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Option<Span> {
+    match site(info.tag) {
+        Site::Parameter => parameter(src, file, node, path, (info.span, false)),
+        Site::Statement | Site::Other => None,
     }
 }
