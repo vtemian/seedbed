@@ -1089,39 +1089,59 @@ def digit_loop(target, paths):
 
 
 def token_loops(target, paths):
-    for name, module, word, state, step, ending in (
-        ("check_mixed_bytes", "MixedLoop", "mixed", "run", "mixed_step", ()),
-        ("check_conversions", "ConversionLoop", "conversion", "bang", "conversion_step", ("-then-waiting",)),
+    for name, module, word, state, native, ending in (
+        ("check_mixed_bytes", "MixedLoop", "mixed", "run", None, ()),
+        ("check_conversions", "ConversionLoop", "conversion", "bang", "check_walk.Conversion", ("-then-waiting",)),
     ):
-        token_loop(target, paths, name, module, word, state, step, ending)
+        token_loop(target, paths, name, module, word, state, native, ending)
 
 
-def token_loop(target, paths, name, module, word, state, step, ending):
+def paired_token_proof(text, goal, linked=None):
+    head = f"{goal} known =\n    "
+    body = text.split(head, 1)[1].split("\n\n", 1)[0].rstrip()
+    native = body
+    if not goal.endswith("-init"):
+        slot = "known.loop-index.invariant"
+        native = link.replace_once(body, slot, slot + ".0")
+    proof = f"({native},\n     {linked})" if linked else native
+    return link.replace_once(text, head + body, head + proof)
+
+
+def token_loop(target, paths, name, module, word, state, native, ending):
     home = f"Rattle.seedbed_python.specs.{module}"
     walk = f"Walk{word.title()}"
     invariant = target / "proofs/Invariants.antt"
     text = invariant.read_text()
     start = text.index(f"check-{name} = record {{")
     end = text.index("\n}", start)
-    body = link.replace_once(text[start:end], "loop-index = λ _. Unit {0};",
-                             f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};")
+    args = f"now.source.now now.tokens.now now.index now.{state}"
+    old = f"λ now. {native} {args}" if native else "λ _. Unit {0}"
+    prefix = f"{old} ×\n      " if native else "λ now. "
+    body = link.replace_once(text[start:end], f"loop-index = {old};", f"loop-index = {prefix}{walk} {args};")
     invariant.write_text(f"from {home} use Walk as {walk}\n" + text[:start] + body + text[end:])
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {home} use begin_{word}, more_{word}\n{needs}")
     inputs = "known.args.source.now known.args.tokens.now"
     current = f"known.loop-index.index known.loop-index.{state}"
-    more = f"""more_{word} {inputs} {current} known.index.result known.in_ok-{state}.field-0 known.loop-index.invariant
+    slot = "loop-index.invariant.1" if native else "loop-index.invariant"
+    more = f"""more_{word} {inputs} {current} known.index.result known.in_ok-{state}.field-0 known.{slot}
         (known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic) known.index.is"""
+    stopped = f"-in_err-{state}"
     for part, proof in (("init", f"begin_{word} {inputs}"), ("preserved", more)):
         goal = f"check-{name}-loop-index-{part}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+        if native:
+            text = paired_token_proof(text, goal, proof)
+        else:
+            text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+            text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+    if native:
+        for branch in (stopped, *ending, ""):
+            text = paired_token_proof(text, f"check-{name}-returns{branch}-clause-{word}")
     lib.write_text(text)
-    stopped = f"-in_err-{state}"
     evidence = {branch: "(inr (grind default_tactic, grind default_tactic))" for branch in (*ending, "")}
     evidence[stopped] = f"""(inl (known.in_err-{state}.field-0,
         (known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic), refl))"""
     paths(target, "check", name, f"fn {name}(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           module, "Finished", f"end_{word}", (stopped, *ending), ("source.now", "tokens.now"),
-          witnesses=("loop-index.index", f"loop-index.{state}", "loop-index.invariant"), evidence=evidence)
+          witnesses=("loop-index.index", f"loop-index.{state}", slot), evidence=evidence)

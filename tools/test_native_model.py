@@ -600,13 +600,15 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"({head}-{label} known)", body)
 
     def test_token_checks_carry_the_extracted_loop_in_their_invariants(self):
-        for path in ("src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        runtime = port_runtime.erase("check", (self.root / "src/check.rt").read_text()).split()
         native_model.native_check.string_flags(self.root, native_model.paths)
         native_model.native_check.token_loops(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         proof = self.lib.read_text()
+        self.assertEqual(runtime, port_runtime.erase("check", source).split())
         self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         for name, module, walk, state in (
@@ -615,9 +617,30 @@ class ImplementationLinks(unittest.TestCase):
         ):
             self.assertIn(f"ensures model {{ {module}.Finished source.now tokens.now result }}", source)
             body = invariants.split(f"check-{name} = record {{", 1)[1].split("\n}", 1)[0]
-            self.assertIn(f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};", body)
+            prefix = "loop-index = λ now. " if name == "check_mixed_bytes" else "×\n      "
+            self.assertIn(f"{prefix}{walk} now.source.now now.tokens.now now.index now.{state};", body)
             for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
                 self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
+        self.assertIn("ensures conversion { result ≡ conversion_check.run source.now tokens.now }", source)
+        self.assertIn("loop-index = λ now. check_walk.Conversion now.source.now now.tokens.now now.index now.bang ×\n"
+                      "      WalkConversion now.source.now now.tokens.now now.index now.bang;", invariants)
+
+        def conversion(goal):
+            head = f"\ncheck-check_conversions-{goal} known ="
+            self.assertEqual(proof.count(head), 1)
+            return proof.split(head, 1)[1].split("\n\n", 1)[0]
+
+        first = conversion("loop-index-init")
+        self.assertIn("check_walk.begin", first)
+        self.assertIn("begin_conversion", first)
+        more = conversion("loop-index-preserved")
+        native, linked = more.split("more_conversion")
+        self.assertIn("check_walk.more", native)
+        self.assertIn("known.loop-index.invariant.0", native)
+        self.assertIn("known.loop-index.invariant.1", linked)
+        for branch in ("-in_err-bang", "-then-waiting", ""):
+            self.assertIn("known.loop-index.invariant.0", conversion(f"returns{branch}-clause-conversion"))
+            self.assertIn("known.loop-index.invariant.1", conversion(f"returns{branch}-clause-model"))
 
     def test_conversion_names_check_one_normalized_letter(self):
         path = "src/check.rt"

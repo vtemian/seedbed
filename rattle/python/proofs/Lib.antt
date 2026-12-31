@@ -17,6 +17,7 @@ from Rattle.seedbed_python.specs use Preserves, arena_grows, grows, memo_after_s
 from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Rule as Rule
 from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
+use Rattle.seedbed_python.specs.CheckWalk as check_walk
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
@@ -181,6 +182,10 @@ from Rattle.seedbed_python.crate.needs use
     lexer-ascii-ascii_block-returns-goal,
     check-int_digits_step-returns-then-sub-le4300-goal,
     check-check_stream-loop-index-preserved-goal,
+    check-check_conversions-loop-index-init-goal, check-check_conversions-loop-index-preserved-goal,
+    check-check_conversions-returns-in_err-bang-clause-conversion-goal,
+    check-check_conversions-returns-then-waiting-clause-conversion-goal,
+    check-check_conversions-returns-clause-conversion-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
@@ -494,6 +499,37 @@ check-check_stream-loop-index-preserved known =
     let short = skipped_span known.args.source.now known.element-tokens.value
         (known.stream_needed.ensures.digit_limit known.if-not-stream_needed.is) in
     (grind default_tactic, grind (default_tactic, short), grind default_tactic)
+
+pub check-check_conversions-loop-index-init {𝓁} : check-check_conversions-loop-index-init-goal {𝓁}
+check-check_conversions-loop-index-init known =
+    check_walk.begin known.args.source.now known.args.tokens.now
+
+pub check-check_conversions-loop-index-preserved {𝓁} : check-check_conversions-loop-index-preserved-goal {𝓁}
+check-check_conversions-loop-index-preserved known =
+    check_walk.more known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+        known.element-tokens.value known.index.result known.in_ok-bang.field-0
+        known.loop-index.invariant known.element-tokens.is
+        (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is)) known.index.is
+
+pub check-check_conversions-returns-in_err-bang-clause-conversion {𝓁} :
+    check-check_conversions-returns-in_err-bang-clause-conversion-goal {𝓁}
+check-check_conversions-returns-in_err-bang-clause-conversion known =
+    check_walk.failed known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+        known.element-tokens.value known.in_err-bang.field-0 known.loop-index.invariant known.element-tokens.is
+        (grind only (known.conversion_step-bang.ensures.step, known.in_err-bang.is))
+
+pub check-check_conversions-returns-then-waiting-clause-conversion {𝓁} :
+    check-check_conversions-returns-then-waiting-clause-conversion-goal {𝓁}
+check-check_conversions-returns-then-waiting-clause-conversion known =
+    let end = check_walk.done known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant (grind default_tactic) in
+    grind (default_tactic, end)
+
+pub check-check_conversions-returns-clause-conversion {𝓁} : check-check_conversions-returns-clause-conversion-goal {𝓁}
+check-check_conversions-returns-clause-conversion known =
+    let end = check_walk.done known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant (grind default_tactic) in
+    grind (default_tactic, end)
 
 pub lexer-open-returns-clause-nesting {𝓁} : lexer-open-returns-clause-nesting-goal {𝓁}
 lexer-open-returns-clause-nesting known =

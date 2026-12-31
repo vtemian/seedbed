@@ -590,6 +590,7 @@ fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseE
 #[total]
 fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures conversion { result ≡ conversion_check.run source.now tokens.now }
 {
     let mut bang = Bang {
         waiting: false,

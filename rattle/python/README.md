@@ -54,6 +54,8 @@ token's start. Another check can report an error before that scan runs.
 updates a pending `!`. The scan over significant tokens succeeds exactly
 when each `!` has an adjacent, valid conversion name. A bad successor
 reports its start. A missing successor reports the source length.
+The [loop invariant](specs/CheckWalk.antt) proves that `check_conversions`
+returns this exact result on the original token stream, including trivia.
 The [examples](specs/ConversionCheckExamples.antt) cover Unicode aliases,
 truncated names, comments and explicit end-of-file tokens.
 
