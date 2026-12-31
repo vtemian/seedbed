@@ -22,6 +22,7 @@ from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
+use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready, phase
@@ -183,7 +184,7 @@ check-hex_run = record {
 
 abbrev pub check-unicode_name {𝓁} : parser_frames.check-unicode_name-given {𝓁, _}
 check-unicode_name = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. unicode_edges.Walk now.source.now now.args.start now.args.end now.pos now.state;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 

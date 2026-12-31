@@ -62,6 +62,13 @@ An empty scan always succeeds. For `\U`, the checker requires eight digits
 and accepts values through `0010FFFF`. The examples cover that limit,
 `00110000`, a non-hex digit and a range that ends one byte early.
 
+The [Unicode name checker](specs/UnicodeEdges.antt) reads the 128 Rattle
+pages in order. Each word stores five 25-bit transitions. The proof covers
+the two array lookups, lane selection, ASCII case folding and the complete
+walk from the initial state. A missing transition rejects the name immediately.
+The examples include the alias `LF`, lowercase `lf` in a slice and a truncated
+name. The Unicode 16 generation tests check the table contents separately.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
