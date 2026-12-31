@@ -67,7 +67,7 @@ ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.DocAnchor as anchors };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
-ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Roots as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };

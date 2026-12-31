@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Assignments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
-use Rattle.seedbed_typescript.specs.Assignments as rule
+use Rattle.seedbed_typescript.specs.Assignments 256 as rule
 from Rattle.seedbed_typescript.specs.YieldAgreement use decide
 use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
 use Rattle.seedbed_typescript.specs.OperandAgreement 256 as schema

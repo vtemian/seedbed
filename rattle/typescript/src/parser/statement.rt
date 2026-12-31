@@ -32,7 +32,7 @@ ghost { use Rattle.seedbed_typescript.specs.VariableFields as variable_fields };
 ghost { use Rattle.seedbed_typescript.specs.VariableListFields as variable_lists };
 ghost { use Rattle.seedbed_typescript.specs.Functional as functional };
 ghost { use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns };
-ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
+ghost { use Rattle.seedbed_typescript.specs.Declarations 256 as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 ghost { use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses };

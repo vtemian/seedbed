@@ -9,7 +9,7 @@ use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
 use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
-use Rattle.seedbed_typescript.specs.Declarations as rule
+use Rattle.seedbed_typescript.specs.Declarations 256 as rule
 use Rattle.seedbed_typescript.specs.VariableFields 256 as variables
 use Rattle.seedbed_typescript.specs.VariableListFields 256 as lists
 use Rattle.seedbed_typescript.specs.Statements as forms

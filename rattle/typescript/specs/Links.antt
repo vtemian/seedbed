@@ -86,11 +86,11 @@ use Rattle.seedbed_typescript.specs.Jsx as jsx
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Loops as loops
-use Rattle.seedbed_typescript.specs.Expressions as expr
-use Rattle.seedbed_typescript.specs.Arrows as arrows
+use Rattle.seedbed_typescript.specs.Expressions 256 as expr
+use Rattle.seedbed_typescript.specs.Arrows 256 as arrows
 use Rattle.seedbed_typescript.specs.ArrowGuard 256 as guard
 use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
-use Rattle.seedbed_typescript.specs.Assignments as assign
+use Rattle.seedbed_typescript.specs.Assignments 256 as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Modules as modules
 use Rattle.seedbed_typescript.specs.Types as ty
@@ -98,11 +98,11 @@ use Rattle.seedbed_typescript.specs.Unions as joins
 from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Classes as classes
-use Rattle.seedbed_typescript.specs.Declarations as decl
+use Rattle.seedbed_typescript.specs.Declarations 256 as decl
 use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.Unary as unary
+use Rattle.seedbed_typescript.specs.Unary 256 as unary
 use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers
-use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Binary 256 as binary
 from native.List use get_or
 use Rattle.seedbed_typescript.specs.StatementLookahead 256 as dispatch-test
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Option, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
