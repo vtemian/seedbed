@@ -22,6 +22,7 @@ TypeScript coverage alone does not close it.
 | Statements, functions and classes | Open | Open | Open | Open |
 | Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
 | Jump targets, labels, switch, throw and return | `Checks.flow_exact`, `label_reset`, `clean`, `minimum`, `cursor` | `checked::read` | `javascript_read_spec`, `duplicate_in_scope_spec` | Twenty-five Lean examples, Rust tests with all four suffixes, test262 |
+| Strict directives and parameter lists | `Checks.strictParameter`, `directive_key` | `directives::strict_parameter` in `checked::read` | `strict_parameter_spec`, `javascript_read_spec` | Seventeen Lean examples, all four suffixes and TS/TSX preservation in Rust, test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -203,7 +204,7 @@ relates the translated visitor to the minimum over the whole source tree.
 For one call use [`javascript::checked::read`](../crates/seedbed_typescript/src/parser/full/javascript/checked.rs)
 with source bytes, kind, default source type, parser depth and walk limit.
 The checked entry combines the type-only ES module restrictions with
-the control flow checks below.
+the directive and control flow checks below.
 Its [proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean) preserves
 the raw parser failures and the successful tree and trace. In particular,
 for `import type X from 'm'` in a JavaScript module at depth 128 and
@@ -211,12 +212,31 @@ walk limit 3, the translated entry reports priority 352 over bytes
 0 through 22 exclusive. The only other outcome requires evidence of
 arena or token capacity exhaustion. A walk limit of 2 fails in Rust.
 
+## Strict directives
+
+A [Use Strict Directive](https://tc39.es/ecma262/2026/#sec-directive-prologues-and-the-use-strict-directive)
+in a function body requires a simple parameter list. Priority 0 marks
+the first parameter with a default, a rest marker or a binding pattern.
+An enclosing directive or the implicit strictness of class code alone
+does not impose this restriction. A concise arrow returning a string
+has no directive prologue.
+
+The [JavaScript check](../lean/Spec/TypeScript/JavaScript/Checks.lean)
+compares the literal bytes including the quotes. For example,
+`function f(x=0){'use \x73trict'}` is valid JavaScript.
+The [shared proof](../lean/Proofs/TypeScript/Check/FullDirectives.lean)
+covers both the raw spelling for JavaScript and the existing decoded
+comparison for TypeScript. The latter still reports the parameter at
+bytes 11–14 in TS and TSX. The [examples](../lean/Spec/TypeScript/JavaScript/DirectiveExamples.lean)
+cover escaped text followed by a real directive, a line continuation,
+an empty statement, methods, setters, generators and arrows.
+
 ## Control flow and diagnostic order
 
 The [Lean checked entry](../lean/Spec/TypeScript/JavaScript/Checks.lean)
 uses the explicit Script or Module goal, even when there are no imports.
-It combines the eight type-only module restrictions with ten control flow
-checks from [ECMA-262 clause 14](https://tc39.es/ecma262/2026/multipage/ecmascript-language-statements-and-declarations.html).
+It includes ten control flow checks from
+[ECMA-262 clause 14](https://tc39.es/ecma262/2026/multipage/ecmascript-language-statements-and-declarations.html).
 The shared checks keep their original priorities.
 
 | Priority | Condition |
@@ -244,7 +264,7 @@ for TypeScript. Tests cover both answers for `a:{class C{static{a:;}}}`.
 
 The [translated visitor proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean)
 uses the TypeScript proofs for switch, throw, jumps and returns. Each visit
-selects the best shared result and compares it with the module issue before
+compares the shared results, directive and module issues before
 updating the best result for the whole file. A skipped TypeScript check
 cannot displace a JavaScript diagnostic. The separate `module_syntax::run`
 API still checks only the module group.
@@ -360,14 +380,16 @@ pairs, without resource failures.
 Of the 137 standard cases rejected unexpectedly, 40 failed lexically
 and 97 failed in the parser. The two class directories account for 72
 of these and 2,168 unexpected acceptances. Open cases include class
-fields named `get` before a line break, strict directives with non-simple
-parameters, assignment targets, regular expressions, Unicode 16 and 17
+fields named `get` before a line break, assignment targets,
+regular expressions, Unicode 16 and 17
 identifier characters and HTML comments in Scripts.
 
 After enabling the first nine control flow checks, 93 standard variants changed
 from unexpected acceptance to expected rejection. All other results matched
 the first report exactly. All nine priorities occurred among these cases.
 The duplicate label check corrected three more standard variants and
-left every other result unchanged. The standard group now has 2,356
-expected rejections observed, 6,018 unexpected acceptances and 137
-unexpected rejections.
+left every other result unchanged. Checking raw strict directives on
+non-simple parameter lists corrected 220 further variants at priority 0.
+No other variant changed. The standard group now has 2,576 expected
+rejections observed, 5,798 unexpected acceptances and 137 unexpected
+rejections.

@@ -1,4 +1,5 @@
 use super::{FileKind, SourceFile, SourceType, module_syntax, parse_source_file};
+use crate::check::directives::strict_parameter;
 use crate::check::flow::{check_control_flow, check_switch, check_throw};
 use crate::check::jump::duplicate_in_scope;
 use crate::parser::full::check_stack::{
@@ -55,9 +56,11 @@ impl View for Suite<'_> {
         let control = flow(self.src, file, node, &info, path);
         let label = duplicate_in_scope(self.src, file, node, path, true);
         let control = record(control, shared::DUPLICATE_LABEL, label);
+        let parameter = strict_parameter(self.src, file, node, &info, path);
+        let syntax = record(control, shared::DIRECTIVE_PARAMETER, parameter);
         let declaration = module_syntax::issue(file, node, &info);
         Progress {
-            best: earlier(progress.best, earlier(control, declaration)),
+            best: earlier(progress.best, earlier(syntax, declaration)),
             memo: progress.memo,
         }
     }
@@ -95,6 +98,56 @@ mod tests {
             panic!("expected a violation for {src}")
         };
         (hit.priority, hit.span.start, hit.span.stop)
+    }
+
+    #[test]
+    fn a_use_strict_directive_requires_simple_parameters() {
+        for (src, start, stop) in [
+            ("function f(a = 0) { 'use strict'; }", 11, 16),
+            ("function f(a, ...xs){ 'other'; \"use strict\"; }", 14, 19),
+            ("function* g({x}){ 'use strict' }", 12, 15),
+            ("async ([x])=>{ 'use strict' }", 7, 10),
+            ("(x=0)=>{ 'use strict'; throw\nx }", 1, 4),
+            ("({m({x}){ 'use strict' }})", 4, 7),
+            ("class C{set x([v]){'use strict'}}", 14, 17),
+            ("function π(a=1,b=2){'use \\x73trict';'use strict'}", 12, 15),
+        ] {
+            for kind in [Js, Jsx, Cjs, Mjs] {
+                assert_eq!(violation(src, kind), (0, start, stop), "{src}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_raw_directive_in_the_function_prologue_counts() {
+        for src in [
+            "function f(a){'use strict'}",
+            "function f(a=0){'use \\x73trict'}",
+            "function f(...xs){'use \\\nstrict'}",
+            "function f(...xs){;'use strict'}",
+            "function f([x]){('use strict')}",
+            "({m(x=1){'use strict' + x}})",
+            "({x})=>'use strict'",
+            "'use strict';function f(a=0){}",
+            "class C{m(a=0){}}",
+        ] {
+            for kind in [Js, Jsx, Cjs, Mjs] {
+                assert!(
+                    read(src.as_bytes(), kind, Script, 128, 128).is_ok(),
+                    "{src}"
+                );
+            }
+        }
+        for kind in [full::FileKind::Ts, full::FileKind::Tsx] {
+            let src = b"function f(a=0){'use \\x73trict'}";
+            let Err(full::checked::Error::Violation(hit)) =
+                full::checked::read(src, kind, 128, 128)
+            else {
+                panic!("expected the TypeScript parameter restriction")
+            };
+            assert_eq!(hit.priority, 0);
+            assert_eq!((hit.span.start, hit.span.stop), (11, 14));
+        }
     }
 
     #[test]

@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.CheckDirectiveRun
 import Spec.TypeScript.Full.CheckJumpRank
 import Spec.TypeScript.JavaScript.ModuleSyntax
 
@@ -49,9 +50,21 @@ theorem label_reset (n : Full.Node) (a : Full.Ancestor) (path : List Full.Ancest
     labelVisit ⟨n, a :: path⟩ = ⟨n, []⟩ := by
   simp [labelVisit, h]
 
+def strictParameter : Full.SyntaxCheck :=
+  {Full.DirectiveCheck.misplaced with run := fun e v =>
+    if v.node.kind == .parameter then Full.DirectiveCheck.parameter e.src v.node v.path false
+    else none}
+
+theorem directive_key :
+    checkAlternatives[0]? = some (strictParameter.rule, strictParameter.alternative.val) := by
+  apply shared_key
+  rw [Full.checkAlternatives, List.getElem?_map, Full.DirectiveCheck.misplaced_index]
+  rfl
+
 def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
   flow.filterMap (Full.SyntaxCheck.issue e v) ++
     (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
+    (Full.SyntaxCheck.issue e v (strictParameter, 0)).toList ++
     (ModuleSyntax.atVisit v).toList
 
 def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=

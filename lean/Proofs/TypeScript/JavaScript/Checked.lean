@@ -1,4 +1,5 @@
 import Proofs.TypeScript.JavaScript.ModuleSyntax
+import Spec.TypeScript.JavaScript.DirectiveExamples
 import Spec.TypeScript.JavaScript.FlowExamples
 open Aeneas Aeneas.Std Result
 
@@ -67,9 +68,10 @@ private theorem flow_spec {src : Slice U8} {x : source_file.SourceFile} {h : Han
 private theorem single (hit : Full.Best) : Full.firstIssue hit.toList = hit := by
   cases hit <;> rfl
 
-private theorem record_shared {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
+private theorem record_key {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
     {c : Full.SyntaxCheck} {s : Option text.Span} {best : Option Issue} {b : Full.Best}
-    (index : Full.syntaxChecks[p.val]? = some c) (found : s.map specSpan = c.run env v)
+    (key : JavaScript.checkAlternatives[p.val]? = some (c.rule, c.alternative.val))
+    (found : s.map specSpan = c.run env v)
     (prior : BestRel best b) :
     parser.full.checked.record best p s ⦃ r =>
       BestRel r (Full.earlier b (Full.SyntaxCheck.issue env v (c, p.val))) ⦄ := by
@@ -78,7 +80,10 @@ private theorem record_shared {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
     simp only [Full.SyntaxCheck.issue, ← found, Option.map_none, Full.earlier_none]
     exact (WP.spec_ok _).mpr prior
   | some span =>
-    exact earlier_for_spec prior (shared_winner (Winner.hit index found.symm))
+    have hit : BestRel (some ⟨p, span⟩) (Full.SyntaxCheck.issue env v (c, p.val)) := by
+      simp only [Full.SyntaxCheck.issue, ← found, Option.map_some]
+      exact .some ⟨rfl, rfl, key⟩
+    exact earlier_for_spec prior hit
 
 private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
   ⟨Seedbed_typescriptParserFullCheck_stackView.next ⟨src, x⟩,
@@ -103,18 +108,39 @@ private theorem sound {src : Slice U8} {x : source.SourceFile}
     intro control first
     apply WP.spec_bind (check.jump.duplicate_in_scope_spec src all node path e bytes true)
     intro label found
-    have recorded := record_shared (p := parser.full.checked.DUPLICATE_LABEL)
+    have recorded := record_key (p := parser.full.checked.DUPLICATE_LABEL)
       (c := Full.JumpCheck.duplicate)
       (v := JavaScript.Checks.labelVisit ⟨n, Full.CheckCursor.path fs⟩) (env := e)
-      (by unfold parser.full.checked.DUPLICATE_LABEL; exact Full.JumpCheck.duplicate_index)
+      (by
+        apply JavaScript.shared_key
+        unfold parser.full.checked.DUPLICATE_LABEL
+        rw [Full.checkAlternatives, List.getElem?_map, show (11#usize).val = 11 by rfl,
+          Full.JumpCheck.duplicate_index]
+        rfl)
       found first
     rw [show parser.full.checked.DUPLICATE_LABEL.val = 11 by
       unfold parser.full.checked.DUPLICATE_LABEL; rfl] at recorded
     apply WP.spec_bind recorded
     intro labeled withLabel
+    apply WP.spec_bind (check.directives.strict_parameter_spec all node hdr path)
+    intro parameter restricted
+    have raw : parameter.map specSpan =
+        JavaScript.Checks.strictParameter.run e ⟨n, Full.CheckCursor.path fs⟩ := by
+      rw [JavaScript.Checks.strictParameter]
+      dsimp only
+      rw [bytes]
+      exact restricted
+    have selected := record_key (p := parser.full.checked.DIRECTIVE_PARAMETER)
+      (c := JavaScript.Checks.strictParameter) (v := ⟨n, Full.CheckCursor.path fs⟩) (env := e)
+      (by unfold parser.full.checked.DIRECTIVE_PARAMETER; exact JavaScript.Checks.directive_key)
+      raw withLabel
+    rw [show parser.full.checked.DIRECTIVE_PARAMETER.val = 0 by
+      unfold parser.full.checked.DIRECTIVE_PARAMETER; rfl] at selected
+    apply WP.spec_bind selected
+    intro syntaxBest withParameter
     apply WP.spec_bind (module_syntax.issue_spec all node hdr (Full.CheckCursor.path fs))
     intro decl second
-    apply WP.spec_bind (earlier_for_spec withLabel second)
+    apply WP.spec_bind (earlier_for_spec withParameter second)
     intro candidate joint
     apply WP.spec_bind (earlier_for_spec best joint)
     intro r win

@@ -104,13 +104,13 @@ structure Result where
 def result (env : CheckEnv) (v : Visit) : Result :=
   ⟨misplaced.run env v, DirectiveCheck.statement.run env v⟩
 
-def parameter (src : Source) (n : Node) (path : List Ancestor) : Option Span :=
+def parameter (src : Source) (n : Node) (path : List Ancestor) (cooked : Bool := true) : Option Span :=
   if nonSimple n then
     path.head?.bind fun a =>
       if a.role == "parameters" then
         if a.parent.kind.callable then
           (a.parent.atRole "body").bind fun body =>
-            if (directiveSpan src true body).isSome then some n.span else none
+            if (directiveSpan src cooked body).isSome then some n.span else none
         else none
       else none
   else none
