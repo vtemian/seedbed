@@ -829,6 +829,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.stream_needed.ensures.model", proof)
         self.assertIn("known.stream_needed.ensures.digit_limit", proof)
         self.assertIn("check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest ×\n"
+                      "      field_stream.Fast now.source.now now.tokens.now now.index now.nest.depth now.retry ×\n"
                       "      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry;",
                       invariants)
         for role, step in (("init", "begin"), ("preserved", "skip"), ("preserved-2", "more")):
@@ -837,15 +838,27 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(head, 1)[1].split("\n\n", 1)[0]
             native, linked = body.split(f"{step}_stream known.args.source.now")
             self.assertIn(f"check_walk.stream_{step} known.args.source.now", native)
+            field_step = "begin" if role == "init" else "more"
+            self.assertIn(f"field_stream.{field_step} known.args.source.now", native)
             if role != "init":
                 self.assertIn("known.loop-index.invariant.3", native)
-                self.assertIn("known.loop-index.invariant.4", linked)
+                self.assertIn("known.loop-index.invariant.4", native)
+                self.assertIn("known.retry_fields-retry.ensures.retrying", native)
+                self.assertIn("known.loop-index.invariant.5", linked)
         for branch in ("-then-no_alias", ""):
-            for label, slot in (("conversion", "3.0"), ("mixed", "3.1"), ("escapes", "3.2"), ("model", "4")):
+            for label, slot in (("conversion", "3.0"), ("mixed", "3.1"), ("escapes", "3.2"), ("model", "5")):
                 head = f"\ncheck-check_stream-returns{branch}-clause-{label} known "
                 self.assertEqual(1, proof.count(head))
                 body = proof.split(head, 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"known.loop-index.invariant.{slot}", body)
+            head = f"\ncheck-check_stream-returns{branch}-clause-fields known "
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            if branch:
+                self.assertIn("known.loop-index.invariant.4", body)
+                self.assertIn("known.no_alias.ensures.names", body)
+            else:
+                self.assertIn("known.check_fields.ensures.fields", body)
         self.assertEqual(1, proof.count("skip_stream known.args.source.now"))
         self.assertIn("elim known.if-not-retry.branch", proof)
         self.assertIn("known.no_alias.ensures.model", proof)
@@ -912,6 +925,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known = end_fields "), 2)
         self.assertEqual(proof.count("known = checked_tokens "), 3)
         self.assertEqual(proof.count("known.check_stream.ensures.model"), 3)
+        self.assertIn("ensures tokens { result ≡ field_stream.result source.now tokens.now }", linked)
+        for branch in ("-in-Ok", "-in_err-check_literals", ""):
+            for label in ("tokens", "exact"):
+                self.assertEqual(1, proof.count(f"\ncheck-check_tokens-returns{branch}-clause-{label} known ="))
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         for walk in ("WalkAscii", "WalkAlias", "WalkWindow"):
             self.assertEqual(2, invariants.count(walk))

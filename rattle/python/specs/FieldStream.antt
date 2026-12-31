@@ -1,0 +1,92 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, check-Nest as Nest, Equal, Name, Exclamation, InvalidSyntax
+from Rattle.seedbed_python.specs.ActiveStack use tail
+from Rattle.seedbed_python.specs.ConstantMatch use tail as word_tail
+from Rattle.seedbed_python.specs.FieldState use State
+from Rattle.seedbed_python.specs.FieldToken use step, next, third, advance, idle
+from Rattle.seedbed_python.specs.FieldCheck use run, Invalid, complete
+from Rattle.seedbed_python.specs.CheckResult use Out, follow
+from Rattle.seedbed_python.specs.CheckWalk use LiteralBad, early, literals
+from Rattle.seedbed_python.specs.EscapeToken use update
+from Rattle.seedbed_python.specs.PlainSource use NoName
+from Rattle.seedbed_python.specs.IndexedScan use finish
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, Some, true, false, length, ℕ, refl, ◌≡◌, ◌≤◌, ◌+◌, ◌-◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌, filter_map
+from std.Path use sym
+
+abbrev pub Retry : Bool → Kind → ℕ → Bool → Type 0
+Retry old k d flag = flag ≡ false → old ≡ false × (k ≡ Equal → d ≡ 0)
+
+popped : (xs : List ℕ) → length (tail xs) ≡ length xs - 1
+popped [] = refl
+popped (_ ∷ _) = grind
+
+unarmed : (xs : List ℕ) (d : ℕ) → length xs ≡ 0 → third xs d ≡ false
+unarmed [] _ _ = refl
+unarmed (_ ∷ _) _ h = absurd (grind only h)
+
+mod _ (s : List ℕ) where
+  pub clear : (a : State) (t : Token) (n : Nest) → NoName s → a.2 ≡ false →
+      length a.0 ≡ n.depth → (t.kind ≡ Equal → n.depth ≡ 0) →
+      step s t a ≡ Ok (next a t) × (next a t).2 ≡ false × length (next a t).0 ≡ (update s t n).depth
+  clear a t n plain quiet depth eq =
+      let safe = plain t.range.start t.range.end in
+      let no_debug : t.kind ≡ Equal → third a.0 a.1 ≡ false =
+          λ h. unarmed a.0 a.1 (grind only (depth, eq h)) in
+      (grind only (safe, quiet), grind only no_debug, grind only (depth, popped a.0))
+
+  mod _ (ts : List Token) where
+    abbrev pub Fast : ℕ → ℕ → Bool → Type 0
+    Fast i d retry = retry ≡ false → NoName s → (a : State) ×
+        tokens.Walk (advance s) finish idle ts i a × a.2 ≡ false × length a.0 ≡ d
+
+    pub begin : Fast 0 0 false
+    begin _ _ = (idle, tokens.begin (advance s) finish idle ts, refl, refl)
+
+    pub more : (i : ℕ) (n : Nest) (retry : Bool) (t : Token) (j : ℕ) (after : Nest) (flag : Bool) →
+        Fast i n.depth retry → get_elem? ts i ≡ Some t → Retry retry t.kind n.depth flag →
+        after ≡ update s t n → j ≡ i + 1 → Fast j after.depth flag
+    more i n retry t j after flag h seen test updated inc off plain =
+        let old = h (test off).0 plain in
+        let moved = clear old.0 t n plain old.2 old.3 (test off).1 in
+        (next old.0 t, tokens.more (advance s) finish idle ts i old.0 t j (next old.0 t)
+            old.1 seen moved.0 inc, moved.1, grind only (updated, moved.2))
+
+    pub done : (i d : ℕ) (retry : Bool) → Fast i d retry → length ts ≤ i →
+        retry ≡ false → NoName s → run s ts ≡ Ok tt
+    done i d retry h exit off plain =
+        let old = h off plain in
+        sym (tokens.done (advance s) finish idle ts i old.0 old.1 exit)
+
+    abbrev pub result : Out
+    result = follow (early s ts) (run s ts)
+
+    pub verdict : tokens.Verdict (LiteralBad s ts ⊎ Invalid s ts) result
+    verdict = tokens.chain (literals s ts) (complete s ts)
+
+    pub accepted : early s ts ≡ Ok tt → run s ts ≡ Ok tt → Ok tt ≡ result
+    accepted ok fields = grind only (ok, fields)
+
+pub retries :
+    Retry false Equal 0 false × ¬ (Retry false Equal 1 false) × ¬ (Retry true Name 0 false)
+retries = (λ _. (refl, λ _. refl), λ h. absurd (grind only ((h refl).1 refl)),
+    λ h. absurd (grind only (h refl).0))
+
+abbrev src : List ℕ
+src = [ 32, 0xef, 0xbc, 0xae, 111, 110, 101, 33 ]
+
+abbrev alias : Token
+alias = record { kind = Name; range = record { start = 1; end = 7 } }
+
+abbrev bang : Token
+bang = record { kind = Exclamation; range = record { start = 7; end = 8 } }
+
+pub competition :
+    run src [ alias, bang ] ≡ Err (InvalidSyntax 1) ×
+    result src [ alias, bang ] ≡ Err (InvalidSyntax 8) ×
+    result src [ alias ] ≡ Err (InvalidSyntax 1)
+unfolding tokens.scan filter_map word_tail
+competition = (refl, refl, refl)

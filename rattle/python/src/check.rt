@@ -22,6 +22,7 @@ ghost { use Rattle.seedbed_python.specs.PlainSource as plain_source };
 ghost { use Rattle.seedbed_python.specs.ConstantMatch as constant_match };
 ghost { use Rattle.seedbed_python.specs.FieldState as field_state };
 ghost { use Rattle.seedbed_python.specs.FieldCheck as field_check };
+ghost { use Rattle.seedbed_python.specs.FieldStream as field_stream };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.DigitCheck as digit_check };
 ghost { use Rattle.seedbed_python.specs.DigitSpan as digit_span };
@@ -188,6 +189,7 @@ fn check_parsed(
 
 #[total]
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures tokens { result ≡ field_stream.result source.now tokens.now }
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
     ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
@@ -259,7 +261,9 @@ fn no_alias(source: &[u8]) -> bool
 
 #[inline(always)]
 #[total]
-fn retry_fields(retry: bool, kind: TokenKind, depth: usize) -> bool {
+fn retry_fields(retry: bool, kind: TokenKind, depth: usize) -> bool
+    ensures retrying { field_stream.Retry retry kind depth result }
+{
     if depth > 0 {
         return retry | PartialEq::eq(&kind, &TokenKind::Equal);
     }
@@ -443,6 +447,7 @@ fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool
 
 #[total]
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures fields { result ≡ Ok tt → field_check.run source.now tokens.now ≡ Ok tt }
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
     ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
