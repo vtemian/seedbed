@@ -5,6 +5,7 @@ use Rattle.seedbed_python.specs.Identifier as ident
 use Rattle.seedbed_python.specs.NameToken as word
 use Rattle.seedbed_python.specs.StringConversion as conversion
 use Rattle.seedbed_python.specs.ConstantText as constants
+use Rattle.seedbed_python.specs.FutureText as future_text
 use Rattle.seedbed_python.specs.XidData as xid
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.core.specs.Lemmas.Auto use with_elements, auto
@@ -65,6 +66,64 @@ lexer-name-constant_letter-returns-clause-exact known =
           (λ j. constants.decoded (first j) (sym way.in-Some.is j)) ∙ exact
       | inr way ↦ way.value-is ∙
           (λ j. constants.decoded (first j) (sym way.in-None.is j)) ∙ exact
+    ]
+
+pub lexer-name-future_scalar-returns-clause-exact :
+    needs.lexer-name-future_scalar-returns-clause-exact-goal
+unfolding future_text.fallback
+lexer-name-future_scalar-returns-clause-exact known =
+    let c = known.args.code in
+    let first : future_text.upper_L c ≡ false ×
+        future_text.upper_U c ≡ false ×
+        future_text.underscore c ≡ false ×
+        future_text.lower_b c ≡ false =
+        grind only (auto,
+            known.matches!match-code.branch, known.if-matches.is,
+            known.matches!match-code-2.branch, known.if-matches-2.is,
+            known.matches!match-code-3.branch, known.if-matches-3.is,
+            known.matches!match-code-4.branch, known.if-matches-4.is) in
+    let second : future_text.lower_c c ≡ false ×
+        future_text.lower_d c ≡ false ×
+        future_text.lower_f c ≡ false ×
+        future_text.lower_g c ≡ false =
+        grind only (auto,
+            known.matches!match-code-5.branch, known.if-matches-5.is,
+            known.matches!match-code-6.branch, known.if-matches-6.is,
+            known.matches!match-code-7.branch, known.if-matches-7.is,
+            known.matches!match-code-8.branch, known.if-matches-8.is) in
+    let third : future_text.lower_h c ≡ false ×
+        future_text.lower_i c ≡ false ×
+        future_text.lower_m c ≡ false ×
+        future_text.lower_p c ≡ false =
+        grind only (auto,
+            known.matches!match-code-9.branch, known.if-matches-9.is,
+            known.matches!match-code-10.branch, known.if-matches-10.is,
+            known.matches!match-code-11.branch, known.if-matches-11.is,
+            known.matches!match-code-12.branch, known.if-matches-12.is) in
+    let fourth : future_text.lower_t c ≡ false ×
+        future_text.lower_v c ≡ false ×
+        future_text.lower_w c ≡ false ×
+        future_text.lower_y c ≡ false =
+        grind only (auto,
+            known.matches!match-code-13.branch, known.if-matches-13.is,
+            known.matches!match-code-14.branch, known.if-matches-14.is,
+            known.matches!match-code-15.branch, known.if-matches-15.is,
+            known.matches!match-code-16.branch, known.if-matches-16.is) in
+    grind only (first, second, third, fourth, known.constant_scalar.ensures.exact)
+
+pub lexer-name-future_letter-returns-clause-exact :
+    needs.lexer-name-future_letter-returns-clause-exact-goal
+lexer-name-future_letter-returns-clause-exact known =
+    let src = known.args.source.now in
+    let i = known.args.start in
+    let first = known.byte_at-first.ensures.value in
+    let exact = future_text.multi src i known.decode.result
+        (grind only (first, known.if-first-lt128.is)) known.decode.ensures.value in
+    elim known.match-decode.branch [
+      | inl way ↦ way.value-is ∙ way.future_pair.ensures.exact ∙
+          (λ j. future_text.decoded (first j) (sym way.in-Some.is j)) ∙ exact
+      | inr way ↦ way.value-is ∙
+          (λ j. future_text.decoded (first j) (sym way.in-None.is j)) ∙ exact
     ]
 
 pub lexer-name-start_width-returns-then-byte-lt128-clause-exact :
