@@ -30,7 +30,8 @@ pub from Rattle.seedbed_typescript.specs.ModuleBindings use ClauseFollower, Ordi
 pub from Rattle.seedbed_typescript.specs.ModuleBindings use StarAs, StarExport, ExportBindings, named-exports, star-eof
 pub from Rattle.seedbed_typescript.specs.ModuleBindings use star-error, missing-from, reexport, awaiting, ExportValue, ExportAs
 pub from Rattle.seedbed_typescript.specs.ModuleBindings use ExportList, Reexport
-pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeName, Item, AttributeKey, Delimiter, Attribute, Prefix
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use AttributeName, Item
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeKey, Delimiter, Attribute, Prefix
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use first, append, AttributeList, opening, name, colon, value, stalled
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use closing, OptionsKey, OptionsHead, Options, options-open
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use options-key, options-colon, options-list, options-close
