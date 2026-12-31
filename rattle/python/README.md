@@ -56,6 +56,12 @@ record the presence of `r` or `R` and `b` or `B` before that quote.
 The proof includes arbitrary token ranges. Missing bytes read as zero,
 and an inverted range gives an empty prefix at the starting position.
 
+The [hexadecimal scan](specs/EscapeHex.antt) succeeds exactly when every
+requested byte occurs before the end of the range and is a hex digit.
+An empty scan always succeeds. For `\U`, the checker requires eight digits
+and accepts values through `0010FFFF`. The examples cover that limit,
+`00110000`, a non-hex digit and a range that ends one byte early.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness

@@ -19,6 +19,7 @@ ghost { use Rattle.seedbed_python.specs.CheckPrefix as check_prefix };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
+ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
@@ -457,7 +458,9 @@ fn refuse(offset: usize) -> ParseError
 }
 
 #[total]
-fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8 {
+fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8
+    ensures byte { result ≡ escape_hex.byte source.now (pos + offset) }
+{
     if offset < source.len() && pos < source.len() - offset {
         source[pos + offset]
     } else {
@@ -560,7 +563,9 @@ fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 }
 
 #[total]
-fn is_hex_digit(byte: u8) -> bool {
+fn is_hex_digit(byte: u8) -> bool
+    ensures digit { result ≡ escape_hex.hex byte }
+{
     matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
 }
 
@@ -647,6 +652,7 @@ fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 #[total]
 fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool
     ensures { result ≡ true → 0 < count → from + count ≤ end }
+    ensures digits { result ≡ escape_hex.run source.now end count from }
 {
     let mut pos = from;
     let mut offset = 0;
@@ -661,7 +667,9 @@ fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool
 }
 
 #[total]
-fn unicode_range_ok(source: &[u8], from: usize) -> bool {
+fn unicode_range_ok(source: &[u8], from: usize) -> bool
+    ensures range { result ≡ escape_hex.range_ok source.now from }
+{
     let third = byte_plus(source, from, 2);
     byte_at(source, from) == b'0'
         && byte_plus(source, from, 1) == b'0'
@@ -748,6 +756,7 @@ fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape
 #[total]
 fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape
     ensures { (n : ℕ) → result ≡ types.Next n → (n ≡ from + 8) × n ≤ end }
+    ensures wide { result ≡ escape_hex.wide source.now end from }
 {
     let ok = hex_run(source, from, end, 8) && unicode_range_ok(source, from);
     fixed_escape(ok, from, 8)
