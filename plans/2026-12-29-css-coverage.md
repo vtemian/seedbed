@@ -397,4 +397,50 @@ block or semicolon survives. `var-with-blocks` distinguishes a whole
 brace value from a partial one. These assertions end at generic syntax.
 CSSOM may later discard invalid properties and selectors.
 
-Throughput and peak memory measurements remain open.
+## Release measurements
+
+On Linux, run `make css-tools`, then `make css-trees css-bench-build`.
+This builds the locked release example and checks the input and result
+counts once per mode without timing. Run `make css-bench` separately.
+It uses the existing binary, so rebuild after source or toolchain changes.
+
+Each operation takes the same 531,366 bytes. Join the 200 complete sheets
+above with a newline after each and repeat the batch 33 times as one
+stylesheet. Both tokenizers produced 201,005 tokens. The Rust tree has
+259,119 rows. CSSTree reached the end at 527,340 UTF-16 units with the
+same options as the complete tree comparison. Any recovery callback
+fails the benchmark.
+
+Run each mode in three fresh processes, rotating the order between rounds.
+Each worker reads the input once, warms up twice and times seven calls.
+The table gives median throughput in decimal MB/s with the full range
+of 21 calls. Peak RSS is the median of the three process high-water marks
+in MiB from Linux `/proc/self/status` (`VmHWM`). It includes loading,
+input buffers, warmup and the runtime. No file I/O or serialization is
+timed. Rust consumes bytes and drops each new vector inside the timer.
+The checker alone reuses one prebuilt tree, whose construction counts
+toward peak RSS. The raw and checked parsers both include tokenization.
+Node starts with decoded strings and uses normal garbage collection.
+CSSTools builds token objects and CSSTree builds a different, selective
+tree. Compare the operations with those differences in mind.
+
+| Operation | Default MB/s | Peak MiB | One CPU MB/s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Rust tokenize | 95.25 (91.04–191.66) | 6.76 | 166.19 (119.33–182.20) | 6.75 |
+| CSSTools 4.0.3 | 16.52 (7.88–31.15) | 221.25 | 9.96 (2.46–25.78) | 246.30 |
+| Rust parse | 90.60 (69.67–104.71) | 16.24 | 53.88 (36.43–76.37) | 16.24 |
+| CSSTree 3.2.1 | 13.15 (8.23–21.87) | 177.59 | 7.85 (2.50–12.43) | 142.66 |
+| Rust check | 319.63 (248.03–407.60) | 16.16 | 447.70 (203.90–921.99) | 16.15 |
+| Rust parse_checked | 48.94 (37.78–67.67) | 16.24 | 38.70 (25.44–80.96) | 16.23 |
+
+Spark, 31 December 2026, 20 ARM64 CPUs, Linux 6.17.0-1029-nvidia,
+rustc 1.96.0 with fat LTO and one codegen unit, Node 26.13.1. Both
+jobs ran in the exclusive Seedbed benchmark queue on a shared machine.
+`css-aebc56-timing01` allowed CPUs 0–19 at one-minute load 15.87–16.12
+at start and finish. `css-aebc56-timing02` ran `taskset -c 5 make css-bench`
+at load 9.52–9.60. CPU 5 was the most idle of the CPUs with a reported
+3.9 GHz maximum in a one-second sample. This also restricted Node's
+helper threads. The spread and differing loads limit comparisons across
+runs. Both used the same release binary and staged source tree
+`94c694e9adeec50e5f51abec66ec937178bf359d` on `2b262b8c` before the
+documentation update.
