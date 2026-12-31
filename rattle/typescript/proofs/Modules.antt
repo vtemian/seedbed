@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.OperandResult as operand-result
+use Rattle.seedbed_typescript.specs.OperandGrammarResult as operand-grammar
 use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
 use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint-grammar
 use Rattle.seedbed_typescript.specs.InferResult as infer-result
@@ -1485,3 +1486,43 @@ pub parser-types-parse_operand-returns-clause-choice :
     needs.parser-types-parse_operand-returns-clause-choice-goal
 parser-types-parse_operand-returns-clause-choice known =
     operand-result.result (links.operand-run (parser-types-parse_operand-returns-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-enter-clause-grammar :
+    needs.parser-types-parse_operand-returns-in_err-enter-clause-grammar-goal
+parser-types-parse_operand-returns-in_err-enter-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-in_err-enter-clause-choice known)
+
+pub parser-types-parse_operand-returns-in_err-parse_operand-clause-grammar :
+    needs.parser-types-parse_operand-returns-in_err-parse_operand-clause-grammar-goal
+parser-types-parse_operand-returns-in_err-parse_operand-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-in_err-parse_operand-clause-choice known)
+
+pub parser-types-parse_operand-returns-then-matches-clause-grammar :
+    needs.parser-types-parse_operand-returns-then-matches-clause-grammar-goal
+parser-types-parse_operand-returns-then-matches-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-then-matches-clause-choice known)
+
+pub parser-types-parse_operand-returns-then-at-clause-grammar :
+    needs.parser-types-parse_operand-returns-then-at-clause-grammar-goal
+parser-types-parse_operand-returns-then-at-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-then-at-clause-choice known)
+
+pub parser-types-parse_operand-returns-in_err-parse_base-clause-grammar :
+    needs.parser-types-parse_operand-returns-in_err-parse_base-clause-grammar-goal
+parser-types-parse_operand-returns-in_err-parse_base-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-in_err-parse_base-clause-choice known)
+
+pub parser-types-parse_operand-returns-in_err-parse_index_type-clause-grammar :
+    needs.parser-types-parse_operand-returns-in_err-parse_index_type-clause-grammar-goal
+parser-types-parse_operand-returns-in_err-parse_index_type-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice known)
+
+pub parser-types-parse_operand-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_operand-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_operand-returns-in_err-progress-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-in_err-progress-clause-choice known)
+
+pub parser-types-parse_operand-returns-clause-grammar :
+    needs.parser-types-parse_operand-returns-clause-grammar-goal
+parser-types-parse_operand-returns-clause-grammar known =
+    operand-grammar.conclude (parser-types-parse_operand-returns-clause-choice known)

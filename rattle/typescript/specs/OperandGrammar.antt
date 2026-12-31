@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, inl, inr
+from RattleGenerated.Prelude use ℕ, Bool, inl, inr, refl, ◌≡◌
 mod OperandGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
@@ -37,3 +37,15 @@ calls (failed _ _ h) = calls h
 calls (unary _ _ h _ _) = calls h
 calls (parameter _ h) = infer.calls h
 calls (postfix _ h) = suffixes h
+
+pub select : {mode : Bool} {a b : Parser} {r : Step} → post.Plain a → (h : Match mode a b r) →
+    (p : Suffixes a b r) × suffixes p ≡ calls h
+select k (exhausted v _ _) = absurd (k.0 v.0)
+select k (failed v _ _) = absurd (k.0 v.0)
+select k (unary v _ _ _ _) = absurd (k.0 v.0)
+select k (parameter v _) = absurd (k.1 v)
+select _ (postfix _ h) = (h, refl)
+
+pub include : (mode : Bool) {a b : Parser} {r : Step} → post.Plain a → (p : Suffixes a b r) →
+    (h : Match mode a b r) × calls h ≡ suffixes p
+include _ k p = (postfix k p, refl)

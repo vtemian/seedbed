@@ -13,6 +13,7 @@ ghost { use Rattle.seedbed_typescript.specs.TupleResult as tuple_result };
 ghost { use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple_grammar };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
+ghost { use Rattle.seedbed_typescript.specs.OperandGrammarResult as operand_grammar };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
 ghost { use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint_grammar };
 ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
@@ -743,6 +744,7 @@ fn parse_infer(p: &mut Parser, conditional: bool) -> Step
 fn parse_operand(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { modules.OperandParse links.BaseType conditional p.old p.new result }
     ensures choice { operand_result.Result 256 conditional p.old p.new result }
+    ensures grammar { operand_grammar.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Operand p.old p.new ×

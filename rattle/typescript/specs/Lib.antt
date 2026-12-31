@@ -27,6 +27,7 @@ pub mod PostfixProduction
 pub mod OperandProduction
 pub mod OperandGrammar
 pub mod OperandCorrespondence
+pub mod OperandGrammarResult
 pub mod OperandResult
 pub mod BaseResult
 pub mod OperatorBranch
