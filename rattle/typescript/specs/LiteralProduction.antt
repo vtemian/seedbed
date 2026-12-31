@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, true, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌+◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, TemplateToken, issue, mark, close
-from Rattle.seedbed_typescript.specs.Types use Literals, Negative, not-number, negative, LiteralStart
+from Rattle.seedbed_typescript.specs.TypeTokens use Literals, Negative, not-number, negative, LiteralStart
 from Rattle.seedbed_typescript.specs.TypeForms 0 use Star
 from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
 from Rattle.seedbed_typescript.specs.MovementDriver use emit

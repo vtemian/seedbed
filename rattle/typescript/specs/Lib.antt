@@ -100,6 +100,7 @@ pub mod Budget
 pub mod Grammar
 pub mod Goals
 pub mod Prediction
+pub mod TypeTokens
 pub mod Movement
 pub mod JumpRules
 pub mod StatementEntry
