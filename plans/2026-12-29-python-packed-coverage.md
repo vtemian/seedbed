@@ -33,14 +33,14 @@ table is a requirement until the proof column identifies its witness.
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
 | Memo | Eight bytes per common row, lossless promotion and sharing | Two 32-bit words, shared answers and full rows for exceptions | `direct_code_spec`, `decode_direct_spec`, `write_direct_spec`, `promote_spec`, `extra_index_spec`, `memo_get_exact`, `memo_put_frame` | Boundary and stack tests, differential runs, shadow table and timings below |
-| Token storage | Twelve bytes per common token, exact filter and wide spans | `PackedTokens` retains all tokens and falls back on either wide endpoint. Parser filtering remains open | `narrow_spec`, `push_value`, `from_tokens_spec`, `all_narrow`, `get_spec`, `round_trip`, `restore_spec` | Boundary tests and 47,649,545 token comparisons. Conversion and parser trials below |
+| Token storage | Twelve bytes per common token, exact filter and wide spans | `PackedTokens` retains all tokens and falls back on either wide endpoint. `into_significant` filters both stores | `narrow_spec`, `push_value`, `from_tokens_spec`, `all_narrow`, `get_spec`, `round_trip`, `restore_spec`, `into_significant_spec` | Boundary tests and 47,649,545 token comparisons. Conversion and parser trials below |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
 | Scanner | Exact token sequence, offsets and first error | `tokenize_packed` writes rows directly. Block scanning remains open | `scan_correct`, `tokenize_packed_count`, `tokenize_packed_correct`, `tokenize_packed_eq` | Both modes on lexer tests, differential inputs and six corpora |
 | Expressions and calls | Same precedence, probes, state and depth behavior | Open | Open | Open |
 | Statements and assignments | Same alternatives and resource failures | Open | Open | Open |
-| Check filtering | Same first failure, including offset | Open | Open | Open |
-| Public composition | Full decoded results, errors and downstream access | Token round trip and lexer output. Direct packed parsing and tree access remain open | `restored_calls`, `tokenize_packed_eq` | Raw parser and check results, all 199 rule entries on small inputs |
+| Check filtering | Same first failure, including offset | Reuse the parser's significant tokens for the seven checks | `check_tokens_filtered`, `check_parsed_filtered`, `filtered_calls`, `parse_significant_correct` | Trivia between tokens and after EOF, competing failures, wide spans |
+| Public composition | Full decoded results, errors and downstream access | `tokenize_packed` and `parse_checked_packed` return the existing tree through an opt-in path. Compact tree access remains open | `restored_calls`, `tokenize_packed_eq`, `parse_checked_from_tokens_eq`, `tokenize_then_parse_checked_packed_eq` | Raw parser and check results, all 199 rule entries on small inputs |
 
 ## Reference measurement
 
@@ -862,3 +862,131 @@ The ordinary Cargo release grew from 1,002,232 to 1,003,368 bytes
 with SHA-256 `14cda03c6598d993e8a28909872f74c3c1205351a6fe22536b443764fe213f56`.
 Against upstream `c55d3e27` the paired total fell 2.33% (1.68% to 3.27%).
 This includes the earlier memo changes. The 20% target remains open.
+
+## Checked parsing from packed tokens
+
+The public call sequence at `4a98c9f0` is
+
+```rust
+let tokens = seedbed_python::tokenize_packed(source).ok()?;
+let count = tokens.len();
+let tree = seedbed_python::parse_checked_packed(source, tokens).ok()?;
+drop(std::hint::black_box(tree));
+Some(count)
+```
+
+This is the body of the timed callback in the project driver. It consumes
+the tokens. The count includes trivia. The parser still sees full-width
+significant tokens. It returns their allocation for the checks after a
+match, so token checks cannot take precedence over a parse failure.
+Existing callers that retain tokens or borrow nodes keep their APIs.
+
+### Proof boundaries
+
+* `993d6d92` proves that removing comments, nonlogical newlines and a
+  byte order mark preserves the exact parse, rule, check and checked
+  parse results for arbitrary supplied slices. The check proof covers
+  both the streaming test and the ordered retry, including error offsets.
+* `2d3b6e7d` proves that filtering the short rows then the wide suffix
+  gives that same list. The initial reserve of at most 65,536 tokens
+  can grow freely.
+* `e928ab52` proves that successful file parsing returns the same
+  sequence. A Rust test checks pointer identity on both pattern paths.
+* `4a98c9f0` proves equality of checked results for a packed buffer and
+  its logical tokens, including buffers made by `from_tokens`. The
+  existing assumptions are `U32.max < Usize.max` and
+  `tokens.length + 2 ≤ Usize.max`. For the composed lexer and parser
+  the length assumption is `2 * source.length + 4 ≤ Usize.max`.
+  [CheckedPacked.lean](../lean/Proofs/CheckedPacked.lean) preserves
+  lexical failures, parse errors and every field of a successful tree.
+  It also transfers `CheckedAgrees` to the new API.
+
+These equalities compare two paths in the current translation. Agreement
+with the earlier Rust executable was tested separately. Spark job
+`py-aebc56-pcproof4` compared both paths with `c55d3e27` using full
+debug dumps of the tokens, raw trees, checked trees and errors. It
+covered 2,961 fixtures, 6,460 supplied-span cases, 368 adversarial
+cases and the 26,734 accepted files. All agreed. The harness also ran
+all 199 rule entries for fixtures up to 4,096 bytes and supplied streams
+under 40 tokens before adding trivia. The new tests exercise a depth
+failure after a mixed string, missing EOF and an error at `usize::MAX`.
+All 282 library tests passed with a 1 MiB test-thread stack.
+
+### Selecting the filter
+
+Spark jobs `py-aebc56-sigpilot` and `py-aebc56-sigtime` tested private
+prototypes based on `993d6d92`. They used Rust optimization level 3,
+one code generation unit, fat LTO, no training and the streaming driver
+on CPU 19. All agreed on the aggregate file, byte and token counts.
+Over ten rotating rounds in path order, the original median was
+1,506.92 ms. Per-token lookup added 8.11% at the paired median.
+Separate loops with a full reserve added 1.13%. Limiting only the
+initial reserve changed time by −0.26% (−0.40% to −0.06%).
+
+Dropping trivia while lexing and counting it separately changed time
+by −3.20% (−3.53% to −2.57%). This prototype still needs proofs for
+the discarded count and gaps in the token stream. It remains outside
+the library. The verified filter keeps the original unfiltered stream
+available until the caller consumes it.
+
+### Matched release measurements
+
+`py-aebc56-pctiming` used CPU 19 on ARM64 Spark, ordinary Cargo release
+builds of the project driver, no training, one warmup, eight rounds
+per order and rotating fresh processes. All builds accepted 267,981,606
+bytes and counted 47,649,545 tokens. Timings include destruction. The
+ordinary callback in the temporary comparison manifest produced a
+byte-identical executable to the repository's `rust` target. The machine
+was busy even with exclusive access to the Seedbed queue. The one-minute
+load at admission was 22.73. Compare paired runs within this job.
+
+| Order | Packed min / median / max ms | Paired vs ordinary at `4a98c9f0` | Paired vs upstream `c55d3e27` |
+| --- | ---: | ---: | ---: |
+| Path | 2,046.67 / 2,072.79 / 2,169.04 | −2.85% (−5.73% to +1.80%) | −7.94% (−9.63% to −4.91%) |
+| Reverse | 2,015.90 / 2,052.99 / 2,132.22 | −1.25% (−2.38% to +5.15%) | −6.09% (−7.82% to −3.28%) |
+
+Each comparison uses the median and range of the percentage change
+in the sum of all six times per round. Packed results were slower in
+some rounds against the ordinary API, including a slower corpus median
+for SymPy in reverse order. The table gives median peak process KiB in
+path / reverse order and packed throughput in decimal MB/s.
+
+| Corpus | Upstream KiB | Ordinary KiB | Packed KiB | Packed MB/s |
+| --- | ---: | ---: | ---: | ---: |
+| CPython Lib | 15,948 / 14,864 | 14,964 / 13,186 | 13,964 / 11,852 | 126.98 / 129.28 |
+| Django | 10,652 / 12,398 | 9,756 / 11,700 | 8,572 / 10,660 | 133.02 / 128.21 |
+| pandas | 8,704 / 8,128 | 7,992 / 8,688 | 6,996 / 7,760 | 128.17 / 118.82 |
+| SymPy | 23,802 / 24,730 | 22,352 / 22,512 | 20,924 / 20,268 | 95.42 / 94.33 |
+| PyTorch | 31,872 / 27,988 | 28,852 / 26,404 | 25,832 / 21,772 | 105.55 / 116.27 |
+| Home Assistant | 10,436 / 9,140 | 9,996 / 8,582 | 8,904 / 7,224 | 175.03 / 173.48 |
+
+On the four-file DHAT sample all three executables allocated 3,138
+blocks. The packed executable traded extra instructions for less heap
+traffic. The figures include the streaming driver.
+
+| Build | Allocated bytes | Peak live bytes | Callgrind instructions | Executable bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Upstream | 4,090,005 | 1,964,815 | 9,787,741 | 1,003,104 |
+| Ordinary | 3,699,089 | 1,770,531 | 9,620,135 | 1,003,368 |
+| Packed | 3,359,429 | 1,452,411 | 9,760,237 | 1,003,288 |
+
+SHA-256 for the ordinary build was
+`60f7f1da4dff8ec51c5b5ff3176f38e8cb989e278b7bcab56e6dc58dde6dfd62`
+and for the packed build
+`6499573264748011b4f3af081892395a8d153a21ed80c8934aed89530ea54f55`.
+
+The full Spark hooks repeated the CPython 3.14.10 fixture comparisons
+with the same counts as the lexer work above. Wall time excludes the
+queue and includes unrelated language checks with warm caches.
+
+| Spark hook | Wall time | Lake jobs |
+| --- | ---: | ---: |
+| `py-aebc56-trivcommit` | 31 min 08 s | 9,927 |
+| `py-aebc56-sigcommit` | 1 h 16 min 38 s | 9,929 |
+| `py-aebc56-owncommit` | 1 h 04 min 01 s | 9,929 |
+| `py-aebc56-pccommit` | 1 h 04 min 49 s | 9,931 |
+
+The last Python translation took 151.45 s. Its generated functions took
+517 s to compile. The new checked equality module took 2.8 s with its
+imports built. The 20% goal, retained storage across files, compact
+nodes, additional fast paths and the final matched matrix remain open.

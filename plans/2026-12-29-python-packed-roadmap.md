@@ -50,13 +50,15 @@ the cost of decoding on the path consumers use.
    verifies storage for the unfiltered stream.
    [ece41c4a](https://github.com/vtemian/seedbed/commit/ece41c4a9bc77fb461726c4f8147f757ec4a4089)
    emits rows directly and proves exact agreement after decoding.
-   Next prove that removing trivia preserves the five token checks,
-   including the first error offset. Compare filtering the packed stream
-   with keeping significant tokens during lexing and counting discarded
-   tokens separately. Prove the same significant positions, string opener
-   indices and size checks. Preserve the first lexical error even if the
-   prefix would fail to parse. Keep the existing parser until the
-   integrated path is competitive.
+   [993d6d92](https://github.com/vtemian/seedbed/commit/993d6d92bb3f60779c3248ee0798b8fa8fa7cfac)
+   proves exact parser and check results after trivia removal.
+   [4a98c9f0](https://github.com/vtemian/seedbed/commit/4a98c9f0bbb8f0a74ef38a9b286760fa8d2fc422)
+   connects the packed stream to the checked parser. The parser owns
+   a full-width significant-token vector and returns it for the checks.
+   Next investigate dropping trivia during lexing for callers that only
+   need the checked tree and total token count. Preserve opener indices,
+   size checks and the first lexical error even if the prefix would fail
+   to parse. Keep ordinary tokenization for callers that need trivia.
 5. Add a 32-byte common node representation. Preserve complete uncommon
    nodes, distinct spans and optional metadata in wide storage. Prove
    append, lookup, stable earlier reads, all sequence vectors, root and
