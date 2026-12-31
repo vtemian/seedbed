@@ -44,6 +44,7 @@ pub mod DisplayActions
 pub mod DisplayResults
 pub mod DisplayShapes
 pub mod EndOfInput
+pub mod EscapeCheck
 pub mod EscapeDispatch
 pub mod EscapeHex
 pub mod EscapeNest
@@ -77,6 +78,7 @@ pub mod ImportActions
 pub mod ImportResults
 pub mod ImportShapes
 pub mod Indentation
+pub mod IndexedScan
 pub mod IntDigits
 pub mod InterpolatedToken
 pub mod Interpolation
