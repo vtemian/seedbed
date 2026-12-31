@@ -29,11 +29,11 @@ byte policy, recovery decisions and later grammar layers.
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
-| Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
+| Row construction | `Spec.CSS.Build` | `CssBuild` | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean. Rust proof open | A failed qualified rule and an empty value |
 | Component, rule and declaration decisions | `Spec.CSS.action`, `openGroup` | `action`, `open_group` | `component_close_spec`, `action_spec`, `open_group_spec` | Rust tests for mismatches, markers, semicolons, braces, value and priority candidates |
-| Applying an action | `Spec.CSS.Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches and empty values |
-| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | Open | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode` | Lean examples for mismatches, nested rules and scoped priority |
-| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | Open | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties` | Lean examples for empty input, unfinished rules, implicit closes and an empty value |
+| Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`. Rust proof open | Mismatches, semicolon ownership, nested rules and scoped priority |
+| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode`. Rust proof open | Selected leaf ranges and subtree boundaries |
+| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties`. Rust proof open | Empty input, unfinished rules, implicit closes and an empty value |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -302,4 +302,10 @@ Every result satisfies `File`. Its token projection equals `tokenize`
 including EOF. The recursive tree re-encodes to the same rows and
 reconstructs every byte. Total rows are bounded by three times the
 source length plus two, including the EOF and stylesheet root.
-The Rust storage, action execution and whole-file proofs are still pending.
+
+Rust `parse` returns the postorder rows. Its stack uses the live prefix of
+a reusable vector. A close lowers the depth and emits a row. The next
+open can reuse that slot. The token vector and component table go out
+of scope before the EOF loop closes any remaining marks. Neither loop
+recurses on the Rust call stack. The translation is committed with the
+parser. Storage, action execution and whole-file proofs are still open.

@@ -133,4 +133,18 @@ inductive dispatch.CssAction where
 | Priority : dispatch.CssAction
 | Start : dispatch.CssAction
 
+/-- [seedbed_css::parser::CssMark]
+    Source: 'crates/seedbed_css/src/parser.rs', lines 8:0-12:1 -/
+structure parser.CssMark where
+  kind : row.CssBranch
+  start : Std.Usize
+  first : Std.Usize
+
+/-- [seedbed_css::parser::CssBuild]
+    Source: 'crates/seedbed_css/src/parser.rs', lines 14:0-18:1 -/
+structure parser.CssBuild where
+  slots : alloc.vec.Vec parser.CssMark
+  depth : Std.Usize
+  rows : alloc.vec.Vec row.Row
+
 end seedbed_css
