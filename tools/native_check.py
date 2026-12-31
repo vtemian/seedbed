@@ -274,24 +274,32 @@ def string_scans(target, paths):
     inputs = "known.args.source.now known.args.start known.args.end known.args.bytes"
     clear = """subst (ClearEscape known.args.source.now known.args.start known.args.end)
         known.if-no_escape.is known.no_escape.ensures.model"""
-    loop_steps(target, "scan_escapes", ("loop-pos = λ _. Unit {0};", """loop-pos = λ now.
-      WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos;"""),
+    native = "escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos"
+    linked = "WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos"
+    loop_steps(target, "scan_escapes", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} Walk as WalkScan", f"{home} slash_begin, slash_more",
-                "from Rattle.seedbed_python.specs.NoEscape use Clear as ClearEscape"),
-               (("loop-pos-init", f"slash_begin {inputs} ({clear})"),
-                ("loop-pos-preserved", f"""slash_more {inputs} known.loop-pos.pos _ known.loop-pos.invariant
-    (grind default_tactic) (known.byte_at.result, known.byte_at.ensures.model,
+                "from Rattle.seedbed_python.specs.NoEscape use Clear as ClearEscape"), ())
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    begin = f"slash_begin {inputs} ({clear})"
+    more = f"""slash_more {inputs} known.loop-pos.pos _ known.loop-pos.invariant.1
+        (grind default_tactic) (known.byte_at.result, known.byte_at.ensures.model,
         elim known.if-byte_at-eq92.branch [
           | inl way ↦ inl (way.if-byte_at-eq92.is, way.escape_step.result, way.escape_step.ensures.model, grind default_tactic)
-          | inr way ↦ inr (way.if-byte_at-eq92.is, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])""")))
+          | inr way ↦ inr (way.if-byte_at-eq92.is, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])"""
+    for role, proof in (("init", begin), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-scan_escapes-loop-pos-{role}", proof, index="pos")
+    for branch in ("-in-Invalid", ""):
+        text = paired_loop_proof(text, f"check-scan_escapes-returns{branch}-clause-scanned", index="pos")
+    lib.write_text(text)
     paths(target, "check", "scan_escapes", "fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan",
           "EscapeScan", "Scanned", "slash_end", ("-then-no_escape", "-in-Invalid"),
           ("source.now", "start", "end", "bytes"), evidence={
               "-then-no_escape": f"(inl ({clear}, refl))",
-              "-in-Invalid": """(inr (known.loop-pos.pos, known.loop-pos.invariant,
+              "-in-Invalid": """(inr (known.loop-pos.pos, known.loop-pos.invariant.1,
         inr (grind default_tactic, known.byte_at.result, known.byte_at.ensures.model, known.if-byte_at-eq92.is,
             known.escape_step.result, known.escape_step.ensures.model, known.in-Invalid.is, refl)))""",
-              "": "(inr (known.loop-pos.pos, known.loop-pos.invariant, inl (grind default_tactic, refl)))",
+              "": "(inr (known.loop-pos.pos, known.loop-pos.invariant.1, inl (grind default_tactic, refl)))",
           })
     paths(target, "check", "quote_len", "fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize",
           "StringEscapes", "Quotes", "quotes_model", (), ("source.now", "quote_at", "end"))
