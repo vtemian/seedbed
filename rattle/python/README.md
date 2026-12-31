@@ -50,6 +50,13 @@ The [boundary examples](specs/CheckResultExamples.antt) cover runs
 of 4,300 and 4,301 ones. The digit scan alone reports the first offending
 token's start. Another check can report an error before that scan runs.
 
+The [digit scan](specs/DigitSpan.antt) agrees with filtering the
+[requested bytes](specs/ByteSpan.antt) for ASCII digits. Underscores
+are allowed and add nothing to the count. The nonzero flag records
+whether any digit is nonzero. A leading ASCII `0` exempts the token
+from the limit. Missing bytes have value zero and fail the decimal
+test. The proof covers arbitrary starting counts and flags.
+
 [String prefixes in the checker](specs/CheckPrefix.antt) extend up to
 the first single or double quote in the token range. The two flags
 record the presence of `r` or `R` and `b` or `B` before that quote.

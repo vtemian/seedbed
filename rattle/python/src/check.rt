@@ -19,6 +19,7 @@ ghost { use Rattle.seedbed_python.specs.CheckPrefix as check_prefix };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
+ghost { use Rattle.seedbed_python.specs.DigitSpan as digit_span };
 ghost { use Rattle.seedbed_python.specs.EscapeCheck as escape_check };
 ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
@@ -996,6 +997,7 @@ fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 #[total]
 fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits
     ensures { digits.Scan source.now start end result }
+    ensures exact { result ≡ digit_span.inspect source.now start end }
 {
     let mut pos = start;
     let mut count = 0;
