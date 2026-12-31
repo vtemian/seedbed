@@ -19,6 +19,7 @@ from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
+use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
@@ -194,6 +195,8 @@ from Rattle.seedbed_python.crate.needs use
     check-unicode_edge-returns-clause-edge-goal,
     check-unicode_name-loop-pos-init-goal, check-unicode_name-loop-pos-preserved-goal,
     check-unicode_name-returns-then-state-eq0-clause-name-goal, check-unicode_name-returns-clause-name-goal,
+    check-named_escape-loop-pos-init-goal, check-named_escape-loop-pos-preserved-goal,
+    check-named_escape-returns-clause-named-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
@@ -582,6 +585,23 @@ pub check-unicode_name-returns-clause-name {𝓁} : check-unicode_name-returns-c
 check-unicode_name-returns-clause-name known =
     unicode_edges.done known.args.source.now known.args.start known.args.end
         known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant (grind default_tactic)
+
+pub check-named_escape-loop-pos-init {𝓁} : check-named_escape-loop-pos-init-goal {𝓁}
+check-named_escape-loop-pos-init known =
+    escape_dispatch.begin known.args.source.now known.args.end (known.args.from + 1)
+        known.start.result known.start.is
+
+pub check-named_escape-loop-pos-preserved {𝓁} : check-named_escape-loop-pos-preserved-goal {𝓁}
+check-named_escape-loop-pos-preserved known =
+    escape_dispatch.more known.args.source.now known.args.end (known.args.from + 1)
+        known.loop-pos.pos known.loop-pos.invariant known.next_text_byte-pos.result
+        (grind default_tactic) (grind default_tactic) known.next_text_byte-pos.ensures.exact
+
+pub check-named_escape-returns-clause-named {𝓁} : check-named_escape-returns-clause-named-goal {𝓁}
+check-named_escape-returns-clause-named known =
+    let found = escape_dispatch.done known.args.source.now known.args.end (known.args.from + 1)
+        known.loop-pos.pos known.loop-pos.invariant (grind default_tactic) in
+    grind (default_tactic, found)
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =

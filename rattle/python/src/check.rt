@@ -19,6 +19,7 @@ ghost { use Rattle.seedbed_python.specs.CheckPrefix as check_prefix };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
+ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
@@ -732,6 +733,7 @@ fn unicode_name(source: &[u8], start: usize, end: usize) -> bool
 #[total]
 fn named_escape(source: &[u8], from: usize, end: usize) -> Escape
     ensures { (n : ℕ) → result ≡ types.Next n → from < n × n ≤ end }
+    ensures named { result ≡ escape_dispatch.named source.now end from }
 {
     if from >= end || byte_at(source, from) != b'{' {
         return Escape::Invalid;
@@ -771,8 +773,8 @@ fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape
 
 #[total]
 fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape
-    requires { at < end }
-    ensures { (n : ℕ) → result ≡ types.Next n → at < n × n ≤ end }
+    ensures { (n : ℕ) → result ≡ types.Next n → (at < end → at < n) × n ≤ end }
+    ensures step { result ≡ escape_dispatch.step source.now end at bytes }
 {
     if end <= at || end - at == 1 {
         return Escape::Next(end);
