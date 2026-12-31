@@ -1,4 +1,4 @@
-import Spec.PHP.Full.Keywords
+import Spec.PHP.Full.KeywordKey
 import Std.Data.HashSet
 
 open Spec.PHP.Full.Keyword
@@ -17,8 +17,9 @@ def main : IO Unit := do
     if seen.contains text then throw (IO.userError s!"Duplicate spelling in {row}")
     seen := seen.insert text
     let actual := candidate text
-    unless actual = token do
-      throw (IO.userError s!"Lean gave {actual} for PHP row {row}")
+    let indexed := packedCandidate text
+    unless actual = token ∧ indexed = token do
+      throw (IO.userError s!"Lean gave {actual} and packed lookup gave {indexed} for PHP row {row}")
     if token = 262 then
       misses := misses + 1
     else

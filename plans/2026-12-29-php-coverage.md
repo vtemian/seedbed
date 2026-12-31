@@ -26,6 +26,7 @@
 | Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
 | Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | Open | Inventory, spelling uniqueness, exact lookup and misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
+| Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | Open | Injectivity on bytes, 128-bit bound through 15 bytes, exact candidate for every byte list | All keyword probes, empty input, zero bytes and the longest spelling |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -136,6 +137,12 @@ enum declaration for `enum` and an empty payload for `__halt_compiler`.
 All other words occupy a method name, where parse mode reports a string
 token even for a keyword. Job `php-aebc56-kwneg` checked rejection of
 a changed ID, a duplicate spelling and an incomplete run.
+
+The packed key stores the first folded byte in the least significant
+position and a one immediately above the last byte. The marker keeps
+trailing zero bytes distinct. The length guard rejects inputs outside
+2 to 15 bytes before packing. Spark job `php-aebc56-key01` compared both
+Lean lookups with the same PHP probes.
 
 Candidate lookup takes a single spelling. The scanner must still apply
 the lookahead for `enum`, combine `yield from` and the three visibility
