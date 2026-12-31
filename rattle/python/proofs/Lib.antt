@@ -18,6 +18,7 @@ from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Ru
 from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
@@ -192,6 +193,8 @@ from Rattle.seedbed_python.crate.needs use
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
     check-int_digits_step-returns-then-sub-le4300-goal,
+    check-check_int_digits-returns-in_err-int_digits_step-clause-digits-goal,
+    check-check_int_digits-returns-clause-digits-goal,
     check-string_prefix-loop-pos-init-goal, check-string_prefix-loop-pos-preserved-goal,
     check-string_prefix-returns-clause-flags-goal,
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
@@ -524,6 +527,16 @@ pub check-int_digits_step-returns-then-sub-le4300 {𝓁} :
     check-int_digits_step-returns-then-sub-le4300-goal {𝓁}
 check-int_digits_step-returns-then-sub-le4300 known =
     short_span known.args.source.now known.args.tok (grind)
+
+pub check-check_int_digits-returns-in_err-int_digits_step-clause-digits {𝓁} :
+    check-check_int_digits-returns-in_err-int_digits_step-clause-digits-goal {𝓁}
+check-check_int_digits-returns-in_err-int_digits_step-clause-digits known =
+    digit_check.failure known.args.source.now known.args.tokens.now known.in_err-int_digits_step.field-0
+        (grind default_tactic)
+
+pub check-check_int_digits-returns-clause-digits {𝓁} : check-check_int_digits-returns-clause-digits-goal {𝓁}
+check-check_int_digits-returns-clause-digits known =
+    digit_check.success known.args.source.now known.args.tokens.now (grind default_tactic)
 
 pub check-string_prefix-loop-pos-init {𝓁} : check-string_prefix-loop-pos-init-goal {𝓁}
 check-string_prefix-loop-pos-init known =

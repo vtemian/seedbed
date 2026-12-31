@@ -41,6 +41,7 @@ pub mod DelegateRules
 pub mod DelegateExamples
 pub mod DelimiterExamples
 pub mod Delimiters
+pub mod DigitCheck
 pub mod DigitSpan
 pub mod DisplayActions
 pub mod DisplayResults

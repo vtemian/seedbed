@@ -57,6 +57,12 @@ whether any digit is nonzero. A leading ASCII `0` exempts the token
 from the limit. Missing bytes have value zero and fail the decimal
 test. The proof covers arbitrary starting counts and flags.
 
+The [integer token check](specs/DigitCheck.antt) reports the first
+oversized number in token order. Filtering out comments, nonlogical
+newlines and the byte order mark preserves the complete result.
+On failure the proof identifies the first offending token in both
+lists and ties the reported byte offset to its start.
+
 [String prefixes in the checker](specs/CheckPrefix.antt) extend up to
 the first single or double quote in the token range. The two flags
 record the presence of `r` or `R` and `b` or `B` before that quote.
