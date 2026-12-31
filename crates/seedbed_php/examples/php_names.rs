@@ -53,6 +53,9 @@ fn check_keyword(row: &str) -> io::Result<()> {
         .map(str::parse)
         .collect::<Result<Vec<u8>, _>>()
         .map_err(|_| invalid())?;
+    if bytes.is_empty() {
+        return Err(invalid());
+    }
     let actual = keyword_candidate(&bytes);
     if actual != expected {
         return Err(io::Error::other(format!(
@@ -89,6 +92,7 @@ mod tests {
         assert!(check_keyword("262 105 70").is_err());
         assert!(check_keyword("287 105 256").is_err());
         assert!(check_keyword("287").is_err());
+        assert!(check_keyword("262 ").is_err());
     }
 
     #[test]

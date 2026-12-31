@@ -3,6 +3,14 @@ import Std.Data.HashSet
 
 open Spec.PHP.Full.Keyword
 
+def nearMiss (text : List Nat) : Bool :=
+  entries.any fun row => [95, 48, 128, 255].any fun suffix => text == row.1 ++ [suffix]
+
+example : nearMiss [105, 102, 255] := by decide +kernel
+example : nearMiss [105, 70, 255] = false := by decide +kernel
+example : nearMiss [105, 102, 57] = false := by decide +kernel
+example : nearMiss [] = false := by decide +kernel
+
 def main : IO Unit := do
   let input ← IO.getStdin
   let mut remaining := entries
@@ -21,6 +29,7 @@ def main : IO Unit := do
     unless actual = token ∧ indexed = token do
       throw (IO.userError s!"Lean gave {actual} and packed lookup gave {indexed} for PHP row {row}")
     if token = 262 then
+      unless nearMiss text do throw (IO.userError s!"Unexpected near miss in {row}")
       misses := misses + 1
     else
       remaining := remaining.erase (text, token)

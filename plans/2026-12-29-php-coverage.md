@@ -154,6 +154,9 @@ The `php-keywords` target now sends the PHP rows through Rust before
 checking both Lean lookups. Spark job `php-aebc56-kp01` ran it alongside
 `php-names` and tested the comparison driver with
 `cargo test --locked -p seedbed_php --example php_names`.
+Each of the 320 distinct near misses must use a lowercase inventory
+spelling with one of the four suffixes. Job `php-aebc56-miss01` checked
+rejection of an empty spelling and a substituted identifier.
 
 Candidate lookup takes a single spelling. The scanner must still apply
 the lookahead for `enum`, combine `yield from` and the three visibility
