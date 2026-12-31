@@ -29,10 +29,12 @@ byte policy, recovery decisions and later grammar layers.
 | Trailing priority | `Spec.CSS.important` | `is_important` | `skip_trivia_spec`, `item_end_spec`, `is_important_spec` | Comments, escaped and mixed-case letters, bad names, extra suffixes, truncated inputs and out-of-range indices |
 | Declaration head | `Spec.CSS.declarationHead` | `declaration_head` | `customPrefix_exact`, `declarationHead_colon`, `declaration_head_spec` | Escaped hyphens, CRLF, trivia, escaped colons, partial spans and nested selector prefixes |
 | Nested rule or declaration | `Spec.CSS.classify` | `classify` | `firstBrace_step`, `classify_cases`, `classify_spec` | At-rules, custom declarations, pseudo-classes, whole and partial brace values, component jumps, unterminated groups and 4,096-token runs |
-| Row construction | `Spec.CSS.Build` | Open | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, token projection and row count in Lean | Lean examples for a failed qualified rule and an empty value |
-| Component, rule and declaration actions | `Spec.CSS.action`, `Build.act` | Open | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority` | Lean examples for mismatches, markers, semicolons, braces and empty values |
-| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | Open | `Build.walk_trace`, `parse_lossless`, `parse_tree`, `tree_unique`, `Tree.encode` | Lean examples for mismatches, nested rules and scoped priority |
-| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | Open | `Build.closing_iff`, `Build.runs_iff`, `parse_exact`, `exact_unique`, `parse_properties` | Lean examples for empty input, unfinished rules, implicit closes and an empty value |
+| Row construction | `Spec.CSS.Build` | `CssBuild` | `Built.beginMark`, `Built.leaf`, `Full.value`, `Ready.endMark`, `empty_spec`, `at_depth_spec`, `begin_mark_spec`, `leaf_spec`, `end_mark_spec` | A failed qualified rule, an empty value and 4,096 unfinished blocks |
+| Component, rule and declaration decisions | `Spec.CSS.action`, `openGroup` | `action`, `open_group` | `component_close_spec`, `action_spec`, `open_group_spec` | Rust tests for mismatches, markers, semicolons, braces, value and priority candidates |
+| Applying an action | `Spec.CSS.Build.act` | `CssBuild::act` | `Ready.act`, `tokens_act`, `count_act`, `act_close`, `act_mismatch`, `act_priority`, `finish_item_spec`, `shift_spec`, `act_spec`, `act_step` | Mismatches, semicolon ownership, nested rules and scoped priority |
+| Parser token projection and byte reconstruction | `Spec.CSS.Tree` | `parse` | `Build.walk_trace`, `parse_tree`, `tree_unique`, `Tree.encode`, `parser.parse_lossless` | Selected leaf ranges and subtree boundaries |
+| Whole-file construction and structural validity | `Spec.CSS.parse`, `Exact` | `parse` | `Build.closing_iff`, `Build.runs_iff`, `exact_unique`, `parse_properties`, `parser.parse_spec`, `parser.parse_exact`, `parser.parse_passes` | Empty input, unfinished rules, implicit closes and an empty value |
+| Checked stylesheet | `Spec.CSS.Checked` | `parse_checked` | `checked_iff`, `checked_unique`, `parse_checked_spec`, `parse_checked_eq`, `parse_checked_lossless` | Every byte pair, fixture prefixes, malformed bytes, recovery across declarations and a crossing subtree mutation |
 
 `Proofs.CSS.Read` relates the translated reader to CSS preprocessing at
 every byte offset, including at and beyond EOF. Lean checks that the
@@ -191,7 +193,9 @@ child. The table determines exactly one recursive stylesheet view.
 The checker sees the byte count and rows. It cannot verify token
 spellings or decide whether a recovered file is valid CSS. The Lean
 parser produces structurally valid trees with the exact input tokens.
-Connecting Rust parsing to the checker remains open.
+`parser.parse_passes` composes both Rust translations. Checking the
+returned rows with the original byte count always gives true under
+the parser's resource assumptions.
 
 ## Component boundaries
 
@@ -274,7 +278,11 @@ Component values recognize only their own closing delimiter. In a rule
 block, a semicolon closes a declaration before the semicolon leaf, while
 an at-rule includes the semicolon. A closing brace finishes any pending
 item, adds its own leaf and closes both the rule block and its owner.
-Priority lookahead runs only for a delimiter directly inside a value.
+A priority row may begin only at a delimiter directly inside a value.
+Use `Stylesheet` for missing ancestors when calling `action`. After
+starting an item, use its kind as the top branch when calling
+`open_group`. A brace opens a rule block in an at-rule, qualified rule
+or invalid item. It opens a curly component elsewhere.
 
 Lean proves each action on an advancing token restores `Ready`, appends
 exactly that token to the projection and adds at most three to the sum
@@ -297,4 +305,57 @@ Every result satisfies `File`. Its token projection equals `tokenize`
 including EOF. The recursive tree re-encodes to the same rows and
 reconstructs every byte. Total rows are bounded by three times the
 source length plus two, including the EOF and stylesheet root.
-The Rust storage, dispatch and whole-file proofs are still pending.
+
+Rust `parse` returns the postorder rows. Its stack uses the live prefix of
+a reusable vector. A close lowers the depth and emits a row. The next
+open can reuse that slot. The token vector and component table go out
+of scope before the EOF loop closes any remaining marks. Neither loop
+recurses on the Rust call stack.
+
+`Proofs.CSS.Storage` interprets the live slots in reverse order, with
+the innermost mark first. Each translated storage operation preserves
+`Valid`. The depth fits in the slots vector. Its length, including
+inactive slots, is bounded by the depth plus the number of emitted rows.
+Reading past the live stack gives `Stylesheet`. Closing at zero depth
+leaves the state unchanged. Appending a leaf or opening a mark needs
+space for one more in the combined count. A close needs no increase.
+The test with 4,096 opening braces exercises 8,192 live marks and the
+exact row bound.
+
+`act_spec` proves that all eight actions in Rust give the specified
+rows and pending marks. It assumes valid storage, an in-range token
+index and room for three more marks or rows in total. For a state
+satisfying `Ready` and a token advancing from the current cursor,
+`act_step` proves the new state satisfies `Ready` at the token end,
+emits exactly that token and stays within the growth bound. Neither
+proof assumes that the token or component table came from a scanner.
+
+## Translated whole-file parser
+
+`parser.parse_spec` proves termination and equality to `Spec.CSS.parse`
+for every byte slice with `3 * source.len() + 2 ≤ usize::MAX` in
+mathematical integers. The proof uses the actual translated tokenizer
+and component table. The token loop follows the decreasing suffix of
+the scanner derivation. At byte offset `p`, the combined count of marks
+and rows is at most `3 * p`. The EOF loop decreases the length of the
+pending list and preserves that count, leaving space for the two final
+rows. The element bound covers index arithmetic. As with the scanner,
+the byte capacities of the Rust vectors for tokens, links, marks and
+rows, including growth, must fit the platform allocation size limit
+and allocation must succeed.
+
+`parser.parse_exact` characterizes the result by the token, action and
+EOF closure derivations. `parser.parse_lossless` gives the structural
+predicate, row bound, exact token projection, byte reconstruction and
+unique recursive interpretation. The recursive tree reproduces the same
+rows, tokens and bytes. These results include invalid and recovered CSS.
+
+`parse_checked` runs the structural checker on the raw rows. `Checked`
+allows failure only for a raw derivation violating the file predicate.
+`checked_iff` and `parse_checked_eq` exclude that case. Under the same
+resource assumptions, the result is always `Some` of the exact raw vector.
+Tests compare raw and checked rows, match each leaf against the scanner
+and reconstruct the bytes for all 65,536 byte pairs and every byte prefix
+of five inputs. Recovery continues across a bad string and a bad URL
+before an empty declaration value at EOF. Tree comparisons and
+benchmarks remain open.
