@@ -21,6 +21,7 @@ ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.PlainSource as plain_source };
 ghost { use Rattle.seedbed_python.specs.ConstantMatch as constant_match };
 ghost { use Rattle.seedbed_python.specs.FieldState as field_state };
+ghost { use Rattle.seedbed_python.specs.FieldCheck as field_check };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.DigitCheck as digit_check };
 ghost { use Rattle.seedbed_python.specs.DigitSpan as digit_span };
@@ -367,6 +368,7 @@ fn needs_field(source: &[u8], tok: Token, pending: bool) -> bool
 #[total]
 fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures fields { result ≡ field_check.run source.now tokens.now }
 {
     let mut fields = Fields {
         saved: Vec::new(),

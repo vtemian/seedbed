@@ -213,6 +213,12 @@ the checker reports its start. A name that is an alias for a constant
 also fails at its start. The [examples](specs/FieldTokenExamples.antt)
 cover nesting, comments, adjacent depths and skipped names.
 
+[FieldCheck](specs/FieldCheck.antt) proves that `check_fields` returns the
+result of scanning the significant tokens in order. An error identifies the
+first failing token and its start offset. Comments and nonlogical newlines
+preserve the pending flag. A pending equals sign alone at the end of the
+stream passes this check.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

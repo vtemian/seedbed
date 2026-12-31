@@ -1,0 +1,95 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Fields as Fields, error-ParseError as Error, InvalidSyntax,
+    token-TokenKind as Kind, FstringStart, Lbrace, Rbrace, Equal, Name, NonLogicalNewline, Comment
+from Rattle.seedbed_python.specs.FieldState use empty, view, execute, needed, skipped
+from Rattle.seedbed_python.specs.FieldToken use Bound, next, probe, advance, idle, success, failure
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.ConstantMatch use tail
+from Rattle.seedbed_python.specs.CheckResult use Out
+use Rattle.seedbed_python.specs.IndexedScan as indexed
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Ok, Err, true, false, length, ℕ, refl, ◌≡◌, ◌≤◌, ◌+◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌, filter_map
+from std.Path use subst, sym
+
+mod _ (s : List ℕ) (ts : List Token) where
+  abbrev pub Invalid : Type 0
+  Invalid = indexed.found next (probe s) idle (filtered ts) ≡ true
+
+  abbrev pub run : Out
+  run = tokens.run (advance s) indexed.finish idle ts
+
+  pub complete : tokens.Verdict Invalid run
+  complete =
+      let h = indexed.detected next (probe s) idle (filtered ts) in
+      tokens.transfer Invalid (indexed.Issue next (probe s) idle (filtered ts)) (h.1, h.0)
+          run (indexed.verdict next (probe s) idle (filtered ts))
+
+  abbrev pub First : ℕ → Token → ℕ → Type 0
+  First i t off = get_elem? (filtered ts) i ≡ Some t × t.range.start ≡ off ×
+      indexed.First next (probe s) idle (filtered ts) i off
+
+  pub first : (off : ℕ) → run ≡ Err (InvalidSyntax off) → (i : ℕ) × (t : Token) × First i t off
+  first off err =
+      let h = indexed.first next (probe s) idle (filtered ts) off err in
+      let hit = locate h.0 h.1 (get_elem? (filtered ts) h.0) refl in
+      (h.0, hit.0, hit.1)
+    where
+      locate : (i : ℕ) → indexed.First next (probe s) idle (filtered ts) i off →
+          (item : Option Token) → get_elem? (filtered ts) i ≡ item → (t : Token) × First i t off
+      locate i h None seen = absurd (grind only (h.1, seen))
+      locate i h (Some t) seen = (t, (seen, grind only (h.1, seen), h))
+
+  abbrev pub Walk : ℕ → Fields → Type 0
+  Walk i f = tokens.Walk (advance s) indexed.finish idle ts i (view f)
+
+  pub begin : Walk 0 empty
+  begin = tokens.begin (advance s) indexed.finish idle ts
+
+  mod _ (i : ℕ) (f : Fields) (h : Walk i f) where
+    pub done : length ts ≤ i → Ok tt ≡ run
+    done = tokens.done (advance s) indexed.finish idle ts i (view f) h
+
+    mod _ (t : Token) (seen : get_elem? ts i ≡ Some t) where
+      pub failed : (e : Error) → execute s t f ≡ Err e → Err e ≡ run
+      failed e bad = tokens.failed (advance s) indexed.finish idle ts i (view f) t e h seen
+          (failure s t f e bad).0
+
+      pub more : (j : ℕ) (after : Fields) → Bound i f → execute s t f ≡ Ok after →
+          j ≡ i + 1 → Bound j after × Walk j after
+      more j after bound moved inc =
+          let pass = success s i t f after bound moved in
+          (subst (λ k. Bound k after) (sym inc) pass.0,
+           tokens.more (advance s) indexed.finish idle ts i (view f) t j (view after) h seen pass.1 inc)
+
+      pub skip : (j : ℕ) → Bound i f → needed s t f.pending ≡ false →
+          j ≡ i + 1 → Bound j f × Walk j f
+      skip j bound quiet = more j f bound (skipped s t f quiet)
+
+abbrev tok : Kind → ℕ → Token
+tok k i = record { kind = k; range = record { start = i; end = i + 1 } }
+
+abbrev debug : List Token → List Token
+debug rest =
+    tok FstringStart 0 ∷ tok Lbrace 2 ∷ tok Lbrace 3 ∷ tok Lbrace 4 ∷ tok Equal 5 ∷
+      tok Comment 6 ∷ tok NonLogicalNewline 7 ∷ rest
+
+pub intervening :
+    run [] (debug [ tok Rbrace 8 ]) ≡ Err (InvalidSyntax 8) ×
+    run [] (debug [ tok Name 8, tok Rbrace 9 ]) ≡ Ok tt × run [] (debug []) ≡ Ok tt
+unfolding tokens.scan filter_map tail
+intervening = (refl, refl, refl)
+
+abbrev source : List ℕ
+source = [ 32, 0xef, 0xbc, 0xae, 111, 110, 101 ]
+
+abbrev alias : Token
+alias = record { kind = Name; range = record { start = 1; end = 7 } }
+
+pub priority :
+    run source (debug [ tok Rbrace 8, alias ]) ≡ Err (InvalidSyntax 8) ×
+    run source (alias ∷ debug [ tok Rbrace 8 ]) ≡ Err (InvalidSyntax 1)
+unfolding tokens.scan filter_map tail
+priority = (refl, refl)

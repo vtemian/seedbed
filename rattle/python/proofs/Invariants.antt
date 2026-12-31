@@ -23,6 +23,8 @@ from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.PlainSource as plain_source
+use Rattle.seedbed_python.specs.FieldToken as field_token
+use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -160,7 +162,8 @@ check-string_prefix = record {
 
 abbrev pub check-check_fields {𝓁} : parser_frames.check-check_fields-given {𝓁, _}
 check-check_fields = record {
-  loop-index = λ now. now.fields.level ≤ length now.fields.saved × now.fields.level ≤ now.index × now.fields.braces ≤ now.index;
+  loop-index = λ now. field_token.Bound now.index now.fields ×
+      field_check.Walk now.source.now now.tokens.now now.index now.fields;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 

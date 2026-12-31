@@ -885,8 +885,26 @@ class ImplementationLinks(unittest.TestCase):
                          "model { fieldvisit.Needs source.now tok pending result }",
                          "model { fieldloop.Finished source.now tokens.now result }"):
             self.assertEqual(1, linked.count(f"ensures {contract}"))
-        self.assertIn("WalkFields now.source.now now.tokens.now", (self.root / "proofs/Invariants.antt").read_text())
+        args = "now.source.now now.tokens.now now.index now.fields"
+        self.assertIn(f"field_check.Walk {args} ×\n      WalkFields {args};",
+                      (self.root / "proofs/Invariants.antt").read_text())
         proof = self.lib.read_text()
+        for role, step, linked_step in (("init", "begin", "begin_fields"), ("preserved", "skip", "more_fields"),
+                                        ("preserved-2", "more", "more_fields")):
+            head = f"\ncheck-check_fields-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, model = body.split(f"{linked_step} known.args.source.now")
+            self.assertIn(f"field_check.{step} known.args.source.now", native)
+            if role != "init":
+                self.assertIn("known.loop-index.invariant.1", native)
+                self.assertIn("known.loop-index.invariant.2", model)
+        for branch in ("-in_err-fields", ""):
+            for label, slot in (("fields", 1), ("model", 2)):
+                head = f"\ncheck-check_fields-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
         self.assertEqual(proof.count("known = field_step_model "), 9)
         self.assertEqual(proof.count("known.needs_field.ensures.model"), 3)
         self.assertEqual(proof.count("(skip_field "), 1)
