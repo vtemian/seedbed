@@ -102,6 +102,13 @@ restores the outer flag and leaves the buffer available for reuse. The
 next opening can overwrite that slot. Text fragments in a raw string
 skip escape checks. Other fragments report the exact error offset.
 
+The [per-token proof](specs/EscapeToken.antt) connects `escape_token` to
+that stack and the literal scanner. Opening and closing tokens change
+the stack. A fragment uses the top flag, with an empty stack treated as
+non-raw. A complete literal uses its own prefix even inside a raw string.
+The proof gives the exact stack and result on every branch, including
+the offset on failure. Trivia leaves the stack unchanged and succeeds.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness

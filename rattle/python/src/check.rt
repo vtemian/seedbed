@@ -23,6 +23,7 @@ ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
 ghost { use Rattle.seedbed_python.specs.EscapeNest as escape_nest };
 ghost { use Rattle.seedbed_python.specs.EscapeRange as escape_range };
+ghost { use Rattle.seedbed_python.specs.EscapeToken as escape_token };
 ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
@@ -938,6 +939,8 @@ fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseE
     requires { nest.old.depth < 18446744073709551615 }
     ensures { nest.new.depth ≤ nest.old.depth + 1 }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures updated { nest.new ≡ escape_token.update source.now tok nest.old }
+    ensures checked { result ≡ escape_token.check source.now tok nest.old }
 {
     let kind = tok.kind;
     if PartialEq::eq(&kind, &TokenKind::String) {
