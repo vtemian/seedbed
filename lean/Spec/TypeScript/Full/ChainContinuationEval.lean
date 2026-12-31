@@ -10,12 +10,13 @@ open Initial
 variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {xs : List Suffix} {tr : Derivation}
 
-theorem chainContinuation_hit (hit : Doc.eval src.entry src.bytes call ctx pos chainContinuation = .hit xs stop tr) :
+theorem chainContinuation_hit {typed : Bool}
+    (hit : Doc.eval src.entry src.bytes call ctx pos (chainContinuation typed) = .hit xs stop tr) :
     (∃ s, Doc.eval src.entry src.bytes call ctx pos (takenSuffix chainTagged) = .hit s stop tr ∧ xs = [s]) ∨
     ∃ bangs q first member rest,
       Repeated (fun p => Doc.eval src.entry src.bytes call ctx p (takenSuffix (r := .optional_chain)
         (nonNullSuffix ⟨"non_null", by decide⟩))) pos bangs q first ∧
-      Doc.eval src.entry src.bytes call ctx q (takenSuffix chainMember) = .hit member stop rest ∧
+      Doc.eval src.entry src.bytes call ctx q (takenSuffix (chainMember typed)) = .hit member stop rest ∧
       xs = bangs ++ [member] ∧ tr = first.append rest := by
   rw [chainContinuation, Doc.eval] at hit
   split at hit
@@ -61,15 +62,16 @@ theorem chainBangs_replay
     refine ⟨List.forall_mem_cons.mpr ⟨ha, ih.1⟩, ?_⟩
     simpa [ordinaryBangTrace, Derivation.append] using Repeated.next head lt ih.2
 
-theorem chainContinuation_rollback
+theorem chainContinuation_rollback {typed : Bool}
     (tag : Doc.eval src.entry src.bytes call ctx pos (takenSuffix chainTagged) = .fail .miss)
     (bangs : Doc.eval src.entry src.bytes call ctx pos (.many chainBang) = .hit xs stop tr)
-    (member : Doc.eval src.entry src.bytes call ctx stop chainMember = .fail .miss) :
-    Doc.eval src.entry src.bytes call ctx pos chainContinuation = .fail .miss ∧
+    (member : Doc.eval src.entry src.bytes call ctx stop (chainMember typed) = .fail .miss) :
+    Doc.eval src.entry src.bytes call ctx pos (chainContinuation typed) = .fail .miss ∧
       Doc.eval src.entry src.bytes call ctx pos (.many ordinaryBang) = .hit xs stop (ordinaryBangTrace tr) := by
   constructor
   · rw [chainContinuation, Doc.eval_choice, Doc.eval_map, tag]
-    change Doc.eval src.entry src.bytes call ctx pos (.map _ (.seq (.many chainBang) (takenSuffix chainMember))) = _
+    change Doc.eval src.entry src.bytes call ctx pos
+      (.map _ (.seq (.many chainBang) (takenSuffix (chainMember typed)))) = _
     rw [Doc.eval_map, Doc.eval_seq, bangs]
     simp [takenSuffix, Doc.eval_map, Doc.eval_seq, member, bindReply]
   · obtain ⟨bound, steps⟩ := Doc.eval_many_hit.mp bangs

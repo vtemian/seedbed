@@ -69,9 +69,9 @@ private theorem chainChoice_hit {src : Read.Input} {pos stop : Nat} {ctx : Conte
   · exact .inr hit
   · exact .inl hit
 
-theorem chainMember_progress {src : Read.Input} {d pos stop : Nat} {ctx : Context} {v : Access}
+theorem chainMember_progress {typed : Bool} {src : Read.Input} {d pos stop : Nat} {ctx : Context} {v : Access}
     {tr : Derivation} (hp : pos ≤ src.bytes.length)
-    (hit : Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos chainMember = .hit v stop tr) :
+    (hit : Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos (chainMember typed) = .hit v stop tr) :
     pos < stop ∧ stop ≤ src.bytes.length := by
   rcases chainChoice_hit hit with call | rest
   · obtain ⟨_, _, h, _⟩ := Doc.eval_tag_hit.mp call

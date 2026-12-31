@@ -12,6 +12,7 @@ TypeScript coverage alone does not close it.
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
 | Generic arrow lookahead | `arrowForm`, `grammar_arrow` | `arrow::candidate` | `run_incremental_arrow_choices`, `delimited_spec` | Array commas, JSX attributes, ordinary and generic arrows, TSX offsets |
+| Private names in optional chains | `allowPrivate_suffix`, `allowPrivate_chain`, `property_hit` on the two rule bodies | Open | Open | Lean checks the grammar graph, progress and existing TS private-name errors |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
 | Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | `module_syntax::run` | `javascript_module_run_spec` | Lean and Rust for eight forms, ordinary names, UTF-8 ranges and competing errors. Lean for TS/TSX and Rust for capacity |
@@ -268,8 +269,18 @@ Deleting a public property of the value in `this.#x.a` is allowed.
 Open cases include strictness of function names and parameters from
 the function's own directive, class and import bindings, grouped writes,
 destructuring assignments, loop targets and contextual reserved words.
-The shared optional-chain grammar rejects `this?.#x` before the deletion
-check can run, including in a valid read within the declaring class.
+
+## Private names in optional chains
+
+The [optional chain grammar](https://tc39.es/ecma262/2026/#sec-optional-chains)
+permits a private name immediately after `?.` and later in the chain.
+[Chain.lean](../lean/Spec/TypeScript/JavaScript/Chain.lean) specializes
+only the outer property validation. The two form equalities retain the
+property token test, cut and all other alternatives. Given a successful
+property read, `property_hit` preserves its node, stop byte and trace.
+The default TS forms still report private names at the byte after the dot.
+Activating the new forms in JavaScript and checking the scope of each
+private name remain open.
 
 ## Control flow and diagnostic order
 
