@@ -180,6 +180,14 @@ original and filtered lists. All three checked parsing entry points
 guarantee all four checks on success. A file that passes the literal
 checks can still fail a later check.
 
+The [constant letter reader](specs/ConstantText.antt) recognizes the
+Unicode aliases for letters in `None`, `True` and `False`. It returns
+the ASCII letter and the original UTF-8 width. An unmapped character
+retains its first byte and width. A malformed sequence consumes one
+byte. A read at or beyond the end returns zero with width one.
+The [examples](specs/ConstantTextExamples.antt) check all 179 non-ASCII
+aliases in the Unicode 16 identifier table.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

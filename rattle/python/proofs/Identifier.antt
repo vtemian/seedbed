@@ -4,11 +4,12 @@ use Rattle.seedbed_python.crate.needs {𝓁} as needs
 use Rattle.seedbed_python.specs.Identifier as ident
 use Rattle.seedbed_python.specs.NameToken as word
 use Rattle.seedbed_python.specs.StringConversion as conversion
+use Rattle.seedbed_python.specs.ConstantText as constants
 use Rattle.seedbed_python.specs.XidData as xid
 from Rattle.seedbed_python.specs.Utf8 use Decodes
-from Rattle.core.specs.Lemmas.Auto use with_elements
-from RattleGenerated.Prelude use None, Some, inl, inr, refl
-from std.Path use subst, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Auto use with_elements, auto
+from RattleGenerated.Prelude use None, Some, inl, inr, refl, false
+from std.Path use subst, sym, ◌∙◌, ◌≡◌
 
 pub lexer-name-conversion_letter-returns-clause-exact :
     needs.lexer-name-conversion_letter-returns-clause-exact-goal
@@ -24,6 +25,46 @@ lexer-name-conversion_letter-returns-clause-exact known =
           (λ j. conversion.decoded (first j) (sym way.in-Some.is j)) ∙ exact
       | inr way ↦ way.value-is ∙
           (λ j. conversion.decoded (first j) (sym way.in-None.is j)) ∙ exact
+    ]
+
+pub lexer-name-constant_scalar-returns-clause-exact :
+    needs.lexer-name-constant_scalar-returns-clause-exact-goal
+lexer-name-constant_scalar-returns-clause-exact known =
+    let c = known.args.code in
+    let head : constants.upper_N c ≡ false ×
+        constants.lower_o c ≡ false ×
+        constants.lower_n c ≡ false ×
+        constants.lower_e c ≡ false =
+        grind only (auto,
+            known.matches!match-code.branch, known.if-matches.is,
+            known.matches!match-code-2.branch, known.if-matches-2.is,
+            known.matches!match-code-3.branch, known.if-matches-3.is,
+            known.matches!match-code-4.branch, known.if-matches-4.is) in
+    let rest : constants.upper_T c ≡ false ×
+        constants.lower_u c ≡ false ×
+        constants.upper_F c ≡ false ×
+        constants.lower_l c ≡ false =
+        grind only (auto,
+            known.matches!match-code-5.branch, known.if-matches-5.is,
+            known.matches!match-code-6.branch, known.if-matches-6.is,
+            known.matches!match-code-7.branch, known.if-matches-7.is,
+            known.matches!match-code-8.branch, known.if-matches-8.is) in
+    grind only (head, rest, known.conversion_scalar.ensures.exact)
+
+pub lexer-name-constant_letter-returns-clause-exact :
+    needs.lexer-name-constant_letter-returns-clause-exact-goal
+lexer-name-constant_letter-returns-clause-exact known =
+    let src = known.args.source.now in
+    let i = known.args.start in
+    let first = known.byte_at-first.ensures.value in
+    let exact = constants.multi src i known.decode.result
+        (grind only (first, known.if-first-lt128.is)) known.decode.ensures.value in
+    elim known.match-decode.branch [
+      | inl way ↦ way.value-is ∙
+          (λ j. (way.constant_scalar.ensures.exact j, way.in-Some.field-0.1)) ∙
+          (λ j. constants.decoded (first j) (sym way.in-Some.is j)) ∙ exact
+      | inr way ↦ way.value-is ∙
+          (λ j. constants.decoded (first j) (sym way.in-None.is j)) ∙ exact
     ]
 
 pub lexer-name-start_width-returns-then-byte-lt128-clause-exact :
