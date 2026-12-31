@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple_grammar 
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
+ghost { use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint_grammar };
 ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
 ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
@@ -695,6 +696,7 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
 fn infer_bound(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { links.InferBound conditional p.old p.new result }
     ensures choice { infer_bound_result.Result 256 conditional p.old p.new result }
+    ensures grammar { constraint_grammar.Result 256 conditional p.old p.new result }
     ensures compiler { infer_test.Meaning 256 conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

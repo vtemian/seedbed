@@ -3,6 +3,7 @@ mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.OperandResult as operand-result
 use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
+use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint-grammar
 use Rattle.seedbed_typescript.specs.InferResult as infer-result
 use Rattle.seedbed_typescript.specs.SeriesResult as series-result
 use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
@@ -1413,6 +1414,21 @@ pub parser-types-infer_bound-returns-clause-choice :
 parser-types-infer_bound-returns-clause-choice known =
     let d = parser-types-infer_bound-returns-clause-derivation known in
     infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-then-not-eat-clause-grammar :
+    needs.parser-types-infer_bound-returns-then-not-eat-clause-grammar-goal
+parser-types-infer_bound-returns-then-not-eat-clause-grammar known =
+    constraint-grammar.conclude (parser-types-infer_bound-returns-then-not-eat-clause-choice known)
+
+pub parser-types-infer_bound-returns-in_err-type_expression-clause-grammar :
+    needs.parser-types-infer_bound-returns-in_err-type_expression-clause-grammar-goal
+parser-types-infer_bound-returns-in_err-type_expression-clause-grammar known =
+    constraint-grammar.conclude (parser-types-infer_bound-returns-in_err-type_expression-clause-choice known)
+
+pub parser-types-infer_bound-returns-clause-grammar :
+    needs.parser-types-infer_bound-returns-clause-grammar-goal
+parser-types-infer_bound-returns-clause-grammar known =
+    constraint-grammar.conclude (parser-types-infer_bound-returns-clause-choice known)
 
 pub parser-types-parse_operand-returns-in_err-enter-clause-choice :
     needs.parser-types-parse_operand-returns-in_err-enter-clause-choice-goal
