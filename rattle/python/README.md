@@ -114,6 +114,17 @@ to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
 to that problem and proves the error is a syntax error.
 
+For checks that can fail at a token and always succeed at EOF, the
+[indexed scan](specs/IndexedScan.antt) reconstructs the state before
+each token by folding over its predecessors. The recursive scan reports
+an error exactly when some index fails this test. It returns the offset
+of the first such token in traversal order.
+
+The [escape specification](specs/EscapeCheck.antt) starts with an empty
+stack and indexes significant tokens. Its examples include a raw outer
+string, an inner string and two invalid fragments. The earlier fragment
+reports byte 7 even though the next one would report byte 3.
+
 [Mixed literals](specs/MixedCheck.antt) are adjacent significant tokens
 where one ends a string, the other starts one and exactly one is a bytes
 literal. The `check_mixed_bytes` loop reports the start of the second
