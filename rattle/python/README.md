@@ -125,6 +125,13 @@ stack and indexes significant tokens. Its examples include a raw outer
 string, an inner string and two invalid fragments. The earlier fragment
 reports byte 7 even though the next one would report byte 3.
 
+The [loop invariant](specs/EscapeTraversal.antt) connects `check_escapes`
+to this specification. At every step the remaining significant tokens
+and the active raw flags determine the same result as the entire scan.
+The flag buffer holds at most one slot per token already visited. The
+proof also covers starting at any index with a valid stack satisfying
+this bound, including a buffer with inactive slots.
+
 [Mixed literals](specs/MixedCheck.antt) are adjacent significant tokens
 where one ends a string, the other starts one and exactly one is a bytes
 literal. The `check_mixed_bytes` loop reports the start of the second

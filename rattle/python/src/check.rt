@@ -19,6 +19,7 @@ ghost { use Rattle.seedbed_python.specs.CheckPrefix as check_prefix };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
+ghost { use Rattle.seedbed_python.specs.EscapeCheck as escape_check };
 ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
 ghost { use Rattle.seedbed_python.specs.EscapeNest as escape_nest };
@@ -969,6 +970,7 @@ fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseE
 #[total]
 fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures escapes { result ≡ escape_check.run source.now tokens.now }
 {
     let mut nest = Nest {
         raws: Vec::new(),
