@@ -229,14 +229,21 @@ def escape_steps(target, paths):
     cases = escape_cases()
     home = "from Rattle.seedbed_python.specs.CloseLoop use"
     inputs = "known.args.source.now (known.args.from + 1) known.args.end"
-    loop_steps(target, "named_escape", ("loop-pos = λ _. Unit {0};", """loop-pos = λ now.
-      WalkClose now.source.now (now.args.from + 1) now.args.end now.pos;"""),
+    native = "escape_dispatch.Walk now.source.now now.args.end (now.args.from + 1) now.pos"
+    linked = "WalkClose now.source.now (now.args.from + 1) now.args.end now.pos"
+    loop_steps(target, "named_escape", (f"{native};", f"{native} ×\n      {linked};"),
                (f"from Prim.Native.Nat use ◌+◌\n{home} CloseWalk as WalkClose",
-                f"{home} close_begin, close_more, close_end"),
-               (("loop-pos-init", f"close_begin {inputs} _ (grind default_tactic)"),
-                ("loop-pos-preserved", f"""close_more {inputs} known.loop-pos.pos known.next_text_byte-pos.result
-    known.byte_at-then-pos-end.result known.loop-pos.invariant (grind default_tactic)
-    known.byte_at-then-pos-end.ensures.model (grind default_tactic) known.next_text_byte-pos.ensures.exact""")))
+                f"{home} close_begin, close_more, close_end"), ())
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    begin = f"close_begin {inputs} _ (grind default_tactic)"
+    more = f"""close_more {inputs} known.loop-pos.pos known.next_text_byte-pos.result
+        known.byte_at-then-pos-end.result known.loop-pos.invariant.1 (grind default_tactic)
+        known.byte_at-then-pos-end.ensures.model (grind default_tactic) known.next_text_byte-pos.ensures.exact"""
+    for role, proof in (("init", begin), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-named_escape-loop-pos-{role}", proof, index="pos")
+    text = paired_loop_proof(text, "check-named_escape-returns-clause-named", index="pos")
+    lib.write_text(text)
     paths(target, "check", "named_escape", "fn named_escape(source: &[u8], from: usize, end: usize) -> Escape",
           "EscapeStep", "Named", "named_escape_model", ("-then-byte_at-ne123",), ("source.now", "from", "end"), evidence={
               "-then-byte_at-ne123": """(grind default_tactic) (elim known.after-if-from-end-2.branch [
@@ -246,7 +253,7 @@ def escape_steps(target, paths):
               "": """(grind default_tactic) (inr (grind default_tactic, known.byte_at.result, known.byte_at.ensures.model,
         inr (grind default_tactic, known.loop-pos.pos,
             close_end known.args.source.now (known.args.from + 1) known.args.end known.loop-pos.pos
-                known.loop-pos.invariant (elim known.not-then-pos-end.branch [
+                known.loop-pos.invariant.1 (elim known.not-then-pos-end.branch [
                   | inl way ↦ inl (grind default_tactic)
                   | inr way ↦ inr (grind default_tactic, way.byte_at-then-pos-end.result,
                       way.byte_at-then-pos-end.ensures.model, grind default_tactic) ]),

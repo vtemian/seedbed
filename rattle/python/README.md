@@ -69,6 +69,14 @@ walk from the initial state. A missing transition rejects the name immediately.
 The examples include the alias `LF`, lowercase `lf` in a slice and a truncated
 name. The Unicode 16 generation tests check the table contents separately.
 
+The [escape checker](specs/EscapeDispatch.antt) requires two hex digits
+after `\x` in both bytes and text. Only text checks `\u`, `\U` and `\N`.
+For `\N{…}` it looks for the first closing brace and requires a nonempty,
+recognized name. When the input ends before the specified range, jumping
+to the end gives the same answer as reading the remaining bytes as zeros.
+The step returns the end position for a final backslash or a starting
+position at or beyond the end.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
