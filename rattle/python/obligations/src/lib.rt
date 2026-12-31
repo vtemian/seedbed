@@ -15,6 +15,8 @@ ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversions };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.EscapeCheck as escapes };
+ghost { use Rattle.seedbed_python.specs.FieldCheck as fields };
+ghost { use Rattle.seedbed_python.specs.FieldStream as token_checks };
 ghost { use Rattle.seedbed_python.specs.Grammar as full };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
@@ -237,6 +239,14 @@ pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseE
         conversions.Invalid source.now tokens.now → check_result.Rejected result
     }
     ensures priority { walk.Priority source.now tokens.now result }
+    ensures token_priority { token_checks.Priority source.now tokens.now result }
+    ensures invalid_field {
+        fields.Invalid source.now tokens.now → check_result.Rejected result
+    }
+    ensures next_field {
+        ¬ walk.LiteralBad source.now tokens.now → fields.Invalid source.now tokens.now →
+            token_checks.Failure source.now tokens.now result
+    }
     ensures literals {
         walk.LiteralBad source.now tokens.now →
             (result ≡ walk.early source.now tokens.now) × check_result.Rejected result
@@ -275,7 +285,7 @@ pub fn checked_file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
             statements.ModuleRoot t t.root × statements.FileSpan tokens.now t ×
             digits.Valid source.now tokens.now (length tokens.now) ×
             (conversions.run source.now tokens.now ≡ Ok tt) × (mixed_check.run source.now tokens.now ≡ Ok tt) ×
-            escapes.run source.now tokens.now ≡ Ok tt
+            (escapes.run source.now tokens.now ≡ Ok tt) × fields.run source.now tokens.now ≡ Ok tt
     }
 {
     parse_checked(source, tokens)
@@ -294,7 +304,7 @@ pub fn checked_owned(
             statements.ModuleRoot t t.root × statements.FileSpan tokens t ×
             digits.Valid source.now tokens (length tokens) ×
             (conversions.run source.now tokens ≡ Ok tt) × (mixed_check.run source.now tokens ≡ Ok tt) ×
-            escapes.run source.now tokens ≡ Ok tt
+            (escapes.run source.now tokens ≡ Ok tt) × fields.run source.now tokens ≡ Ok tt
     }
 {
     if reuse {
