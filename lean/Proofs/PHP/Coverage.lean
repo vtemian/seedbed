@@ -2,6 +2,7 @@ import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
+import Spec.PHP.Full.Names
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -236,7 +237,11 @@ run_cmd do
       ``Spec.PHP.Full.projectKind_eof, ``Spec.PHP.Full.projectKind_bound, ``Spec.PHP.Full.project_leaf,
       ``Spec.PHP.Full.project_initial, ``Spec.PHP.Full.embed_derives, ``initial.parser.parse_full_derivation,
       ``Spec.PHP.Full.Comment.first, ``Spec.PHP.Full.Comment.First.unique, ``Spec.PHP.Full.Comment.boundary_step,
-      ``Spec.PHP.Full.Comment.unfinished_iff, ``Spec.PHP.Full.Comment.multi_bound, ``Spec.PHP.Full.Comment.progress] do
+      ``Spec.PHP.Full.Comment.unfinished_iff, ``Spec.PHP.Full.Comment.multi_bound, ``Spec.PHP.Full.Comment.progress,
+      ``Spec.PHP.Full.Label.read_iff, ``Spec.PHP.Full.Label.miss_iff, ``Spec.PHP.Full.Label.progress,
+      ``Spec.PHP.Full.Label.variable_iff, ``Spec.PHP.Full.Label.variable_progress, ``Spec.PHP.Full.Name.link_iff,
+      ``Spec.PHP.Full.Name.tail_iff, ``Spec.PHP.Full.Name.tail_bounds, ``Spec.PHP.Full.Name.read_iff,
+      ``Spec.PHP.Full.Name.progress] do
     checkProof decl
 
 end seedbed_php
