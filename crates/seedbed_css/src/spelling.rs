@@ -1,7 +1,7 @@
 use crate::CssRun;
 use crate::run::run_point;
 
-fn ascii_lower(c: u32) -> u32 {
+pub(crate) fn ascii_lower(c: u32) -> u32 {
     if matches!(c, 65..=90) { c + 32 } else { c }
 }
 

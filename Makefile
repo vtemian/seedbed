@@ -10,6 +10,7 @@ PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
+CSS_GENERATED := crates/seedbed_css/src/selectors/pseudos.rs
 TS_LAYOUTS := $(PYTHON) -B tools/typescript/check_layouts/generate.py
 TS_CHOICES := $(PYTHON) -B -m tools.typescript.check_choices.generate
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv results.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
@@ -34,7 +35,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
 .PHONY: rust-evidence rust-coverage rust-initial rust-limits
-.PHONY: translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
+.PHONY: css-generate translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
 .PHONY: php-inventory php-reference php-comments php-names php-keywords php-generate php-grammar
 .PHONY: translate-php verify-php verify-php-translation
 
@@ -108,7 +109,7 @@ php-grammar:
 	$(PYTHON) tools/php/grammar.py
 	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
-generate: ts-generate php-generate
+generate: ts-generate php-generate css-generate
 	$(PYTHON) tools/gen_xid.py
 	$(PYTHON) tools/gen_unicode_names.py
 	$(PYTHON) tools/gen_tree.py
@@ -117,6 +118,8 @@ generate: ts-generate php-generate
 	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
+	git diff --exit-code -- $(CSS_GENERATED)
+	git ls-files --error-unmatch -- $(CSS_GENERATED)
 	git diff --exit-code -- $(PHP_RULES)
 	git ls-files --error-unmatch -- $(PHP_RULES)
 	$(TS_LAYOUTS) --index
@@ -376,13 +379,20 @@ css-bench-build:
 css-bench:
 	node tools/css/bench.mjs target/release/examples/css_bench
 
-translate-css: tools
+css-generate: tools
+	$(PYTHON) tools/typescript/check_imports.py --language CSS
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.CSS.Selector.Key
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake env lean -DwarningAsError=true --run ../tools/css/Pseudos.lean
+
+translate-css: css-generate
 	mkdir -p lean/llbc
 	cd crates/seedbed_css && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_css.llbc
 	rm -rf lean/SeedbedCSS
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_css.llbc -dest lean -subdir SeedbedCSS -split-files -loops-to-rec -max-heartbeats 3000000
 
 define check_css_translation
+	git diff --exit-code -- $(CSS_GENERATED)
+	git ls-files --error-unmatch -- $(CSS_GENERATED)
 	git diff --exit-code -- lean/SeedbedCSS
 	test -z "$$(git ls-files --others -- lean/SeedbedCSS)"
 endef
