@@ -1082,6 +1082,134 @@ def stream.tokenize_initial
     ok (core.result.Result.Err
       { issue := token.LexIssue.SourceTooLong, start := 0#usize, stop := i1 })
 
+/-- [seedbed_rust::terminal::accepts_initial]:
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 24:0-38:1 -/
+def terminal.accepts_initial
+  (src : Slice Std.U8) (kind : token.TokenKind) (span : terminal.Span)
+  (want : terminal.InitialTerminal) :
+  Result Bool
+  := do
+  match want with
+  | terminal.InitialTerminal.KeywordFn =>
+    let b ←
+      match kind with
+      | token.TokenKind.Bom => ok false
+      | token.TokenKind.Shebang => ok false
+      | token.TokenKind.Whitespace => ok false
+      | token.TokenKind.Line _ => ok false
+      | token.TokenKind.Block _ => ok false
+      | token.TokenKind.Word => ok true
+      | token.TokenKind.OpenParen => ok false
+      | token.TokenKind.CloseParen => ok false
+      | token.TokenKind.OpenBracket => ok false
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let s ← lift (Array.to_slice (Array.make 2#usize [ 102#u8, 110#u8 ]))
+      spelling.spells src span.start span.stop s
+    else ok false
+  | terminal.InitialTerminal.NameMain =>
+    let b ←
+      match kind with
+      | token.TokenKind.Bom => ok false
+      | token.TokenKind.Shebang => ok false
+      | token.TokenKind.Whitespace => ok false
+      | token.TokenKind.Line _ => ok false
+      | token.TokenKind.Block _ => ok false
+      | token.TokenKind.Word => ok true
+      | token.TokenKind.OpenParen => ok false
+      | token.TokenKind.CloseParen => ok false
+      | token.TokenKind.OpenBracket => ok false
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 109#u8, 97#u8, 105#u8, 110#u8 ]))
+      spelling.spells src span.start span.stop s
+    else ok false
+  | terminal.InitialTerminal.OpenParen =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok true
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.CloseParen =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok true
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.OpenBrace =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok true
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.CloseBrace =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok true
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.Eof =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok true
+
 /-- [seedbed_rust::token::token_span]:
     Source: 'crates/seedbed_rust/src/token.rs', lines 48:0-62:1
     Visibility: public -/
@@ -1105,5 +1233,30 @@ def token.token_span
     if start > t.stop
     then ok none
     else ok (some (start, t.stop))
+
+/-- [seedbed_rust::terminal::demand_initial]:
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 40:0-56:1
+    Visibility: public -/
+def terminal.demand_initial
+  (src : Slice Std.U8) (tokens : Slice token.Token) (pos : Std.Usize)
+  (want : terminal.InitialTerminal) :
+  Result (core.result.Result (terminal.Span × Std.Usize)
+    terminal.InitialError)
+  := do
+  let i ← cursor.next_significant tokens pos
+  let o ← token.token_span tokens i
+  match o with
+  | none => ok (core.result.Result.Err terminal.InitialError.InvalidStream)
+  | some p =>
+    let (start, stop) := p
+    let t ← Slice.index_usize tokens i
+    let b ← terminal.accepts_initial src t.kind { start, stop } want
+    if b
+    then
+      let i1 ← i + 1#usize
+      ok (core.result.Result.Ok ({ start, stop }, i1))
+    else
+      ok (core.result.Result.Err (terminal.InitialError.Expected want
+        { start, stop }))
 
 end seedbed_rust

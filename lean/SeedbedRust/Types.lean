@@ -90,4 +90,36 @@ structure token.LexError where
   start : Std.Usize
   stop : Std.Usize
 
+/-- [seedbed_rust::terminal::Span]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 3:0-6:1
+    Visibility: public -/
+structure terminal.Span where
+  start : Std.U32
+  stop : Std.U32
+
+/-- [seedbed_rust::terminal::InitialTerminal]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 8:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive terminal.InitialTerminal where
+| KeywordFn : terminal.InitialTerminal
+| NameMain : terminal.InitialTerminal
+| OpenParen : terminal.InitialTerminal
+| CloseParen : terminal.InitialTerminal
+| OpenBrace : terminal.InitialTerminal
+| CloseBrace : terminal.InitialTerminal
+| Eof : terminal.InitialTerminal
+
+/-- [seedbed_rust::terminal::InitialError]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 18:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive terminal.InitialError where
+| Lexical : token.LexError → terminal.InitialError
+| Expected :
+  terminal.InitialTerminal →
+  terminal.Span →
+  terminal.InitialError
+| InvalidStream : terminal.InitialError
+
 end seedbed_rust

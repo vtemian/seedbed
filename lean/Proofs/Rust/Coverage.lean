@@ -11,6 +11,7 @@ import Proofs.Rust.Shebang
 import Proofs.Rust.Source
 import Proofs.Rust.Spelling
 import Proofs.Rust.Stream
+import Proofs.Rust.Terminal
 import Proofs.Rust.Token
 import Proofs.Rust.Trivia
 import Proofs.Rust.Utf8
@@ -251,6 +252,21 @@ theorem coverage.spells : ∀ (src : Slice U8) (start stop : U32) (key : Slice U
       r = Spec.Rust.spells (specSource src) start.val stop.val (specSource key) ⦄ :=
   @spelling.spells_spec
 
+theorem coverage.accepts_initial : ∀ (src : Slice U8) (kind : token.TokenKind)
+    (span : terminal.Span) (want : terminal.InitialTerminal),
+    terminal.accepts_initial src kind span want ⦃ r =>
+      r = Spec.Rust.Initial.accepts (specSource src) (token.specKind kind)
+        (terminal.specSpan span) (terminal.specWant want) ⦄ :=
+  @terminal.accepts_initial_spec
+
+theorem coverage.demand_initial : ∀ (src : Slice U8) (ts : Slice token.Token) (pos : Usize)
+    (want : terminal.InitialTerminal),
+    terminal.demand_initial src ts pos want ⦃ r =>
+      terminal.specReply (cursor.specTokens ts) r = Spec.Rust.Initial.demand (specSource src)
+        (Spec.Rust.visibleSuffix (cursor.specTokens ts) pos.val) (terminal.specWant want) ∧
+      terminal.exactIndex (cursor.specTokens ts) pos.val r ⦄ :=
+  @terminal.demand_initial_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -440,8 +456,12 @@ def evidence : List Evidence := [
   ⟨"helper.spells", ``Spec.Rust.spells,
     some ⟨``spelling.spells, `Proofs.Rust.Spelling, ``coverage.spells⟩,
     ["spelling::tests::exact_original_range"]⟩,
-  ⟨"helper.accepts_initial", ``Spec.Rust.Initial.accepts, none, []⟩,
-  ⟨"helper.demand_initial", ``Spec.Rust.Initial.demand, none, []⟩,
+  ⟨"helper.accepts_initial", ``Spec.Rust.Initial.accepts,
+    some ⟨``terminal.accepts_initial, `Proofs.Rust.Terminal, ``coverage.accepts_initial⟩,
+    ["terminal::tests::consume_one_visible_token", "terminal::tests::wrong_spelling_kind_or_stream"]⟩,
+  ⟨"helper.demand_initial", ``Spec.Rust.Initial.demand,
+    some ⟨``terminal.demand_initial, `Proofs.Rust.Terminal, ``coverage.demand_initial⟩,
+    ["terminal::tests::consume_one_visible_token", "terminal::tests::wrong_spelling_kind_or_stream"]⟩,
   ⟨"helper.parse_initial", ``Spec.Rust.Initial.parseInitial, none, []⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
