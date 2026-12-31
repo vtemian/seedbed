@@ -98,7 +98,7 @@ use Rattle.seedbed_typescript.specs.Unions as joins
 from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Classes as classes
-use Rattle.seedbed_typescript.specs.Declarations as decl
+use Rattle.seedbed_typescript.specs.Declarations 256 as decl
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers

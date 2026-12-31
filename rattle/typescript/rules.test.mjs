@@ -286,6 +286,25 @@ test('a budgeted rule requires a public specialization and a declaration', () =>
   assert.ok(!check(rule, def.replace('Second', 'Third')))
 })
 
+test('a grammar module must forward its own depth parameter to the reexported production', () => {
+  const view = 'mod View (limit : ℕ) where\npub from Rattle.seedbed_typescript.specs.Rules limit use Variable'
+  const rules = 'mod Rules (cap : ℕ) where\npub data Variable : Type 0 where\n'
+  const check = (source, target = rules) => declared('View', 'Variable', path => {
+    if (path === 'specs/View.antt') return source
+    assert.equal(path, 'specs/Rules.antt')
+    return target
+  })
+  assert.ok(check(view))
+  assert.ok(!check(view.replace(' limit use', ' cap use')))
+  assert.ok(!check(view.replace(' limit use', ' 256 use')))
+  assert.ok(!check(view.replace(' limit use', ' use')))
+  assert.ok(!check(view.replace('View', 'Other')))
+  assert.ok(!check(view.replace('ℕ', 'Bool')))
+  assert.ok(!check(view.split('\n')[1]))
+  assert.ok(!check(view, rules.replace('ℕ', 'Bool')))
+  assert.ok(!check(view, rules.split('\n')[1]))
+})
+
 test('a budget-independent import requires a matching unparameterized declaration', () => {
   const rule = 'pub from Rattle.seedbed_typescript.specs.Terminals use Regex, Pattern'
   const def = 'pub data Regex : Type 0 where\n'
