@@ -3,6 +3,7 @@ import Proofs.PHP.Embedding
 import Proofs.PHP.Names
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
+import Spec.PHP.Full.Keywords
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -285,7 +286,9 @@ run_cmd do
       ``Spec.PHP.Full.Label.read_iff, ``Spec.PHP.Full.Label.miss_iff, ``Spec.PHP.Full.Label.progress,
       ``Spec.PHP.Full.Label.variable_iff, ``Spec.PHP.Full.Label.variable_progress, ``Spec.PHP.Full.Name.link_iff,
       ``Spec.PHP.Full.Name.tail_iff, ``Spec.PHP.Full.Name.tail_bounds, ``Spec.PHP.Full.Name.read_iff,
-      ``Spec.PHP.Full.Name.progress] do
+      ``Spec.PHP.Full.Name.progress, ``Spec.PHP.Full.Keyword.inventory, ``Spec.PHP.Full.Keyword.entry_bounds,
+      ``Spec.PHP.Full.Keyword.entry_label, ``Spec.PHP.Full.Keyword.lookup_iff, ``Spec.PHP.Full.Keyword.candidate_iff,
+      ``Spec.PHP.Full.Keyword.label_iff, ``Spec.PHP.Full.Keyword.outside_width] do
     checkProof decl
 
 end seedbed_php

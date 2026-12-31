@@ -1,0 +1,30 @@
+import Spec.PHP.Full.Keywords
+import Std.Data.HashSet
+
+open Spec.PHP.Full.Keyword
+
+def main : IO Unit := do
+  let input ← IO.getStdin
+  let mut remaining := entries
+  let mut seen : Std.HashSet (List Nat) := {}
+  let mut hits := 0
+  let mut misses := 0
+  repeat
+    let row ← input.getLine
+    if row.isEmpty then break
+    let some (token :: text) := (row.trimAscii.toString.splitOn " ").mapM String.toNat?
+      | throw (IO.userError s!"Invalid PHP output {row}")
+    if seen.contains text then throw (IO.userError s!"Duplicate spelling in {row}")
+    seen := seen.insert text
+    let actual := candidate text
+    unless actual = token do
+      throw (IO.userError s!"Lean gave {actual} for PHP row {row}")
+    if token = 262 then
+      misses := misses + 1
+    else
+      remaining := remaining.erase (text, token)
+      hits := hits + 1
+  let expected := entries.foldl (fun n row => n + 2 ^ (row.1.filter (· != 95)).length) 0
+  unless remaining.isEmpty && hits == expected && misses == entries.length * 4 do
+    throw (IO.userError s!"Incomplete run with {hits} hits and {misses} misses, missing {repr remaining}")
+  IO.println s!"Matched {hits} capitalizations of {entries.length} keyword candidates and {misses} near misses"
