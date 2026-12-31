@@ -33,7 +33,7 @@ const output = [
   'from RattleOwnership.References use MutValue',
   'from native.List use length',
   'from RattleGenerated.Prelude use Ok',
-  'use Rattle.seedbed_typescript.specs.Expressions as expr',
+  'use Rattle.seedbed_typescript.specs.Roots as expr',
   'use Rattle.seedbed_typescript.specs.Links as links',
   'use Rattle.seedbed_typescript.specs.Atoms as atoms',
   'use Rattle.seedbed_typescript.specs.Types as ty',

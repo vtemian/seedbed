@@ -13,7 +13,7 @@ ghost { use Rattle.seedbed_typescript.specs.InfixDecision as infix_decision };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
-ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Roots as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.TemplatePiece as template_piece };
