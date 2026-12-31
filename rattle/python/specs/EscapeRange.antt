@@ -1,0 +1,107 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use check-Scan as Scan, Clean, Bad, Next, Invalid
+from Rattle.seedbed_python.specs.EscapeHex use byte, run
+from Rattle.seedbed_python.specs.EscapeDispatch use step
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, true, length, ltb, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌, inl, inr
+from native.List use get_or-eq_default, get_or-replicate, length-replicate, replicate
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+abbrev pub bad : Scan → Bool
+bad Clean = false
+bad (Bad _) = true
+
+mod _ (s : List ℕ) where
+  abbrev pub Clear : ℕ → ℕ → Type 0
+  Clear i end = (k : ℕ) → i ≤ k → k < end → ¬ (byte s k ≡ 92)
+
+  mod _ (end : ℕ) (bytes : Bool) where
+    unfoldable pub scan : ℕ → ℕ → Scan
+    scan zero _ = Clean
+    scan (suc n) i =
+        cond (ltb i end)
+          (cond (eqb (byte s i) 92)
+            (elim (step s end i bytes) as (λ _. Scan) [
+              | Next j ↦ scan n j
+              | Invalid ↦ Bad i ])
+            (scan n (i + 1))) Clean
+
+    abbrev pub result : ℕ → Scan
+    result i = scan (end - i) i
+
+    pub clear : (n i : ℕ) → Clear i end → scan n i ≡ Clean
+    unfolding scan
+    clear zero i h = refl
+    clear (suc n) i h =
+        let cases : (i < end) ⊎ (end ≤ i) = grind in
+        elim cases [
+          | inl before ↦
+              let rest = clear n (i + 1) (λ k lo hi. h k (grind only lo) hi) in
+              grind only (before, h i (grind) before, rest)
+          | inr past ↦ grind only past
+        ]
+
+    pub padded : (n i : ℕ) → length s ≤ i → scan n i ≡ Clean
+    padded n i out = clear n i (λ k lo hi.
+        let missing = get_or-eq_default s 0 {n = k} (grind only (out, lo)) in
+        grind only missing)
+
+  mod _ (start end : ℕ) where
+    abbrev pub Fast : Bool → Type 0
+    Fast b = ((b ≡ true) ↔ (end ≤ length s × start + 32 ≤ end × Clear start end)) ×
+        (b ≡ true → (bytes : Bool) (n : ℕ) → scan end bytes n start ≡ Clean)
+
+    pub short : ¬ (end ≤ length s × start + 32 ≤ end) → Fast false
+    short skip =
+        ((λ no. absurd (grind only no), λ ready. absurd (skip (ready.0, ready.1))),
+         λ no. absurd (grind only no))
+
+    abbrev pub Walk : ℕ → Bool → Type 0
+    Walk i b = start + 32 ≤ end × start ≤ i × ((b ≡ true) ↔ Clear start i)
+
+    pub begin : start + 32 ≤ end → Walk start true
+    begin width = (width, grind,
+        (λ _ k lo hi. absurd (grind only (lo, hi)), λ _. refl))
+
+    mod _ (i : ℕ) (b : Bool) (h : Walk i b) where
+      pub more : (j : ℕ) (c : Bool) → j ≡ i + 1 →
+          ((c ≡ true) ↔ ((b ≡ true) × ¬ (byte s i ≡ 92))) → Walk j c
+      more j c next updated =
+          (h.0, grind only (h.1, next),
+           (λ yes k lo hi.
+              let both = updated.0 yes in
+              let cases : (k < i) ⊎ (k ≡ i) = grind only (hi, next) in
+              elim cases [
+                | inl earlier ↦ h.2.0 both.0 k lo earlier
+                | inr here ↦ grind only (here, both.1)
+              ],
+            λ all. updated.1 (h.2.1 (λ k lo hi. all k lo (grind only (hi, next))),
+                all i h.1 (grind only next))))
+
+      pub done : i ≡ end → end ≤ length s → Fast b
+      done stop fits =
+          let clear_end : b ≡ true → Clear start end =
+              λ ok. subst (Clear start) stop (h.2.0 ok) in
+          ((λ ok. (fits, h.0, clear_end ok),
+            λ ready. h.2.1 (subst (Clear start) (sym stop) ready.2)),
+           λ ok bytes n. clear end bytes n start (clear_end ok))
+
+pub examples :
+    result [ 92, 92, 120, 71 ] 4 false 0 ≡ Clean ×
+    result [ 97, 92, 120, 71, 48, 92, 117 ] 7 false 0 ≡ Bad 1 ×
+    result [ 97, 92, 120, 71, 48, 92, 117 ] 7 true 5 ≡ Clean ×
+    result [ 97, 92, 120, 71, 48, 92, 117 ] 7 false 5 ≡ Bad 5 ×
+    result [] 4 true 2 ≡ Clean
+unfolding scan run
+examples = (refl, refl, refl, refl, refl)
+
+pub threshold : (b c : Bool) →
+    Fast (replicate 32 65) 0 31 b → Fast (replicate 32 65) 0 32 c →
+    (b ≡ false) × c ≡ true
+threshold b c small full =
+    let short : ¬ (b ≡ true) = λ h. absurd (grind only (small.0.0 h).1) in
+    (grind only short, full.0.1
+      (grind only (length-replicate {A = ℕ} 32 65), grind,
+       λ i lo hi. grind only (get_or-replicate {A = ℕ} 65 0 {i = i} 32 hi)))

@@ -77,6 +77,11 @@ to the end gives the same answer as reading the remaining bytes as zeros.
 The step returns the end position for a final backslash or a starting
 position at or beyond the end.
 
+The [fast path](specs/EscapeRange.antt) succeeds exactly when the range
+is in bounds, spans at least 32 bytes and contains no backslash. In this
+case the recursive escape scan returns `Clean` for both text and bytes
+for any number of steps. A shorter range always takes the ordinary scan.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness

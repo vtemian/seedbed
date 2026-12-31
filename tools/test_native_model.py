@@ -749,7 +749,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("escape_dispatch.Walk now.source.now now.args.end (now.args.from + 1) now.pos ×\n"
                       "      WalkClose now.source.now (now.args.from + 1) now.args.end now.pos;", invariants)
 
-        def position_loop(function, module, prefix, clause, branches):
+        def position_loop(function, module, prefix, clause, branches, slot=0):
             for role, step in (("init", "begin"), ("preserved", "more")):
                 head = f"\ncheck-{function}-loop-pos-{role} known ="
                 self.assertEqual(1, proof.count(head))
@@ -757,17 +757,21 @@ class ImplementationLinks(unittest.TestCase):
                 native, linked = body.split(f"{prefix}_{step} known.args.source.now")
                 self.assertIn(f"{module}.{step} known.args.source.now", native)
                 if role == "preserved":
-                    self.assertIn("known.loop-pos.invariant.0", native)
-                    self.assertIn("known.loop-pos.invariant.1", linked)
+                    self.assertIn(f"known.loop-pos.invariant.{slot}", native)
+                    self.assertIn(f"known.loop-pos.invariant.{slot + 1}", linked)
             for branch in branches:
-                for label, slot in ((clause, 0), ("model", 1)):
+                for label, index in ((clause, slot), ("model", slot + 1)):
                     head = f"\ncheck-{function}-returns{branch}-clause-{label} known ="
                     self.assertEqual(1, proof.count(head))
                     body = proof.split(head, 1)[1].split("\n\n", 1)[0]
-                    self.assertIn(f"known.loop-pos.invariant.{slot}", body)
+                    self.assertIn(f"known.loop-pos.invariant.{index}", body)
 
         position_loop("unicode_name", "unicode_edges", "unicode", "name", ("-then-state-eq0", ""))
         position_loop("named_escape", "escape_dispatch", "close", "named", ("",))
+        state = "now.source.now now.args.start now.args.end now.pos now.clean"
+        self.assertIn(f"escape_range.Walk {state} ×\n      WalkClear {state};", invariants)
+        position_loop("no_escape", "escape_range", "clear", "fast", ("",), slot=2)
+        self.assertIn("ensures fast { escape_range.Fast source.now start end result }", source)
         self.assertIn("ensures named { result ≡ escape_dispatch.named source.now end from }", source)
         self.assertIn("ensures step { result ≡ escape_dispatch.step source.now end at bytes }", source)
         self.assertIn("known.unicode_move-state.ensures.model", proof)
@@ -775,7 +779,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.unicode_name.ensures.model", proof)
         for step, count in (("clear_begin", 1), ("clear_more", 1), ("clear_end", 2)):
             self.assertEqual(count, proof.count(f"{step} known.args.source.now"))
-        self.assertIn("check-no_escape-returns-then-sub-lt32-clause-model known =", proof)
+        for label in ("fast", "model"):
+            self.assertEqual(1, proof.count(f"\ncheck-no_escape-returns-then-sub-lt32-clause-{label} known ="))
         self.assertEqual(2, proof.count("known.no_escape.ensures.model"))
         for branch in ("-then-no_escape", "-in-Invalid", ""):
             self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
