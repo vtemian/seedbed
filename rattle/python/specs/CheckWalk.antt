@@ -1,0 +1,44 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Bang as Bang, error-ParseError as Error
+from Rattle.seedbed_python.specs.ParserInput use filtered
+use Rattle.seedbed_python.specs.ConversionCheck as conversions
+from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, refl, length, ◌≡◌, ◌≤◌, ◌+◌
+from native.List use drop, drop_of_length-le, get_elem?
+from std.List use [], ◌∷◌, filter_map
+from std.Path use ap, sym, ◌∙◌
+
+pub token_at : (ts : List Token) (i : ℕ) (t : Token) → get_elem? ts i ≡ Some t →
+    drop i ts ≡ t ∷ drop (suc i) ts
+token_at [] i t h = absurd (grind only h)
+token_at (x ∷ xs) zero t h = grind only h
+token_at (x ∷ xs) (suc i) t h = token_at xs i t h
+
+mod _ (s : List ℕ) (ts : List Token) where
+  abbrev pub Conversion : ℕ → Bang → Type 0
+  Conversion i b = conversions.run s ts ≡ conversions.scan s b (filtered (drop i ts))
+
+  pub begin : Conversion 0 conversions.idle
+  begin = refl
+
+  pub read : (i : ℕ) (b : Bang) (t : Token) → Conversion i b → get_elem? ts i ≡ Some t →
+      conversions.run s ts ≡ elim (conversions.step s t b) [
+        | Ok after ↦ conversions.scan s after (filtered (drop (suc i) ts))
+        | Err e ↦ Err e ]
+  read i b t h seen = h ∙ ap (λ xs. conversions.scan s b (filtered xs)) (token_at ts i t seen)
+      ∙ conversions.raw s b t (drop (suc i) ts)
+
+  pub more : (i : ℕ) (b : Bang) (t : Token) (j : ℕ) (after : Bang) →
+      Conversion i b → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Ok after →
+      j ≡ i + 1 → Conversion j after
+  more i b t j after h seen moved inc = grind only (read i b t h seen, moved, inc)
+
+  pub failed : (i : ℕ) (b : Bang) (t : Token) (e : Error) →
+      Conversion i b → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Err e →
+      Err e ≡ conversions.run s ts
+  failed i b t e h seen bad = grind only (read i b t h seen, bad)
+
+  pub done : (i : ℕ) (b : Bang) → Conversion i b → length ts ≤ i →
+      conversions.finish s b ≡ conversions.run s ts
+  unfolding conversions.scan filter_map
+  done i b h exit = sym (h ∙ ap (λ xs. conversions.scan s b (filtered xs)) (drop_of_length-le ts exit))
