@@ -3,14 +3,14 @@ from Rattle.seedbed_python.types use
     token-Token as Token, check-Bang as Bang, error-ParseError as Error, InvalidSyntax,
     Exclamation, Name
 from Rattle.seedbed_python.specs.CheckResult use Out, Checked
-from Rattle.seedbed_python.specs.ParserInput use filtered, significant
+from Rattle.seedbed_python.specs.ParserInput use filtered
+use Rattle.seedbed_python.specs.TokenScan as tokens
 from Rattle.seedbed_python.specs.StringConversion use nameOk
 from RattleGenerated.Prelude use
-    Bool, List, Option, Some, None, Result, Ok, Err, cond, eqb, true, false, length, ℕ, refl,
+    Bool, List, Option, Some, None, Result, Ok, Err, cond, eqb, true, false, length, ℕ,
     ◌&&◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
 from native.List use get_elem?
-from std.List use [], ◌∷◌, filter_map
-from std.Path use subst, sym
+from std.List use [], ◌∷◌
 
 abbrev pub idle : Bang
 idle = record { waiting = false; stop = 0 }
@@ -50,20 +50,16 @@ mod _ (s : List ℕ) where
       (elim t.kind [ | Exclamation ↦ Ok (waiting t.range.end) | _ ↦ Ok b ])
 
   abbrev pub step : Token → Bang → Result Bang Error
-  step t b = cond (significant t.kind) (advance t b) (Ok b)
+  step = tokens.step advance
 
   abbrev pub finish : Bang → Out
   finish b = cond b.waiting (Err (InvalidSyntax (length s))) (Ok tt)
 
-  unfoldable pub scan : Bang → List Token → Out
-  scan b [] = finish b
-  scan b (t ∷ ts) = elim (advance t b) [
-    | Ok after ↦ scan after ts
-    | Err e ↦ Err e
-  ]
+  abbrev pub scan : Bang → List Token → Out
+  scan = tokens.scan advance finish
 
   abbrev pub run : List Token → Out
-  run ts = scan idle (filtered ts)
+  run = tokens.run advance finish idle
 
   pub split : (t : Token) (ts : List Token) →
       Bad (t ∷ ts) ↔ (BadAt (t ∷ ts) 0 ⊎ Bad ts)
@@ -103,61 +99,44 @@ mod _ (s : List ℕ) where
         | inr later ↦ inr later
       ])))
 
-  pub checked : (b : Bang) (xs : List Token) → Checked (Problem b xs) (scan b xs)
-  unfolding scan
-  checked b [] =
+  pub terminal : (b : Bang) → tokens.Verdict (Problem b []) (finish b)
+  terminal b =
       let empty : ¬ Bad [] = λ w. absurd (grind only w.1) in
-      ((λ ok issue. elim issue [
-         | inl pending ↦ absurd (grind only (ok, pending.0))
-         | inr bad ↦ absurd (empty bad) ],
-        λ clear. let unwaited : ¬ Pending b [] = λ w. clear (inl w) in grind only unwaited), grind)
-  checked b (t ∷ ts) = cases (advance t b) refl (λ after. checked after ts)
-    where
-      wanted : Out → Type 0
-      wanted = Checked (Problem b (t ∷ ts))
+      (((λ ok issue. elim issue [
+          | inl pending ↦ absurd (grind only (ok, pending.0))
+          | inr bad ↦ absurd (empty bad) ],
+         λ clear. let unwaited : ¬ Pending b [] = λ w. clear (inl w) in grind only unwaited), grind),
+       λ e h. inl (grind only h))
 
-      cases : (out : Result Bang Error) → advance t b ≡ out →
-          ((after : Bang) → Checked (Problem after ts) (scan after ts)) → wanted (scan b (t ∷ ts))
-      cases (Ok after) h ih =
-          let tail = ih after in
-          let eq = rest b after t ts h in
-          let step : scan b (t ∷ ts) ≡ scan after ts = grind only h in
-          subst wanted (sym step)
-            ((λ ok issue. tail.0.0 ok (eq.0 issue),
-              λ clear. tail.0.1 (λ issue. clear (eq.1 issue))), tail.1)
-      cases (Err e) h _ =
-          let failure = refused b t ts e h in
-          let step : scan b (t ∷ ts) ≡ Err (InvalidSyntax t.range.start) = grind only (h, failure.1) in
-          subst wanted (sym step)
-            ((λ ok. absurd (grind only ok), λ clear. absurd (clear (inl failure.0))), tt)
+  pub failure : (b : Bang) (t : Token) (ts : List Token) (e : Error) →
+      advance t b ≡ Err e → Problem b (t ∷ ts) × ((i : ℕ) × e ≡ InvalidSyntax i)
+  failure b t ts e h =
+      let bad = refused b t ts e h in
+      (inl bad.0, (t.range.start, bad.1))
+
+  pub verdict : (b : Bang) (xs : List Token) → tokens.Verdict (Problem b xs) (scan b xs)
+  verdict = tokens.verdict advance finish Problem terminal rest failure
+
+  pub checked : (b : Bang) (xs : List Token) → Checked (Problem b xs) (scan b xs)
+  checked b xs = (verdict b xs).0
+
+  pub problem : (b : Bang) (xs : List Token) (e : Error) → scan b xs ≡ Err e → Problem b xs
+  problem b xs = (verdict b xs).1
+
+  pub complete : (ts : List Token) → tokens.Verdict (Invalid ts) (run ts)
+  complete ts = tokens.transfer (Invalid ts) (Problem idle (filtered ts))
+      (inr, λ issue. elim issue [
+        | inl pending ↦ absurd (grind only pending.0)
+        | inr bad ↦ bad ]) (run ts) (verdict idle (filtered ts))
 
   pub result : (ts : List Token) → Checked (Invalid ts) (run ts)
-  result ts =
-      let h = checked idle (filtered ts) in
-      ((λ ok bad. h.0.0 ok (inr bad),
-        λ clear. h.0.1 (λ issue. elim issue [
-          | inl pending ↦ absurd (grind only pending.0)
-          | inr bad ↦ clear bad ])), h.1)
+  result ts = (complete ts).0
 
   pub raw : (b : Bang) (t : Token) (ts : List Token) →
       scan b (filtered (t ∷ ts)) ≡ elim (step t b) [
         | Ok after ↦ scan after (filtered ts)
         | Err e ↦ Err e ]
-  unfolding scan filter_map
-  raw b t ts = grind
-
-  pub problem : (b : Bang) (xs : List Token) (e : Error) → scan b xs ≡ Err e → Problem b xs
-  unfolding scan
-  problem b [] e h = inl (grind only h)
-  problem b (t ∷ ts) e h = cases (advance t b) refl (λ after. problem after ts e)
-    where
-      cases : (out : Result Bang Error) → advance t b ≡ out →
-          ((after : Bang) → scan after ts ≡ Err e → Problem after ts) → Problem b (t ∷ ts)
-      cases (Ok after) moved_ok tail = (rest b after t ts moved_ok).1 (tail after (grind only (moved_ok, h)))
-      cases (Err err) failed _ = inl (refused b t ts err failed).0
+  raw = tokens.raw advance finish
 
   pub witness : (ts : List Token) (e : Error) → run ts ≡ Err e → Invalid ts
-  witness ts e h = elim (problem idle (filtered ts) e h) [
-    | inl pending ↦ absurd (grind only pending.0)
-    | inr bad ↦ bad
-  ]
+  witness ts = (complete ts).1

@@ -2,7 +2,8 @@ from Rattle.seedbed_python.types use
     token-Token as Token, token-TokenKind as Kind, Name, Exclamation, InvalidSyntax,
     Comment, NonLogicalNewline, ByteOrderMark, EndOfFile, Number
 from Rattle.seedbed_python.specs.ConversionCheck use
-    scan, run, Invalid, result, step, waiting
+    run, Invalid, result, step, waiting, witness
+from Rattle.seedbed_python.specs.TokenScan use scan
 from RattleGenerated.Prelude use Ok, Err, ℕ, refl, ◌≡◌
 from std.List use [], ◌∷◌, filter_map
 
@@ -47,3 +48,10 @@ second_bang = (2, (refl, refl))
 
 pub accepted : ¬ Invalid [ 33, 114 ] [ bang, name ]
 accepted = (result [ 33, 114 ] [ bang, name ]).0.0 spellings.1
+
+pub missing : Invalid [ 33 ] [ bang ]
+unfolding scan filter_map
+missing = witness [ 33 ] [ bang ] (InvalidSyntax 1) refl
+
+pub spaced : Invalid [ 33, 32, 114 ] [ bang, tok Name 2 3 ]
+spaced = witness [ 33, 32, 114 ] [ bang, tok Name 2 3 ] (InvalidSyntax 2) adjacency.0
