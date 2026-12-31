@@ -25,6 +25,8 @@
 | Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
 | Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
+| Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
+| Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -96,7 +98,6 @@ The name probes covered `namespace\X`, `namespace2\Foo` and
 The comparison checked presence, kind and exclusive end. The 70,685
 cases consisting of a complete name, label or variable before the
 semicolon also matched the full token arrays in parse mode.
-Keyword classification of simple labels in script remains open.
 
 The Lean kernel checks the translated byte classifier on all 256 values
 in both positions. The scan proof uses the remaining byte count to show
@@ -122,6 +123,45 @@ and 70,687 parse comparisons. In `$x?->if\Then` the property ends at
 `if`. Parse mode runs only for complete names, properties and variables.
 On Spark, `php-aebc56-np02` also checked that both readers of the rows
 reject a changed kind or end and that Lean rejects a truncated run.
+
+`make php-keywords PHP_CLI=/path/to/php` checks the single-label
+vocabulary against PHP 8.5.3. The Lean specification lists the lowercase
+spellings independently. The probes read terminal names and numbers from
+the grammar inventory and add `die` as an alias of `exit`. Only ASCII
+letters change case. Each word followed by an underscore, zero digit,
+byte 128 or byte 255 is an ordinary identifier.
+
+Spark job `php-aebc56-kw02` matched all 20,124 raw probes and checked
+the complete PHP token arrays with `TOKEN_PARSE`. The probes use an
+enum declaration for `enum` and an empty payload for `__halt_compiler`.
+All other words occupy a method name, where parse mode reports a string
+token even for a keyword. Job `php-aebc56-kwneg` checked rejection of
+a changed ID, a duplicate spelling and an incomplete run.
+
+The packed key stores the first folded byte in the least significant
+position and a one immediately above the last byte. The marker keeps
+trailing zero bytes distinct. The length guard rejects inputs outside
+2 to 15 bytes before packing. Spark job `php-aebc56-key01` compared both
+Lean lookups with the same PHP probes.
+
+Rust folds the input in reverse and searches a sorted table of packed
+keys and external token IDs. The kernel checks that the translated table
+is strictly ordered and contains exactly the pairs from the independent
+vocabulary. Each search step preserves every possible hit in the smaller
+interval. Spark job `php-aebc56-kroracle` matched all 20,124 probes with
+Rust and confirmed that the generator detects changes to a key or ID.
+The `php-keywords` target now sends the PHP rows through Rust before
+checking both Lean lookups. Spark job `php-aebc56-kp01` ran it alongside
+`php-names` and tested the comparison driver with
+`cargo test --locked -p seedbed_php --example php_names`.
+Each of the 320 distinct near misses must use a lowercase inventory
+spelling with one of the four suffixes. Job `php-aebc56-miss01` checked
+rejection of an empty spelling and a substituted identifier.
+
+Candidate lookup takes a single spelling. The scanner must still apply
+the lookahead for `enum`, combine `yield from` and the three visibility
+modifiers with `(set)`, and handle property context. The specification
+of parser feedback and the halt payload remains open.
 
 `parse_full_derivation` connects every success of the translated initial
 parser to the full grammar. It decodes the Rust rows and expands the initial

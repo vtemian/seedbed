@@ -5,6 +5,7 @@ from inventory import OUT, PRODUCTIONS, ROOT, SNAPSHOTS, SYMBOLS, pinned
 
 TARGET = ROOT / "lean/Spec/PHP/Full/Rules.lean"
 PROJECTION = ROOT / "crates/seedbed_php/src/projection.rs"
+KEYWORDS = ROOT / "crates/seedbed_php/src/keywords.rs"
 WIDTH = 32
 
 
@@ -75,7 +76,28 @@ def projection() -> bytes:
         symbols[codes[name]] = 255
     symbols[codes["T_OPEN_TAG_WITH_ECHO"]] = ids["T_ECHO"]
     symbols[codes["T_CLOSE_TAG"]] = ids["';'"]
-    source = f"pub(super) const PROJECTED: [u8; {len(symbols)}] = {symbols};\n"
+    return rust(f"pub(super) const PROJECTED: [u8; {len(symbols)}] = {symbols};\n")
+
+
+def keywords() -> bytes:
+    words = {}
+    for row in table("symbols.tsv", SYMBOLS):
+        if row["token"] == "-":
+            continue
+        token = int(row["token"])
+        if not 272 <= token <= 354 or token in (282, 327, 328, 329):
+            continue
+        text = row["display"].strip("\"'").lower().encode("ascii")
+        words[text] = token
+    words[b"die"] = words[b"exit"]
+    if len(words) != 80 or any(not 2 <= len(word) <= 15 for word in words):
+        raise ValueError("unexpected PHP keyword vocabulary")
+    entries = sorted((int.from_bytes(word + b"\x01", "little"), token) for word, token in words.items())
+    items = ",\n".join(f"(0x{key:039_x}, {token})" for key, token in entries)
+    return rust(f"pub(super) const KEYWORDS: [(u128, u16); {len(entries)}] = [{items}];\n")
+
+
+def rust(source: str) -> bytes:
     return subprocess.check_output(
         ["rustfmt", "--edition", "2024", "--config-path", "rustfmt.toml", "--emit", "stdout"],
         input=source.encode(), cwd=ROOT,
@@ -86,7 +108,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     write = parser.parse_args().write
-    for path, data in [(TARGET, render().encode()), (PROJECTION, projection())]:
+    for path, data in [(TARGET, render().encode()), (PROJECTION, projection()), (KEYWORDS, keywords())]:
         if write:
             path.write_bytes(data)
         elif path.read_bytes() != data:
