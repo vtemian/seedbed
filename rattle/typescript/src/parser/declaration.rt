@@ -34,7 +34,7 @@ ghost { use Rattle.seedbed_typescript.specs.HeritageFields as bases };
 ghost { use Rattle.seedbed_typescript.specs.KeyFields as keys };
 ghost { use Rattle.seedbed_typescript.specs.BindingFields as binding_fields };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
-ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
+ghost { use Rattle.seedbed_typescript.specs.Classes 256 as classes };
 ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };

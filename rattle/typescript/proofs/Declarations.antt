@@ -13,7 +13,7 @@ use Rattle.seedbed_typescript.specs.Declarations 256 as rule
 use Rattle.seedbed_typescript.specs.VariableFields 256 as variables
 use Rattle.seedbed_typescript.specs.VariableListFields 256 as lists
 use Rattle.seedbed_typescript.specs.Statements as forms
-use Rattle.seedbed_typescript.specs.Classes as classes
+use Rattle.seedbed_typescript.specs.Classes 256 as classes
 use Rattle.seedbed_typescript.specs.HeritageDecision 256 as heritage
 use Rattle.seedbed_typescript.specs.MemberStartProof as member-start
 use Rattle.seedbed_typescript.specs.MemberChoiceProof 256 as member-choice
