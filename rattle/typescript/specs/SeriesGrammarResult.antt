@@ -14,7 +14,7 @@ use Rattle.seedbed_typescript.specs.ConstituentCorrespondence as part
 use Rattle.seedbed_typescript.specs.ProductionTransfer as law
 use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
 
-abbrev Trees : ℕ → (T : Type 0) → (T → Calls) → Type 0
+abbrev pub Trees : ℕ → (T : Type 0) → (T → Calls) → Type 0
 Trees cap T calls = (h : T) × ((g : Goal) → Need (calls h) g → grammar.Tree cap g)
 
 abbrev pub Language : Layer → Bool → Parser → Rule
@@ -24,7 +24,7 @@ Language (intersection outer) mode a cap b r =
 Language (constituent outer inner) mode a cap b r =
     Trees cap (spec.Constituent cap mode outer inner a b r) (spec.part cap)
 
-transfer : (cap : ℕ) {D T : Type 0} {old : D → Calls} {new : T → Calls} →
+pub transfer : (cap : ℕ) {D T : Type 0} {old : D → Calls} {new : T → Calls} →
     ((d : D) → (h : T) × Same (new h) (old d)) →
     ((h : T) → Children cap (new h) → (d : D) × Same (old d) (new h)) →
     (((d : D) × Children cap (old d)) ↔ Trees cap T new)
