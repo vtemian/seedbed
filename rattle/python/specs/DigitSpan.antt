@@ -1,0 +1,133 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_python.types use check-Digits as Digits, Decimal, NotDecimal, token-Token as Token, Number
+from Rattle.seedbed_python.specs.ByteSpan use bytes, size, byte, every, exists_at
+from Rattle.seedbed_python.specs.IntDigits use DecimalBytes, Nonzero, count, Scan, TooLong
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, true, false, cond, eqb, ltb, length, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ◌&&◌, ◌||◌
+from native.List use take, take-length, get_or, get_elem?-eq-get_or, length-append, replicate
+from std.List use [], ◌∷◌, all, any, filter_map, filter_map-append, foldl
+from std.Path use ap, sym, ◌∙◌
+
+abbrev allowed : ℕ → Bool
+allowed b = is_ascii_digit b || eqb b 95
+
+abbrev nonzero : ℕ → Bool
+nonzero b = is_ascii_digit b && cond (eqb b 48) false true
+
+abbrev digit : ℕ → Option ℕ
+digit b = cond (is_ascii_digit b) (Some b) None
+
+abbrev pub digits : List ℕ → List ℕ
+digits = filter_map digit
+
+single : (b : ℕ) → length (digits [ b ]) ≡ cond (is_ascii_digit b) 1 0
+unfolding filter_map
+single b = grind
+
+mod _ (s : List ℕ) (lo hi : ℕ) where
+  pub decimal : all (bytes s lo hi) allowed ≡ true ↔ DecimalBytes s lo hi
+  decimal =
+      let h = every s lo hi allowed in
+      (λ good j low high. grind only (h.0 good j low high),
+       λ valid. h.1 (λ j low high. grind only (valid j low high)))
+
+  pub positive : any (bytes s lo hi) nonzero ≡ true ↔ Nonzero s lo hi
+  positive =
+      let h = exists_at s lo hi nonzero in
+      (λ hit.
+          let w = h.0 hit in
+          (w.0, w.1, w.2, grind only w.3, grind only w.3),
+       λ w. h.1 (w.0, w.1, w.2, grind only (w.3, w.4)))
+
+  prefix : (n : ℕ) → n ≤ hi - lo →
+      length (digits (take n (bytes s lo hi))) ≡ count s lo n
+  unfolding count filter_map
+  prefix zero _ = refl
+  prefix (suc n) bound =
+      let xs = bytes s lo hi in
+      let b = get_or xs n 0 in
+      let hit = get_elem?-eq-get_or xs 0 {n = n} (grind only (bound, size s lo hi)) in
+      let add = take_next xs n hit in
+      let prev = digits (take n xs) in
+      let inc : suc n ≡ n + 1 = grind in
+      ap (λ i. length (digits (take i xs))) inc ∙
+      ap (λ ys. length (digits ys)) add ∙
+      ap length (filter_map-append digit (take n xs) [ b ]) ∙ length-append prev (digits [ b ]) ∙
+      (grind only (prefix n (grind only bound), single b, byte s lo hi n (grind only bound)))
+
+  pub counted : length (digits (bytes s lo hi)) ≡ count s lo (hi - lo)
+  counted =
+      let xs = bytes s lo hi in
+      let full : take (hi - lo) xs ≡ xs = grind only (size s lo hi, take-length xs) in
+      ap (λ ys. length (digits ys)) (sym full) ∙ prefix (hi - lo) grind
+
+  abbrev pub inspect : Digits
+  inspect = cond (all (bytes s lo hi) allowed)
+      (Decimal (length (digits (bytes s lo hi))) (any (bytes s lo hi) nonzero)) NotDecimal
+
+  pub exact : (out : Digits) → Scan s lo hi out → out ≡ inspect
+  exact NotDecimal h =
+      let failed : ¬ (all (bytes s lo hi) allowed ≡ true) = λ good. h (decimal.0 good) in
+      grind only failed
+  exact (Decimal n nz) h =
+      let flag : nz ≡ any (bytes s lo hi) nonzero = grind only (h.2, positive) in
+      grind only (decimal.1 h.0, counted, h.1, flag)
+
+abbrev pub feed : Digits → ℕ → Digits
+feed NotDecimal _ = NotDecimal
+feed (Decimal n nz) b = cond (allowed b)
+    (Decimal (n + cond (is_ascii_digit b) 1 0) (nz || nonzero b)) NotDecimal
+
+stopped : (xs : List ℕ) → foldl feed NotDecimal xs ≡ NotDecimal
+stopped [] = refl
+stopped (_ ∷ xs) = stopped xs
+
+pub seeded : (xs : List ℕ) (n : ℕ) (nz : Bool) →
+    foldl feed (Decimal n nz) xs ≡ cond (all xs allowed)
+      (Decimal (n + length (digits xs)) (nz || any xs nonzero)) NotDecimal
+unfolding all any filter_map
+seeded [] n nz = grind
+seeded (b ∷ xs) n nz =
+    let step = seeded xs (n + cond (is_ascii_digit b) 1 0) (nz || nonzero b) in
+    grind only (step, stopped xs)
+
+pub starting_empty : (s : List ℕ) (lo hi : ℕ) →
+    foldl feed (Decimal 0 false) (bytes s lo hi) ≡ inspect s lo hi
+starting_empty s lo hi = grind only (seeded (bytes s lo hi) 0 false)
+
+abbrev pub oversized : List ℕ → Token → Bool
+oversized s t = elim t.kind [
+  | Number ↦
+      let xs = bytes s t.range.start t.range.end in
+      cond (eqb (get_or s t.range.start 0) 48) false
+        (all xs allowed && ltb 4300 (length (digits xs)) && any xs nonzero)
+  | _ ↦ false
+]
+
+pub limit : (s : List ℕ) (t : Token) → oversized s t ≡ true ↔ TooLong s t
+limit s t =
+    let lo = t.range.start in
+    let hi = t.range.end in
+    let valid = decimal s lo hi in
+    let some = positive s lo hi in
+    let size = counted s lo hi in
+    (λ h. (grind only h, grind only h, valid.0 (grind only h),
+           grind only (h, size), some.0 (grind only h)),
+     λ h. grind only (h.0, h.1, valid.1 h.2, size, h.3, some.1 h.4))
+
+pub leading_zero : (s : List ℕ) (t : Token) → get_or s t.range.start 0 ≡ 48 → oversized s t ≡ false
+leading_zero s t first = grind only first
+
+pub examples :
+    inspect [ 99, 49, 95, 48 ] 1 4 ≡ Decimal 2 true ×
+    inspect [ 95, 48, 48 ] 0 3 ≡ Decimal 2 false ×
+    inspect [ 48, 95, 49 ] 0 3 ≡ Decimal 2 true ×
+    inspect [ 49 ] 0 2 ≡ NotDecimal ×
+    inspect [ 49 ] 2 0 ≡ Decimal 0 false ×
+    foldl feed (Decimal 17 true) [ 48, 95, 48 ] ≡ Decimal 19 true ×
+    foldl feed (Decimal 17 false) [ 48, 95, 97, 49 ] ≡ NotDecimal
+unfolding all any filter_map replicate
+examples = (refl, refl, refl, refl, refl, refl, refl)

@@ -18,6 +18,7 @@ from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Ru
 from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -223,6 +224,8 @@ from Rattle.seedbed_python.crate.needs use
     check-check_conversions-returns-then-waiting-clause-conversion-goal,
     check-check_conversions-returns-clause-conversion-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
+    check-scan_digits-returns-then-byte-ne95-clause-exact-goal,
+    check-scan_digits-returns-clause-exact-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
@@ -547,6 +550,15 @@ check-scan_digits-loop-pos-init known = grind
 pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-preserved-goal {𝓁}
 unfolding count
 check-scan_digits-loop-pos-preserved known = grind
+
+pub check-scan_digits-returns-then-byte-ne95-clause-exact {𝓁} :
+    check-scan_digits-returns-then-byte-ne95-clause-exact-goal {𝓁}
+check-scan_digits-returns-then-byte-ne95-clause-exact known =
+    digit_span.exact known.args.source.now known.args.start known.args.end _ (grind default_tactic)
+
+pub check-scan_digits-returns-clause-exact {𝓁} : check-scan_digits-returns-clause-exact-goal {𝓁}
+check-scan_digits-returns-clause-exact known =
+    digit_span.exact known.args.source.now known.args.start known.args.end _ (grind default_tactic)
 
 pub check-hex_run-loop-offset-init {𝓁} : check-hex_run-loop-offset-init-goal {𝓁}
 check-hex_run-loop-offset-init known =
