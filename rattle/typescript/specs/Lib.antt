@@ -372,6 +372,7 @@ pub mod SeriesResult
 pub mod SeriesGrammar
 pub mod ConstituentCorrespondence
 pub mod SeriesCorrespondence
+pub mod SeriesGrammarResult
 pub mod InferProof
 pub mod TypeSuffixProof
 pub mod TypeOperandProof

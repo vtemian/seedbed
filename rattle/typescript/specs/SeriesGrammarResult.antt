@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule
+from Rattle.seedbed_typescript.specs.SignatureRows use Children
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, read
+from Rattle.seedbed_typescript.specs.SeriesResult use Layer, union, intersection, constituent
+use Rattle.seedbed_typescript.specs.SeriesResult as checked
+use Rattle.seedbed_typescript.specs.SeriesGrammar as spec
+use Rattle.seedbed_typescript.specs.SeriesCorrespondence as series
+use Rattle.seedbed_typescript.specs.ConstituentCorrespondence as part
+use Rattle.seedbed_typescript.specs.ProductionTransfer as law
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+
+abbrev Trees : ℕ → (T : Type 0) → (T → Calls) → Type 0
+Trees cap T calls = (h : T) × ((g : Goal) → Need (calls h) g → grammar.Tree cap g)
+
+abbrev pub Language : Layer → Bool → Parser → Rule
+Language union mode a cap b r = Trees cap (spec.Union cap mode a b r) (spec.union cap)
+Language (intersection outer) mode a cap b r =
+    Trees cap (spec.Intersection cap mode outer a b r) (spec.intersection cap)
+Language (constituent outer inner) mode a cap b r =
+    Trees cap (spec.Constituent cap mode outer inner a b r) (spec.part cap)
+
+transfer : (cap : ℕ) {D T : Type 0} {old : D → Calls} {new : T → Calls} →
+    ((d : D) → (h : T) × Same (new h) (old d)) →
+    ((h : T) → Children cap (new h) → (d : D) × Same (old d) (new h)) →
+    (((d : D) × Children cap (old d)) ↔ Trees cap T new)
+transfer cap extract restore =
+    (λ (d, sub).
+        let h = extract d in
+        (h.0, λ g i. grammar.derive cap (sub g ((read h.1 g).0 i))),
+     λ (h, kids).
+        let d = restore h (λ g i. grammar.replay cap (kids g i)) in
+        (d.0, λ g i. grammar.replay cap (kids g ((read d.1 g).0 i))))
+
+link : (layer : Layer) (mode : Bool) (a : Parser) (cap : ℕ) (b : Parser) (r : Step) →
+    checked.Execution layer mode cap a b r ↔ Language layer mode a cap b r
+link union _ _ cap _ _ = transfer cap (series.extract cap) (series.restore cap)
+link (intersection _) _ _ cap _ _ = transfer cap (series.intersection cap) (series.recover cap)
+link (constituent _ _) _ _ cap _ _ = transfer cap (part.extract cap) (part.restore cap)
+
+pub agreement : (layer : Layer) (mode : Bool) (a : Parser) →
+    law.Same (checked.Spec layer mode a) (Language layer mode a)
+agreement layer mode a cap b r =
+    let local = checked.equivalent layer {mode = mode} {cap = cap} {a = a} {b = b} {r = r} in
+    let tree = link layer mode a cap b r in
+    (λ d. tree.0 (local.1 d), λ h. local.0 (tree.1 h))
+
+abbrev pub Result : Layer → ℕ → Bool → Parser → Parser → Step → Type 0
+Result layer cap mode a b r = law.Result (Language layer mode a) cap b r (Ready cap 2 a)
+
+abbrev pub Union : ℕ → Bool → Parser → Parser → Step → Type 0
+Union cap mode = Result union cap mode
+
+abbrev pub Intersection : ℕ → Bool → Bool → Parser → Parser → Step → Type 0
+Intersection cap mode outer = Result (intersection outer) cap mode
+
+abbrev pub Constituent : ℕ → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Constituent cap mode outer inner = Result (constituent outer inner) cap mode
+
+pub conclude : (layer : Layer) {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    checked.Result layer cap mode a b r → Result layer cap mode a b r
+conclude layer {cap} {mode} {a} d =
+    law.transport (checked.Spec layer mode a) (Language layer mode a) (agreement layer mode a) d
