@@ -4,9 +4,9 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 
 | Operation | Independent Lean definition | Rust | Proof | Tests |
 | --- | --- | --- | --- | --- |
-| Fixed pseudo names | `Selector.entries`, `lookup`, `Names` | Generated `CssPseudo` and `PSEUDOS` | `inventory`, `lookup_iff` | Kernel examples and independent Rust role checks |
-| Packed lookup | `extend`, `pack`, `byKey` | `extend`, binary search in `lookup` | `extend_bound`, `entry_nonzero`, `pack_exact`, `byKey_eq`, `byKey_iff` in Lean, translation proof pending | Key limits, table order, gaps and leading hyphens |
-| Name spans | `decode`, `folded`, `nameKey`, `pseudoRole` | `name_key`, `pseudo_role` | Pending | All 77 names in lowercase, uppercase and escaped forms, added suffixes, truncated escapes, reversed spans and malformed UTF-8 |
+| Fixed pseudo names | `Selector.entries`, `lookup`, `Names` | Generated `CssPseudo` and `PSEUDOS` | `inventory`, `lookup_iff`, `table_valid` | Kernel examples and independent Rust role checks |
+| Packed lookup | `extend`, `pack`, `byKey` | `extend`, binary search in `lookup` | `extend_bound`, `entry_nonzero`, `pack_exact`, `byKey_eq`, `byKey_iff`, `extend_spec`, `lookup_spec` | Key limits, table order, gaps and leading hyphens |
+| Name spans | `decode`, `folded`, `nameKey`, `pseudoRole` | `name_key`, `pseudo_role` | `folded_iff`, `name_key_spec`, `pseudo_role_spec`, `pseudo_role_exact` | All 77 names in lowercase, uppercase and escaped forms, added suffixes, truncated escapes, reversed spans and malformed UTF-8 |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -29,6 +29,5 @@ and ASCII case folding. Run `make css-generate` to refresh the constants.
 
 ## Open
 
-Prove the translated name reader and table lookup against the decoded
-spelling relation. Selector productions, functional arguments, list
+Selector productions, functional arguments, list
 recovery, byte diagnostics and whole-input validation remain open.
