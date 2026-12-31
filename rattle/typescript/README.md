@@ -5309,6 +5309,22 @@ proves that an identifier followed by the constraint trial determines the
 entire parameter state, including either failure. Replacing the parameter
 node kind with the enclosing kind broke both proof directions.
 
+[InferConstraint](specs/InferConstraint.antt) records the trial after
+`extends` with conditional types disabled. In conditional mode a
+following `?` rolls back the constraint. The caller sees the parser
+state before `extends`, but the grammar still requires the child that
+reached the question mark. The [constraint result](specs/InferConstraintResult.antt)
+applies to all four returns of `infer_bound`. Using the restored position
+as the child's endpoint broke both proof directions. Testing for a colon
+in the parser broke the rollback proof.
+
+[InferGrammar](specs/InferGrammar.antt) starts the parameter node at the
+name and the enclosing node at `infer`. A missing name stops before the
+constraint. A rejected constraint keeps the child's diagnostic and
+state. [InferGrammarResult](specs/InferGrammarResult.antt) applies to all
+three returns of `parse_infer` at an `infer` token. Starting the parameter
+at the keyword or dropping the failed child broke verification.
+
 [PostfixProduction](specs/PostfixProduction.antt) starts with the local
 atomic type rule. It then applies array, indexed access, nullable and
 non-nullable suffixes in source order. A line break stops the loop.
@@ -5333,6 +5349,29 @@ links at `d9482c680` passed focused proof checks. The production report
 counts 20 local links at that revision. All still depend on helpers
 without a local link. The diagnostic differences on malformed trials
 remain outside these local grammar theorems.
+
+[IndexGrammar](specs/IndexGrammar.antt) requests no child for `T[]`.
+For `T[K]` it requests a type with conditionals enabled and retains the
+request even if the closing bracket is missing. [IndexGrammarResult](specs/IndexGrammarResult.antt)
+covers the five exits of `parse_index_type` at an opening bracket.
+Using an indexed access node for an array or disabling conditional
+types in the child broke verification.
+
+[OperandCorrespondence](specs/OperandCorrespondence.antt) proves that
+the [recursive grammar](specs/OperandGrammar.antt) and the parser rules
+require the same children. Each bracket suffix contributes its request
+after the preceding chain. A stalled suffix keeps those requests and
+reports TS1128 or the current token error. The proof failed when the
+index child was dropped on a stall or when an unchanged position no
+longer counted as a stall.
+
+[OperandGrammarResult](specs/OperandGrammarResult.antt) gives all eight
+returns an exact state and result at depth limit 256, with the same
+stability and sufficient depth bounds as the local contracts. Outside
+the operator and `infer` branches, both conditional modes satisfy the
+same postfix grammar. Forcing one mode for the entire operand broke the
+proof. The `typed` and `constraint-body` children still use the pending
+cases in [PhraseGrammar](specs/PhraseGrammar.antt).
 
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
@@ -6420,7 +6459,17 @@ binaries unchanged. Two six-round runs on the same 353 files on
 | 1 | 4.624 | 11.316 | 1.351 | 12.140 | 42.186 | 373.822 |
 | 2 | 4.524 | 10.881 | 1.306 | 11.948 | 41.177 | 320.838 |
 
-All five builds passed 127 unit tests. Both dumpers agreed on 32,221
+The operand proofs at `33bc47076` produced the same binaries. On
+2026-12-31 the two runs on those 353 files gave the following medians
+in milliseconds. The shared host ran both parsers more slowly in the
+second run.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.442 | 10.698 | 1.287 | 12.468 | 42.485 | 421.087 |
+| 2 | 4.503 | 14.839 | 1.283 | 17.313 | 56.605 | 525.811 |
+
+All six builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose

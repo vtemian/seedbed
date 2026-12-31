@@ -13,9 +13,13 @@ ghost { use Rattle.seedbed_typescript.specs.TupleResult as tuple_result };
 ghost { use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple_grammar };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
+ghost { use Rattle.seedbed_typescript.specs.OperandGrammarResult as operand_grammar };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
+ghost { use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint_grammar };
 ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
+ghost { use Rattle.seedbed_typescript.specs.InferGrammarResult as infer_grammar };
 ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
+ghost { use Rattle.seedbed_typescript.specs.IndexGrammarResult as index_grammar };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceGrammarResult as ref_grammar };
@@ -671,6 +675,7 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
     ensures derivation { links.Index mark p.old p.new result }
     ensures choice { index_test.Result 256 mark p.old p.new result }
+    ensures grammar { index_grammar.Result 256 mark p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_fields.Index 256 mark p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures form {
@@ -695,6 +700,7 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
 fn infer_bound(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { links.InferBound conditional p.old p.new result }
     ensures choice { infer_bound_result.Result 256 conditional p.old p.new result }
+    ensures grammar { constraint_grammar.Result 256 conditional p.old p.new result }
     ensures compiler { infer_test.Meaning 256 conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -716,6 +722,7 @@ fn parse_infer(p: &mut Parser, conditional: bool) -> Step
     requires { p.old.token.kind ≡ 140 }
     ensures derivation { links.Infer conditional p.old p.new result }
     ensures choice { infer_result.Result 256 conditional p.old p.new result }
+    ensures grammar { infer_grammar.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_fields.Inference 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → grammar.Root (grammar.mark p.old) 196 p.new × length p.old.nodes < length p.new.nodes
@@ -737,6 +744,7 @@ fn parse_infer(p: &mut Parser, conditional: bool) -> Step
 fn parse_operand(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { modules.OperandParse links.BaseType conditional p.old p.new result }
     ensures choice { operand_result.Result 256 conditional p.old p.new result }
+    ensures grammar { operand_grammar.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Operand p.old p.new ×

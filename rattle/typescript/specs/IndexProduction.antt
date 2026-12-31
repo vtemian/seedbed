@@ -1,10 +1,8 @@
-from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, close
-from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
-from Rattle.seedbed_typescript.specs.SuffixDecision use checked
-from Rattle.seedbed_typescript.specs.TypeLookahead use TypeStart
-from Rattle.seedbed_typescript.specs.TypeForms use TypeIndex, IndexCalls, array-type, bad-index, indexed
+from RattleGenerated.Prelude use ℕ, true, false, Ok, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TypeForms use TypeIndex, IndexCalls
+from Rattle.seedbed_typescript.specs.IndexGrammar use Form, Match, array, invalid, access, extract, restore, calls
 from Rattle.seedbed_typescript.specs.SignatureRows use Children
 from Rattle.seedbed_typescript.specs.ReferenceOrigin use Parameter
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
@@ -25,46 +23,31 @@ use Rattle.seedbed_typescript.specs.TypeAgreement as fields
 abbrev pub Execution : ℕ → Mark → Parser → Parser → Step → Type 0
 Execution cap m a b r = (d : TypeIndex cap m a b r) × Children cap (IndexCalls cap d)
 
-abbrev pub End : Mark → ℕ → Parser → Parser → Step → Type 0
-End m k q b r = (x : Parser) × Expected ts.type_close q x r ×
-    b ≡ elim r [ | Ok _ ↦ close m k x | Err _ ↦ x ]
+abbrev pub Meaning : ℕ → Mark → Parser → Parser → Step → Type 0
+Meaning cap = Form cap (Parameter cap)
 
-pub data Meaning (cap : ℕ) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    array : {p b : Parser} {r : Step} → Expected ts.type_open a p (Ok tt) → ¬ (TypeStart p) →
-        End m ts.type_arrayNode p b r → Meaning cap m a b r
-    invalid : {p b : Parser} {e : Diagnostic} → Expected ts.type_open a p (Ok tt) → TypeStart p →
-        Parameter cap p b (Err e) → Meaning cap m a b (Err e)
-    access : {p q b : Parser} {r : Step} → Expected ts.type_open a p (Ok tt) → TypeStart p →
-        Parameter cap p q (Ok tt) → End m ts.type_indexNode q b r → Meaning cap m a b r
+lift : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    (h : Match cap m a b r) → Children cap (calls cap h) → Meaning cap m a b r
+lift (array left n end) _ = array left n end
+lift {cap} (invalid left h v) sub = invalid left h (v, (ty.agreement cap).0 (sub _ refl))
+lift {cap} (access left h v end) sub = access left h (v, (ty.agreement cap).0 (sub _ refl)) end
+
+lower : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    Meaning cap m a b r → (h : Match cap m a b r) × Children cap (calls cap h)
+lower (array left n end) = (array left n end, λ _ h. absurd h)
+lower {cap} (invalid left h v) = (invalid left h v.0, λ _ eq. rw eq ((ty.agreement cap).1 v.1))
+lower {cap} (access left h v end) = (access left h v.0 end, λ _ eq. rw eq ((ty.agreement cap).1 v.1))
 
 pub forward : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Execution cap m a b r → Meaning cap m a b r
-forward {a = a} {r = r} (array-type {p} {x} k s test right eq, _) =
-    let h = (checked {a = a} {answer = false} s).0 test in
-    array {p = p} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
-        (λ bad. absurd (grind only (h.1 bad))) (x, (expect {k = 24} {a = p} {b = x} {r = r}).0 right, eq)
-forward {cap} {a = a} (bad-index {p} k s test child, sub) =
-    invalid {p = p} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
-        (((checked {a = a} {answer = true} s).0 test).0 refl) (child, (ty.agreement cap).0 (sub _ refl))
-forward {cap} {a = a} {r = r} (indexed {p} {q} {x} k s test child right eq, sub) =
-    access {p = p} {q = q} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
-        (((checked {a = a} {answer = true} s).0 test).0 refl) (child, (ty.agreement cap).0 (sub _ refl))
-        (x, (expect {k = 24} {a = q} {b = x} {r = r}).0 right, eq)
+forward {cap} (d, sub) =
+    let h = extract cap d in
+    lift h.0 (λ g n. sub g (rw (← h.1) n))
 
 pub reverse : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Meaning cap m a b r → Execution cap m a b r
-reverse {a = a} {r = r} (array {p} left n end) =
-    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
-    (array-type {p = p} {x = end.0} d.0 d.1
-        ((checked {a = a} {answer = false} d.1).1 (λ eq. absurd (grind only (eq)), λ h. absurd (n h)))
-        ((expect {k = 24} {a = p} {b = end.0} {r = r}).1 end.1) end.2, λ _ h. absurd h)
-reverse {cap} {a = a} (invalid {p} left h v) =
-    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
-    (bad-index d.0 d.1 ((checked {a = a} {answer = true} d.1).1 (λ _. h, λ _. refl)) v.0,
-        λ _ eq. rw eq ((ty.agreement cap).1 v.1))
-reverse {cap} {a = a} {r = r} (access {p} {q} left h v end) =
-    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
-    (indexed {x = end.0} d.0 d.1 ((checked {a = a} {answer = true} d.1).1 (λ _. h, λ _. refl)) v.0
-        ((expect {k = 24} {a = q} {b = end.0} {r = r}).1 end.1) end.2,
-        λ _ eq. rw eq ((ty.agreement cap).1 v.1))
+reverse {cap} h =
+    let v = lower h in
+    let d = restore cap v.0 in
+    (d.0, λ g n. v.1 g (rw (← d.1) n))
 
 pub agreement : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → (Execution cap m a b r ↔ Meaning cap m a b r)
 agreement = (forward, reverse)

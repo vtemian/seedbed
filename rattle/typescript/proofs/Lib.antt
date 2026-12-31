@@ -125,9 +125,10 @@ from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-return
 use Rattle.seedbed_typescript.specs.Modules as modules
 from Rattle.seedbed_typescript.crate.needs use parser-types-infer_bound-returns-then-at-clause-frame-goal,
     parser-types-infer_bound-returns-then-at-clause-derivation-goal, parser-types-infer_bound-returns-then-at-clause-compiler-goal,
-    parser-types-infer_bound-returns-then-at-clause-choice-goal
+    parser-types-infer_bound-returns-then-at-clause-choice-goal, parser-types-infer_bound-returns-then-at-clause-grammar-goal
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
+use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint-grammar
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-clause-form-goal
 
@@ -604,6 +605,11 @@ pub parser-types-infer_bound-returns-then-at-clause-choice {𝓁} :
 parser-types-infer_bound-returns-then-at-clause-choice known =
     let d = parser-types-infer_bound-returns-then-at-clause-derivation known in
     infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-then-at-clause-grammar {𝓁} :
+    parser-types-infer_bound-returns-then-at-clause-grammar-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-grammar known =
+    constraint-grammar.conclude (parser-types-infer_bound-returns-then-at-clause-choice known)
 
 pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback {𝓁} : parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known = λ _.
