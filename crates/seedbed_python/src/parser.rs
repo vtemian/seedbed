@@ -193,7 +193,7 @@ pub(crate) fn parse_tracked(source: &[u8], tokens: &[Token]) -> Result<(Tree, bo
     Ok((tree, scan))
 }
 
-fn parse_significant(
+pub(crate) fn parse_significant(
     source: &[u8],
     significant: Vec<Token>,
 ) -> Result<(Tree, bool, Vec<Token>), ParseError> {

@@ -11,7 +11,7 @@ mod text;
 mod token;
 mod tree;
 
-pub use check::{check, parse_checked};
+pub use check::{check, parse_checked, parse_checked_packed};
 pub use error::{LexError, ParseError};
 pub use lexer::{tokenize, tokenize_packed};
 pub use packed::PackedTokens;

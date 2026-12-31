@@ -21,32 +21,32 @@ set_option maxRecDepth 2048
 namespace seedbed_python
 
 /-- [seedbed_python::check::Prefix]
-    Source: 'crates/seedbed_python/src/check.rs', lines 19:0-23:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 20:0-24:1 -/
 structure check.Prefix where
   quote_at : Std.Usize
   raw : Bool
   bytes : Bool
 
 /-- [seedbed_python::check::Run]
-    Source: 'crates/seedbed_python/src/check.rs', lines 26:0-29:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 27:0-30:1 -/
 structure check.Run where
   «open» : Bool
   bytes : Bool
 
 /-- [seedbed_python::check::Bang]
-    Source: 'crates/seedbed_python/src/check.rs', lines 32:0-35:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 33:0-36:1 -/
 structure check.Bang where
   waiting : Bool
   stop : Std.Usize
 
 /-- [seedbed_python::check::Nest]
-    Source: 'crates/seedbed_python/src/check.rs', lines 37:0-40:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 38:0-41:1 -/
 structure check.Nest where
   raws : alloc.vec.Vec Bool
   depth : Std.Usize
 
 /-- [seedbed_python::check::Fields]
-    Source: 'crates/seedbed_python/src/check.rs', lines 42:0-49:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 43:0-50:1 -/
 structure check.Fields where
   saved : alloc.vec.Vec Std.Usize
   level : Std.Usize
@@ -56,14 +56,14 @@ structure check.Fields where
   pending : Bool
 
 /-- [seedbed_python::check::Escape]
-    Source: 'crates/seedbed_python/src/check.rs', lines 52:0-55:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 53:0-56:1 -/
 @[discriminant isize]
 inductive check.Escape where
 | Next : Std.Usize → check.Escape
 | Invalid : check.Escape
 
 /-- [seedbed_python::check::Scan]
-    Source: 'crates/seedbed_python/src/check.rs', lines 58:0-61:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 59:0-62:1 -/
 @[discriminant isize]
 inductive check.Scan where
 | Clean : check.Scan
@@ -90,7 +90,7 @@ structure text.TextRange where
   «end» : Std.Usize
 
 /-- [seedbed_python::check::StmtView]
-    Source: 'crates/seedbed_python/src/check.rs', lines 64:0-72:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 65:0-73:1 -/
 @[discriminant isize]
 inductive check.StmtView where
 | Expression : tree.NodeId → check.StmtView
@@ -124,7 +124,7 @@ structure tree.Literal where
   kind : tree.LiteralKind
 
 /-- [seedbed_python::check::ExprView]
-    Source: 'crates/seedbed_python/src/check.rs', lines 75:0-84:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 76:0-85:1 -/
 @[discriminant isize]
 inductive check.ExprView where
 | Constant : tree.Literal → check.ExprView
@@ -133,7 +133,7 @@ inductive check.ExprView where
 | Other : check.ExprView
 
 /-- [seedbed_python::check::Digits]
-    Source: 'crates/seedbed_python/src/check.rs', lines 87:0-90:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 88:0-91:1 -/
 @[discriminant isize]
 inductive check.Digits where
 | NotDecimal : check.Digits
@@ -1064,6 +1064,20 @@ structure parser.compound.Branch where
   test : tree.NodeId
   body : alloc.vec.Vec tree.NodeId
 
+/-- [seedbed_python::packed::TokenRow]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 9:0-13:1 -/
+structure packed.TokenRow where
+  kind : token.TokenKind
+  start : Std.U32
+  «end» : Std.U32
+
+/-- [seedbed_python::packed::PackedTokens]
+    Source: 'crates/seedbed_python/src/packed.rs', lines 27:0-30:1
+    Visibility: public -/
+structure packed.PackedTokens where
+  rows : alloc.vec.Vec packed.TokenRow
+  wide : alloc.vec.Vec token.Token
+
 /-- [seedbed_python::error::LexError]
     Source: 'crates/seedbed_python/src/error.rs', lines 2:0-15:1
     Visibility: public -/
@@ -1104,20 +1118,6 @@ structure lexer.indentation.Scan where
   line : Std.Usize
   column : lexer.indentation.Column
   joined : Std.Usize
-
-/-- [seedbed_python::packed::TokenRow]
-    Source: 'crates/seedbed_python/src/packed.rs', lines 9:0-13:1 -/
-structure packed.TokenRow where
-  kind : token.TokenKind
-  start : Std.U32
-  «end» : Std.U32
-
-/-- [seedbed_python::packed::PackedTokens]
-    Source: 'crates/seedbed_python/src/packed.rs', lines 27:0-30:1
-    Visibility: public -/
-structure packed.PackedTokens where
-  rows : alloc.vec.Vec packed.TokenRow
-  wide : alloc.vec.Vec token.Token
 
 /-- [seedbed_python::lexer::interpolated_string::Part]
     Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 17:0-22:1 -/

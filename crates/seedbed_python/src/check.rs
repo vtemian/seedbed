@@ -2,8 +2,9 @@ use alloc::vec::Vec;
 
 use crate::error::ParseError;
 use crate::lexer::{constant_letter, constant_name, conversion_letter, future_letter};
+use crate::packed::PackedTokens;
 use crate::parser::action::widen;
-use crate::parser::parse_tracked;
+use crate::parser::{parse_significant, parse_tracked};
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{
@@ -92,6 +93,16 @@ enum Digits {
 pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
     let (arena, scan) = parse_tracked(source, tokens)?;
     check_parsed(source, tokens, &arena, scan)?;
+    Ok(arena)
+}
+
+pub fn parse_checked_packed(source: &[u8], tokens: PackedTokens) -> Result<Tree, ParseError> {
+    parse_checked_significant(source, tokens.into_significant())
+}
+
+fn parse_checked_significant(source: &[u8], significant: Vec<Token>) -> Result<Tree, ParseError> {
+    let (arena, scan, kept) = parse_significant(source, significant)?;
+    check_parsed(source, &kept, &arena, scan)?;
     Ok(arena)
 }
 
@@ -1555,8 +1566,10 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::{all_ascii, check, parse_checked};
-    use crate::lexer::tokenize;
+    use super::{all_ascii, check, parse_checked, parse_checked_packed};
+    use crate::error::ParseError;
+    use crate::lexer::{tokenize, tokenize_packed};
+    use crate::packed::PackedTokens;
     use crate::parser::parse;
     use crate::text::TextRange;
     use crate::token::{Token, TokenKind};
@@ -1574,10 +1587,68 @@ mod tests {
     }
 
     fn accepted(source: &str) -> bool {
-        let Ok(tokens) = tokenize(source.as_bytes()) else {
+        let bytes = source.as_bytes();
+        let Ok(tokens) = tokenize(bytes) else {
             return false;
         };
-        parse_checked(source.as_bytes(), &tokens).is_ok()
+        let Ok(packed) = tokenize_packed(bytes) else {
+            panic!("packed lexer rejected {source}");
+        };
+        let plain = parse_checked(bytes, &tokens).is_ok();
+        assert_eq!(parse_checked_packed(bytes, packed).is_ok(), plain);
+        plain
+    }
+
+    fn rejection(parsed: &Result<Tree, ParseError>) -> (&'static str, usize) {
+        match parsed {
+            Err(ParseError::InvalidSyntax { offset }) => ("syntax", *offset),
+            Err(ParseError::TooDeep { offset }) => ("depth", *offset),
+            Err(ParseError::TooLarge) | Ok(_) => panic!("expected an error with an offset"),
+        }
+    }
+
+    #[test]
+    fn packed_errors_keep_parse_and_check_priority() {
+        let mut deep = String::from("'a' b'b'\n");
+        deep.push_str(&"not ".repeat(5000));
+        deep.push_str("x\n");
+        for source in [
+            "f'{x!z}'\n'a' b'b'\n",
+            "'\\x'\nf'{x!z}'\n",
+            "\u{feff}# heading\nx = (\n f'{x:{y:{z=}}}'\n)\n",
+            "from __future__ import nope\nmatch x:\n    case 1 + 2: pass\n",
+            "'a' b'b'\n# ignored\nx +\n",
+            &deep,
+        ] {
+            let bytes = source.as_bytes();
+            let Ok(tokens) = tokenize(bytes) else {
+                panic!("lex error");
+            };
+            let Ok(packed) = tokenize_packed(bytes) else {
+                panic!("packed lex error");
+            };
+            let plain = rejection(&parse_checked(bytes, &tokens));
+            let compact = rejection(&parse_checked_packed(bytes, packed));
+            assert_eq!(plain.0, if source == deep { "depth" } else { "syntax" });
+            assert_eq!(compact, plain);
+        }
+    }
+
+    #[test]
+    fn packed_syntax_error_keeps_a_wide_offset_and_requires_eof() {
+        let tokens = [
+            token(TokenKind::Comment, 0, 7),
+            token(TokenKind::Plus, TOP, 1),
+            token(TokenKind::EndOfFile, TOP, TOP),
+            token(TokenKind::NonLogicalNewline, TOP, 0),
+        ];
+        for (stream, expected) in [(tokens.as_slice(), TOP), (&tokens[..2], 0)] {
+            let packed = PackedTokens::from_tokens(stream);
+            assert!(matches!(
+                parse_checked_packed(b"", packed),
+                Err(ParseError::InvalidSyntax { offset }) if offset == expected
+            ));
+        }
     }
 
     fn digits(count: usize, digit: char) -> String {
