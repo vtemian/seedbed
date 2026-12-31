@@ -1,4 +1,4 @@
-from native_check import loop_steps
+from native_check import append_loop_steps, loop_steps
 
 
 def attach(target, paths):
@@ -18,18 +18,18 @@ def attach(target, paths):
     passed = f"""(elim known.not-then-not-ascii_span.branch [
           | inl fast ↦ inl ({ascii_span.format(way="fast")})
           | inr wide ↦ inr ({ascii_span.format(way="wide")}, {alias_span.format(way="wide")}) ])"""
-    loop_steps(target, "no_alias",
-               ("loop-start = λ now. Unit {0};", "loop-start = λ now. WalkWindow now.source.now now.start;"),
+    native = "plain_source.Span now.source.now 0 now.start"
+    loop_steps(target, "no_alias", (f"{native};", f"{native} ×\n      WalkWindow now.source.now now.start;"),
                (f"{home} Walk as WalkWindow", f"{home} window_begin, window_more",
                 "from Rattle.seedbed_python.specs.AsciiSource use Ascii as AsciiWindow",
-                "from Rattle.seedbed_python.specs.AliasSpan use Clear as AliasWindow"),
-               (("loop-start-init", f"window_begin {source}"),
-                ("loop-start-preserved", f"""window_more {args} known.loop-start.invariant
+                "from Rattle.seedbed_python.specs.AliasSpan use Clear as AliasWindow"), ())
+    more = f"""window_more {args} known.loop-start.invariant.2
         {window}
-        {passed}""")))
+        {passed}"""
+    append_loop_steps(target, "check-no_alias-loop-start", (("init", f"window_begin {source}"), ("preserved", more)))
     paths(target, "check", "no_alias", "fn no_alias(source: &[u8]) -> bool",
           "NoAlias", "Clear", "window_end", ("-then-not-no_alias_span",), ("source.now",),
-          witnesses=("loop-start.start", "loop-start.invariant"), evidence={
+          witnesses=("loop-start.start", "loop-start.invariant.2"), evidence={
               "-then-not-no_alias_span": f"""(inl ({end}, {window},
         {ascii_span.format(way="known")}, {alias_span.format(way="known")}, refl))""",
               "": "(inr (grind default_tactic, refl))",

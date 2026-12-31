@@ -19,6 +19,7 @@ from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.ConstantMatch as constant_match
+use Rattle.seedbed_python.specs.PlainSource as plain_source
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
@@ -201,6 +202,11 @@ from Rattle.seedbed_python.crate.needs use
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
     check-check_tokens-returns-in-Ok-clause-priority-goal,
     check-hex_run-loop-offset-init-goal, check-hex_run-loop-offset-preserved-goal,
+    check-ascii_span-loop-pos-init-goal, check-ascii_span-loop-pos-preserved-goal,
+    check-ascii_span-returns-clause-ascii-goal,
+    check-no_alias_span-loop-pos-init-goal, check-no_alias_span-loop-pos-preserved-goal,
+    check-no_alias-loop-start-init-goal, check-no_alias-loop-start-preserved-goal,
+    check-no_alias-returns-clause-names-goal,
     lexer-name-constant_word-loop-index-init-goal, lexer-name-constant_word-loop-index-preserved-goal,
     lexer-name-constant_word-returns-then-letter-sub-clause-exact-goal,
     lexer-name-constant_word-returns-clause-exact-goal,
@@ -605,6 +611,51 @@ pub lexer-name-constant_word-returns-clause-exact {𝓁} : lexer-name-constant_w
 lexer-name-constant_word-returns-clause-exact known =
     constant_match.done known.args.source.now known.args.start known.args.end known.args.word.now
         known.loop-index.index known.loop-index.pos known.loop-index.invariant.1 (grind default_tactic)
+
+pub check-ascii_span-loop-pos-init {𝓁} : check-ascii_span-loop-pos-init-goal {𝓁}
+check-ascii_span-loop-pos-init known =
+    (grind default_tactic,
+     plain_source.start known.args.source.now known.args.start known.args.end (grind default_tactic))
+
+pub check-ascii_span-loop-pos-preserved {𝓁} : check-ascii_span-loop-pos-preserved-goal {𝓁}
+check-ascii_span-loop-pos-preserved known =
+    (known.loop-pos.invariant.0,
+     plain_source.next known.args.source.now known.args.start known.args.end known.loop-pos.pos known.loop-pos.clean
+        known.element-source.value known.pos.result known.loop-pos.invariant.1 (grind default_tactic)
+        known.loop-pos.invariant.0 known.element-source.is known.pos.is)
+
+pub check-ascii_span-returns-clause-ascii {𝓁} : check-ascii_span-returns-clause-ascii-goal {𝓁}
+check-ascii_span-returns-clause-ascii known =
+    plain_source.done known.args.source.now known.args.start known.args.end known.loop-pos.pos known.loop-pos.clean
+        known.loop-pos.invariant.1 known.loop-pos.invariant.0 (grind default_tactic)
+
+pub check-no_alias_span-loop-pos-init {𝓁} : check-no_alias_span-loop-pos-init-goal {𝓁}
+check-no_alias_span-loop-pos-init known =
+    (grind default_tactic, grind, plain_source.empty known.args.source.now known.args.start)
+
+pub check-no_alias_span-loop-pos-preserved {𝓁} : check-no_alias_span-loop-pos-preserved-goal {𝓁}
+check-no_alias_span-loop-pos-preserved known =
+    (known.loop-pos.invariant.0, grind default_tactic,
+     plain_source.extend known.args.source.now known.args.start known.loop-pos.pos known.pos.result
+        known.loop-pos.invariant.2 (grind default_tactic) known.pos.is)
+
+pub check-no_alias-loop-start-init {𝓁} : check-no_alias-loop-start-init-goal {𝓁}
+check-no_alias-loop-start-init known =
+    (grind, plain_source.empty known.args.source.now 0)
+
+pub check-no_alias-loop-start-preserved {𝓁} : check-no_alias-loop-start-preserved-goal {𝓁}
+check-no_alias-loop-start-preserved known =
+    (grind default_tactic,
+     plain_source.join known.args.source.now 0 known.loop-start.start known.if-sub-gt256.end
+        known.loop-start.invariant.1 (elim known.not-then-not-ascii_span.branch [
+          | inl fast ↦ plain_source.ascii known.args.source.now known.loop-start.start known.if-sub-gt256.end
+              (known.ascii_span.ensures.ascii.0 fast.if-not-ascii_span.is)
+          | inr wide ↦ (wide.no_alias_span.ensures.clear.0 wide.if-not-no_alias_span.is).1 ]))
+
+pub check-no_alias-returns-clause-names {𝓁} : check-no_alias-returns-clause-names-goal {𝓁}
+check-no_alias-returns-clause-names known _ =
+    plain_source.no_name known.args.source.now (plain_source.complete known.args.source.now
+        known.loop-start.start known.loop-start.invariant.1 (grind default_tactic))
 
 pub check-hex_run-loop-offset-init {𝓁} : check-hex_run-loop-offset-init-goal {𝓁}
 check-hex_run-loop-offset-init known =

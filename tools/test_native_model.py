@@ -868,7 +868,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(sorted(places), places)
 
     def test_field_pass_links_the_name_check_and_each_return_after_literals(self):
-        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
         native_check.token_pass(self.root, native_model.paths)
@@ -900,6 +900,24 @@ class ImplementationLinks(unittest.TestCase):
         for name, exits in (("ascii", 2), ("alias", 3), ("window", 2)):
             for step, count in (("begin", 1), ("more", 1), ("end", exits)):
                 self.assertEqual(count, proof.count(f"{name}_{step} known.args.source.now"))
+        for function, index, name, slot, step in (
+            ("ascii_span", "pos", "ascii", 2, "next"),
+            ("no_alias_span", "pos", "alias", 3, "extend"),
+            ("no_alias", "start", "window", 2, "join"),
+        ):
+            prefix = f"\ncheck-{function}-loop-{index}"
+            for role, linked_step in (("init", "begin"), ("preserved", "more")):
+                head = f"{prefix}-{role} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                native, linked_step_body = body.split(f"{name}_{linked_step} known.args.source.now")
+                self.assertIn("plain_source.", native)
+                if role == "preserved":
+                    self.assertIn(f"plain_source.{step} known.args.source.now", native)
+                    self.assertIn(f"known.loop-{index}.invariant.{slot - 1}", native)
+                    self.assertIn(f"known.loop-{index}.invariant.{slot}", linked_step_body)
+            body = proof.split(f"\ncheck-{function}-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.loop-{index}.invariant.{slot}", body)
         self.assertIn("known.constant_name.ensures.model", proof)
         self.assertIn("known.check_fields.ensures.model", proof)
 
