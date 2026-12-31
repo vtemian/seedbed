@@ -1,0 +1,115 @@
+from Prim.Native.Nat use suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Nest as Nest, error-ParseError as Error,
+    Comment, TstringMiddle, InvalidSyntax
+use Rattle.seedbed_python.specs.EscapeNest as nest
+use Rattle.seedbed_python.specs.IndexedScan as indexed
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from Rattle.seedbed_python.specs.EscapeToken use update, check, next, probe, ignored, transition
+from Rattle.seedbed_python.specs.EscapeCheck use run, Invalid, complete, Escape, indices
+from Rattle.seedbed_python.specs.EscapeWalk use report
+from Rattle.seedbed_python.specs.EscapeRange use scan
+from Rattle.seedbed_python.specs.EscapeHex use run as hex_run
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.ParserInput use significant, filtered
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, Some, false, true, length, ℕ, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_elem?, drop, drop_of_length-le
+from std.List use [], ◌∷◌, filter_map
+from std.Path use ap, subst, sym, ◌∙◌
+
+mod _ (s : List ℕ) where
+  abbrev advance : Token → List Bool → Result (List Bool) Error
+  advance = indexed.advance (next s) (probe s)
+
+  pub step : (st : List Bool) (t : Token) → tokens.step advance t st ≡ advance t st
+  step st t =
+      let split : (significant t.kind ≡ true) ⊎ (significant t.kind ≡ false) = grind in
+      elim split [
+        | inl kept ↦ grind only kept
+        | inr trivia ↦ grind only (trivia, ignored s st t trivia)
+      ]
+
+  pub accepted : (st after : List Bool) (t : Token) →
+      after ≡ next s st t → Ok tt ≡ report (probe s st t) →
+      tokens.step advance t st ≡ Ok after
+  accepted st after t changed ok = step st t ∙ (grind only (changed, ok))
+
+  pub rejected : (st : List Bool) (t : Token) (e : Error) →
+      Err e ≡ report (probe s st t) → tokens.step advance t st ≡ Err e
+  rejected st t e h = step st t ∙ (grind only h)
+
+  mod _ (ts : List Token) where
+    abbrev pub remaining : ℕ → Nest → Out
+    remaining i n = tokens.scan advance indexed.finish (nest.view n) (filtered (drop i ts))
+
+    abbrev pub Pending : Out → ℕ → Nest → Type 0
+    Pending wanted i n = nest.Valid n × length n.raws ≤ i × i ≤ length ts × wanted ≡ remaining i n
+
+    pub resume : (i : ℕ) (n : Nest) → nest.Valid n → length n.raws ≤ i → i ≤ length ts →
+        Pending (remaining i n) i n
+    resume i n valid used bound = (valid, used, bound, refl)
+
+    pub suffix : (i : ℕ) (n : Nest) →
+        tokens.Verdict (Escape s (nest.view n) (filtered (drop i ts))) (remaining i n)
+    suffix i n =
+        let st = nest.view n in
+        let xs = filtered (drop i ts) in
+        tokens.transfer (Escape s st xs) (indexed.Issue (next s) (probe s) st xs)
+          (indices s st xs) (remaining i n) (indexed.verdict (next s) (probe s) st xs)
+
+    abbrev pub Walk : ℕ → Nest → Type 0
+    Walk = Pending (run s ts)
+
+    pub begin : (n : Nest) → n ≡ nest.empty → Walk 0 n
+    begin n h = subst (Walk 0) (sym h) (resume 0 nest.empty (grind) (grind) (grind))
+
+    mod _ (wanted : Out) where
+      read : (i : ℕ) (n : Nest) (t : Token) → Pending wanted i n → get_elem? ts i ≡ Some t →
+          wanted ≡ elim (tokens.step advance t (nest.view n)) [
+            | Ok st ↦ tokens.scan advance indexed.finish st (filtered (drop (suc i) ts))
+            | Err e ↦ Err e ]
+      read i n t h seen = h.3 ∙ ap (λ xs. tokens.scan advance indexed.finish (nest.view n) (filtered xs))
+          (tokens.token_at ts i t seen) ∙ tokens.raw advance indexed.finish (nest.view n) t (drop (suc i) ts)
+
+      pub more : (i : ℕ) (n : Nest) (t : Token) (j : ℕ) (after : Nest) (out : Out) →
+          Pending wanted i n → i < length ts → get_elem? ts i ≡ Some t →
+          after ≡ update s t n → out ≡ check s t n → out ≡ Ok tt → j ≡ i + 1 → Pending wanted j after
+      more i n t j after out h bound seen changed checked ok inc =
+          let moved = transition s t n after out h.0 changed checked in
+          let hit = accepted (nest.view n) (nest.view after) t moved.1 (sym ok ∙ moved.3) in
+          (moved.0, grind only (moved.2, h.1, inc), grind only (bound, inc),
+           grind only (read i n t h seen, hit, inc))
+
+      pub failed : (i : ℕ) (n : Nest) (t : Token) (after : Nest) (out : Out) (e : Error) →
+          Pending wanted i n → get_elem? ts i ≡ Some t →
+          after ≡ update s t n → out ≡ check s t n → out ≡ Err e → Err e ≡ wanted
+      failed i n t after out e h seen changed checked err =
+          let moved = transition s t n after out h.0 changed checked in
+          let bad = rejected (nest.view n) t e (sym err ∙ moved.3) in
+          grind only (read i n t h seen, bad)
+
+      pub done : (i : ℕ) (n : Nest) → Pending wanted i n → length ts ≤ i → Ok tt ≡ wanted
+      unfolding tokens.scan filter_map
+      done i n h past = sym (h.3 ∙ ap (λ xs. tokens.scan advance indexed.finish (nest.view n) (filtered xs))
+          (drop_of_length-le ts past))
+
+    pub verdict : (out : Out) → out ≡ run s ts → tokens.Verdict (Invalid s ts) out
+    verdict out h = subst (tokens.Verdict (Invalid s ts)) (sym h) (complete s ts)
+
+abbrev trivia : Token
+trivia = record { kind = Comment; range = record { start = 0; end = 0 } }
+
+abbrev input : List Token
+input = [ trivia, trivia, trivia, record { kind = TstringMiddle; range = record { start = 1; end = 3 } } ]
+
+abbrev flags : ℕ → Nest
+flags depth = record { raws = [ true, false ]; depth = depth }
+
+pub examples :
+    Pending [ 32, 92, 120 ] input (Ok tt) 2 (flags 1) ×
+    Pending [ 32, 92, 120 ] input (Err (InvalidSyntax 1)) 2 (flags 2)
+unfolding tokens.scan filter_map scan hex_run
+examples = (resume [ 32, 92, 120 ] input 2 (flags 1) (grind) (grind) (grind),
+            resume [ 32, 92, 120 ] input 2 (flags 2) (grind) (grind) (grind))

@@ -21,6 +21,7 @@ use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
+use Rattle.seedbed_python.specs.EscapeTraversal as escape_traversal
 use Rattle.seedbed_python.specs.EscapeWalk as escape_walk
 use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes
 use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
@@ -207,6 +208,9 @@ from Rattle.seedbed_python.crate.needs use
     check-scan_escapes-returns-in-Invalid-clause-scanned-goal, check-scan_escapes-returns-clause-scanned-goal,
     check-string_escapes-returns-then-quote_at-end-clause-literal-goal, check-string_escapes-returns-clause-literal-goal,
     check-middle_escapes-returns-clause-middle-goal,
+    check-check_escapes-loop-index-init-goal, check-check_escapes-loop-index-preserved-goal,
+    check-check_escapes-returns-in_err-escape_token-clause-escapes-goal,
+    check-check_escapes-returns-clause-escapes-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
@@ -685,6 +689,34 @@ check-middle_escapes-returns-clause-middle known =
     let scanned = escape_walk.exact known.args.source.now known.args.tok.range.end single_step
         known.args.tok.range.start known.scan_escapes.result known.scan_escapes.ensures.scanned in
     grind (default_tactic, scanned)
+
+pub check-check_escapes-loop-index-init {𝓁} : check-check_escapes-loop-index-init-goal {𝓁}
+check-check_escapes-loop-index-init known =
+    (grind default_tactic,
+     escape_traversal.begin known.args.source.now known.args.tokens.now _ (grind default_tactic))
+
+pub check-check_escapes-loop-index-preserved {𝓁} : check-check_escapes-loop-index-preserved-goal {𝓁}
+check-check_escapes-loop-index-preserved known =
+    (grind default_tactic,
+     escape_traversal.more known.args.source.now known.args.tokens.now _
+        known.loop-index.index known.loop-index.nest known.element-tokens.value known.index.result
+        known.borrow-escape_token.new known.escape_token.result known.loop-index.invariant.1
+        (grind default_tactic) known.element-tokens.is known.escape_token.ensures.updated
+        known.escape_token.ensures.checked (grind only known.in_ok-escape_token.is) known.index.is)
+
+pub check-check_escapes-returns-in_err-escape_token-clause-escapes {𝓁} :
+    check-check_escapes-returns-in_err-escape_token-clause-escapes-goal {𝓁}
+check-check_escapes-returns-in_err-escape_token-clause-escapes known =
+    escape_traversal.failed known.args.source.now known.args.tokens.now _
+        known.loop-index.index known.loop-index.nest known.element-tokens.value
+        known.borrow-escape_token.new known.escape_token.result known.in_err-escape_token.field-0
+        known.loop-index.invariant.1 known.element-tokens.is known.escape_token.ensures.updated
+        known.escape_token.ensures.checked known.in_err-escape_token.is
+
+pub check-check_escapes-returns-clause-escapes {𝓁} : check-check_escapes-returns-clause-escapes-goal {𝓁}
+check-check_escapes-returns-clause-escapes known =
+    escape_traversal.done known.args.source.now known.args.tokens.now _
+        known.loop-index.index known.loop-index.nest known.loop-index.invariant.1 (grind default_tactic)
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =

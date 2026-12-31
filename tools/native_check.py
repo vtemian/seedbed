@@ -359,16 +359,18 @@ def escape_loop(target, paths):
         {after} known.escape_token.result _ (grind default_tactic) known.element-tokens.is
         known.escape_token.ensures.model (grind default_tactic))"""
 
-    loop_steps(target, "check_escapes", ("loop-index = λ now. now.nest.depth ≤ now.index;", """loop-index = λ now.
-      now.nest.depth ≤ now.index × WalkNest now.source.now now.tokens.now now.index now.nest;"""),
-               (f"{home} Walk as WalkNest", f"{home} begin_escapes, more_escapes, escape_read"),
-               (("loop-index-init", f"(grind default_tactic, begin_escapes {inputs} _ (grind default_tactic))"),
-                ("loop-index-preserved", f"""(grind default_tactic, more_escapes {inputs} known.loop-index.index
-    known.loop-index.nest known.index.result known.borrow-escape_token.new known.loop-index.invariant.1
-    {read("known.borrow-escape_token.new")} known.index.is)""")))
+    state = "now.source.now now.tokens.now now.index now.nest"
+    native = f"escape_traversal.Walk {state}"
+    loop_steps(target, "check_escapes", (f"{native};", f"{native} ×\n      WalkNest {state};"),
+               (f"{home} Walk as WalkNest", f"{home} begin_escapes, more_escapes, escape_read"), ())
+    more = f"""more_escapes {inputs} known.loop-index.index known.loop-index.nest
+        known.index.result known.borrow-escape_token.new known.loop-index.invariant.2
+        {read("known.borrow-escape_token.new")} known.index.is"""
+    append_loop_steps(target, "check-check_escapes-loop-index",
+                      (("init", f"begin_escapes {inputs} _ (grind default_tactic)"), ("preserved", more)))
     paths(target, "check", "check_escapes", "fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "EscapeLoop", "Finished", "end_escapes", ("-in_err-escape_token",), ("source.now", "tokens.now"),
-          witnesses=("loop-index.index", "loop-index.nest", "loop-index.invariant.1"), evidence={
+          witnesses=("loop-index.index", "loop-index.nest", "loop-index.invariant.2"), evidence={
               "-in_err-escape_token": f"(inl (_, {read('known.borrow-escape_token.new')}, refl))",
               "": "(inr (grind default_tactic, refl))"})
 

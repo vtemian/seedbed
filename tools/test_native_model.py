@@ -774,6 +774,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos ×\n"
                       "      WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos;", invariants)
         position_loop("scan_escapes", "escape_walk", "slash", "scanned", ("-in-Invalid", ""))
+        state = "now.source.now now.tokens.now now.index now.nest"
+        self.assertIn(f"escape_traversal.Walk {state} ×\n      WalkNest {state};", invariants)
+        self.assertIn("ensures escapes { result ≡ escape_check.run source.now tokens.now }", source)
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-check_escapes-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"{step}_escapes known.args.source.now")
+            self.assertIn(f"escape_traversal.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-index.invariant.1", native)
+                self.assertIn("known.loop-index.invariant.2", linked)
+        for branch in ("-in_err-escape_token", ""):
+            for label, slot in (("escapes", 1), ("model", 2)):
+                head = f"\ncheck-check_escapes-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
         self.assertIn("ensures scanned { escape_walk.Outcome source.now end bytes start result }", source)
         self.assertIn("ensures report { result ≡ escape_walk.report found }", source)
         self.assertIn("ensures fast { escape_range.Fast source.now start end result }", source)
