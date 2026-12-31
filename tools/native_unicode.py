@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 
 import port_chunks
-from native_check import loop_steps
+from native_check import loop_steps, paired_loop_proof
 
 
 def arrays(draft, parts):
@@ -87,16 +87,24 @@ def unicode_name(target, paths):
     move = "known.unicode_move-state"
     read = f"""(known.loop-pos-test.is, known.byte_at.result,
             known.byte_at.ensures.model, {move}.ensures.model)"""
-    loop_steps(target, "unicode_name", ("loop-pos = λ _. Unit {0};", """loop-pos = λ now.
-      WalkUnicode now.source.now now.args.start now.args.end now.pos now.state;"""),
-               (f"{module} Walk as WalkUnicode", f"{module} unicode_begin, unicode_more"),
-               (("loop-pos-init", f"unicode_begin {inputs} _ _ (grind default_tactic) (grind default_tactic)"),
-                ("loop-pos-preserved", f"""unicode_more {inputs} known.loop-pos.pos known.loop-pos.state
-    known.pos.result {move}.result known.loop-pos.invariant {read}
-    (grind default_tactic) (grind default_tactic) known.pos.is""")))
+    state = "now.source.now now.args.start now.args.end now.pos now.state"
+    native = f"unicode_edges.Walk {state}"
+    loop_steps(target, "unicode_name", (f"{native};", f"{native} ×\n      WalkUnicode {state};"),
+               (f"{module} Walk as WalkUnicode", f"{module} unicode_begin, unicode_more"), ())
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    begin = f"unicode_begin {inputs} _ _ (grind default_tactic) (grind default_tactic)"
+    more = f"""unicode_more {inputs} known.loop-pos.pos known.loop-pos.state
+        known.pos.result {move}.result known.loop-pos.invariant.1 {read}
+        (grind default_tactic) (grind default_tactic) known.pos.is"""
+    for role, proof in (("init", begin), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-unicode_name-loop-pos-{role}", proof, index="pos")
+    for branch in ("-then-state-eq0", ""):
+        text = paired_loop_proof(text, f"check-unicode_name-returns{branch}-clause-name", index="pos")
+    lib.write_text(text)
     paths(target, "check", "unicode_name", "fn unicode_name(source: &[u8], start: usize, end: usize) -> bool",
           "UnicodeName", "Name", "unicode_end", ("-then-state-eq0",), args,
-          witnesses=("loop-pos.pos", "loop-pos.state", "loop-pos.invariant"), evidence={
+          witnesses=("loop-pos.pos", "loop-pos.state", "loop-pos.invariant.1"), evidence={
               "-then-state-eq0": f"(inr ({move}.result, {read}, grind default_tactic, refl))",
               "": "(inl (grind default_tactic, grind default_tactic))",
           })

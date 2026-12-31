@@ -1,0 +1,122 @@
+use Rattle.seedbed_python.types as rt
+from Prim.Native.Nat use zero, suc, ◌/◌, ◌%◌, ◌*◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, true, false, List, Option, Some, None, cond, eqb, leb, ltb, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌&&◌
+from native.List use get_elem?, get_or
+from std.List use [], ◌∷◌
+from std.Path use ap, sym, ◌∙◌
+
+abbrev pub pages : List (List ℕ)
+pages = [
+    rt.check-unicode-PAGE_0, rt.check-unicode-PAGE_1, rt.check-unicode-PAGE_2, rt.check-unicode-PAGE_3,
+    rt.check-unicode-PAGE_4, rt.check-unicode-PAGE_5, rt.check-unicode-PAGE_6, rt.check-unicode-PAGE_7,
+    rt.check-unicode-PAGE_8, rt.check-unicode-PAGE_9, rt.check-unicode-PAGE_10, rt.check-unicode-PAGE_11,
+    rt.check-unicode-PAGE_12, rt.check-unicode-PAGE_13, rt.check-unicode-PAGE_14, rt.check-unicode-PAGE_15,
+    rt.check-unicode-PAGE_16, rt.check-unicode-PAGE_17, rt.check-unicode-PAGE_18, rt.check-unicode-PAGE_19,
+    rt.check-unicode-PAGE_20, rt.check-unicode-PAGE_21, rt.check-unicode-PAGE_22, rt.check-unicode-PAGE_23,
+    rt.check-unicode-PAGE_24, rt.check-unicode-PAGE_25, rt.check-unicode-PAGE_26, rt.check-unicode-PAGE_27,
+    rt.check-unicode-PAGE_28, rt.check-unicode-PAGE_29, rt.check-unicode-PAGE_30, rt.check-unicode-PAGE_31,
+    rt.check-unicode-PAGE_32, rt.check-unicode-PAGE_33, rt.check-unicode-PAGE_34, rt.check-unicode-PAGE_35,
+    rt.check-unicode-PAGE_36, rt.check-unicode-PAGE_37, rt.check-unicode-PAGE_38, rt.check-unicode-PAGE_39,
+    rt.check-unicode-PAGE_40, rt.check-unicode-PAGE_41, rt.check-unicode-PAGE_42, rt.check-unicode-PAGE_43,
+    rt.check-unicode-PAGE_44, rt.check-unicode-PAGE_45, rt.check-unicode-PAGE_46, rt.check-unicode-PAGE_47,
+    rt.check-unicode-PAGE_48, rt.check-unicode-PAGE_49, rt.check-unicode-PAGE_50, rt.check-unicode-PAGE_51,
+    rt.check-unicode-PAGE_52, rt.check-unicode-PAGE_53, rt.check-unicode-PAGE_54, rt.check-unicode-PAGE_55,
+    rt.check-unicode-PAGE_56, rt.check-unicode-PAGE_57, rt.check-unicode-PAGE_58, rt.check-unicode-PAGE_59,
+    rt.check-unicode-PAGE_60, rt.check-unicode-PAGE_61, rt.check-unicode-PAGE_62, rt.check-unicode-PAGE_63,
+    rt.check-unicode-PAGE_64, rt.check-unicode-PAGE_65, rt.check-unicode-PAGE_66, rt.check-unicode-PAGE_67,
+    rt.check-unicode-PAGE_68, rt.check-unicode-PAGE_69, rt.check-unicode-PAGE_70, rt.check-unicode-PAGE_71,
+    rt.check-unicode-PAGE_72, rt.check-unicode-PAGE_73, rt.check-unicode-PAGE_74, rt.check-unicode-PAGE_75,
+    rt.check-unicode-PAGE_76, rt.check-unicode-PAGE_77, rt.check-unicode-PAGE_78, rt.check-unicode-PAGE_79,
+    rt.check-unicode-PAGE_80, rt.check-unicode-PAGE_81, rt.check-unicode-PAGE_82, rt.check-unicode-PAGE_83,
+    rt.check-unicode-PAGE_84, rt.check-unicode-PAGE_85, rt.check-unicode-PAGE_86, rt.check-unicode-PAGE_87,
+    rt.check-unicode-PAGE_88, rt.check-unicode-PAGE_89, rt.check-unicode-PAGE_90, rt.check-unicode-PAGE_91,
+    rt.check-unicode-PAGE_92, rt.check-unicode-PAGE_93, rt.check-unicode-PAGE_94, rt.check-unicode-PAGE_95,
+    rt.check-unicode-PAGE_96, rt.check-unicode-PAGE_97, rt.check-unicode-PAGE_98, rt.check-unicode-PAGE_99,
+    rt.check-unicode-PAGE_100, rt.check-unicode-PAGE_101, rt.check-unicode-PAGE_102, rt.check-unicode-PAGE_103,
+    rt.check-unicode-PAGE_104, rt.check-unicode-PAGE_105, rt.check-unicode-PAGE_106, rt.check-unicode-PAGE_107,
+    rt.check-unicode-PAGE_108, rt.check-unicode-PAGE_109, rt.check-unicode-PAGE_110, rt.check-unicode-PAGE_111,
+    rt.check-unicode-PAGE_112, rt.check-unicode-PAGE_113, rt.check-unicode-PAGE_114, rt.check-unicode-PAGE_115,
+    rt.check-unicode-PAGE_116, rt.check-unicode-PAGE_117, rt.check-unicode-PAGE_118, rt.check-unicode-PAGE_119,
+    rt.check-unicode-PAGE_120, rt.check-unicode-PAGE_121, rt.check-unicode-PAGE_122, rt.check-unicode-PAGE_123,
+    rt.check-unicode-PAGE_124, rt.check-unicode-PAGE_125, rt.check-unicode-PAGE_126, rt.check-unicode-PAGE_127
+]
+
+abbrev cell : Option ℕ → ℕ
+cell None = 0
+cell (Some v) = v
+
+abbrev select : Option (List ℕ) → ℕ → ℕ
+select None _ = 0
+select (Some p) j = cell (get_elem? p j)
+
+abbrev pub word : ℕ → ℕ → ℕ
+word i j = select (get_elem? pages i) j
+
+abbrev pub lane : ℕ → ℕ → ℕ
+lane i v = v / (2 ^ ((i % 5) * 25)) % 33554432
+
+abbrev pub edge : ℕ → ℕ
+edge i = cond (ltb i 81920) (lane i (word (i / 640) (i / 5 % 128))) 0
+
+pub read : (i : ℕ) (p : List ℕ) (v : ℕ) →
+    get_elem? pages (i / 640) ≡ Some p → get_elem? p (i / 5 % 128) ≡ Some v →
+    i < 81920 → lane i v ≡ edge i
+read i p v row col inside =
+    let w : word (i / 640) (i / 5 % 128) ≡ v =
+        ap (λ r. select r (i / 5 % 128)) row ∙ ap cell col in
+    ap (lane i) (sym w) ∙ (grind only inside)
+
+abbrev pub key : ℕ → ℕ
+key c = cond (leb 97 c && leb c 122) (c - 32) c
+
+abbrev target : ℕ → ℕ → ℕ
+target v k = cond (eqb (v % 256) k) (v / 256) 0
+
+abbrev pub move : ℕ → ℕ → ℕ
+move s c = cond (ltb s 81920) (target (edge (s + key c)) (key c)) 0
+
+mod _ (s : List ℕ) where
+  abbrev next : ℕ → ℕ → ℕ
+  next i k = move k (get_or s i 0)
+
+  unfoldable pub tail : ℕ → ℕ → ℕ → Bool
+  tail zero _ k = ltb k 2947
+  tail (suc n) i k = cond (eqb (next i k) 0) false (tail n (i + 1) (next i k))
+
+  mod _ (start end : ℕ) where
+    abbrev pub name : Bool
+    name = tail (end - start) start 3311
+
+    abbrev pub Walk : ℕ → ℕ → Type 0
+    Walk i k = name ≡ tail (end - i) i k
+
+    pub begin : Walk start 3311
+    begin = refl
+
+    mod _ (i k : ℕ) (h : Walk i k) where
+      step : i < end → name ≡ cond (eqb (next i k) 0) false (tail (end - (i + 1)) (i + 1) (next i k))
+      unfolding tail
+      step inside =
+          let eq : end - i ≡ suc (end - (i + 1)) = grind only inside in
+          h ∙ ap (λ n. tail n i k) eq
+
+      pub more : (j v : ℕ) → i < end → v ≡ next i k → ¬ (v ≡ 0) → j ≡ i + 1 → Walk j v
+      more j v inside advanced live inc = grind only (step inside, advanced, live, inc)
+
+      pub failed : i < end → next i k ≡ 0 → false ≡ name
+      failed inside missing = grind only (step inside, missing)
+
+      pub done : end ≤ i → ltb k 2947 ≡ name
+      unfolding tail
+      done outside =
+          let eq : end - i ≡ zero = grind only outside in
+          sym (h ∙ ap (λ n. tail n i k) eq)
+
+pub examples :
+    name [ 76, 70 ] 0 2 ≡ true × name [ 32, 108, 102, 32 ] 1 3 ≡ true ×
+    name [ 76, 70 ] 0 3 ≡ false × name [ 76 ] 0 1 ≡ false ×
+    name [] 2 0 ≡ false × move 81920 65 ≡ 0 × edge 81920 ≡ 0
+unfolding tail
+examples = (refl, refl, refl, refl, refl, refl, refl)

@@ -738,8 +738,29 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(1, proof.count(head))
                 body = proof.split(head, 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"known.loop-offset.invariant.{slot}", body)
-        self.assertIn("known.element-pages.is", proof)
-        self.assertIn("known.element-pages-2.is", proof)
+        for label in ("edge", "model"):
+            head = f"\ncheck-unicode_edge-returns-clause-{label} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.element-pages.is", body)
+            self.assertIn("known.element-pages-2.is", body)
+        state = "now.source.now now.args.start now.args.end now.pos now.state"
+        self.assertIn(f"unicode_edges.Walk {state} ×\n      WalkUnicode {state};", invariants)
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-unicode_name-loop-pos-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"unicode_{step} known.args.source.now")
+            self.assertIn(f"unicode_edges.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-pos.invariant.0", native)
+                self.assertIn("known.loop-pos.invariant.1", linked)
+        for branch in ("-then-state-eq0", ""):
+            for label, slot in (("name", 0), ("model", 1)):
+                head = f"\ncheck-unicode_name-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-pos.invariant.{slot}", body)
         self.assertIn("known.unicode_move-state.ensures.model", proof)
         self.assertIn("known.unicode_edge-edge.ensures.model", proof)
         self.assertIn("way.unicode_name.ensures.model", proof)

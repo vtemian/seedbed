@@ -19,6 +19,7 @@ from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
+use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
 use Rattle.seedbed_python.specs.TokenScan as token_scan
@@ -190,6 +191,9 @@ from Rattle.seedbed_python.crate.needs use
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
     check-hex_run-loop-offset-init-goal, check-hex_run-loop-offset-preserved-goal,
     check-hex_run-returns-then-not-is_hex_digit-clause-digits-goal, check-hex_run-returns-clause-digits-goal,
+    check-unicode_edge-returns-clause-edge-goal,
+    check-unicode_name-loop-pos-init-goal, check-unicode_name-loop-pos-preserved-goal,
+    check-unicode_name-returns-then-state-eq0-clause-name-goal, check-unicode_name-returns-clause-name-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
@@ -550,6 +554,34 @@ pub check-hex_run-returns-clause-digits {𝓁} : check-hex_run-returns-clause-di
 check-hex_run-returns-clause-digits known =
     escape_hex.done known.args.source.now known.args.end known.args.from known.args.count
         known.loop-offset.pos known.loop-offset.offset known.loop-offset.invariant.3 (grind default_tactic)
+
+pub check-unicode_edge-returns-clause-edge {𝓁} : check-unicode_edge-returns-clause-edge-goal {𝓁}
+check-unicode_edge-returns-clause-edge known =
+    (grind default_tactic) ∙ unicode_edges.read known.args.index known.element-pages.value
+        known.element-pages-2.value known.element-pages.is known.element-pages-2.is known.if-index-ge81920.is
+
+pub check-unicode_name-loop-pos-init {𝓁} : check-unicode_name-loop-pos-init-goal {𝓁}
+check-unicode_name-loop-pos-init known =
+    unicode_edges.begin known.args.source.now known.args.start known.args.end
+
+pub check-unicode_name-loop-pos-preserved {𝓁} : check-unicode_name-loop-pos-preserved-goal {𝓁}
+check-unicode_name-loop-pos-preserved known =
+    unicode_edges.more known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant
+        known.pos.result known.unicode_move-state.result known.loop-pos-test.is
+        (grind default_tactic) (grind default_tactic) known.pos.is
+
+pub check-unicode_name-returns-then-state-eq0-clause-name {𝓁} :
+    check-unicode_name-returns-then-state-eq0-clause-name-goal {𝓁}
+check-unicode_name-returns-then-state-eq0-clause-name known =
+    unicode_edges.failed known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant known.loop-pos-test.is
+        (grind default_tactic)
+
+pub check-unicode_name-returns-clause-name {𝓁} : check-unicode_name-returns-clause-name-goal {𝓁}
+check-unicode_name-returns-clause-name known =
+    unicode_edges.done known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant (grind default_tactic)
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =
