@@ -95,6 +95,7 @@ php-keywords: tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.KeywordKey
 	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
 		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/keywords.php | \
+		cargo run --quiet --locked -p seedbed_php --example php_names -- --keywords | \
 		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Keywords.lean)' _ "$(PHP_CLI)"
 
 php-generate:

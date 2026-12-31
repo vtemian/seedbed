@@ -28,4 +28,4 @@ def main : IO Unit := do
   let expected := entries.foldl (fun n row => n + 2 ^ (row.1.filter (· != 95)).length) 0
   unless remaining.isEmpty && hits == expected && misses == entries.length * 4 do
     throw (IO.userError s!"Incomplete run with {hits} hits and {misses} misses, missing {repr remaining}")
-  IO.println s!"Matched {hits} capitalizations of {entries.length} keyword candidates and {misses} near misses"
+  IO.println s!"Rust and Lean matched {hits} capitalizations of {entries.length} keyword candidates and {misses} near misses"

@@ -150,6 +150,10 @@ is strictly ordered and contains exactly the pairs from the independent
 vocabulary. Each search step preserves every possible hit in the smaller
 interval. Spark job `php-aebc56-kroracle` matched all 20,124 probes with
 Rust and confirmed that the generator detects changes to a key or ID.
+The `php-keywords` target now sends the PHP rows through Rust before
+checking both Lean lookups. Spark job `php-aebc56-kp01` ran it alongside
+`php-names` and tested the comparison driver with
+`cargo test --locked -p seedbed_php --example php_names`.
 
 Candidate lookup takes a single spelling. The scanner must still apply
 the lookahead for `enum`, combine `yield from` and the three visibility
