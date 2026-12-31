@@ -67,6 +67,19 @@ private theorem flow_spec {src : Slice U8} {x : source_file.SourceFile} {h : Han
 private theorem single (hit : Full.Best) : Full.firstIssue hit.toList = hit := by
   cases hit <;> rfl
 
+private theorem record_shared {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
+    {c : Full.SyntaxCheck} {s : Option text.Span} {best : Option Issue} {b : Full.Best}
+    (index : Full.syntaxChecks[p.val]? = some c) (found : s.map specSpan = c.run env v)
+    (prior : BestRel best b) :
+    parser.full.checked.record best p s ⦃ r =>
+      BestRel r (Full.earlier b (Full.SyntaxCheck.issue env v (c, p.val))) ⦄ := by
+  cases s with
+  | none =>
+    simp only [Full.SyntaxCheck.issue, ← found, Option.map_none, Full.earlier_none]
+    exact (WP.spec_ok _).mpr prior
+  | some span =>
+    exact earlier_for_spec prior (shared_winner (Winner.hit index found.symm))
+
 private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
   ⟨Seedbed_typescriptParserFullCheck_stackView.next ⟨src, x⟩,
    Seedbed_typescriptParserFullCheck_stackView.visit ⟨src, x⟩⟩
@@ -88,9 +101,20 @@ private theorem sound {src : Slice U8} {x : source.SourceFile}
     simp only [JavaScript.Checks.step, JavaScript.Checks.atVisit, Full.firstIssue_append, single]
     apply WP.spec_bind (flow_spec all node hdr path e bytes kind)
     intro control first
+    apply WP.spec_bind (check.jump.duplicate_in_scope_spec src all node path e bytes true)
+    intro label found
+    have recorded := record_shared (p := parser.full.checked.DUPLICATE_LABEL)
+      (c := Full.JumpCheck.duplicate)
+      (v := JavaScript.Checks.labelVisit ⟨n, Full.CheckCursor.path fs⟩) (env := e)
+      (by unfold parser.full.checked.DUPLICATE_LABEL; exact Full.JumpCheck.duplicate_index)
+      found first
+    rw [show parser.full.checked.DUPLICATE_LABEL.val = 11 by
+      unfold parser.full.checked.DUPLICATE_LABEL; rfl] at recorded
+    apply WP.spec_bind recorded
+    intro labeled withLabel
     apply WP.spec_bind (module_syntax.issue_spec all node hdr (Full.CheckCursor.path fs))
     intro decl second
-    apply WP.spec_bind (earlier_for_spec first second)
+    apply WP.spec_bind (earlier_for_spec withLabel second)
     intro candidate joint
     apply WP.spec_bind (earlier_for_spec best joint)
     intro r win

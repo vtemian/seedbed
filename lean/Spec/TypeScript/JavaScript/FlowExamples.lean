@@ -17,6 +17,11 @@ example : outcome "continue;" .mjs =
     .violation .control_flow "unbound_continue" ⟨0, 9⟩ 9 := by decide +kernel
 example : outcome "while(x){function f(){break;}}" =
     .violation .control_flow "cross_function" ⟨22, 28⟩ 10 := by decide +kernel
+example : outcome "π:{π:;}" = .violation .labels "duplicate" ⟨4, 6⟩ 11 := by decide +kernel
+example : outcome "x:{\\u0078:;}" .jsx =
+    .violation .labels "duplicate" ⟨3, 9⟩ 11 := by decide +kernel
+example : outcome "a:{class C{static{a:{a:;}}}}" .mjs =
+    .violation .labels "duplicate" ⟨21, 22⟩ 11 := by decide +kernel
 example : outcome "break done;" = .violation .labels "break_target" ⟨0, 11⟩ 12 := by decide +kernel
 example : outcome "a:{continue a;}" .jsx =
     .violation .labels "continue_target" ⟨3, 14⟩ 13 := by decide +kernel
@@ -30,6 +35,9 @@ example : outcome "class C{static{return;}}" =
     .violation .control_flow "static_return" ⟨15, 21⟩ 17 := by decide +kernel
 
 example : accepted "a:b:while(x){continue a;break b;}" = true := by decide +kernel
+example : accepted "a:{class C{static{a:;}}}" = true := by decide +kernel
+example : accepted "a:{function f(){a:;}}" .jsx = true := by decide +kernel
+example : accepted "a:;a:;" .cjs = true := by decide +kernel
 example : accepted "while(x){continue;break;}" .mjs = true := by decide +kernel
 example : accepted "switch(x){default:break;case 0:}" = true := by decide +kernel
 example : accepted "throw <A/>" .jsx = true := by decide +kernel

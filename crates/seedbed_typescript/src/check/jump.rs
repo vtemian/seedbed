@@ -119,13 +119,21 @@ fn target(src: &[u8], file: &SourceFile, path: &Stack, mut query: Query) -> Opti
     Some(fallback(query.continuing, query.label.is_some()))
 }
 
-fn active(src: &[u8], file: &SourceFile, path: &Stack, word: Key) -> bool {
+fn label_boundary(tag: Tag, static_blocks: bool) -> bool {
+    if static_blocks {
+        is_boundary(tag)
+    } else {
+        callable(tag)
+    }
+}
+
+fn active(src: &[u8], file: &SourceFile, path: &Stack, word: Key, static_blocks: bool) -> bool {
     let mut i = 0;
     while i < path.depth() {
         if let Some(frame) = path.ancestor(i)
             && let Some(info) = header(file, frame.parent)
         {
-            if callable(info.tag) {
+            if label_boundary(info.tag, static_blocks) {
                 return false;
             }
             if labeled(info.tag) && same(src, file, frame.parent, Some(word)) {
@@ -137,17 +145,27 @@ fn active(src: &[u8], file: &SourceFile, path: &Stack, word: Key) -> bool {
     false
 }
 
-pub(super) fn duplicate(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
+pub(crate) fn duplicate_in_scope(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    path: &Stack,
+    static_blocks: bool,
+) -> Option<Span> {
     if let Some(info) = header(file, node)
         && labeled(info.tag)
         && !info.flags.ambient
         && let Some(word) = key(src, file, node)
-        && active(src, file, path, word)
+        && active(src, file, path, word, static_blocks)
         && let Some(word_info) = roles::read(file, node, 34)
     {
         return Some(word_info.span);
     }
     None
+}
+
+pub(super) fn duplicate(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
+    duplicate_in_scope(src, file, node, path, false)
 }
 
 fn jump(tag: Tag) -> bool {

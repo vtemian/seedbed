@@ -75998,7 +75998,7 @@ def check.flow.returns
     else ok { outside := none, in_static := none, setter := none }
 
 /-- [seedbed_typescript::check::jump::slots]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 187:0-204:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 205:0-222:1 -/
 def check.jump.slots
   (fault : Option check.jump.Fault) (span : text.Span) :
   Result check.jump.Slots
@@ -76062,7 +76062,7 @@ def check.jump.slots
         }
 
 /-- [seedbed_typescript::check::jump::continuing]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 157:0-159:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 175:0-177:1 -/
 def check.jump.continuing
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -76311,7 +76311,7 @@ def check.jump.continuing
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::jump::jump]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 153:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 171:0-173:1 -/
 def check.jump.jump (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
   | parser.full.check_view.Tag.SourceFile => ok false
@@ -77456,7 +77456,7 @@ def check.jump.target
   check.jump.target_loop src file path query 0#usize
 
 /-- [seedbed_typescript::check::jump::find]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 161:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 179:0-195:1 -/
 def check.jump.find
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -77476,7 +77476,7 @@ def check.jump.find
   else ok none
 
 /-- [seedbed_typescript::check::jump::collect]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 206:0-212:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 224:0-230:1 -/
 def check.jump.collect
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -77502,13 +77502,21 @@ def check.flow.check_control_flow
   let returns ← check.flow.returns src file node path
   ok { jumps, returns }
 
+/-- [seedbed_typescript::check::jump::label_boundary]:
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 122:0-128:1 -/
+def check.jump.label_boundary
+  (tag : parser.full.check_view.Tag) (static_blocks : Bool) : Result Bool := do
+  if static_blocks
+  then check.flow.is_boundary tag
+  else check.jump.callable tag
+
 /-- [seedbed_typescript::check::jump::active]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 124:4-138:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 132:4-146:1 -/
 @[rust_loop]
 def check.jump.active_loop
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) (word : parser.full.check_keys.Key)
-  (i : Std.Usize) :
+  (static_blocks : Bool) (i : Std.Usize) :
   Result Bool
   := do
   let i1 ← parser.full.check_stack.Stack.depth path
@@ -77518,15 +77526,15 @@ def check.jump.active_loop
     match o with
     | none =>
       let i2 ← i + 1#usize
-      check.jump.active_loop src file path word i2
+      check.jump.active_loop src file path word static_blocks i2
     | some frame =>
       let o1 ← parser.full.check_view.header file frame.parent
       match o1 with
       | none =>
         let i2 ← i + 1#usize
-        check.jump.active_loop src file path word i2
+        check.jump.active_loop src file path word static_blocks i2
       | some info =>
-        let b ← check.jump.callable info.tag
+        let b ← check.jump.label_boundary info.tag static_blocks
         if b
         then ok false
         else
@@ -77538,29 +77546,30 @@ def check.jump.active_loop
             then ok true
             else
               let i2 ← i + 1#usize
-              check.jump.active_loop src file path word i2
+              check.jump.active_loop src file path word static_blocks i2
           else
             let i2 ← i + 1#usize
-            check.jump.active_loop src file path word i2
+            check.jump.active_loop src file path word static_blocks i2
   else ok false
 partial_fixpoint
 
 /-- [seedbed_typescript::check::jump::active]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 122:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 130:0-146:1 -/
 @[reducible]
 def check.jump.active
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (path : parser.full.check_stack.Stack) (word : parser.full.check_keys.Key) :
+  (path : parser.full.check_stack.Stack) (word : parser.full.check_keys.Key)
+  (static_blocks : Bool) :
   Result Bool
   := do
-  check.jump.active_loop src file path word 0#usize
+  check.jump.active_loop src file path word static_blocks 0#usize
 
-/-- [seedbed_typescript::check::jump::duplicate]:
-    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 140:0-151:1 -/
-def check.jump.duplicate
+/-- [seedbed_typescript::check::jump::duplicate_in_scope]:
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 148:0-165:1 -/
+def check.jump.duplicate_in_scope
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (path : parser.full.check_stack.Stack) (static_blocks : Bool) :
   Result (Option text.Span)
   := do
   let o ← parser.full.check_view.header file node
@@ -77577,7 +77586,7 @@ def check.jump.duplicate
         match o1 with
         | none => ok none
         | some word =>
-          let b1 ← check.jump.active src file path word
+          let b1 ← check.jump.active src file path word static_blocks
           if b1
           then
             let o2 ← parser.full.roles.read file node 34#usize
@@ -77586,6 +77595,16 @@ def check.jump.duplicate
             | some word_info => ok (some word_info.span)
           else ok none
     else ok none
+
+/-- [seedbed_typescript::check::jump::duplicate]:
+    Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 167:0-169:1 -/
+def check.jump.duplicate
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result (Option text.Span)
+  := do
+  check.jump.duplicate_in_scope src file node path false
 
 /-- [seedbed_typescript::check::flow::check_labels]:
     Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 191:0-204:1 -/
@@ -232121,7 +232140,7 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::flow]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 16:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 17:0-38:1 -/
 def parser.full.javascript.checked.flow
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232769,7 +232788,7 @@ def parser.full.javascript.module_syntax.issue
     else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 49:4-60:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 50:4-63:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -232786,14 +232805,19 @@ def
     let control ←
       parser.full.javascript.checked.flow self.src self.file.storage node info
         path
+    let label ←
+      check.jump.duplicate_in_scope self.src self.file.storage node path true
+    let control1 ←
+      parser.full.checked.record control parser.full.checked.DUPLICATE_LABEL
+        label
     let declaration ←
       parser.full.javascript.module_syntax.issue self.file.storage node info
-    let o1 ← parser.full.check_stack.earlier control declaration
+    let o1 ← parser.full.check_stack.earlier control1 declaration
     let o2 ← parser.full.check_stack.earlier progress.best o1
     ok { progress with best := o2 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 45:4-47:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 46:4-48:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -232805,7 +232829,7 @@ def
   parser.full.check_view.next self.file.storage parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 44:0-61:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 45:0-64:1 -/
 @[reducible]
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
@@ -232983,7 +233007,7 @@ def parser.full.javascript.source.parse_source_file
       (error.ParseError.Lexical e)))
 
 /-- [seedbed_typescript::parser::full::javascript::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 63:0-80:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 66:0-83:1
     Visibility: public -/
 def parser.full.javascript.checked.read
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)

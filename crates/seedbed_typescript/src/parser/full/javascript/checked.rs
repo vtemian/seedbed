@@ -1,5 +1,6 @@
 use super::{FileKind, SourceFile, SourceType, module_syntax, parse_source_file};
 use crate::check::flow::{check_control_flow, check_switch, check_throw};
+use crate::check::jump::duplicate_in_scope;
 use crate::parser::full::check_stack::{
     Cursor, Edge, Handle, Issue, Limit, Progress, Stack, View, earlier, walk,
 };
@@ -52,6 +53,8 @@ impl View for Suite<'_> {
             return progress;
         };
         let control = flow(self.src, file, node, &info, path);
+        let label = duplicate_in_scope(self.src, file, node, path, true);
+        let control = record(control, shared::DUPLICATE_LABEL, label);
         let declaration = module_syntax::issue(file, node, &info);
         Progress {
             best: earlier(progress.best, earlier(control, declaration)),
@@ -100,6 +103,9 @@ mod tests {
             ("break;", 8, 0, 6),
             ("continue;", 9, 0, 9),
             ("while(x){function f(){break;}}", 10, 22, 28),
+            ("π:{π:;}", 11, 4, 6),
+            ("x:{\\u0078:;}", 11, 3, 9),
+            ("a:{class C{static{a:{a:;}}}}", 11, 21, 22),
             ("break done;", 12, 0, 11),
             ("a:{continue a;}", 13, 3, 14),
             ("switch(x){default:default /*x*/ : y;}", 14, 18, 33),
@@ -119,6 +125,9 @@ mod tests {
     fn labels_loops_and_function_bodies_allow_local_jumps() {
         for src in [
             "a:b:while(x){continue a;break b;}",
+            "a:;a:;",
+            "a:{function f(){a:;}}",
+            "a:{class C{static{a:;}}}",
             "while(x){continue;break;}",
             "switch(x){default:break;case 0:}",
             "throw x",
@@ -141,6 +150,20 @@ mod tests {
                 panic!("expected the TypeScript setter restriction")
             };
             assert_eq!(hit.priority, 18);
+        }
+    }
+
+    #[test]
+    fn static_blocks_retain_the_typescript_label_check() {
+        let src = b"a:{class C{static{a:;}}}";
+        for kind in [full::FileKind::Ts, full::FileKind::Tsx] {
+            let Err(full::checked::Error::Violation(hit)) =
+                full::checked::read(src, kind, 128, 128)
+            else {
+                panic!("expected the TypeScript label restriction")
+            };
+            assert_eq!(hit.priority, 11);
+            assert_eq!((hit.span.start, hit.span.stop), (18, 19));
         }
     }
 

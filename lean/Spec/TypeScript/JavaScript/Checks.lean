@@ -41,8 +41,18 @@ theorem flow_exact : Full.rankedChecks active = flow := by
     Full.AbruptCheck.duplicate_index, lineBreak_index, outside_index, static_index,
     Option.map_some, List.filterMap_nil]
 
+def labelVisit (v : Full.Visit) : Full.Visit :=
+  {v with path := v.path.takeWhile fun a => !a.parent.kind.jumpBoundary}
+
+theorem label_reset (n : Full.Node) (a : Full.Ancestor) (path : List Full.Ancestor)
+    (h : a.parent.kind.jumpBoundary = true) :
+    labelVisit ⟨n, a :: path⟩ = ⟨n, []⟩ := by
+  simp [labelVisit, h]
+
 def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
-  flow.filterMap (Full.SyntaxCheck.issue e v) ++ (ModuleSyntax.atVisit v).toList
+  flow.filterMap (Full.SyntaxCheck.issue e v) ++
+    (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
+    (ModuleSyntax.atVisit v).toList
 
 def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=
   (root.visits []).flatMap (atVisit e)
