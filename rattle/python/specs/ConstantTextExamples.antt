@@ -1,0 +1,49 @@
+from Rattle.seedbed_python.specs.ConstantText use scalar, letter, PlainAt
+from RattleGenerated.Prelude use Bool, List, eqb, true, ℕ, refl, ◌≡◌, ◌&&◌
+from std.List use [], ◌∷◌
+
+pub spellings :
+    letter [ 78 ] 0 ≡ (78, 1) × letter [ 33, 0xc2, 0xba ] 1 ≡ (111, 2) ×
+    letter [ 0xef, 0xbc, 0xae ] 0 ≡ (78, 3) × letter [ 0xf0, 0x9d, 0x90, 0x8d ] 0 ≡ (78, 4) ×
+    letter [ 0xc5, 0xbf ] 0 ≡ (115, 2)
+spellings = (refl, refl, refl, refl, refl)
+
+pub fallbacks :
+    letter [ 0xc3, 0xa9 ] 0 ≡ (0xc3, 2) × letter [ 0xc3 ] 0 ≡ (0xc3, 1) ×
+    letter [ 0xed, 0xa0, 0x80 ] 0 ≡ (0xed, 1) × letter [ 0xc0, 0x8e ] 0 ≡ (0xc0, 1) ×
+    letter [ 0xef, 0xbc ] 0 ≡ (0xef, 1) × letter [ 0x80 ] 0 ≡ (0x80, 1) ×
+    letter [ 78 ] 1 ≡ (0, 1) × letter [] 4 ≡ (0, 1)
+fallbacks = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub aliases_matter : PlainAt [ 78 ] 0 × PlainAt [ 0xc3, 0xa9 ] 0 × ¬ PlainAt [ 0xef, 0xbc, 0xae ] 0
+aliases_matter = (λ _. grind, λ low. absurd (grind only low), λ plain. absurd (grind only (plain grind)))
+
+unfoldable pub maps : ℕ → List ℕ → Bool
+maps _ [] = true
+maps k (c ∷ cs) = eqb (scalar c 255) k && maps k cs
+
+pub aliases :
+    maps 78 [ 7482, 8469, 65326, 119821, 119873, 119925, 119977, 120029, 120081, 120185,
+        120237, 120289, 120341, 120393, 120445 ] ≡ true ×
+    maps 111 [ 186, 7506, 8338, 8500, 65359, 119848, 119900, 119952, 120056, 120108,
+        120160, 120212, 120264, 120316, 120368, 120420, 120472 ] ≡ true ×
+    maps 110 [ 8319, 8345, 65358, 119847, 119899, 119951, 120003, 120055, 120107, 120159,
+        120211, 120263, 120315, 120367, 120419, 120471 ] ≡ true ×
+    maps 101 [ 7497, 8337, 8495, 8519, 65349, 119838, 119890, 119942, 120046, 120098,
+        120150, 120202, 120254, 120306, 120358, 120410, 120462 ] ≡ true ×
+    maps 84 [ 7488, 65332, 119827, 119879, 119931, 119983, 120035, 120087, 120139, 120191,
+        120243, 120295, 120347, 120399, 120451 ] ≡ true ×
+    maps 117 [ 7512, 7524, 65365, 119854, 119906, 119958, 120010, 120062, 120114, 120166,
+        120218, 120270, 120322, 120374, 120426, 120478 ] ≡ true ×
+    maps 70 [ 8497, 42995, 65318, 119813, 119865, 119917, 120021, 120073, 120125, 120177,
+        120229, 120281, 120333, 120385, 120437 ] ≡ true ×
+    maps 108 [ 737, 8343, 8467, 8572, 65356, 119845, 119897, 119949, 120001, 120053,
+        120105, 120157, 120209, 120261, 120313, 120365, 120417, 120469 ] ≡ true ×
+    maps 97 [ 170, 7491, 8336, 65345, 119834, 119886, 119938, 119990, 120042, 120094,
+        120146, 120198, 120250, 120302, 120354, 120406, 120458 ] ≡ true ×
+    maps 114 [ 691, 7523, 65362, 119851, 119903, 119955, 120007, 120059, 120111, 120163,
+        120215, 120267, 120319, 120371, 120423, 120475 ] ≡ true ×
+    maps 115 [ 383, 738, 8347, 65363, 119852, 119904, 119956, 120008, 120060, 120112,
+        120164, 120216, 120268, 120320, 120372, 120424, 120476 ] ≡ true
+unfolding maps
+aliases = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)

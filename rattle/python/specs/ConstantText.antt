@@ -1,0 +1,101 @@
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+use Rattle.seedbed_python.specs.ScalarRead as utf8
+use Rattle.seedbed_python.specs.StringConversion as conversion
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, ltb, ℕ, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+from std.Path use ap
+
+abbrev pub upper_N : ℕ → Bool
+upper_N c =
+    eqb c 0x1d3a || eqb c 0x2115 || eqb c 0xff2e || eqb c 0x1d40d || eqb c 0x1d441 ||
+    eqb c 0x1d475 || eqb c 0x1d4a9 || eqb c 0x1d4dd || eqb c 0x1d511 || eqb c 0x1d579 ||
+    eqb c 0x1d5ad || eqb c 0x1d5e1 || eqb c 0x1d615 || eqb c 0x1d649 || eqb c 0x1d67d
+
+abbrev pub lower_o : ℕ → Bool
+lower_o c =
+    eqb c 0xba || eqb c 0x1d52 || eqb c 0x2092 || eqb c 0x2134 || eqb c 0xff4f ||
+    eqb c 0x1d428 || eqb c 0x1d45c || eqb c 0x1d490 || eqb c 0x1d4f8 || eqb c 0x1d52c ||
+    eqb c 0x1d560 || eqb c 0x1d594 || eqb c 0x1d5c8 || eqb c 0x1d5fc || eqb c 0x1d630 ||
+    eqb c 0x1d664 || eqb c 0x1d698
+
+abbrev pub lower_n : ℕ → Bool
+lower_n c =
+    eqb c 0x207f || eqb c 0x2099 || eqb c 0xff4e || eqb c 0x1d427 || eqb c 0x1d45b ||
+    eqb c 0x1d48f || eqb c 0x1d4c3 || eqb c 0x1d4f7 || eqb c 0x1d52b || eqb c 0x1d55f ||
+    eqb c 0x1d593 || eqb c 0x1d5c7 || eqb c 0x1d5fb || eqb c 0x1d62f || eqb c 0x1d663 ||
+    eqb c 0x1d697
+
+abbrev pub lower_e : ℕ → Bool
+lower_e c =
+    eqb c 0x1d49 || eqb c 0x2091 || eqb c 0x212f || eqb c 0x2147 || eqb c 0xff45 ||
+    eqb c 0x1d41e || eqb c 0x1d452 || eqb c 0x1d486 || eqb c 0x1d4ee || eqb c 0x1d522 ||
+    eqb c 0x1d556 || eqb c 0x1d58a || eqb c 0x1d5be || eqb c 0x1d5f2 || eqb c 0x1d626 ||
+    eqb c 0x1d65a || eqb c 0x1d68e
+
+abbrev pub upper_T : ℕ → Bool
+upper_T c =
+    eqb c 0x1d40 || eqb c 0xff34 || eqb c 0x1d413 || eqb c 0x1d447 || eqb c 0x1d47b ||
+    eqb c 0x1d4af || eqb c 0x1d4e3 || eqb c 0x1d517 || eqb c 0x1d54b || eqb c 0x1d57f ||
+    eqb c 0x1d5b3 || eqb c 0x1d5e7 || eqb c 0x1d61b || eqb c 0x1d64f || eqb c 0x1d683
+
+abbrev pub lower_u : ℕ → Bool
+lower_u c =
+    eqb c 0x1d58 || eqb c 0x1d64 || eqb c 0xff55 || eqb c 0x1d42e || eqb c 0x1d462 ||
+    eqb c 0x1d496 || eqb c 0x1d4ca || eqb c 0x1d4fe || eqb c 0x1d532 || eqb c 0x1d566 ||
+    eqb c 0x1d59a || eqb c 0x1d5ce || eqb c 0x1d602 || eqb c 0x1d636 || eqb c 0x1d66a ||
+    eqb c 0x1d69e
+
+abbrev pub upper_F : ℕ → Bool
+upper_F c =
+    eqb c 0x2131 || eqb c 0xa7f3 || eqb c 0xff26 || eqb c 0x1d405 || eqb c 0x1d439 ||
+    eqb c 0x1d46d || eqb c 0x1d4d5 || eqb c 0x1d509 || eqb c 0x1d53d || eqb c 0x1d571 ||
+    eqb c 0x1d5a5 || eqb c 0x1d5d9 || eqb c 0x1d60d || eqb c 0x1d641 || eqb c 0x1d675
+
+abbrev pub lower_l : ℕ → Bool
+lower_l c =
+    eqb c 0x2e1 || eqb c 0x2097 || eqb c 0x2113 || eqb c 0x217c || eqb c 0xff4c ||
+    eqb c 0x1d425 || eqb c 0x1d459 || eqb c 0x1d48d || eqb c 0x1d4c1 || eqb c 0x1d4f5 ||
+    eqb c 0x1d529 || eqb c 0x1d55d || eqb c 0x1d591 || eqb c 0x1d5c5 || eqb c 0x1d5f9 ||
+    eqb c 0x1d62d || eqb c 0x1d661 || eqb c 0x1d695
+
+abbrev pub scalar : ℕ → ℕ → ℕ
+scalar code first = cond (upper_N code) 78
+    (cond (lower_o code) 111
+    (cond (lower_n code) 110
+    (cond (lower_e code) 101
+    (cond (upper_T code) 84
+    (cond (lower_u code) 117
+    (cond (upper_F code) 70
+    (cond (lower_l code) 108 (conversion.scalar code first))))))))
+
+abbrev pub decoded : ℕ → Option (ℕ × ℕ) → ℕ × ℕ
+decoded first None = (first, 1)
+decoded first (Some p) = (scalar p.0 first, p.1)
+
+mod _ (s : List ℕ) (i : ℕ) where
+  abbrev first : ℕ
+  first = get_or s i 0
+
+  abbrev pub letter : ℕ × ℕ
+  letter = cond (ltb first 128) (first, 1) (decoded first (utf8.read s i))
+
+  pub single : first < 128 → letter ≡ (first, 1)
+  single small = grind only small
+
+  pub multi : (out : Option (ℕ × ℕ)) → 128 ≤ first → Decodes s i out → decoded first out ≡ letter
+  multi out large result =
+      let same = ap (decoded first) (utf8.unique s i out result) in
+      grind only (large, same)
+
+  abbrev pub PlainAt : Type 0
+  PlainAt = letter.0 < 128 → first < 128
+
+  pub plain : PlainAt → letter.0 < 128 → letter ≡ (first, 1)
+  plain safe low = single (safe low)
+
+  pub unmapped : 128 ≤ letter.0 → PlainAt
+  unmapped high low = absurd (grind only (high, low))
+
+  pub width : 0 < letter.1 × letter.1 ≤ 4
+  width = grind
