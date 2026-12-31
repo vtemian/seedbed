@@ -6,8 +6,11 @@ ghost { use Rattle.seedbed_typescript.specs.AssertionResult as assertion_result 
 ghost { use Rattle.seedbed_typescript.specs.AssertionGrammarResult as assertion_grammar };
 ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
 ghost { use Rattle.seedbed_typescript.specs.TupleElementResult as tuple_element };
+ghost { use Rattle.seedbed_typescript.specs.TupleValueResult as tuple_value };
 ghost { use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple_member };
+ghost { use Rattle.seedbed_typescript.specs.TupleMemberGrammarResult as tuple_named };
 ghost { use Rattle.seedbed_typescript.specs.TupleResult as tuple_result };
+ghost { use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple_grammar };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
@@ -1263,6 +1266,7 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
     ensures derivation { links.Tuple mark p.old p.new result }
     ensures choice { tuple_result.Result 256 mark p.old p.new result }
+    ensures grammar { tuple_grammar.Result 256 mark p.old p.new result }
     ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → tuple_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 190 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -1299,6 +1303,7 @@ fn tuple_label(p: &Parser) -> bool
 fn parse_tuple_member(p: &mut Parser) -> Step
     ensures derivation { links.TupleMember p.old p.new result }
     ensures choice { tuple_member.Checked 256 p.old p.new result }
+    ensures grammar { tuple_named.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → tuple_fields.Item 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1324,6 +1329,7 @@ fn parse_tuple_member(p: &mut Parser) -> Step
 fn parse_tuple_type(p: &mut Parser) -> Step
     ensures derivation { links.TupleValue p.old p.new result }
     ensures choice { tuple_element.Result 256 p.old p.new result }
+    ensures grammar { tuple_value.Result 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → tuple_fields.Element 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds ty.TupleItem p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

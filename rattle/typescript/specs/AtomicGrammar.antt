@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌≡◌, ◌≤◌, ◌⊎◌
+mod AtomicGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, Template, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, guarded, provided
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeClause, TypeTemplateCalls
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+use Rattle.seedbed_typescript.specs.LiteralProduction as literal
+use Rattle.seedbed_typescript.specs.NamedGrammar cap as names
+use Rattle.seedbed_typescript.specs.ObjectTypeGrammar cap as obj
+use Rattle.seedbed_typescript.specs.TupleProduction cap as tuple
+use Rattle.seedbed_typescript.specs.GroupedGrammar cap as grouped
+
+abbrev pub Invalid : Parser → Parser → Step → Type 0
+Invalid a b r =
+    b ≡ a ×
+        (a.token.kind ≡ 3 → r ≡ Err record { code = 1110; offset = a.end }) ×
+        (¬ (a.token.kind ≡ 3) → r ≡ Err (issue a.token 1110))
+
+abbrev pub Form : (Mark → TypeClause) → TypeClause → (Mark → TypeClause) →
+    TypeClause → TypeClause → TypeClause → (Mark → TypeClause) → TypeClause
+Form named members items group receiver prefix template a b r =
+    let k = a.token.kind in
+    Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) ×
+    named (mark a) a b r × literal.Meaning a b r × literal.Wildcard a b r ×
+    (¬ ((k ≡ 1) ⊎ ts.Explicit k ⊎ (80 ≤ k)) → Invalid a b r) ×
+    (k ≡ 19 → members a b r) × (k ≡ ts.tuple_open → items (mark a) a b r) ×
+    (k ≡ 21 → group a b r) × (k ≡ ts.receiver → receiver a b r) ×
+    (ts.Question k → prefix a b r) × (k ≡ ts.template_head → template (mark a) a b r)
+
+abbrev pub Match : TypeClause
+Match = Form names.Match (λ a. obj.Match (mark a) a) tuple.Match grouped.Group
+    grouped.Receiver grouped.Prefix (Template Entry 205 false 204)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} h =
+    let k = a.token.kind in
+    both (both (names.calls h.2) (both (guarded k ts.template_head (λ t. TypeTemplateCalls (h.11 t)))
+            (provided (ts.Question k) (λ q. grouped.prefix (h.10 q)))))
+        (both (guarded k 19 (λ o. obj.calls (h.6 o)))
+            (both (guarded k ts.tuple_open (λ t. tuple.calls (h.7 t)))
+                (both (guarded k 21 (λ p. grouped.group (h.8 p)))
+                    (guarded k ts.receiver (λ t. grouped.receiver (h.9 t))))))

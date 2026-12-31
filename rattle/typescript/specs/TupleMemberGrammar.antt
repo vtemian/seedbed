@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, ◌≡◌
+mod TupleMemberGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty
+from Rattle.seedbed_typescript.specs.ArgumentDecision use Start
+from Rattle.seedbed_typescript.specs.TupleDecision use Selected
+from Rattle.seedbed_typescript.specs.TupleMember cap use Heading
+use Rattle.seedbed_typescript.specs.TupleValueGrammar cap as value
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → ¬ Start a → b ≡ a → e ≡ issue a.token ts.tuple_diagnostic →
+        Match a b (Err e)
+    plain : {b : Parser} {r : Step} → Start a → ¬ Selected a → value.Match a b r → Match a b r
+    named : {x y b : Parser} {r : Step} → Heading a x → value.Match x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) ts.tuple_named y | Err _ ↦ y ] → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (missing _ _ _) = empty
+calls (plain _ _ h) = value.calls h
+calls (named _ h _) = value.calls h

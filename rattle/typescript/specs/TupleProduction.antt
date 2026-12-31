@@ -2,6 +2,8 @@ from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡
 mod TupleProduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, close, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty
+use Rattle.seedbed_typescript.specs.TupleMemberGrammar cap as item
 from Rattle.seedbed_typescript.specs.CompilerLists use StopTupleElementTypes
 from Rattle.seedbed_typescript.specs.ListAgreement cap use tuple
 from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
@@ -19,15 +21,21 @@ Execution m a b r = (d : impl.Tuple m a b r) × Children (impl.TupleCalls d)
 abbrev pub Parsed : Parser → Parser → Step → Type 0
 Parsed p x r = ¬ (StopTupleElementTypes p.token.kind) × checked.Result cap p x r
 
-pub data Walk (a : Parser) : Parser → Type 0 where
-    begin : {p : Parser} → a.token.kind ≡ ts.tuple_open → p ≡ next a → Walk a p
-    more : {p x q : Parser} → Walk a p → Parsed p x (Ok tt) →
-        Expected list.argumentComma x q (Ok tt) → p.token.start < q.token.start → Walk a q
+abbrev pub Slot : Type 1
+Slot = Parser → Parser → Step → Type 0
+
+pub data Path (slot : Slot) (a : Parser) : Parser → Type 0 where
+    begin : {p : Parser} → a.token.kind ≡ ts.tuple_open → p ≡ next a → Path slot a p
+    more : {p x q : Parser} → Path slot a p → slot p x (Ok tt) →
+        Expected list.argumentComma x q (Ok tt) → p.token.start < q.token.start → Path slot a q
+
+abbrev pub Walk : Parser → Parser → Type 0
+Walk = Path Parsed
 
 abbrev Prefix : Parser → Parser → Type 0
 Prefix a p = (d : impl.TuplePrefix a p) × Children (impl.TuplePrefixCalls d)
 
-site : {a p : Parser} → impl.TuplePrefix a p → Site p
+pub site : {a p : Parser} → impl.TuplePrefix a p → Site p
 site {a} (impl.tuple-open _ skip) = inr (a, skip)
 site (impl.tuple-more {x = x} _ _ _ sep _) = inr (x, sep.1)
 
@@ -57,20 +65,49 @@ abbrev pub Close : Mark → Parser → Parser → Step → Type 0
 Close m p b r = (q : Parser) × Expected ts.tuple_close p q r ×
     b ≡ elim r [ | Ok _ ↦ close m ts.tuple_root q | Err _ ↦ q ]
 
-ending : {m : Mark} {p b : Parser} {r : Step} → (impl.TupleClose m p b r ↔ Close m p b r)
+pub ending : {m : Mark} {p b : Parser} {r : Step} → (impl.TupleClose m p b r ↔ Close m p b r)
 ending {p = p} {r = r} =
     (λ d. (d.0, (expect {k = 24} {a = p} {b = d.0} {r = r}).0 d.1, d.2),
      λ d. (d.0, (expect {k = 24} {a = p} {b = d.0} {r = r}).1 d.1, d.2))
 
-pub data Meaning (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    rejected : {p b : Parser} {e : Diagnostic} → Walk a p → Parsed p b (Err e) → Meaning m a b (Err e)
-    stalled : {p x b : Parser} {e : Diagnostic} → Walk a p → Parsed p x (Ok tt) →
+pub data Form (slot : Slot) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    rejected : {p b : Parser} {e : Diagnostic} → Path slot a p → slot p b (Err e) → Form slot m a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Path slot a p → slot p x (Ok tt) →
         Expected list.argumentComma x b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
-        Meaning m a b (Err e)
-    stop : {p b : Parser} {r : Step} → Walk a p → StopTupleElementTypes p.token.kind →
-        Close m p b r → Meaning m a b r
-    final : {p x b : Parser} {r : Step} → Walk a p → Parsed p x (Ok tt) →
-        ¬ (x.token.kind ≡ list.argumentComma) → Close m x b r → Meaning m a b r
+        Form slot m a b (Err e)
+    stop : {p b : Parser} {r : Step} → Path slot a p → StopTupleElementTypes p.token.kind →
+        Close m p b r → Form slot m a b r
+    final : {p x b : Parser} {r : Step} → Path slot a p → slot p x (Ok tt) →
+        ¬ (x.token.kind ≡ list.argumentComma) → Close m x b r → Form slot m a b r
+
+abbrev pub Meaning : Mark → Parser → Parser → Step → Type 0
+Meaning = Form Parsed
+
+abbrev pub Member : Slot
+Member p x r = ¬ (StopTupleElementTypes p.token.kind) × item.Match p x r
+
+abbrev pub Match : Mark → Parser → Parser → Step → Type 0
+Match = Form Member
+
+abbrev pub requests : {a p : Parser} → Path Member a p → Calls
+requests (begin _ _) = empty
+requests (more pre d _ _) = both (requests pre) (item.calls d.1)
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (rejected pre d) = both (requests pre) (item.calls d.1)
+calls (stalled pre d _ _ _) = both (requests pre) (item.calls d.1)
+calls (stop pre _ _) = requests pre
+calls (final pre d _ _) = both (requests pre) (item.calls d.1)
+
+starts : {a p : Parser} → Path Member a p → a.token.kind ≡ ts.tuple_open
+starts (begin k _) = k
+starts (more w _ _ _) = starts w
+
+pub opening : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → a.token.kind ≡ ts.tuple_open
+opening (rejected w _) = starts w
+opening (stalled w _ _ _ _) = starts w
+opening (stop w _ _) = starts w
+opening (final w _ _ _) = starts w
 
 pub forward : {m : Mark} {a b : Parser} {r : Step} → Execution m a b r → Meaning m a b r
 forward (impl.tuple-error pre n d, sub) =

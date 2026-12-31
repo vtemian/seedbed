@@ -3285,6 +3285,26 @@ proof supplies that fact for each member after the bracket or a comma.
 Closing with node 203, reporting 1005 for a stalled list in the
 specification or finishing node 203 in Rattle each failed the trial.
 
+The recursive tuple grammar uses [TupleValueGrammar](specs/TupleValueGrammar.antt)
+for the type request and [TupleMemberGrammar](specs/TupleMemberGrammar.antt)
+for the label. A rest element starts its child after the ellipsis. An
+ordinary element can convert a nullable root to an optional one only
+when the root and its child start together. A positive label test at a
+valid member site guarantees both the label and its colon.
+[TupleCorrespondence](specs/TupleCorrespondence.antt) preserves every
+child request in both directions, including the last request when
+a member fails or a comma step stalls.
+
+[TupleGrammarResult](specs/TupleGrammarResult.antt) gives an exact
+grammar result on all four exits of `parse_tuple`. The two inner
+contracts apply at the member sites described above and at every
+element entry. The sufficient conditions are `Ready cap 0 a` for the
+list and `Ready cap 3 a` for members and elements. For any supplied
+mark, [tuple-selection](proofs/Arguments.antt) proves that a proposed
+state and result have a tuple derivation exactly when `parse_base`
+starts at `[` and returns that pair. Removing the request for a
+rejected member or starting a rest type before the dots broke the proof.
+
 [AtomicProduction](specs/AtomicProduction.antt) carries both the tuple and
 template results through non-array type dispatch. A template with no
 substitution takes the literal branch. For a template head,
@@ -5339,6 +5359,24 @@ at the implementation limit of 256 for every return. Replacing the
 invalid-token clause with reflexivity broke the proof. The full Rattle
 build and all 96 uncached unit tests passed at `8c9a6862d`.
 
+[AtomicGrammar](specs/AtomicGrammar.antt) combines the named, literal,
+object, tuple, template and [grouped](specs/GroupedGrammar.antt) forms.
+[BaseGrammar](specs/BaseGrammar.antt) adds recursive `!` prefixes.
+[BaseCorrespondence](specs/BaseCorrespondence.antt) proves that a child
+derivation is required by the grammar exactly when the linked parser
+rule requests it. This includes errors and depth exhaustion.
+[ProductionTransfer](specs/ProductionTransfer.antt) transfers the
+unique result and depth guarantees through equivalence at every limit.
+
+With the entry mark, [atomic-selection](proofs/Arguments.antt) proves
+that the parser returns a proposed state and result if and only if
+[the recursive grammar](specs/BaseGrammarResult.antt) derives them at
+256. The proof failed when a nested prefix lost its child requests,
+when the type after `this is` began on `is`, when `??` advanced by a
+whole token, and when TS1110 moved from the preceding token end to
+the start of an unterminated block comment. The recursive `typed` and
+`constraint-body` goals still use the pending cases.
+
 [AtomBranch](specs/AtomBranch.antt) proves both directions for each
 guarded action, including the signed numeric literal after a successful
 lookahead, parentheses, the receiver and JSDoc prefixes. For a minus
@@ -6373,7 +6411,16 @@ milliseconds on the shared host.
 | 1 | 5.552 | 13.330 | 1.433 | 14.251 | 42.135 | 411.827 |
 | 2 | 5.500 | 12.906 | 1.432 | 14.388 | 47.265 | 400.110 |
 
-All four builds passed 127 unit tests. Both dumpers agreed on 32,221
+The tuple and atomic type proofs at `4ea8591b5` left all three optimized
+binaries unchanged. Two six-round runs on the same 353 files on
+2026-12-31 gave these medians in milliseconds.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.624 | 11.316 | 1.351 | 12.140 | 42.186 | 373.822 |
+| 2 | 4.524 | 10.881 | 1.306 | 11.948 | 41.177 | 320.838 |
+
+All five builds passed 127 unit tests. Both dumpers agreed on 32,221
 fixtures, 706 corpus cases and 330 deletion cases. All 53 supplemental
 scanner groups matched. Class fields and nested JSX differed in their
 first diagnostics. The two `await` mismatches were accepted files whose
