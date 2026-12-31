@@ -206,6 +206,7 @@ from Rattle.seedbed_python.crate.needs use
     check-scan_escapes-returns-then-no_escape-clause-scanned-goal,
     check-scan_escapes-returns-in-Invalid-clause-scanned-goal, check-scan_escapes-returns-clause-scanned-goal,
     check-string_escapes-returns-then-quote_at-end-clause-literal-goal, check-string_escapes-returns-clause-literal-goal,
+    check-middle_escapes-returns-clause-middle-goal,
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
@@ -677,6 +678,12 @@ check-string_escapes-returns-clause-literal known =
     let scanned = escape_walk.exact known.args.source.now known.if-sub-quotes.end
         known.string_prefix-prefix.result.bytes known.start.result known.scan_escapes.result
         known.scan_escapes.ensures.scanned in
+    grind (default_tactic, scanned)
+
+pub check-middle_escapes-returns-clause-middle {𝓁} : check-middle_escapes-returns-clause-middle-goal {𝓁}
+check-middle_escapes-returns-clause-middle known =
+    let scanned = escape_walk.exact known.args.source.now known.args.tok.range.end single_step
+        known.args.tok.range.start known.scan_escapes.result known.scan_escapes.ensures.scanned in
     grind (default_tactic, scanned)
 
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}

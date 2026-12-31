@@ -21,6 +21,7 @@ ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
+ghost { use Rattle.seedbed_python.specs.EscapeNest as escape_nest };
 ghost { use Rattle.seedbed_python.specs.EscapeRange as escape_range };
 ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
@@ -893,6 +894,7 @@ fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError>
 fn enter_string(source: &[u8], tok: Token, nest: &mut Nest)
     requires { nest.old.depth < 18446744073709551615 }
     ensures { nest.new.depth ≤ nest.old.depth + 1 }
+    ensures enter { nest.new ≡ escape_nest.enter source.now tok nest.old }
 {
     let raw = string_prefix(source, tok.range.start, tok.range.end).raw;
     if nest.depth < nest.raws.len() {
@@ -906,6 +908,7 @@ fn enter_string(source: &[u8], tok: Token, nest: &mut Nest)
 #[total]
 fn leave_string(nest: &mut Nest)
     ensures { nest.new.depth ≤ nest.old.depth }
+    ensures leave { nest.new ≡ escape_nest.leave nest.old }
 {
     if nest.depth > 0 {
         nest.depth -= 1;
@@ -913,13 +916,16 @@ fn leave_string(nest: &mut Nest)
 }
 
 #[total]
-fn top_is_raw(nest: &Nest) -> bool {
+fn top_is_raw(nest: &Nest) -> bool
+    ensures raw { result ≡ escape_nest.raw nest.now }
+{
     nest.depth > 0 && nest.depth <= nest.raws.len() && nest.raws[nest.depth - 1]
 }
 
 #[total]
 fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures middle { result ≡ escape_nest.middle source.now tok (escape_nest.raw nest.now) }
 {
     if top_is_raw(nest) {
         return Ok(());

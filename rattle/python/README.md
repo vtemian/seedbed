@@ -95,6 +95,13 @@ for six delimiter bytes in the range. If no content remains, the check
 succeeds. The examples distinguish `B"\x"` from `BR"\x"` at a nonzero
 starting offset and cover incomplete and inverted token ranges.
 
+For [nested f-strings and t-strings](specs/EscapeNest.antt), the checker
+keeps one raw flag per open string. The [stack proof](specs/ActiveStack.antt)
+reads the active part of the buffer from the top down. Closing a string
+restores the outer flag and leaves the buffer available for reuse. The
+next opening can overwrite that slot. Text fragments in a raw string
+skip escape checks. Other fragments report the exact error offset.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
