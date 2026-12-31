@@ -628,36 +628,32 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.loop-pos.invariant.1", linked)
         self.assertIn("known.loop-pos.invariant.0", prefix_proof("returns-clause-flags"))
         self.assertIn("known.loop-pos.invariant.1", prefix_proof("returns-clause-model"))
-        for name, module, walk, state in (
-            ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
-            ("check_conversions", "conversionloop", "WalkConversion", "bang"),
-        ):
-            self.assertIn(f"ensures model {{ {module}.Finished source.now tokens.now result }}", source)
-            body = invariants.split(f"check-{name} = record {{", 1)[1].split("\n}", 1)[0]
-            prefix = "loop-index = λ now. " if name == "check_mixed_bytes" else "×\n      "
-            self.assertIn(f"{prefix}{walk} now.source.now now.tokens.now now.index now.{state};", body)
-            for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
-                self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
-        self.assertIn("ensures conversion { result ≡ conversion_check.run source.now tokens.now }", source)
-        self.assertIn("loop-index = λ now. check_walk.Conversion now.source.now now.tokens.now now.index now.bang ×\n"
-                      "      WalkConversion now.source.now now.tokens.now now.index now.bang;", invariants)
 
-        def conversion(goal):
-            head = f"\ncheck-check_conversions-{goal} known ="
+        def loop(name, goal):
+            head = f"\ncheck-{name}-{goal} known ="
             self.assertEqual(proof.count(head), 1)
             return proof.split(head, 1)[1].split("\n\n", 1)[0]
 
-        first = conversion("loop-index-init")
-        self.assertIn("check_walk.begin", first)
-        self.assertIn("begin_conversion", first)
-        more = conversion("loop-index-preserved")
-        native, linked = more.split("more_conversion")
-        self.assertIn("check_walk.more", native)
-        self.assertIn("known.loop-index.invariant.0", native)
-        self.assertIn("known.loop-index.invariant.1", linked)
-        for branch in ("-in_err-bang", "-then-waiting", ""):
-            self.assertIn("known.loop-index.invariant.0", conversion(f"returns{branch}-clause-conversion"))
-            self.assertIn("known.loop-index.invariant.1", conversion(f"returns{branch}-clause-model"))
+        for name, word, state, invariant, scan, endings in (
+            ("check_mixed_bytes", "mixed", "run", "mixed_check.Walk", "token_scan", ("-in_err-run", "")),
+            ("check_conversions", "conversion", "bang", "check_walk.Conversion", "check_walk",
+             ("-in_err-bang", "-then-waiting", "")),
+        ):
+            self.assertIn(f"ensures {word} {{ result ≡ {word}_check.run source.now tokens.now }}", source)
+            self.assertIn(f"ensures model {{ {word}loop.Finished source.now tokens.now result }}", source)
+            body = invariants.split(f"check-{name} = record {{", 1)[1].split("\n}", 1)[0]
+            args = f"now.source.now now.tokens.now now.index now.{state}"
+            self.assertIn(f"loop-index = λ now. {invariant} {args} ×\n      Walk{word.title()} {args};", body)
+            first = loop(name, "loop-index-init")
+            self.assertIn(f"{scan}.begin", first)
+            self.assertIn(f"begin_{word}", first)
+            native, linked = loop(name, "loop-index-preserved").split(f"more_{word}")
+            self.assertIn(f"{scan}.more", native)
+            self.assertIn("known.loop-index.invariant.0", native)
+            self.assertIn("known.loop-index.invariant.1", linked)
+            for branch in endings:
+                self.assertIn("known.loop-index.invariant.0", loop(name, f"returns{branch}-clause-{word}"))
+                self.assertIn("known.loop-index.invariant.1", loop(name, f"returns{branch}-clause-model"))
 
     def test_conversion_names_check_one_normalized_letter(self):
         path = "src/check.rt"

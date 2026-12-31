@@ -1097,7 +1097,7 @@ def digit_loop(target, paths):
 
 def token_loops(target, paths):
     for name, module, word, state, native, ending in (
-        ("check_mixed_bytes", "MixedLoop", "mixed", "run", None, ()),
+        ("check_mixed_bytes", "MixedLoop", "mixed", "run", "mixed_check.Walk", ()),
         ("check_conversions", "ConversionLoop", "conversion", "bang", "check_walk.Conversion", ("-then-waiting",)),
     ):
         token_loop(target, paths, name, module, word, state, native, ending)
@@ -1122,29 +1122,23 @@ def token_loop(target, paths, name, module, word, state, native, ending):
     start = text.index(f"check-{name} = record {{")
     end = text.index("\n}", start)
     args = f"now.source.now now.tokens.now now.index now.{state}"
-    old = f"λ now. {native} {args}" if native else "λ _. Unit {0}"
-    prefix = f"{old} ×\n      " if native else "λ now. "
-    body = link.replace_once(text[start:end], f"loop-index = {old};", f"loop-index = {prefix}{walk} {args};")
+    old = f"loop-index = λ now. {native} {args}"
+    body = link.replace_once(text[start:end], f"{old};", f"{old} ×\n      {walk} {args};")
     invariant.write_text(f"from {home} use Walk as {walk}\n" + text[:start] + body + text[end:])
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {home} use begin_{word}, more_{word}\n{needs}")
     inputs = "known.args.source.now known.args.tokens.now"
     current = f"known.loop-index.index known.loop-index.{state}"
-    slot = "loop-index.invariant.1" if native else "loop-index.invariant"
+    slot = "loop-index.invariant.1"
     more = f"""more_{word} {inputs} {current} known.index.result known.in_ok-{state}.field-0 known.{slot}
         (known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic) known.index.is"""
     stopped = f"-in_err-{state}"
     for part, proof in (("init", f"begin_{word} {inputs}"), ("preserved", more)):
         goal = f"check-{name}-loop-index-{part}"
-        if native:
-            text = paired_loop_proof(text, goal, proof)
-        else:
-            text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-            text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
-    if native:
-        for branch in (stopped, *ending, ""):
-            text = paired_loop_proof(text, f"check-{name}-returns{branch}-clause-{word}")
+        text = paired_loop_proof(text, goal, proof)
+    for branch in (stopped, *ending, ""):
+        text = paired_loop_proof(text, f"check-{name}-returns{branch}-clause-{word}")
     lib.write_text(text)
     evidence = {branch: "(inr (grind default_tactic, grind default_tactic))" for branch in (*ending, "")}
     evidence[stopped] = f"""(inl (known.in_err-{state}.field-0,

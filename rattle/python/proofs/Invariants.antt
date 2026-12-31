@@ -22,6 +22,7 @@ from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
+use Rattle.seedbed_python.specs.MixedCheck as mixed_check
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready, phase
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
@@ -155,7 +156,7 @@ check-check_fields = record {
 
 abbrev pub check-check_mixed_bytes {𝓁} : parser_frames.check-check_mixed_bytes-given {𝓁, _}
 check-check_mixed_bytes = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. mixed_check.Walk now.source.now now.tokens.now now.index now.run;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 

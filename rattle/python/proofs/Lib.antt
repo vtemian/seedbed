@@ -19,6 +19,8 @@ from Rattle.seedbed_python.specs.ParserInput use Started
 use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
+use Rattle.seedbed_python.specs.MixedCheck as mixed_check
+use Rattle.seedbed_python.specs.TokenScan as token_scan
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
@@ -188,6 +190,8 @@ from Rattle.seedbed_python.crate.needs use
     check-check_stream-loop-index-preserved-2-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
+    check-check_mixed_bytes-loop-index-init-goal, check-check_mixed_bytes-loop-index-preserved-goal,
+    check-check_mixed_bytes-returns-in_err-run-clause-mixed-goal, check-check_mixed_bytes-returns-clause-mixed-goal,
     check-check_conversions-loop-index-init-goal, check-check_conversions-loop-index-preserved-goal,
     check-check_conversions-returns-in_err-bang-clause-conversion-goal,
     check-check_conversions-returns-then-waiting-clause-conversion-goal,
@@ -550,6 +554,30 @@ pub check-check_stream-returns-clause-conversion {𝓁} : check-check_stream-ret
 check-check_stream-returns-clause-conversion known ok =
     check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
         known.loop-index.bang known.loop-index.invariant.3 (grind default_tactic) known.if-waiting.is
+
+pub check-check_mixed_bytes-loop-index-init {𝓁} : check-check_mixed_bytes-loop-index-init-goal {𝓁}
+check-check_mixed_bytes-loop-index-init known =
+    token_scan.begin (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+
+pub check-check_mixed_bytes-loop-index-preserved {𝓁} : check-check_mixed_bytes-loop-index-preserved-goal {𝓁}
+check-check_mixed_bytes-loop-index-preserved known =
+    token_scan.more (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+        known.loop-index.index known.loop-index.run known.element-tokens.value known.index.result known.in_ok-run.field-0
+        known.loop-index.invariant known.element-tokens.is
+        (grind only (known.mixed_step-run.ensures.step, known.in_ok-run.is)) known.index.is
+
+pub check-check_mixed_bytes-returns-in_err-run-clause-mixed {𝓁} :
+    check-check_mixed_bytes-returns-in_err-run-clause-mixed-goal {𝓁}
+check-check_mixed_bytes-returns-in_err-run-clause-mixed known =
+    token_scan.failed (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+        known.loop-index.index known.loop-index.run known.element-tokens.value known.in_err-run.field-0
+        known.loop-index.invariant known.element-tokens.is
+        (grind only (known.mixed_step-run.ensures.step, known.in_err-run.is))
+
+pub check-check_mixed_bytes-returns-clause-mixed {𝓁} : check-check_mixed_bytes-returns-clause-mixed-goal {𝓁}
+check-check_mixed_bytes-returns-clause-mixed known =
+    token_scan.done (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+        known.loop-index.index known.loop-index.run known.loop-index.invariant (grind default_tactic)
 
 pub check-check_conversions-loop-index-init {𝓁} : check-check_conversions-loop-index-init-goal {𝓁}
 check-check_conversions-loop-index-init known =

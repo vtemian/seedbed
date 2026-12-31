@@ -1,0 +1,158 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, check-Run as Run,
+    error-ParseError as Error, InvalidSyntax, String, Comment, NonLogicalNewline, Newline,
+    FstringStart, TstringStart, FstringEnd, TstringEnd
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.CheckPrefix use prefix, read
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, Some, None, true, false, cond, ℕ, refl,
+    ◌&&◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.List use [], ◌∷◌, filter_map
+from std.Path use subst
+
+abbrev pub starts : Kind → Bool
+starts String = true
+starts FstringStart = true
+starts TstringStart = true
+starts _ = false
+
+abbrev pub ends : Kind → Bool
+ends String = true
+ends FstringEnd = true
+ends TstringEnd = true
+ends _ = false
+
+abbrev pub idle : Run
+idle = record { «open» = false; bytes = false }
+
+abbrev pub finish : Run → Out
+finish _ = Ok tt
+
+abbrev different : Bool → Bool → Bool
+different true b = cond b false true
+different false b = b
+
+mod _ (s : List ℕ) where
+  abbrev pub literal : Token → Bool
+  literal t = elim t.kind [
+    | String ↦ (prefix s t.range.start t.range.end).bytes
+    | _ ↦ false
+  ]
+
+  abbrev pub BadAt : List Token → ℕ → Type 0
+  BadAt xs i = elim (get_elem? xs i) [
+    | None ↦ ⊥
+    | Some a ↦ elim (get_elem? xs (suc i)) [
+        | None ↦ ⊥
+        | Some b ↦ (ends a.kind ≡ true) × (starts b.kind ≡ true) × ¬ (literal a ≡ literal b) ]
+  ]
+
+  abbrev pub Bad : List Token → Type 0
+  Bad xs = (i : ℕ) × BadAt xs i
+
+  abbrev pub Invalid : List Token → Type 0
+  Invalid ts = Bad (filtered ts)
+
+  abbrev pub next : Token → Run
+  next t = record { «open» = ends t.kind; bytes = literal t }
+
+  abbrev pub advance : Token → Run → Result Run Error
+  advance t r = cond (r.«open» && starts t.kind && different r.bytes (literal t))
+      (Err (InvalidSyntax t.range.start)) (Ok (next t))
+
+  abbrev pub step : Token → Run → Result Run Error
+  step = tokens.step advance
+
+  abbrev pub run : List Token → Out
+  run = tokens.run advance finish idle
+
+  abbrev pub Walk : List Token → ℕ → Run → Type 0
+  Walk = tokens.Walk advance finish idle
+
+  abbrev pub Clash : Run → List Token → Type 0
+  Clash r xs = elim (get_elem? xs 0) [
+    | None ↦ ⊥
+    | Some t ↦ (r.«open» ≡ true) × (starts t.kind ≡ true) × ¬ (r.bytes ≡ literal t)
+  ]
+
+  abbrev pub Issue : Run → List Token → Type 0
+  Issue r xs = Clash r xs ⊎ Bad xs
+
+  pub split : (t : Token) (ts : List Token) → Bad (t ∷ ts) ↔ Issue (next t) ts
+  split t ts = (forward, backward)
+    where
+      forward : Bad (t ∷ ts) → Issue (next t) ts
+      forward (zero, h) = inl h
+      forward (suc i, h) = inr (i, h)
+
+      backward : Issue (next t) ts → Bad (t ∷ ts)
+      backward (inl h) = (0, h)
+      backward (inr (i, h)) = (suc i, h)
+
+  pub moved : (r after : Run) (t : Token) (ts : List Token) → advance t r ≡ Ok after →
+      Issue r (t ∷ ts) ↔ Issue after ts
+  moved r after t ts h =
+      let clear : ¬ Clash r (t ∷ ts) = λ w. absurd (grind only (h, w.0, w.1, w.2)) in
+      let eq : next t ≡ after = grind only h in
+      let tail = subst (λ u. Bad (t ∷ ts) ↔ Issue u ts) eq (split t ts) in
+      (λ x. elim x [ | inl bad ↦ absurd (clear bad) | inr later ↦ tail.0 later ],
+       λ y. inr (tail.1 y))
+
+  pub failed : (r : Run) (t : Token) (ts : List Token) (e : Error) →
+      advance t r ≡ Err e → Issue r (t ∷ ts) × ((i : ℕ) × e ≡ InvalidSyntax i)
+  failed r t ts e h =
+      (inl (grind only h, grind only h, grind only h), (t.range.start, grind only h))
+
+  pub terminal : (r : Run) → tokens.Verdict (Issue r []) (finish r)
+  terminal r =
+      let clear : ¬ Issue r [] = λ w. elim w [
+        | inl bad ↦ absurd bad
+        | inr pair ↦ absurd (grind only pair.1) ] in
+      (((λ _. clear, λ _. refl), tt), λ e h. absurd (grind only h))
+
+  pub complete : (ts : List Token) → tokens.Verdict (Invalid ts) (run ts)
+  complete ts =
+      let clear : ¬ Clash idle (filtered ts) = grind in
+      tokens.transfer (Invalid ts) (Issue idle (filtered ts))
+        (inr, λ w. elim w [ | inl first ↦ absurd (clear first) | inr later ↦ later ])
+        (run ts) (tokens.verdict advance finish Issue terminal moved failed idle (filtered ts))
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev left : Token
+left = tok String 0 3
+
+abbrev source : List ℕ
+source = [ 98, 39, 39, 35, 10, 39, 39 ]
+
+abbrev adjacent : List Token
+adjacent = [ left, tok Comment 3 4, tok NonLogicalNewline 4 5, tok String 5 7 ]
+
+pub trivia : run source adjacent ≡ Err (InvalidSyntax 5)
+unfolding tokens.scan read filter_map
+trivia = refl
+
+pub offending : Invalid source adjacent
+offending = (complete source adjacent).1 (InvalidSyntax 5) trivia
+
+pub boundaries :
+    run source [ left, tok Newline 4 5, tok String 5 7 ] ≡ Ok tt ×
+    run [ 98, 39, 39, 66, 34, 34 ] [ left, tok String 3 6 ] ≡ Ok tt ×
+    run [ 34, 34, 98, 39, 39 ] [ tok String 0 2, tok String 2 5 ] ≡ Err (InvalidSyntax 2) ×
+    run source [ left, tok FstringStart 5 6 ] ≡ Err (InvalidSyntax 5) ×
+    run source [ left, tok TstringStart 5 6 ] ≡ Err (InvalidSyntax 5) ×
+    run [ 39, 98, 39, 39 ] [ tok TstringEnd 0 1, tok String 1 4 ] ≡ Err (InvalidSyntax 1) ×
+    run [ 39, 98, 39, 39 ] [ tok FstringEnd 0 1, tok String 1 4 ] ≡ Err (InvalidSyntax 1)
+unfolding tokens.scan read filter_map
+boundaries = (refl, refl, refl, refl, refl, refl, refl)
+
+pub first_pair :
+    run [ 98, 39, 39, 32, 39, 39, 32, 98, 39, 39 ]
+        [ left, tok String 4 6, tok String 7 10 ] ≡ Err (InvalidSyntax 4)
+unfolding tokens.scan read filter_map
+first_pair = refl

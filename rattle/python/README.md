@@ -61,6 +61,12 @@ to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
 to that problem and proves the error is a syntax error.
 
+[Mixed literals](specs/MixedCheck.antt) are adjacent significant tokens
+where one ends a string, the other starts one and exactly one is a bytes
+literal. The `check_mixed_bytes` loop reports the start of the second
+token of the first such pair. Comments and nonlogical newlines preserve
+the preceding string boundary. A logical newline breaks the pair.
+
 [Conversion checks](specs/ConversionCheck.antt) prove how each token
 updates a pending `!`. The scan over significant tokens succeeds exactly
 when each `!` has an adjacent, valid conversion name. A bad successor
