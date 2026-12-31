@@ -87,7 +87,7 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Loops as loops
 use Rattle.seedbed_typescript.specs.Expressions as expr
-use Rattle.seedbed_typescript.specs.Arrows as arrows
+use Rattle.seedbed_typescript.specs.Arrows 256 as arrows
 use Rattle.seedbed_typescript.specs.ArrowGuard 256 as guard
 use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
 use Rattle.seedbed_typescript.specs.Assignments as assign

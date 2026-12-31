@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.FastLook use Visible, Direct, direct
 from Rattle.seedbed_typescript.specs.FastChain use Stop, done
 from Rattle.seedbed_typescript.specs.FastArrow use absent
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, depth-limit, Frame, Root, Emit
-use Rattle.seedbed_typescript.specs.Arrows as arrow
+use Rattle.seedbed_typescript.specs.Arrows 256 as arrow
 use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary 256 as unary

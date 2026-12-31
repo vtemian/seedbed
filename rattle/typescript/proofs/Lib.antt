@@ -114,7 +114,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-emit-returns
     parser-impl-Parser-a-emit-returns-clause-transition-goal
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
-use Rattle.seedbed_typescript.specs.Arrows as arrow
+use Rattle.seedbed_typescript.specs.Arrows 256 as arrow
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal,
     parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
