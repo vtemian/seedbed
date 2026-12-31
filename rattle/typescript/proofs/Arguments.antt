@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
 use Rattle.seedbed_typescript.specs.AssertionGrammarResult as assertion-grammar
 use Rattle.seedbed_typescript.specs.DocFunctionResult as doc-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
+use Rattle.seedbed_typescript.specs.IndexGrammarResult as index-grammar
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
 use Rattle.seedbed_typescript.specs.TupleValueResult as tuple-value
 use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
@@ -1084,6 +1085,31 @@ pub parser-types-parse_index_type-returns-clause-choice :
 parser-types-parse_index_type-returns-clause-choice known =
     let d = parser-types-parse_index_type-returns-clause-derivation known in
     index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-in_err-parse_type-clause-choice known)
+
+pub parser-types-parse_index_type-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_index_type-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_index_type-returns-in_err-expect-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-in_err-expect-clause-choice known)
+
+pub parser-types-parse_index_type-returns-then-type_start-clause-grammar :
+    needs.parser-types-parse_index_type-returns-then-type_start-clause-grammar-goal
+parser-types-parse_index_type-returns-then-type_start-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-then-type_start-clause-choice known)
+
+pub parser-types-parse_index_type-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_index_type-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_index_type-returns-in_err-expect-2-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-in_err-expect-2-clause-choice known)
+
+pub parser-types-parse_index_type-returns-clause-grammar :
+    needs.parser-types-parse_index_type-returns-clause-grammar-goal
+parser-types-parse_index_type-returns-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-clause-choice known)
 
 pub parser-types-parse_assertion-returns-then-not-matches-clause-choice :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-choice-goal
