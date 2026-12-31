@@ -47,8 +47,8 @@ Every failure of the standalone `check` function is an
 This holds for arbitrary tokens and trees. The separate caller proves
 that any decimal token exceeding the digit limit forces rejection.
 The [boundary examples](specs/CheckResultExamples.antt) cover runs
-of 4,300 and 4,301 ones. The digit scan alone reports the first offending
-token's start. Another check can report an error before that scan runs.
+of 4,300 and 4,301 ones. All literal checks pass at the limit for these
+tokens. Above the limit, `check` reports byte zero.
 
 The [digit scan](specs/DigitSpan.antt) agrees with filtering the
 [requested bytes](specs/ByteSpan.antt) for ASCII digits. Underscores
@@ -167,10 +167,18 @@ pair at byte 7. The result is `InvalidSyntax 7`. With no mixed pair,
 If both checks pass, the first invalid escape determines the error.
 For example, the tokens for `'\x'!x` contain a bad escape at byte 1 and
 a bad conversion at byte 5. The conversion wins. With just the string
-token, the result is `InvalidSyntax 1`. All three checked parsing entry
-points guarantee all three checks on success.
+token, the result is `InvalidSyntax 1`.
 The [examples](specs/ConversionCheckExamples.antt) cover Unicode aliases,
 truncated names, comments and explicit end-of-file tokens.
+
+The [literal checks](specs/CheckWalk.antt) succeed exactly when the
+significant tokens have no mixed pair, conversion error, invalid escape
+or oversized integer. On failure, `check` reports the exact error from
+the first failing check in that order. When the digit limit decides the
+result, the caller identifies the first offending token in both the
+original and filtered lists. All three checked parsing entry points
+guarantee all four checks on success. A file that passes the literal
+checks can still fail a later check.
 
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after

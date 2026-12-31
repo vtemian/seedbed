@@ -237,6 +237,16 @@ pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseE
         conversions.Invalid source.now tokens.now → check_result.Rejected result
     }
     ensures priority { walk.Priority source.now tokens.now result }
+    ensures literals {
+        walk.LiteralBad source.now tokens.now →
+            (result ≡ walk.early source.now tokens.now) × check_result.Rejected result
+    }
+    ensures next_digits {
+        ¬ mixed_check.Invalid source.now tokens.now → ¬ conversions.Invalid source.now tokens.now →
+            ¬ escapes.Invalid source.now tokens.now → check_result.Oversized source.now tokens.now →
+            (e : python.error-ParseError) × result ≡ Err e × digits.First source.now tokens.now e ×
+            digits.First source.now (input.filtered tokens.now) e
+    }
     ensures mixed {
         mixed_check.Invalid source.now tokens.now →
             (result ≡ mixed_check.run source.now tokens.now) × check_result.Rejected result

@@ -1,16 +1,23 @@
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_python.types use
     token-Token as Token, error-ParseError as Error, InvalidSyntax
-from Rattle.seedbed_python.specs.CheckResult use Out, Checked
+from Rattle.seedbed_python.specs.CheckResult use Out, Checked, combine, follow
 from Rattle.seedbed_python.specs.ParserInput use filtered, significant
 from RattleGenerated.Prelude use
-    List, Result, Ok, Err, Some, ℕ, refl, length, cond, ◌≡◌, ◌≤◌, ◌+◌, ◌↔◌
+    List, Result, Ok, Err, Some, ℕ, refl, length, cond, ◌≡◌, ◌≤◌, ◌+◌, ◌↔◌, ◌⊎◌, inl, inr
 from native.List use drop, drop_of_length-le, get_elem?
 from std.List use [], ◌∷◌, filter_map
 from std.Path use ap, subst, sym, ◌∙◌
 
 abbrev pub Verdict : Type 0 → Out → Type 0
 Verdict issue out = Checked issue out × ((e : Error) → out ≡ Err e → issue)
+
+pub chain : {p q : Type 0} {first next : Out} →
+    Verdict p first → Verdict q next → Verdict (p ⊎ q) (follow first next)
+chain {p = p} {q = q} {first = Ok tt} {next = next} h k =
+    (combine p q (Ok tt) next h.0 (λ _. k.0), λ e err. inr (k.1 e err))
+chain {p = p} {q = q} {first = Err e} {next = next} h k =
+    (combine p q (Err e) next h.0 (λ _. k.0), λ _ _. inl (h.1 e refl))
 
 pub transfer : (p q : Type 0) → (p ↔ q) → (out : Out) → Verdict q out → Verdict p out
 transfer p q eq out h =
