@@ -720,6 +720,24 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
         for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkUnicode", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
             self.assertEqual(2, invariants.count(walk))
+        self.assertIn("escape_hex.Walk now.source.now now.args.end now.args.from now.args.count now.pos now.offset ×\n"
+                      "      WalkHex now.source.now now.args.from now.args.end now.args.count now.pos now.offset;",
+                      invariants)
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-hex_run-loop-offset-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"hex_{step} known.args.source.now")
+            self.assertIn(f"escape_hex.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-offset.invariant.3", native)
+                self.assertIn("known.loop-offset.invariant.4", linked)
+        for branch in ("-then-not-is_hex_digit", ""):
+            for label, slot in (("digits", 3), ("model", 4)):
+                head = f"\ncheck-hex_run-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-offset.invariant.{slot}", body)
         self.assertIn("known.element-pages.is", proof)
         self.assertIn("known.element-pages-2.is", proof)
         self.assertIn("known.unicode_move-state.ensures.model", proof)

@@ -157,6 +157,18 @@ def loop_steps(target, name, invariant, uses, steps, prefix="check"):
     lib.write_text(text)
 
 
+def append_loop_steps(target, prefix, steps):
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    for role, proof in steps:
+        head = f"{prefix}-{role} known =\n"
+        body = text.split(head, 1)[1].split("\n\n", 1)[0].rstrip()
+        if not body.endswith(")"):
+            raise ValueError(f"expected a tuple for {head.strip()}")
+        text = link.replace_once(text, head + body, f"{head}{body[:-1]},\n     {proof})")
+    lib.write_text(text)
+
+
 def escape_leaves(target, paths):
     paths(target, "check", "byte_plus", "fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8",
           "RangeTest", "Plus", "plus_model", (), ("source.now", "pos", "offset"))
@@ -166,21 +178,20 @@ def escape_leaves(target, paths):
     inputs = "known.args.source.now known.args.from known.args.end known.args.count"
     letter = "(known.byte_at.ensures.model, subst (HexRead known.byte_at.result) (grind default_tactic)\n" \
              "        known.is_hex_digit.ensures.model)"
-    loop_steps(target, "hex_run", ("(0 < now.offset → now.pos ≤ now.args.end);",
-                                   "(0 < now.offset → now.pos ≤ now.args.end) ×\n"
-                                   "      WalkHex now.source.now now.args.from now.args.end now.args.count now.pos now.offset;"),
+    native = "escape_hex.Walk now.source.now now.args.end now.args.from now.args.count now.pos now.offset"
+    linked = "WalkHex now.source.now now.args.from now.args.end now.args.count now.pos now.offset"
+    loop_steps(target, "hex_run", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} HexWalk as WalkHex", f"{home} hex_begin, hex_more",
                 "from Rattle.seedbed_python.specs.ByteResults use Exact-is_hex_digit as HexRead"),
-               (("loop-offset-init", "(grind default_tactic, grind default_tactic, grind default_tactic,\n"
-                                     f"    hex_begin {inputs})"),
-                ("loop-offset-preserved", f"""(grind default_tactic, grind default_tactic, grind default_tactic,
-    hex_more {inputs} known.loop-offset.pos known.loop-offset.offset known.pos.result known.offset.result
-        known.byte_at.result known.loop-offset.invariant.3 {letter}
+               ())
+    more = f"""hex_more {inputs} known.loop-offset.pos known.loop-offset.offset known.pos.result known.offset.result
+        known.byte_at.result known.loop-offset.invariant.4 {letter}
         (grind default_tactic) (grind default_tactic) (grind default_tactic) (grind default_tactic)
-        known.pos.is known.offset.is)""")))
+        known.pos.is known.offset.is"""
+    append_loop_steps(target, "check-hex_run-loop-offset", (("init", f"hex_begin {inputs}"), ("preserved", more)))
     paths(target, "check", "hex_run", "fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool",
           "HexLoop", "HexRun", "hex_end", ("-then-not-is_hex_digit",), ("source.now", "from", "end", "count"),
-          witnesses=("loop-offset.pos", "loop-offset.offset", "loop-offset.invariant.3"), evidence={
+          witnesses=("loop-offset.pos", "loop-offset.offset", "loop-offset.invariant.4"), evidence={
               "-then-not-is_hex_digit": f"""(inr (grind default_tactic, refl, elim known.after-if-pos-end-2.branch [
         | inl way ↦ inl (grind default_tactic)
         | inr way ↦ inr (grind default_tactic, way.byte_at.result, {letter.replace("known.", "way.")}) ]))""",
@@ -390,18 +401,11 @@ def stream_loop(target, paths):
                 "from Rattle.seedbed_python.specs.NestSteps use Token as TokenAt",
                 "from Rattle.seedbed_python.specs.DigitStep use Stepped as SteppedAt"),
                ())
-    lib = target / "proofs/Lib.antt"
-    text = lib.read_text()
     skip = f"""skip_stream {inputs} {state} known.index.result {at}
         known.loop-index.invariant.4 {here} {need} known.index.is"""
-    for role, proof in (("init", f"begin_stream {inputs} _ (grind default_tactic)"),
-                        ("preserved", skip), ("preserved-2", more)):
-        head = f"check-check_stream-loop-index-{role} known =\n"
-        body = text.split(head, 1)[1].split("\n\n", 1)[0].rstrip()
-        if not body.endswith(")"):
-            raise ValueError(f"expected a tuple for {head.strip()}")
-        text = link.replace_once(text, head + body, f"{head}{body[:-1]},\n     {proof})")
-    lib.write_text(text)
+    append_loop_steps(target, "check-check_stream-loop-index",
+                      (("init", f"begin_stream {inputs} _ (grind default_tactic)"),
+                       ("preserved", skip), ("preserved-2", more)))
     faults = {
         "run": f"(inl {failed[0]})",
         "bang": f"(inr (_, {passed[0]}, inl {failed[1]}))",
