@@ -44,17 +44,19 @@ the cost of decoding on the path consumers use.
    14 logical entries before the selected write. Add bitwise OR sharing
    only when the complete answer agrees. Exercise collisions, overwrites,
    misses, high IDs, long spans and neighboring rows.
-4. Pack significant tokens into 12-byte rows. Check both endpoints.
-   Retain full-width exceptional ranges and prove that decoding the whole
-   vector gives exactly the former filter, including string opener indices.
-   Apply size bounds on significant positions only.
+4. Pack tokens into 12-byte rows. Check both endpoints and retain
+   full-width exceptional ranges.
    [beef1d2f](https://github.com/vtemian/seedbed/commit/beef1d2fa994e662667bf4593725e10453366356)
-   verifies storage for the unfiltered stream. Keep the existing parser
-   until the integrated path is competitive. Measure writing rows directly
-   in the lexer, then prove the decoded output, including trivia, against
-   the original result. Treat filtering and counting discarded tokens as
-   a separate step. Preserve the first lexical error even if parsing or
-   a later check could fail on the prefix.
+   verifies storage for the unfiltered stream.
+   [ece41c4a](https://github.com/vtemian/seedbed/commit/ece41c4a9bc77fb461726c4f8147f757ec4a4089)
+   emits rows directly and proves exact agreement after decoding.
+   Next prove that removing trivia preserves the five token checks,
+   including the first error offset. Compare filtering the packed stream
+   with keeping significant tokens during lexing and counting discarded
+   tokens separately. Prove the same significant positions, string opener
+   indices and size checks. Preserve the first lexical error even if the
+   prefix would fail to parse. Keep the existing parser until the
+   integrated path is competitive.
 5. Add a 32-byte common node representation. Preserve complete uncommon
    nodes, distinct spans and optional metadata in wide storage. Prove
    append, lookup, stable earlier reads, all sequence vectors, root and

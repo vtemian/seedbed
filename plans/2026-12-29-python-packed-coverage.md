@@ -33,14 +33,14 @@ table is a requirement until the proof column identifies its witness.
 | --- | --- | --- | --- | --- |
 | Number boundaries | Same end or lexical error for every suffix | Retained the original scanner after three trials | Original `end_of_number_eq` and `lex_decimal_eq` | Added byte, keyword, integer and CPython token tests |
 | Memo | Eight bytes per common row, lossless promotion and sharing | Two 32-bit words, shared answers and full rows for exceptions | `direct_code_spec`, `decode_direct_spec`, `write_direct_spec`, `promote_spec`, `extra_index_spec`, `memo_get_exact`, `memo_put_frame` | Boundary and stack tests, differential runs, shadow table and timings below |
-| Token storage | Twelve bytes per common token, exact filter and wide spans | `PackedTokens` retains all tokens and falls back on either wide endpoint. Direct lexer and parser use remain open | `narrow_spec`, `push_spec`, `from_tokens_spec`, `all_narrow`, `get_spec`, `round_trip` in `Proofs.PackedTokens` | Boundary tests and 47,649,545 token comparisons. Conversion and parser trials below |
+| Token storage | Twelve bytes per common token, exact filter and wide spans | `PackedTokens` retains all tokens and falls back on either wide endpoint. Parser filtering remains open | `narrow_spec`, `push_value`, `from_tokens_spec`, `all_narrow`, `get_spec`, `round_trip`, `restore_spec` | Boundary tests and 47,649,545 token comparisons. Conversion and parser trials below |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
-| Scanner | Exact token sequence, offsets and first error | Open | Open | Open |
+| Scanner | Exact token sequence, offsets and first error | `tokenize_packed` writes rows directly. Block scanning remains open | `scan_correct`, `tokenize_packed_count`, `tokenize_packed_correct`, `tokenize_packed_eq` | Both modes on lexer tests, differential inputs and six corpora |
 | Expressions and calls | Same precedence, probes, state and depth behavior | Open | Open | Open |
 | Statements and assignments | Same alternatives and resource failures | Open | Open | Open |
 | Check filtering | Same first failure, including offset | Open | Open | Open |
-| Public composition | Full decoded results, errors and downstream access | Open | Open | Open |
+| Public composition | Full decoded results, errors and downstream access | Token round trip and lexer output. Direct packed parsing and tree access remain open | `restored_calls`, `tokenize_packed_eq` | Raw parser and check results, all 199 rule entries on small inputs |
 
 ## Reference measurement
 
@@ -775,4 +775,90 @@ from 5,724 to 3,976 KiB on CPython, 3,660 to 2,976 on Django,
 3,944 to 2,934 on pandas, 7,104 to 4,644 on SymPy, 8,512 to 5,496
 on PyTorch and 4,264 to 3,204 on Home Assistant. The whole parser
 with runtime mode selection took 2.51% and 2.80% longer at the
-median. Investigate compile-time selection first.
+median. This led to the compile-time implementation below.
+
+### Direct emission with the translated lexer
+
+[50631d7b](https://github.com/vtemian/seedbed/commit/50631d7b95aaee52d757181cc393341ac47ef33a)
+adds `into_tokens`. Its loop reconstructs the original sequence from
+the compact prefix and wide suffix. If the prefix is empty it returns
+the existing vector. For an arbitrary supplied slice, `restored_calls`
+proves equality of `parse`, `parse_rule`, `check` and `parse_checked`
+before and after the round trip, including failures.
+[62c0c060](https://github.com/vtemian/seedbed/commit/62c0c06033764db5d2d4cdb3565fffd873bf5677)
+adds full-width writes to the same buffer. `push_value` gives the same
+logical append in either mode.
+
+[ece41c4a](https://github.com/vtemian/seedbed/commit/ece41c4a9bc77fb461726c4f8147f757ec4a4089)
+selects the output mode at compile time. Both entry points check the
+text before scanning. The full-width API still returns a vector without
+copying it. The packed API allocates the wide suffix only if needed.
+`scan_correct` proves both specializations against the independent
+lexical model. `tokenize_packed_eq` proves that expanding a successful
+packed result or passing through its error gives exactly `tokenize`.
+This uses the existing bound `2 * source.length + 2 ≤ Usize.max`.
+There is no new file size check.
+
+Spark jobs `py-aebc56-unproof2`, `py-aebc56-bufproof2` and
+`py-aebc56-lexprepare4` compared raw results against `c55d3e27` on
+2,961 fixtures, 6,030 supplied-span cases, 368 adversarial inputs and
+the six accepted sets. All matched. The last job compared the two
+lexer outputs on 26,734 files totaling 267,981,606 bytes and 47,649,545
+tokens. It passed 277 library tests on 1 MiB stacks. Aeneas took 61 s,
+the translated functions took 341 s to build, `Proofs.Tokenize` took 24 s
+and `Proofs.Lexical.LineLoop` took 4.1 s. The full hooks used two CPUs
+and existing caches. All three passed 9,925 Lake jobs, 71 matching and
+74 rejected token fixtures, and 1,922 matching and 894 rejected tree
+fixtures with CPython 3.14.10.
+
+| Spark hook | Wall time |
+| --- | ---: |
+| `py-aebc56-uncommit` | 2 h 37 min 22 s |
+| `py-aebc56-bufcommit` | 2 h 23 min 52 s |
+| `py-aebc56-lexcommit` | 1 h 25 min 22 s |
+
+The first implementation increased whole-parser time by 1.44% in
+the snapshot driver and 0.65% in Cargo (`py-aebc56-lextiming`).
+Changing field order or inlining just the API wrappers still cost
+at least 0.76% at the median across four corpora (`py-aebc56-lexmatrix`).
+Inlining the wrappers, name scanner and operator dispatch reduced the four-file
+Callgrind count from 9,990,869 to 9,620,484 (`py-aebc56-lexemit`).
+Whole-parser timings varied from −12.65% to +24.94% in the exploratory
+run (`py-aebc56-lexemittime`).
+
+`py-aebc56-lex4timing` repeated the comparison over all six accepted
+sets on Spark CPU 19. Each scope used one warmup, 12 rounds in path
+order, rotating fresh processes, no training and destruction inside
+the timer. The snapshot build used the same flags as the copy trial.
+The control added the same inlining hints to `62c0c060`. Each paired
+change compares the sum of all six times in a round to `62c0c060`
+without hints, using the original full-width output as the reference.
+
+| Scope and output | Total min / median / max ms | Paired median | Paired range |
+| --- | ---: | ---: | ---: |
+| Lexer, control | 528.06 / 531.15 / 533.47 | −2.45% | −2.99% to −1.99% |
+| Lexer, full width | 529.38 / 531.57 / 537.49 | −2.33% | −2.89% to −1.27% |
+| Lexer, packed | 528.16 / 529.17 / 529.59 | −2.80% | −3.05% to −2.42% |
+| Snapshot checked parser, control | 1,495.40 / 1,505.51 / 1,516.84 | +0.22% | −0.91% to +1.49% |
+| Snapshot checked parser, full width | 1,488.55 / 1,494.73 / 1,507.11 | −0.52% | −2.13% to +0.16% |
+| Cargo checked parser, full width | 1,482.33 / 1,487.74 / 1,492.86 | −1.46% | −1.95% to −1.01% |
+
+Against the control, packed lexing changed time by −0.37% (−0.75%
+to +0.07%). Most of the time saving came from inlining. The peak RSS
+saving applies to lexing alone. Both whole-parser drivers still call
+`tokenize` and `parse_checked`. The table gives median peak KiB by
+scope and throughput for the new executables in decimal MB/s.
+
+| Corpus | Lexer original | Lexer packed | Packed MB/s | Cargo upstream | Cargo candidate | Cargo MB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPython Lib | 5,724 | 3,976 | 507.26 | 15,948 | 14,930 | 179.53 |
+| Django | 3,660 | 2,976 | 506.89 | 10,652 | 9,764 | 180.81 |
+| pandas | 3,944 | 2,936 | 470.58 | 8,708 | 8,256 | 159.19 |
+| SymPy | 7,104 | 4,644 | 439.56 | 23,804 | 21,880 | 145.72 |
+| PyTorch | 8,512 | 5,496 | 508.47 | 31,872 | 28,974 | 177.61 |
+| Home Assistant | 4,264 | 3,204 | 537.83 | 10,436 | 10,004 | 202.22 |
+
+The ordinary Cargo release grew from 1,002,232 to 1,003,368 bytes
+with SHA-256 `14cda03c6598d993e8a28909872f74c3c1205351a6fe22536b443764fe213f56`.
+Against upstream `c55d3e27` the paired total fell 2.33% (1.68% to 3.27%).
+This includes the earlier memo changes. The 20% target remains open.
