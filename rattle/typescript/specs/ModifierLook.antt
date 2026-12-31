@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Prediction use Default, Export, ModifierKind, Modifier
-from Rattle.seedbed_typescript.specs.Signatures use ModifierWithConst, InMode
+from Rattle.seedbed_typescript.specs.Signatures 256 use ModifierWithConst, InMode
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.DocScan as doc

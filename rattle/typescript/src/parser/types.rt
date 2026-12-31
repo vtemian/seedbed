@@ -73,7 +73,7 @@ ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
-ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
+ghost { use Rattle.seedbed_typescript.specs.Signatures 256 as sigs };
 ghost { use Rattle.seedbed_typescript.specs.SignatureAgreement as signatures };
 ghost { use Rattle.seedbed_typescript.specs.TypeAgreement as type_fields };
 ghost { use Rattle.seedbed_typescript.specs.TypeOperandAgreement as operand_fields };

@@ -3,7 +3,7 @@ mod Bindings {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.BindingTree 256 as binding-tree
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
-use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.Signatures 256 as rule
 use Rattle.seedbed_typescript.specs.BindingFields 256 as names
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions

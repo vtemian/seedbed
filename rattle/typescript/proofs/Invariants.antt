@@ -53,7 +53,7 @@ use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo, MemberScan, TypeScan
 from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
-from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
+from Rattle.seedbed_typescript.specs.Signatures 256 use GenericPrefix
 from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, Pending, LiteralRun
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
