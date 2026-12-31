@@ -142,7 +142,7 @@ from Rattle.seedbed_typescript.crate.needs use
 use Rattle.seedbed_typescript.specs.BinaryAgreement 256 as binary-schema
 use Rattle.seedbed_typescript.specs.BinaryFields 256 as infix-fields
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
-use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Binary 256 as binary
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 use Rattle.seedbed_typescript.specs.Types as types

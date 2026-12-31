@@ -9,8 +9,8 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, enter, depth-limit, Frame
 use Rattle.seedbed_typescript.specs.Arrows as arrow
 use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
 use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.Unary as unary
-use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Unary 256 as unary
+use Rattle.seedbed_typescript.specs.Binary 256 as binary
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Links as links
 

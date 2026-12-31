@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Unary {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
-use Rattle.seedbed_typescript.specs.Unary as rule
+use Rattle.seedbed_typescript.specs.Unary 256 as rule
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.UnaryFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
