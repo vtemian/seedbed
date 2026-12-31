@@ -403,11 +403,11 @@ def stream_loop(target, paths):
     passed = [step(f"in_ok-{name}", law, call) for name, law, call in calls]
     failed = [step(f"in_err-{name}", law, call) for name, law, call in calls]
     more = f"""more_stream {inputs} {state} known.index.result {at} known.in_ok-run.field-0 known.in_ok-bang.field-0
-        known.borrow-escape_token.new known.loop-index.invariant.4 {here}
+        known.borrow-escape_token.new known.loop-index.invariant.5 {here}
         {need}
         {(chr(10) + " " * 8).join(passed)}
         known.index.is"""
-    native = "check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest"
+    native = "field_stream.Fast now.source.now now.tokens.now now.index now.nest.depth now.retry"
     linked = "WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry"
     loop_steps(target, "check_stream", (f"{native};", f"{native} ×\n      {linked};"),
                (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream",
@@ -419,7 +419,7 @@ def stream_loop(target, paths):
                 "from Rattle.seedbed_python.specs.DigitStep use Stepped as SteppedAt"),
                ())
     skip = f"""skip_stream {inputs} {state} known.index.result {at}
-        known.loop-index.invariant.4 {here} {need} known.index.is"""
+        known.loop-index.invariant.5 {here} {need} known.index.is"""
     append_loop_steps(target, "check-check_stream-loop-index",
                       (("init", f"begin_stream {inputs} _ (grind default_tactic)"),
                        ("preserved", skip), ("preserved-2", more)))
@@ -443,7 +443,7 @@ def stream_loop(target, paths):
     paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "StreamLoop", "Finished", "end_stream", tuple(evidence), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", "loop-index.run", "loop-index.bang", "loop-index.nest",
-                     "loop-index.retry", "loop-index.invariant.4"), evidence={**evidence, "": visit})
+                     "loop-index.retry", "loop-index.invariant.5"), evidence={**evidence, "": visit})
 
 
 def token_pass(target, paths):

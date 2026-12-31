@@ -219,6 +219,14 @@ first failing token and its start offset. Comments and nonlogical newlines
 preserve the pending flag. A pending equals sign alone at the end of the
 stream passes this check.
 
+[FieldStream](specs/FieldStream.antt) proves that a successful `check_stream`
+also passes the field check. Before skipping any token the loop tests for
+an equals sign inside an interpolated string. When none has occurred and
+the source contains no constant aliases, the field scan cannot fail.
+If the combined scan fails, `check_tokens` repeats the checks in order.
+The result gives literal errors priority over field errors, even when
+the offending field appears earlier in the token list.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

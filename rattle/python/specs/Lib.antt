@@ -69,6 +69,7 @@ pub mod FieldCheck
 pub mod FieldResults
 pub mod FieldShapes
 pub mod FieldState
+pub mod FieldStream
 pub mod FieldToken
 pub mod FieldTokenExamples
 pub mod FormatActions

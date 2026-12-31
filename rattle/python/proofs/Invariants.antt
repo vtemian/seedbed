@@ -25,6 +25,7 @@ use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.PlainSource as plain_source
 use Rattle.seedbed_python.specs.FieldToken as field_token
 use Rattle.seedbed_python.specs.FieldCheck as field_check
+use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -130,7 +131,8 @@ abbrev pub check-check_stream {𝓁} : check-check_stream-given {𝓁, _}
 check-check_stream = record {
   loop-index = λ now. now.index ≤ length now.tokens.now ×
       DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index ×
-      check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest;
+      check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest ×
+      field_stream.Fast now.source.now now.tokens.now now.index now.nest.depth now.retry;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 

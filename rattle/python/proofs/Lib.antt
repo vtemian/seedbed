@@ -21,6 +21,7 @@ use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.PlainSource as plain_source
 use Rattle.seedbed_python.specs.FieldCheck as field_check
+use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
@@ -202,6 +203,8 @@ from Rattle.seedbed_python.crate.needs use
     check-string_prefix-returns-clause-flags-goal,
     check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
     check-check_tokens-returns-in-Ok-clause-priority-goal,
+    check-check_tokens-returns-in-Ok-clause-tokens-goal,
+    check-check_tokens-returns-in_err-check_literals-clause-tokens-goal, check-check_tokens-returns-clause-tokens-goal,
     check-hex_run-loop-offset-init-goal, check-hex_run-loop-offset-preserved-goal,
     check-ascii_span-loop-pos-init-goal, check-ascii_span-loop-pos-preserved-goal,
     check-ascii_span-returns-clause-ascii-goal,
@@ -231,6 +234,7 @@ from Rattle.seedbed_python.crate.needs use
     check-check_escapes-returns-in_err-escape_token-clause-escapes-goal,
     check-check_escapes-returns-clause-escapes-goal,
     check-check_stream-loop-index-preserved-2-goal,
+    check-check_stream-returns-then-no_alias-clause-fields-goal, check-check_stream-returns-clause-fields-goal,
     check-check_stream-returns-then-no_alias-clause-conversion-goal,
     check-check_stream-returns-clause-conversion-goal,
     check-check_stream-returns-then-no_alias-clause-mixed-goal, check-check_stream-returns-clause-mixed-goal,
@@ -866,6 +870,25 @@ check-check_escapes-returns-clause-escapes known =
     escape_traversal.done known.args.source.now known.args.tokens.now _
         known.loop-index.index known.loop-index.nest known.loop-index.invariant.1 (grind default_tactic)
 
+pub check-check_tokens-returns-in-Ok-clause-tokens {𝓁} : check-check_tokens-returns-in-Ok-clause-tokens-goal {𝓁}
+check-check_tokens-returns-in-Ok-clause-tokens known =
+    let ok = check_walk.accepted_all known.args.source.now known.args.tokens.now
+        (known.check_stream.ensures.mixed (grind default_tactic))
+        (known.check_stream.ensures.conversion (grind default_tactic))
+        (known.check_stream.ensures.escapes (grind default_tactic))
+        (known.check_stream.ensures.digit_limit (grind default_tactic)) in
+    field_stream.accepted known.args.source.now known.args.tokens.now ok
+        (known.check_stream.ensures.fields (grind default_tactic))
+
+pub check-check_tokens-returns-in_err-check_literals-clause-tokens {𝓁} :
+    check-check_tokens-returns-in_err-check_literals-clause-tokens-goal {𝓁}
+check-check_tokens-returns-in_err-check_literals-clause-tokens known =
+    grind only (known.check_literals.ensures.literals, known.in_err-check_literals.is)
+
+pub check-check_tokens-returns-clause-tokens {𝓁} : check-check_tokens-returns-clause-tokens-goal {𝓁}
+check-check_tokens-returns-clause-tokens known =
+    grind only (known.check_literals.ensures.literals, known.in_ok-check_literals.is, known.check_fields.ensures.fields)
+
 pub check-check_tokens-returns-in-Ok-clause-priority {𝓁} : check-check_tokens-returns-in-Ok-clause-priority-goal {𝓁}
 check-check_tokens-returns-in-Ok-clause-priority known e err =
     let ok = check_walk.accepted_all known.args.source.now known.args.tokens.now
@@ -878,18 +901,24 @@ check-check_tokens-returns-in-Ok-clause-priority known e err =
 pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
 check-check_stream-loop-index-init known =
     (grind default_tactic, grind default_tactic, grind default_tactic,
-     check_walk.stream_begin known.args.source.now known.args.tokens.now _ (grind default_tactic))
+     check_walk.stream_begin known.args.source.now known.args.tokens.now _ (grind default_tactic),
+     field_stream.begin known.args.source.now known.args.tokens.now)
 
 pub check-check_stream-loop-index-preserved {𝓁} : check-check_stream-loop-index-preserved-goal {𝓁}
 check-check_stream-loop-index-preserved known =
     let short = skipped_span known.args.source.now known.element-tokens.value
         (known.stream_needed.ensures.digit_limit known.if-not-stream_needed.is) in
+    let quiet = known.stream_needed.ensures.quiet known.if-not-stream_needed.is in
     (grind default_tactic, grind (default_tactic, short), grind default_tactic,
      check_walk.stream_skip known.args.source.now known.args.tokens.now
         known.loop-index.index known.loop-index.bang known.loop-index.run known.loop-index.nest
         known.element-tokens.value known.index.result known.loop-index.invariant.3
-        (grind default_tactic) known.element-tokens.is
-        (known.stream_needed.ensures.quiet known.if-not-stream_needed.is) known.index.is)
+        (grind default_tactic) known.element-tokens.is quiet known.index.is,
+     field_stream.more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.nest known.loop-index.retry known.element-tokens.value
+        known.index.result known.loop-index.nest known.retry_fields-retry.result known.loop-index.invariant.4
+        known.element-tokens.is known.retry_fields-retry.ensures.retrying
+        (grind only (quiet.4, quiet.5)) known.index.is)
 
 pub check-check_stream-loop-index-preserved-2 {𝓁} : check-check_stream-loop-index-preserved-2-goal {𝓁}
 check-check_stream-loop-index-preserved-2 known =
@@ -902,7 +931,22 @@ check-check_stream-loop-index-preserved-2 known =
         (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is))
         (grind only (known.mixed_step-run.ensures.step, known.in_ok-run.is))
         known.escape_token.ensures.updated known.escape_token.ensures.checked
-        (grind only known.in_ok-escape_token.is) known.index.is)
+        (grind only known.in_ok-escape_token.is) known.index.is,
+     field_stream.more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.nest known.loop-index.retry known.element-tokens.value
+        known.index.result known.borrow-escape_token.new known.retry_fields-retry.result known.loop-index.invariant.4
+        known.element-tokens.is known.retry_fields-retry.ensures.retrying known.escape_token.ensures.updated known.index.is)
+
+pub check-check_stream-returns-then-no_alias-clause-fields {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-fields-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-fields known ok =
+    field_stream.done known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.nest.depth known.loop-index.retry known.loop-index.invariant.4
+        (grind default_tactic) known.if-not-retry.is (known.no_alias.ensures.names known.if-no_alias.is)
+
+pub check-check_stream-returns-clause-fields {𝓁} : check-check_stream-returns-clause-fields-goal {𝓁}
+check-check_stream-returns-clause-fields known ok =
+    sym known.check_fields.ensures.fields ∙ ok
 
 pub check-check_stream-returns-then-no_alias-clause-conversion {𝓁} :
     check-check_stream-returns-then-no_alias-clause-conversion-goal {𝓁}
