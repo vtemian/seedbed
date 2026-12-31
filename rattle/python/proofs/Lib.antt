@@ -20,6 +20,7 @@ use Rattle.seedbed_python.specs.RuleTrace as trace
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.PlainSource as plain_source
+use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
@@ -224,6 +225,9 @@ from Rattle.seedbed_python.crate.needs use
     check-string_escapes-returns-then-quote_at-end-clause-literal-goal, check-string_escapes-returns-clause-literal-goal,
     check-middle_escapes-returns-clause-middle-goal,
     check-check_escapes-loop-index-init-goal, check-check_escapes-loop-index-preserved-goal,
+    check-check_fields-loop-index-init-goal, check-check_fields-loop-index-preserved-goal,
+    check-check_fields-loop-index-preserved-2-goal,
+    check-check_fields-returns-in_err-fields-clause-fields-goal, check-check_fields-returns-clause-fields-goal,
     check-check_escapes-returns-in_err-escape_token-clause-escapes-goal,
     check-check_escapes-returns-clause-escapes-goal,
     check-check_stream-loop-index-preserved-2-goal,
@@ -799,6 +803,40 @@ check-middle_escapes-returns-clause-middle known =
     let scanned = escape_walk.exact known.args.source.now known.args.tok.range.end single_step
         known.args.tok.range.start known.scan_escapes.result known.scan_escapes.ensures.scanned in
     grind (default_tactic, scanned)
+
+pub check-check_fields-loop-index-init {𝓁} : check-check_fields-loop-index-init-goal {𝓁}
+check-check_fields-loop-index-init known =
+    (grind default_tactic, field_check.begin known.args.source.now known.args.tokens.now)
+
+pub check-check_fields-loop-index-preserved {𝓁} : check-check_fields-loop-index-preserved-goal {𝓁}
+check-check_fields-loop-index-preserved known =
+    let moved = field_check.skip known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1
+        known.element-tokens.value known.element-tokens.is known.index.result known.loop-index.invariant.0
+        (grind only (known.needs_field.ensures.needed, known.if-not-needs_field.is)) known.index.is in
+    (moved.0, moved.1)
+
+pub check-check_fields-loop-index-preserved-2 {𝓁} : check-check_fields-loop-index-preserved-2-goal {𝓁}
+check-check_fields-loop-index-preserved-2 known =
+    let moved = field_check.more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1
+        known.element-tokens.value known.element-tokens.is known.index.result known.in_ok-fields.field-0
+        known.loop-index.invariant.0
+        (grind only (known.field_step-fields.ensures.transition, known.in_ok-fields.is)) known.index.is in
+    (moved.0, moved.1)
+
+pub check-check_fields-returns-in_err-fields-clause-fields {𝓁} :
+    check-check_fields-returns-in_err-fields-clause-fields-goal {𝓁}
+check-check_fields-returns-in_err-fields-clause-fields known =
+    field_check.failed known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1
+        known.element-tokens.value known.element-tokens.is known.in_err-fields.field-0
+        (grind only (known.field_step-fields.ensures.transition, known.in_err-fields.is))
+
+pub check-check_fields-returns-clause-fields {𝓁} : check-check_fields-returns-clause-fields-goal {𝓁}
+check-check_fields-returns-clause-fields known =
+    field_check.done known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1 (grind default_tactic)
 
 pub check-check_escapes-loop-index-init {𝓁} : check-check_escapes-loop-index-init-goal {𝓁}
 check-check_escapes-loop-index-init known =

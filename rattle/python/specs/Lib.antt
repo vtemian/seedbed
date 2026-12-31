@@ -65,6 +65,7 @@ pub mod ExpressionActions
 pub mod ExpressionResults
 pub mod ExpressionShapes
 pub mod FieldActions
+pub mod FieldCheck
 pub mod FieldResults
 pub mod FieldShapes
 pub mod FieldState
