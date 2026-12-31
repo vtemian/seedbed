@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ℕ, Bool, ⊤
+mod SeriesCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax
+from Rattle.seedbed_typescript.specs.UnionRules cap use Union, UnionCalls, Intersection, ConstituentCalls
+from Rattle.seedbed_typescript.specs.SeparatedTypes use SeparatedCalls
+from Rattle.seedbed_typescript.specs.SeparatedTransfer use list
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.Goals use Calls
+use Rattle.seedbed_typescript.specs.ConstituentCorrespondence cap as part
+use Rattle.seedbed_typescript.specs.SeriesGrammar cap as spec
+
+abbrev pub intersection-calls : {mode outer : Bool} {a b : Parser} {r : Step} →
+    Intersection BaseSyntax mode outer a b r → Calls
+intersection-calls d = SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) d
+
+pub intersection : {mode outer : Bool} {a b : Parser} {r : Step} →
+    (d : Intersection BaseSyntax mode outer a b r) →
+    (h : spec.Intersection mode outer a b r) × Same (spec.intersection h) (intersection-calls d)
+intersection d =
+    list (λ _. ⊤) (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ _ item. spec.part item)
+        (λ _ _ _ _ item _. part.extract item) d (λ _ _. tt)
+
+pub recover : {mode outer : Bool} {a b : Parser} {r : Step} →
+    (h : spec.Intersection mode outer a b r) → Children (spec.intersection h) →
+    (d : Intersection BaseSyntax mode outer a b r) × Same (intersection-calls d) (spec.intersection h)
+recover h kids =
+    list Run (λ _ _ _ _ item. spec.part item) (λ _ _ _ _ item. ConstituentCalls item)
+        (λ _ _ _ _ item sub. part.restore item sub) h kids
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : Union BaseSyntax mode a b r) →
+    (h : spec.Union mode a b r) × Same (spec.union h) (UnionCalls d)
+extract d =
+    list (λ _. ⊤) (λ _ _ _ _ inner. intersection-calls inner) (λ _ _ _ _ inner. spec.intersection inner)
+        (λ _ _ _ _ inner _. intersection inner) d (λ _ _. tt)
+
+pub restore : {mode : Bool} {a b : Parser} {r : Step} → (h : spec.Union mode a b r) → Children (spec.union h) →
+    (d : Union BaseSyntax mode a b r) × Same (UnionCalls d) (spec.union h)
+restore h kids =
+    list Run (λ _ _ _ _ inner. spec.intersection inner) (λ _ _ _ _ inner. intersection-calls inner)
+        (λ _ _ _ _ inner sub. recover inner sub) h kids
