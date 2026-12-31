@@ -21,6 +21,7 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/scanner/punctuators.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
+RUST_GENERATED := crates/seedbed_rust/src/unicode/tables.rs
 GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs \
 	crates/seedbed_python/src/check/unicode.rs rattle/python/src/check/unicode.rt \
 	crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs \
@@ -33,7 +34,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 .PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
-.PHONY: rust-evidence rust-coverage rust-initial rust-limits
+.PHONY: rust-evidence rust-coverage rust-initial rust-limits rust-generate
 .PHONY: translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
 .PHONY: php-inventory php-reference php-comments php-names php-keywords php-generate php-grammar
 .PHONY: translate-php verify-php verify-php-translation
@@ -108,7 +109,7 @@ php-grammar:
 	$(PYTHON) tools/php/grammar.py
 	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
-generate: ts-generate php-generate
+generate: ts-generate php-generate rust-generate
 	$(PYTHON) tools/gen_xid.py
 	$(PYTHON) tools/gen_unicode_names.py
 	$(PYTHON) tools/gen_tree.py
@@ -117,6 +118,8 @@ generate: ts-generate php-generate
 	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
+	git diff --exit-code -- $(RUST_GENERATED)
+	git ls-files --error-unmatch -- $(RUST_GENERATED)
 	git diff --exit-code -- $(PHP_RULES)
 	git ls-files --error-unmatch -- $(PHP_RULES)
 	$(TS_LAYOUTS) --index
@@ -429,13 +432,20 @@ rust-grammar: rust-evidence
 	$(PYTHON) tools/rust/reference.py
 	$(PYTHON) tools/rust/ledger.py
 
-translate-rust: tools
+rust-generate: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Unicode
+	mkdir -p crates/seedbed_rust/src/unicode
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake env lean -DwarningAsError=true --run ../tools/rust/Unicode.lean
+
+translate-rust: rust-generate
 	mkdir -p lean/llbc
 	cd crates/seedbed_rust && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_rust.llbc
 	rm -rf lean/SeedbedRust
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_rust.llbc -dest lean -subdir SeedbedRust -split-files -loops-to-rec -max-heartbeats 3000000
 
 define check_rust_translation
+	git ls-files --error-unmatch -- $(RUST_GENERATED)
+	git diff --exit-code -- $(RUST_GENERATED)
 	git diff --exit-code -- lean/SeedbedRust
 	test -z "$$(git ls-files --others -- lean/SeedbedRust)"
 endef

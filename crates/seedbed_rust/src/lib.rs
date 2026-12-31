@@ -14,6 +14,7 @@ mod stream;
 mod terminal;
 mod token;
 mod trivia;
+mod unicode;
 mod whitespace;
 mod word;
 
@@ -30,5 +31,6 @@ pub use stream::tokenize_initial;
 pub use terminal::{InitialError, InitialTerminal, Span, demand_initial};
 pub use token::{LexError, LexIssue, Token, TokenKind, pack_token, token_span};
 pub use trivia::{scan_trivia, trivia_end};
+pub use unicode::{xid_continue, xid_start};
 pub use whitespace::whitespace_end;
 pub use word::ascii_word_end;
