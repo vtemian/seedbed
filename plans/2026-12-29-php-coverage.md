@@ -23,7 +23,7 @@
 | Full terminal projection | [External token numbers to parser symbols](../lean/Spec/PHP/Full/Projection.lean) | `project_kind` | [Exact result for every 16-bit ID](../lean/Proofs/PHP/Projection.lean), skips, EOF, symbol bound and retained leaf spans | All 65,536 IDs and PHP's 152 named tokens |
 | Initial trees in the full grammar | [Expansion into productions](../lean/Spec/PHP/Full/Embedding.lean) | Existing initial parser | [Every successful translated parse gives a full grammar derivation](../lean/Proofs/PHP/Embedding.lean) | Echo tag expansion matches the explicit full tree |
 | Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
-| Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | Open | Exact longest label, misses, variable spans and progress | All two-byte sequences after a property operator and a dollar |
+| Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | Open | Termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts and 15 other cases |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
@@ -97,6 +97,14 @@ The comparison checked presence, kind and exclusive end. The 70,685
 cases consisting of a complete name, label or variable before the
 semicolon also matched the full token arrays in parse mode.
 Keyword classification of simple labels in script remains open.
+
+The Lean kernel checks the translated byte classifier on all 256 values
+in both positions. The scan proof uses the remaining byte count to show
+termination. A variable consumes the dollar and at least one label byte.
+An isolated dollar or one followed by a digit leaves the input untouched.
+Spark job `php-aebc56-laboracle` compared both Rust readers directly with
+PHP on 131,072 raw probes. The 69,142 complete labels and variables also
+had identical PHP token arrays with `TOKEN_PARSE`.
 
 `parse_full_derivation` connects every success of the translated initial
 parser to the full grammar. It decodes the Rust rows and expands the initial

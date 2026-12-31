@@ -477,7 +477,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 29:0-35:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 31:0-37:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -804,6 +804,157 @@ def initial.parser.parse
     | core.result.Result.Err e =>
       ok (core.result.Result.Err (initial.parser.Error.Unexpected e))
 
+/-- [seedbed_php::label::label_byte]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 3:0-9:1 -/
+def label.label_byte (b : Std.U8) (digits : Bool) : Result Bool := do
+  if 65#u8 <= b
+  then
+    if b <= 90#u8
+    then ok true
+    else
+      if 97#u8 <= b
+      then
+        if b <= 122#u8
+        then ok true
+        else
+          match b with
+          | 95#uscalar => ok true
+          | _ =>
+            if 128#u8 <= b
+            then
+              if b <= 255#u8
+              then ok true
+              else
+                if 48#u8 <= b
+                then if b <= 57#u8
+                     then ok digits
+                     else ok false
+                else ok false
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+      else
+        match b with
+        | 95#uscalar => ok true
+        | _ =>
+          if 128#u8 <= b
+          then
+            if b <= 255#u8
+            then ok true
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+  else
+    if 97#u8 <= b
+    then
+      if b <= 122#u8
+      then ok true
+      else
+        match b with
+        | 95#uscalar => ok true
+        | _ =>
+          if 128#u8 <= b
+          then
+            if b <= 255#u8
+            then ok true
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+    else
+      match b with
+      | 95#uscalar => ok true
+      | _ =>
+        if 128#u8 <= b
+        then
+          if b <= 255#u8
+          then ok true
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+        else
+          if 48#u8 <= b
+          then if b <= 57#u8
+               then ok digits
+               else ok false
+          else ok false
+
+/-- [seedbed_php::label::tail_end]: loop 0:
+    Source: 'crates/seedbed_php/src/label.rs', lines 12:4-17:5 -/
+@[rust_loop]
+def label.tail_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← label.label_byte i1 true
+    if b
+    then let pos1 ← pos + 1#usize
+         label.tail_end_loop source pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::label::tail_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 11:0-19:1 -/
+@[reducible]
+def label.tail_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  label.tail_end_loop source pos
+
+/-- [seedbed_php::label::label_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 22:0-27:1
+    Visibility: public -/
+def label.label_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let i := Slice.len source
+  if pos >= i
+  then ok none
+  else
+    let i1 ← Slice.index_usize source pos
+    let b ← label.label_byte i1 false
+    if b
+    then
+      let i2 ← pos + 1#usize
+      let i3 ← label.tail_end source i2
+      ok (some i3)
+    else ok none
+
+/-- [seedbed_php::label::variable_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 30:0-36:1
+    Visibility: public -/
+def label.variable_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 36#u8
+  if b
+  then let i ← pos + 1#usize
+       label.label_end source i
+  else ok none
+
 /-- [seedbed_php::projection::PROJECTED]
     Source: 'crates/seedbed_php/src/projection.rs', lines 1:0-18:2 -/
 @[global_simps, irreducible]
@@ -850,7 +1001,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 16:0-26:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 18:0-28:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16
