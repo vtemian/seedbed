@@ -88,6 +88,13 @@ escape advances the position. A failure identifies the first invalid
 escape reached by the scan. Its offset points at the backslash within the
 requested range, and `scan_result` returns `InvalidSyntax` at that offset.
 
+The [literal check](specs/LiteralEscapes.antt) skips raw strings. For
+other strings it removes the opening and closing delimiters before the
+scan. A triple delimiter requires three identical opening bytes and room
+for six delimiter bytes in the range. If no content remains, the check
+succeeds. The examples distinguish `B"\x"` from `BR"\x"` at a nonzero
+starting offset and cover incomplete and inverted token ranges.
+
 The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
 to a scan over significant tokens. Its verdict proves success exactly
 when the specified problem is absent. On failure it supplies a witness
