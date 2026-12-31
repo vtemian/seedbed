@@ -21,6 +21,7 @@ ghost { use Rattle.seedbed_python.specs.CheckWalk as check_walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversion_check };
 ghost { use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch };
 ghost { use Rattle.seedbed_python.specs.EscapeHex as escape_hex };
+ghost { use Rattle.seedbed_python.specs.EscapeRange as escape_range };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
@@ -800,7 +801,9 @@ fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape
 }
 
 #[total]
-fn no_escape(source: &[u8], start: usize, end: usize) -> bool {
+fn no_escape(source: &[u8], start: usize, end: usize) -> bool
+    ensures fast { escape_range.Fast source.now start end result }
+{
     if end > source.len() || start > end || end - start < 32 {
         return false;
     }

@@ -23,6 +23,7 @@ from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 use Rattle.seedbed_python.specs.CheckWalk as check_walk
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
+use Rattle.seedbed_python.specs.EscapeRange as escape_range
 use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
 use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
 use Rattle.seedbed_python.specs.MixedCheck as mixed_check
@@ -197,7 +198,8 @@ check-named_escape = record {
 
 abbrev pub check-no_escape {𝓁} : parser_frames.check-no_escape-given {𝓁, _}
 check-no_escape = record {
-  loop-pos = λ now. now.pos ≤ now.args.end × now.args.end ≤ length now.source.now;
+  loop-pos = λ now. now.pos ≤ now.args.end × now.args.end ≤ length now.source.now ×
+      escape_range.Walk now.source.now now.args.start now.args.end now.pos now.clean;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
