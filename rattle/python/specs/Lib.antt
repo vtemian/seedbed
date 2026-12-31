@@ -67,6 +67,9 @@ pub mod ExpressionShapes
 pub mod FieldActions
 pub mod FieldResults
 pub mod FieldShapes
+pub mod FieldState
+pub mod FieldToken
+pub mod FieldTokenExamples
 pub mod FormatActions
 pub mod FormatResults
 pub mod FormatShapes
