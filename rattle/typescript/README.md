@@ -3239,8 +3239,16 @@ bound and true branch but makes no request for the false branch.
 Disabling conditionals in the false branch or requiring a second `?`
 in place of `:` broke both directions.
 
-[TypeProduction](specs/TypeProduction.antt) gives the actual `parse_type`
-return at budget 256 a unique final state and result for this grammar.
+[PhraseResult.TypeEntry](specs/PhraseResult.antt) is required on the
+return from [`parse_type`](src/parser/types.rt). All sixteen returns from
+`type_expression` require [ConditionalResult.Result](specs/ConditionalResult.antt)
+in either mode. A proposed state and result have a recursive grammar tree
+at limit 256 exactly when the function returns them. This covers failure
+of the speculative function test as well as errors in the bound and arms.
+For a constraint, the body uses the same mode as `PhraseResult.Constraint`.
+
+[TypeProduction](specs/TypeProduction.antt) also gives the actual `parse_type`
+return at budget 256 a unique final state and result for the local grammar.
 A result other than depth exhaustion agrees with every larger budget and
 with every other budget that avoids exhaustion. The entry condition
 `Ready cap 3 a` suffices to rule out exhaustion. For any valid, fresh
