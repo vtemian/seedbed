@@ -10,6 +10,7 @@ ghost { use Rattle.seedbed_python.types as python };
 ghost { use Rattle.seedbed_python.specs.Ast as ast };
 ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
+ghost { use Rattle.seedbed_python.specs.CheckWalk as walk };
 ghost { use Rattle.seedbed_python.specs.ConversionCheck as conversions };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
@@ -22,6 +23,7 @@ ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
 ghost { use Rattle.seedbed_python.specs.Language as language };
 ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };
 ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };
+ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.NameToken as word };
 ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };
@@ -233,6 +235,15 @@ pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseE
     ensures conversion {
         conversions.Invalid source.now tokens.now → check_result.Rejected result
     }
+    ensures priority { walk.Priority source.now tokens.now result }
+    ensures mixed {
+        mixed_check.Invalid source.now tokens.now →
+            (result ≡ mixed_check.run source.now tokens.now) × check_result.Rejected result
+    }
+    ensures next_conversion {
+        ¬ mixed_check.Invalid source.now tokens.now → conversions.Invalid source.now tokens.now →
+            (result ≡ conversions.run source.now tokens.now) × check_result.Rejected result
+    }
 {
     check(source, tokens, tree)
 }
@@ -244,7 +255,7 @@ pub fn checked_file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
         (t : python.tree-Tree) → result ≡ Ok t →
             statements.ModuleRoot t t.root × statements.FileSpan tokens.now t ×
             digits.Valid source.now tokens.now (length tokens.now) ×
-            conversions.run source.now tokens.now ≡ Ok tt
+            (conversions.run source.now tokens.now ≡ Ok tt) × mixed_check.run source.now tokens.now ≡ Ok tt
     }
 {
     parse_checked(source, tokens)
@@ -262,7 +273,7 @@ pub fn checked_owned(
         (t : python.tree-Tree) → result ≡ Ok t →
             statements.ModuleRoot t t.root × statements.FileSpan tokens t ×
             digits.Valid source.now tokens (length tokens) ×
-            conversions.run source.now tokens ≡ Ok tt
+            (conversions.run source.now tokens ≡ Ok tt) × mixed_check.run source.now tokens ≡ Ok tt
     }
 {
     if reuse {
