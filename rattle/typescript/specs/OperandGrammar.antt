@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ℕ, Bool, inl, inr
+mod OperandGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty
+from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeClause
+from Rattle.seedbed_typescript.specs.OperandProduction cap use Form, exhausted, failed, unary, parameter, postfix
+use Rattle.seedbed_typescript.specs.PostfixProduction cap as post
+use Rattle.seedbed_typescript.specs.BaseGrammar cap as base
+use Rattle.seedbed_typescript.specs.IndexGrammar cap as bracket
+use Rattle.seedbed_typescript.specs.InferGrammar cap as infer
+
+abbrev pub Walk : Parser → Parser → Type 0
+Walk = post.Path base.Match bracket.Match
+
+abbrev pub requests : {a p : Parser} → Walk a p → Calls
+requests (post.start h) = base.calls h
+requests (post.punctuate pre _ _) = requests pre
+requests (post.indexed pre _ h _) = both (requests pre) (bracket.calls h)
+
+abbrev pub Suffixes : TypeClause
+Suffixes = post.Form base.Match bracket.Match
+
+abbrev pub suffixes : {a b : Parser} {r : Step} → Suffixes a b r → Calls
+suffixes (post.invalid h) = base.calls h
+suffixes (post.rejected pre _ h) = both (requests pre) (bracket.calls h)
+suffixes (post.stalled pre (inl _) _ _) = requests pre
+suffixes (post.stalled pre (inr h) _ _) = both (requests pre) (bracket.calls h.1)
+suffixes (post.done pre _) = requests pre
+
+abbrev pub Match : Bool → TypeClause
+Match = Form infer.Match Suffixes
+
+abbrev pub calls : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → Calls
+calls (exhausted _ _ _) = empty
+calls (failed _ _ h) = calls h
+calls (unary _ _ h _ _) = calls h
+calls (parameter _ h) = infer.calls h
+calls (postfix _ h) = suffixes h
