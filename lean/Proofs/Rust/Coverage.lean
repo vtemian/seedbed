@@ -7,6 +7,7 @@ import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
+import Proofs.Rust.Parser
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
 import Proofs.Rust.Spelling
@@ -267,6 +268,21 @@ theorem coverage.demand_initial : ∀ (src : Slice U8) (ts : Slice token.Token) 
       terminal.exactIndex (cursor.specTokens ts) pos.val r ⦄ :=
   @terminal.demand_initial_spec
 
+theorem coverage.initial_function_span : ∀ (f : parser.InitialFunction),
+    parser.InitialFunction.span f ⦃ r =>
+      terminal.specSpan r = Spec.Rust.Initial.Function.span (parser.specFunction f) ⦄ :=
+  @parser.InitialFunction.span_spec
+
+theorem coverage.initial_file_span : ∀ (f : parser.InitialFile),
+    parser.InitialFile.span f ⦃ r =>
+      terminal.specSpan r = Spec.Rust.Initial.File.span (parser.specFile f) ⦄ :=
+  @parser.InitialFile.span_spec
+
+theorem coverage.parse_initial : ∀ (src : Slice U8) (limit : Usize),
+    parser.parse_initial src limit ⦃ r =>
+      parser.specParse r = Spec.Rust.Initial.parseInitial (specSource src) Usize.max limit.val ⦄ :=
+  @parser.parse_initial_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -462,7 +478,17 @@ def evidence : List Evidence := [
   ⟨"helper.demand_initial", ``Spec.Rust.Initial.demand,
     some ⟨``terminal.demand_initial, `Proofs.Rust.Terminal, ``coverage.demand_initial⟩,
     ["terminal::tests::consume_one_visible_token", "terminal::tests::wrong_spelling_kind_or_stream"]⟩,
-  ⟨"helper.parse_initial", ``Spec.Rust.Initial.parseInitial, none, []⟩
+  ⟨"helper.initial_function_span", ``Spec.Rust.Initial.Function.span,
+    some ⟨``parser.InitialFunction.span, `Proofs.Rust.Parser, ``coverage.initial_function_span⟩,
+    ["parser::tests::function_tree_retains_original_bytes"]⟩,
+  ⟨"helper.initial_file_span", ``Spec.Rust.Initial.File.span,
+    some ⟨``parser.InitialFile.span, `Proofs.Rust.Parser, ``coverage.initial_file_span⟩,
+    ["parser::tests::function_tree_retains_original_bytes"]⟩,
+  ⟨"helper.parse_initial", ``Spec.Rust.Initial.parseInitial,
+    some ⟨``parser.parse_initial, `Proofs.Rust.Parser, ``coverage.parse_initial⟩,
+    ["parser::tests::function_tree_retains_original_bytes",
+     "parser::tests::first_mismatch_in_the_initial_grammar",
+     "parser::tests::collection_precedes_grammar"]⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

@@ -97,6 +97,23 @@ structure terminal.Span where
   start : Std.U32
   stop : Std.U32
 
+/-- [seedbed_rust::parser::InitialFunction]
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 7:0-12:1
+    Visibility: public -/
+structure parser.InitialFunction where
+  keyword : terminal.Span
+  «name» : terminal.Span
+  parameters : terminal.Span
+  body : terminal.Span
+
+/-- [seedbed_rust::parser::InitialFile]
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 24:0-28:1
+    Visibility: public -/
+structure parser.InitialFile where
+  tokens : alloc.vec.Vec token.Token
+  item : parser.InitialFunction
+  eof : terminal.Span
+
 /-- [seedbed_rust::terminal::InitialTerminal]
     Source: 'crates/seedbed_rust/src/terminal.rs', lines 8:0-16:1
     Visibility: public -/
