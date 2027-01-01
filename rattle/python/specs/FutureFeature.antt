@@ -1,0 +1,198 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.FutureImports as imports
+use Rattle.seedbed_python.specs.DecodedViews as decoded
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-NodeList as Ids, text-TextRange as Span,
+    check-StmtView as Stmt, InvalidSyntax
+from Rattle.seedbed_python.specs.Ast use Node, elements
+from Rattle.seedbed_python.specs.AstMeaning use Means
+from Rattle.seedbed_python.specs.ArenaRead use available
+from Rattle.seedbed_python.specs.ArenaInversion use Paired, suffix, size
+from Rattle.seedbed_python.specs.TreeViews use node_at, body_seen, stmt_seen, item_at, skipped
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.TokenScan use Verdict
+from Rattle.seedbed_python.specs.FutureImports use Step, scan, next, resume
+from Rattle.seedbed_python.specs.FutureSpelling use accept, absolute
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, Ok, Err, true, false, cond, ℕ, refl, length, ◌≡◌, ◌≤◌, ◌||◌
+from native.List use drop, get_elem?
+from std.List use [], ◌∷◌, any
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub Outcome : Bool → Out → Type 0
+Outcome bad (Ok _) = bad ≡ false
+Outcome bad (Err (InvalidSyntax _)) = bad ≡ true
+Outcome _ (Err _) = ⊥
+
+pub verdict : (bad : Bool) (out : Out) → Outcome bad out → Verdict (bad ≡ true) out
+verdict bad (Ok tt) h =
+    (((λ _ issue. absurd (grind only (h, issue)), λ _. refl), tt), λ _ err. absurd (grind only err))
+verdict bad (Err (InvalidSyntax _)) h =
+    (((λ ok. absurd (grind only ok), λ clean. absurd (clean h)), tt), λ _ _. h)
+verdict _ (Err _) h = absurd h
+
+abbrev pub Response : Bool → Bool → Step → Type 0
+Response false _ step = step ≡ Ok false
+Response true bad (Ok more) = (more ≡ true) × (bad ≡ false)
+Response true bad (Err e) = Outcome bad (Err e)
+
+continued : (bad : Bool) (out : Out) → Outcome bad out → Response true bad (resume out)
+continued bad (Ok _) h = (refl, h)
+continued bad (Err _) h = h
+
+unfoldable pub take_while : (Node → Bool) → List Node → List Node
+take_while keep [] = []
+take_while keep (v ∷ vs) = cond (keep v) (v ∷ take_while keep vs) []
+
+whole : (vs : List Node) → take_while (λ _. true) vs ≡ vs
+unfolding take_while
+whole [] = refl
+whole (v ∷ vs) = ap (λ rest. v ∷ rest) (whole vs)
+
+advance : (keep bad : Bool) (step : Step) → Response keep bad step →
+    (later : Bool) (out : Out) → Outcome later out →
+    Outcome (cond keep (bad || later) false) (next step out)
+advance false _ step stop _ out _ = subst (λ q. Outcome false (next q out)) (sym stop) refl
+advance true bad (Ok more) h later out tail =
+    subst (λ b. Outcome (bad || later) (next (Ok b) out)) (sym h.0)
+      (subst (λ b. Outcome (b || later) out) (sym h.1) tail)
+advance true bad (Err (InvalidSyntax _)) h later _ _ = grind only h
+advance true _ (Err _) h _ _ _ = absurd h
+
+mod _ (a : Tree) where
+  ordered : (visit : Id → Step) (keep bad : Node → Bool) →
+      ((x : Id) (v : Node) → Means a x v → Response (keep v) (bad v) (visit x)) →
+      (xs : List Id) (vs : List Node) → Paired a xs vs →
+      Outcome (any (take_while keep vs) bad) (scan visit xs)
+  unfolding Paired scan take_while any
+  ordered _ _ _ _ [] [] _ = refl
+  ordered _ _ _ _ [] (_ ∷ _) h = absurd h
+  ordered _ _ _ _ (_ ∷ _) [] h = absurd h
+  ordered visit keep bad point (x ∷ xs) (v ∷ vs) h =
+      let tail = ordered visit keep bad point xs vs h.1 in
+      let later = any (take_while keep vs) bad in
+      let eq : any (take_while keep (v ∷ vs)) bad ≡ cond (keep v) (bad v || later) false = grind in
+      subst (λ b. Outcome b (scan visit (x ∷ xs))) (sym eq)
+        (advance (keep v) (bad v) (visit x) (point x v h.0) later (scan visit xs) tail)
+
+abbrev pub start : List Node → ℕ
+start [] = 0
+start (v ∷ _) = cond (decoded.docstring v) 1 0
+
+mod _ (a : Tree) where
+  head : (xs : List Id) (vs : List Node) → Paired a xs vs →
+      skipped a (get_elem? xs 0) ≡ start vs
+  unfolding Paired
+  head [] [] _ = refl
+  head [] (_ ∷ _) h = absurd h
+  head (_ ∷ _) [] h = absurd h
+  head (x ∷ _) (v ∷ _) h = ap (λ b. cond b 1 0) (decoded.documentation a x v h.0)
+
+  pub first : (body : Ids) (ns : ast.Ast ast.many) → decoded.Sequence a body ns →
+      (skipped a (item_at a body 0) ≡ start (elements ns)) × (start (elements ns) ≤ body.len)
+  first body ns h =
+      let xs = available a body in
+      let vs = elements ns in
+      (ap (skipped a) (sym (imports.lookup a body 0)) ∙ head xs vs h.1,
+        grind only (limit vs, h.0, size a xs vs h.1))
+    where
+      limit : (vs : List Node) → start vs ≤ length vs
+      limit [] = grind
+      limit (_ ∷ _) = grind
+
+mod _ (s : List ℕ) where
+  abbrev unknown : Option Span → Bool
+  unknown None = false
+  unknown (Some name) = cond (accept s name true) false true
+
+  abbrev pub alias_bad : Node → Bool
+  alias_bad v = unknown (decoded.target v)
+
+  abbrev pub names_bad : Node → Bool
+  names_bad (ast.importFrom _ ns _ _) = any (elements ns) alias_bad
+  names_bad _ = false
+
+  abbrev pub is_future : Node → Bool
+  is_future (ast.importFrom m _ k _) = absolute s m (Some k)
+  is_future _ = false
+
+  abbrev pub prefix_bad : List Node → Bool
+  prefix_bad vs = any (take_while is_future vs) names_bad
+
+  abbrev pub bad : Node → Bool
+  bad (ast.moduleNode ns) = prefix_bad (drop (start (elements ns)) (elements ns))
+  bad _ = false
+
+  abbrev pub Invalid : Node → Type 0
+  Invalid v = bad v ≡ true
+
+  checked : (name : Option Span) → Outcome (unknown name) (imports.check s name)
+  checked None = refl
+  checked (Some _) = grind
+
+  mod _ (a : Tree) where
+    pub alias : (x : Id) (v : Node) → Means a x v →
+        Outcome (alias_bad v) (imports.alias s a x)
+    alias x v h = subst (λ n. Outcome (alias_bad v) (imports.check s n))
+        (sym (decoded.views a x v h).0) (checked (decoded.target v))
+
+    pub names_at : (l : Ids) (ns : ast.Ast ast.many) → decoded.Sequence a l ns → (i : ℕ) →
+        Outcome (any (drop i (elements ns)) alias_bad) (imports.run a l (imports.test s a) i)
+    names_at l ns h i =
+        let xs = available a l in
+        let vs = elements ns in
+        let all = ordered a (imports.test s a) (λ _. true) alias_bad
+            (λ x v p. continued (alias_bad v) (imports.alias s a x) (alias x v p))
+            (drop i xs) (drop i vs) (suffix a i xs vs h.1) in
+        subst (λ rest. Outcome (any rest alias_bad) (imports.run a l (imports.test s a) i))
+          (whole (drop i vs)) all
+
+    pub names : (l : Ids) (ns : ast.Ast ast.many) → decoded.Sequence a l ns →
+        Outcome (any (elements ns) alias_bad) (imports.aliases s a l)
+    names l ns h = names_at l ns h 0
+
+    select : (keep issue : Bool) (out : Out) → Outcome issue out →
+        Response keep issue (cond keep (resume out) (Ok false))
+    select false _ _ _ = refl
+    select true issue out h = continued issue out h
+
+    statement : (st : Stmt) (v : Node) → decoded.Statement a st v →
+        Response (is_future v) (names_bad v) (imports.statement s a st)
+    statement (rt.check-StmtView.FromImport m l (Some k)) (ast.importFrom x ns level _) h =
+        let issue = any (elements ns) alias_bad in
+        let equal : absolute s m (Some k) ≡ absolute s x (Some level) = grind only (h.0, h.1) in
+        subst (λ keep. Response keep issue (cond (absolute s m (Some k))
+          (resume (imports.aliases s a l)) (Ok false))) equal
+          (select (absolute s m (Some k)) issue (imports.aliases s a l) (names l ns h.2))
+    statement (rt.check-StmtView.FromImport _ _ _) _ h = absurd h
+    statement (rt.check-StmtView.Expression _) (ast.expr _ _) _ = refl
+    statement (rt.check-StmtView.Expression _) _ h = absurd h
+    statement rt.check-StmtView.Other (ast.importFrom _ _ _ _) h = absurd h
+    statement rt.check-StmtView.Other _ _ = refl
+
+    pub visit : (x : Id) (v : Node) → Means a x v →
+        Response (is_future v) (names_bad v) (imports.visit s a x)
+    visit x v h = statement (stmt_seen (node_at a x)) v (decoded.views a x v h).2
+
+    pub prefix : (body : Ids) (ns : ast.Ast ast.many) → decoded.Sequence a body ns → (i : ℕ) →
+        Outcome (prefix_bad (drop i (elements ns))) (imports.prefix s a body i)
+    prefix body ns h i =
+        let xs = available a body in
+        let vs = elements ns in
+        ordered a (imports.visit s a) is_future names_bad visit (drop i xs) (drop i vs)
+          (suffix a i xs vs h.1)
+
+    inspect : (body : Option Ids) (v : Node) → decoded.Body a body v →
+        Outcome (bad v) (imports.inspect s a body)
+    inspect (Some l) (ast.moduleNode ns) h =
+        let offset = first a l ns h in
+        subst (λ i. Outcome (prefix_bad (drop i (elements ns))) (imports.inspect s a (Some l)))
+          offset.0 (prefix l ns h (skipped a (item_at a l 0)))
+    inspect (Some _) _ h = absurd h
+    inspect None (ast.moduleNode _) h = absurd h
+    inspect None _ _ = refl
+
+    pub complete : (v : Node) → Means a a.root v → Verdict (Invalid v) (imports.result s a)
+    complete v h = verdict (bad v) (imports.result s a)
+        (inspect (body_seen (node_at a a.root)) v (decoded.views a a.root v h).1)

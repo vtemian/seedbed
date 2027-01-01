@@ -38,6 +38,7 @@ pub mod ConversionCheck
 pub mod ConversionCheckExamples
 pub mod ConversionExamples
 pub mod Declaration
+pub mod DecodedViews
 pub mod DefinitionActions
 pub mod DefinitionResults
 pub mod DefinitionShapes
@@ -85,6 +86,8 @@ pub mod FragmentResults
 pub mod FragmentShapes
 pub mod Future
 pub mod FutureBuffer
+pub mod FutureFeature
+pub mod FutureFeatureExamples
 pub mod FutureImports
 pub mod FutureSpelling
 pub mod FutureText

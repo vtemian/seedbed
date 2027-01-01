@@ -1,0 +1,87 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.FutureImports as imports
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span, InvalidSyntax
+from Rattle.seedbed_python.specs.ArenaRead use meaning as descend, each
+from Rattle.seedbed_python.specs.ArenaInversion use Paired
+from Rattle.seedbed_python.specs.Ast use Node, children, elements, cons, nil
+from Rattle.seedbed_python.specs.DecodedViews use Sequence
+from Rattle.seedbed_python.specs.FutureFeature use bad, Invalid, complete, names_at, take_while, alias_bad
+from Rattle.seedbed_python.specs.Keywords use codes
+from RattleGenerated.Prelude use List, Some, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, any, all
+from native.List use drop
+
+abbrev key : ℕ → Id
+key i = record { field-0 = i }
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev names : rt.tree-NodeList
+names = record { start = 2; len = 2 }
+
+abbrev renamed : Span → Span → Raw
+renamed x y = record {
+    kind = rt.tree-NodeKind.Alias (record { name = x; asname = Some y });
+    range = span x.start y.end
+}
+
+abbrev file : rt.tree-LiteralKind → Tree
+file k = record {
+    nodes = [
+        record { kind = rt.Mod (rt.tree-Mod.Module (record { start = 0; len = 2 })
+            (record { start = 0; len = 0 })); range = span 0 56 },
+        record { kind = rt.Stmt (rt.tree-Stmt.Expr (key 2)); range = span 0 4 },
+        record { kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant
+            (record { kind = k; range = span 0 4 }) None); range = span 0 4 },
+        record { kind = rt.Stmt (rt.tree-Stmt.ImportFrom (Some (span 10 20)) names (Some 0)); range = span 5 56 },
+        renamed (span 28 29) (span 33 41), renamed (span 43 51) (span 55 56)
+    ];
+    lists = [ key 1, key 3, key 4, key 5 ]; root = key 0;
+    identifiers = []; optional_lists = []; cmp_operators = []
+}
+
+abbrev aliases : ast.Ast ast.many
+aliases = cons (ast.importAlias (span 28 29) (Some (span 33 41)) (span 28 41))
+    (cons (ast.importAlias (span 43 51) (Some (span 55 56)) (span 43 56)) nil)
+
+abbrev tree : ast.Constant → Node
+tree k = ast.moduleNode (cons (ast.expr (ast.constant k (span 0 4)) (span 0 4))
+    (cons (ast.importFrom (Some (span 10 20)) aliases 0 (span 5 56)) nil))
+
+abbrev text : List ℕ
+text = codes "u'd'\nfrom __future__ import x as division, division as x"
+
+abbrev binary : List ℕ
+binary = codes "b'd'\nfrom __future__ import x as division, division as x"
+
+pub docstring : Invalid text (tree ast.string) ×
+    imports.result text (file rt.tree-LiteralKind.Str) ≡ Err (InvalidSyntax 28)
+unfolding descend each children imports.scan all
+docstring =
+    let proof = complete text (file rt.tree-LiteralKind.Str) (tree ast.string) (3, refl) in
+    (proof.1 (InvalidSyntax 28) refl, refl)
+
+pub stop : ¬ Invalid binary (tree ast.bytes) ×
+    imports.result binary (file rt.tree-LiteralKind.Bytes) ≡ Ok tt
+unfolding descend each children imports.scan all
+stop =
+    let proof = complete binary (file rt.tree-LiteralKind.Bytes) (tree ast.bytes) (3, refl) in
+    (proof.0.0.0 refl, refl)
+
+pub suffixes :
+    any (elements aliases) (alias_bad text) ≡ true ×
+    any (drop 1 (elements aliases)) (alias_bad text) ≡ false ×
+    any (drop 3 (elements aliases)) (alias_bad text) ≡ false
+unfolding Paired elements descend imports.scan all
+suffixes =
+    let a = file rt.tree-LiteralKind.Str in
+    let h : Sequence a names aliases = (refl, ((1, refl), ((1, refl), tt))) in
+    let from = names_at text a names aliases h in
+    (from 0, from 1, from 3)
+
+pub decisions : bad text (tree ast.string) ≡ true × bad binary (tree ast.bytes) ≡ false
+unfolding elements take_while any all
+decisions = (refl, refl)
