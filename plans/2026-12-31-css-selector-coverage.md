@@ -51,7 +51,8 @@ the first bare name, including any escape terminator. It reports an
 unknown prefix at that token and invalid syntax at the current token.
 The enclosing grammar checks completion at the closing boundary.
 
-`selector_step` tracks one complex selector from `Start` or `Relative`.
+`selector_step` tracks the token position within a selector from
+`Start` or `Relative`.
 A comment preserves the current position. Actual whitespace after a
 compound permits a descendant or an explicit combinator. A bar after a
 type name starts a possible namespace qualification or column combinator.
@@ -72,5 +73,7 @@ Any invalid position reports the current token.
 
 ## Open
 
-Pseudo rules, nesting restrictions, functional
-arguments, list recovery and whole-input validation remain open.
+Enclosing selector productions remain open. These include compound,
+pseudo-compound, complex and relative selectors and their lists.
+The enclosing validator still needs pseudo rules, nesting restrictions,
+functional arguments, list recovery and whole-input validation.
