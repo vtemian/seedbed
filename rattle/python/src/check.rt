@@ -35,6 +35,8 @@ ghost { use Rattle.seedbed_python.specs.EscapeToken as escape_token };
 ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
+ghost { use Rattle.seedbed_python.specs.FutureBuffer as future_buffer };
+ghost { use Rattle.seedbed_python.specs.FutureSpelling as future_spelling };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
@@ -1198,6 +1200,7 @@ fn is_future_feature(source: &[u8], name: TextRange) -> bool
 #[total]
 fn future_name(source: &[u8], name: TextRange) -> Vec<u8>
     ensures { length result ≤ 17 }
+    ensures normalized { result ≡ future_buffer.normalize source.now name }
 {
     let mut text = Vec::new();
     let mut pos = name.start;
@@ -1218,6 +1221,7 @@ fn future_name(source: &[u8], name: TextRange) -> Vec<u8>
 #[total]
 fn future_spelling(source: &[u8], name: TextRange, feature: bool) -> bool
     ensures { (result ≡ true) ↔ future.Spelling source.now name feature }
+    ensures decision { result ≡ future_spelling.spell source.now name feature }
 {
     if feature {
         is_future_feature(source, name)
@@ -1232,6 +1236,7 @@ fn future_matches(source: &[u8], name: TextRange, feature: bool) -> bool
         future.AsciiSpan source.now name.start name.end →
             ((result ≡ true) ↔ future.Spelling source.now name feature)
     }
+    ensures decision { result ≡ future_spelling.accept source.now name feature }
 {
     if all_ascii(source, name.start, name.end) {
         return future_spelling(source, name, feature);
@@ -1249,6 +1254,7 @@ fn feature_name_ok(source: &[u8], name: TextRange) -> bool
     ensures {
         future.AsciiSpan source.now name.start name.end → ((result ≡ true) ↔ future.Feature source.now name)
     }
+    ensures decision { result ≡ future_spelling.accept source.now name true }
 {
     future_matches(source, name, true)
 }
@@ -1493,6 +1499,7 @@ fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>
           | None ↦ ¬ (result ≡ true)
         ]
     }
+    ensures decision { result ≡ future_spelling.absolute source.now «module» level }
 {
     match (module, level) {
         (Some(name), Some(0)) => future_matches(source, name, false),

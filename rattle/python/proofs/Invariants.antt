@@ -26,6 +26,7 @@ use Rattle.seedbed_python.specs.PlainSource as plain_source
 use Rattle.seedbed_python.specs.FieldToken as field_token
 use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.FieldStream as field_stream
+use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -229,7 +230,8 @@ check-check_escapes = record {
 
 abbrev pub check-future_name {𝓁} : parser_frames.check-future_name-given {𝓁, _}
 check-future_name = record {
-  loop-pos = λ now. length now.text ≤ 17;
+  loop-pos = λ now. length now.text ≤ 17 ×
+      future_buffer.Walk now.source.now now.args.name now.pos now.text;
   loop-pos-measure = λ now. now.args.name.end - now.pos;
 }
 

@@ -1,0 +1,93 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.FutureText use Letter, letter
+from Rattle.seedbed_python.specs.Keywords use codes
+from RattleGenerated.Prelude use
+    Bool, List, ℕ, cond, eqb, ltb, leb, length, true, false, refl,
+    ◌≡◌, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.List use [], ◌∷◌, ◌++◌
+from std.Path use ap, sym, ◌∙◌
+
+abbrev pub fits : ℕ → ℕ → List ℕ → Letter → Bool
+fits end pos xs z = ltb 0 z.1 && leb z.1 (end - pos) && ltb (length xs) 16
+
+abbrev pub write : List ℕ → Letter → List ℕ
+write xs z = cond (eqb z.2 0) (xs ++ [ z.0 ]) ((xs ++ [ z.0 ]) ++ [ z.2 ])
+
+mod _ (s : List ℕ) (end : ℕ) where
+  unfoldable pub tail : ℕ → ℕ → List ℕ → List ℕ
+  tail zero _ xs = xs
+  tail (suc n) i xs =
+      let z = letter s i in
+      cond (ltb i end) (cond (fits end i xs z) (tail n (i + z.1) (write xs z)) []) xs
+
+  abbrev pub Outcome : ℕ → List ℕ → List ℕ → Type 0
+  Outcome i xs out = (n : ℕ) → end - i ≤ n → tail n i xs ≡ out
+
+  pub finished : (i : ℕ) (xs : List ℕ) → end ≤ i → Outcome i xs xs
+  unfolding tail
+  finished i xs past zero _ = refl
+  finished i xs past (suc n) _ = grind only past
+
+  mod _ (i : ℕ) (xs : List ℕ) (before : i < end) (z : Letter) (read : z ≡ letter s i) where
+    step : (n : ℕ) → tail (suc n) i xs ≡ cond (fits end i xs z) (tail n (i + z.1) (write xs z)) []
+    unfolding tail
+    step n = grind only (read, before)
+
+    pub invalid : fits end i xs z ≡ false → Outcome i xs []
+    invalid bad zero enough = absurd (grind only (before, enough))
+    invalid bad (suc n) _ = grind only (step n, bad)
+
+    pub previous : (j : ℕ) (ys out : List ℕ) → fits end i xs z ≡ true →
+        j ≡ i + z.1 → ys ≡ write xs z → Outcome j ys out → Outcome i xs out
+    previous j ys out ok inc wrote rest zero enough = absurd (grind only (before, enough))
+    previous j ys out ok inc wrote rest (suc n) enough =
+        let done = rest n (grind only (ok, inc, enough)) in
+        grind only (step n, ok, inc, wrote, done)
+
+mod _ (s : List ℕ) (name : Span) where
+  abbrev pub normalize : List ℕ
+  normalize = tail s name.end (name.end - name.start) name.start []
+
+  abbrev pub Walk : ℕ → List ℕ → Type 0
+  Walk pos xs = (out : List ℕ) → Outcome s name.end pos xs out → out ≡ normalize
+
+  pub begin : (xs : List ℕ) → xs ≡ [] → Walk name.start xs
+  begin xs empty out h = sym (h (name.end - name.start) grind) ∙ ap (tail s name.end (name.end - name.start) name.start) empty
+
+  mod _ (i : ℕ) (xs : List ℕ) (h : Walk i xs) where
+    pub done : name.end ≤ i → xs ≡ normalize
+    done past = h xs (finished s name.end i xs past)
+
+    mod _ (before : i < name.end) (z : Letter) (read : z ≡ letter s i) where
+      pub failed : fits name.end i xs z ≡ false → [] ≡ normalize
+      failed bad = h [] (invalid s name.end i xs before z read bad)
+
+      pub more : (j : ℕ) (ys : List ℕ) → fits name.end i xs z ≡ true →
+          j ≡ i + z.1 → ys ≡ write xs z → Walk j ys
+      more j ys ok inc wrote out rest =
+          h out (previous s name.end i xs before z read j ys out ok inc wrote rest)
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev iv : List ℕ
+iv = [ 0xe2, 0x85, 0xb3 ]
+
+abbrev expanded : List ℕ
+expanded = codes "absolute_import" ++ iv
+
+pub limits :
+    normalize (codes "unicode_literals") (span 0 16) ≡ codes "unicode_literals" ×
+    normalize (codes "unicode_literalsx") (span 0 17) ≡ [] ×
+    normalize expanded (span 0 18) ≡ codes "absolute_importiv" ×
+    normalize (expanded ++ [ 120 ]) (span 0 19) ≡ []
+unfolding tail
+limits = (refl, refl, refl, refl)
+
+pub ranges :
+    normalize ([ 32, 100 ] ++ iv ++ codes "ision") (span 1 10) ≡ codes "division" ×
+    normalize ([ 100 ] ++ iv) (span 0 3) ≡ [] × normalize [ 0xe2, 0x85 ] (span 0 2) ≡ [ 0xe2, 0x85 ] ×
+    normalize [ 90 ] (span 1 2) ≡ [ 0 ] × normalize [ 90 ] (span 2 0) ≡ []
+unfolding tail
+ranges = (refl, refl, refl, refl, refl)

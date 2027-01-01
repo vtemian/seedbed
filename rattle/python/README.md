@@ -240,6 +240,20 @@ character expands to `iv`, `vi` or `st`. The [examples](specs/FutureTextExamples
 cover all 246 additional single-letter mappings, the four characters that
 expand to two letters, truncated input and reads at EOF.
 
+The [name buffer proof](specs/FutureBuffer.antt) connects `future_name`
+to a scan that spends at most one step per input byte. It checks the
+16-byte limit before each character. A final two-letter expansion can
+therefore leave 17 bytes. Any further character makes the result empty.
+The scan also returns an empty buffer if a decoded character crosses the
+end of the requested range.
+
+[FutureSpelling](specs/FutureSpelling.antt) proves the exact decisions
+of `future_spelling`, `future_matches`, `feature_name_ok` and `is_future_module`.
+ASCII names use the original source range. Other names use the entire
+normalized buffer. Only an explicit level of zero and the name `__future__`
+identify the module. Examples check Unicode expansions, case sensitivity,
+missing and relative import levels, reversed spans and reads past EOF.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
@@ -1408,8 +1422,8 @@ The future-import and complex-key scans are also total. The contracts
 give the exact kind, source range, starting offset and list element
 lookups, including their results outside the tree. `specs/Future.antt`
 fixes the ten feature spellings and the level-zero module name
-`__future__`. The direct contracts cover ASCII decisions and bound the
-buffer for normalized names. The imaginary-number
+`__future__`. The direct contracts cover both ASCII and normalized names
+and bound the normalization buffer. The imaginary-number
 test checks the bounds and the final `j` or `J`. These proofs cover the
 predicates used by the scans. They leave the choice of which statements
 and patterns to visit open.

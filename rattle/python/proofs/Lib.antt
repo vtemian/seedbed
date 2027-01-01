@@ -22,6 +22,8 @@ use Rattle.seedbed_python.specs.ConstantMatch as constant_match
 use Rattle.seedbed_python.specs.PlainSource as plain_source
 use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.FieldStream as field_stream
+use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
+use Rattle.seedbed_python.specs.FutureSpelling as future_spelling
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
@@ -223,6 +225,10 @@ from Rattle.seedbed_python.crate.needs use
     check-no_escape-loop-pos-init-goal, check-no_escape-loop-pos-preserved-goal,
     check-no_escape-returns-then-sub-lt32-clause-fast-goal, check-no_escape-returns-clause-fast-goal,
     check-scan_escapes-loop-pos-init-goal, check-scan_escapes-loop-pos-preserved-goal,
+    check-future_name-loop-pos-init-goal, check-future_name-loop-pos-preserved-goal,
+    check-future_name-returns-then-len-ge16-clause-normalized-goal, check-future_name-returns-clause-normalized-goal,
+    check-future_spelling-returns-clause-decision-goal,
+    check-future_matches-returns-then-all_ascii-clause-decision-goal, check-future_matches-returns-clause-decision-goal,
     check-scan_escapes-returns-then-no_escape-clause-scanned-goal,
     check-scan_escapes-returns-in-Invalid-clause-scanned-goal, check-scan_escapes-returns-clause-scanned-goal,
     check-string_escapes-returns-then-quote_at-end-clause-literal-goal, check-string_escapes-returns-clause-literal-goal,
@@ -758,6 +764,47 @@ check-no_escape-returns-clause-fast known =
     escape_range.done known.args.source.now known.args.start known.args.end
         known.loop-pos.pos known.loop-pos.clean known.loop-pos.invariant.2
         (grind default_tactic) known.loop-pos.invariant.1
+
+pub check-future_name-loop-pos-init {𝓁} : check-future_name-loop-pos-init-goal {𝓁}
+check-future_name-loop-pos-init known =
+    (grind default_tactic, future_buffer.begin known.args.source.now known.args.name
+        known.new-text.result (grind default_tactic))
+
+pub check-future_name-loop-pos-preserved {𝓁} : check-future_name-loop-pos-preserved-goal {𝓁}
+check-future_name-loop-pos-preserved known =
+    (grind default_tactic,
+     future_buffer.more known.args.source.now known.args.name
+        known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1
+        known.loop-pos-test.is known.future_letter-letter.result known.future_letter-letter.ensures.exact
+        known.pos.result known.if-letter-ne0.text
+        (grind default_tactic) known.pos.is (grind default_tactic))
+
+pub check-future_name-returns-then-len-ge16-clause-normalized {𝓁} :
+    check-future_name-returns-then-len-ge16-clause-normalized-goal {𝓁}
+check-future_name-returns-then-len-ge16-clause-normalized known =
+    let failed = future_buffer.failed known.args.source.now known.args.name
+        known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1
+        known.loop-pos-test.is known.future_letter-letter.result known.future_letter-letter.ensures.exact
+        (grind default_tactic) in
+    grind (default_tactic, failed)
+
+pub check-future_name-returns-clause-normalized {𝓁} : check-future_name-returns-clause-normalized-goal {𝓁}
+check-future_name-returns-clause-normalized known =
+    future_buffer.done known.args.source.now known.args.name
+        known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1 (grind default_tactic)
+
+pub check-future_spelling-returns-clause-decision {𝓁} : check-future_spelling-returns-clause-decision-goal {𝓁}
+check-future_spelling-returns-clause-decision known =
+    grind (default_tactic, future_spelling.spell_iff known.args.source.now known.args.name known.args.feature)
+
+pub check-future_matches-returns-then-all_ascii-clause-decision {𝓁} :
+    check-future_matches-returns-then-all_ascii-clause-decision-goal {𝓁}
+check-future_matches-returns-then-all_ascii-clause-decision known =
+    grind (default_tactic, future_spelling.ascii_iff known.args.source.now known.args.name)
+
+pub check-future_matches-returns-clause-decision {𝓁} : check-future_matches-returns-clause-decision-goal {𝓁}
+check-future_matches-returns-clause-decision known =
+    grind (with_elements, future_spelling.ascii_iff known.args.source.now known.args.name)
 
 pub check-scan_escapes-loop-pos-init {𝓁} : check-scan_escapes-loop-pos-init-goal {𝓁}
 check-scan_escapes-loop-pos-init known =

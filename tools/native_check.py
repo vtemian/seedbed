@@ -477,21 +477,21 @@ def future_names(target, paths):
     module = "from Rattle.seedbed_python.specs.FutureName use"
     args = ("source.now", "name")
     inputs = "known.args.source.now known.args.name"
-    state = "known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1"
+    state = "known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.2"
     letter = "known.future_letter-letter"
     read = f"known.loop-pos-test.is {letter}.result {letter}.ensures.model"
-    bound = "length now.text ≤ 17"
-    loop_steps(target, "future_name",
-               (bound + ";", bound + " ×\n      WalkName now.source.now now.args.name now.pos now.text;"),
-               (f"{module} Walk as WalkName", f"{module} begin_name, more_name"),
-               (("loop-pos-init", f"(grind default_tactic, begin_name {inputs} known.new-text.result (grind default_tactic))"),
-                ("loop-pos-preserved", f"""(grind default_tactic,
-        more_name {inputs} {state}
-            {read} known.pos.result known.if-letter-ne0.text
-            (grind default_tactic) (grind default_tactic) (grind default_tactic) known.pos.is)""")))
+    now = "now.source.now now.args.name now.pos now.text"
+    native = f"future_buffer.Walk {now}"
+    loop_steps(target, "future_name", (f"{native};", f"{native} ×\n      WalkName {now};"),
+               (f"{module} Walk as WalkName", f"{module} begin_name, more_name"), ())
+    begin = f"begin_name {inputs} known.new-text.result (grind default_tactic)"
+    more = f"""more_name {inputs} {state}
+        {read} known.pos.result known.if-letter-ne0.text
+        (grind default_tactic) (grind default_tactic) (grind default_tactic) known.pos.is"""
+    append_loop_steps(target, "check-future_name-loop-pos", (("init", begin), ("preserved", more)))
     paths(target, "check", "future_name", "fn future_name(source: &[u8], name: TextRange) -> Vec<u8>",
           "FutureName", "Normalized", "end_name", ("-then-len-ge16",), args,
-          witnesses=("loop-pos.pos", "loop-pos.text", "loop-pos.invariant.1"), evidence={
+          witnesses=("loop-pos.pos", "loop-pos.text", "loop-pos.invariant.2"), evidence={
               "-then-len-ge16": f"""(inr (known.loop-pos-test.is, {letter}.result,
         {letter}.ensures.model, grind default_tactic, grind default_tactic))""",
               "": "(inl (grind default_tactic, refl))",
