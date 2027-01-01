@@ -14,6 +14,7 @@ import Proofs.CSS.Parser
 import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Selector.Attribute
 import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Pseudo
 import Proofs.CSS.Storage
@@ -81,6 +82,16 @@ theorem coverage.namespace_bound : ∀ (src : Slice U8) (p stop : Usize) (names 
       Spec.CSS.Selector.namespaceBound (specSource src) p.val stop.val
         (names.val.map selectors.namespace.specName) ⦄ :=
   @selectors.namespace.namespace_bound_spec
+
+theorem coverage.attribute_step : ∀ (src : Slice U8) (a : selectors.attribute.CssAttribute) (t : token.Token),
+    selectors.attribute.attribute_step src a t ⦃ r => selectors.attribute.specAttribute r =
+      Spec.CSS.Selector.attributeStep (specSource src) (selectors.attribute.specAttribute a) (specToken t) ⦄ :=
+  @selectors.attribute.attribute_step_spec
+
+theorem coverage.attribute_complete : ∀ (a : selectors.attribute.CssAttribute),
+    selectors.attribute.attribute_complete a ⦃ r => r =
+      Spec.CSS.Selector.attributeComplete (selectors.attribute.specAttribute a) ⦄ :=
+  @selectors.attribute.attribute_complete_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -192,6 +203,10 @@ run_cmd do
         `Proofs.CSS.Selector.Pseudo, ``coverage.pseudo_role),
       (``selectors.namespace.namespace_bound, ``Spec.CSS.Selector.namespaceBound,
         `Spec.CSS.Selector.Namespace, `Proofs.CSS.Selector.Namespace, ``coverage.namespace_bound),
+      (``selectors.attribute.attribute_step, ``Spec.CSS.Selector.attributeStep,
+        `Spec.CSS.Selector.Attribute, `Proofs.CSS.Selector.Attribute, ``coverage.attribute_step),
+      (``selectors.attribute.attribute_complete, ``Spec.CSS.Selector.attributeComplete,
+        `Spec.CSS.Selector.Attribute, `Proofs.CSS.Selector.Attribute, ``coverage.attribute_complete),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
