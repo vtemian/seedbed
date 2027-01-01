@@ -3198,6 +3198,121 @@ def selectors.attribute.attribute_complete
   | selectors.attribute.CssAttribute.Done => ok true
   | selectors.attribute.CssAttribute.Invalid => ok false
 
+/-- [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorIssue}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:9-4:14
+    Visibility: public -/
+def selectors.check.CssSelectorIssue.Insts.CoreCloneClone.clone
+  (self : selectors.check.CssSelectorIssue) :
+  Result selectors.check.CssSelectorIssue
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:9-4:14 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreCloneClone : core.clone.Clone
+  selectors.check.CssSelectorIssue := {
+  clone := selectors.check.CssSelectorIssue.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::Copy for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:16-4:20 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.check.CssSelectorIssue := {
+  cloneInst := selectors.check.CssSelectorIssue.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::check::{impl core::cmp::PartialEq<seedbed_css::selectors::check::CssSelectorIssue> for seedbed_css::selectors::check::CssSelectorIssue}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue.eq
+  (self : selectors.check.CssSelectorIssue)
+  (other : selectors.check.CssSelectorIssue) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::cmp::PartialEq<seedbed_css::selectors::check::CssSelectorIssue> for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue :
+  core.cmp.PartialEq selectors.check.CssSelectorIssue
+  selectors.check.CssSelectorIssue := {
+  eq :=
+    selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue.eq
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.check.CssSelectorIssue := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::cmp::Eq for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.check.CssSelectorIssue.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.check.CssSelectorIssue := {
+  partialEqInst :=
+    selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.check.CssSelectorIssue.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorDiagnostic}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 10:9-10:14
+    Visibility: public -/
+def selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone.clone
+  (self : selectors.check.CssSelectorDiagnostic) :
+  Result selectors.check.CssSelectorDiagnostic
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorDiagnostic}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 10:9-10:14 -/
+@[reducible]
+def selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone :
+  core.clone.Clone selectors.check.CssSelectorDiagnostic := {
+  clone := selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::Copy for seedbed_css::selectors::check::CssSelectorDiagnostic}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 10:16-10:20 -/
+@[reducible]
+def selectors.check.CssSelectorDiagnostic.Insts.CoreMarkerCopy :
+  core.marker.Copy selectors.check.CssSelectorDiagnostic := {
+  cloneInst := selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssAttributeCursor}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 16:9-16:14
+    Visibility: public -/
+def selectors.check.CssAttributeCursor.Insts.CoreCloneClone.clone
+  (self : selectors.check.CssAttributeCursor) :
+  Result selectors.check.CssAttributeCursor
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssAttributeCursor}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 16:9-16:14 -/
+@[reducible]
+def selectors.check.CssAttributeCursor.Insts.CoreCloneClone : core.clone.Clone
+  selectors.check.CssAttributeCursor := {
+  clone := selectors.check.CssAttributeCursor.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::Copy for seedbed_css::selectors::check::CssAttributeCursor}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 16:16-16:20 -/
+@[reducible]
+def selectors.check.CssAttributeCursor.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.check.CssAttributeCursor := {
+  cloneInst := selectors.check.CssAttributeCursor.Insts.CoreCloneClone
+}
+
 /-- [seedbed_css::selectors::namespace::same_name]: loop 0:
     Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 7:4-21:1 -/
 @[rust_loop]
@@ -3269,6 +3384,85 @@ def selectors.namespace.namespace_bound
   if start >= stop
   then ok false
   else selectors.namespace.namespace_bound_loop source start stop names 0#usize
+
+/-- [seedbed_css::selectors::check::advance_attribute]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 22:0-50:1
+    Visibility: public -/
+def selectors.check.advance_attribute
+  (source : Slice Std.U8) (names : Slice (alloc.vec.Vec Std.U32))
+  (cursor : selectors.check.CssAttributeCursor) (t : token.Token) :
+  Result (core.result.Result selectors.check.CssAttributeCursor
+    selectors.check.CssSelectorDiagnostic)
+  := do
+  let next ← selectors.attribute.attribute_step source cursor.phase t
+  let b ←
+    selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq next
+      selectors.attribute.CssAttribute.Invalid
+  if b
+  then
+    ok (core.result.Result.Err
+      { issue := selectors.check.CssSelectorIssue.InvalidAttribute, token := t
+      })
+  else
+    let b1 ←
+      selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+        cursor.phase selectors.attribute.CssAttribute.Bar
+    if b1
+    then
+      let b2 ←
+        selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+          next selectors.attribute.CssAttribute.After
+      if b2
+      then
+        let b3 ←
+          selectors.namespace.namespace_bound source cursor.saved.start
+            cursor.saved.stop names
+        if b3
+        then
+          let b4 ←
+            selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+              cursor.phase selectors.attribute.CssAttribute.Start
+          let first ←
+            if b4
+            then
+              selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+                next selectors.attribute.CssAttribute.Bare
+            else ok false
+          if first
+          then ok (core.result.Result.Ok { phase := next, saved := t })
+          else ok (core.result.Result.Ok { cursor with phase := next })
+        else
+          ok (core.result.Result.Err
+            {
+              issue := selectors.check.CssSelectorIssue.UnknownNamespace,
+              token := cursor.saved
+            })
+      else
+        let b3 ←
+          selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+            cursor.phase selectors.attribute.CssAttribute.Start
+        let first ←
+          if b3
+          then
+            selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+              next selectors.attribute.CssAttribute.Bare
+          else ok false
+        if first
+        then ok (core.result.Result.Ok { phase := next, saved := t })
+        else ok (core.result.Result.Ok { cursor with phase := next })
+    else
+      let b2 ←
+        selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+          cursor.phase selectors.attribute.CssAttribute.Start
+      let first ←
+        if b2
+        then
+          selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+            next selectors.attribute.CssAttribute.Bare
+        else ok false
+      if first
+      then ok (core.result.Result.Ok { phase := next, saved := t })
+      else ok (core.result.Result.Ok { cursor with phase := next })
 
 /-- [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}::clone]:
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14
@@ -3418,7 +3612,7 @@ def selectors.pseudos.PSEUDOS
     ]
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 13:0-22:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 15:0-24:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -3442,7 +3636,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 26:4-37:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 28:4-39:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -3466,7 +3660,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 24:0-37:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 26:0-39:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -3475,7 +3669,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 42:4-55:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 44:4-57:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -3501,7 +3695,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 39:0-55:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:0-57:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -3510,7 +3704,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 58:0-60:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 60:0-62:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :

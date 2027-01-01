@@ -179,6 +179,28 @@ inductive selectors.attribute.Symbol where
 | Matcher : selectors.attribute.Symbol
 | Other : selectors.attribute.Symbol
 
+/-- [seedbed_css::selectors::check::CssSelectorIssue]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 5:0-8:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.check.CssSelectorIssue where
+| InvalidAttribute : selectors.check.CssSelectorIssue
+| UnknownNamespace : selectors.check.CssSelectorIssue
+
+/-- [seedbed_css::selectors::check::CssSelectorDiagnostic]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 11:0-14:1
+    Visibility: public -/
+structure selectors.check.CssSelectorDiagnostic where
+  issue : selectors.check.CssSelectorIssue
+  token : token.Token
+
+/-- [seedbed_css::selectors::check::CssAttributeCursor]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 17:0-20:1
+    Visibility: public -/
+structure selectors.check.CssAttributeCursor where
+  phase : selectors.attribute.CssAttribute
+  saved : token.Token
+
 /-- [seedbed_css::selectors::pseudos::CssPseudo]
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1
     Visibility: public -/

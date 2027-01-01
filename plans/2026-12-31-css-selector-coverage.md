@@ -9,6 +9,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Name spans | `decode`, `folded`, `nameKey`, `pseudoRole` | `name_key`, `pseudo_role` | `folded_iff`, `name_key_spec`, `pseudo_role_spec`, `pseudo_role_exact` | All 77 names in lowercase, uppercase and escaped forms, added suffixes, truncated escapes, reversed spans and malformed UTF-8 |
 | Named namespaces | `sameName`, `namespaceBound` | `namespace_bound` | `namespaceBound_iff`, `same_name_spec`, `namespace_bound_spec` | Case, escapes, Unicode normalization, empty bindings, partial spans and malformed bytes |
 | Attribute contents | `attrSymbol`, `Attribute.shift`, `attributeStep`, `attributeComplete` | `attribute_step`, `attribute_complete` | `attribute_step_spec`, `attribute_complete_spec` | All six matchers, namespace bars, modifiers, comments, whitespace, invalid values and incomplete input |
+| Attribute binding and errors | `advanceAttribute` | `advance_attribute` | `advance_attribute_spec`, `advanceAttribute_origin`, `advanceAttribute_unknown` | Original byte ranges, escaped prefix, case mismatch, unbound prefix and matcher ambiguity |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -38,10 +39,16 @@ Fold `attribute_step` from `CssAttribute::Start` over the tokens between
 the brackets. Check `attribute_complete` at the end. A bar immediately
 after a bare name stays ambiguous until the next significant token.
 `Bar` to `Value` recognizes `|=`. The transition from `Bar` to `After`
-requires the enclosing selector to resolve the saved namespace prefix.
+requires resolution of the saved namespace prefix.
 The transition proof covers all 11 states and 10 input classes.
+
+For namespace checking, start `CssAttributeCursor` with phase `Start`
+and the opening bracket as the saved token. `advance_attribute` saves
+the first bare name, including any escape terminator. It reports an
+unknown prefix at that token and invalid syntax at the current token.
+The enclosing grammar checks completion at the closing boundary.
 
 ## Open
 
-Enclosing selector productions, namespace diagnostics, functional
+Enclosing selector productions, type selector namespaces, functional
 arguments, list recovery and whole-input validation remain open.

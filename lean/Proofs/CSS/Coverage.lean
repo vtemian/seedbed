@@ -15,6 +15,7 @@ import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
 import Proofs.CSS.Selector.Attribute
+import Proofs.CSS.Selector.AttributeCheck
 import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Pseudo
 import Proofs.CSS.Storage
@@ -92,6 +93,14 @@ theorem coverage.attribute_complete : ∀ (a : selectors.attribute.CssAttribute)
     selectors.attribute.attribute_complete a ⦃ r => r =
       Spec.CSS.Selector.attributeComplete (selectors.attribute.specAttribute a) ⦄ :=
   @selectors.attribute.attribute_complete_spec
+
+theorem coverage.advance_attribute : ∀ (src : Slice U8) (names : Slice (alloc.vec.Vec U32))
+    (a : selectors.check.CssAttributeCursor) (t : token.Token),
+    selectors.check.advance_attribute src names a t ⦃ r =>
+      selectors.check.specResult selectors.check.specCursor r =
+        Spec.CSS.Selector.advanceAttribute (specSource src) (names.val.map selectors.namespace.specName)
+          (selectors.check.specCursor a) (specToken t) ⦄ :=
+  @selectors.check.advance_attribute_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -207,6 +216,8 @@ run_cmd do
         `Spec.CSS.Selector.Attribute, `Proofs.CSS.Selector.Attribute, ``coverage.attribute_step),
       (``selectors.attribute.attribute_complete, ``Spec.CSS.Selector.attributeComplete,
         `Spec.CSS.Selector.Attribute, `Proofs.CSS.Selector.Attribute, ``coverage.attribute_complete),
+      (``selectors.check.advance_attribute, ``Spec.CSS.Selector.advanceAttribute,
+        `Spec.CSS.Selector.AttributeCheck, `Proofs.CSS.Selector.AttributeCheck, ``coverage.advance_attribute),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -257,6 +268,7 @@ run_cmd do
       ``Spec.CSS.Selector.folded_iff, ``Spec.CSS.Selector.pseudoRole_iff,
       ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
       ``Spec.CSS.Selector.namespaceBound_iff, ``selectors.namespace.same_name_spec,
+      ``Spec.CSS.Selector.advanceAttribute_origin, ``Spec.CSS.Selector.advanceAttribute_unknown,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
