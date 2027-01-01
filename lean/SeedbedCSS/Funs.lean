@@ -3464,6 +3464,419 @@ def selectors.check.advance_attribute
       then ok (core.result.Result.Ok { phase := next, saved := t })
       else ok (core.result.Result.Ok { cursor with phase := next })
 
+/-- [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::CssPosition}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:9-6:14
+    Visibility: public -/
+def selectors.position.CssPosition.Insts.CoreCloneClone.clone
+  (self : selectors.position.CssPosition) :
+  Result selectors.position.CssPosition
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::CssPosition}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:9-6:14 -/
+@[reducible]
+def selectors.position.CssPosition.Insts.CoreCloneClone : core.clone.Clone
+  selectors.position.CssPosition := {
+  clone := selectors.position.CssPosition.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::marker::Copy for seedbed_css::selectors::position::CssPosition}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:16-6:20 -/
+@[reducible]
+def selectors.position.CssPosition.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.position.CssPosition := {
+  cloneInst := selectors.position.CssPosition.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::position::{impl core::cmp::PartialEq<seedbed_css::selectors::position::CssPosition> for seedbed_css::selectors::position::CssPosition}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:22-6:31
+    Visibility: public -/
+def selectors.position.CssPosition.Insts.CoreCmpPartialEqCssPosition.eq
+  (self : selectors.position.CssPosition)
+  (other : selectors.position.CssPosition) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::cmp::PartialEq<seedbed_css::selectors::position::CssPosition> for seedbed_css::selectors::position::CssPosition}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:22-6:31 -/
+@[reducible]
+def selectors.position.CssPosition.Insts.CoreCmpPartialEqCssPosition :
+  core.cmp.PartialEq selectors.position.CssPosition
+  selectors.position.CssPosition := {
+  eq := selectors.position.CssPosition.Insts.CoreCmpPartialEqCssPosition.eq
+}
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::position::CssPosition}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:22-6:31 -/
+@[reducible]
+def selectors.position.CssPosition.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.position.CssPosition := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::cmp::Eq for seedbed_css::selectors::position::CssPosition}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:33-6:35 -/
+@[reducible]
+impl_def selectors.position.CssPosition.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.position.CssPosition := {
+  partialEqInst :=
+    selectors.position.CssPosition.Insts.CoreCmpPartialEqCssPosition
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.position.CssPosition.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::Atom}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 24:9-24:14
+    Visibility: public -/
+def selectors.position.Atom.Insts.CoreCloneClone.clone
+  (self : selectors.position.Atom) : Result selectors.position.Atom := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::Atom}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 24:9-24:14 -/
+@[reducible]
+def selectors.position.Atom.Insts.CoreCloneClone : core.clone.Clone
+  selectors.position.Atom := {
+  clone := selectors.position.Atom.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::position::{impl core::marker::Copy for seedbed_css::selectors::position::Atom}]
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 24:16-24:20 -/
+@[reducible]
+def selectors.position.Atom.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.position.Atom := {
+  cloneInst := selectors.position.Atom.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::position::delim]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 41:0-50:1 -/
+def selectors.position.delim
+  (c : Std.U32) : Result selectors.position.Atom := do
+  match c with
+  | 42#uscalar => ok selectors.position.Atom.Star
+  | 124#uscalar => ok selectors.position.Atom.Bar
+  | 46#uscalar => ok selectors.position.Atom.Dot
+  | 38#uscalar => ok selectors.position.Atom.Nesting
+  | 43#uscalar => ok selectors.position.Atom.Combinator
+  | 62#uscalar => ok selectors.position.Atom.Combinator
+  | 126#uscalar => ok selectors.position.Atom.Combinator
+  | _ => ok selectors.position.Atom.Other
+
+/-- [seedbed_css::selectors::position::atom]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 52:0-82:1 -/
+def selectors.position.atom
+  (source : Slice Std.U8) (t : token.Token) :
+  Result selectors.position.Atom
+  := do
+  match t.kind with
+  | token.CssKind.Bom => ok selectors.position.Atom.Skip
+  | token.CssKind.Whitespace => ok selectors.position.Atom.Space
+  | token.CssKind.Comment => ok selectors.position.Atom.Skip
+  | token.CssKind.Ident => ok selectors.position.Atom.Ident
+  | token.CssKind.Function => ok selectors.position.Atom.Function
+  | token.CssKind.AtKeyword => ok selectors.position.Atom.Other
+  | token.CssKind.Hash => ok selectors.position.Atom.Other
+  | token.CssKind.IdHash => ok selectors.position.Atom.Id
+  | token.CssKind.String => ok selectors.position.Atom.Other
+  | token.CssKind.BadString => ok selectors.position.Atom.Other
+  | token.CssKind.Url => ok selectors.position.Atom.Other
+  | token.CssKind.BadUrl => ok selectors.position.Atom.Other
+  | token.CssKind.Delim =>
+    let s ← identifier.peek source t.start
+    selectors.position.delim s.value
+  | token.CssKind.Number => ok selectors.position.Atom.Other
+  | token.CssKind.Percentage => ok selectors.position.Atom.Other
+  | token.CssKind.Dimension => ok selectors.position.Atom.Other
+  | token.CssKind.Cdo => ok selectors.position.Atom.Other
+  | token.CssKind.Cdc => ok selectors.position.Atom.Other
+  | token.CssKind.Colon => ok selectors.position.Atom.Colon
+  | token.CssKind.Semicolon => ok selectors.position.Atom.Other
+  | token.CssKind.Comma => ok selectors.position.Atom.Other
+  | token.CssKind.OpenParen => ok selectors.position.Atom.Other
+  | token.CssKind.CloseParen => ok selectors.position.Atom.Other
+  | token.CssKind.OpenBracket => ok selectors.position.Atom.Brackets
+  | token.CssKind.CloseBracket => ok selectors.position.Atom.Other
+  | token.CssKind.OpenBrace => ok selectors.position.Atom.Other
+  | token.CssKind.CloseBrace => ok selectors.position.Atom.Other
+  | token.CssKind.Eof => ok selectors.position.Atom.Other
+
+/-- [seedbed_css::selectors::position::leading]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 84:0-86:1 -/
+def selectors.position.leading
+  (p : selectors.position.CssPosition) : Result Bool := do
+  match p with
+  | selectors.position.CssPosition.Start => ok true
+  | selectors.position.CssPosition.Relative => ok true
+  | selectors.position.CssPosition.Gap => ok true
+  | selectors.position.CssPosition.TypeName => ok false
+  | selectors.position.CssPosition.Universal => ok false
+  | selectors.position.CssPosition.Compound => ok false
+  | selectors.position.CssPosition.Dot => ok false
+  | selectors.position.CssPosition.Colon => ok false
+  | selectors.position.CssPosition.DoubleColon => ok false
+  | selectors.position.CssPosition.LocalName => ok false
+  | selectors.position.CssPosition.Bar => ok false
+  | selectors.position.CssPosition.NamedBar => ok false
+  | selectors.position.CssPosition.Column => ok false
+  | selectors.position.CssPosition.Invalid => ok false
+
+/-- [seedbed_css::selectors::position::selector_complete]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 89:0-91:1
+    Visibility: public -/
+def selectors.position.selector_complete
+  (p : selectors.position.CssPosition) : Result Bool := do
+  match p with
+  | selectors.position.CssPosition.Start => ok false
+  | selectors.position.CssPosition.Relative => ok false
+  | selectors.position.CssPosition.Gap => ok true
+  | selectors.position.CssPosition.TypeName => ok true
+  | selectors.position.CssPosition.Universal => ok true
+  | selectors.position.CssPosition.Compound => ok true
+  | selectors.position.CssPosition.Dot => ok false
+  | selectors.position.CssPosition.Colon => ok false
+  | selectors.position.CssPosition.DoubleColon => ok false
+  | selectors.position.CssPosition.LocalName => ok false
+  | selectors.position.CssPosition.Bar => ok false
+  | selectors.position.CssPosition.NamedBar => ok false
+  | selectors.position.CssPosition.Column => ok false
+  | selectors.position.CssPosition.Invalid => ok false
+
+/-- [seedbed_css::selectors::position::bar]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 93:0-102:1 -/
+def selectors.position.bar
+  (p : selectors.position.CssPosition) :
+  Result selectors.position.CssPosition
+  := do
+  match p with
+  | selectors.position.CssPosition.Start =>
+    ok selectors.position.CssPosition.LocalName
+  | selectors.position.CssPosition.Relative =>
+    ok selectors.position.CssPosition.Bar
+  | selectors.position.CssPosition.Gap => ok selectors.position.CssPosition.Bar
+  | selectors.position.CssPosition.TypeName =>
+    ok selectors.position.CssPosition.NamedBar
+  | selectors.position.CssPosition.Universal =>
+    ok selectors.position.CssPosition.Bar
+  | selectors.position.CssPosition.Compound =>
+    ok selectors.position.CssPosition.Column
+  | selectors.position.CssPosition.Dot =>
+    ok selectors.position.CssPosition.Invalid
+  | selectors.position.CssPosition.Colon =>
+    ok selectors.position.CssPosition.Invalid
+  | selectors.position.CssPosition.DoubleColon =>
+    ok selectors.position.CssPosition.Invalid
+  | selectors.position.CssPosition.LocalName =>
+    ok selectors.position.CssPosition.Invalid
+  | selectors.position.CssPosition.Bar =>
+    ok selectors.position.CssPosition.Start
+  | selectors.position.CssPosition.NamedBar =>
+    ok selectors.position.CssPosition.Start
+  | selectors.position.CssPosition.Column =>
+    ok selectors.position.CssPosition.Start
+  | selectors.position.CssPosition.Invalid =>
+    ok selectors.position.CssPosition.Invalid
+
+/-- [seedbed_css::selectors::position::type_or_name]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 104:0-119:1 -/
+def selectors.position.type_or_name
+  (p : selectors.position.CssPosition) (s : selectors.position.Atom) :
+  Result selectors.position.CssPosition
+  := do
+  let b ← selectors.position.leading p
+  if b
+  then
+    let b1 ←
+      match s with
+      | selectors.position.Atom.Skip => ok false
+      | selectors.position.Atom.Space => ok false
+      | selectors.position.Atom.Ident => ok false
+      | selectors.position.Atom.Star => ok true
+      | selectors.position.Atom.Bar => ok false
+      | selectors.position.Atom.Dot => ok false
+      | selectors.position.Atom.Id => ok false
+      | selectors.position.Atom.Brackets => ok false
+      | selectors.position.Atom.Nesting => ok false
+      | selectors.position.Atom.Colon => ok false
+      | selectors.position.Atom.Function => ok false
+      | selectors.position.Atom.Combinator => ok false
+      | selectors.position.Atom.Other => ok false
+    if b1
+    then ok selectors.position.CssPosition.Universal
+    else ok selectors.position.CssPosition.TypeName
+  else
+    let b1 ←
+      match p with
+      | selectors.position.CssPosition.Start => ok false
+      | selectors.position.CssPosition.Relative => ok false
+      | selectors.position.CssPosition.Gap => ok false
+      | selectors.position.CssPosition.TypeName => ok false
+      | selectors.position.CssPosition.Universal => ok false
+      | selectors.position.CssPosition.Compound => ok false
+      | selectors.position.CssPosition.Dot => ok false
+      | selectors.position.CssPosition.Colon => ok false
+      | selectors.position.CssPosition.DoubleColon => ok false
+      | selectors.position.CssPosition.LocalName => ok true
+      | selectors.position.CssPosition.Bar => ok true
+      | selectors.position.CssPosition.NamedBar => ok true
+      | selectors.position.CssPosition.Column => ok false
+      | selectors.position.CssPosition.Invalid => ok false
+    if b1
+    then ok selectors.position.CssPosition.Compound
+    else
+      let b2 ←
+        match s with
+        | selectors.position.Atom.Skip => ok false
+        | selectors.position.Atom.Space => ok false
+        | selectors.position.Atom.Ident => ok true
+        | selectors.position.Atom.Star => ok false
+        | selectors.position.Atom.Bar => ok false
+        | selectors.position.Atom.Dot => ok false
+        | selectors.position.Atom.Id => ok false
+        | selectors.position.Atom.Brackets => ok false
+        | selectors.position.Atom.Nesting => ok false
+        | selectors.position.Atom.Colon => ok false
+        | selectors.position.Atom.Function => ok false
+        | selectors.position.Atom.Combinator => ok false
+        | selectors.position.Atom.Other => ok false
+      if b2
+      then
+        let b3 ←
+          match p with
+          | selectors.position.CssPosition.Start => ok false
+          | selectors.position.CssPosition.Relative => ok false
+          | selectors.position.CssPosition.Gap => ok false
+          | selectors.position.CssPosition.TypeName => ok false
+          | selectors.position.CssPosition.Universal => ok false
+          | selectors.position.CssPosition.Compound => ok false
+          | selectors.position.CssPosition.Dot => ok true
+          | selectors.position.CssPosition.Colon => ok true
+          | selectors.position.CssPosition.DoubleColon => ok true
+          | selectors.position.CssPosition.LocalName => ok false
+          | selectors.position.CssPosition.Bar => ok false
+          | selectors.position.CssPosition.NamedBar => ok false
+          | selectors.position.CssPosition.Column => ok false
+          | selectors.position.CssPosition.Invalid => ok false
+        if b3
+        then ok selectors.position.CssPosition.Compound
+        else ok selectors.position.CssPosition.Invalid
+      else ok selectors.position.CssPosition.Invalid
+
+/-- [seedbed_css::selectors::position::require]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 121:0-123:1 -/
+def selectors.position.require
+  (condition : Bool) (p : selectors.position.CssPosition) :
+  Result selectors.position.CssPosition
+  := do
+  if condition
+  then ok p
+  else ok selectors.position.CssPosition.Invalid
+
+/-- [seedbed_css::selectors::position::shift]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 125:0-141:1 -/
+def selectors.position.shift
+  (p : selectors.position.CssPosition) (s : selectors.position.Atom) :
+  Result selectors.position.CssPosition
+  := do
+  let b ← selectors.position.leading p
+  let simple ← if b
+                 then ok true
+                 else selectors.position.selector_complete p
+  match s with
+  | selectors.position.Atom.Skip => ok p
+  | selectors.position.Atom.Space =>
+    if b
+    then ok p
+    else
+      let b1 ← selectors.position.selector_complete p
+      selectors.position.require b1 selectors.position.CssPosition.Gap
+  | selectors.position.Atom.Ident =>
+    selectors.position.type_or_name p selectors.position.Atom.Ident
+  | selectors.position.Atom.Star =>
+    selectors.position.type_or_name p selectors.position.Atom.Star
+  | selectors.position.Atom.Bar => selectors.position.bar p
+  | selectors.position.Atom.Dot =>
+    selectors.position.require simple selectors.position.CssPosition.Dot
+  | selectors.position.Atom.Id =>
+    selectors.position.require simple selectors.position.CssPosition.Compound
+  | selectors.position.Atom.Brackets =>
+    selectors.position.require simple selectors.position.CssPosition.Compound
+  | selectors.position.Atom.Nesting =>
+    selectors.position.require simple selectors.position.CssPosition.Compound
+  | selectors.position.Atom.Colon =>
+    let b1 ←
+      match p with
+      | selectors.position.CssPosition.Start => ok false
+      | selectors.position.CssPosition.Relative => ok false
+      | selectors.position.CssPosition.Gap => ok false
+      | selectors.position.CssPosition.TypeName => ok false
+      | selectors.position.CssPosition.Universal => ok false
+      | selectors.position.CssPosition.Compound => ok false
+      | selectors.position.CssPosition.Dot => ok false
+      | selectors.position.CssPosition.Colon => ok true
+      | selectors.position.CssPosition.DoubleColon => ok false
+      | selectors.position.CssPosition.LocalName => ok false
+      | selectors.position.CssPosition.Bar => ok false
+      | selectors.position.CssPosition.NamedBar => ok false
+      | selectors.position.CssPosition.Column => ok false
+      | selectors.position.CssPosition.Invalid => ok false
+    if b1
+    then ok selectors.position.CssPosition.DoubleColon
+    else selectors.position.require simple selectors.position.CssPosition.Colon
+  | selectors.position.Atom.Function =>
+    let b1 ←
+      match p with
+      | selectors.position.CssPosition.Start => ok false
+      | selectors.position.CssPosition.Relative => ok false
+      | selectors.position.CssPosition.Gap => ok false
+      | selectors.position.CssPosition.TypeName => ok false
+      | selectors.position.CssPosition.Universal => ok false
+      | selectors.position.CssPosition.Compound => ok false
+      | selectors.position.CssPosition.Dot => ok false
+      | selectors.position.CssPosition.Colon => ok true
+      | selectors.position.CssPosition.DoubleColon => ok true
+      | selectors.position.CssPosition.LocalName => ok false
+      | selectors.position.CssPosition.Bar => ok false
+      | selectors.position.CssPosition.NamedBar => ok false
+      | selectors.position.CssPosition.Column => ok false
+      | selectors.position.CssPosition.Invalid => ok false
+    selectors.position.require b1 selectors.position.CssPosition.Compound
+  | selectors.position.Atom.Combinator =>
+    let b1 ←
+      match p with
+      | selectors.position.CssPosition.Start => ok false
+      | selectors.position.CssPosition.Relative => ok true
+      | selectors.position.CssPosition.Gap => ok false
+      | selectors.position.CssPosition.TypeName => ok false
+      | selectors.position.CssPosition.Universal => ok false
+      | selectors.position.CssPosition.Compound => ok false
+      | selectors.position.CssPosition.Dot => ok false
+      | selectors.position.CssPosition.Colon => ok false
+      | selectors.position.CssPosition.DoubleColon => ok false
+      | selectors.position.CssPosition.LocalName => ok false
+      | selectors.position.CssPosition.Bar => ok false
+      | selectors.position.CssPosition.NamedBar => ok false
+      | selectors.position.CssPosition.Column => ok false
+      | selectors.position.CssPosition.Invalid => ok false
+    let b2 ← if b1
+               then ok true
+               else selectors.position.selector_complete p
+    selectors.position.require b2 selectors.position.CssPosition.Start
+  | selectors.position.Atom.Other => ok selectors.position.CssPosition.Invalid
+
+/-- [seedbed_css::selectors::position::selector_step]:
+    Source: 'crates/seedbed_css/src/selectors/position.rs', lines 144:0-146:1
+    Visibility: public -/
+def selectors.position.selector_step
+  (source : Slice Std.U8) (p : selectors.position.CssPosition)
+  (t : token.Token) :
+  Result selectors.position.CssPosition
+  := do
+  let a ← selectors.position.atom source t
+  selectors.position.shift p a
+
 /-- [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}::clone]:
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14
     Visibility: public -/
@@ -3612,7 +4025,7 @@ def selectors.pseudos.PSEUDOS
     ]
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 15:0-24:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 17:0-26:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -3636,7 +4049,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 28:4-39:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 30:4-41:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -3660,7 +4073,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 26:0-39:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 28:0-41:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -3669,7 +4082,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 44:4-57:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 46:4-59:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -3695,7 +4108,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:0-57:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 43:0-59:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -3704,7 +4117,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 60:0-62:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 62:0-64:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
