@@ -69,7 +69,7 @@ ghost { use Rattle.seedbed_typescript.specs.DocAnchor as anchors };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Roots as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
-ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.Types 256 as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };

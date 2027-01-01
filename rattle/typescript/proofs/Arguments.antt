@@ -31,7 +31,7 @@ use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.DocFunctionAgreement 256 as doc-functions
 use Rattle.seedbed_typescript.specs.DocParameterAgreement 256 as doc-params
 use Rattle.seedbed_typescript.specs.DocValueAgreement 256 as doc-values
-use Rattle.seedbed_typescript.specs.Types as rule
+use Rattle.seedbed_typescript.specs.Types 256 as rule
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TemplateTypeAgreement 256 as templates
 use Rattle.seedbed_typescript.specs.LiteralAgreement 256 as literals

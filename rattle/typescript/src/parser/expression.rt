@@ -36,7 +36,7 @@ ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields }
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.HeritageResult as ancestry };
-ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.Types 256 as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Unary 256 as unary };
 ghost { use Rattle.seedbed_typescript.specs.UnaryFields as unary_fields };

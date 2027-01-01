@@ -1,29 +1,31 @@
-pub from Rattle.seedbed_typescript.specs.TypeForms 256 use TypeIndex, array-type, bad-index, indexed, Parenthesized
-pub from Rattle.seedbed_typescript.specs.TypeForms 256 use missing-inner, grouped, ThisPredicate, ThisType, receiver, narrowed
-pub from Rattle.seedbed_typescript.specs.TypeForms 256 use Grouping, Star, AfterQuestion, UnknownEnd, Nullable, empty-question
-pub from Rattle.seedbed_typescript.specs.TypeForms 256 use unknown-type, nullable-type, Rescanned
-pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameter, bad-name, missing-in, constraint, OptionalRoot
-pub from Rattle.seedbed_typescript.specs.TupleRules 256 use OptionalItem, TupleValue, rest, element-error, element, TupleLabel
-pub from Rattle.seedbed_typescript.specs.TupleRules 256 use Named, TupleHeading, TupleMember, bad-start, unnamed, bad-label
-pub from Rattle.seedbed_typescript.specs.TupleRules 256 use bad-colon, named, TupleEnd, TuplePrefix, tuple-open, tuple-more
-pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end
-pub from Rattle.seedbed_typescript.specs.TupleRules 256 use tuple-final
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocStart, DocRest, DocLead, DocOptional, DocValue, missing-value
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use parameter-value, DocPath, path-empty
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use path-space, path-ok, Receiver, DocHead, DocChild, DocParameter
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-invalid, doc-colon, doc-item, DocEnd, DocPrefix, doc-open
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-more, DocList, doc-end, doc-final, DocFunction, doc-no-open
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-failed, doc-stalled, doc-no-close, doc-result
-pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasType, Predicate, Return, ordinary, missing-is
-pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use rejected-type, predicate, Subject, SubjectError, Asserted
-pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use Assertion, bad-subject, bare, bad-type, asserted, Asserts
-pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AnnotationMode, Annotation
-pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use Prefix, angle, item, Arguments, left-error, type-error
-pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use stalled, stop, final, Angle, Decision, Speculate, exhausted
-pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt, recovered, Trail, opening, missing, TrailCalls
-pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
-pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected, InvalidBase
-pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
+from RattleGenerated.Prelude use ℕ
+mod Types (cap : ℕ) where
+pub from Rattle.seedbed_typescript.specs.TypeForms cap use TypeIndex, array-type, bad-index, indexed, Parenthesized
+pub from Rattle.seedbed_typescript.specs.TypeForms cap use missing-inner, grouped, ThisPredicate, ThisType, receiver, narrowed
+pub from Rattle.seedbed_typescript.specs.TypeForms cap use Grouping, Star, AfterQuestion, UnknownEnd, Nullable, empty-question
+pub from Rattle.seedbed_typescript.specs.TypeForms cap use unknown-type, nullable-type, Rescanned
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, bad-name, missing-in, constraint, OptionalRoot
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use OptionalItem, TupleValue, rest, element-error, element, TupleLabel
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use Named, TupleHeading, TupleMember, bad-start, unnamed, bad-label
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use bad-colon, named, TupleEnd, TuplePrefix, tuple-open, tuple-more
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use tuple-final
+pub from Rattle.seedbed_typescript.specs.DocRules cap use DocStart, DocRest, DocLead, DocOptional, DocValue, missing-value
+pub from Rattle.seedbed_typescript.specs.DocRules cap use parameter-value, DocPath, path-empty
+pub from Rattle.seedbed_typescript.specs.DocRules cap use path-space, path-ok, Receiver, DocHead, DocChild, DocParameter
+pub from Rattle.seedbed_typescript.specs.DocRules cap use doc-invalid, doc-colon, doc-item, DocEnd, DocPrefix, doc-open
+pub from Rattle.seedbed_typescript.specs.DocRules cap use doc-more, DocList, doc-end, doc-final, DocFunction, doc-no-open
+pub from Rattle.seedbed_typescript.specs.DocRules cap use doc-failed, doc-stalled, doc-no-close, doc-result
+pub from Rattle.seedbed_typescript.specs.AnnotationRules cap use AliasType, Predicate, Return, ordinary, missing-is
+pub from Rattle.seedbed_typescript.specs.AnnotationRules cap use rejected-type, predicate, Subject, SubjectError, Asserted
+pub from Rattle.seedbed_typescript.specs.AnnotationRules cap use Assertion, bad-subject, bare, bad-type, asserted, Asserts
+pub from Rattle.seedbed_typescript.specs.AnnotationRules cap use AnnotationMode, Annotation
+pub from Rattle.seedbed_typescript.specs.TypeArguments cap use Prefix, angle, item, Arguments, left-error, type-error
+pub from Rattle.seedbed_typescript.specs.TypeArguments cap use stalled, stop, final, Angle, Decision, Speculate, exhausted
+pub from Rattle.seedbed_typescript.specs.TypeArguments cap use absent, attempt, recovered, Trail, opening, missing, TrailCalls
+pub from Rattle.seedbed_typescript.specs.TypeEntry cap use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
+pub from Rattle.seedbed_typescript.specs.TypeEntry cap use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected, InvalidBase
+pub from Rattle.seedbed_typescript.specs.TypeEntry cap use MissingResult, Body, EntryMode, enter, Entry
 pub from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier, Numeric, LiteralStart, Negative, not-number, negative, Literals
 pub from Rattle.seedbed_typescript.specs.TypeTokens use Start, Suffix, SameLine, AfterDot, Separator
 pub from Rattle.seedbed_typescript.specs.TypeTokens use EndPath, PathScan, Spaced
