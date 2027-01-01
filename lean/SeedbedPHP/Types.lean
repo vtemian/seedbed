@@ -114,6 +114,21 @@ inductive tags.Opening where
 | Php : tags.Opening
 | Echo : tags.Opening
 
+/-- [seedbed_php::lookahead::Bodies]
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 4:0-8:1 -/
+structure lookahead.Bodies where
+  line : Bool
+  block : Bool
+  star : Bool
+
+/-- [seedbed_php::lookahead::States]
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 10:0-15:1 -/
+structure lookahead.States where
+  ready : Bool
+  hash : Bool
+  slash : Bool
+  bodies : lookahead.Bodies
+
 /-- [seedbed_php::name::NameShape]
     Source: 'crates/seedbed_php/src/name.rs', lines 4:0-10:1
     Visibility: public -/

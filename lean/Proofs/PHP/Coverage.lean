@@ -1,6 +1,7 @@
 import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
 import Proofs.PHP.Keyword
+import Proofs.PHP.Lookahead
 import Proofs.PHP.Names
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
@@ -9,6 +10,28 @@ import Spec.PHP.Full.Longest
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.initial : lookahead.initial ⦃ r => lookahead.specStates r = Spec.PHP.Full.Gap.initial ⦄ :=
+  @lookahead.initial_spec
+
+theorem coverage.live : ∀ q : lookahead.States,
+    lookahead.live q ⦃ r => r = Spec.PHP.Full.Gap.live (lookahead.specStates q) ⦄ :=
+  @lookahead.live_spec
+
+theorem coverage.advance : ∀ (q : lookahead.States) (b : U8),
+    lookahead.advance q b ⦃ r =>
+      lookahead.specStates r = Spec.PHP.Full.Gap.advance (lookahead.specStates q) b.val ⦄ :=
+  @lookahead.advance_spec
+
+theorem coverage.variable_follows : ∀ (src : Slice U8) (pos : Usize),
+    lookahead.variable_follows src pos ⦃ r =>
+      r = Spec.PHP.Full.Lookahead.follows .amp ((specSource src).drop pos.val) ⦄ :=
+  @lookahead.variable_follows_spec
+
+theorem coverage.after_ampersand : ∀ (src : Slice U8) (pos : Usize),
+    lookahead.after_ampersand src pos ⦃ r =>
+      (r.val, pos.val) = Spec.PHP.Full.Lookahead.read .amp pos.val ((specSource src).drop pos.val) ⦄ :=
+  @lookahead.after_ampersand_spec
 
 theorem coverage.lower : ∀ b : U8,
     keyword.lower b ⦃ r => r.val = Spec.PHP.Full.Keyword.lower b.val ⦄ :=
@@ -232,6 +255,11 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``lookahead.initial, ``coverage.initial, `Proofs.PHP.Lookahead),
+      (``lookahead.live, ``coverage.live, `Proofs.PHP.Lookahead),
+      (``lookahead.advance, ``coverage.advance, `Proofs.PHP.Lookahead),
+      (``lookahead.variable_follows, ``coverage.variable_follows, `Proofs.PHP.Lookahead),
+      (``lookahead.after_ampersand, ``coverage.after_ampersand, `Proofs.PHP.Lookahead),
       (``keyword.lower, ``coverage.lower, `Proofs.PHP.Keyword),
       (``keyword.pack, ``coverage.pack, `Proofs.PHP.Keyword),
       (``keyword.lookup, ``coverage.lookup, `Proofs.PHP.Keyword),
