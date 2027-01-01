@@ -2,9 +2,9 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 from Rattle.seedbed_python.types use
     tree-Tree as Tree, tree-NodeId as Id, tree-NodeList as Ids, text-TextRange as Span,
     error-ParseError as Error, InvalidSyntax
-from Rattle.seedbed_python.specs.TreeViews use node_at, alias_seen, item_at
+from Rattle.seedbed_python.specs.TreeViews use node_at, alias_seen, item_at, stmt_seen, body_seen, skipped
 from Rattle.seedbed_python.specs.CheckResult use Out
-from Rattle.seedbed_python.specs.FutureSpelling use accept
+from Rattle.seedbed_python.specs.FutureSpelling use accept, absolute
 from Rattle.seedbed_python.specs.Keywords use codes
 use Rattle.seedbed_python.types as rt
 from RattleGenerated.Prelude use
@@ -97,6 +97,27 @@ mod _ (s : List ℕ) where
     abbrev pub Names : Ids → ℕ → Type 0
     Names l i = Walk a l test 0 i true
 
+    abbrev pub statement : rt.check-StmtView → Step
+    statement (rt.check-StmtView.FromImport name names level) =
+        cond (absolute s name level) (resume (aliases names)) (Ok false)
+    statement _ = Ok false
+
+    abbrev pub visit : Id → Step
+    visit x = statement (stmt_seen (node_at a x))
+
+    abbrev pub prefix : Ids → ℕ → Out
+    prefix body start = run a body visit start
+
+    abbrev pub Body : Ids → ℕ → ℕ → Bool → Type 0
+    Body body start i more = Walk a body visit start i more
+
+    abbrev pub inspect : Option Ids → Out
+    inspect (Some body) = prefix body (skipped a (item_at a body 0))
+    inspect None = Ok tt
+
+    abbrev pub result : Out
+    result = inspect (body_seen (node_at a a.root))
+
 abbrev id : ℕ → Id
 id i = record { field-0 = i }
 
@@ -124,3 +145,46 @@ pub list_order :
     read (record { start = 6; len = 1 }) ≡ Ok tt
 unfolding scan all
 list_order = (refl, refl, refl, refl)
+
+abbrev region : ℕ → ℕ → Ids
+region i n = record { start = i; len = n }
+
+abbrev raw : rt.tree-NodeKind → rt.tree-Node
+raw kind = record { kind = kind; range = span 0 0 }
+
+abbrev imported : ℕ → Option ℕ → rt.tree-Node
+imported i level = raw (rt.Stmt (rt.tree-Stmt.ImportFrom (Some (span 0 10)) (region i 1) level))
+
+abbrev file : List Id → Tree
+file body = record sample {
+    nodes = [
+        raw (rt.Mod (rt.tree-Mod.Module (region 2 4) (region 0 0))),
+        raw (rt.Stmt (rt.tree-Stmt.Expr (id 2))),
+        raw (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant
+            (record { kind = rt.tree-LiteralKind.Str; range = span 0 0 }) None)),
+        imported 0 (Some 0), imported 1 (Some 0), imported 1 (Some 1),
+        renamed (span 11 19) (span 20 21), renamed (span 20 21) (span 11 19), imported 1 None
+    ];
+    lists = id 6 ∷ id 7 ∷ body; root = id 0
+}
+
+abbrev source : List ℕ
+source = codes "__future__ division x"
+
+pub initial_only :
+    let read : List Id → Out = λ xs. result source (file xs) in
+    read [ id 1, id 3, id 4 ] ≡ Err (InvalidSyntax 20) ×
+    read [ id 3, id 4 ] ≡ Err (InvalidSyntax 20) ×
+    read [ id 1, id 1, id 4 ] ≡ Ok tt ×
+    read [ id 3, id 5, id 4 ] ≡ Ok tt × read [ id 8, id 4 ] ≡ Ok tt ×
+    read [ id 9, id 4 ] ≡ Ok tt × read [ id 3 ] ≡ Ok tt
+unfolding scan all
+initial_only = (refl, refl, refl, refl, refl, refl, refl)
+
+pub resumed :
+    let a = file [ id 5, id 4 ] in
+    let read = prefix source a (region 2 4) in
+    read 0 ≡ Ok tt × read 1 ≡ Err (InvalidSyntax 20) × read 2 ≡ Ok tt × read 5 ≡ Ok tt ×
+    result source (record a { root = id 4 }) ≡ Ok tt
+unfolding scan all
+resumed = (refl, refl, refl, refl, refl)

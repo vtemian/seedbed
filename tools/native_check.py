@@ -533,6 +533,16 @@ def tree_views(target, paths):
           evidence="(grind default_tactic, grind default_tactic, λ name present zero. grind default_tactic)")
 
 
+def pair_import_loop(target, function, index, begin, more, failure, clause):
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    for role, proof in (("init", begin), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-{function}-loop-{index}-{role}", proof, index=index)
+    for branch in (failure, ""):
+        text = paired_loop_proof(text, f"check-{function}-returns{branch}-clause-{clause}", index=index)
+    lib.write_text(text)
+
+
 def alias_checks(target, paths):
     tree = "source: &[u8], arena: &Tree"
     refused = "Result<(), ParseError>"
@@ -558,13 +568,7 @@ def alias_checks(target, paths):
             inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (AliasedAt {inputs} way.in-Some.field-0)
                 way.in_ok-check_alias.is way.check_alias.ensures.model)
             | inr way ↦ inl ({grind}, refl) ]) known.offset.is"""
-    lib = target / "proofs/Lib.antt"
-    text = lib.read_text()
-    for role, proof in (("init", f"begin_aliases {names}"), ("preserved", more)):
-        text = paired_loop_proof(text, f"check-check_aliases-loop-offset-{role}", proof, index="offset")
-    for branch in ("-in_err-check_alias", ""):
-        text = paired_loop_proof(text, f"check-check_aliases-returns{branch}-clause-names", index="offset")
-    lib.write_text(text)
+    pair_import_loop(target, "check_aliases", "offset", f"begin_aliases {names}", more, "-in_err-check_alias", "names")
     paths(target, "check", "check_aliases", f"fn check_aliases({tree}, names: NodeList) -> {refused}",
           "AliasLoop", "Aliases", "end_aliases", ("-in_err-check_alias",), ("source.now", "arena.now", "names"),
           witnesses=("loop-offset.offset", "loop-offset.invariant.1"), evidence={
@@ -603,16 +607,18 @@ def future_scan(target, paths):
     scanning = f"{inputs} known.args.body known.args.from"
     places = (f"{scanning} known.loop-more.index known.match-list_item.index known.loop-more.more"
               " known.match-list_item.more")
-    entered = "known.loop-more.invariant known.loop-more-test.is"
+    entered = "known.loop-more.invariant.1 known.loop-more-test.is"
     signature = ("fn scan_future_imports(\n    source: &[u8],\n    arena: &Tree,\n    body: NodeList,\n"
                  f"    from: usize,\n) -> {refused}")
-    loop_steps(target, "scan_future_imports", ("loop-more = λ _. Unit {0};", """loop-more = λ now.
-      WalkFuture now.source.now now.arena.now now.body now.args.from now.index now.more;"""),
+    args = "now.source.now now.arena.now now.body now.args.from now.index now.more"
+    native = f"future_imports.Body {args}"
+    loop_steps(target, "scan_future_imports", (f"{native};", f"{native} ×\n      WalkFuture {args};"),
                ("from Rattle.seedbed_python.specs.FutureScan use Walk as WalkFuture",
                 "from Rattle.seedbed_python.specs.FutureScan use begin_scan_future, empty_scan_future, more_scan_future,\n"
                 "    Stepped as SteppedFuture, Scanned as ScannedAt",
                 "from Rattle.seedbed_python.specs.TreeViews use Item as ItemOf"),
-               (("loop-more-init", f"begin_scan_future {scanning}"), ("loop-more-preserved", f"""elim known.match-list_item.branch [
+               ())
+    more = f"""elim known.match-list_item.branch [
         inl way ↦ more_scan_future {places} way.in-Some.field-0 {entered}
             (subst (ItemOf known.args.arena.now known.args.body known.loop-more.index) way.in-Some.is
                 known.list_item.ensures.value)
@@ -620,7 +626,9 @@ def future_scan(target, paths):
             ({grind})
         | inr way ↦ empty_scan_future {places} {entered}
             (subst (ItemOf known.args.arena.now known.args.body known.loop-more.index) ({grind})
-                known.list_item.ensures.value) ({grind}) ({grind}) ]""")))
+                known.list_item.ensures.value) ({grind}) ({grind}) ]"""
+    pair_import_loop(target, "scan_future_imports", "more", f"begin_scan_future {scanning}", more,
+                     "-in_err-more", "future")
     paths(target, "check", "scan_future_imports", signature,
           "FutureScan", "Scanned", "end_scan_future", ("-in_err-more",),
           ("source.now", "arena.now", "body", "from"), evidence={
@@ -629,7 +637,7 @@ def future_scan(target, paths):
         subst (SteppedFuture {inputs} known.in-Some.field-0) known.in_err-more.is
             known.future_import_step-more.ensures.model, refl))""",
               "": f"(inl ({grind}, refl))"},
-          witnesses=("loop-more.index", "loop-more.more", "loop-more.invariant"))
+          witnesses=("loop-more.index", "loop-more.more", "loop-more.invariant.1"))
     paths(target, "check", "check_future_imports", f"fn check_future_imports({tree}) -> {refused}",
           "FutureScan", "Future", "future_model", (), ("source.now", "arena.now"),
           evidence=f"""(known.module_body.result, known.module_body.ensures.model, elim known.match-module_body.branch [

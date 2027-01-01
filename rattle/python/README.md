@@ -267,6 +267,12 @@ unknown feature. A rename leaves that decision unchanged. Missing IDs
 and other node kinds are ignored. The proof covers truncated lists,
 including an invalid name before the missing tail.
 
+The same scan proves the result of `check_future_imports` for every tree.
+It skips one initial docstring and checks consecutive absolute imports
+from `__future__`. A second docstring, a relative import or a missing
+statement ends the prefix. The loop proof also covers resuming at any
+index and propagating the first invalid alias with its byte offset.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
@@ -1438,8 +1444,8 @@ fixes the ten feature spellings and the level-zero module name
 `__future__`. The direct contracts cover both ASCII and normalized names
 and bound the normalization buffer. The imaginary-number
 test checks the bounds and the final `j` or `J`. These proofs cover the
-predicates used by the scans. They leave the choice of which statements
-and patterns to visit open.
+predicates used by the scans and the order of statements visited by
+`check_future_imports`. The order of pattern visits remains open here.
 
 `check` terminates without panicking for any source, tokens and tree,
 including cyclic trees. `specs/Marks.antt` defines the count of marked

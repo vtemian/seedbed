@@ -1590,6 +1590,7 @@ fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), Par
 #[total]
 fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures future { result ≡ future_imports.visit source.now arena.now id }
 {
     match stmt_view(arena, id) {
         StmtView::FromImport {
@@ -1625,6 +1626,7 @@ fn scan_future_imports(
     from: usize,
 ) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures future { result ≡ future_imports.prefix source.now arena.now body from }
 {
     let mut index = from;
     let mut more = true;
@@ -1643,6 +1645,7 @@ fn scan_future_imports(
 #[total]
 fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures future { result ≡ future_imports.result source.now arena.now }
 {
     match module_body(arena) {
         Some(body) => scan_future_imports(source, arena, body, future_prefix_start(arena, body)),
