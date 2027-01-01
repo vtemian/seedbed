@@ -1,4 +1,4 @@
-"""Audit Rust 2024 parse-only decisions and the checked tree driver's nesting limits."""
+"""Audit Rust 2024 parse-only decisions, including deeply nested inputs."""
 
 import argparse
 import csv
@@ -63,20 +63,20 @@ def syntax():
 
 
 def nesting():
-    for rule, limit, offset, prefix, opening, atom, closing, suffix in [
-        ("GroupedExpression.1", 253, 261, "fn f(){", "(", "x", ")", ";}"),
-        ("NegationExpression.2", 253, 261, "fn f(){", "!", "true", "", ";}"),
-        ("ReferenceType.1", 254, 262, "type T=", "&", "u8", "", ";"),
-        ("ReferencePattern.1", 254, 260, "fn f(", "&", "x", "", ":u8){}"),
-        ("GenericArgs.2", 127, 263, "type T=", "A<", "u8", ">", ";"),
-        ("BlockExpression.1", 127, 134, "fn f(){", "{", "", "}", "}"),
-        ("Module.2", 256, 1536, "", "mod m{", "", "}", ""),
-        ("DelimTokenTree.1", 254, 257, "m!{", "(", "", ")", "}"),
-        ("UseTree.2", 254, 259, "use ", "{", "a", "}", ";"),
+    for rule, former_limit, prefix, opening, atom, closing, suffix in [
+        ("GroupedExpression.1", 253, "fn f(){", "(", "x", ")", ";}"),
+        ("NegationExpression.2", 253, "fn f(){", "!", "true", "", ";}"),
+        ("ReferenceType.1", 254, "type T=", "&", "u8", "", ";"),
+        ("ReferencePattern.1", 254, "fn f(", "&", "x", "", ":u8){}"),
+        ("GenericArgs.2", 127, "type T=", "A<", "u8", ">", ";"),
+        ("BlockExpression.1", 127, "fn f(){", "{", "", "}", "}"),
+        ("Module.2", 256, "", "mod m{", "", "}", ""),
+        ("DelimTokenTree.1", 254, "m!{", "(", "", ")", "}"),
+        ("UseTree.2", 254, "use ", "{", "a", "}", ";"),
     ]:
-        for n in (limit, limit + 1):
+        for n in (former_limit, former_limit + 1, 2 * former_limit + 1):
             source = prefix + opening * n + atom + closing * n + suffix
-            yield Case(rule, source, True, None if n == limit else (6, offset))
+            yield Case(rule, source, True)
 
 
 def compare(case, driver, path):

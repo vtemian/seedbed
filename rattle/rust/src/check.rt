@@ -161,8 +161,8 @@ mod tests {
         assert!(parse(&within).is_ok());
         assert!(parse_checked(&within).is_ok());
         nested.extend_from_slice(b"!true;}");
-        assert!(matches!(parse(&nested), Err(Diagnostic { code: 6, offset: 261 })));
-        assert!(matches!(parse_checked(&nested), Err(Diagnostic { code: 6, offset: 261 })));
+        assert!(parse(&nested).is_ok());
+        assert!(parse_checked(&nested).is_ok());
 
         let bad = b"fn ( /*";
         assert!(matches!(parse(bad), Err(Diagnostic { code: 2, offset: 5 })));
