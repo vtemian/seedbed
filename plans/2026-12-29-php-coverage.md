@@ -93,7 +93,7 @@ line comment suffix with CR or LF, or put `[` immediately after `#`.
 The second byte can then be unrelated syntax.
 
 `make php-lookahead PHP_CLI=/path/to/php` runs the visibility, contextual
-word and ampersand probes below without executing any of the inputs.
+word, property and ampersand probes below without executing any inputs.
 PHP 8.5.3 supplies the raw kind and exclusive end. The Rust example
 checks each row and forwards it to Lean. The driver also counts the
 successful parse calls in each group and the distinct setter spellings.
@@ -105,7 +105,7 @@ a truncated run and a duplicate replacing a setter capitalization.
 Lean reconstructs each probe in order and checks its mode, start and
 complete source. Intentional repeats include replacing a setter byte
 with itself. Spark job `php-aebc56-seq01` detected a substitution in
-each of the five groups that preserved both counts. It also rejected
+each of the original five groups that preserved both counts. It also rejected
 truncation and extra input. The parse flags come from PHP and Lean
 checks their totals per group.
 
@@ -185,6 +185,15 @@ property cases. PHP accepted 60,379 inputs in parse mode without changing
 the tokens. The full scanner must still enter and leave property mode.
 In ordinary code it must give binary quoted strings and heredocs
 priority over a single `b` or `B` label.
+
+The expanded `php-lookahead` comparison includes all 100,652 of these
+inputs. It now reads `yield`, `enum` and visibility names from their
+first byte. It supplies property mode explicitly after `->` and `?->`,
+including cases with intervening trivia and repeated operators. In
+Spark job `php-aebc56-ctx02`, Rust and Lean matched 374,971 raw tokens
+across ten groups. PHP preserved the token arrays for the 263,367
+accepted inputs. Job `php-aebc56-ctxneg` caught a duplicate replacing
+a nullsafe property case and a one-byte error in an absolute name end.
 
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early

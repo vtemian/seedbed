@@ -2,8 +2,7 @@ use std::env;
 use std::io::{self, BufWriter, Write};
 
 use seedbed_php::{
-    NameShape, after_ampersand, after_enum, after_visibility, after_yield, keyword_candidate,
-    label_end, read_name, variable_end,
+    NameShape, after_ampersand, keyword_candidate, label_end, read_name, read_word, variable_end,
 };
 
 fn kind(shape: &NameShape) -> usize {
@@ -24,14 +23,26 @@ fn check_lookahead(row: &str) -> io::Result<()> {
     check_row(row, true)
 }
 
-fn visibility(source: &[u8], start: usize) -> Option<(usize, usize)> {
-    let name = read_name(source, start)?;
-    let id = match name.shape {
-        NameShape::Simple => keyword_candidate(&source[start..name.stop]),
-        NameShape::Qualified => 265,
-        NameShape::Separator | NameShape::Absolute | NameShape::Relative => return None,
+fn word(source: &[u8], start: usize, mode: usize) -> Option<(usize, usize)> {
+    let prefix: &[u8] = match mode {
+        1 => b"<?php YiELd",
+        2 => b"<?php eNUm",
+        3 => b"<?php class C { ",
+        5 => b"<?php ",
+        6 => b"<?php $x->",
+        7 => b"<?php $x?-> /**/ ",
+        8 => b"<?php $x?->",
+        9 => b"<?php $x-> /**/ -> ",
+        _ => return None,
     };
-    let (token, stop) = after_visibility(source, name.stop, id);
+    if source.get(..start)? != prefix {
+        return None;
+    }
+    let pos = if matches!(mode, 1 | 2) { 6 } else { start };
+    let (token, stop) = read_word(source, pos, mode >= 6)?;
+    if read_word(&source[pos..], 0, mode >= 6) != Some((token, stop.checked_sub(pos)?)) {
+        return None;
+    }
     Some((usize::from(token), stop))
 }
 
@@ -59,16 +70,7 @@ fn check_row(row: &str, lookahead: bool) -> io::Result<()> {
         (true, 0 | 4) if &source[..start] == b"<?php $a &" => {
             Some((usize::from(after_ampersand(&source, start)), start))
         }
-        (true, 1) if &source[..start] == b"<?php YiELd" => {
-            let (id, end) = after_yield(&source, start);
-            Some((usize::from(id), end))
-        }
-        (true, 2) if &source[..start] == b"<?php eNUm" => {
-            Some((usize::from(after_enum(&source, start)), start))
-        }
-        (true, 3) if &source[..start] == b"<?php class C { " => {
-            Some(visibility(&source, start).ok_or_else(invalid)?)
-        }
+        (true, _) => Some(word(&source, start, mode).ok_or_else(invalid)?),
         _ => return Err(invalid()),
     };
     if actual.unwrap_or_default() != (token, stop) {
@@ -135,6 +137,15 @@ mod tests {
         ] {
             assert!(check_lookahead(&format!("{header} {src}")).is_err());
         }
+    }
+
+    #[test]
+    fn property_mode_and_boundary() {
+        let src = "60 63 112 104 112 32 36 120 63 45 62 105 102 92 84 104 101 110 59";
+        assert!(check_lookahead(&format!("8 11 262 13 0 {src}")).is_ok());
+        assert!(check_lookahead(&format!("8 11 265 18 0 {src}")).is_err());
+        assert!(check_lookahead(&format!("6 11 262 13 0 {src}")).is_err());
+        assert!(check_lookahead(&format!("5 11 262 13 0 {src}")).is_err());
     }
 
     #[test]

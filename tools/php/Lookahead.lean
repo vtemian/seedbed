@@ -1,5 +1,4 @@
-import Spec.PHP.Full.Names
-import Spec.PHP.Full.Visibility
+import Spec.PHP.Full.Words
 import Std.Data.HashSet
 
 open Spec.PHP.Full
@@ -56,25 +55,36 @@ def probes (check : Nat → List Nat → IO Unit) : IO Unit := do
         check 3 (bytes key ++ (bytes "(set)").set i b)
     for suffix in ["", "(set", " (set)", "( set)", "(set )", "/**/(set)", "(set)x", "(set)\\X", "\x08set\t"] do
       check 3 (bytes (key ++ suffix))
+  for (key, _) in Keyword.entries do
+    let misses := [95, 48, 128, 255].map fun b => key ++ [b]
+    for text in spellings key ++ misses do
+      check 6 (text ++ [59])
+      check 7 (text ++ [59])
+      check 5 (text ++ bytes "\\Then;")
+      check 6 (text ++ bytes "\\Then;")
+      check 8 ([92] ++ text ++ [59])
+  for text in ["private(set) $x;", "PUBLIC(seT)x;", "yield from $x;", "yield#\nfrom $x\nfrom $y;",
+               "enum e {}", "enum extendsX {}", "eChO\\", "if\\Then;", "namespace\\X;",
+               "__halt_compiler();", "B\"text\";"] do
+    if text != "B\"text\";" then check 5 (bytes text)
+    check 8 (bytes text)
+    check 9 (bytes text)
 
 def before : Nat → List Nat
   | 0 | 4 => bytes "<?php $a &"
   | 1 => bytes "<?php YiELd"
   | 2 => bytes "<?php eNUm"
-  | _ => bytes "<?php class C { "
-
-def visibility (src : List Nat) (start : Nat) : Option (Nat × Nat) := do
-  let name ← Name.read src start
-  let id ← match name.shape with
-    | .simple => some (Keyword.candidate ((src.drop start).take (name.stop - start)))
-    | .qualified => some 265
-    | _ => none
-  return Visibility.read id name.stop (src.drop name.stop)
+  | 3 => bytes "<?php class C { "
+  | 5 => bytes "<?php "
+  | 6 => bytes "<?php $x->"
+  | 7 => bytes "<?php $x?-> /**/ "
+  | 8 => bytes "<?php $x?->"
+  | _ => bytes "<?php $x-> /**/ -> "
 
 def main : IO Unit := do
   let input ← IO.getStdin
-  let counts ← IO.mkRef #[0, 0, 0, 0, 0]
-  let parsed ← IO.mkRef #[0, 0, 0, 0, 0]
+  let counts ← IO.mkRef (Array.replicate 10 0)
+  let parsed ← IO.mkRef (Array.replicate 10 0)
   let variants ← IO.mkRef ({} : Std.HashSet (List Nat))
   probes fun group suffix => do
     let row ← input.getLine
@@ -89,10 +99,8 @@ def main : IO Unit := do
     let rest := src.drop start
     let actual := match mode with
       | 0 | 4 => some (Lookahead.read .amp start rest)
-      | 1 => some (Lookahead.read .fromWord start rest)
-      | 2 => some (Lookahead.read .enumName start rest)
-      | 3 => visibility src start
-      | _ => none
+      | 1 | 2 => Word.read src 6 false
+      | _ => Word.read src start (mode >= 6)
     unless actual = some (token, stop) ∧ parse ≤ 1 do
       throw (IO.userError s!"Lean gave {repr actual} for PHP row {row}")
     counts.modify (·.modify mode (· + 1))
@@ -108,7 +116,8 @@ def main : IO Unit := do
   let counts ← counts.get
   let parsed ← parsed.get
   let variants ← variants.get
-  unless counts = #[806, 789, 3109, 9499, 260116] ∧ parsed = #[17, 532, 572, 5659, 196208] ∧
+  unless counts = #[806, 789, 3109, 9499, 260116, 20134, 40248, 20124, 20135, 11] ∧
+      parsed = #[17, 532, 572, 5659, 196208, 20130, 20124, 20124, 1, 0] ∧
       variants.size = 5632 do
     throw (IO.userError s!"Incomplete run {repr counts} raw, {repr parsed} parsed, {variants.size} setters")
   IO.println s!"Rust and Lean matched {counts.sum} raw PHP tokens. PHP parse mode preserved {parsed.sum} token arrays."

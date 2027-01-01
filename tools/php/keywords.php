@@ -4,27 +4,7 @@ if (PHP_VERSION !== '8.5.3' || PHP_INT_SIZE !== 8 || ini_get('short_open_tag')) 
     throw new RuntimeException('Expected 64-bit PHP 8.5.3 with short tags off');
 }
 
-function vocabulary(): array
-{
-    $words = ['die' => T_EXIT];
-    $path = __DIR__ . '/../../crates/seedbed_php/grammar/symbols.tsv';
-    foreach (file($path, FILE_IGNORE_NEW_LINES) as $line) {
-        [, $name, $display, $code] = explode("\t", $line);
-        $id = (int) $code;
-        if ($id < 272 || $id > 354 || in_array($id, [282, 327, 328, 329], true)) {
-            continue;
-        }
-        $word = strtolower(trim($display, "\"'"));
-        if (isset($words[$word]) || token_name($id) !== $name) {
-            throw new RuntimeException('Invalid keyword row ' . $line);
-        }
-        $words[$word] = $id;
-    }
-    if (count($words) !== 80) {
-        throw new RuntimeException('Incomplete keyword inventory');
-    }
-    return $words;
-}
+require __DIR__ . '/vocabulary.php';
 
 function probe(string $word, int $id): void
 {
@@ -46,23 +26,6 @@ function probe(string $word, int $id): void
     echo implode(' ', [$id, ...unpack('C*', $word)]), "\n";
 }
 
-foreach (vocabulary() as $word => $id) {
-    $letters = [];
-    for ($i = 0; $i < strlen($word); ++$i) {
-        if ($word[$i] !== '_') {
-            $letters[] = $i;
-        }
-    }
-    for ($mask = 0; $mask < (1 << count($letters)); ++$mask) {
-        $variant = $word;
-        foreach ($letters as $bit => $i) {
-            if (($mask >> $bit) & 1) {
-                $variant[$i] = strtoupper($word[$i]);
-            }
-        }
-        probe($variant, $id);
-    }
-    foreach (['_', '0', "\x80", "\xff"] as $suffix) {
-        probe($word . $suffix, T_STRING);
-    }
+foreach (spellings() as [$word, $id]) {
+    probe($word, $id);
 }
