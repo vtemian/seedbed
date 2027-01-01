@@ -47,7 +47,7 @@ pub explicit : (cap : ℕ) (p : Parser) → ts.Explicit p.token.kind ↔
         (p.token.kind ≡ 102) ⊎ (p.token.kind ≡ 85) ⊎ (p.token.kind ≡ 98))
 explicit cap p = grind
 
-pub direct : (cap k root : ℕ) → ts.Direct k root ↔ (branches.Fixed cap k × stmts.Lead cap k root)
+pub direct : (cap k root : ℕ) → ts.Direct k root ↔ (branches.Fixed cap k × forms.Lead k root)
 direct cap k root = grind
 
 pub primary : (k root : ℕ) → ts.Primary k root ↔ (ts.PrimaryToken k × roots.LeadAt k root)
