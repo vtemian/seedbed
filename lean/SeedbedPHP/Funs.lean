@@ -813,8 +813,70 @@ def keyword.lower (b : Std.U8) : Result Std.U8 := do
        else ok b
   else ok b
 
+/-- [seedbed_php::keyword::starts_word]: loop 0:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 12:4-20:1 -/
+@[rust_loop]
+def keyword.starts_word_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len word
+  if i < i1
+  then
+    let i2 := Slice.len source
+    if pos >= i2
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      let i4 ← keyword.lower i3
+      let i5 ← Slice.index_usize word i
+      if i4 != i5
+      then ok false
+      else
+        let pos1 ← pos + 1#usize
+        let i6 ← i + 1#usize
+        keyword.starts_word_loop source pos1 word i6
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_php::keyword::starts_word]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 10:0-20:1 -/
+@[reducible]
+def keyword.starts_word
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
+  Result Bool
+  := do
+  keyword.starts_word_loop source pos word 0#usize
+
+/-- [seedbed_php::keyword::after_visibility]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 23:0-29:1
+    Visibility: public -/
+def keyword.after_visibility
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : Std.U16) :
+  Result (Std.U16 × Std.Usize)
+  := do
+  let b ←
+    if 324#u16 <= kind
+    then if kind <= 326#u16
+         then ok true
+         else ok false
+    else ok false
+  if b
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 40#u8, 115#u8, 101#u8, 116#u8, 41#u8 ]))
+    let b1 ← keyword.starts_word source pos s
+    if b1
+    then let i ← kind + 3#u16
+         let i1 ← pos + 5#usize
+         ok (i, i1)
+    else ok (kind, pos)
+  else ok (kind, pos)
+
 /-- [seedbed_php::keyword::pack]: loop 0:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 13:4-16:5 -/
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 34:4-37:5 -/
 @[rust_loop]
 def keyword.pack_loop
   (text : Slice Std.U8) (key : Std.U128) (i : Std.Usize) :
@@ -833,13 +895,13 @@ def keyword.pack_loop
 partial_fixpoint
 
 /-- [seedbed_php::keyword::pack]:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 10:0-18:1 -/
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 31:0-39:1 -/
 def keyword.pack (text : Slice Std.U8) : Result Std.U128 := do
   let i := Slice.len text
   keyword.pack_loop text 1#u128 i
 
 /-- [seedbed_php::keyword::lookup]: loop 0:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 23:4-36:1 -/
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 44:4-57:1 -/
 @[rust_loop]
 def keyword.lookup_loop
   (table : Slice (Std.U128 × Std.U16)) (key : Std.U128) (low : Std.Usize)
@@ -865,7 +927,7 @@ def keyword.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_php::keyword::lookup]:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 20:0-36:1 -/
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 41:0-57:1 -/
 def keyword.lookup
   (table : Slice (Std.U128 × Std.U16)) (key : Std.U128) : Result Std.U16 := do
   let high := Slice.len table
@@ -922,7 +984,7 @@ def keywords.KEYWORDS : Array (Std.U128 × Std.U16) 80#usize :=
     ]
 
 /-- [seedbed_php::keyword::keyword_candidate]:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 39:0-44:1
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 60:0-65:1
     Visibility: public -/
 def keyword.keyword_candidate (text : Slice Std.U8) : Result Std.U16 := do
   let i := Slice.len text

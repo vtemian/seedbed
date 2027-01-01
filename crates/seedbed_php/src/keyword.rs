@@ -7,6 +7,27 @@ fn lower(b: u8) -> u8 {
     }
 }
 
+pub(crate) fn starts_word(source: &[u8], mut pos: usize, word: &[u8]) -> bool {
+    let mut i = 0;
+    while i < word.len() {
+        if pos >= source.len() || lower(source[pos]) != word[i] {
+            return false;
+        }
+        pos += 1;
+        i += 1;
+    }
+    true
+}
+
+#[must_use]
+pub fn after_visibility(source: &[u8], pos: usize, kind: u16) -> (u16, usize) {
+    if matches!(kind, 324..=326) && starts_word(source, pos, b"(set)") {
+        (kind + 3, pos + 5)
+    } else {
+        (kind, pos)
+    }
+}
+
 fn pack(text: &[u8]) -> u128 {
     let mut key = 1;
     let mut i = text.len();
@@ -45,7 +66,56 @@ pub fn keyword_candidate(text: &[u8]) -> u16 {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEYWORDS, keyword_candidate, lookup, lower, pack};
+    use super::{KEYWORDS, after_visibility, keyword_candidate, lookup, lower, pack, starts_word};
+
+    #[test]
+    fn folded_prefix() {
+        assert!(starts_word(b"", usize::MAX, b""));
+        assert!(!starts_word(b"x", usize::MAX, b"x"));
+        assert!(starts_word(b":iMPLEMENTS\xff", 1, b"implements"));
+        assert!(!starts_word(b":extend", 1, b"extends"));
+        for b in u8::MIN..=u8::MAX {
+            assert!(starts_word(&[b], 0, &[b.to_ascii_lowercase()]));
+        }
+    }
+
+    fn expected_visibility(kind: u16, text: &[u8]) -> (u16, usize) {
+        if text.eq_ignore_ascii_case(b"(set)") {
+            (kind + 3, 5)
+        } else {
+            (kind, 0)
+        }
+    }
+
+    fn check_suffix_bytes(kind: u16) {
+        let word = *b"(set)";
+        for i in 0..word.len() {
+            for b in u8::MIN..=u8::MAX {
+                let mut text = word;
+                text[i] = b;
+                let expected = expected_visibility(kind, &text);
+                assert_eq!(after_visibility(&text, 0, kind), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn exact_visibility_suffix() {
+        let word = *b"(set)";
+        for kind in 324..=326 {
+            check_suffix_bytes(kind);
+            assert_eq!(after_visibility(b" (SEt)x", 1, kind), (kind + 3, 6));
+            assert_eq!(after_visibility(b" (set)", 0, kind), (kind, 0));
+            assert_eq!(after_visibility(b"(set", 0, kind), (kind, 0));
+            assert_eq!(
+                after_visibility(&word, usize::MAX, kind),
+                (kind, usize::MAX)
+            );
+        }
+        for kind in [0, 262, 323, 327, 330, u16::MAX] {
+            assert_eq!(after_visibility(&word, 0, kind), (kind, 0));
+        }
+    }
 
     #[test]
     fn case_and_width() {

@@ -4,6 +4,7 @@ import Proofs.PHP.Keyword
 import Proofs.PHP.Lookahead
 import Proofs.PHP.Names
 import Proofs.PHP.Projection
+import Proofs.PHP.Visibility
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
@@ -36,6 +37,16 @@ theorem coverage.after_ampersand : ∀ (src : Slice U8) (pos : Usize),
 theorem coverage.lower : ∀ b : U8,
     keyword.lower b ⦃ r => r.val = Spec.PHP.Full.Keyword.lower b.val ⦄ :=
   @keyword.lower_spec
+
+theorem coverage.starts_word : ∀ (src : Slice U8) (pos : Usize) (word : Slice U8),
+    keyword.starts_word src pos word ⦃ r =>
+      r = Spec.PHP.Full.Lookahead.starts ((specSource src).drop pos.val) (specSource word) ⦄ :=
+  @keyword.starts_word_spec
+
+theorem coverage.after_visibility : ∀ (src : Slice U8) (pos : Usize) (kind : U16),
+    keyword.after_visibility src pos kind ⦃ r =>
+      (r.1.val, r.2.val) = Spec.PHP.Full.Visibility.read kind.val pos.val ((specSource src).drop pos.val) ⦄ :=
+  @keyword.after_visibility_spec
 
 theorem coverage.pack : ∀ src : Slice U8, src.length ≤ 15 →
     keyword.pack src ⦃ r => r.val = Spec.PHP.Full.Keyword.pack ((specSource src).map Spec.PHP.Full.Keyword.lower) ⦄ :=
@@ -261,6 +272,8 @@ run_cmd do
       (``lookahead.variable_follows, ``coverage.variable_follows, `Proofs.PHP.Lookahead),
       (``lookahead.after_ampersand, ``coverage.after_ampersand, `Proofs.PHP.Lookahead),
       (``keyword.lower, ``coverage.lower, `Proofs.PHP.Keyword),
+      (``keyword.starts_word, ``coverage.starts_word, `Proofs.PHP.Visibility),
+      (``keyword.after_visibility, ``coverage.after_visibility, `Proofs.PHP.Visibility),
       (``keyword.pack, ``coverage.pack, `Proofs.PHP.Keyword),
       (``keyword.lookup, ``coverage.lookup, `Proofs.PHP.Keyword),
       (``keyword.keyword_candidate, ``coverage.keyword_candidate, `Proofs.PHP.Keyword),
@@ -351,7 +364,8 @@ run_cmd do
       ``Spec.PHP.Full.Lookahead.read_bound, ``Spec.PHP.Full.Lookahead.ends_later,
       ``Spec.PHP.Full.Lookahead.longest, ``Spec.PHP.Full.Lookahead.longest_iff,
       ``Spec.PHP.Full.Lookahead.no_candidate, ``Spec.PHP.Full.Lookahead.read_longest,
-      ``Spec.PHP.Full.Lookahead.Longest.read_eq] do
+      ``Spec.PHP.Full.Lookahead.Longest.read_eq, ``Spec.PHP.Full.Visibility.read_eq,
+      ``Spec.PHP.Full.Visibility.bounds] do
     checkProof decl
 
 end seedbed_php
