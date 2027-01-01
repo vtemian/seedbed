@@ -2152,4 +2152,70 @@ def word.identifier_or_keyword_end
   (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   word.identifier_or_keyword_end_loop true src pos
 
+/-- [seedbed_rust::word::reserved_raw_name]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 63:0-70:1 -/
+def word.reserved_raw_name («name» : Slice Std.U8) : Result Bool := do
+  let wildcard ← lift (Array.to_slice (Array.make 1#usize [ 95#u8 ]))
+  let root ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 99#u8, 114#u8, 97#u8, 116#u8, 101#u8 ]))
+  let value ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 115#u8, 101#u8, 108#u8, 102#u8 ]))
+  let ty ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 83#u8, 101#u8, 108#u8, 102#u8 ]))
+  let parent ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 115#u8, 117#u8, 112#u8, 101#u8, 114#u8 ]))
+  let b ←
+    core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 «name» wildcard
+  if b
+  then ok true
+  else
+    let b1 ←
+      core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 «name» root
+    if b1
+    then ok true
+    else
+      let b2 ←
+        core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 «name» value
+      if b2
+      then ok true
+      else
+        let b3 ←
+          core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 «name» ty
+        if b3
+        then ok true
+        else
+          core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 «name» parent
+
+/-- [seedbed_rust::word::raw_identifier]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 72:0-87:1
+    Visibility: public -/
+def word.raw_identifier
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) Std.Usize)
+  := do
+  let o ← line.after_byte src pos 114#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some next =>
+    let o1 ← line.after_byte src next 35#u8
+    match o1 with
+    | none => ok (core.result.Result.Ok none)
+    | some start =>
+      let stop ← word.identifier_or_keyword_end src start
+      if stop = start
+      then ok (core.result.Result.Ok none)
+      else
+        let s ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
+            { start, «end» := stop }
+        let b ← word.reserved_raw_name s
+        if b
+        then ok (core.result.Result.Err stop)
+        else ok (core.result.Result.Ok (some stop))
+
 end seedbed_rust
