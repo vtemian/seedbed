@@ -5,7 +5,8 @@ mod DocValueDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
 from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, DocLead, anchored, restore, DocOptional, DocStart, missing-value, parameter-value,
-    EndPath, PathStart, PathScan, Spaced, DocPath, path-empty, path-space, path-ok
+    DocPath, path-empty, path-space, path-ok
+from Rattle.seedbed_typescript.specs.TypeTokens use EndPath, PathStart, PathScan, Spaced
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, doc-value
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop
 from Rattle.seedbed_typescript.specs.Runs use cut

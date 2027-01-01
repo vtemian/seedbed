@@ -1,12 +1,9 @@
 from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod DocRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
-from RattleGenerated.Prelude use length
-from native.List use get_or
 from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
 from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip, Expect, issue, Emit, close, Reject
-from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
-pub from Rattle.seedbed_typescript.specs.TypeTokens use Start
+pub from Rattle.seedbed_typescript.specs.TypeTokens use Start, EndPath, PathStart, PathScan, Spaced
 use Rattle.seedbed_typescript.specs.DocScan as scan
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, Annotation, ReturnCalls
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
@@ -50,20 +47,6 @@ pub data DocValue (a : Parser) : Parser → Step → Type 0 where
         (variadic ≡ true → x ≡ close (mark a) 319 (anchored (mark a) p.token.start display (restore a q))) →
         (variadic ≡ false → x ≡ restore a q) → DocOptional (mark a) x b →
         DocValue a b (Ok tt)
-
-abbrev pub EndPath : ℕ → Type 0
-EndPath k = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 28)
-
-abbrev pub PathStart : Parser → Parser → Type 0
-PathStart a p = Skip (record a { doc = true }) (record p { doc = true }) × p.doc ≡ a.doc
-
-abbrev pub PathScan : Parser → Parser → Type 0
-PathScan a x =
-    (p : Parser) × (stop : ℕ) × PathStart a p × ¬ (EndPath p.token.kind) ×
-    PathEnd p.source.now p.token.end stop × Skip (record p { token = record p.token { end = stop } }) x
-
-abbrev pub Spaced : Parser → Type 0
-Spaced x = x.end < length x.source.now × Horizontal (get_or x.source.now x.end 0)
 
 pub data DocPath (a : Parser) : Parser → Step → Type 0 where
     path-empty : {p b : Parser} → a.token.kind ≡ 144 → PathStart a p → EndPath p.token.kind →
