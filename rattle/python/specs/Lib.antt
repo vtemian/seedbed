@@ -84,6 +84,7 @@ pub mod FragmentResults
 pub mod FragmentShapes
 pub mod Future
 pub mod FutureBuffer
+pub mod FutureSpelling
 pub mod FutureText
 pub mod FutureTextExamples
 pub mod Grammar
