@@ -10,5 +10,9 @@ publish = { workspace = true }
 [package.metadata.seedbed]
 verified = true
 
+[[example]]
+name = "php_names"
+test = true
+
 [lints]
 workspace = true
