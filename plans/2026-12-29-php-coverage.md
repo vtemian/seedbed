@@ -91,6 +91,15 @@ error for the 65,538 unfinished blocks. The 1,280 raw-only cases start the
 line comment suffix with CR or LF, or put `[` immediately after `#`.
 The second byte can then be unrelated syntax.
 
+`make php-lookahead PHP_CLI=/path/to/php` runs the visibility, contextual
+word and ampersand probes below without executing any of the inputs.
+PHP 8.5.3 supplies the raw kind and exclusive end. The Rust example
+checks each row and forwards it to Lean. The driver also counts the
+successful parse calls in each group and the distinct setter spellings.
+Spark job `php-aebc56-la03` matched 274,319 raw and 202,988 parsed cases.
+`php-aebc56-laneg` confirmed rejection of a wrong token, a shifted end,
+a truncated run and a duplicate replacing a setter capitalization.
+
 Spark job `php-aebc56-vis05` placed each visibility before a typed class
 property. Rust first read the entire name and looked up simple spellings.
 Only private, protected and public can extend to a setter visibility.

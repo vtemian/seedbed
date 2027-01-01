@@ -1,7 +1,10 @@
 use std::env;
 use std::io::{self, BufWriter, Write};
 
-use seedbed_php::{NameShape, keyword_candidate, label_end, read_name, variable_end};
+use seedbed_php::{
+    NameShape, after_ampersand, after_enum, after_visibility, after_yield, keyword_candidate,
+    label_end, read_name, variable_end,
+};
 
 fn kind(shape: &NameShape) -> usize {
     match shape {
@@ -14,6 +17,25 @@ fn kind(shape: &NameShape) -> usize {
 }
 
 fn check_name(row: &str) -> io::Result<()> {
+    check_row(row, false)
+}
+
+fn check_lookahead(row: &str) -> io::Result<()> {
+    check_row(row, true)
+}
+
+fn visibility(source: &[u8], start: usize) -> Option<(usize, usize)> {
+    let name = read_name(source, start)?;
+    let id = match name.shape {
+        NameShape::Simple => keyword_candidate(&source[start..name.stop]),
+        NameShape::Qualified => 265,
+        NameShape::Separator | NameShape::Absolute | NameShape::Relative => return None,
+    };
+    let (token, stop) = after_visibility(source, name.stop, id);
+    Some((usize::from(token), stop))
+}
+
+fn check_row(row: &str, lookahead: bool) -> io::Result<()> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, row.to_owned());
     let mut fields = row.split_ascii_whitespace();
     let mut number = || {
@@ -27,13 +49,26 @@ fn check_name(row: &str) -> io::Result<()> {
         .map(str::parse)
         .collect::<Result<Vec<u8>, _>>()
         .map_err(|_| invalid())?;
-    if parse > 1 || start >= source.len() {
+    if parse > 1 || start > source.len() || (!lookahead && start == source.len()) {
         return Err(invalid());
     }
-    let actual = match mode {
-        0 => label_end(&source, start).map(|j| (262, j)),
-        1 => variable_end(&source, start).map(|j| (266, j)),
-        2 => read_name(&source, start).map(|n| (kind(&n.shape), n.stop)),
+    let actual = match (lookahead, mode) {
+        (false, 0) => label_end(&source, start).map(|j| (262, j)),
+        (false, 1) => variable_end(&source, start).map(|j| (266, j)),
+        (false, 2) => read_name(&source, start).map(|n| (kind(&n.shape), n.stop)),
+        (true, 0 | 4) if &source[..start] == b"<?php $a &" => {
+            Some((usize::from(after_ampersand(&source, start)), start))
+        }
+        (true, 1) if &source[..start] == b"<?php YiELd" => {
+            let (id, end) = after_yield(&source, start);
+            Some((usize::from(id), end))
+        }
+        (true, 2) if &source[..start] == b"<?php eNUm" => {
+            Some((usize::from(after_enum(&source, start)), start))
+        }
+        (true, 3) if &source[..start] == b"<?php class C { " => {
+            Some(visibility(&source, start).ok_or_else(invalid)?)
+        }
         _ => return Err(invalid()),
     };
     if actual.unwrap_or_default() != (token, stop) {
@@ -70,6 +105,7 @@ fn main() -> io::Result<()> {
     let check = match (args.next().as_deref(), args.next()) {
         (None, None) => check_name,
         (Some("--keywords"), None) => check_keyword,
+        (Some("--lookahead"), None) => check_lookahead,
         _ => return Err(io::ErrorKind::InvalidInput.into()),
     };
     let mut output = BufWriter::new(io::stdout().lock());
@@ -83,7 +119,22 @@ fn main() -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_keyword, check_name};
+    use super::{check_keyword, check_lookahead, check_name};
+
+    #[test]
+    fn lookahead_prefix_and_end() {
+        let src = "60 63 112 104 112 32 89 105 69 76 100 32 102 114 111 109";
+        assert!(check_lookahead(&format!("1 11 282 16 1 {src}")).is_ok());
+        for header in [
+            "2 11 282 16 1",
+            "1 10 282 16 1",
+            "1 11 281 16 1",
+            "1 11 282 15 1",
+            "1 11 282 16 2",
+        ] {
+            assert!(check_lookahead(&format!("{header} {src}")).is_err());
+        }
+    }
 
     #[test]
     fn spelling_and_token_id() {
