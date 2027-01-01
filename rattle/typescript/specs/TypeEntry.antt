@@ -81,6 +81,9 @@ missing-type a =
 abbrev pub Rejected : Parser → Parser → Step → Type 0
 Rejected a b r = b ≡ a × r ≡ Err (missing-type a)
 
+abbrev pub InvalidBase : Parser → Parser → Step → Type 0
+InvalidBase a b r = ¬ (BaseStart a.token.kind) → Rejected a b r
+
 abbrev pub MissingResult : Parser → Parser → Step → Type 0
 MissingResult a b r = a.depth < cap → Missing a.token.kind → Rejected (entered a) b r
 

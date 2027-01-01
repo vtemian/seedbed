@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, close
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, typed, annotation
 from Rattle.seedbed_typescript.specs.TypeDeclarations cap use Mapping, MappedKey, MappedValue,
     MappingCalls, MappedKeyCalls, MappedValueCalls
-from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier
 from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, Finish, next

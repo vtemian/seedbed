@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌⊎◌, ◌�
 mod LiteralAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, close
-from Rattle.seedbed_typescript.specs.Types use Literals, Negative, negative, LiteralStart, Numeric
+from Rattle.seedbed_typescript.specs.TypeTokens use Literals, Negative, negative, LiteralStart, Numeric
 from Rattle.seedbed_typescript.specs.TemplateFields cap use token
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil

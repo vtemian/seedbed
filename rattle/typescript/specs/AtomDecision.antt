@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Movement use nth
 from Rattle.seedbed_typescript.specs.AnnotationRules 0 use SameLine
 from Rattle.seedbed_typescript.specs.TypeEntry 0 use BaseStart, Primitive
 from Rattle.seedbed_typescript.specs.ReferenceRules 0 use ReferenceWord
-from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.TypeTokens use LiteralStart
 from Rattle.seedbed_typescript.specs.TypeForms 0 use ThisPredicate, UnknownEnd
 from Rattle.seedbed_typescript.specs.DocScan use ahead
 use Rattle.seedbed_typescript.specs.CompilerAtoms as ts

@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, i
 mod TypeLiteralDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue, advance
-from Rattle.seedbed_typescript.specs.Types use Literals, LiteralStart, Numeric, not-number, negative
+from Rattle.seedbed_typescript.specs.TypeTokens use Literals, LiteralStart, Numeric, not-number, negative
 from Rattle.seedbed_typescript.specs.TypeForms cap use Star
 from Rattle.seedbed_typescript.specs.MovementDriver use emit, skip
 from Rattle.seedbed_typescript.specs.DepthRoom use State

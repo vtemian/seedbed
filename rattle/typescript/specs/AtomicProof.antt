@@ -3,7 +3,7 @@ mod AtomicProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
 from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart
-from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.TypeTokens use LiteralStart
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Atomic, AtomicCalls, Question
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Evidence
 use Rattle.seedbed_typescript.specs.Movement as move

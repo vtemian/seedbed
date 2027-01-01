@@ -3,7 +3,7 @@ mod NamedProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Primitive
-from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.TypeTokens use LiteralStart
 from Rattle.seedbed_typescript.specs.ReferenceRules cap use ReferenceWord, NamedBase, NamedSyntax, Reference
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, NamedCalls, ReferenceCalls
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Evidence

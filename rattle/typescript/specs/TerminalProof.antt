@@ -3,7 +3,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Expect, Semicolon, Ident, IdentifierName, Property, Module, MemberEnd
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Name
 from Rattle.seedbed_typescript.specs.ModuleBindings use AttributeName, EntityHead, EntityRight, AfterDot
-from Rattle.seedbed_typescript.specs.Types use MappedModifier, SameLine, PathScan
+from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier
+from Rattle.seedbed_typescript.specs.Types use SameLine, PathScan
 from Rattle.seedbed_typescript.specs.DocRules 256 use PathStart
 from Rattle.seedbed_typescript.specs.DocRules use DocPath, path-empty, path-space, path-ok
 from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldEnd, FieldSemi
