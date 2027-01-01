@@ -27,8 +27,10 @@
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
 | Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
 | Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
+| Setter visibility | [Adjacent case-insensitive `(set)` suffix](../lean/Spec/PHP/Full/Visibility.lean) | `after_visibility` | [Exact prefix comparison, termination, kind and end at every offset](../lean/Proofs/PHP/Visibility.lean) | All 5,632 capitalizations and every single-byte replacement in the suffix |
 | Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | `lookahead::advance` | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
-| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_ampersand` only | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
+| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
+| Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -90,6 +92,32 @@ error for the 65,538 unfinished blocks. The 1,280 raw-only cases start the
 line comment suffix with CR or LF, or put `[` immediately after `#`.
 The second byte can then be unrelated syntax.
 
+`make php-lookahead PHP_CLI=/path/to/php` runs the visibility, contextual
+word, property and ampersand probes below without executing any inputs.
+PHP 8.5.3 supplies the raw kind and exclusive end. The Rust example
+checks each row and forwards it to Lean. The driver also counts the
+successful parse calls in each group and the distinct setter spellings.
+In Spark job `php-aebc56-la03`, Rust and Lean matched 274,319 raw tokens.
+PHP accepted 202,988 of those inputs in parse mode and preserved their
+token arrays. Only PHP tested parser acceptance in this comparison.
+`php-aebc56-laneg` confirmed rejection of a wrong token, a shifted end,
+a truncated run and a duplicate replacing a setter capitalization.
+Lean reconstructs each probe in order and checks its mode, start and
+complete source. Intentional repeats include replacing a setter byte
+with itself. Spark job `php-aebc56-seq01` detected a substitution in
+each of the original five groups that preserved both counts. It also rejected
+truncation and extra input. The parse flags come from PHP and Lean
+checks their totals per group.
+
+Spark job `php-aebc56-vis05` placed each visibility before a typed class
+property. Rust first read the entire name and looked up simple spellings.
+Only private, protected and public can extend to a setter visibility.
+The ASCII fold preserves both parentheses and accepts no intervening
+trivia. All 9,499 raw probes matched PHP on kind and exclusive end,
+including 5,662 extended tokens and 576 longer identifiers or qualified
+names. The 5,659 successful parse calls preserved the raw token arrays.
+The comparison excludes diagnostics for the other inputs.
+
 The lookahead for `yield from`, `enum` and ampersands requires its own
 trivia grammar. A line must reach CR or LF, even across `?>`. Blocks
 must close and neither kind can contain NUL. A newline immediately
@@ -138,6 +166,34 @@ all capitalizations of the two excluded prefixes, simultaneous hash
 comment endings, NUL, EOF, a variable and an ellipsis. All 1,121
 successful parse calls returned identical token arrays to raw mode.
 The remaining parse errors were outside this lexical comparison.
+
+The [translated word search](../lean/Proofs/PHP/Words.lean) remembers
+the latest eligible start until all trivia paths fail or the source
+ends. Its proof covers arbitrary byte slices and starting offsets.
+Spark job `php-aebc56-word03` repeated the 4,704 comparisons in Lean
+and Rust. Rust checked both the original source and the suffix at
+offset zero. The 789 yield and 3,109 enum inputs included 532 and
+572 successful parse calls respectively.
+
+`read_word` recognizes complete names before testing simple spellings
+for keywords and contextual endings. In property mode a label wins
+immediately, even before a backslash or `(set)`. A leading backslash
+instead restarts the ordinary name rules. Spark job `php-aebc56-wrd04`
+checked the Rust reader at the original offset and on the suffix alone.
+All 100,652 token kinds and ends matched raw PHP, including 80,518
+property cases. PHP accepted 60,379 inputs in parse mode without changing
+the tokens. The full scanner must still enter and leave property mode.
+In ordinary code it must give binary quoted strings and heredocs
+priority over a single `b` or `B` label.
+
+The expanded `php-lookahead` comparison includes all 100,652 of these
+inputs. It now reads `yield`, `enum` and visibility names from their
+first byte. It supplies property mode explicitly after `->` and `?->`,
+including cases with intervening trivia and repeated operators. In
+Spark job `php-aebc56-ctx02`, Rust and Lean matched 374,971 raw tokens
+across ten groups. PHP preserved the token arrays for the 263,367
+accepted inputs. Job `php-aebc56-ctxneg` caught a duplicate replacing
+a nullsafe property case and a one-byte error in an absolute name end.
 
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early

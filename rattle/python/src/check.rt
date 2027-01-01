@@ -36,6 +36,7 @@ ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.FutureBuffer as future_buffer };
+ghost { use Rattle.seedbed_python.specs.FutureImports as future_imports };
 ghost { use Rattle.seedbed_python.specs.FutureSpelling as future_spelling };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
@@ -1557,6 +1558,7 @@ fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange>
 #[total]
 fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures alias { result ≡ future_imports.alias source.now arena.now id }
 {
     match alias_name(arena, id) {
         Some(name) => {
@@ -1573,6 +1575,7 @@ fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError
 #[total]
 fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures names { result ≡ future_imports.aliases source.now arena.now names }
 {
     let mut offset = 0;
     while offset < widen(names.len) {
@@ -1587,6 +1590,7 @@ fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), Par
 #[total]
 fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures future { result ≡ future_imports.visit source.now arena.now id }
 {
     match stmt_view(arena, id) {
         StmtView::FromImport {
@@ -1622,6 +1626,7 @@ fn scan_future_imports(
     from: usize,
 ) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures future { result ≡ future_imports.prefix source.now arena.now body from }
 {
     let mut index = from;
     let mut more = true;
@@ -1640,6 +1645,7 @@ fn scan_future_imports(
 #[total]
 fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures future { result ≡ future_imports.result source.now arena.now }
 {
     match module_body(arena) {
         Some(body) => scan_future_imports(source, arena, body, future_prefix_start(arena, body)),

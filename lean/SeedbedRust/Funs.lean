@@ -255,7 +255,7 @@ def initial.delimiter (byte : Std.U8) : Result (Option token.TokenKind) := do
   | _ => ok none
 
 /-- [seedbed_rust::word::ascii_word_byte]:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 1:0-7:1 -/
+    Source: 'crates/seedbed_rust/src/word.rs', lines 3:0-9:1 -/
 def word.ascii_word_byte (byte : Std.U8) (first : Bool) : Result Bool := do
   match byte with
   | 95#uscalar => ok true
@@ -300,7 +300,7 @@ def word.ascii_word_byte (byte : Std.U8) (first : Bool) : Result Bool := do
         else ok false
 
 /-- [seedbed_rust::word::ascii_word_end]: loop 0:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 12:4-18:5
+    Source: 'crates/seedbed_rust/src/word.rs', lines 14:4-20:5
     Visibility: public -/
 @[rust_loop]
 def word.ascii_word_end_loop
@@ -320,7 +320,7 @@ def word.ascii_word_end_loop
 partial_fixpoint
 
 /-- [seedbed_rust::word::ascii_word_end]:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 10:0-20:1
+    Source: 'crates/seedbed_rust/src/word.rs', lines 12:0-22:1
     Visibility: public -/
 @[reducible]
 def word.ascii_word_end
@@ -2090,5 +2090,66 @@ def unicode.tables.xid_continue (code : Std.U32) : Result Bool := do
                 else
                   let s ← lift (Array.to_slice unicode.tables.CONTINUE_END)
                   unicode.in_ranges s code
+
+/-- [seedbed_rust::word::unicode_step]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 39:0-51:1 -/
+def word.unicode_step
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Bool) :
+  Result (Option Std.Usize)
+  := do
+  let o ← input.utf8.decode_at src pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (code, width) := p
+    let accepted ←
+      if first
+      then unicode.tables.xid_start code
+      else unicode.tables.xid_continue code
+    if accepted
+    then let i ← pos + width
+         ok (some i)
+    else ok none
+
+/-- [seedbed_rust::word::identifier_step]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 24:0-36:1 -/
+def word.identifier_step
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Bool) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos >= i
+  then ok none
+  else
+    let byte ← Slice.index_usize src pos
+    let b ← word.ascii_word_byte byte first
+    if b
+    then let i1 ← pos + 1#usize
+         ok (some i1)
+    else if byte < 128#u8
+         then ok none
+         else word.unicode_step src pos first
+
+/-- [seedbed_rust::word::identifier_or_keyword_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 56:4-59:5
+    Visibility: public -/
+@[rust_loop]
+def word.identifier_or_keyword_end_loop
+  (first : Bool) (src : Slice Std.U8) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let o ← word.identifier_step src pos first
+  match o with
+  | none => ok pos
+  | some next => word.identifier_or_keyword_end_loop false src next
+partial_fixpoint
+
+/-- [seedbed_rust::word::identifier_or_keyword_end]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 54:0-61:1
+    Visibility: public -/
+@[reducible]
+def word.identifier_or_keyword_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  word.identifier_or_keyword_end_loop true src pos
 
 end seedbed_rust

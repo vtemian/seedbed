@@ -1,6 +1,7 @@
 pub mod ActiveStack
 pub mod ArenaExamples
 pub mod ArenaGrowth
+pub mod ArenaInversion
 pub mod ArenaRead
 pub mod ArgumentActions
 pub mod ArgumentResults
@@ -84,6 +85,7 @@ pub mod FragmentResults
 pub mod FragmentShapes
 pub mod Future
 pub mod FutureBuffer
+pub mod FutureImports
 pub mod FutureSpelling
 pub mod FutureText
 pub mod FutureTextExamples

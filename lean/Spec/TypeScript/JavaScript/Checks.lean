@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.CheckDirectiveRun
 import Spec.TypeScript.Full.CheckJumpRank
+import Spec.TypeScript.Full.CheckOperatorRun
 import Spec.TypeScript.Full.CheckStrictRun
 import Spec.TypeScript.JavaScript.ModuleSyntax
 
@@ -63,24 +64,54 @@ theorem directive_key :
   rfl
 
 def strictMask : Full.CheckMask
-  | .strict_names, name => ["restricted", "with_statement", "delete_identifier"].contains name
+  | .strict_names, name => name == "restricted" || name == "with_statement"
+  | .operator_check, name => name == "delete_private"
   | _, _ => false
 
 open Full.StrictCheck in
 def strictNames : Full.RankedChecks :=
-  [(restricted, 4), (withStatement, 5), (deleted, 6)]
+  [(restricted, 4), (withStatement, 5), (Full.OperatorCheck.deletePrivate, 35)]
 
 open Full.StrictCheck in
 theorem strict_exact : Full.rankedChecks strictMask = strictNames := by
-  rw [Full.ranked_at strictMask (positions := [4, 5, 6]) (by decide +kernel)]
+  rw [Full.ranked_at strictMask (positions := [4, 5, 35]) (by decide +kernel)]
   simp only [strictNames, List.filterMap_cons, Full.indexedCheck, restricted_index, with_index,
-    deleted_index, Option.map_some, List.filterMap_nil]
+    Full.OperatorCheck.private_index, Option.map_some, List.filterMap_nil]
+
+def deletedName (e : Full.CheckEnv) (v : Full.Visit) : Option Span :=
+  if v.node.kind == .identifier && Full.OperatorCheck.deleted v.path && v.strict e then
+    some v.node.span
+  else none
+
+def deleteName : Full.SyntaxCheck := {Full.StrictCheck.deleted with run := deletedName}
+
+theorem delete_key :
+    checkAlternatives[6]? = some (deleteName.rule, deleteName.alternative.val) := by
+  apply shared_key
+  rw [Full.checkAlternatives, List.getElem?_map, Full.StrictCheck.deleted_index]
+  rfl
+
+theorem delete_grouping (e : Full.CheckEnv) (n : Full.Node) (a : Full.Ancestor)
+    (path : List Full.Ancestor) (grouped : a.parent.kind = .parenthesizedExpression) :
+    deleteName.run e ⟨n, a :: path⟩ = deleteName.run e ⟨n, path⟩ := by
+  simp only [deleteName, deletedName, Full.OperatorCheck.deleted, Full.OperatorCheck.outside_cons,
+    grouped, beq_self_eq_true, ↓reduceIte, Full.Visit.strict, Full.inheritedStrict]
+  have id : Full.entersStrict e.src path a.parent = false := by
+    rw [Full.entersStrict, grouped]
+  rw [id, Bool.false_or]
+  by_cases name : n.kind = .identifier
+  · simp only [Full.entersStrict, name]
+  · simp only [beq_eq_false_iff_ne.mpr name, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+
+def strictIssues (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
+  strictNames.filterMap (Full.SyntaxCheck.issue e v) ++
+    (Full.SyntaxCheck.issue e v (deleteName, 6)).toList
 
 def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
   flow.filterMap (Full.SyntaxCheck.issue e v) ++
     (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
     (Full.SyntaxCheck.issue e v (strictParameter, 0)).toList ++
-    strictNames.filterMap (Full.SyntaxCheck.issue e v) ++
+    strictIssues e v ++
     (ModuleSyntax.atVisit v).toList
 
 def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=

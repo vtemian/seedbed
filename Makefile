@@ -35,9 +35,10 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 .PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
-.PHONY: rust-evidence rust-coverage rust-initial rust-limits rust-generate
+.PHONY: rust-evidence rust-coverage rust-initial rust-limits rust-words rust-generate
 .PHONY: css-generate translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
 .PHONY: php-inventory php-reference php-comments php-names php-keywords php-generate php-grammar
+.PHONY: php-lookahead
 .PHONY: translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
@@ -99,6 +100,13 @@ php-keywords: tools
 		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/keywords.php | \
 		cargo run --quiet --locked -p seedbed_php --example php_names -- --keywords | \
 		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Keywords.lean)' _ "$(PHP_CLI)"
+
+php-lookahead: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Words
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
+		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/lookahead.php | \
+		cargo run --quiet --locked -p seedbed_php --example php_names -- --lookahead | \
+		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Lookahead.lean)' _ "$(PHP_CLI)"
 
 php-generate:
 	$(PYTHON) tools/php/grammar.py --write
@@ -422,6 +430,11 @@ rust-limits: toolchain tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Function
 	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/rust/limits.py
 
+rust-words: toolchain tools
+	cargo build --locked --quiet -p seedbed_rust --example rust_words
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Identifier
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/rust/words.py
+
 rust-inventory:
 	$(PYTHON) tools/rust/reference.py --write
 
@@ -460,7 +473,7 @@ define check_rust_translation
 	test -z "$$(git ls-files --others -- lean/SeedbedRust)"
 endef
 
-verify-rust-translation: rust-limits
+verify-rust-translation: rust-limits rust-words
 	$(check_rust_translation)
 	$(MAKE) translate-rust
 	$(check_rust_translation)

@@ -1,0 +1,110 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, tree-NodeList as Ids
+from Rattle.seedbed_python.specs.ArenaRead use Read, bind, map, pure, child, raw, each, many, available, meaning as descend
+from Rattle.seedbed_python.specs.Ast use Node, Ast, children, elements, elements_children, children_elements
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.specs.AstMeaning use decode, meaning, Means
+from Rattle.seedbed_python.specs.RuleAgreement use Projects, project_cons
+from RattleGenerated.Prelude use
+    List, Option, Some, None, ℕ, refl, length, ⊤, ◌≡◌, ◌↔◌
+from native.List use get_elem?, drop
+from std.List use [], ◌∷◌
+from std.Path use subst, sym, ◌∙◌
+
+mod _ (a : Tree) where
+  mod _ {A B : Type 0} (r : Read A) where
+    pub bound : (k : A → Read B) (y : B) → Projects (bind r k) a y →
+        (x : A) × Projects r a x × Projects (k x) a y
+    bound k y h = split (r.run a (meaning a h.0)) refl
+      where
+        split : (o : Option A) → r.run a (meaning a h.0) ≡ o →
+            (x : A) × Projects r a x × Projects (k x) a y
+        split None miss = absurd (grind only (h.1, miss))
+        split (Some x) hit = (x, (h.0, hit), (h.0, grind only (h.1, hit)))
+
+    pub mapped : (f : A → B) (y : B) → Projects (map f r) a y →
+        (x : A) × Projects r a x × y ≡ f x
+    mapped f y h =
+        let parts = bound (λ x. pure (f x)) y h in
+        (parts.0, parts.1, grind only parts.2.1)
+
+  pub node : (id : Id) (v : Node) → Means a id v →
+      (n : Raw) × get_elem? a.nodes id.field-0 ≡ Some n × Projects (decode n) a v
+  unfolding descend
+  node id v (zero, h) = absurd (grind only h)
+  node id v (suc k, h) =
+      let parts = bound (raw id) decode v (k, h) in
+      (parts.0, parts.1.1, parts.2)
+
+  unfoldable pub Paired : List Id → List Node → Type 0
+  Paired [] [] = ⊤
+  Paired (x ∷ xs) (v ∷ vs) = Means a x v × Paired xs vs
+  Paired _ _ = ⊥
+
+  pub pair : (xs : List Id) (vs : List Node) → Projects (each child xs) a vs → Paired xs vs
+  unfolding each Paired
+  pair [] [] _ = tt
+  pair [] (_ ∷ _) h = absurd (grind only h.1)
+  pair (x ∷ xs) vs h =
+      let start = bound (child x) (λ v. map (λ tail. v ∷ tail) (each child xs)) vs h in
+      let rest = mapped (each child xs) (λ tail. start.0 ∷ tail) vs start.2 in
+      subst (Paired (x ∷ xs)) (sym rest.2) (start.1, pair xs rest.0 rest.1)
+
+  pub project : (xs : List Id) (vs : List Node) → Paired xs vs → Projects (each child xs) a vs
+  unfolding each Paired
+  project [] [] _ = (0, refl)
+  project [] (_ ∷ _) bad = absurd bad
+  project (_ ∷ _) [] bad = absurd bad
+  project (x ∷ xs) (v ∷ vs) h = project_cons a child x xs v vs h.0 (project xs vs h.1)
+
+  pub complete : (l : Ids) (vs : List Node) → Projects (many l) a vs →
+      (length (available a l) ≡ l.len) × Paired (available a l) vs
+  complete l vs h = (grind only h.1, pair (available a l) vs (h.0, grind only h.1))
+
+  pub collect : (l : Ids) (vs : List Node) → length (available a l) ≡ l.len →
+      Paired (available a l) vs → Projects (many l) a vs
+  collect l vs size h =
+      let p = project (available a l) vs h in
+      (p.0, grind only (size, p.1))
+
+  pub size : (xs : List Id) (vs : List Node) → Paired xs vs → length xs ≡ length vs
+  unfolding Paired
+  size [] [] _ = refl
+  size [] (_ ∷ _) bad = absurd bad
+  size (_ ∷ _) [] bad = absurd bad
+  size (_ ∷ xs) (_ ∷ vs) h = grind only (size xs vs h.1)
+
+  pub suffix : (i : ℕ) (xs : List Id) (vs : List Node) →
+      Paired xs vs → Paired (drop i xs) (drop i vs)
+  unfolding Paired
+  suffix zero xs vs h = h
+  suffix (suc i) [] [] _ = tt
+  suffix (suc i) [] (_ ∷ _) bad = absurd bad
+  suffix (suc i) (_ ∷ _) [] bad = absurd bad
+  suffix (suc i) (_ ∷ xs) (_ ∷ vs) h = suffix i xs vs h.1
+
+  abbrev pub Correspond : Option Id → Option Node → Type 0
+  Correspond None None = ⊤
+  Correspond (Some id) (Some v) = Means a id v
+  Correspond _ _ = ⊥
+
+  pub position : (xs : List Id) (vs : List Node) → Paired xs vs → (i : ℕ) →
+      Correspond (get_elem? xs i) (get_elem? vs i)
+  unfolding Paired
+  position [] [] _ i = tt
+  position [] (_ ∷ _) bad _ = absurd bad
+  position (_ ∷ _) [] bad _ = absurd bad
+  position (_ ∷ xs) (_ ∷ vs) h zero = h.0
+  position (_ ∷ xs) (_ ∷ vs) h (suc i) = position xs vs h.1 i
+
+  pub listing : (l : Ids) (ns : Ast ast.many) → Projects (map children (many l)) a ns ↔
+      ((length (available a l) ≡ l.len) × Paired (available a l) (elements ns))
+  listing l ns = (λ h.
+      let read = mapped (many l) children ns h in
+      let same = (λ i. elements (read.2 i)) ∙ elements_children read.0 in
+      subst (λ xs. (length (available a l) ≡ l.len) × Paired (available a l) xs) (sym same)
+        (complete l read.0 read.1),
+    λ h.
+      let read = collect l (elements ns) h.0 h.1 in
+      (read.0, grind only (read.1, children_elements ns)))

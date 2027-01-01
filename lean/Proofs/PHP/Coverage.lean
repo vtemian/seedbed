@@ -4,6 +4,9 @@ import Proofs.PHP.Keyword
 import Proofs.PHP.Lookahead
 import Proofs.PHP.Names
 import Proofs.PHP.Projection
+import Proofs.PHP.ReadWord
+import Proofs.PHP.Visibility
+import Proofs.PHP.Words
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
@@ -33,9 +36,41 @@ theorem coverage.after_ampersand : ∀ (src : Slice U8) (pos : Usize),
       (r.val, pos.val) = Spec.PHP.Full.Lookahead.read .amp pos.val ((specSource src).drop pos.val) ⦄ :=
   @lookahead.after_ampersand_spec
 
+theorem coverage.word_follows : ∀ (src : Slice U8) (pos : Usize) (fromWord : Bool),
+    lookahead.word_follows src pos fromWord ⦃ r =>
+      r = Spec.PHP.Full.Lookahead.follows (if fromWord then .fromWord else .enumName)
+        ((specSource src).drop pos.val) ⦄ :=
+  @lookahead.word_follows_spec
+
+theorem coverage.last_word : ∀ (src : Slice U8) (pos : Usize) (fromWord : Bool),
+    lookahead.last_word src pos fromWord ⦃ r =>
+      r.map (·.val) = Spec.PHP.Full.Lookahead.find (if fromWord then .fromWord else .enumName)
+        pos.val ((specSource src).drop pos.val) ⦄ :=
+  @lookahead.last_word_spec
+
+theorem coverage.after_yield : ∀ (src : Slice U8) (pos : Usize),
+    lookahead.after_yield src pos ⦃ r =>
+      (r.1.val, r.2.val) = Spec.PHP.Full.Lookahead.read .fromWord pos.val ((specSource src).drop pos.val) ⦄ :=
+  @lookahead.after_yield_spec
+
+theorem coverage.after_enum : ∀ (src : Slice U8) (pos : Usize),
+    lookahead.after_enum src pos ⦃ r =>
+      (r.val, pos.val) = Spec.PHP.Full.Lookahead.read .enumName pos.val ((specSource src).drop pos.val) ⦄ :=
+  @lookahead.after_enum_spec
+
 theorem coverage.lower : ∀ b : U8,
     keyword.lower b ⦃ r => r.val = Spec.PHP.Full.Keyword.lower b.val ⦄ :=
   @keyword.lower_spec
+
+theorem coverage.starts_word : ∀ (src : Slice U8) (pos : Usize) (word : Slice U8),
+    keyword.starts_word src pos word ⦃ r =>
+      r = Spec.PHP.Full.Lookahead.starts ((specSource src).drop pos.val) (specSource word) ⦄ :=
+  @keyword.starts_word_spec
+
+theorem coverage.after_visibility : ∀ (src : Slice U8) (pos : Usize) (kind : U16),
+    keyword.after_visibility src pos kind ⦃ r =>
+      (r.1.val, r.2.val) = Spec.PHP.Full.Visibility.read kind.val pos.val ((specSource src).drop pos.val) ⦄ :=
+  @keyword.after_visibility_spec
 
 theorem coverage.pack : ∀ src : Slice U8, src.length ≤ 15 →
     keyword.pack src ⦃ r => r.val = Spec.PHP.Full.Keyword.pack ((specSource src).map Spec.PHP.Full.Keyword.lower) ⦄ :=
@@ -65,6 +100,22 @@ theorem coverage.relative : ∀ (src : Slice U8) (pos first : Usize), pos.val �
 theorem coverage.read_name : ∀ (src : Slice U8) (pos : Usize),
     name.read_name src pos ⦃ r => r.map name.specName = Spec.PHP.Full.Name.read (specSource src) pos.val ⦄ :=
   @name.read_name_spec
+
+theorem coverage.word_finish : ∀ (src : Slice U8) (pos : Usize) (kind : U16),
+    word.finish src pos kind ⦃ r =>
+      (r.1.val, r.2.val) = Spec.PHP.Full.Word.finish kind.val pos.val ((specSource src).drop pos.val) ⦄ :=
+  @word.finish_spec
+
+theorem coverage.classify : ∀ (src : Slice U8) (pos : Usize) (n : name.Name),
+    pos.val < n.stop.val → n.stop.val ≤ src.length →
+    word.classify src pos n ⦃ r =>
+      (r.1.val, r.2.val) = Spec.PHP.Full.Word.classify (specSource src) pos.val (name.specName n) ⦄ :=
+  @word.classify_spec
+
+theorem coverage.read_word : ∀ (src : Slice U8) (pos : Usize) (property : Bool),
+    word.read_word src pos property ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) = Spec.PHP.Full.Word.read (specSource src) pos.val property ⦄ :=
+  @word.read_word_spec
 
 theorem coverage.label_byte : ∀ (b : U8) (digits : Bool),
     label.label_byte b digits ⦃ r =>
@@ -260,7 +311,13 @@ run_cmd do
       (``lookahead.advance, ``coverage.advance, `Proofs.PHP.Lookahead),
       (``lookahead.variable_follows, ``coverage.variable_follows, `Proofs.PHP.Lookahead),
       (``lookahead.after_ampersand, ``coverage.after_ampersand, `Proofs.PHP.Lookahead),
+      (``lookahead.word_follows, ``coverage.word_follows, `Proofs.PHP.Words),
+      (``lookahead.last_word, ``coverage.last_word, `Proofs.PHP.Words),
+      (``lookahead.after_yield, ``coverage.after_yield, `Proofs.PHP.Words),
+      (``lookahead.after_enum, ``coverage.after_enum, `Proofs.PHP.Words),
       (``keyword.lower, ``coverage.lower, `Proofs.PHP.Keyword),
+      (``keyword.starts_word, ``coverage.starts_word, `Proofs.PHP.Visibility),
+      (``keyword.after_visibility, ``coverage.after_visibility, `Proofs.PHP.Visibility),
       (``keyword.pack, ``coverage.pack, `Proofs.PHP.Keyword),
       (``keyword.lookup, ``coverage.lookup, `Proofs.PHP.Keyword),
       (``keyword.keyword_candidate, ``coverage.keyword_candidate, `Proofs.PHP.Keyword),
@@ -268,6 +325,9 @@ run_cmd do
       (``name.tail_end, ``coverage.name_tail, `Proofs.PHP.Names),
       (``name.relative, ``coverage.relative, `Proofs.PHP.Names),
       (``name.read_name, ``coverage.read_name, `Proofs.PHP.Names),
+      (``word.finish, ``coverage.word_finish, `Proofs.PHP.ReadWord),
+      (``word.classify, ``coverage.classify, `Proofs.PHP.ReadWord),
+      (``word.read_word, ``coverage.read_word, `Proofs.PHP.ReadWord),
       (``label.label_byte, ``coverage.label_byte, `Proofs.PHP.Labels),
       (``label.tail_end, ``coverage.label_tail, `Proofs.PHP.Labels),
       (``label.label_end, ``coverage.label_end, `Proofs.PHP.Labels),
@@ -351,7 +411,10 @@ run_cmd do
       ``Spec.PHP.Full.Lookahead.read_bound, ``Spec.PHP.Full.Lookahead.ends_later,
       ``Spec.PHP.Full.Lookahead.longest, ``Spec.PHP.Full.Lookahead.longest_iff,
       ``Spec.PHP.Full.Lookahead.no_candidate, ``Spec.PHP.Full.Lookahead.read_longest,
-      ``Spec.PHP.Full.Lookahead.Longest.read_eq] do
+      ``Spec.PHP.Full.Lookahead.Longest.read_eq, ``Spec.PHP.Full.Visibility.read_eq,
+      ``Spec.PHP.Full.Visibility.bounds, ``Spec.PHP.Full.Word.read_iff,
+      ``Spec.PHP.Full.Word.finish_bounds, ``Spec.PHP.Full.Word.classify_bounds,
+      ``Spec.PHP.Full.Word.progress, ``word.read_word_progress] do
     checkProof decl
 
 end seedbed_php

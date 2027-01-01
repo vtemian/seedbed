@@ -12,6 +12,7 @@ TypeScript coverage alone does not close it.
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
 | Generic arrow lookahead | `arrowForm`, `grammar_arrow` | `arrow::candidate` | `run_incremental_arrow_choices`, `delimited_spec` | Array commas, JSX attributes, ordinary and generic arrows, TSX offsets |
+| Private names in optional chains | `grammar_optional_suffix`, `grammar_optional_chain`, `property_hit` | `driver::optional::name` | `Plan.name_spec`, `javascript_probe_spec` | Lean and Rust check tree shape, tokens, TS/TSX errors, reads, calls and deletion. Eight test262 variants corrected |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
 | Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | `module_syntax::run` | `javascript_module_run_spec` | Lean and Rust for eight forms, ordinary names, UTF-8 ranges and competing errors. Lean for TS/TSX and Rust for capacity |
@@ -23,7 +24,8 @@ TypeScript coverage alone does not close it.
 | Raw file, await context and EOF | `parseFile`, `parse_replay`, `fuel_enough`, `parse_outcome` | `javascript::parse_source_file` | `javascript_parse_source_file_spec`, `javascript_file_view_spec`, `javascript_sufficient_depth_spec` | Lean and Rust for all suffixes, both goals, trivia, UTF-8, exhaustion, token counts and trees |
 | Jump targets, labels, switch, throw and return | `Checks.flow_exact`, `label_reset`, `clean`, `minimum`, `cursor` | `checked::read` | `javascript_read_spec`, `duplicate_in_scope_spec` | Twenty-five Lean examples, Rust tests with all four suffixes, test262 |
 | Strict directives and parameter lists | `Checks.strictParameter`, `directive_key` | `directives::strict_parameter` in `checked::read` | `strict_parameter_spec`, `javascript_read_spec` | Seventeen Lean examples, all four suffixes and TS/TSX preservation in Rust, test262 |
-| Strict bindings, direct writes, `with` and direct identifier deletion | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Twenty-one Lean examples, both source types, all four suffixes, TS/TSX and test262 |
+| Strict bindings, direct writes and `with` | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Both source types, all four suffixes, TS/TSX and test262 |
+| Identifier and private field deletion | `Checks.delete_grouping`, `Full.OperatorCheck.deletePrivate` | `strict_names::strict_delete`, `operator::deletion` | `strict_delete_spec`, `deletion_spec`, `javascript_read_spec` | Lean and Rust for grouping, UTF-8, JSX, final and intermediate accesses, test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -247,7 +249,7 @@ from the file's module indicator.
 |---:|---|
 | 4 | `eval` and `arguments` in variable, parameter, binding element and function names, direct assignments and updates |
 | 5 | The `with` keyword of a `with` statement |
-| 6 | The identifier in `delete x` |
+| 6 | The identifier in `delete x` or `delete ((x))` |
 
 The [examples](../lean/Spec/TypeScript/JavaScript/StrictExamples.lean)
 distinguish a binding from a property key and an identifier from a
@@ -256,9 +258,39 @@ property access. JavaScript permits `delete 0` and non-strict
 With a trailing `export {}`, the same operand instead reports priority
 6 in TypeScript. Both ranges cover the identifier.
 
+The [delete operator](https://tc39.es/ecma262/2026/#sec-delete-operator)
+looks through parentheses. `delete_grouping` proves that one more pair
+does not change the identifier check. The first enclosing expression
+other than parentheses determines the operand. For example, a comma
+expression in `delete (x, y)` allows both names. Priority 35 marks
+the final private access in `delete (this.#x)`, excluding parentheses.
+Deleting a public property of the value in `this.#x.a` is allowed.
+
 Open cases include strictness of function names and parameters from
-the function's own directive, class and import bindings, grouped targets,
+the function's own directive, class and import bindings, grouped writes,
 destructuring assignments, loop targets and contextual reserved words.
+
+## Private names in optional chains
+
+The [optional chain grammar](https://tc39.es/ecma262/2026/#sec-optional-chains)
+permits a private name immediately after `?.` and later in the chain.
+[Chain.lean](../lean/Spec/TypeScript/JavaScript/Chain.lean) specializes
+only the outer property validation. The two form equalities retain the
+property token test, cut and all other alternatives. Given a successful
+property read, `property_hit` preserves its node, stop byte and trace.
+The [driver](../crates/seedbed_typescript/src/parser/driver/optional.rs)
+applies the private-name restriction in TS and TSX. Both report the
+byte immediately after the dot, even when trivia precedes the name.
+An invalid token such as `+` in `obj?.  +` is reported at its own start.
+The [proof](../lean/Proofs/TypeScript/Parser/DriverOptionalName.lean)
+relates the scanned token kind to the parsed node and uses the language
+on the reader input to choose the result.
+
+The [examples](../lean/Spec/TypeScript/JavaScript/OptionalExamples.lean)
+check the two property nodes, token spans and grammar marks in
+`o?.#x.#y`. Inside a class, `delete this?.#x` now reaches priority 35
+while `delete this?.#x.a` is allowed. Checking declarations and scope
+remains open for ordinary and optional private accesses.
 
 ## Control flow and diagnostic order
 
@@ -423,6 +455,13 @@ No other variant changed.
 
 The strict mode checks corrected 133 more standard variants. Of these,
 122 were restricted names, ten were `with` statements and one was
-identifier deletion. No other variant changed. The standard group now
-has 2,709 expected rejections observed, 5,665 unexpected acceptances
-and 137 unexpected rejections.
+identifier deletion. No other variant changed.
+
+The deletion checks corrected another 385 standard variants. Of these,
+384 now report a private access at priority 35 and one reports a grouped
+identifier at priority 6. Every other variant kept its previous result.
+
+Private names in optional chains corrected eight standard variants that
+previously failed to parse. Every other result stayed the same. The
+standard group now has 89,450 expected acceptances, 3,094 expected
+rejections, 5,280 unexpected acceptances and 129 unexpected rejections.

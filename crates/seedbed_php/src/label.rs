@@ -1,6 +1,6 @@
 use crate::tags::byte_is;
 
-fn label_byte(b: u8, digits: bool) -> bool {
+pub(crate) fn label_byte(b: u8, digits: bool) -> bool {
     match b {
         b'A'..=b'Z' | b'a'..=b'z' | b'_' | 0x80..=0xff => true,
         b'0'..=b'9' => digits,

@@ -1,7 +1,9 @@
 use std::env;
 use std::io::{self, BufWriter, Write};
 
-use seedbed_php::{NameShape, keyword_candidate, label_end, read_name, variable_end};
+use seedbed_php::{
+    NameShape, after_ampersand, keyword_candidate, label_end, read_name, read_word, variable_end,
+};
 
 fn kind(shape: &NameShape) -> usize {
     match shape {
@@ -14,6 +16,37 @@ fn kind(shape: &NameShape) -> usize {
 }
 
 fn check_name(row: &str) -> io::Result<()> {
+    check_row(row, false)
+}
+
+fn check_lookahead(row: &str) -> io::Result<()> {
+    check_row(row, true)
+}
+
+fn word(source: &[u8], start: usize, mode: usize) -> Option<(usize, usize)> {
+    let prefix: &[u8] = match mode {
+        1 => b"<?php YiELd",
+        2 => b"<?php eNUm",
+        3 => b"<?php class C { ",
+        5 => b"<?php ",
+        6 => b"<?php $x->",
+        7 => b"<?php $x?-> /**/ ",
+        8 => b"<?php $x?->",
+        9 => b"<?php $x-> /**/ -> ",
+        _ => return None,
+    };
+    if source.get(..start)? != prefix {
+        return None;
+    }
+    let pos = if matches!(mode, 1 | 2) { 6 } else { start };
+    let (token, stop) = read_word(source, pos, mode >= 6)?;
+    if read_word(&source[pos..], 0, mode >= 6) != Some((token, stop.checked_sub(pos)?)) {
+        return None;
+    }
+    Some((usize::from(token), stop))
+}
+
+fn check_row(row: &str, lookahead: bool) -> io::Result<()> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, row.to_owned());
     let mut fields = row.split_ascii_whitespace();
     let mut number = || {
@@ -27,13 +60,17 @@ fn check_name(row: &str) -> io::Result<()> {
         .map(str::parse)
         .collect::<Result<Vec<u8>, _>>()
         .map_err(|_| invalid())?;
-    if parse > 1 || start >= source.len() {
+    if parse > 1 || start > source.len() || (!lookahead && start == source.len()) {
         return Err(invalid());
     }
-    let actual = match mode {
-        0 => label_end(&source, start).map(|j| (262, j)),
-        1 => variable_end(&source, start).map(|j| (266, j)),
-        2 => read_name(&source, start).map(|n| (kind(&n.shape), n.stop)),
+    let actual = match (lookahead, mode) {
+        (false, 0) => label_end(&source, start).map(|j| (262, j)),
+        (false, 1) => variable_end(&source, start).map(|j| (266, j)),
+        (false, 2) => read_name(&source, start).map(|n| (kind(&n.shape), n.stop)),
+        (true, 0 | 4) if &source[..start] == b"<?php $a &" => {
+            Some((usize::from(after_ampersand(&source, start)), start))
+        }
+        (true, _) => Some(word(&source, start, mode).ok_or_else(invalid)?),
         _ => return Err(invalid()),
     };
     if actual.unwrap_or_default() != (token, stop) {
@@ -70,6 +107,7 @@ fn main() -> io::Result<()> {
     let check = match (args.next().as_deref(), args.next()) {
         (None, None) => check_name,
         (Some("--keywords"), None) => check_keyword,
+        (Some("--lookahead"), None) => check_lookahead,
         _ => return Err(io::ErrorKind::InvalidInput.into()),
     };
     let mut output = BufWriter::new(io::stdout().lock());
@@ -83,7 +121,32 @@ fn main() -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_keyword, check_name};
+    use super::{check_keyword, check_lookahead, check_name};
+
+    #[test]
+    fn lookahead_prefix_and_end() {
+        let src = "60 63 112 104 112 32 89 105 69 76 100 32 102 114 111 109";
+        assert!(check_lookahead(&format!("1 11 282 16 0 {src}")).is_ok());
+        assert!(check_lookahead(&format!("1 11 282 16 1 {src} 32 49 59")).is_ok());
+        for header in [
+            "2 11 282 16 0",
+            "1 10 282 16 0",
+            "1 11 281 16 0",
+            "1 11 282 15 0",
+            "1 11 282 16 2",
+        ] {
+            assert!(check_lookahead(&format!("{header} {src}")).is_err());
+        }
+    }
+
+    #[test]
+    fn property_mode_and_boundary() {
+        let src = "60 63 112 104 112 32 36 120 63 45 62 105 102 92 84 104 101 110 59";
+        assert!(check_lookahead(&format!("8 11 262 13 0 {src}")).is_ok());
+        assert!(check_lookahead(&format!("8 11 265 18 0 {src}")).is_err());
+        assert!(check_lookahead(&format!("6 11 262 13 0 {src}")).is_err());
+        assert!(check_lookahead(&format!("5 11 262 13 0 {src}")).is_err());
+    }
 
     #[test]
     fn spelling_and_token_id() {

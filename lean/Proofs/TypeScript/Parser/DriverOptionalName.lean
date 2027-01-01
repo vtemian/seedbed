@@ -41,6 +41,11 @@ private theorem property_run (p : Plan) (pos : Usize) :
       Full.Read.run Full.grammar p.source p.q.depth.val .property_access p.ctx pos.val := by
   rw [read, Full.Read.incremental_available rfl]
 
+private theorem private_branch {α : Type} (priv : Prop) [Decidable priv] (typed : Bool) (bad good : α) :
+    (if priv then if typed then bad else good else good) =
+      if priv ∧ typed then bad else good := by
+  by_cases h : priv <;> simp [h]
+
 theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
     (ext : full.Extends p.s t) (tr : Initial.Derivation)
     (tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ tr.observed)
@@ -91,17 +96,20 @@ theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
     | Ok item =>
       obtain ⟨n, _, last, hit, ⟨rfl, _, means⟩, seen⟩ := result
       have privEq := property_private (src := p.source) (x := specToken x) hs.symm hit
+      have typed : core.option.Option.is_none p.src.javascript = p.source.language.typed :=
+        p.src.typed_eq.symm
       simp only [hit, Initial.cutReply, privEq] at go
-      simp only [kind_eq, Std.bind_ok, decide_eq_true_eq,
+      simp only [kind_eq, Std.bind_ok, decide_eq_true_eq, typed,
         show specTokenKind .PrivateIdentifier = .privateIdentifier by rfl,
         show specTokenKind x.kind = (specToken x).kind by rfl]
-      by_cases priv : (specToken x).kind = .privateIdentifier
-      · simp only [ite_eq_left priv, driver.failed, Std.bind_ok]
+      simp only [private_branch]
+      by_cases reject : (specToken x).kind = .privateIdentifier ∧ p.source.language.typed = true
+      · simp only [ite_eq_left reject, driver.failed, Std.bind_ok]
         erw [WP.spec_ok]
-        simp only [ite_eq_left priv] at go
+        simp only [ite_eq_left reject] at go
         exact go.failed grow (by intro bad; cases bad) rfl
-      simp only [ite_eq_right priv]
-      simp only [ite_eq_right priv, Initial.prependReply, Initial.markReply] at go
+      simp only [ite_eq_right reject, Initial.prependReply, Initial.markReply] at go
+      simp only [ite_eq_right reject]
       refine go.hit grow ?_ ?_ rfl
       · exact Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩
       · cases p.site <;> simp [seen, tokens, Full.OptionalSite.rule, Initial.Derivation.append]

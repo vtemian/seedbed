@@ -113,8 +113,9 @@ theorem optionalTyped_hit {types : Delimited} {q : Nat} {tr : Derivation} (site 
 theorem run_incremental_optional_suffix (d : Nat) (on : extra .optional_suffix = true) :
     Read.run (incremental extra) src (d + 1) .optional_suffix ctx pos =
       optionalAction src ctx (Read.run (incremental extra) src d) pos .first := by
-  rw [Read.incremental_step (body := optionalSuffix) on rfl (by decide), Read.eval]
-  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos optionalSuffix = _
+  rw [Read.incremental_step on (JavaScript.grammar_optional_suffix src.language) (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos
+    (optionalSuffix src.language.typed) = _
   simp only [optionalSuffix, taggedSuffix, plainCall, Doc.eval_choice, Doc.eval_tag, eval_optionalMap (src := src),
     Doc.eval_ref, eval_genericTag (src := src), eval_genericCall (src := src), eval_optionalName (src := src)]
   rfl

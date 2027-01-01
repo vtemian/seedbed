@@ -115,14 +115,14 @@ inductive tags.Opening where
 | Echo : tags.Opening
 
 /-- [seedbed_php::lookahead::Bodies]
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 4:0-8:1 -/
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 7:0-11:1 -/
 structure lookahead.Bodies where
   line : Bool
   block : Bool
   star : Bool
 
 /-- [seedbed_php::lookahead::States]
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 10:0-15:1 -/
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 13:0-18:1 -/
 structure lookahead.States where
   ready : Bool
   hash : Bool

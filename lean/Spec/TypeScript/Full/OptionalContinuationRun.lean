@@ -47,7 +47,7 @@ theorem eval_chainTagged :
 
 private theorem eval_memberProperty :
     Doc.eval (owner := .optional_chain) src.entry src.bytes call ctx pos (.tag ⟨"property", by decide⟩
-      (.map Prod.snd (.seq (tok .dot) (chainProperty false)))) =
+      (.map Prod.snd (.seq (tok .dot) (chainProperty false src.language.typed)))) =
       optionalProperty src ctx call pos .member := by
   rw [Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, tok, Doc.eval, optionalProperty]
   cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
@@ -66,7 +66,8 @@ private theorem optional_assoc (a b c : Reply Access) :
   | fail why => cases why <;> rfl
 
 theorem eval_chainMember :
-    Doc.eval src.entry src.bytes call ctx pos chainMember = optionalAction src ctx call pos .member := by
+    Doc.eval src.entry src.bytes call ctx pos (chainMember src.language.typed) =
+      optionalAction src ctx call pos .member := by
   rw [chainMember, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_choice, mark_choice,
     plainCall, eval_optionalMap (src := src), Doc.eval_ref, eval_genericCall (src := src), Doc.eval_choice, eval_memberProperty (src := src),
     elementSuffix, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, Doc.eval, Doc.eval]
@@ -100,7 +101,8 @@ private theorem eval_takenChain (body : Body .optional_chain Access) :
   cases Doc.eval src.entry src.bytes call ctx pos body <;> simp [Doc.eval_here, Derivation.append]
 
 theorem eval_chainContinuation :
-    Doc.eval src.entry src.bytes call ctx pos chainContinuation = optionalContinuation src ctx call pos := by
+    Doc.eval src.entry src.bytes call ctx pos (chainContinuation src.language.typed) =
+      optionalContinuation src ctx call pos := by
   rw [chainContinuation, Doc.eval_choice, Doc.eval, eval_takenChain (src := src), eval_chainTagged (src := src), Doc.eval,
     Doc.eval, Doc.eval_many, optionalContinuation, optionalBangs]
   have bangEq : ∀ q, Doc.eval src.entry src.bytes call ctx q (takenSuffix
