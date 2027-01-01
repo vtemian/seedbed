@@ -2692,6 +2692,778 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::selectors::attribute::{impl core::clone::Clone for seedbed_css::selectors::attribute::CssAttribute}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:9-5:14
+    Visibility: public -/
+def selectors.attribute.CssAttribute.Insts.CoreCloneClone.clone
+  (self : selectors.attribute.CssAttribute) :
+  Result selectors.attribute.CssAttribute
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::clone::Clone for seedbed_css::selectors::attribute::CssAttribute}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:9-5:14 -/
+@[reducible]
+def selectors.attribute.CssAttribute.Insts.CoreCloneClone : core.clone.Clone
+  selectors.attribute.CssAttribute := {
+  clone := selectors.attribute.CssAttribute.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::marker::Copy for seedbed_css::selectors::attribute::CssAttribute}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:16-5:20 -/
+@[reducible]
+def selectors.attribute.CssAttribute.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.attribute.CssAttribute := {
+  cloneInst := selectors.attribute.CssAttribute.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::attribute::{impl core::cmp::PartialEq<seedbed_css::selectors::attribute::CssAttribute> for seedbed_css::selectors::attribute::CssAttribute}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:22-5:31
+    Visibility: public -/
+def selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+  (self : selectors.attribute.CssAttribute)
+  (other : selectors.attribute.CssAttribute) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::cmp::PartialEq<seedbed_css::selectors::attribute::CssAttribute> for seedbed_css::selectors::attribute::CssAttribute}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:22-5:31 -/
+@[reducible]
+def selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute :
+  core.cmp.PartialEq selectors.attribute.CssAttribute
+  selectors.attribute.CssAttribute := {
+  eq := selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+}
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::attribute::CssAttribute}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:22-5:31 -/
+@[reducible]
+def selectors.attribute.CssAttribute.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.attribute.CssAttribute := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::cmp::Eq for seedbed_css::selectors::attribute::CssAttribute}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:33-5:35 -/
+@[reducible]
+impl_def selectors.attribute.CssAttribute.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.attribute.CssAttribute := {
+  partialEqInst :=
+    selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.attribute.CssAttribute.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::attribute::{impl core::clone::Clone for seedbed_css::selectors::attribute::Symbol}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 20:9-20:14
+    Visibility: public -/
+def selectors.attribute.Symbol.Insts.CoreCloneClone.clone
+  (self : selectors.attribute.Symbol) : Result selectors.attribute.Symbol := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::clone::Clone for seedbed_css::selectors::attribute::Symbol}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 20:9-20:14 -/
+@[reducible]
+def selectors.attribute.Symbol.Insts.CoreCloneClone : core.clone.Clone
+  selectors.attribute.Symbol := {
+  clone := selectors.attribute.Symbol.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::attribute::{impl core::marker::Copy for seedbed_css::selectors::attribute::Symbol}]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 20:16-20:20 -/
+@[reducible]
+def selectors.attribute.Symbol.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.attribute.Symbol := {
+  cloneInst := selectors.attribute.Symbol.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::attribute::delim]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 34:0-42:1 -/
+def selectors.attribute.delim
+  (c : Std.U32) : Result selectors.attribute.Symbol := do
+  match c with
+  | 42#uscalar => ok selectors.attribute.Symbol.Star
+  | 124#uscalar => ok selectors.attribute.Symbol.Bar
+  | 61#uscalar => ok selectors.attribute.Symbol.Equal
+  | 36#uscalar => ok selectors.attribute.Symbol.Matcher
+  | 94#uscalar => ok selectors.attribute.Symbol.Matcher
+  | 126#uscalar => ok selectors.attribute.Symbol.Matcher
+  | _ => ok selectors.attribute.Symbol.Other
+
+/-- [seedbed_css::selectors::attribute::symbol]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 44:0-66:1 -/
+def selectors.attribute.symbol
+  (source : Slice Std.U8) (t : token.Token) :
+  Result selectors.attribute.Symbol
+  := do
+  let (ck, b) ←
+    match t.kind with
+    | token.CssKind.Bom => ok (token.CssKind.Bom, true)
+    | token.CssKind.Whitespace => ok (token.CssKind.Whitespace, false)
+    | token.CssKind.Comment => ok (token.CssKind.Comment, true)
+    | token.CssKind.Ident => ok (token.CssKind.Ident, false)
+    | token.CssKind.Function => ok (token.CssKind.Function, false)
+    | token.CssKind.AtKeyword => ok (token.CssKind.AtKeyword, false)
+    | token.CssKind.Hash => ok (token.CssKind.Hash, false)
+    | token.CssKind.IdHash => ok (token.CssKind.IdHash, false)
+    | token.CssKind.String => ok (token.CssKind.String, false)
+    | token.CssKind.BadString => ok (token.CssKind.BadString, false)
+    | token.CssKind.Url => ok (token.CssKind.Url, false)
+    | token.CssKind.BadUrl => ok (token.CssKind.BadUrl, false)
+    | token.CssKind.Delim => ok (token.CssKind.Delim, false)
+    | token.CssKind.Number => ok (token.CssKind.Number, false)
+    | token.CssKind.Percentage => ok (token.CssKind.Percentage, false)
+    | token.CssKind.Dimension => ok (token.CssKind.Dimension, false)
+    | token.CssKind.Cdo => ok (token.CssKind.Cdo, false)
+    | token.CssKind.Cdc => ok (token.CssKind.Cdc, false)
+    | token.CssKind.Colon => ok (token.CssKind.Colon, false)
+    | token.CssKind.Semicolon => ok (token.CssKind.Semicolon, false)
+    | token.CssKind.Comma => ok (token.CssKind.Comma, false)
+    | token.CssKind.OpenParen => ok (token.CssKind.OpenParen, false)
+    | token.CssKind.CloseParen => ok (token.CssKind.CloseParen, false)
+    | token.CssKind.OpenBracket => ok (token.CssKind.OpenBracket, false)
+    | token.CssKind.CloseBracket => ok (token.CssKind.CloseBracket, false)
+    | token.CssKind.OpenBrace => ok (token.CssKind.OpenBrace, false)
+    | token.CssKind.CloseBrace => ok (token.CssKind.CloseBrace, false)
+    | token.CssKind.Eof => ok (token.CssKind.Eof, false)
+  if b
+  then ok selectors.attribute.Symbol.Skip
+  else
+    let b1 ←
+      match ck with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok true
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok false
+    if b1
+    then ok selectors.attribute.Symbol.Space
+    else
+      let b2 ←
+        match ck with
+        | token.CssKind.Bom => ok false
+        | token.CssKind.Whitespace => ok false
+        | token.CssKind.Comment => ok false
+        | token.CssKind.Ident => ok true
+        | token.CssKind.Function => ok false
+        | token.CssKind.AtKeyword => ok false
+        | token.CssKind.Hash => ok false
+        | token.CssKind.IdHash => ok false
+        | token.CssKind.String => ok false
+        | token.CssKind.BadString => ok false
+        | token.CssKind.Url => ok false
+        | token.CssKind.BadUrl => ok false
+        | token.CssKind.Delim => ok false
+        | token.CssKind.Number => ok false
+        | token.CssKind.Percentage => ok false
+        | token.CssKind.Dimension => ok false
+        | token.CssKind.Cdo => ok false
+        | token.CssKind.Cdc => ok false
+        | token.CssKind.Colon => ok false
+        | token.CssKind.Semicolon => ok false
+        | token.CssKind.Comma => ok false
+        | token.CssKind.OpenParen => ok false
+        | token.CssKind.CloseParen => ok false
+        | token.CssKind.OpenBracket => ok false
+        | token.CssKind.CloseBracket => ok false
+        | token.CssKind.OpenBrace => ok false
+        | token.CssKind.CloseBrace => ok false
+        | token.CssKind.Eof => ok false
+      if b2
+      then
+        let s ← lift (Array.to_slice (Array.make 1#usize [ 105#u8 ]))
+        let b3 ← spelling.name_matches source t.start t.stop s
+        if b3
+        then ok selectors.attribute.Symbol.Flag
+        else
+          let s1 ← lift (Array.to_slice (Array.make 1#usize [ 115#u8 ]))
+          let b4 ← spelling.name_matches source t.start t.stop s1
+          if b4
+          then ok selectors.attribute.Symbol.Flag
+          else ok selectors.attribute.Symbol.Ident
+      else
+        let b3 ←
+          match ck with
+          | token.CssKind.Bom => ok false
+          | token.CssKind.Whitespace => ok false
+          | token.CssKind.Comment => ok false
+          | token.CssKind.Ident => ok false
+          | token.CssKind.Function => ok false
+          | token.CssKind.AtKeyword => ok false
+          | token.CssKind.Hash => ok false
+          | token.CssKind.IdHash => ok false
+          | token.CssKind.String => ok true
+          | token.CssKind.BadString => ok false
+          | token.CssKind.Url => ok false
+          | token.CssKind.BadUrl => ok false
+          | token.CssKind.Delim => ok false
+          | token.CssKind.Number => ok false
+          | token.CssKind.Percentage => ok false
+          | token.CssKind.Dimension => ok false
+          | token.CssKind.Cdo => ok false
+          | token.CssKind.Cdc => ok false
+          | token.CssKind.Colon => ok false
+          | token.CssKind.Semicolon => ok false
+          | token.CssKind.Comma => ok false
+          | token.CssKind.OpenParen => ok false
+          | token.CssKind.CloseParen => ok false
+          | token.CssKind.OpenBracket => ok false
+          | token.CssKind.CloseBracket => ok false
+          | token.CssKind.OpenBrace => ok false
+          | token.CssKind.CloseBrace => ok false
+          | token.CssKind.Eof => ok false
+        if b3
+        then ok selectors.attribute.Symbol.String
+        else
+          let b4 ←
+            match ck with
+            | token.CssKind.Bom => ok false
+            | token.CssKind.Whitespace => ok false
+            | token.CssKind.Comment => ok false
+            | token.CssKind.Ident => ok false
+            | token.CssKind.Function => ok false
+            | token.CssKind.AtKeyword => ok false
+            | token.CssKind.Hash => ok false
+            | token.CssKind.IdHash => ok false
+            | token.CssKind.String => ok false
+            | token.CssKind.BadString => ok false
+            | token.CssKind.Url => ok false
+            | token.CssKind.BadUrl => ok false
+            | token.CssKind.Delim => ok true
+            | token.CssKind.Number => ok false
+            | token.CssKind.Percentage => ok false
+            | token.CssKind.Dimension => ok false
+            | token.CssKind.Cdo => ok false
+            | token.CssKind.Cdc => ok false
+            | token.CssKind.Colon => ok false
+            | token.CssKind.Semicolon => ok false
+            | token.CssKind.Comma => ok false
+            | token.CssKind.OpenParen => ok false
+            | token.CssKind.CloseParen => ok false
+            | token.CssKind.OpenBracket => ok false
+            | token.CssKind.CloseBracket => ok false
+            | token.CssKind.OpenBrace => ok false
+            | token.CssKind.CloseBrace => ok false
+            | token.CssKind.Eof => ok false
+          if b4
+          then
+            let s ← identifier.peek source t.start
+            selectors.attribute.delim s.value
+          else ok selectors.attribute.Symbol.Other
+
+/-- [seedbed_css::selectors::attribute::require]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 68:0-70:1 -/
+def selectors.attribute.require
+  (condition : Bool) (next : selectors.attribute.CssAttribute) :
+  Result selectors.attribute.CssAttribute
+  := do
+  if condition
+  then ok next
+  else ok selectors.attribute.CssAttribute.Invalid
+
+/-- [seedbed_css::selectors::attribute::shift]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 72:0-104:1 -/
+def selectors.attribute.shift
+  (a : selectors.attribute.CssAttribute) (s : selectors.attribute.Symbol) :
+  Result selectors.attribute.CssAttribute
+  := do
+  match s with
+  | selectors.attribute.Symbol.Skip => ok a
+  | selectors.attribute.Symbol.Space =>
+    match a with
+    | selectors.attribute.CssAttribute.Start =>
+      ok selectors.attribute.CssAttribute.Start
+    | selectors.attribute.CssAttribute.Wildcard =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.LocalName =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Bare =>
+      ok selectors.attribute.CssAttribute.After
+    | selectors.attribute.CssAttribute.Bar =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.After =>
+      ok selectors.attribute.CssAttribute.After
+    | selectors.attribute.CssAttribute.Equals =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Value =>
+      ok selectors.attribute.CssAttribute.Value
+    | selectors.attribute.CssAttribute.Modifier =>
+      ok selectors.attribute.CssAttribute.Modifier
+    | selectors.attribute.CssAttribute.Done =>
+      ok selectors.attribute.CssAttribute.Done
+    | selectors.attribute.CssAttribute.Invalid =>
+      ok selectors.attribute.CssAttribute.Invalid
+  | selectors.attribute.Symbol.Ident =>
+    match a with
+    | selectors.attribute.CssAttribute.Start =>
+      ok selectors.attribute.CssAttribute.Bare
+    | selectors.attribute.CssAttribute.Wildcard =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.LocalName =>
+      ok selectors.attribute.CssAttribute.After
+    | selectors.attribute.CssAttribute.Bare =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Bar =>
+      ok selectors.attribute.CssAttribute.After
+    | selectors.attribute.CssAttribute.After =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Equals =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Value =>
+      ok selectors.attribute.CssAttribute.Modifier
+    | selectors.attribute.CssAttribute.Modifier =>
+      selectors.attribute.require false selectors.attribute.CssAttribute.Done
+    | selectors.attribute.CssAttribute.Done =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Invalid =>
+      ok selectors.attribute.CssAttribute.Invalid
+  | selectors.attribute.Symbol.Flag =>
+    match a with
+    | selectors.attribute.CssAttribute.Start =>
+      ok selectors.attribute.CssAttribute.Bare
+    | selectors.attribute.CssAttribute.Wildcard =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.LocalName =>
+      ok selectors.attribute.CssAttribute.After
+    | selectors.attribute.CssAttribute.Bare =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Bar =>
+      ok selectors.attribute.CssAttribute.After
+    | selectors.attribute.CssAttribute.After =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Equals =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Value =>
+      ok selectors.attribute.CssAttribute.Modifier
+    | selectors.attribute.CssAttribute.Modifier =>
+      selectors.attribute.require true selectors.attribute.CssAttribute.Done
+    | selectors.attribute.CssAttribute.Done =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Invalid =>
+      ok selectors.attribute.CssAttribute.Invalid
+  | selectors.attribute.Symbol.String =>
+    let b ←
+      match a with
+      | selectors.attribute.CssAttribute.Start => ok false
+      | selectors.attribute.CssAttribute.Wildcard => ok false
+      | selectors.attribute.CssAttribute.LocalName => ok false
+      | selectors.attribute.CssAttribute.Bare => ok false
+      | selectors.attribute.CssAttribute.Bar => ok false
+      | selectors.attribute.CssAttribute.After => ok false
+      | selectors.attribute.CssAttribute.Equals => ok false
+      | selectors.attribute.CssAttribute.Value => ok true
+      | selectors.attribute.CssAttribute.Modifier => ok false
+      | selectors.attribute.CssAttribute.Done => ok false
+      | selectors.attribute.CssAttribute.Invalid => ok false
+    selectors.attribute.require b selectors.attribute.CssAttribute.Modifier
+  | selectors.attribute.Symbol.Star =>
+    let b ←
+      match a with
+      | selectors.attribute.CssAttribute.Start => ok true
+      | selectors.attribute.CssAttribute.Wildcard => ok false
+      | selectors.attribute.CssAttribute.LocalName => ok false
+      | selectors.attribute.CssAttribute.Bare => ok false
+      | selectors.attribute.CssAttribute.Bar => ok false
+      | selectors.attribute.CssAttribute.After => ok false
+      | selectors.attribute.CssAttribute.Equals => ok false
+      | selectors.attribute.CssAttribute.Value => ok false
+      | selectors.attribute.CssAttribute.Modifier => ok false
+      | selectors.attribute.CssAttribute.Done => ok false
+      | selectors.attribute.CssAttribute.Invalid => ok false
+    if b
+    then ok selectors.attribute.CssAttribute.Wildcard
+    else
+      let b1 ←
+        match a with
+        | selectors.attribute.CssAttribute.Start => ok false
+        | selectors.attribute.CssAttribute.Wildcard => ok false
+        | selectors.attribute.CssAttribute.LocalName => ok false
+        | selectors.attribute.CssAttribute.Bare => ok true
+        | selectors.attribute.CssAttribute.Bar => ok false
+        | selectors.attribute.CssAttribute.After => ok true
+        | selectors.attribute.CssAttribute.Equals => ok false
+        | selectors.attribute.CssAttribute.Value => ok false
+        | selectors.attribute.CssAttribute.Modifier => ok false
+        | selectors.attribute.CssAttribute.Done => ok false
+        | selectors.attribute.CssAttribute.Invalid => ok false
+      selectors.attribute.require b1 selectors.attribute.CssAttribute.Equals
+  | selectors.attribute.Symbol.Bar =>
+    match a with
+    | selectors.attribute.CssAttribute.Start =>
+      ok selectors.attribute.CssAttribute.LocalName
+    | selectors.attribute.CssAttribute.Wildcard =>
+      ok selectors.attribute.CssAttribute.LocalName
+    | selectors.attribute.CssAttribute.LocalName =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Bare =>
+      ok selectors.attribute.CssAttribute.Bar
+    | selectors.attribute.CssAttribute.Bar =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.After =>
+      ok selectors.attribute.CssAttribute.Equals
+    | selectors.attribute.CssAttribute.Equals =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Value =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Modifier =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Done =>
+      ok selectors.attribute.CssAttribute.Invalid
+    | selectors.attribute.CssAttribute.Invalid =>
+      ok selectors.attribute.CssAttribute.Invalid
+  | selectors.attribute.Symbol.Equal =>
+    let b ←
+      match a with
+      | selectors.attribute.CssAttribute.Start => ok false
+      | selectors.attribute.CssAttribute.Wildcard => ok false
+      | selectors.attribute.CssAttribute.LocalName => ok false
+      | selectors.attribute.CssAttribute.Bare => ok true
+      | selectors.attribute.CssAttribute.Bar => ok true
+      | selectors.attribute.CssAttribute.After => ok true
+      | selectors.attribute.CssAttribute.Equals => ok true
+      | selectors.attribute.CssAttribute.Value => ok false
+      | selectors.attribute.CssAttribute.Modifier => ok false
+      | selectors.attribute.CssAttribute.Done => ok false
+      | selectors.attribute.CssAttribute.Invalid => ok false
+    selectors.attribute.require b selectors.attribute.CssAttribute.Value
+  | selectors.attribute.Symbol.Matcher =>
+    let b ←
+      match a with
+      | selectors.attribute.CssAttribute.Start => ok false
+      | selectors.attribute.CssAttribute.Wildcard => ok false
+      | selectors.attribute.CssAttribute.LocalName => ok false
+      | selectors.attribute.CssAttribute.Bare => ok true
+      | selectors.attribute.CssAttribute.Bar => ok false
+      | selectors.attribute.CssAttribute.After => ok true
+      | selectors.attribute.CssAttribute.Equals => ok false
+      | selectors.attribute.CssAttribute.Value => ok false
+      | selectors.attribute.CssAttribute.Modifier => ok false
+      | selectors.attribute.CssAttribute.Done => ok false
+      | selectors.attribute.CssAttribute.Invalid => ok false
+    selectors.attribute.require b selectors.attribute.CssAttribute.Equals
+  | selectors.attribute.Symbol.Other =>
+    ok selectors.attribute.CssAttribute.Invalid
+
+/-- [seedbed_css::selectors::attribute::attribute_step]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 107:0-109:1
+    Visibility: public -/
+def selectors.attribute.attribute_step
+  (source : Slice Std.U8) (state : selectors.attribute.CssAttribute)
+  (t : token.Token) :
+  Result selectors.attribute.CssAttribute
+  := do
+  let s ← selectors.attribute.symbol source t
+  selectors.attribute.shift state s
+
+/-- [seedbed_css::selectors::attribute::attribute_complete]:
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 112:0-114:1
+    Visibility: public -/
+def selectors.attribute.attribute_complete
+  (state : selectors.attribute.CssAttribute) : Result Bool := do
+  match state with
+  | selectors.attribute.CssAttribute.Start => ok false
+  | selectors.attribute.CssAttribute.Wildcard => ok false
+  | selectors.attribute.CssAttribute.LocalName => ok false
+  | selectors.attribute.CssAttribute.Bare => ok true
+  | selectors.attribute.CssAttribute.Bar => ok false
+  | selectors.attribute.CssAttribute.After => ok true
+  | selectors.attribute.CssAttribute.Equals => ok false
+  | selectors.attribute.CssAttribute.Value => ok false
+  | selectors.attribute.CssAttribute.Modifier => ok true
+  | selectors.attribute.CssAttribute.Done => ok true
+  | selectors.attribute.CssAttribute.Invalid => ok false
+
+/-- [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorIssue}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:9-4:14
+    Visibility: public -/
+def selectors.check.CssSelectorIssue.Insts.CoreCloneClone.clone
+  (self : selectors.check.CssSelectorIssue) :
+  Result selectors.check.CssSelectorIssue
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:9-4:14 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreCloneClone : core.clone.Clone
+  selectors.check.CssSelectorIssue := {
+  clone := selectors.check.CssSelectorIssue.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::Copy for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:16-4:20 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.check.CssSelectorIssue := {
+  cloneInst := selectors.check.CssSelectorIssue.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::check::{impl core::cmp::PartialEq<seedbed_css::selectors::check::CssSelectorIssue> for seedbed_css::selectors::check::CssSelectorIssue}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue.eq
+  (self : selectors.check.CssSelectorIssue)
+  (other : selectors.check.CssSelectorIssue) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::cmp::PartialEq<seedbed_css::selectors::check::CssSelectorIssue> for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue :
+  core.cmp.PartialEq selectors.check.CssSelectorIssue
+  selectors.check.CssSelectorIssue := {
+  eq :=
+    selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue.eq
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.check.CssSelectorIssue.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.check.CssSelectorIssue := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::cmp::Eq for seedbed_css::selectors::check::CssSelectorIssue}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.check.CssSelectorIssue.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.check.CssSelectorIssue := {
+  partialEqInst :=
+    selectors.check.CssSelectorIssue.Insts.CoreCmpPartialEqCssSelectorIssue
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.check.CssSelectorIssue.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorDiagnostic}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 10:9-10:14
+    Visibility: public -/
+def selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone.clone
+  (self : selectors.check.CssSelectorDiagnostic) :
+  Result selectors.check.CssSelectorDiagnostic
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssSelectorDiagnostic}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 10:9-10:14 -/
+@[reducible]
+def selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone :
+  core.clone.Clone selectors.check.CssSelectorDiagnostic := {
+  clone := selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::Copy for seedbed_css::selectors::check::CssSelectorDiagnostic}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 10:16-10:20 -/
+@[reducible]
+def selectors.check.CssSelectorDiagnostic.Insts.CoreMarkerCopy :
+  core.marker.Copy selectors.check.CssSelectorDiagnostic := {
+  cloneInst := selectors.check.CssSelectorDiagnostic.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssAttributeCursor}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 16:9-16:14
+    Visibility: public -/
+def selectors.check.CssAttributeCursor.Insts.CoreCloneClone.clone
+  (self : selectors.check.CssAttributeCursor) :
+  Result selectors.check.CssAttributeCursor
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::clone::Clone for seedbed_css::selectors::check::CssAttributeCursor}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 16:9-16:14 -/
+@[reducible]
+def selectors.check.CssAttributeCursor.Insts.CoreCloneClone : core.clone.Clone
+  selectors.check.CssAttributeCursor := {
+  clone := selectors.check.CssAttributeCursor.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::check::{impl core::marker::Copy for seedbed_css::selectors::check::CssAttributeCursor}]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 16:16-16:20 -/
+@[reducible]
+def selectors.check.CssAttributeCursor.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.check.CssAttributeCursor := {
+  cloneInst := selectors.check.CssAttributeCursor.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::namespace::same_name]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 7:4-21:1 -/
+@[rust_loop]
+def selectors.namespace.same_name_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (word : Slice Std.U32) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len word
+  if i < i1
+  then
+    if pos >= stop
+    then ok false
+    else
+      let o ← run.run_point source pos run.CssRun.Name
+      match o with
+      | none => ok false
+      | some s =>
+        let i2 ← Slice.index_usize word i
+        if s.value != i2
+        then ok false
+        else
+          let i3 ← i + 1#usize
+          selectors.namespace.same_name_loop source s.next stop word i3
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::selectors::namespace::same_name]:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 5:0-21:1 -/
+@[reducible]
+def selectors.namespace.same_name
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (word : Slice Std.U32) :
+  Result Bool
+  := do
+  selectors.namespace.same_name_loop source pos stop word 0#usize
+
+/-- [seedbed_css::selectors::namespace::namespace_bound]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 29:4-36:1
+    Visibility: public -/
+@[rust_loop]
+def selectors.namespace.namespace_bound_loop
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (names : Slice (alloc.vec.Vec Std.U32)) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len names
+  if i < i1
+  then
+    let v ← Slice.index_usize names i
+    let s := alloc.vec.Vec.deref v
+    let b ← selectors.namespace.same_name source start stop s
+    if b
+    then ok true
+    else
+      let i2 ← i + 1#usize
+      selectors.namespace.namespace_bound_loop source start stop names i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_css::selectors::namespace::namespace_bound]:
+    Source: 'crates/seedbed_css/src/selectors/namespace.rs', lines 24:0-36:1
+    Visibility: public -/
+def selectors.namespace.namespace_bound
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (names : Slice (alloc.vec.Vec Std.U32)) :
+  Result Bool
+  := do
+  if start >= stop
+  then ok false
+  else selectors.namespace.namespace_bound_loop source start stop names 0#usize
+
+/-- [seedbed_css::selectors::check::advance_attribute]:
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 22:0-50:1
+    Visibility: public -/
+def selectors.check.advance_attribute
+  (source : Slice Std.U8) (names : Slice (alloc.vec.Vec Std.U32))
+  (cursor : selectors.check.CssAttributeCursor) (t : token.Token) :
+  Result (core.result.Result selectors.check.CssAttributeCursor
+    selectors.check.CssSelectorDiagnostic)
+  := do
+  let next ← selectors.attribute.attribute_step source cursor.phase t
+  let b ←
+    selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq next
+      selectors.attribute.CssAttribute.Invalid
+  if b
+  then
+    ok (core.result.Result.Err
+      { issue := selectors.check.CssSelectorIssue.InvalidAttribute, token := t
+      })
+  else
+    let b1 ←
+      selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+        cursor.phase selectors.attribute.CssAttribute.Bar
+    if b1
+    then
+      let b2 ←
+        selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+          next selectors.attribute.CssAttribute.After
+      if b2
+      then
+        let b3 ←
+          selectors.namespace.namespace_bound source cursor.saved.start
+            cursor.saved.stop names
+        if b3
+        then
+          let b4 ←
+            selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+              cursor.phase selectors.attribute.CssAttribute.Start
+          let first ←
+            if b4
+            then
+              selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+                next selectors.attribute.CssAttribute.Bare
+            else ok false
+          if first
+          then ok (core.result.Result.Ok { phase := next, saved := t })
+          else ok (core.result.Result.Ok { cursor with phase := next })
+        else
+          ok (core.result.Result.Err
+            {
+              issue := selectors.check.CssSelectorIssue.UnknownNamespace,
+              token := cursor.saved
+            })
+      else
+        let b3 ←
+          selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+            cursor.phase selectors.attribute.CssAttribute.Start
+        let first ←
+          if b3
+          then
+            selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+              next selectors.attribute.CssAttribute.Bare
+          else ok false
+        if first
+        then ok (core.result.Result.Ok { phase := next, saved := t })
+        else ok (core.result.Result.Ok { cursor with phase := next })
+    else
+      let b2 ←
+        selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+          cursor.phase selectors.attribute.CssAttribute.Start
+      let first ←
+        if b2
+        then
+          selectors.attribute.CssAttribute.Insts.CoreCmpPartialEqCssAttribute.eq
+            next selectors.attribute.CssAttribute.Bare
+        else ok false
+      if first
+      then ok (core.result.Result.Ok { phase := next, saved := t })
+      else ok (core.result.Result.Ok { cursor with phase := next })
+
 /-- [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}::clone]:
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14
     Visibility: public -/
@@ -2840,7 +3612,7 @@ def selectors.pseudos.PSEUDOS
     ]
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 9:0-18:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 15:0-24:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -2864,7 +3636,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 22:4-33:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 28:4-39:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -2888,7 +3660,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 20:0-33:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 26:0-39:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -2897,7 +3669,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 38:4-51:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 44:4-57:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -2923,7 +3695,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 35:0-51:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:0-57:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -2932,7 +3704,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 54:0-56:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 60:0-62:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :

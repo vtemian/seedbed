@@ -147,6 +147,60 @@ structure parser.CssBuild where
   depth : Std.Usize
   rows : alloc.vec.Vec row.Row
 
+/-- [seedbed_css::selectors::attribute::CssAttribute]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 6:0-18:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.attribute.CssAttribute where
+| Start : selectors.attribute.CssAttribute
+| Wildcard : selectors.attribute.CssAttribute
+| LocalName : selectors.attribute.CssAttribute
+| Bare : selectors.attribute.CssAttribute
+| Bar : selectors.attribute.CssAttribute
+| After : selectors.attribute.CssAttribute
+| Equals : selectors.attribute.CssAttribute
+| Value : selectors.attribute.CssAttribute
+| Modifier : selectors.attribute.CssAttribute
+| Done : selectors.attribute.CssAttribute
+| Invalid : selectors.attribute.CssAttribute
+
+/-- [seedbed_css::selectors::attribute::Symbol]
+    Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 21:0-32:1 -/
+@[discriminant isize]
+inductive selectors.attribute.Symbol where
+| Skip : selectors.attribute.Symbol
+| Space : selectors.attribute.Symbol
+| Ident : selectors.attribute.Symbol
+| Flag : selectors.attribute.Symbol
+| String : selectors.attribute.Symbol
+| Star : selectors.attribute.Symbol
+| Bar : selectors.attribute.Symbol
+| Equal : selectors.attribute.Symbol
+| Matcher : selectors.attribute.Symbol
+| Other : selectors.attribute.Symbol
+
+/-- [seedbed_css::selectors::check::CssSelectorIssue]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 5:0-8:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.check.CssSelectorIssue where
+| InvalidAttribute : selectors.check.CssSelectorIssue
+| UnknownNamespace : selectors.check.CssSelectorIssue
+
+/-- [seedbed_css::selectors::check::CssSelectorDiagnostic]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 11:0-14:1
+    Visibility: public -/
+structure selectors.check.CssSelectorDiagnostic where
+  issue : selectors.check.CssSelectorIssue
+  token : token.Token
+
+/-- [seedbed_css::selectors::check::CssAttributeCursor]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 17:0-20:1
+    Visibility: public -/
+structure selectors.check.CssAttributeCursor where
+  phase : selectors.attribute.CssAttribute
+  saved : token.Token
+
 /-- [seedbed_css::selectors::pseudos::CssPseudo]
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1
     Visibility: public -/

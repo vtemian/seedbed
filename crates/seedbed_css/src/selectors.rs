@@ -1,8 +1,14 @@
+mod attribute;
+mod check;
+mod namespace;
 mod pseudos;
 
 use crate::CssRun;
 use crate::run::run_point;
 use crate::spelling::ascii_lower;
+pub use attribute::{CssAttribute, attribute_complete, attribute_step};
+pub use check::{CssAttributeCursor, CssSelectorDiagnostic, CssSelectorIssue, advance_attribute};
+pub use namespace::namespace_bound;
 pub use pseudos::CssPseudo;
 use pseudos::PSEUDOS;
 
