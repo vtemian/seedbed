@@ -60,6 +60,21 @@ def syntax():
     yield Case("LetStatement.1", "fn f(){ let _ = x; }", True)
     yield Case("LetStatement.1", "fn f(){ let _ = let x=a; }", False)
     yield Case("LetStatement.1", "fn f(){ let _ = (let x=a); }", False)
+    yield Case("IfExpression.1", "fn f(){ if #[cfg(x)] let x=a {} }", True)
+    yield Case("IfExpression.1", "fn f(){ if let x=a && #[cfg(x)] let y=b {} }", True)
+    yield Case("IfExpression.1", "fn f(){ if a || #[cfg(x)] let y=b {} }", False)
+    yield Case("ArithmeticOrLogicalExpression.1", "fn f(){ let _ = a + #[cfg(x)] b; }", True)
+    yield Case("ArithmeticOrLogicalExpression.1", "fn f(){ let _ = a + #[cfg(x)] b * c; }", True)
+    yield Case("ArithmeticOrLogicalExpression.1", "fn f(){ let _ = a + #[cfg(x)]; }", False)
+
+    for suffix in ("[0]", ".foo()", "?", ".field", ".await"):
+        yield Case("TypeCastExpression.1", f"fn f(){{ let _ = x as u32{suffix}; }}", False)
+        yield Case("TypeCastExpression.1", f"fn f(){{ let _ = (x as u32){suffix}; }}", True)
+    for body, ok in [("..", True), ("x, ..", True), ("..base", True), ("..,", False)]:
+        yield Case("StructExpression.1", f"fn f(){{ let _ = Foo {{ {body} }}; }}", ok)
+    for init in ("a && b", "a || b", "{ v }", "if a { b } else { c }", "m!{} /* gap */"):
+        for value, ok in [(init, False), (f"({init})", True)]:
+            yield Case("LetStatement.g2.2", f"fn f() {{ let Some(x) = {value} else {{ return }}; }}", ok)
 
 
 def nesting():

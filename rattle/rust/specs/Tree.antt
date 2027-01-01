@@ -4,6 +4,23 @@ from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡�
 from native.List use get_elem?, get_or
 from std.Option use some
 
+abbrev pub Postfix : ℕ → Type 0
+Postfix k = (k ≡ 76) ⊎ (k ≡ 78) ⊎ (k ≡ 86) ⊎ (k ≡ 93)
+
+abbrev pub LazyRoot : List Node → Type 0
+LazyRoot nodes =
+    let n = length nodes in
+    let fallback : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    let root = get_or nodes (n - 1) fallback in
+    let right = get_or nodes (n - 2) fallback in
+    let op = get_or nodes (right.first - 1) fallback in
+    2 ≤ n × root.kind ≡ 159 × 0 < right.first × right.first ≤ n - 2 ×
+    ((op.kind ≡ 123) ⊎ (op.kind ≡ 126))
+
+abbrev pub ForbiddenBeforeElse : List ℕ → ℕ → List Node → Type 0
+ForbiddenBeforeElse source stop nodes =
+    (0 < stop × stop ≤ length source × get_or source (stop - 1) 0 ≡ 125) ⊎ LazyRoot nodes
+
 abbrev pub Operator : ℕ → Type 0
 Operator k =
     (k ≡ 96) ⊎ (99 ≤ k × k ≤ 102) ⊎ (104 ≤ k × k ≤ 106) ⊎

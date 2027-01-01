@@ -3,6 +3,19 @@
 use super::*;
 use super::types::lifetime;
 
+ghost { use Rattle.seedbed_rust.specs.Tree as tree };
+
+#[total]
+fn forbidden_before_else(source: &[u8], stop: usize, nodes: &[Node]) -> bool
+    ensures { (result ≡ true) ↔ tree.ForbiddenBeforeElse source.now stop nodes.now }
+{
+    if stop > 0 && stop <= source.len() && source[stop - 1] == b'}' { return true; }
+    let n = nodes.len();
+    if n < 2 || nodes[n - 1].kind != BINARY { return false; }
+    let first = nodes[n - 2].first;
+    first > 0 && first <= n - 2 && matches!(nodes[first - 1].kind, AND | OR)
+}
+
 impl<'a> Parser<'a> {
     #[total]
     pub(super) fn block_like(&self) -> bool {
@@ -44,7 +57,13 @@ impl<'a> Parser<'a> {
                 if self.eat(COLON) { self.ty()?; }
                 if self.eat(EQ) {
                     self.expr(1, true)?;
-                    if self.eat(ELSE_KW) { self.block()?; }
+                    if self.kind() == ELSE_KW {
+                        if forbidden_before_else(self.source, self.end, &self.nodes) {
+                            return Err(self.error(13));
+                        }
+                        self.bump();
+                        self.block()?;
+                    }
                 }
                 self.need(SEMI)?;
                 self.finish(stmt, LET_STMT);
@@ -185,6 +204,15 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn let_else_initializer() {
+        assert!(parse(b"fn f(){ let x = a && b else {return}; }").is_err());
+        assert!(parse(b"fn f(){ let x = (a && b) else {return}; }").is_ok());
+        assert!(parse(b"fn f(){ let x = m!{} /* gap */ else {return}; }").is_err());
+        assert!(parse(b"fn f(){ let x = (m!{}) else {return}; }").is_ok());
+        assert!(parse(b"fn f(){ let x = m!{}; }").is_ok());
+    }
 
     #[test]
     fn block_expressions() {
