@@ -1,7 +1,10 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.TreeViews as views
-from Rattle.seedbed_python.specs.AstMeaning use decode, meaning, Means, grow
+use Rattle.seedbed_python.specs.ArenaInversion as invert
+use Rattle.seedbed_python.specs.ArenaRead as reader
+from Rattle.seedbed_python.specs.RuleAgreement use Projects
+from Rattle.seedbed_python.specs.AstMeaning use decode, meaning, Means, grow, unique
 from Rattle.seedbed_python.types use
     tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span
 from Rattle.seedbed_python.specs.Ast use Node, children, cons, nil, moduleNode, pass
@@ -163,3 +166,39 @@ pub names :
     views.alias_seen (Some alias) ≡ Some span × views.alias_seen (Some stmt) ≡ None ×
     views.body_seen (Some root) ≡ Some first × views.body_seen (views.node_at arena (key 7)) ≡ None
 names = (refl, refl, refl, refl)
+
+abbrev both : rt.tree-NodeList
+both = record { start = 0; len = 2 }
+
+abbrev passes : ast.Ast ast.many
+passes = cons (pass span) (cons (pass other) nil)
+
+pub complete_pair : Projects (reader.map children (reader.many both)) pair passes
+unfolding invert.Paired ast.elements descend
+complete_pair = (invert.listing pair both passes).1 (refl, ((1, refl), ((1, refl), tt)))
+
+pub second_node : Means pair (key 1) (pass other)
+unfolding ast.elements
+second_node =
+    let h = (invert.listing pair both passes).0 complete_pair in
+    invert.position pair (reader.available pair both) (ast.elements passes) h.1 1
+
+pub incomplete_pair : Projects (reader.map children (reader.many both)) arena passes → ⊥
+incomplete_pair h = absurd (grind only ((invert.listing arena both passes).0 h).0)
+
+pub wrong_order : Projects (reader.map children (reader.many both)) pair
+    (cons (pass other) (cons (pass span) nil)) → ⊥
+unfolding ast.elements
+wrong_order h =
+    let ns = cons (pass other) (cons (pass span) nil) in
+    let paired = ((invert.listing pair both ns).0 h).1 in
+    let swapped = invert.position pair (reader.available pair both) (ast.elements ns) paired 1 in
+    absurd (grind only (unique pair (key 1) (pass other) (pass span) second_node swapped))
+
+pub different_depths :
+    let a = record arena { lists = [ key 0, key 1 ] } in
+    Projects (reader.map children (reader.many both)) a (cons (pass span) (cons expected nil))
+unfolding invert.Paired ast.elements descend each children
+different_depths =
+    let a = record arena { lists = [ key 0, key 1 ] } in
+    (invert.listing a both (cons (pass span) (cons expected nil))).1 (refl, ((1, refl), ((2, refl), tt)))

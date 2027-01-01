@@ -4,6 +4,7 @@ from Rattle.seedbed_python.types use
     error-ParseError as Error, InvalidSyntax
 from Rattle.seedbed_python.specs.TreeViews use node_at, alias_seen, item_at, stmt_seen, body_seen, skipped
 from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.ArenaRead use available
 from Rattle.seedbed_python.specs.FutureSpelling use accept, absolute
 from Rattle.seedbed_python.specs.Keywords use codes
 use Rattle.seedbed_python.types as rt
@@ -11,7 +12,7 @@ from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, ℕ, refl,
     ◌≡◌, ◌≤◌, ◌+◌, length
 from native.List use
-    get_elem?, get_elem?-eq-get_or, take, drop, drop_of_length-le, lengths, elements
+    get_elem?, get_elem?-eq-get_or, drop, drop_of_length-le, lengths, elements
 from std.List use [], ◌∷◌, all
 from std.Path use ap, sym, ◌∙◌
 
@@ -33,7 +34,7 @@ mod _ {A : Type 0} (visit : A → Step) where
 
 mod _ (a : Tree) (l : Ids) where
   abbrev pub ids : List Id
-  ids = take l.len (drop l.start a.lists)
+  ids = available a l
 
   pub lookup : (i : ℕ) → get_elem? ids i ≡ item_at a l i
   lookup i = grind (lengths, elements, get_elem?-eq-get_or ids a.root,
@@ -173,13 +174,14 @@ source = codes "__future__ division x"
 
 pub initial_only :
     let read : List Id → Out = λ xs. result source (file xs) in
+    read [ id 1, id 3, id 3, id 4 ] ≡ Err (InvalidSyntax 20) ×
     read [ id 1, id 3, id 4 ] ≡ Err (InvalidSyntax 20) ×
     read [ id 3, id 4 ] ≡ Err (InvalidSyntax 20) ×
     read [ id 1, id 1, id 4 ] ≡ Ok tt ×
     read [ id 3, id 5, id 4 ] ≡ Ok tt × read [ id 8, id 4 ] ≡ Ok tt ×
     read [ id 9, id 4 ] ≡ Ok tt × read [ id 3 ] ≡ Ok tt
 unfolding scan all
-initial_only = (refl, refl, refl, refl, refl, refl, refl)
+initial_only = (refl, refl, refl, refl, refl, refl, refl, refl)
 
 pub resumed :
     let a = file [ id 5, id 4 ] in
