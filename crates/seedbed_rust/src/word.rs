@@ -1,4 +1,4 @@
-use crate::{decode_at, line::after_byte, xid_continue, xid_start};
+use crate::{decode_at, xid_continue, xid_start};
 
 fn ascii_word_byte(byte: u8, first: bool) -> bool {
     match byte {
@@ -69,18 +69,22 @@ fn reserved_raw_name(name: &[u8]) -> bool {
     name == wildcard || name == root || name == value || name == ty || name == parent
 }
 
+#[inline]
 pub fn raw_identifier(src: &[u8], pos: usize) -> Result<Option<usize>, usize> {
-    let Some(next) = after_byte(src, pos, b'r') else {
+    if pos > src.len() || src.len() - pos < 2 {
         return Ok(None);
-    };
-    let Some(start) = after_byte(src, next, b'#') else {
+    }
+    let start = pos + 2;
+    let prefix: &[u8] = b"r#";
+    if &src[pos..start] != prefix {
         return Ok(None);
-    };
+    }
     let stop = identifier_or_keyword_end(src, start);
+    let name = &src[start..stop];
     if stop == start {
         return Ok(None);
     }
-    if reserved_raw_name(&src[start..stop]) {
+    if reserved_raw_name(name) {
         return Err(stop);
     }
     Ok(Some(stop))
@@ -179,6 +183,19 @@ mod tests {
                 let text = alloc::format!("{src}{part} ");
                 assert_eq!(raw_identifier(text.as_bytes(), 1), Ok(Some(text.len() - 1)));
             }
+        }
+    }
+
+    #[test]
+    fn raw_prefix_pairs_at_offset() {
+        for pair in u16::MIN..=u16::MAX {
+            let [a, b] = pair.to_be_bytes();
+            let found = raw_identifier(&[0, a, b, b'x'], 1);
+            assert_eq!(found, Ok(([a, b] == *b"r#").then_some(4)));
+        }
+        let src = b"/r#";
+        for pos in 1..=src.len() + 1 {
+            assert_eq!(raw_identifier(src, pos), Ok(None));
         }
     }
 

@@ -25,10 +25,12 @@ namespace seedbed_rust
     Source: '/rustc/library/core/src/slice/cmp.rs', lines 14:0-16:28
     Name pattern: [core::cmp::PartialEq<[@T], [@U]>] -/
 @[reducible, rust_trait_impl "core::cmp::PartialEq<[@T], [@U]>"]
-def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
+impl_def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
   (cmpPartialEqInst : core.cmp.PartialEq T U) : core.cmp.PartialEq (Slice T)
   (Slice U) := {
   eq := core.slice.cmp.PartialEqSlice.eq cmpPartialEqInst
+  ne := core.cmp.PartialEq.ne.trait_default (Slice.Insts.CoreCmpPartialEqSlice
+    cmpPartialEqInst)
 }
 
 /-- [seedbed_rust::line::after_byte]:
@@ -2191,31 +2193,45 @@ def word.reserved_raw_name («name» : Slice Std.U8) : Result Bool := do
           core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 «name» parent
 
 /-- [seedbed_rust::word::raw_identifier]:
-    Source: 'crates/seedbed_rust/src/word.rs', lines 72:0-87:1
+    Source: 'crates/seedbed_rust/src/word.rs', lines 73:0-91:1
     Visibility: public -/
 def word.raw_identifier
   (src : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option Std.Usize) Std.Usize)
   := do
-  let o ← line.after_byte src pos 114#u8
-  match o with
-  | none => ok (core.result.Result.Ok none)
-  | some next =>
-    let o1 ← line.after_byte src next 35#u8
-    match o1 with
-    | none => ok (core.result.Result.Ok none)
-    | some start =>
-      let stop ← word.identifier_or_keyword_end src start
-      if stop = start
+  let i := Slice.len src
+  if pos > i
+  then ok (core.result.Result.Ok none)
+  else
+    let i1 := Slice.len src
+    let i2 ← i1 - pos
+    if i2 < 2#usize
+    then ok (core.result.Result.Ok none)
+    else
+      let start ← pos + 2#usize
+      let «prefix» ←
+        lift (Array.to_slice (Array.make 2#usize [ 114#u8, 35#u8 ]))
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
+          { start := pos, «end» := start }
+      let b ←
+        core.cmp.impls.PartialEqShared.ne (Slice.Insts.CoreCmpPartialEqSlice
+          core.cmp.PartialEqU8) s «prefix»
+      if b
       then ok (core.result.Result.Ok none)
       else
-        let s ←
+        let stop ← word.identifier_or_keyword_end src start
+        let «name» ←
           core.slice.index.Slice.index
             (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
             { start, «end» := stop }
-        let b ← word.reserved_raw_name s
-        if b
-        then ok (core.result.Result.Err stop)
-        else ok (core.result.Result.Ok (some stop))
+        if stop = start
+        then ok (core.result.Result.Ok none)
+        else
+          let b1 ← word.reserved_raw_name «name»
+          if b1
+          then ok (core.result.Result.Err stop)
+          else ok (core.result.Result.Ok (some stop))
 
 end seedbed_rust
