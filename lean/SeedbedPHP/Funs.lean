@@ -477,7 +477,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 40:0-46:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 43:0-49:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -1196,7 +1196,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 27:0-37:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 30:0-40:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16
@@ -1562,6 +1562,167 @@ def name.read_name
       if b
       then ok (some { shape := name.NameShape.Relative, stop })
       else ok (some { shape := name.NameShape.Qualified, stop })
+
+/-- [seedbed_php::operators::SINGLE]
+    Source: 'crates/seedbed_php/src/operators.rs', lines 1:0-11:2 -/
+@[global_simps, irreducible]
+def operators.SINGLE : Array Std.U8 256#usize :=
+  Array.make 256#usize [
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 33#u8, 0#u8, 0#u8,
+    36#u8, 37#u8, 38#u8, 0#u8, 40#u8, 41#u8, 42#u8, 43#u8, 44#u8, 45#u8, 46#u8,
+    47#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 58#u8,
+    59#u8, 60#u8, 61#u8, 62#u8, 63#u8, 64#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 91#u8, 0#u8, 93#u8,
+    94#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 123#u8, 124#u8, 125#u8, 126#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8
+    ]
+
+/-- [seedbed_php::operators::SLOTS]
+    Source: 'crates/seedbed_php/src/operators.rs', lines 12:0-87:2 -/
+@[global_simps, irreducible]
+def operators.SLOTS
+  : Array (Std.U8 × Std.U8 × Std.U16 × Std.U8 × Std.U16) 74#usize :=
+  Array.make 74#usize [
+    (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (43#u8, 61#u8, 356#u16, 0#u8, 0#u16),
+    (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (124#u8, 61#u8, 363#u16, 0#u8, 0#u16), (124#u8,
+    62#u8, 408#u16, 0#u8, 0#u16), (63#u8, 45#u8, 0#u16, 62#u8, 390#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (94#u8, 61#u8, 364#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (42#u8, 61#u8, 358#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8,
+    0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16,
+    0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8,
+    0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16),
+    (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (63#u8, 63#u8,
+    405#u16, 61#u8, 367#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (33#u8, 61#u8,
+    371#u16, 61#u8, 373#u16), (38#u8, 38#u8, 369#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (46#u8, 46#u8, 0#u16, 46#u8, 404#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (62#u8, 61#u8,
+    375#u16, 0#u8, 0#u16), (62#u8, 62#u8, 378#u16, 61#u8, 366#u16), (47#u8,
+    61#u8, 359#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (35#u8,
+    91#u8, 355#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (45#u8,
+    45#u8, 380#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (61#u8, 61#u8,
+    370#u16, 61#u8, 372#u16), (61#u8, 62#u8, 391#u16, 0#u8, 0#u16), (46#u8,
+    61#u8, 360#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8,
+    0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (38#u8, 61#u8,
+    362#u16, 0#u8, 0#u16), (60#u8, 60#u8, 377#u16, 61#u8, 365#u16), (60#u8,
+    61#u8, 374#u16, 62#u8, 376#u16), (60#u8, 62#u8, 371#u16, 0#u8, 0#u16),
+    (45#u8, 61#u8, 357#u16, 0#u8, 0#u16), (45#u8, 62#u8, 389#u16, 0#u8, 0#u16),
+    (43#u8, 43#u8, 379#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16),
+    (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (37#u8,
+    61#u8, 361#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8,
+    0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8,
+    0#u16, 0#u8, 0#u16), (42#u8, 42#u8, 406#u16, 61#u8, 407#u16), (0#u8, 0#u8,
+    0#u16, 0#u8, 0#u16), (124#u8, 124#u8, 368#u16, 0#u8, 0#u16), (0#u8, 0#u8,
+    0#u16, 0#u8, 0#u16), (58#u8, 58#u8, 402#u16, 0#u8, 0#u16), (0#u8, 0#u8,
+    0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16, 0#u8, 0#u16), (0#u8, 0#u8, 0#u16,
+    0#u8, 0#u16)
+    ]
+
+/-- [seedbed_php::punctuation::branch]:
+    Source: 'crates/seedbed_php/src/punctuation.rs', lines 5:0-13:1 -/
+def punctuation.branch
+  (a : Std.U8) (b : Std.U8) : Result (Std.U16 × Std.U8 × Std.U16) := do
+  let i ← lift (core.convert.num.FromUsizeU8.from a)
+  let i1 ← i * 64#usize
+  let i2 ← lift (core.convert.num.FromUsizeU8.from b)
+  let i3 ← i1 + i2
+  let index ← i3 % 74#usize
+  let t ← Array.index_usize operators.SLOTS index
+  let (x, _, _, _, _) := t
+  let (_, y, _, _, _) := t
+  let (_, _, pair, _, _) := t
+  let (_, _, _, third, _) := t
+  let (_, _, _, _, triple) := t
+  if x = a
+  then if y = b
+       then ok (pair, third, triple)
+       else ok (0#u16, 0#u8, 0#u16)
+  else ok (0#u16, 0#u8, 0#u16)
+
+/-- [seedbed_php::punctuation::compound]:
+    Source: 'crates/seedbed_php/src/punctuation.rs', lines 15:0-28:1 -/
+def punctuation.compound
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U16 × Std.Usize))
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok none
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 < 2#usize
+    then ok none
+    else
+      let i3 ← Slice.index_usize source pos
+      let i4 ← pos + 1#usize
+      let i5 ← Slice.index_usize source i4
+      let (pair, third, triple) ← punctuation.branch i3 i5
+      if triple != 0#u16
+      then
+        let b ← tags.byte_is source pos 2#usize third
+        if b
+        then let i6 ← pos + 3#usize
+             ok (some (triple, i6))
+        else
+          if pair = 0#u16
+          then ok none
+          else let i6 ← pos + 2#usize
+               ok (some (pair, i6))
+      else
+        if pair = 0#u16
+        then ok none
+        else let i6 ← pos + 2#usize
+             ok (some (pair, i6))
+
+/-- [seedbed_php::punctuation::read_punctuation]:
+    Source: 'crates/seedbed_php/src/punctuation.rs', lines 31:0-48:1
+    Visibility: public -/
+def punctuation.read_punctuation
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U16 × Std.Usize))
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok none
+  else
+    let o ← punctuation.compound source pos
+    match o with
+    | none =>
+      let i1 ← Slice.index_usize source pos
+      let i2 ← lift (core.convert.num.FromUsizeU8.from i1)
+      let kind ← Array.index_usize operators.SINGLE i2
+      if kind = 0#u8
+      then ok none
+      else
+        let «end» ← pos + 1#usize
+        if kind = 38#u8
+        then
+          let i3 ← lookahead.after_ampersand source «end»
+          ok (some (i3, «end»))
+        else
+          let i3 ← lift (core.convert.num.FromU16U8.from kind)
+          ok (some (i3, «end»))
+    | some _ => ok o
 
 /-- [seedbed_php::word::finish]:
     Source: 'crates/seedbed_php/src/word.rs', lines 6:0-12:1 -/

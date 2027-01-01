@@ -6,6 +6,7 @@ from inventory import OUT, PRODUCTIONS, ROOT, SNAPSHOTS, SYMBOLS, pinned
 TARGET = ROOT / "lean/Spec/PHP/Full/Rules.lean"
 PROJECTION = ROOT / "crates/seedbed_php/src/projection.rs"
 KEYWORDS = ROOT / "crates/seedbed_php/src/keywords.rs"
+OPERATORS = ROOT / "crates/seedbed_php/src/operators.rs"
 WIDTH = 32
 
 
@@ -97,6 +98,39 @@ def keywords() -> bytes:
     return rust(f"pub(super) const KEYWORDS: [(u128, u16); {len(entries)}] = [{items}];\n")
 
 
+def operators() -> bytes:
+    singles = [0] * 256
+    singles[38] = 38
+    codes = {}
+    for row in table("symbols.tsv", SYMBOLS):
+        if row["token"] == "-":
+            continue
+        token = int(row["token"])
+        if 0 < token < 256 and token not in (34, 96):
+            singles[token] = token
+        elif 355 <= token <= 380 or 389 <= token <= 391 or token == 402 or 404 <= token <= 408:
+            codes[row["display"].strip("\"'").encode("ascii")] = token
+    codes[b"<>"] = codes[b"!="]
+    if len(codes) != 36 or singles.count(0) != 230:
+        raise ValueError("unexpected PHP punctuation vocabulary")
+    slots = [(0, 0, 0, 0, 0)] * 74
+    for text, token in codes.items():
+        a, b, *tail = text
+        index = (a * 64 + b) % len(slots)
+        x, y, pair, third, triple = slots[index]
+        if (x, y) not in ((0, 0), (a, b)) or len(tail) > 1 or (tail and triple):
+            raise ValueError(f"colliding PHP operator {text!r}")
+        if tail:
+            third, triple = tail[0], token
+        else:
+            pair = token
+        slots[index] = (a, b, pair, third, triple)
+    return rust(
+        f"pub(super) const SINGLE: [u8; 256] = {singles};\n"
+        f"pub(super) const SLOTS: [(u8, u8, u16, u8, u16); {len(slots)}] = {slots};\n"
+    )
+
+
 def rust(source: str) -> bytes:
     return subprocess.check_output(
         ["rustfmt", "--edition", "2024", "--config-path", "rustfmt.toml", "--emit", "stdout"],
@@ -108,7 +142,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     write = parser.parse_args().write
-    for path, data in [(TARGET, render().encode()), (PROJECTION, projection()), (KEYWORDS, keywords())]:
+    for path, data in [
+        (TARGET, render().encode()), (PROJECTION, projection()), (KEYWORDS, keywords()), (OPERATORS, operators())
+    ]:
         if write:
             path.write_bytes(data)
         elif path.read_bytes() != data:

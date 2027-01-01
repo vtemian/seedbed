@@ -4,13 +4,13 @@ import Proofs.PHP.Keyword
 import Proofs.PHP.Lookahead
 import Proofs.PHP.Names
 import Proofs.PHP.Projection
+import Proofs.PHP.Punctuation
 import Proofs.PHP.ReadWord
 import Proofs.PHP.Visibility
 import Proofs.PHP.Words
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
-import Spec.PHP.Full.PunctuationTable
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -153,6 +153,21 @@ theorem coverage.read_comment : ∀ (src : Slice U8) (pos : Usize) (property : B
     comment.read_comment src pos property ⦃ r => r.map comment.specComment =
       Spec.PHP.Full.Comment.read ((specSource src).drop pos.val) pos.val property ⦄ :=
   @comment.read_comment_spec
+
+theorem coverage.branch : ∀ a b : U8,
+    punctuation.branch a b ⦃ r => punctuation.specBranch r =
+      Spec.PHP.Full.Punctuation.find punctuation.table a.val b.val ⦄ :=
+  @punctuation.branch_spec
+
+theorem coverage.compound : ∀ (src : Slice U8) (pos : Usize),
+    punctuation.compound src pos ⦃ r => r.map (fun p => (p.1.val, p.2.val)) =
+      (Spec.PHP.Full.Punctuation.compound ((specSource src).drop pos.val)).map (fun p => (p.1, pos.val + p.2)) ⦄ :=
+  @punctuation.compound_spec
+
+theorem coverage.read_punctuation : ∀ (src : Slice U8) (pos : Usize),
+    punctuation.read_punctuation src pos ⦃ r => r.map (fun p => (p.1.val, p.2.val)) =
+      Spec.PHP.Full.Punctuation.read ((specSource src).drop pos.val) pos.val ⦄ :=
+  @punctuation.read_punctuation_spec
 
 theorem coverage.project_kind : ∀ kind : U16,
     project_kind kind ⦃ r => r.map (·.val) = Spec.PHP.Full.projectKind kind.val ⦄ :=
@@ -337,6 +352,9 @@ run_cmd do
       (``comment.boundary, ``coverage.comment_boundary, `Proofs.PHP.Comments),
       (``comment.block, ``coverage.block, `Proofs.PHP.Comments),
       (``comment.read_comment, ``coverage.read_comment, `Proofs.PHP.Comments),
+      (``punctuation.branch, ``coverage.branch, `Proofs.PHP.Punctuation),
+      (``punctuation.compound, ``coverage.compound, `Proofs.PHP.Punctuation),
+      (``punctuation.read_punctuation, ``coverage.read_punctuation, `Proofs.PHP.Punctuation),
       (``project_kind, ``coverage.project_kind, `Proofs.PHP.Projection),
       (``read_byte, ``coverage.read_byte, `Proofs.PHP.Source),
       (``tags.byte_is, ``coverage.byte_is, `Proofs.PHP.Boundaries),
@@ -422,7 +440,8 @@ run_cmd do
       ``Spec.PHP.Full.Punctuation.miss_iff, ``Spec.PHP.Full.Punctuation.read_iff,
       ``Spec.PHP.Full.Punctuation.progress, ``Spec.PHP.Full.Punctuation.pair_eq,
       ``Spec.PHP.Full.Punctuation.triple_eq, ``Spec.PHP.Full.Punctuation.select_eq,
-      ``Spec.PHP.Full.Punctuation.compound_hit, ``Spec.PHP.Full.Punctuation.compound_miss] do
+      ``Spec.PHP.Full.Punctuation.compound_hit, ``Spec.PHP.Full.Punctuation.compound_miss,
+      ``punctuation.table_valid, ``punctuation.singles_valid, ``punctuation.read_punctuation_progress] do
     checkProof decl
 
 end seedbed_php
