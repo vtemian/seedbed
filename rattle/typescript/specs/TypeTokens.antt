@@ -1,7 +1,21 @@
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Emit, close, Reject, Take, TemplateToken
 from Rattle.seedbed_typescript.specs.Prediction use Argument
-from RattleGenerated.Prelude use ℕ, cond, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from RattleGenerated.Prelude use ℕ, ◌<◌, ◌≤◌, cond, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+
+abbrev pub SameLine : Parser → ℕ → Type 0
+SameLine a k = (t : Token) × (line : Bool) × doc.Ahead a a.token.end t line ×
+    k ≡ cond line 0 t.kind
+
+abbrev pub AfterDot : Parser → Bool → Type 0
+AfterDot a missing =
+    let candidate = a.line ≡ true × 80 ≤ a.token.kind in
+    (¬ candidate → missing ≡ false) ×
+    (candidate → (k : ℕ) × SameLine a k × (k < 80 → missing ≡ false) × (80 ≤ k → missing ≡ true))
+
+abbrev pub Separator : Parser → Parser → Type 0
+Separator a b = a.token.kind ≡ 28 × Skip a b
 
 abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
 MappedModifier k a b r =

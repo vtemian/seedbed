@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Identifier use Suffix as FlagSuffix
 use Rattle.seedbed_typescript.specs.Names as names
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
-from Rattle.seedbed_typescript.specs.Types use SameLine
+from Rattle.seedbed_typescript.specs.TypeTokens use SameLine
 
 abbrev pub missing-expression : Parser → Diagnostic
 missing-expression a =
