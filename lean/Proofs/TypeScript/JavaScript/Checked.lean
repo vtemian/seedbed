@@ -74,36 +74,6 @@ private theorem shared_slot (e : Full.CheckEnv) (v : Full.Visit) (p : Usize)
   rw [← same] at index ⊢
   exact parser.full.checked.record_slot index hit
 
-private theorem is_module_eq (goal : SourceType) :
-    is_module goal = ok (goal.spec == .module) := by
-  cases goal <;> rfl
-
-open parser.full.checked in
-private theorem strict_names_spec {src : Slice U8} {x : source.SourceFile} {h : Handle}
-    {n : Full.Node} (all : Complete (specSource src) x.storage)
-    (node : At (specSource src) x.storage h n) {info : Header} (hdr : HeaderRel info n)
-    {s : Stack} {fs : List Full.CheckCursor.Frame}
-    (path : (projection (specSource src) x.storage).Path s fs)
-    (e : Full.CheckEnv) (bytes : e.src = specSource src) (kind : x.storage.source_kind.spec = e.kind)
-    (external : (x.goal.spec == .module) = e.externalModule) :
-    strict_names src x h info s ⦃ r => BestRel r
-      (Full.firstIssue (JavaScript.Checks.strictNames.filterMap
-        (Full.SyntaxCheck.issue e ⟨n, Full.CheckCursor.path fs⟩))) ⦄ := by
-  rw [strict_names, source.SourceFile.source_type, Std.bind_ok, is_module_eq, external, Std.bind_ok]
-  apply WP.spec_bind (check.strict_names.check_strict_names_in_spec all node hdr path e bytes kind)
-  intro hits seen
-  let v : Full.Visit := ⟨n, Full.CheckCursor.path fs⟩
-  have restricted := @shared_slot e v STRICT_RESTRICTED _ _ hits.restricted
-    Full.StrictCheck.restricted_index (by unfold STRICT_RESTRICTED; rfl)
-    (congrArg Full.StrictCheck.Result.restricted seen)
-  have withStatement := @shared_slot e v STRICT_WITH _ _ hits.with_statement
-    Full.StrictCheck.with_index (by unfold STRICT_WITH; rfl)
-    (congrArg Full.StrictCheck.Result.withStatement seen)
-  have deleted := @shared_slot e v STRICT_DELETE _ _ hits.delete_identifier
-    Full.StrictCheck.deleted_index (by unfold STRICT_DELETE; rfl)
-    (congrArg Full.StrictCheck.Result.deleted seen)
-  exact shared_result (restricted.append (withStatement.append deleted))
-
 private theorem single (hit : Full.Best) : Full.firstIssue hit.toList = hit := by
   cases hit <;> rfl
 
@@ -123,6 +93,75 @@ private theorem record_key {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
       simp only [Full.SyntaxCheck.issue, ← found, Option.map_some]
       exact .some ⟨rfl, rfl, key⟩
     exact earlier_for_spec prior hit
+
+private theorem identifier_eq (t : Tag) : check.strict_names.simple t = ok (t.view == .identifier) := by
+  cases t <;> rfl
+
+private theorem strict_delete_spec {src : Slice U8} {x : source_file.SourceFile} {h : Handle}
+    {n : Full.Node} (all : Complete (specSource src) x)
+    (node : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (projection (specSource src) x).Path s fs)
+    (e : Full.CheckEnv) (bytes : e.src = specSource src) :
+    check.strict_names.strict_delete src x h info (s, e.externalModule) ⦃ r =>
+      r.map specSpan = JavaScript.Checks.deleteName.run e ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+  simp only [check.strict_names.strict_delete, JavaScript.Checks.deleteName, JavaScript.Checks.deletedName,
+    identifier_eq, hdr.tag, Std.bind_ok]
+  cases n.kind == .identifier with
+  | false => exact (WP.spec_ok _).mpr rfl
+  | true =>
+    simp only [↓reduceIte, Bool.true_and]
+    apply WP.spec_bind (check.operator.outside_spec all path)
+    intro parent view
+    rw [check.operator.deleted_eq, view, Std.bind_ok, Full.OperatorCheck.deleted]
+    cases (Full.OperatorCheck.outside (Full.CheckCursor.path fs)).any (· == .deleteExpression) with
+    | false => exact (WP.spec_ok _).mpr rfl
+    | true =>
+      simp only [↓reduceIte, Bool.true_and]
+      apply WP.spec_bind (check.strict.strict_spec all node path e bytes)
+      rintro _ rfl
+      cases (Full.Visit.mk n (Full.CheckCursor.path fs)).strict e with
+      | false => exact (WP.spec_ok _).mpr rfl
+      | true => exact (WP.spec_ok _).mpr (congrArg some hdr.span)
+
+private theorem is_module_eq (goal : SourceType) :
+    is_module goal = ok (goal.spec == .module) := by
+  cases goal <;> rfl
+
+open parser.full.checked in
+private theorem strict_names_spec {src : Slice U8} {x : source.SourceFile} {h : Handle}
+    {n : Full.Node} (all : Complete (specSource src) x.storage)
+    (node : At (specSource src) x.storage h n) {info : Header} (hdr : HeaderRel info n)
+    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (projection (specSource src) x.storage).Path s fs)
+    (e : Full.CheckEnv) (bytes : e.src = specSource src) (kind : x.storage.source_kind.spec = e.kind)
+    (external : (x.goal.spec == .module) = e.externalModule) :
+    strict_names src x h info s ⦃ r => BestRel r
+      (Full.firstIssue (JavaScript.Checks.strictIssues e ⟨n, Full.CheckCursor.path fs⟩)) ⦄ := by
+  rw [strict_names, source.SourceFile.source_type, Std.bind_ok, is_module_eq, external, Std.bind_ok]
+  apply WP.spec_bind (check.strict_names.check_strict_names_in_spec all node hdr path e bytes kind)
+  intro hits seen
+  apply WP.spec_bind (check.operator.deletion_spec src all node hdr path e bytes kind true)
+  intro field priv
+  let v : Full.Visit := ⟨n, Full.CheckCursor.path fs⟩
+  have restricted := @shared_slot e v STRICT_RESTRICTED _ _ hits.restricted
+    Full.StrictCheck.restricted_index (by unfold STRICT_RESTRICTED; rfl)
+    (congrArg Full.StrictCheck.Result.restricted seen)
+  have withStatement := @shared_slot e v STRICT_WITH _ _ hits.with_statement
+    Full.StrictCheck.with_index (by unfold STRICT_WITH; rfl)
+    (congrArg Full.StrictCheck.Result.withStatement seen)
+  have privateField := @shared_slot e v OPERATOR_DELETE_PRIVATE _ _ field
+    Full.OperatorCheck.private_index delete_private_priority priv
+  rw [← Std.bind_assoc, ← Std.bind_assoc]
+  apply WP.spec_bind (shared_result (Implements.append (restricted.append withStatement) privateField))
+  intro best prior
+  apply WP.spec_bind (strict_delete_spec all node hdr path e bytes)
+  intro identifier found
+  have recorded := record_key (p := STRICT_DELETE) (c := JavaScript.Checks.deleteName) (env := e)
+    (v := v) (by unfold STRICT_DELETE; exact JavaScript.Checks.delete_key) found prior
+  rw [show STRICT_DELETE.val = 6 by unfold STRICT_DELETE; rfl] at recorded
+  rw [JavaScript.Checks.strictIssues, Full.firstIssue_append, single]
+  exact recorded
 
 private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
   ⟨Seedbed_typescriptParserFullCheck_stackView.next ⟨src, x⟩,

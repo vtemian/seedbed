@@ -37,7 +37,7 @@ fn grouping(tag: Tag) -> bool {
     matches!(tag, Tag::ParenthesizedExpression)
 }
 
-fn outside(file: &SourceFile, path: &Stack) -> Option<Tag> {
+pub(super) fn outside(file: &SourceFile, path: &Stack) -> Option<Tag> {
     let mut i = 0;
     while i < path.depth() {
         if let Some(frame) = path.ancestor(i)
@@ -51,7 +51,7 @@ fn outside(file: &SourceFile, path: &Stack) -> Option<Tag> {
     None
 }
 
-fn deleted(parent: Option<Tag>) -> bool {
+pub(super) fn deleted(parent: Option<Tag>) -> bool {
     matches!(parent, Some(Tag::DeleteExpression))
 }
 
@@ -75,7 +75,7 @@ fn private_key(file: &SourceFile, node: Handle) -> bool {
     false
 }
 
-fn deletion(
+pub(crate) fn deletion(
     src: &[u8],
     file: &SourceFile,
     item: (Handle, Tag),

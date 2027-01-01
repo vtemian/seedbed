@@ -2814,7 +2814,7 @@ inductive check.strict.Region where
 | Other : check.strict.Region
 
 /-- [seedbed_typescript::check::strict_names::Hits]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 13:0-20:1
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 14:0-21:1
     Visibility: public -/
 structure check.strict_names.Hits where
   reserved : Option text.Span
@@ -2825,7 +2825,7 @@ structure check.strict_names.Hits where
   labelled_declaration : Option text.Span
 
 /-- [seedbed_typescript::check::strict_names::Site]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 34:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 35:0-41:1 -/
 @[discriminant isize]
 inductive check.strict_names.Site where
 | Name : check.strict_names.Site
@@ -2835,7 +2835,7 @@ inductive check.strict_names.Site where
 | Other : check.strict_names.Site
 
 /-- [seedbed_typescript::check::strict_names::Owner]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 74:0-80:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 75:0-81:1 -/
 @[discriminant isize]
 inductive check.strict_names.Owner where
 | Named : check.strict_names.Owner
@@ -2845,7 +2845,7 @@ inductive check.strict_names.Owner where
 | Never : check.strict_names.Owner
 
 /-- [seedbed_typescript::check::strict_names::Place]
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 177:0-183:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 178:0-184:1 -/
 structure check.strict_names.Place where
   src : Slice Std.U8
   file : parser.full.source_file.SourceFile
@@ -6350,7 +6350,7 @@ inductive parser.full.file.Next where
 | End : text.Span → parser.full.file.Next
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 13:0-17:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 14:0-18:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.checked.Error where
@@ -6379,7 +6379,7 @@ structure parser.full.javascript.source.SourceFile where
   storage : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 60:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 64:0-67:1 -/
 structure parser.full.javascript.checked.Suite where
   src : Slice Std.U8
   file : parser.full.javascript.source.SourceFile

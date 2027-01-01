@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.Grammar
+import Spec.TypeScript.JavaScript.Chain
 import Spec.TypeScript.JavaScript.FileKind
 
 namespace Spec.TypeScript.JavaScript
@@ -32,10 +33,13 @@ def excludeChoices (skip : String → Bool) : {α : Type} → Form Out r α → 
 
 def genericArrow (label : String) : Bool := label == "generic" || label == "async_generic"
 
+def optionalAccess (s : Rule) : Bool := s == .optional_suffix || s == .optional_chain
+
 def specialize (lang : Language) (g : Grammar Out) : Grammar Out :=
   fun s =>
     if typedOnly s && !lang.typed then (g s).map disabled
     else if s == .arrow_function && !lang.typed then (g s).map (excludeChoices genericArrow)
+    else if optionalAccess s && !lang.typed then (g s).map (allowPrivate false)
     else g s
 
 def grammar (lang : Language) : Grammar Full.Value := specialize lang Full.grammar
@@ -45,6 +49,18 @@ def arrowForm (lang : Language) : Full.Body .arrow_function Full.Node :=
 
 theorem grammar_arrow (lang : Language) : grammar lang .arrow_function = some (arrowForm lang) := by
   cases lang <;> rfl
+
+theorem grammar_optional_suffix (lang : Language) :
+    grammar lang .optional_suffix = some (Full.optionalSuffix lang.typed) := by
+  cases lang
+  · rfl
+  · exact congrArg some allowPrivate_suffix
+
+theorem grammar_optional_chain (lang : Language) :
+    grammar lang .optional_chain = some (Full.optionalChain lang.typed) := by
+  cases lang
+  · rfl
+  · exact congrArg some allowPrivate_chain
 
 theorem specialize_typescript (g : Grammar Out) : specialize .typescript g = g := by
   funext s
@@ -92,6 +108,8 @@ theorem specialize_present (lang : Language) (g : Grammar Out) (s : Rule) :
   unfold specialize
   split
   · simp
+  split
+  · simp
   split <;> simp
 
 theorem specialize_guarded {α : Type} (lang : Language) (d : Ranks) (g : Grammar Out)
@@ -117,8 +135,8 @@ theorem specialize_checked (lang : Language) (d : Ranks) (g : Grammar Out) (s : 
   simp only [specialize_guarded]
   unfold specialize
   cases (typedOnly s && !lang.typed) <;> cases (s == .arrow_function && !lang.typed) <;>
-    cases g s <;> try rfl
-  simp [guarded_exclude, advances_exclude]
+    cases (optionalAccess s && !lang.typed) <;> cases g s <;> try rfl
+  all_goals simp [guarded_exclude, advances_exclude, guarded_allowPrivate, advances_allowPrivate]
 
 theorem grammar_checked (lang : Language) (s : Rule) : Full.ranks.checked (grammar lang) s = true :=
   (specialize_checked lang _ _ s).trans (Full.grammar_checked s)
@@ -138,8 +156,10 @@ theorem inspect_exclude {α : Type} (skip : String → Bool) (a : Form Out r α)
 
 theorem describe_specialize (lang : Language) (g : Grammar Out) (s : Rule) :
     describe (specialize lang g) s = describe g s := by
-  cases h : typedOnly s <;> cases ha : (s == .arrow_function) <;> cases lang <;> cases hg : g s <;>
-    simp [describe, specialize, h, ha, hg, Language.typed, inspect_disabled, inspect_exclude]
+  cases h : typedOnly s <;> cases ha : (s == .arrow_function) <;> cases ho : optionalAccess s <;>
+    cases lang <;> cases hg : g s <;>
+      simp [describe, specialize, h, ha, ho, hg, Language.typed, inspect_disabled, inspect_exclude,
+        inspect_allowPrivate]
 
 theorem closed_specialize (lang : Language) (g : Grammar Out) (keep : Rule → Bool) :
     closed (specialize lang g) keep = closed g keep := by

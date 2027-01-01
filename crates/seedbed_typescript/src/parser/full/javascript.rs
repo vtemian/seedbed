@@ -297,6 +297,65 @@ mod tests {
         }
     }
 
+    fn assert_private_chain(mode: Mode, goal: SourceType) {
+        let rule = Rule::Node(NodeRule::Expression);
+        let mut state = Parser::empty(mode);
+        let result = probe_incremental(b"o?.#x.#y", &mut state, request(), rule, goal);
+        let Ok(Value::Node(parsed)) = result else {
+            panic!("expected an optional chain")
+        };
+        assert_eq!((parsed.span.start, parsed.span.stop), (0, 8));
+        let outer = state.node(parsed.id).unwrap();
+        let Kind::Optional(head, None, full::Access::Property(y)) = outer.kind else {
+            panic!("expected a property continuation")
+        };
+        let first = state.node(head).unwrap();
+        assert_eq!((first.span.start, first.span.stop), (0, 5));
+        let Kind::Optional(base, Some(dot), full::Access::Property(x)) = first.kind else {
+            panic!("expected a question dot")
+        };
+        assert!(matches!(state.node(base).unwrap().kind, Kind::Identifier));
+        assert!(matches!(
+            state.node(dot).unwrap().kind,
+            Kind::QuestionDotToken
+        ));
+        assert_eq!(state.log.checkpoint(), 5);
+        for (index, id, start, stop) in [(2, x, 3, 5), (4, y, 6, 8)] {
+            let key = state.node(id).unwrap();
+            assert!(matches!(key.kind, Kind::PrivateIdentifier));
+            assert_eq!((key.span.start, key.span.stop), (start, stop));
+            let token = state.log.token(index).unwrap();
+            assert!(matches!(token.kind, TokenKind::PrivateIdentifier));
+            assert!(matches!(token.goal, Goal::Normal));
+            assert_eq!((token.span.start, token.span.stop), (start, stop));
+        }
+    }
+
+    #[test]
+    fn optional_private_names_depend_on_language() {
+        let rule = Rule::Node(NodeRule::Expression);
+        for mode in [Mode::Ts, Mode::Tsx] {
+            assert_private_chain(mode, Script);
+            assert_private_chain(mode, Module);
+            for (src, at) in [("obj?. /*x*/ #x", 5), ("obj?.a. /*x*/ #x", 7)] {
+                let mut s = Parser::empty(mode);
+                let result = full::probe_incremental(src.as_bytes(), &mut s, request(), rule);
+                assert!(matches!(
+                    result,
+                    Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == at
+                ));
+            }
+            for (src, at) in [("obj?.  +", 7), ("obj?.a.  +", 9)] {
+                let mut s = Parser::empty(mode);
+                let result = probe_incremental(src.as_bytes(), &mut s, request(), rule, Script);
+                assert!(matches!(
+                    result,
+                    Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == at
+                ));
+            }
+        }
+    }
+
     fn assert_async_comparison(src: &str, mode: Mode) {
         let rule = Rule::Node(NodeRule::Expression);
         let mut s = Parser::empty(mode);
