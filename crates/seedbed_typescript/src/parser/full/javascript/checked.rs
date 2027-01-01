@@ -220,6 +220,22 @@ mod tests {
     }
 
     #[test]
+    fn optional_private_reads_and_calls_parse_before_deletion_checks() {
+        for (src, kind) in [
+            ("class C{#x;m(o){return o?.#x()}}", Mjs),
+            ("class C{#x;m(o){return o?.a. /*x*/ #x}}", Cjs),
+            ("class C{#x;m(o){return <A>{o?.#x}</A>}}", Jsx),
+            ("class C{#x;m(){delete this?.#x.a}}", Js),
+        ] {
+            assert!(read(src.as_bytes(), kind, Script, 128, 128).is_ok());
+        }
+        let direct = "class C{#x;m(){delete this?.#x}}";
+        let grouped = "class C{#x;m(){delete (this?.a.#x)}}";
+        assert_eq!(violation(direct, Js), (35, 22, 30));
+        assert_eq!(violation(grouped, Jsx), (35, 23, 33));
+    }
+
+    #[test]
     fn a_use_strict_directive_requires_simple_parameters() {
         for (src, start, stop) in [
             ("function f(a = 0) { 'use strict'; }", 11, 16),

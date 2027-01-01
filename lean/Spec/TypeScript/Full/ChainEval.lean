@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadEntry
 import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ReadProgress
 import Spec.TypeScript.Full.ReadStructural
@@ -30,18 +31,20 @@ theorem optionalChain_hit
     ∃ t inner xs rest, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .questionDot ∧
       c.questionDot = Node.inContext ctx t.span .questionDotToken .nil ∧
       Read.run grammar src d .optional_suffix ctx t.span.stop = .hit c.first.access c.first.stop inner ∧
-      Repeated (fun p => Doc.eval src.entry src.bytes (Read.run grammar src d) ctx p chainContinuation)
+      Repeated (fun p => Doc.eval src.entry src.bytes (Read.run grammar src d) ctx p
+        (chainContinuation src.language.typed))
         c.first.stop xs stop rest ∧ c.rest = xs.flatten ∧
       tr = Derivation.append ⟨t :: inner.tokens,
         ⟨.optional_chain, "start", pos, c.first.stop⟩ :: inner.marks⟩ rest := by
-  change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos optionalChain = _ at hit
+  rw [Read.run_step (g := grammar) (JavaScript.grammar_optional_chain src.language) (by decide), Read.eval] at hit
   obtain ⟨⟨⟨question, first⟩, xs⟩, h, rfl⟩ := Doc.eval_map_hit.mp hit
   obtain ⟨_, _, rest, hh, ht, rfl⟩ := Doc.eval_seq_hit.mp h
   obtain ⟨t, inner, hs, hk, he, rfl, hf, rfl⟩ := chainStart_hit (src := src) hh
   exact ⟨t, inner, xs, rest, hs, hk, he, hf, (Doc.eval_many_hit.mp ht).2, rfl, rfl⟩
 
 private theorem chainStep_order {xs : List Suffix} (hp : pos ≤ src.bytes.length)
-    (hit : Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos chainContinuation = .hit xs stop tr) :
+    (hit : Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos
+      (chainContinuation src.language.typed) = .hit xs stop tr) :
     ∃ bangs m, xs = bangs ++ [m] ∧ m.stop = stop ∧
       (∀ a ∈ bangs, pos < a.stop ∧ a.stop < stop) ∧ bangs.Pairwise (fun a b => a.stop < b.stop) := by
   rcases chainContinuation_hit (src := src) hit with ⟨s, h, rfl⟩ | ⟨bangs, q, _, m, _, hs, hm, rfl, rfl⟩
@@ -60,7 +63,8 @@ private theorem chainStep_order {xs : List Suffix} (hp : pos ≤ src.bytes.lengt
     ⟨(hb a ha).1, Nat.lt_of_le_of_lt (hb a ha).2 hl⟩, ho⟩
 
 private theorem chainRest_order {xs : List (List Suffix)}
-    (steps : Repeated (fun p => Doc.eval src.entry src.bytes (Read.run grammar src d) ctx p chainContinuation) pos xs stop tr)
+    (steps : Repeated (fun p => Doc.eval src.entry src.bytes (Read.run grammar src d) ctx p
+      (chainContinuation src.language.typed)) pos xs stop tr)
     (bound : stop ≤ src.bytes.length) (s : Suffix) (hs : s.stop = pos) :
     (s :: xs.flatten).Pairwise (fun a b => a.stop < b.stop) ∧
       ((s :: xs.flatten).getLast (by simp)).stop = stop := by

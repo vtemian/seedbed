@@ -12,7 +12,7 @@ TypeScript coverage alone does not close it.
 | JSX scanner mode | `FileKind.scannerMode` | `FileKind::scanner_mode` | `javascript_scanner_mode_spec` | All four kinds in Lean and Rust |
 | Expression angles and JSX type arguments | `JavaScript.grammar`, `angle_miss` | Driver guards | `javascript_comparisons_spec`, `typescript_call_spec` | Lean and Rust trees, byte spans, lexical goals, shifts, optional calls and JSX |
 | Generic arrow lookahead | `arrowForm`, `grammar_arrow` | `arrow::candidate` | `run_incremental_arrow_choices`, `delimited_spec` | Array commas, JSX attributes, ordinary and generic arrows, TSX offsets |
-| Private names in optional chains | `allowPrivate_suffix`, `allowPrivate_chain`, `property_hit` on the two rule bodies | Open | Open | Lean checks the grammar graph, progress and existing TS private-name errors |
+| Private names in optional chains | `grammar_optional_suffix`, `grammar_optional_chain`, `property_hit` | `driver::optional::name` | `Plan.name_spec`, `javascript_probe_spec` | Lean and Rust check tree shape, tokens, TS/TSX errors, reads, calls and deletion. Eight test262 variants corrected |
 | Incremental reader | `Full.Read.run`, `driver_run` | `javascript::probe_incremental` | `javascript_probe_spec` | Both scanner modes and source types, lookahead errors, depth before miss |
 | Required type operands | `typed_miss`, `binding_error` | Type entry guard | `javascript_typed_miss_spec`, `javascript_binding_error_spec` | Annotations, assertions, alias, conditional arrows and UTF-8 offsets |
 | Type-only ES module imports and exports | `ModuleSyntax.read`, `clean`, `minimum`, `cursor` | `module_syntax::run` | `javascript_module_run_spec` | Lean and Rust for eight forms, ordinary names, UTF-8 ranges and competing errors. Lean for TS/TSX and Rust for capacity |
@@ -278,9 +278,19 @@ permits a private name immediately after `?.` and later in the chain.
 only the outer property validation. The two form equalities retain the
 property token test, cut and all other alternatives. Given a successful
 property read, `property_hit` preserves its node, stop byte and trace.
-The default TS forms still report private names at the byte after the dot.
-Activating the new forms in JavaScript and checking the scope of each
-private name remain open.
+The [driver](../crates/seedbed_typescript/src/parser/driver/optional.rs)
+applies the private-name restriction in TS and TSX. Both report the
+byte immediately after the dot, even when trivia precedes the name.
+An invalid token such as `+` in `obj?.  +` is reported at its own start.
+The [proof](../lean/Proofs/TypeScript/Parser/DriverOptionalName.lean)
+relates the scanned token kind to the parsed node and uses the language
+on the reader input to choose the result.
+
+The [examples](../lean/Spec/TypeScript/JavaScript/OptionalExamples.lean)
+check the two property nodes, token spans and grammar marks in
+`o?.#x.#y`. Inside a class, `delete this?.#x` now reaches priority 35
+while `delete this?.#x.a` is allowed. Checking declarations and scope
+remains open for ordinary and optional private accesses.
 
 ## Control flow and diagnostic order
 
@@ -450,5 +460,8 @@ identifier deletion. No other variant changed.
 The deletion checks corrected another 385 standard variants. Of these,
 384 now report a private access at priority 35 and one reports a grouped
 identifier at priority 6. Every other variant kept its previous result.
-The standard group now has 89,442 expected acceptances, 3,094 expected
-rejections, 5,280 unexpected acceptances and 137 unexpected rejections.
+
+Private names in optional chains corrected eight standard variants that
+previously failed to parse. Every other result stayed the same. The
+standard group now has 89,450 expected acceptances, 3,094 expected
+rejections, 5,280 unexpected acceptances and 129 unexpected rejections.

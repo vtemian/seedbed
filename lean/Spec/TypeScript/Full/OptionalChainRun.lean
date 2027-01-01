@@ -52,9 +52,9 @@ theorem chainRest_hit
 theorem run_incremental_optional_chain (d : Nat) (on : extra .optional_chain = true) :
     Read.run (incremental extra) src (d + 1) .optional_chain ctx pos =
       chainEntry src ctx (Read.run (incremental extra) src d) pos := by
-  rw [Read.incremental_step (body := optionalChain) on rfl (by decide), Read.eval]
+  rw [Read.incremental_step on (JavaScript.grammar_optional_chain src.language) (by decide), Read.eval]
   let read := Read.run (incremental extra) src d
-  change Doc.eval src.entry src.bytes read ctx pos optionalChain = chainEntry src ctx read pos
+  change Doc.eval src.entry src.bytes read ctx pos (optionalChain src.language.typed) = chainEntry src ctx read pos
   rw [optionalChain, Doc.eval, Doc.eval, chainStart, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext,
     Doc.eval, tok, Doc.eval, chainEntry]
   cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with

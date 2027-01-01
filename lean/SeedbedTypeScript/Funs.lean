@@ -208289,8 +208289,16 @@ def parser.driver.optional.name
             token.TokenKind.PrivateIdentifier
         if b
         then
-          let s ← parser.driver.failed (error.ParseError.SyntaxError pos)
-          ok (s, state1)
+          let b1 := core.option.Option.is_none src.javascript
+          if b1
+          then
+            let s ← parser.driver.failed (error.ParseError.SyntaxError pos)
+            ok (s, state1)
+          else
+            let s ←
+              parser.driver.chain.accept continuation
+                (parser.full.Access.Property n.id) n.span.stop
+            ok (s, state1)
         else
           let s ←
             parser.driver.chain.accept continuation

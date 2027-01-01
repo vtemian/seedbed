@@ -89,7 +89,7 @@ fn name(
         Err(ParseError::Miss) => return failed(ParseError::SyntaxError { offset: pos }),
         Err(e) => return failed(e),
     };
-    if item.kind == TokenKind::PrivateIdentifier {
+    if item.kind == TokenKind::PrivateIdentifier && src.javascript.is_none() {
         return failed(ParseError::SyntaxError { offset: pos });
     }
     chain::accept(continuation, Access::Property(n.id), n.span.stop)
