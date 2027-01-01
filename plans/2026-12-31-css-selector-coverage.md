@@ -11,6 +11,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Attribute contents | `attrSymbol`, `Attribute.shift`, `attributeStep`, `attributeComplete` | `attribute_step`, `attribute_complete` | `attribute_step_spec`, `attribute_complete_spec` | All six matchers, namespace bars, modifiers, comments, whitespace, invalid values and incomplete input |
 | Attribute binding and errors | `advanceAttribute` | `advance_attribute` | `advance_attribute_spec`, `advanceAttribute_origin`, `advanceAttribute_unknown` | Original byte ranges, escaped prefix, case mismatch, unbound prefix and matcher ambiguity |
 | Selector positions | `atom`, `Position.shift`, `selectorStep`, `selectorComplete` | `selector_step`, `selector_complete` | `shift_comment`, `selector_step_spec`, `selector_complete_spec` | Type, universal, ID and class selectors, adjacency, incomplete names, relative and column combinators |
+| Type selector binding and errors | `advanceSelector` | `advance_selector` | `advance_selector_spec`, `advanceSelector_origin`, `advanceSelector_unknown` | Escaped and unbound prefixes, multi-byte ranges, comment gaps, wildcard names and adjacent bars |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -61,7 +62,15 @@ contents, pseudo names, namespace bindings and nesting context.
 The proof covers classification of every token kind and all 182
 combinations of the 14 positions and 13 input classes.
 
+`advance_selector` adds namespace resolution and diagnostics to the
+position check. Initialize `CssSelectorCursor` with the starting position
+and any token from the input. The first type name replaces that token.
+In `a||b`, no prefix needs a binding. In `a|b` and `a|*`, resolve `a`
+when reading the local name or wildcard. An unbound prefix reports the
+original name token, even with comments on either side of the bar.
+Any invalid position reports the current token.
+
 ## Open
 
-Type selector namespaces, pseudo rules, functional
+Pseudo rules, nesting restrictions, functional
 arguments, list recovery and whole-input validation remain open.

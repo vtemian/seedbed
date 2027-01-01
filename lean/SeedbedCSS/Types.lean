@@ -180,22 +180,23 @@ inductive selectors.attribute.Symbol where
 | Other : selectors.attribute.Symbol
 
 /-- [seedbed_css::selectors::check::CssSelectorIssue]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 5:0-8:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 5:0-9:1
     Visibility: public -/
 @[discriminant isize]
 inductive selectors.check.CssSelectorIssue where
 | InvalidAttribute : selectors.check.CssSelectorIssue
 | UnknownNamespace : selectors.check.CssSelectorIssue
+| InvalidSelector : selectors.check.CssSelectorIssue
 
 /-- [seedbed_css::selectors::check::CssSelectorDiagnostic]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 11:0-14:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 12:0-15:1
     Visibility: public -/
 structure selectors.check.CssSelectorDiagnostic where
   issue : selectors.check.CssSelectorIssue
   token : token.Token
 
 /-- [seedbed_css::selectors::check::CssAttributeCursor]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 17:0-20:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 18:0-21:1
     Visibility: public -/
 structure selectors.check.CssAttributeCursor where
   phase : selectors.attribute.CssAttribute
@@ -220,6 +221,13 @@ inductive selectors.position.CssPosition where
 | NamedBar : selectors.position.CssPosition
 | Column : selectors.position.CssPosition
 | Invalid : selectors.position.CssPosition
+
+/-- [seedbed_css::selectors::check::CssSelectorCursor]
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 54:0-57:1
+    Visibility: public -/
+structure selectors.check.CssSelectorCursor where
+  phase : selectors.position.CssPosition
+  saved : token.Token
 
 /-- [seedbed_css::selectors::position::Atom]
     Source: 'crates/seedbed_css/src/selectors/position.rs', lines 25:0-39:1 -/

@@ -26,6 +26,7 @@ namespace check
 def specIssue : CssSelectorIssue → Issue
   | .InvalidAttribute => .invalidAttribute
   | .UnknownNamespace => .unknownNamespace
+  | .InvalidSelector => .invalidSelector
 
 def specDiagnostic (d : CssSelectorDiagnostic) : Diagnostic :=
   ⟨specIssue d.issue, specToken d.token⟩
@@ -38,7 +39,7 @@ def specResult {α β : Type} (f : α → β) :
   | .Ok value => .ok (f value)
   | .Err d => .error (specDiagnostic d)
 
-private theorem and_ok (a b : Bool) : (if a then ok b else ok false) = ok (a && b) := by
+theorem and_ok (a b : Bool) : (if a then ok b else ok false) = ok (a && b) := by
   cases a <;> rfl
 
 @[step]

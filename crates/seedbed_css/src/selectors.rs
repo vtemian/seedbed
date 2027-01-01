@@ -8,7 +8,10 @@ use crate::CssRun;
 use crate::run::run_point;
 use crate::spelling::ascii_lower;
 pub use attribute::{CssAttribute, attribute_complete, attribute_step};
-pub use check::{CssAttributeCursor, CssSelectorDiagnostic, CssSelectorIssue, advance_attribute};
+pub use check::{
+    CssAttributeCursor, CssSelectorCursor, CssSelectorDiagnostic, CssSelectorIssue,
+    advance_attribute, advance_selector,
+};
 pub use namespace::namespace_bound;
 pub use position::{CssPosition, selector_complete, selector_step};
 pub use pseudos::CssPseudo;
