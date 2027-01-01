@@ -45,6 +45,9 @@ helper.start_pages	Spec.Rust.xidStartRanges	seedbed_rust.unicode.tables.START	se
 helper.start_end	Spec.Rust.xidStartRanges	seedbed_rust.unicode.tables.START_END	seedbed_rust.unicode.tables.START_END_spec	unicode::tests::unicode_properties
 helper.continue_pages	Spec.Rust.xidContinueRanges	seedbed_rust.unicode.tables.CONTINUE	seedbed_rust.unicode.tables.CONTINUE_spec	unicode::tests::unicode_properties
 helper.continue_end	Spec.Rust.xidContinueRanges	seedbed_rust.unicode.tables.CONTINUE_END	seedbed_rust.unicode.tables.CONTINUE_END_spec	unicode::tests::unicode_properties
+helper.unicode_step	Spec.Rust.xidStep	seedbed_rust.word.unicode_step	seedbed_rust.word.unicode_step_spec	word::tests::identifier_positions_for_every_scalar
+helper.identifier_step	Spec.Rust.identifierStep	seedbed_rust.word.identifier_step	seedbed_rust.word.identifier_step_spec	word::tests::identifier_positions_for_every_scalar
+helper.identifier_or_keyword_end_loop	Spec.Rust.identifierEnd	seedbed_rust.word.identifier_or_keyword_end_loop	seedbed_rust.word.identifier_or_keyword_end_loop_spec	word::tests::maximal_identifier_or_keyword
 input.encoding.utf8	Spec.Rust.validateUtf8	seedbed_rust.input.utf8.validate_utf8	seedbed_rust.input.utf8.validate_utf8_spec	input::utf8::tests::validate_before_normalization_or_comments
 input.encoding.invalid	Spec.Rust.validateFrom	seedbed_rust.input.utf8.validate_utf8_loop	seedbed_rust.input.utf8.validate_utf8_loop_spec	input::utf8::tests::first_invalid_byte_after_mixed_width_prefix,input::utf8::tests::validate_before_normalization_or_comments
 input.byte-order-mark	Spec.Rust.sourceStart	seedbed_rust.input.source_start	seedbed_rust.input.source_start_spec	input::tests::validate_then_skip_only_the_initial_bom
@@ -251,9 +254,9 @@ SHEBANG.g2.2	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.
 SHEBANG.g2.3	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
 SHEBANG.g3.1	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
 SHEBANG.g3.2	Spec.Rust.shebangEnd	seedbed_rust.shebang.shebang_end	seedbed_rust.shebang.shebang_end_spec	shebang::tests::first_line_and_original_offsets,shebang::tests::attribute_lookahead
-IDENTIFIER_OR_KEYWORD.1	-	-	-	-
-IDENTIFIER_OR_KEYWORD.g1.1	-	-	-	-
-IDENTIFIER_OR_KEYWORD.g1.2	-	-	-	-
+IDENTIFIER_OR_KEYWORD.1	Spec.Rust.identifierOrKeywordEnd	seedbed_rust.word.identifier_or_keyword_end	seedbed_rust.word.identifier_or_keyword_end_spec	word::tests::maximal_identifier_or_keyword
+IDENTIFIER_OR_KEYWORD.g1.1	Spec.Rust.identifierOrKeywordEnd	seedbed_rust.word.identifier_or_keyword_end	seedbed_rust.word.identifier_or_keyword_end_spec	word::tests::maximal_identifier_or_keyword
+IDENTIFIER_OR_KEYWORD.g1.2	Spec.Rust.identifierOrKeywordEnd	seedbed_rust.word.identifier_or_keyword_end	seedbed_rust.word.identifier_or_keyword_end_spec	word::tests::maximal_identifier_or_keyword
 XID_Start.1	Spec.Rust.xidStart	seedbed_rust.unicode.tables.xid_start	seedbed_rust.unicode.tables.xid_start_spec	unicode::tests::unicode_properties
 XID_Continue.1	Spec.Rust.xidContinue	seedbed_rust.unicode.tables.xid_continue	seedbed_rust.unicode.tables.xid_continue_spec	unicode::tests::unicode_properties
 RAW_IDENTIFIER.1	-	-	-	-
