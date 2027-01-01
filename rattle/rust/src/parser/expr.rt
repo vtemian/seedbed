@@ -2,6 +2,15 @@
 
 use super::*;
 
+ghost { use Rattle.seedbed_rust.specs.Tree as tree };
+
+#[total]
+fn postfix(k: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.Postfix k }
+{
+    matches!(k, LPAREN | LBRACKET | DOT | QUESTION)
+}
+
 #[total]
 fn precedence(k: usize) -> usize
     ensures { result ≤ 12 }
@@ -62,7 +71,7 @@ impl<'a> Parser<'a> {
             self.attrs(false)?;
             let m = self.mark();
             if self.eat(RANGE) {
-                self.expr(1, true)?;
+                if self.kind() != RBRACE { self.expr(1, true)?; }
                 break;
             }
             let numbered = self.eat(INTEGER);
@@ -169,9 +178,16 @@ impl<'a> Parser<'a> {
     {
         let outer = self.frame;
         self.enter(false)?;
-        self.attrs(false)?;
         let m = self.mark();
+        self.attrs(false)?;
+        let attributed = self.nodes.len() > m.first;
         self.atom(records)?;
+        if attributed {
+            let n = self.nodes.len();
+            if n <= m.first { return Err(self.error(0)); }
+            self.nodes[n - 1].first = m.first;
+            self.nodes[n - 1].start = m.start;
+        }
         let mut last = 0;
         loop {
             let before = self.end;
@@ -196,6 +212,7 @@ impl<'a> Parser<'a> {
                 self.bump();
                 if rank == 12 {
                     self.type_atom()?;
+                    if postfix(self.kind()) { return Err(self.error(13)); }
                     self.finish(m, CAST);
                 } else {
                     if k != RANGE || !self.ended(records) {
@@ -215,6 +232,19 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expression_edges() {
+        assert!(crate::parse_checked(b"fn f(){ a + #[cfg(x)] b * c; }").is_ok());
+        assert!(crate::parse_checked(b"fn f(){ if #[cfg(x)] let x=a && let y=b {} }").is_ok());
+        assert!(crate::parse_checked(b"fn f(){ if a && #[cfg(x)] let y=b {} }").is_ok());
+        assert!(crate::parse_checked(b"fn f(){ if a || #[cfg(x)] let y=b {} }").is_err());
+        assert!(parse(b"fn f(){ let _ = Foo { x, .. }; }").is_ok());
+        assert!(parse(b"fn f(){ let _ = Foo { .., }; }").is_err());
+        assert!(parse(b"fn f(){ x as u32[0]; }").is_err());
+        assert!(parse(b"fn f(){ x as u32.foo(); }").is_err());
+        assert!(parse(b"fn f(){ (x as u32).foo(); }").is_ok());
+    }
 
     #[test]
     fn progress_inside_compound_tokens() {

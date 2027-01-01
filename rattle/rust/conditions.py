@@ -41,6 +41,10 @@ def project(tree, rule):
 
     def expr(i):
         nodes = children(i)
+        first = 0
+        while first < len(nodes) and kinds[nodes[first]] == "ATTRIBUTE":
+            first += 1
+        nodes = nodes[first:]
         shape = [kinds[i], *(kinds[j] for j in nodes)]
         match shape:
             case ["VALUE_PATH", "IDENT"]:

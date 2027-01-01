@@ -154,7 +154,7 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn binding(&mut self, scope: usize, kind: usize) -> Step
+    fn binding(&mut self, kind: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         if kind == STATIC { self.eat(MUT_KW); }
@@ -162,7 +162,6 @@ impl<'a> Parser<'a> {
         self.need(COLON)?;
         self.ty()?;
         if self.eat(EQ) { self.expr(1, true)?; }
-        else if scope != 1 && scope != 3 { return Err(self.error(7)); }
         self.need(SEMI)
     }
 
@@ -172,14 +171,14 @@ impl<'a> Parser<'a> {
     {
         let constant = self.eat(CONST_KW);
         if constant && (name(self.kind()) || self.kind() == UNDERSCORE) {
-            self.binding(scope, CONSTANT)?;
+            self.binding(CONSTANT)?;
             return Ok(CONSTANT);
         }
         let asynchronous = self.eat(ASYNC_KW);
         if !self.eat(UNSAFE_KW) && scope == 3 && self.word(b"safe") { self.bump(); }
         let function = constant || asynchronous;
         if !function && self.eat(STATIC_KW) {
-            self.binding(scope, STATIC)?;
+            self.binding(STATIC)?;
             return Ok(STATIC);
         }
         if !function && self.eat(TRAIT_KW) {
@@ -222,6 +221,20 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn item_scopes() {
+        assert!(crate::parse_checked(b"const A:i32; static X:i32; type T;").is_ok());
+        assert!(parse(b"const A:i32 = ;").is_err());
+        assert!(parse(b"trait T { type X; const C:u8; m!(); }").is_ok());
+        assert!(parse(b"impl T { type X=u8; const C:u8=0; m!{} }").is_ok());
+        assert!(parse(b"unsafe extern { type T; static X:u8; m!(); }").is_ok());
+        assert!(parse(b"trait T { static X:u8; }").is_err());
+        assert!(parse(b"impl T { use a; }").is_err());
+        assert!(parse(b"extern { const A:u8; }").is_err());
+        assert!(parse(b"trait T { macro_rules! m { () => {} } }").is_err());
+        assert!(parse(b"trait T { fn f(){ struct S; } }").is_ok());
+    }
 
     #[test]
     fn signatures_and_patterns() {

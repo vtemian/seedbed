@@ -5,6 +5,7 @@ use crate::syntax::*;
 use crate::{Token, tokenize};
 
 ghost { use Rattle.seedbed_rust.specs.Tokens as stream };
+ghost { use Rattle.seedbed_rust.specs.Tree as tree };
 
 mod block;
 mod expr;
@@ -65,6 +66,19 @@ fn module_start(scope: usize, first: usize, next: usize) -> bool
     scope == 0 && (first == MOD_KW || first == UNSAFE_KW && next == MOD_KW)
 }
 
+#[total]
+fn allowed_item(scope: usize, kind: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.Item scope kind }
+{
+    match kind {
+        MACRO | TYPE_ALIAS | FUNCTION => scope <= 3,
+        CONSTANT => scope <= 2,
+        STATIC => scope == 0 || scope == 3,
+        MODULE | EXTERN_CRATE | IMPORT | STRUCT | UNION | ENUM | IMPL | TRAIT | FOREIGN => scope == 0,
+        _ => false,
+    }
+}
+
 impl<'a> Parser<'a> {
     #[total]
     fn token(&self) -> Token {
@@ -121,6 +135,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
         ensures { self.new.frame ≡ self.old.frame }
+        ensures root { (tree.last self.new.nodes).kind ≡ kind }
         ensures cursor {
             self.new.pos ≡ self.old.pos × self.new.tokens ≡ self.old.tokens × self.new.end ≡ self.old.end
         }
@@ -290,13 +305,16 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn invocation(&mut self) -> Step
+    fn invocation(&mut self, scope: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         let rules = self.word(b"macro_rules");
         self.path()?;
         self.need(NOT)?;
-        if rules && name(self.kind()) { self.bump(); }
+        if rules && name(self.kind()) {
+            if scope != 0 { return Err(self.error(10)); }
+            self.bump();
+        }
         let brace = self.kind() == LBRACE;
         self.group()?;
         if !brace { self.need(SEMI)?; }
@@ -306,6 +324,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn item(&mut self, scope: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
+        ensures membership { result ≡ Ok tt → tree.Item scope (tree.last self.new.nodes).kind }
     {
         let outer = self.frame;
         self.enter(false)?;
@@ -314,8 +333,8 @@ impl<'a> Parser<'a> {
         let public = self.kind() == PUB_KW;
         self.visibility()?;
         let kind = match self.kind() {
-            STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item(scope)?,
-            IDENT if self.word(b"union") && name(self.look(1)) => self.data_item(scope)?,
+            STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item()?,
+            IDENT if self.word(b"union") && name(self.look(1)) => self.data_item()?,
             _ if module_start(scope, self.kind(), self.look(1)) => {
                 self.eat(UNSAFE_KW);
                 self.need(MOD_KW)?;
@@ -346,11 +365,12 @@ impl<'a> Parser<'a> {
                 IMPORT
             }
             _ if !public && (segment(self.kind()) || self.kind() == PATH) => {
-                self.invocation()?;
+                self.invocation(scope)?;
                 MACRO
             }
             _ => return Err(self.error(10)),
         };
+        if !allowed_item(scope, kind) { return Err(self.error(10)); }
         self.finish(m, kind);
         self.frame = outer;
         Ok(())

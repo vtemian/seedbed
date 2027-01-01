@@ -35,8 +35,8 @@ parser-impl-Parser-a-attrs = record {
   loop-self-measure = λ now. 18446744073709551616 - now.self.end;
 }
 
-abbrev pub parser-items-impl-Parser-a-binding-size : MutValue Parser → ℕ → ℕ → ℕ
-parser-items-impl-Parser-a-binding-size p _ _ = Remaining p.old.frame * 6 + 3
+abbrev pub parser-items-impl-Parser-a-binding-size : MutValue Parser → ℕ → ℕ
+parser-items-impl-Parser-a-binding-size p _ = Remaining p.old.frame * 6 + 3
 
 abbrev pub parser-block-impl-Parser-a-block-size : MutValue Parser → ℕ
 parser-block-impl-Parser-a-block-size p = Remaining p.old.frame * 6 + 0
@@ -68,8 +68,8 @@ parser-block-impl-Parser-a-closure = record {
 abbrev pub parser-block-impl-Parser-a-control-size : MutValue Parser → Bool → ℕ
 parser-block-impl-Parser-a-control-size p _ = Remaining p.old.frame * 6 + 4
 
-abbrev pub parser-types-impl-Parser-a-data_item-size : MutValue Parser → ℕ → ℕ
-parser-types-impl-Parser-a-data_item-size p _ = Remaining p.old.frame * 6 + 4
+abbrev pub parser-types-impl-Parser-a-data_item-size : MutValue Parser → ℕ
+parser-types-impl-Parser-a-data_item-size p = Remaining p.old.frame * 6 + 4
 
 abbrev pub parser-types-impl-Parser-a-data_item {𝓁} : given.parser-types-impl-Parser-a-data_item-given {𝓁, _}
 parser-types-impl-Parser-a-data_item = record {

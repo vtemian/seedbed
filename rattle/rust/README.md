@@ -70,6 +70,25 @@ Codes 7–13 cover expected tokens, identifiers, delimiters, items, types,
 patterns and expressions. Code 0 indicates a failed internal cursor or tree check.
 Lexical errors are reported before parsing begins.
 
+For every successful item parse, AnTT checks that the last node's kind
+belongs to the current scope in [Tree.antt](specs/Tree.antt). Trait and
+implementation bodies take functions, types, constants and macro calls.
+External blocks take statics in place of constants. A macro definition and
+an invocation share a node kind, so the parser checks definitions separately.
+These cases follow the supported variants of rustc's [associated and foreign
+items](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_ast/src/ast.rs#L4231-L4295).
+At the parse-only stage, a type alias, constant or static may omit its
+right-hand side. An equals sign still requires a type or expression.
+
+Outer expression attributes belong to the operand's subtree, including its
+byte range. The condition projection skips those leading attributes.
+The [expression predicates](specs/Tree.antt) cover the tokens introducing
+postfix operations after a cast and the two restrictions on an initializer
+before `else`. Its root cannot be a lazy boolean operator and its final
+significant byte cannot be a closing brace. Parentheses allow both forms.
+See the pinned compiler's [cast check](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/expr.rs#L780-L816)
+and [initializer checks](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/stmt.rs#L426-L464).
+
 ## Coverage and limits
 
 The parser handles modules, imports, attributes, macro token trees, data and
