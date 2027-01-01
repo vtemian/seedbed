@@ -477,7 +477,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 38:0-44:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 40:0-46:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -1196,7 +1196,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 25:0-35:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 27:0-37:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16
@@ -1562,5 +1562,60 @@ def name.read_name
       if b
       then ok (some { shape := name.NameShape.Relative, stop })
       else ok (some { shape := name.NameShape.Qualified, stop })
+
+/-- [seedbed_php::word::finish]:
+    Source: 'crates/seedbed_php/src/word.rs', lines 6:0-12:1 -/
+def word.finish
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : Std.U16) :
+  Result (Std.U16 × Std.Usize)
+  := do
+  match kind with
+  | 281#uscalar => lookahead.after_yield source pos
+  | 339#uscalar => let i ← lookahead.after_enum source pos
+                   ok (i, pos)
+  | _ => keyword.after_visibility source pos kind
+
+/-- [seedbed_php::word::classify]:
+    Source: 'crates/seedbed_php/src/word.rs', lines 14:0-22:1 -/
+def word.classify
+  (source : Slice Std.U8) (pos : Std.Usize) (n : name.Name) :
+  Result (Std.U16 × Std.Usize)
+  := do
+  match n.shape with
+  | name.NameShape.Simple =>
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) source { start := pos, «end» := n.stop }
+    let i ← keyword.keyword_candidate s
+    word.finish source n.stop i
+  | name.NameShape.Separator => ok (403#u16, n.stop)
+  | name.NameShape.Absolute => ok (263#u16, n.stop)
+  | name.NameShape.Relative => ok (264#u16, n.stop)
+  | name.NameShape.Qualified => ok (265#u16, n.stop)
+
+/-- [seedbed_php::word::read_word]:
+    Source: 'crates/seedbed_php/src/word.rs', lines 26:0-34:1
+    Visibility: public -/
+def word.read_word
+  (source : Slice Std.U8) (pos : Std.Usize) (property : Bool) :
+  Result (Option (Std.U16 × Std.Usize))
+  := do
+  if property
+  then
+    let o ← label.label_end source pos
+    match o with
+    | none =>
+      let o1 ← name.read_name source pos
+      match o1 with
+      | none => ok none
+      | some n => let p ← word.classify source pos n
+                  ok (some p)
+    | some stop => ok (some (262#u16, stop))
+  else
+    let o ← name.read_name source pos
+    match o with
+    | none => ok none
+    | some n => let p ← word.classify source pos n
+                ok (some p)
 
 end seedbed_php

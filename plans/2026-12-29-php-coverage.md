@@ -30,6 +30,7 @@
 | Setter visibility | [Adjacent case-insensitive `(set)` suffix](../lean/Spec/PHP/Full/Visibility.lean) | `after_visibility` | [Exact prefix comparison, termination, kind and end at every offset](../lean/Proofs/PHP/Visibility.lean) | All 5,632 capitalizations and every single-byte replacement in the suffix |
 | Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | `lookahead::advance` | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
 | Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
+| Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -172,8 +173,18 @@ ends. Its proof covers arbitrary byte slices and starting offsets.
 Spark job `php-aebc56-word03` repeated the 4,704 comparisons in Lean
 and Rust. Rust checked both the original source and the suffix at
 offset zero. The 789 yield and 3,109 enum inputs included 532 and
-572 successful parse calls respectively. Combining these readers
-with complete names and property context remains open.
+572 successful parse calls respectively.
+
+`read_word` recognizes complete names before testing simple spellings
+for keywords and contextual endings. In property mode a label wins
+immediately, even before a backslash or `(set)`. A leading backslash
+instead restarts the ordinary name rules. Spark job `php-aebc56-wrd04`
+checked the Rust reader at the original offset and on the suffix alone.
+All 100,652 token kinds and ends matched raw PHP, including 80,518
+property cases. PHP accepted 60,379 inputs in parse mode without changing
+the tokens. The full scanner must still enter and leave property mode.
+In ordinary code it must give binary quoted strings and heredocs
+priority over a single `b` or `B` label.
 
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early
