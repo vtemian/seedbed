@@ -10,7 +10,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Named namespaces | `sameName`, `namespaceBound` | `namespace_bound` | `namespaceBound_iff`, `same_name_spec`, `namespace_bound_spec` | Case, escapes, Unicode normalization, empty bindings, partial spans and malformed bytes |
 | Attribute contents | `attrSymbol`, `Attribute.shift`, `attributeStep`, `attributeComplete` | `attribute_step`, `attribute_complete` | `attribute_step_spec`, `attribute_complete_spec` | All six matchers, namespace bars, modifiers, comments, whitespace, invalid values and incomplete input |
 | Attribute binding and errors | `advanceAttribute` | `advance_attribute` | `advance_attribute_spec`, `advanceAttribute_origin`, `advanceAttribute_unknown` | Original byte ranges, escaped prefix, case mismatch, unbound prefix and matcher ambiguity |
-| Selector positions | `atom`, `Position.shift`, `selectorStep`, `selectorComplete` | `selector_step`, `selector_complete` | `shift_comment`, translation proof pending | Type, universal, ID and class selectors, adjacency, incomplete names, relative and column combinators |
+| Selector positions | `atom`, `Position.shift`, `selectorStep`, `selectorComplete` | `selector_step`, `selector_complete` | `shift_comment`, `selector_step_spec`, `selector_complete_spec` | Type, universal, ID and class selectors, adjacency, incomplete names, relative and column combinators |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -58,8 +58,10 @@ A second bar requires another compound. `selector_complete` checks the
 position at a list boundary. The opening bracket and pseudo function
 tokens stand for entire components here. The caller must validate their
 contents, pseudo names, namespace bindings and nesting context.
+The proof covers classification of every token kind and all 182
+combinations of the 14 positions and 13 input classes.
 
 ## Open
 
-Position translation proof, type selector namespaces, pseudo rules, functional
+Type selector namespaces, pseudo rules, functional
 arguments, list recovery and whole-input validation remain open.

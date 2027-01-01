@@ -17,6 +17,7 @@ import Proofs.CSS.Row
 import Proofs.CSS.Selector.Attribute
 import Proofs.CSS.Selector.AttributeCheck
 import Proofs.CSS.Selector.Namespace
+import Proofs.CSS.Selector.Position
 import Proofs.CSS.Selector.Pseudo
 import Proofs.CSS.Storage
 import Proofs.CSS.Tokenize
@@ -101,6 +102,16 @@ theorem coverage.advance_attribute : ∀ (src : Slice U8) (names : Slice (alloc.
         Spec.CSS.Selector.advanceAttribute (specSource src) (names.val.map selectors.namespace.specName)
           (selectors.check.specCursor a) (specToken t) ⦄ :=
   @selectors.check.advance_attribute_spec
+
+theorem coverage.selector_step : ∀ (src : Slice U8) (p : selectors.position.CssPosition) (t : token.Token),
+    selectors.position.selector_step src p t ⦃ r => selectors.position.specPosition r =
+      Spec.CSS.Selector.selectorStep (specSource src) (selectors.position.specPosition p) (specToken t) ⦄ :=
+  @selectors.position.selector_step_spec
+
+theorem coverage.selector_complete : ∀ (p : selectors.position.CssPosition),
+    selectors.position.selector_complete p ⦃ r => r =
+      Spec.CSS.Selector.selectorComplete (selectors.position.specPosition p) ⦄ :=
+  @selectors.position.selector_complete_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -218,6 +229,10 @@ run_cmd do
         `Spec.CSS.Selector.Attribute, `Proofs.CSS.Selector.Attribute, ``coverage.attribute_complete),
       (``selectors.check.advance_attribute, ``Spec.CSS.Selector.advanceAttribute,
         `Spec.CSS.Selector.AttributeCheck, `Proofs.CSS.Selector.AttributeCheck, ``coverage.advance_attribute),
+      (``selectors.position.selector_step, ``Spec.CSS.Selector.selectorStep,
+        `Spec.CSS.Selector.Position, `Proofs.CSS.Selector.Position, ``coverage.selector_step),
+      (``selectors.position.selector_complete, ``Spec.CSS.Selector.selectorComplete,
+        `Spec.CSS.Selector.Position, `Proofs.CSS.Selector.Position, ``coverage.selector_complete),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -269,6 +284,7 @@ run_cmd do
       ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
       ``Spec.CSS.Selector.namespaceBound_iff, ``selectors.namespace.same_name_spec,
       ``Spec.CSS.Selector.advanceAttribute_origin, ``Spec.CSS.Selector.advanceAttribute_unknown,
+      ``Spec.CSS.Selector.shift_comment,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
