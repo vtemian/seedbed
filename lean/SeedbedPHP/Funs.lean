@@ -1209,7 +1209,7 @@ def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
     else ok (some symbol)
 
 /-- [seedbed_php::lookahead::initial]:
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 17:0-28:1 -/
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 20:0-31:1 -/
 def lookahead.initial : Result lookahead.States := do
   ok
     {
@@ -1220,13 +1220,13 @@ def lookahead.initial : Result lookahead.States := do
     }
 
 /-- [seedbed_php::lookahead::live]:
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 30:0-32:1 -/
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 33:0-35:1 -/
 def lookahead.live (q : lookahead.States) : Result Bool := do
   ok (((((q.ready || q.hash) || q.slash) || q.bodies.line) || q.bodies.block)
     || q.bodies.star)
 
 /-- [seedbed_php::lookahead::advance]:
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 38:0-57:1 -/
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 41:0-60:1 -/
 def lookahead.advance
   (q : lookahead.States) (b : Std.U8) : Result lookahead.States := do
   let b1 ← whitespace.space b
@@ -1318,7 +1318,7 @@ def lookahead.advance
     }
 
 /-- [seedbed_php::lookahead::variable_follows]:
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 59:0-64:1 -/
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 62:0-67:1 -/
 def lookahead.variable_follows
   (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
   let b ← tags.byte_is source pos 0#usize 36#u8
@@ -1328,7 +1328,7 @@ def lookahead.variable_follows
   ok (b || ((b1 && b2) && b3))
 
 /-- [seedbed_php::lookahead::after_ampersand]: loop 0:
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 69:4-80:1
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 72:4-83:1
     Visibility: public -/
 @[rust_loop]
 def lookahead.after_ampersand_loop
@@ -1361,12 +1361,118 @@ def lookahead.after_ampersand_loop
 partial_fixpoint
 
 /-- [seedbed_php::lookahead::after_ampersand]:
-    Source: 'crates/seedbed_php/src/lookahead.rs', lines 67:0-80:1
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 70:0-83:1
     Visibility: public -/
 def lookahead.after_ampersand
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.U16 := do
   let q ← lookahead.initial
   lookahead.after_ampersand_loop source pos q
+
+/-- [seedbed_php::lookahead::word_follows]:
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 85:0-99:1 -/
+def lookahead.word_follows
+  (source : Slice Std.U8) (pos : Std.Usize) (from_word : Bool) :
+  Result Bool
+  := do
+  if from_word
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 102#u8, 114#u8, 111#u8, 109#u8 ]))
+    let b ← keyword.starts_word source pos s
+    if b
+    then
+      let i ← pos + 4#usize
+      let o ← read_byte source i
+      match o with
+      | none => ok true
+      | some b1 => let b2 ← label.label_byte b1 true
+                   ok (¬ b2)
+    else ok false
+  else
+    let o ← read_byte source pos
+    match o with
+    | none => ok false
+    | some b => label.label_byte b false
+
+/-- [seedbed_php::lookahead::last_word]: loop 0:
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 105:4-115:5 -/
+@[rust_loop]
+def lookahead.last_word_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (from_word : Bool)
+  (q : lookahead.States) (allow : Bool) (found : Option Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← lookahead.live q
+    if b
+    then
+      let found1 ←
+        if q.ready && allow
+        then
+          do
+          let b1 ← lookahead.word_follows source pos from_word
+          if b1
+          then ok (some pos)
+          else ok found
+        else ok found
+      let i1 ← Slice.index_usize source pos
+      let q1 ← lookahead.advance q i1
+      let pos1 ← pos + 1#usize
+      lookahead.last_word_loop source pos1 from_word q1 true found1
+    else ok found
+  else ok found
+partial_fixpoint
+
+/-- [seedbed_php::lookahead::last_word]:
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 101:0-117:1 -/
+def lookahead.last_word
+  (source : Slice Std.U8) (pos : Std.Usize) (from_word : Bool) :
+  Result (Option Std.Usize)
+  := do
+  let q ← lookahead.initial
+  lookahead.last_word_loop source pos from_word q false none
+
+/-- [seedbed_php::lookahead::after_yield]:
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 120:0-125:1
+    Visibility: public -/
+def lookahead.after_yield
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Std.U16 × Std.Usize)
+  := do
+  let o ← lookahead.last_word source pos true
+  match o with
+  | none => ok (281#u16, pos)
+  | some start => let i ← start + 4#usize
+                  ok (282#u16, i)
+
+/-- [seedbed_php::lookahead::after_enum]:
+    Source: 'crates/seedbed_php/src/lookahead.rs', lines 128:0-136:1
+    Visibility: public -/
+def lookahead.after_enum
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.U16 := do
+  let o ← lookahead.last_word source pos false
+  match o with
+  | none => ok 262#u16
+  | some start =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          101#u8, 120#u8, 116#u8, 101#u8, 110#u8, 100#u8, 115#u8
+          ]))
+    let b ← keyword.starts_word source start s
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          105#u8, 109#u8, 112#u8, 108#u8, 101#u8, 109#u8, 101#u8, 110#u8,
+          116#u8, 115#u8
+          ]))
+    let b1 ← keyword.starts_word source start s1
+    if b || b1
+    then ok 262#u16
+    else ok 339#u16
 
 /-- [seedbed_php::name::link]:
     Source: 'crates/seedbed_php/src/name.rs', lines 17:0-23:1 -/

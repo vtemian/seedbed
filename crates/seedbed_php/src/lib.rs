@@ -16,7 +16,7 @@ mod whitespace;
 pub use crate::comment::{Comment, read_comment};
 pub use crate::keyword::{after_visibility, keyword_candidate};
 pub use crate::label::{label_end, variable_end};
-pub use crate::lookahead::after_ampersand;
+pub use crate::lookahead::{after_ampersand, after_enum, after_yield};
 pub use crate::name::{Name, NameShape, read_name};
 pub use crate::tags::{Opening, closing_width, html_end, opening};
 pub use crate::whitespace::whitespace_end;

@@ -29,7 +29,7 @@
 | Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
 | Setter visibility | [Adjacent case-insensitive `(set)` suffix](../lean/Spec/PHP/Full/Visibility.lean) | `after_visibility` | [Exact prefix comparison, termination, kind and end at every offset](../lean/Proofs/PHP/Visibility.lean) | All 5,632 capitalizations and every single-byte replacement in the suffix |
 | Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | `lookahead::advance` | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
-| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_ampersand` only | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
+| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -148,6 +148,15 @@ all capitalizations of the two excluded prefixes, simultaneous hash
 comment endings, NUL, EOF, a variable and an ellipsis. All 1,121
 successful parse calls returned identical token arrays to raw mode.
 The remaining parse errors were outside this lexical comparison.
+
+The [translated word search](../lean/Proofs/PHP/Words.lean) remembers
+the latest eligible start until all trivia paths fail or the source
+ends. Its proof covers arbitrary byte slices and starting offsets.
+Spark job `php-aebc56-word03` repeated the 4,704 comparisons in Lean
+and Rust. Rust checked both the original source and the suffix at
+offset zero. The 789 yield and 3,109 enum inputs included 532 and
+572 successful parse calls respectively. Combining these readers
+with complete names and property context remains open.
 
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early
