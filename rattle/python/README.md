@@ -261,6 +261,12 @@ constant. A list can have a readable first entry even if its tail extends
 past the end of storage. The [examples](specs/ArenaExamples.antt) check
 these cases along with missing nodes and renamed imports.
 
+[FutureImports](specs/FutureImports.antt) proves that `check_aliases`
+checks original names in list order and reports the start of the first
+unknown feature. A rename leaves that decision unchanged. Missing IDs
+and other node kinds are ignored. The proof covers truncated lists,
+including an invalid name before the missing tail.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
