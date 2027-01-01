@@ -27,8 +27,8 @@
 | Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
 | Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
 | Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
-| Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | Open | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
-| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | Open | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
+| Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | `lookahead::advance` | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
+| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_ampersand` only | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -138,6 +138,25 @@ all capitalizations of the two excluded prefixes, simultaneous hash
 comment endings, NUL, EOF, a variable and an ellipsis. All 1,121
 successful parse calls returned identical token arrays to raw mode.
 The remaining parse errors were outside this lexical comparison.
+
+Rust takes the byte offset immediately after a single `&`. Every eligible
+suffix gives kind 409 with the same token end. This permits an early
+return on the first dollar or ellipsis. Kind 410 means no match.
+[The proof](../lean/Proofs/PHP/Lookahead.lean) covers the translated
+transitions and the terminating loop at all offsets. Spark job
+`php-aebc56-amp05` compared both full inputs and isolated suffixes
+against PHP in the 260,116 gap probes and the 806 ampersand cases
+from the lookahead probes. Respectively 196,208 and 17 also parsed.
+
+On shared ARM64 Spark, `php-aebc56-ampbench01` measured seven samples
+after warmup in the exclusive lane. Rust 1.96.0 used release, fat LTO
+and one codegen unit. Querying every `&` after a PHP opening on 1,024
+and 2,048 repeats of `&#\n#\n` took 7.31 and 29.20 ms at the median.
+Appending `$x;` gave 7.30 and 29.24 ms. Repeating `& $x;` took 5.52 and
+11.02 µs per pass averaged over 1,024 passes per sample. PHP raw
+tokenization including array destruction took 2.72 and 10.73 ms on the
+first pair. These are different operations. Both show quadratic work
+on overlapping searches. The full scanner needs to share suffix results.
 
 Spark job `php-aebc56-nmoracle2` compared Lean with PHP 8.5.3 on 132,623
 raw probes. The label cases checked for a string token after `$x->` and
