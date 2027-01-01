@@ -1,5 +1,7 @@
+import Spec.TypeScript.Full.CheckContextRank
 import Spec.TypeScript.Full.CheckDirectiveRun
 import Spec.TypeScript.Full.CheckJumpRank
+import Spec.TypeScript.Full.CheckObjectRank
 import Spec.TypeScript.Full.CheckOperatorRun
 import Spec.TypeScript.Full.CheckStrictRun
 import Spec.TypeScript.JavaScript.ModuleSyntax
@@ -107,11 +109,27 @@ def strictIssues (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
   strictNames.filterMap (Full.SyntaxCheck.issue e v) ++
     (Full.SyntaxCheck.issue e v (deleteName, 6)).toList
 
+def privateMask : Full.CheckMask
+  | .private_check, _ => true
+  | .object_check, name => name == "private_name"
+  | _, _ => false
+
+def privateNames : Full.RankedChecks :=
+  [(Full.PrivateCheck.reserved, 39), (Full.PrivateCheck.outside, 40),
+   (Full.PrivateCheck.misplaced, 41), (Full.Objects.privateName, 63)]
+
+theorem private_exact : Full.rankedChecks privateMask = privateNames := by
+  rw [Full.ranked_at privateMask (positions := [39, 40, 41, 63]) (by decide +kernel)]
+  simp only [privateNames, List.filterMap_cons, Full.indexedCheck, Full.ContextCheck.reserved_index,
+    Full.ContextCheck.outside_index, Full.ContextCheck.misplaced_index, Full.Objects.private_index,
+    Option.map_some, List.filterMap_nil]
+
 def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
   flow.filterMap (Full.SyntaxCheck.issue e v) ++
     (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
     (Full.SyntaxCheck.issue e v (strictParameter, 0)).toList ++
     strictIssues e v ++
+    privateNames.filterMap (Full.SyntaxCheck.issue e v) ++
     (ModuleSyntax.atVisit v).toList
 
 def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=

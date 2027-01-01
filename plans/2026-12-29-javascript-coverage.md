@@ -26,6 +26,7 @@ TypeScript coverage alone does not close it.
 | Strict directives and parameter lists | `Checks.strictParameter`, `directive_key` | `directives::strict_parameter` in `checked::read` | `strict_parameter_spec`, `javascript_read_spec` | Seventeen Lean examples, all four suffixes and TS/TSX preservation in Rust, test262 |
 | Strict bindings, direct writes and `with` | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Both source types, all four suffixes, TS/TSX and test262 |
 | Identifier and private field deletion | `Checks.delete_grouping`, `Full.OperatorCheck.deletePrivate` | `strict_names::strict_delete`, `operator::deletion` | `strict_delete_spec`, `deletion_spec`, `javascript_read_spec` | Lean and Rust for grouping, UTF-8, JSX, final and intermediate accesses, test262 |
+| Private identifier placement | `Checks.private_exact` | `checked::private_names` | `private_names_spec`, `javascript_read_spec` | Eighteen Lean examples, Rust tests for all four suffixes, TS and TSX preservation, test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -207,7 +208,7 @@ relates the translated visitor to the minimum over the whole source tree.
 For one call use [`javascript::checked::read`](../crates/seedbed_typescript/src/parser/full/javascript/checked.rs)
 with source bytes, kind, default source type, parser depth and walk limit.
 The checked entry combines the type-only ES module restrictions with
-the directive, strict mode and control flow checks below.
+the directive, strict mode, private name and control flow checks below.
 Its [proof](../lean/Proofs/TypeScript/JavaScript/Checked.lean) preserves
 the raw parser failures and the successful tree and trace. In particular,
 for `import type X from 'm'` in a JavaScript module at depth 128 and
@@ -289,8 +290,27 @@ on the reader input to choose the result.
 The [examples](../lean/Spec/TypeScript/JavaScript/OptionalExamples.lean)
 check the two property nodes, token spans and grammar marks in
 `o?.#x.#y`. Inside a class, `delete this?.#x` now reaches priority 35
-while `delete this?.#x.a` is allowed. Checking declarations and scope
-remains open for ordinary and optional private accesses.
+while `delete this?.#x.a` is allowed.
+
+## Private identifier placement
+
+The [checked entry](../lean/Spec/TypeScript/JavaScript/Checks.lean) applies
+four shared checks after parsing. The raw entry can return the tree for
+`o?.#x` outside a class. The checked entry marks `#x` at bytes 3–5.
+
+| Priority | Condition |
+|---:|---|
+| 39 | A private identifier decodes to `#constructor` |
+| 40 | A private access or bare private identifier appears outside a class |
+| 41 | A misplaced private identifier in a class, such as `o[#x]` or `(#x) in o` |
+| 63 | A private identifier names an object literal member |
+
+The [examples](../lean/Spec/TypeScript/JavaScript/PrivateExamples.lean)
+distinguish an object literal key from a computed key containing `#x in o`.
+In `({#constructor:1})` the two candidate ranges start at the same byte,
+so priority 39 wins over 63. In `o.#x;class C{#constructor;}` the earlier
+access wins at priority 40. Binding lookup across nested classes, duplicate
+declarations, `super.#x` and bare private identifiers in `for…in` remain open.
 
 ## Control flow and diagnostic order
 
@@ -462,6 +482,10 @@ The deletion checks corrected another 385 standard variants. Of these,
 identifier at priority 6. Every other variant kept its previous result.
 
 Private names in optional chains corrected eight standard variants that
-previously failed to parse. Every other result stayed the same. The
-standard group now has 89,450 expected acceptances, 3,094 expected
-rejections, 5,280 unexpected acceptances and 129 unexpected rejections.
+previously failed to parse. Every other result stayed the same.
+
+Private identifier placement corrected 105 standard variants. Of these,
+24 report priority 39, 51 report 40, six report 41 and 24 report 63.
+Every other result stayed the same. The standard group now has 89,450
+expected acceptances, 3,199 expected rejections, 5,175 unexpected
+acceptances and 129 unexpected rejections.

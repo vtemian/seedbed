@@ -232202,7 +232202,7 @@ def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::flow]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 20:0-41:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 22:0-43:1 -/
 def parser.full.javascript.checked.flow
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232240,7 +232240,7 @@ def parser.full.javascript.checked.flow
     control.returns.in_static
 
 /-- [seedbed_typescript::parser::full::javascript::checked::is_module]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 43:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 45:0-47:1 -/
 def parser.full.javascript.checked.is_module
   (goal : parser.full.javascript.SourceType) : Result Bool := do
   match goal with
@@ -232257,7 +232257,7 @@ def parser.full.javascript.source.SourceFile.source_type
   ok self.goal
 
 /-- [seedbed_typescript::parser::full::javascript::checked::strict_names]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 47:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 49:0-64:1 -/
 def parser.full.javascript.checked.strict_names
   (src : Slice Std.U8) (file : parser.full.javascript.source.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -232284,6 +232284,28 @@ def parser.full.javascript.checked.strict_names
   let «name» ←
     check.strict_names.strict_delete src file.storage node info (path, b)
   parser.full.checked.record best2 parser.full.checked.STRICT_DELETE «name»
+
+/-- [seedbed_typescript::parser::full::javascript::checked::private_names]:
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 66:0-79:1 -/
+def parser.full.javascript.checked.private_names
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let hits ← check.private_check.check_private_check src file node info path
+  let key ← check.object_check.private_name file info path
+  let best ←
+    parser.full.checked.record none parser.full.checked.PRIVATE_RESERVED
+      hits.reserved
+  let best1 ←
+    parser.full.checked.record best parser.full.checked.PRIVATE_OUTSIDE
+      hits.outside
+  let best2 ←
+    parser.full.checked.record best1 parser.full.checked.PRIVATE_MISPLACED
+      hits.misplaced
+  parser.full.checked.record best2 parser.full.checked.OBJECT_PRIVATE key
 
 /-- [seedbed_typescript::parser::full::javascript::module_syntax::import_name]:
     Source: 'crates/seedbed_typescript/src/parser/full/javascript/module_syntax.rs', lines 24:0-26:1 -/
@@ -232896,7 +232918,7 @@ def parser.full.javascript.module_syntax.issue
     else ok none
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 74:4-91:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 91:4-110:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -232928,14 +232950,18 @@ def
       parser.full.javascript.checked.strict_names self.src self.file node info
         path
     let syntax1 ← parser.full.check_stack.earlier «syntax» names
+    let «private» ←
+      parser.full.javascript.checked.private_names self.src self.file.storage
+        node info path
+    let syntax2 ← parser.full.check_stack.earlier syntax1 «private»
     let declaration ←
       parser.full.javascript.module_syntax.issue self.file.storage node info
-    let o1 ← parser.full.check_stack.earlier syntax1 declaration
+    let o1 ← parser.full.check_stack.earlier syntax2 declaration
     let o2 ← parser.full.check_stack.earlier progress.best o1
     ok { progress with best := o2 }
 
 /-- [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 70:4-72:5
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 87:4-89:5
     Visibility: public -/
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -232947,7 +232973,7 @@ def
   parser.full.check_view.next self.file.storage parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::javascript::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::javascript::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 69:0-92:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 86:0-111:1 -/
 @[reducible]
 def
   parser.full.javascript.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
@@ -233125,7 +233151,7 @@ def parser.full.javascript.source.parse_source_file
       (error.ParseError.Lexical e)))
 
 /-- [seedbed_typescript::parser::full::javascript::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 94:0-111:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 113:0-130:1
     Visibility: public -/
 def parser.full.javascript.checked.read
   (src : Slice Std.U8) (kind : parser.full.javascript.FileKind)
