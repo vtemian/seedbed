@@ -1,0 +1,103 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, tree-NodeKind as Kind,
+    tree-NodeList as Ids, text-TextRange as Span, check-StmtView as Stmt
+from Rattle.seedbed_python.specs.Ast use Node, children, elements
+from Rattle.seedbed_python.specs.AstMeaning use decode, Means, literal
+from Rattle.seedbed_python.specs.ArenaRead use child, map, many, available
+from Rattle.seedbed_python.specs.ArenaInversion use node, mapped, listing, Paired
+from Rattle.seedbed_python.specs.RuleAgreement use Projects
+from Rattle.seedbed_python.specs.TreeViews use
+    node_at, body_seen, stmt_seen, alias_seen, expr_seen, literal_text, textual, doc_of, documents
+from RattleGenerated.Prelude use
+    Option, Some, None, Bool, true, false, length, ⊤, refl, ◌≡◌
+from std.Path use subst, sym
+
+abbrev pub target : Node → Option Span
+target (ast.importAlias name _ _) = Some name
+target _ = None
+
+abbrev pub string : Node → Bool
+string (ast.constant ast.string _) = true
+string _ = false
+
+abbrev pub docstring : Node → Bool
+docstring (ast.expr x _) = string x
+docstring _ = false
+
+abbrev raw : Span → Kind → Raw
+raw s k = record { range = s; kind = k }
+
+text : (s : Span) (k : rt.tree-LiteralKind) → textual k ≡ string (ast.constant (literal k) s)
+text _ rt.tree-LiteralKind.Int = refl
+text _ rt.tree-LiteralKind.Float = refl
+text _ rt.tree-LiteralKind.Complex = refl
+text _ rt.tree-LiteralKind.Str = refl
+text _ rt.tree-LiteralKind.Bytes = refl
+text _ rt.tree-LiteralKind.True = refl
+text _ rt.tree-LiteralKind.False = refl
+text _ rt.tree-LiteralKind.None = refl
+text _ rt.tree-LiteralKind.Ellipsis = refl
+
+mod _ (a : Tree) where
+  abbrev pub Sequence : Ids → ast.Ast ast.many → Type 0
+  Sequence l ns = (length (available a l) ≡ l.len) × Paired a (available a l) (elements ns)
+
+  abbrev pub Body : Option Ids → Node → Type 0
+  Body (Some l) (ast.moduleNode ns) = Sequence l ns
+  Body None (ast.moduleNode _) = ⊥
+  Body None _ = ⊤
+  Body _ _ = ⊥
+
+  abbrev pub Statement : Stmt → Node → Type 0
+  Statement (rt.check-StmtView.FromImport m l (Some level)) (ast.importFrom x ns k _) =
+      (m ≡ x) × (level ≡ k) × Sequence l ns
+  Statement (rt.check-StmtView.Expression id) (ast.expr child _) = Means a id child
+  Statement rt.check-StmtView.Other (ast.importFrom _ _ _ _) = ⊥
+  Statement rt.check-StmtView.Other (ast.expr _ _) = ⊥
+  Statement rt.check-StmtView.Other _ = ⊤
+  Statement _ _ = ⊥
+
+  abbrev pub Facts : Option Raw → Node → Type 0
+  Facts n v = (alias_seen n ≡ target v) × Body (body_seen n) v × Statement (stmt_seen n) v ×
+      (literal_text (expr_seen n) ≡ string v)
+
+  decoded : (s : Span) (k : Kind) (v : Node) → Projects (decode (raw s k)) a v →
+      Facts (Some (raw s k)) v
+  decoded s (rt.Stmt (rt.tree-Stmt.ImportFrom m l (Some k))) v h =
+      let f : ast.Ast ast.many → Node = λ ns. ast.importFrom m ns k s in
+      let p = mapped a (map children (many l)) f v h in
+      subst (Facts (Some (raw s (rt.Stmt (rt.tree-Stmt.ImportFrom m l (Some k)))))) (sym p.2)
+        (refl, tt, (refl, refl, (listing a l p.0).0 p.1), refl)
+  decoded s (rt.Stmt (rt.tree-Stmt.Expr x)) v h =
+      let p = mapped a (child x) (λ n. ast.expr n s) v h in
+      subst (Facts (Some (raw s (rt.Stmt (rt.tree-Stmt.Expr x))))) (sym p.2) (refl, tt, p.1, refl)
+  decoded s (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant c tag)) v h =
+      let k = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant c tag) in
+      let eq : v ≡ ast.constant (literal c.kind) s = grind only h.1 in
+      subst (Facts (Some (raw s k))) (sym eq) (refl, tt, tt, text s c.kind)
+  decoded s (rt.Mod (rt.tree-Mod.Module l ignores)) v h =
+      let p = mapped a (map children (many l)) ast.moduleNode v h in
+      subst (Facts (Some (raw s (rt.Mod (rt.tree-Mod.Module l ignores))))) (sym p.2)
+        (refl, (listing a l p.0).0 p.1, tt, refl)
+  decoded s (rt.tree-NodeKind.Alias name) v h =
+      let eq : v ≡ ast.importAlias name.name name.asname s = grind only h.1 in
+      subst (Facts (Some (raw s (rt.tree-NodeKind.Alias name)))) (sym eq) (refl, tt, tt, refl)
+  decoded _ _ _ h = grind only h.1
+
+  pub views : (id : Id) (v : Node) → Means a id v → Facts (node_at a id) v
+  views id v h =
+      let p = node a id v h in
+      subst (λ n. Facts n v) (sym p.1) (decoded p.0.range p.0.kind v p.2)
+
+  document : (st : Stmt) (v : Node) → Statement st v → doc_of a st ≡ docstring v
+  document (rt.check-StmtView.Expression id) (ast.expr x _) h = (views id x h).3
+  document (rt.check-StmtView.Expression _) _ h = absurd h
+  document (rt.check-StmtView.FromImport _ _ (Some _)) (ast.importFrom _ _ _ _) _ = refl
+  document (rt.check-StmtView.FromImport _ _ _) _ h = absurd h
+  document rt.check-StmtView.Other (ast.expr _ _) h = absurd h
+  document rt.check-StmtView.Other _ _ = refl
+
+  pub documentation : (id : Id) (v : Node) → Means a id v → documents a id ≡ docstring v
+  documentation id v h = document (stmt_seen (node_at a id)) v (views id v h).2

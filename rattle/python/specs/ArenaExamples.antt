@@ -1,6 +1,7 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.TreeViews as views
+use Rattle.seedbed_python.specs.DecodedViews as decoded
 use Rattle.seedbed_python.specs.ArenaInversion as invert
 use Rattle.seedbed_python.specs.ArenaRead as reader
 from Rattle.seedbed_python.specs.RuleAgreement use Projects
@@ -10,7 +11,7 @@ from Rattle.seedbed_python.types use
 from Rattle.seedbed_python.specs.Ast use Node, children, cons, nil, moduleNode, pass
 from Rattle.seedbed_python.specs.ArenaGrowth use slice, push
 from Rattle.seedbed_python.specs.ArenaRead use slots, each, meaning as descend
-from RattleGenerated.Prelude use Option, Some, None, ℕ, refl, ◌≡◌
+from RattleGenerated.Prelude use Option, Some, None, ℕ, refl, ◌≡◌, true, false
 from std.List use [], ◌∷◌, ◌++◌
 
 abbrev key : ℕ → Id
@@ -202,3 +203,37 @@ unfolding invert.Paired ast.elements descend each children
 different_depths =
     let a = record arena { lists = [ key 0, key 1 ] } in
     (invert.listing a both (cons (pass span) (cons expected nil))).1 (refl, ((1, refl), ((2, refl), tt)))
+
+pub decoded_documents :
+    views.documents (doc rt.tree-LiteralKind.Str) (key 0) ≡ true ×
+    views.documents (doc rt.tree-LiteralKind.Bytes) (key 0) ≡ false
+unfolding descend
+decoded_documents =
+    (decoded.documentation (doc rt.tree-LiteralKind.Str) (key 0)
+      (ast.expr (ast.constant ast.string span) span) (2, refl),
+     decoded.documentation (doc rt.tree-LiteralKind.Bytes) (key 0)
+      (ast.expr (ast.constant ast.bytes span) span) (2, refl))
+
+abbrev relative : Tree
+relative = record arena {
+    nodes = [ alias, record stmt { kind = rt.Stmt (rt.tree-Stmt.ImportFrom (Some other) first (Some 2)) } ]
+}
+
+abbrev imported : Node
+imported = ast.importAlias span (Some other) span
+
+pub original : (m : Option Span) (k : ℕ) (name : Span) →
+    Means relative (key 1) (ast.importFrom m (cons (ast.importAlias name (Some other) span) nil) k span) →
+    (Some other ≡ m) × (2 ≡ k) × (Some span ≡ Some name)
+unfolding ast.elements
+original m k name h =
+    let item = ast.importAlias name (Some other) span in
+    let ns = cons item nil in
+    let st = (decoded.views relative (key 1) (ast.importFrom m ns k span) h).2 in
+    let child = invert.position relative (reader.available relative first) (ast.elements ns) st.2.1 0 in
+    (st.0, st.1, (decoded.views relative (key 0) item child).0)
+
+pub renamed_relative :
+    Means relative (key 1) (ast.importFrom (Some other) (cons imported nil) 2 span)
+unfolding descend each children
+renamed_relative = (2, refl)

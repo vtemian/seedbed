@@ -268,6 +268,13 @@ at the same position. The correspondence holds for every suffix. Each
 child can have its own decoding depth. The reverse proof combines these
 depths into a single sufficient budget for the list.
 
+[DecodedViews](specs/DecodedViews.antt) proves that each successfully
+decoded node preserves what the future import check reads. Module bodies
+and imported names keep their order, and an import keeps its module and
+explicit level. An alias gives the original name even when it is renamed.
+Following an expression statement to its child identifies a docstring
+exactly when the decoded child is a string constant.
+
 [FutureImports](specs/FutureImports.antt) proves that `check_aliases`
 checks original names in list order and reports the start of the first
 unknown feature. A rename leaves that decision unchanged. Missing IDs

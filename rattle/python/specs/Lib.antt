@@ -38,6 +38,7 @@ pub mod ConversionCheck
 pub mod ConversionCheckExamples
 pub mod ConversionExamples
 pub mod Declaration
+pub mod DecodedViews
 pub mod DefinitionActions
 pub mod DefinitionResults
 pub mod DefinitionShapes

@@ -10,7 +10,7 @@ from Rattle.seedbed_python.specs.ArenaRead use
     Read, child, many, slots, optional, operators, identifiers, pure, fail, bind, map
 from RattleGenerated.Prelude use Option, Some, None, length, ℕ, ◌≡◌, ◌<◌
 
-abbrev literal : rt.tree-LiteralKind → ast.Constant
+abbrev pub literal : rt.tree-LiteralKind → ast.Constant
 literal rt.tree-LiteralKind.Int = ast.number
 literal rt.tree-LiteralKind.Float = ast.number
 literal rt.tree-LiteralKind.Complex = ast.number
