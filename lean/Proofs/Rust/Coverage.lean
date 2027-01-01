@@ -15,11 +15,11 @@ import Proofs.Rust.Stream
 import Proofs.Rust.Terminal
 import Proofs.Rust.Token
 import Proofs.Rust.Trivia
+import Proofs.Rust.Unicode
 import Proofs.Rust.Utf8
 import Proofs.Rust.Validation
 import Proofs.Rust.Whitespace
 import Proofs.Rust.Word
-import Spec.Rust.Unicode
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_rust
@@ -284,6 +284,42 @@ theorem coverage.parse_initial : ∀ (src : Slice U8) (limit : Usize),
       parser.specParse r = Spec.Rust.Initial.parseInitial (specSource src) Usize.max limit.val ⦄ :=
   @parser.parse_initial_spec
 
+open unicode in
+theorem coverage.in_ranges_loop : ∀ (rs : Slice (U32 × U32)) (code : U32) (lo hi : Usize),
+    Ordered (intervals rs.val) → lo.val ≤ hi.val → hi.val ≤ rs.length →
+    Window (intervals rs.val) code.val lo.val hi.val →
+    in_ranges_loop rs code lo hi ⦃ r => r = Spec.Rust.inRanges code.val (intervals rs.val) ⦄ :=
+  @in_ranges_loop_spec
+
+open unicode in
+theorem coverage.in_ranges : ∀ (rs : Slice (U32 × U32)) (code : U32),
+    Ordered (intervals rs.val) →
+    in_ranges rs code ⦃ r => r = Spec.Rust.inRanges code.val (intervals rs.val) ⦄ :=
+  @in_ranges_spec
+
+open unicode unicode.tables Spec.Rust in
+theorem coverage.start_pages :
+    (START.val.flatMap fun p => intervals p.val) = xidStartRanges.take 600 := START_spec
+
+open unicode unicode.tables Spec.Rust in
+theorem coverage.start_end : intervals START_END.val = xidStartRanges.drop 600 := START_END_spec
+
+open unicode unicode.tables Spec.Rust in
+theorem coverage.continue_pages :
+    (CONTINUE.val.flatMap fun p => intervals p.val) = xidContinueRanges.take 800 := CONTINUE_spec
+
+open unicode unicode.tables Spec.Rust in
+theorem coverage.continue_end :
+    intervals CONTINUE_END.val = xidContinueRanges.drop 800 := CONTINUE_END_spec
+
+theorem coverage.xid_start : ∀ (code : U32),
+    unicode.tables.xid_start code ⦃ r => r = Spec.Rust.xidStart code.val ⦄ :=
+  @unicode.tables.xid_start_spec
+
+theorem coverage.xid_continue : ∀ (code : U32),
+    unicode.tables.xid_continue code ⦃ r => r = Spec.Rust.xidContinue code.val ⦄ :=
+  @unicode.tables.xid_continue_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -490,8 +526,30 @@ def evidence : List Evidence := [
     ["parser::tests::function_tree_retains_original_bytes",
      "parser::tests::first_mismatch_in_the_initial_grammar",
      "parser::tests::collection_precedes_grammar"]⟩,
-  ⟨"XID_Start.1", ``Spec.Rust.xidStart, none, []⟩,
-  ⟨"XID_Continue.1", ``Spec.Rust.xidContinue, none, []⟩
+  ⟨"helper.in_ranges_loop", ``Spec.Rust.inRanges,
+    some ⟨``unicode.in_ranges_loop, `Proofs.Rust.Unicode, ``coverage.in_ranges_loop⟩,
+    ["unicode::tests::closed_ranges_and_gaps"]⟩,
+  ⟨"helper.in_ranges", ``Spec.Rust.inRanges,
+    some ⟨``unicode.in_ranges, `Proofs.Rust.Unicode, ``coverage.in_ranges⟩,
+    ["unicode::tests::closed_ranges_and_gaps"]⟩,
+  ⟨"helper.start_pages", ``Spec.Rust.xidStartRanges,
+    some ⟨``unicode.tables.START, `Proofs.Rust.Unicode, ``coverage.start_pages⟩,
+    ["unicode::tests::unicode_properties"]⟩,
+  ⟨"helper.start_end", ``Spec.Rust.xidStartRanges,
+    some ⟨``unicode.tables.START_END, `Proofs.Rust.Unicode, ``coverage.start_end⟩,
+    ["unicode::tests::unicode_properties"]⟩,
+  ⟨"helper.continue_pages", ``Spec.Rust.xidContinueRanges,
+    some ⟨``unicode.tables.CONTINUE, `Proofs.Rust.Unicode, ``coverage.continue_pages⟩,
+    ["unicode::tests::unicode_properties"]⟩,
+  ⟨"helper.continue_end", ``Spec.Rust.xidContinueRanges,
+    some ⟨``unicode.tables.CONTINUE_END, `Proofs.Rust.Unicode, ``coverage.continue_end⟩,
+    ["unicode::tests::unicode_properties"]⟩,
+  ⟨"XID_Start.1", ``Spec.Rust.xidStart,
+    some ⟨``unicode.tables.xid_start, `Proofs.Rust.Unicode, ``coverage.xid_start⟩,
+    ["unicode::tests::unicode_properties"]⟩,
+  ⟨"XID_Continue.1", ``Spec.Rust.xidContinue,
+    some ⟨``unicode.tables.xid_continue, `Proofs.Rust.Unicode, ``coverage.xid_continue⟩,
+    ["unicode::tests::unicode_properties"]⟩
 ] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,

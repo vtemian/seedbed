@@ -21,7 +21,8 @@ HELPERS = ["helper.read_byte", "helper.tail_byte", "helper.continuation", "helpe
            "helper.tokenize_initial", "helper.significant", "helper.next_significant_loop",
            "helper.next_significant", "helper.byte_index", "helper.equal_bytes", "helper.spells",
            "helper.accepts_initial", "helper.demand_initial", "helper.initial_function_span",
-           "helper.initial_file_span", "helper.parse_initial"]
+           "helper.initial_file_span", "helper.parse_initial", "helper.in_ranges_loop", "helper.in_ranges",
+           "helper.start_pages", "helper.start_end", "helper.continue_pages", "helper.continue_end"]
 INPUT = ["input.encoding.utf8", "input.encoding.invalid", "input.byte-order-mark",
          "input.crlf", "input.shebang.removal", "input.tokenization"]
 
