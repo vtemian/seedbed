@@ -15,6 +15,7 @@ from RattleGenerated.Prelude use Bool, ◌≡◌
 from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌
 from RattleOwnership.References use MutValue
 from Rattle.seedbed_rust.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_rust.specs.Tokens use Remaining
 use Rattle.seedbed_rust.crate.given as given
 """
 
@@ -43,9 +44,9 @@ def render():
                 targets.update(edges[via])
     cycle = {fn for fn in edges["expr"] if "expr" in edges[fn]}
 
-    # Calls before enter must descend within the same depth. After enter the
-    # remaining depth drops, so even the highest callee rank fits.
-    graph = {fn: calls(functions[fn][2].split("self.enter()?;")[0]) & cycle for fn in cycle}
+    # Before enter, only the method rank can drop. After enter the cursor
+    # measure has decreased, so even the highest callee rank fits.
+    graph = {fn: calls(functions[fn][2].split("self.enter(")[0]) & cycle for fn in cycle}
     rank = {}
     for fn in TopologicalSorter(graph).static_order():
         rank[fn] = max((rank[callee] + 1 for callee in graph[fn]), default=0)
@@ -56,7 +57,7 @@ def render():
         signature = " → ".join(["MutValue Parser", *params, "ℕ"])
         lines += [
             f"abbrev pub {name}-size : {signature}",
-            f"{name}-size p{' _' * len(params)} = (256 - p.old.depth) * {width} + {rank[fn]}", "",
+            f"{name}-size p{' _' * len(params)} = Remaining p.old.frame * {width} + {rank[fn]}", "",
         ]
         loops = re.findall(r"^ +(?:while .+|loop) \{$", body, re.M)
         if not loops:
@@ -64,9 +65,9 @@ def render():
         if len(loops) != 1:
             raise ValueError(f"{fn} needs separate loop measures")
         loop = "loop-alternatives" if fn == "pattern" else "loop-self"
-        inv = "now.self.old.depth ≡ now.args.self.old.depth"
-        if "self.enter()?;" in body:
-            inv = "now.args.self.old.depth < 256 × " + inv + " + 1"
+        inv = "now.self.old.frame ≡ now.args.self.old.frame"
+        if "self.enter(" in body:
+            inv = "now.outer ≡ now.args.self.old.frame × Remaining now.self.old.frame < Remaining now.outer"
         lines += [
             f"abbrev pub {name} {{𝓁}} : given.{name}-given {{𝓁, _}}",
             f"{name} = record {{",

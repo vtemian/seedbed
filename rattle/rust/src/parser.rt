@@ -33,12 +33,18 @@ struct Mark {
     first: usize,
 }
 
+#[derive(Clone, Copy)]
+struct Frame {
+    end: usize,
+    phase: usize,
+}
+
 struct Parser<'a> {
     source: &'a [u8],
     tokens: Vec<Token>,
     pos: usize,
     end: usize,
-    depth: usize,
+    frame: Frame,
     nodes: Vec<Node>,
 }
 
@@ -89,19 +95,15 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn enter(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1 }
+    fn enter(&mut self, second: bool) -> Step
+        ensures { result ≡ Ok tt → stream.Remaining self.new.frame < stream.Remaining self.old.frame }
     {
-        if self.depth >= 256 { return Err(self.error(6)); }
-        self.depth += 1;
+        let phase = if second { 2 } else { 1 };
+        if self.end < self.frame.end || (self.end == self.frame.end && phase <= self.frame.phase) {
+            return Err(self.error(0));
+        }
+        self.frame = Frame { end: self.end, phase };
         Ok(())
-    }
-
-    #[total]
-    fn leave(&mut self)
-        ensures { self.new.depth ≡ self.old.depth - 1 }
-    {
-        if self.depth > 0 { self.depth -= 1; }
     }
 
     #[total]
@@ -118,7 +120,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
-        ensures { self.new.depth ≡ self.old.depth }
+        ensures { self.new.frame ≡ self.old.frame }
         ensures cursor {
             self.new.pos ≡ self.old.pos × self.new.tokens ≡ self.old.tokens × self.new.end ≡ self.old.end
         }
@@ -128,7 +130,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn bump(&mut self)
-        ensures { self.new.depth ≡ self.old.depth }
+        ensures { self.new.frame ≡ self.old.frame }
     {
         let t = self.token();
         let mark = self.mark();
@@ -139,7 +141,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn eat(&mut self, kind: usize) -> bool
-        ensures { self.new.depth ≡ self.old.depth }
+        ensures { self.new.frame ≡ self.old.frame }
         ensures miss { result ≡ false → self.new ≡ self.old }
     {
         if self.kind() != kind { return false; }
@@ -149,14 +151,14 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn need(&mut self, kind: usize) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         if self.eat(kind) { Ok(()) } else { Err(self.error(7)) }
     }
 
     #[total]
     fn ident(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         if !name(self.kind()) { return Err(self.error(8)); }
         self.bump();
@@ -165,7 +167,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn path(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         self.eat(PATH);
         if !segment(self.kind()) { return Err(self.error(8)); }
@@ -181,9 +183,10 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn group(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
-        self.enter()?;
+        let outer = self.frame;
+        self.enter(false)?;
         let m = self.mark();
         let close = match self.kind() {
             LPAREN => RPAREN,
@@ -202,13 +205,13 @@ impl<'a> Parser<'a> {
             self.progress(before)?;
         }
         self.finish(m, TOKEN_TREE);
-        self.leave();
+        self.frame = outer;
         Ok(())
     }
 
     #[total]
     fn attrs(&mut self, inner: bool) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         let doc = if inner { INNER_DOC } else { OUTER_DOC };
         loop {
@@ -234,7 +237,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn visibility(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         let m = self.mark();
         if self.eat(PUB_KW) {
@@ -250,7 +253,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn alias(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         if self.eat(AS_KW) && !self.eat(UNDERSCORE) { self.ident()?; }
         Ok(())
@@ -258,9 +261,10 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn use_tree(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
-        self.enter()?;
+        let outer = self.frame;
+        self.enter(false)?;
         let m = self.mark();
         self.eat(PATH);
         let mut tail = true;
@@ -281,13 +285,13 @@ impl<'a> Parser<'a> {
             self.need(RBRACE)?;
         } else { self.need(STAR)?; }
         self.finish(m, USE_TREE);
-        self.leave();
+        self.frame = outer;
         Ok(())
     }
 
     #[total]
     fn invocation(&mut self) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         let rules = self.word(b"macro_rules");
         self.path()?;
@@ -301,9 +305,10 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn item(&mut self, scope: usize) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
-        self.enter()?;
+        let outer = self.frame;
+        self.enter(false)?;
         self.attrs(false)?;
         let m = self.mark();
         let public = self.kind() == PUB_KW;
@@ -347,13 +352,13 @@ impl<'a> Parser<'a> {
             _ => return Err(self.error(10)),
         };
         self.finish(m, kind);
-        self.leave();
+        self.frame = outer;
         Ok(())
     }
 
     #[total]
     fn items(&mut self, close: usize, scope: usize) -> Step
-        ensures { result ≡ Ok tt → self.new.depth ≡ self.old.depth }
+        ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
     {
         self.attrs(true)?;
         while self.kind() != close {
@@ -382,7 +387,8 @@ fn significant(source: &[u8]) -> Result<Vec<Token>, Diagnostic> {
 #[total]
 pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
     let tokens = significant(source)?;
-    let mut p = Parser { source, tokens, pos: 0, end: 0, depth: 0, nodes: Vec::new() };
+    let frame = Frame { end: 0, phase: 0 };
+    let mut p = Parser { source, tokens, pos: 0, end: 0, frame, nodes: Vec::new() };
     p.items(END_OF_FILE, 0)?;
     p.bump();
     p.finish(Mark { start: 0, first: 0 }, SOURCE_FILE);
@@ -396,14 +402,17 @@ mod tests {
     #[test]
     fn cursor_boundary() {
         let mut p = Parser {
-            source: b"x", tokens: tokenize(b"x"), pos: 0, end: 0, depth: 255, nodes: Vec::new(),
+            source: b"x", tokens: tokenize(b"x"), pos: 0, end: 0,
+            frame: Frame { end: 0, phase: 0 }, nodes: Vec::new(),
         };
-        assert!(p.enter().is_ok());
-        assert!(matches!(p.enter(), Err(Diagnostic { code: 6, .. })));
-        p.leave();
-        assert_eq!(p.depth, 255);
+        assert!(p.enter(false).is_ok());
+        assert!(matches!(p.enter(false), Err(Diagnostic { code: 0, .. })));
+        assert!(p.enter(true).is_ok());
+        assert!(p.enter(true).is_err());
+        assert!(p.enter(false).is_err());
         assert!(p.progress(0).is_err());
         p.bump();
+        assert!(p.enter(false).is_ok());
         assert!(p.progress(0).is_ok());
         assert_eq!(p.look(usize::MAX), END_OF_FILE);
         p.pos = usize::MAX;
@@ -424,7 +433,7 @@ mod tests {
         input[257] = b'{';
         input.push(b'}');
         input.push(b'}');
-        assert!(matches!(parse(&input), Err(Diagnostic { code: 6, .. })));
+        assert!(crate::parse_checked(&input).is_ok());
         assert!(parse(b"use ::a::{b::{c::d as e, f::*}, g};").is_ok());
     }
 
