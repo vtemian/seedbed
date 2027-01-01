@@ -4385,7 +4385,7 @@ The compiler inlines `memoized` and `memo_dispatch` so a caller with a fixed
 
 A new rule that stores a result or grows a seed in the memo table adds a `Memoized` variant and arms in `memo_index`,
 `memo_dispatch`, `first_round` and `stop_growth`. For a new slot in `ExtraRow`, update
-`promote`, the row size test, `emptyExtra` and `memo_index_lt`.
+`ExtraRow.slots`, its initializer in `promote`, the row size test, `emptyExtra` and `memo_index_lt`.
 Keep indices in declaration order. `lean/Proofs/Parser/MemoRow.lean` proves that they agree with
 the constructor indices, are distinct and fit in the row. Add the `specRule` arm in
 `lean/Proofs/Parser/Bridge.lean` and update `rank`. `Spec.Rule.memoised` and `Spec.Rule.leftRecursive` are generated from `python.gram`

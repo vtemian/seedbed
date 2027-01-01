@@ -990,3 +990,94 @@ The last Python translation took 151.45 s. Its generated functions took
 517 s to compile. The new checked equality module took 2.8 s with its
 imports built. The 20% goal, retained storage across files, compact
 nodes, additional fast paths and the final matched matrix remain open.
+
+## Optional Rattle replay
+
+The existing Rattle implementation uses the original memo and lexer
+fields. At `88ae7d2c`, [port_reference.py](../tools/port_reference.py)
+selects the matching Python library sources, generated model, Python
+proofs and grammar adapter at `c55d3e27`. A private Git index supplies
+the current specification, grammar, Rattle and remaining tools. The
+optional `verify` target replays the original comparison there. It also
+requires a full packed Rust proof export and compares the required
+Lean and AnTT statements across Rust models. Neither Rust build links
+Rattle.
+
+Spark job `py-aebc56-main3merge` ran 40 harness tests in each tree.
+All shared proof input hashes and the owners of the 267 required
+statements agreed between the inventories of 6,595 packed and 6,511
+standard declarations. Tests cover stale sources, incomplete checks
+and changed statements. The native x86-64 replay and matched Rattle
+benchmarks remain open. No safe Bastion slot was available.
+
+## Ordinary API under profile training
+
+The [first x86-64 guardrail run](https://github.com/vtemian/seedbed/actions/runs/53083820082/job/164379479955)
+at `1851a898` failed. All 14 candidate times exceeded the slowest
+reference time. Median end-to-end time rose from 315.62 to 328.00 ms
+(+3.92%). Parsing rose 6.09% and tokenization rose 2.63%. The two
+executables accepted the same 1,866 files, 37,049,947 bytes and
+6,501,521 tokens. CI trains on each checkout's own `tools/*.py`.
+
+To separate training inputs from code changes, Spark jobs
+`py-aebc56-pgopilot`, `py-aebc56-pgoalt` and `py-aebc56-pgohints`
+built the `bench` example with Rust 1.96.0 using the training and
+profile merge steps in [build.py](../tools/pgo/build.py). All trained
+on the same sorted 91 top-level Python tools at `1851a898` (1,694,510
+bytes and 296,696 tokens). The SHA-256 of the `sha256sum tools/*.py`
+manifest was `fcdb3744d654cb617b654bcfa509e8903a1ddf502baa3782d4786a4430d7fdeb`.
+The upstream library at `1a38d7e3` matched `c55d3e27` byte for byte.
+
+The Spark timings below cover the ordinary `tokenize` and
+`parse_checked` calls through destruction. The CPython 3.14.10 list
+contained 1,866 files, 36,995,931 bytes and 6,495,459 tokens. Each
+variant used CPU 19, one warmup, rotating fresh processes and one
+repetition per process. Compare only within each run.
+
+In ten rounds of `py-aebc56-pgostages2`, the paired median rose 3.96%
+at `1851a898`. Reverting the memo layout alone in a private trial
+still added 4.39% over upstream. Letting LLVM choose when to inline
+`left_recursive` and `grow` reduced the gap to 0.58%. The one-minute
+load at admission was 3.10.
+
+In `py-aebc56-pgohinttime`, eight rounds per profile tested the same
+change alone and together with keeping `scan` out of line. The one-minute
+load was 14.05 at admission. Times are medians in ms. Percentages give
+paired medians and ranges against the corresponding upstream build.
+
+| Library | Trained ms | Trained change | Untrained ms | Untrained change |
+| --- | ---: | ---: | ---: | ---: |
+| Upstream | 182.67 | — | 240.90 | — |
+| `1851a898` | 191.05 | +5.93% (+1.87% to +8.73%) | 241.31 | +0.47% (−4.79% to +3.00%) |
+| Relax parser hints | 185.69 | +3.30% (−6.52% to +5.94%) | 245.81 | +1.74% (−1.79% to +8.24%) |
+| Also separate `scan` (`52af864e`) | 182.72 | +1.56% (−5.86% to +9.77%) | 237.06 | −1.43% (−16.57% to +2.05%) |
+
+Compared directly with `1851a898`, the combined change reduced median
+paired time by 2.82% trained and 3.00% untrained. Both ranges crossed
+zero. The trained parser stage fell from 104.22 to 95.48 ms. The
+four-file DHAT sample with startup subtracted gave 9,352 allocations
+for every build.
+
+| Trained library | Allocated bytes | Instructions | Executable bytes |
+| --- | ---: | ---: | ---: |
+| Upstream | 12,562,052 | 22,852,949 | 1,066,744 |
+| `1851a898` | 11,389,304 | 24,466,910 | 1,065,632 |
+| `52af864e` | 11,389,304 | 23,420,553 | 1,066,808 |
+
+Spark job `py-aebc56-hintprep` reproduced the untrained trial binary
+byte for byte. It repeated the raw comparison above on all fixtures,
+span variations, adversarial cases and six corpora with no differences.
+All 282 library tests passed with a 1 MiB stack. The fresh translation
+changed only source locations. The full hooks `py-aebc56-replaycommit`,
+`py-aebc56-main3commit` and `py-aebc56-hintcommit` passed in 44 min 07 s,
+2 h 02 min 48 s and 2 h 59 min 17 s respectively. The last build ran
+10,209 Lake jobs, including 482 s for `SeedbedPython.Funs`.
+
+The [next x86-64 comparison](https://github.com/vtemian/seedbed/actions/runs/53170850203/job/164652402066)
+tested `52af864e` with `ce34f095` against that base on the same runner.
+Both checks passed. The ordinary API still had a slower median, 294.46
+versus 286.64 ms (+2.73%). Tokenization rose 6.43%, parsing rose 2.28%
+and the checks fell 2.21%. DHAT measured 11,389,304 versus 12,562,052
+allocated bytes (−9.34%), 9,352 blocks for each and 5.34% more
+instructions. The timing ranges overlapped. This leaves an ordinary
+API performance risk to check on the next integration candidate.

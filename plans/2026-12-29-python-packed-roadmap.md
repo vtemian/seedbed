@@ -91,12 +91,13 @@ Keep each behavior change with its tests, translation and proofs. Run
 the repository hook on the exact staged tree and verify the resulting
 commit before the next change. Keep Rattle independent of production.
 
-The optional linked Rattle proof replay substitutes a model with the
-original memo fields. It also names the former home of `at_kind_spec`
-and lacks the Rust-only token buffer. Preserve the complete standard
-replay with a matching verified reference. Check the packed proofs
-and their public statements separately before integration. Keep
-the grammar, source inventories and native witness checks intact.
+The optional linked Rattle proof replay uses the original memo fields
+and lexer. [88ae7d2c](https://github.com/vtemian/seedbed/commit/88ae7d2c00f03dd20ea37cc2a14e319421932511)
+prepares a matching standard reference, checks the packed Rust export
+separately and compares the required statements. Keep the grammar,
+source inventories and native witness checks intact. The harness tests
+and source comparisons have passed on Spark. Run the full optional
+replay when an eligible x86-64 slot is available.
 
 ## Measurement protocol
 
