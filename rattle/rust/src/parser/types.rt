@@ -263,7 +263,7 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    pub(super) fn data_item(&mut self, scope: usize) -> Result<usize, Diagnostic>
+    pub(super) fn data_item(&mut self) -> Result<usize, Diagnostic>
         ensures { (k : ℕ) → result ≡ Ok k → self.new.frame ≡ self.old.frame }
     {
         let kind = match self.kind() {
@@ -294,12 +294,7 @@ impl<'a> Parser<'a> {
             }
             self.need(RBRACE)?;
         } else if kind == TYPE_ALIAS {
-            if scope == 1 || scope == 3 {
-                if self.eat(EQ) { self.ty()?; }
-            } else {
-                self.need(EQ)?;
-                self.ty()?;
-            }
+            if self.eat(EQ) { self.ty()?; }
             self.predicates()?;
             self.need(SEMI)?;
         } else if tuple || (kind == STRUCT && self.kind() == SEMI) {

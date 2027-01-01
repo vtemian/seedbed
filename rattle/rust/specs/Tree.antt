@@ -4,6 +4,21 @@ from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡�
 from native.List use get_elem?, get_or
 from std.Option use some
 
+abbrev pub last : List Node → Node
+last nodes = get_or nodes (length nodes - 1) record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub Associated : ℕ → Type 0
+Associated k = (k ≡ 136) ⊎ (k ≡ 145) ⊎ (k ≡ 148) ⊎ (k ≡ 153)
+
+abbrev pub Foreign : ℕ → Type 0
+Foreign k = (k ≡ 136) ⊎ (k ≡ 145) ⊎ (k ≡ 148) ⊎ (k ≡ 154)
+
+abbrev pub Item : ℕ → ℕ → Type 0
+Item scope k =
+    (scope ≡ 0 × (Associated k ⊎ Foreign k ⊎ (132 ≤ k × k ≤ 134) ⊎
+        (142 ≤ k × k ≤ 144) ⊎ (150 ≤ k × k ≤ 152))) ⊎
+    (((scope ≡ 1) ⊎ (scope ≡ 2)) × Associated k) ⊎ (scope ≡ 3 × Foreign k)
+
 abbrev pub Postfix : ℕ → Type 0
 Postfix k = (k ≡ 76) ⊎ (k ≡ 78) ⊎ (k ≡ 86) ⊎ (k ≡ 93)
 

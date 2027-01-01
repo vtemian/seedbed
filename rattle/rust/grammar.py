@@ -33,6 +33,27 @@ def syntax():
             for template in ("trait X {%s}", "impl X {%s}", 'unsafe extern "C" {%s}'):
                 yield Case(rule, template % item, False)
 
+    for owner in ("trait T", "impl T", "extern"):
+        foreign = owner == "extern"
+        rule = "ExternalItem.1" if foreign else "AssociatedItem.1"
+        for item, ok in [
+            ("m!();", True), ("m!{}", True), ("type X;", True),
+            ("fn f();" if foreign else "fn f(){}", True),
+            ("static X:u8;", foreign), ("const A:u8;", not foreign),
+            ("struct S;", False), ("enum E {}", False), ("union U {x:u8}", False),
+            ("use a;", False), ("extern crate core;", False), ("extern {}", False),
+            ("trait Q {}", False), ("impl T {}", False), ("macro_rules! m { () => {} }", False),
+        ]:
+            yield Case(rule, f"{owner} {{ {item} }}", ok)
+    yield Case("AssociatedItem.1", "trait T { fn f(){ struct S; } }", True)
+    for rule, head, body in [
+        ("TypeAlias.1", "type T", "u8"),
+        ("ConstantItem.1", "const A:i32", "1"),
+        ("StaticItem.1", "static X:i32", "2"),
+    ]:
+        for suffix, ok in [(";", True), (f" = {body};", True), (" = ;", False), ("", False)]:
+            yield Case(rule, head + suffix, ok)
+
     for rule, template in [
         ("TypeParam.1", "trait X<T: %s> {}"),
         ("TypeBoundWhereClauseItem.1", "fn f<T>() where T: %s {}"),
