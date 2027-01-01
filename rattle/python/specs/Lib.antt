@@ -1,6 +1,7 @@
 pub mod ActiveStack
 pub mod ArenaExamples
 pub mod ArenaGrowth
+pub mod ArenaInversion
 pub mod ArenaRead
 pub mod ArgumentActions
 pub mod ArgumentResults

@@ -7,7 +7,7 @@ from Rattle.seedbed_python.types use
 from Rattle.seedbed_python.specs.ArenaGrowth use Extends, Preserved, lookup, slice, slice_grows, unchanged
 from Rattle.seedbed_python.specs.Ast use Node
 from RattleGenerated.Prelude use List, Option, Some, None, ℕ, refl, length, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌
-from native.List use get_elem?, get_elem?-eq-none
+from native.List use get_elem?, get_elem?-eq-none, take, drop
 from std.List use [], ◌∷◌
 from std.Path use subst, sym
 
@@ -66,6 +66,9 @@ raw id = record {
     run = λ a _. get_elem? a.nodes id.field-0;
     keep = λ a b _ _ h _. lookup a.nodes b.nodes h.0 id.field-0
 }
+
+abbrev pub available : Tree → NodeList → List Id
+available a l = take l.len (drop l.start a.lists)
 
 abbrev pub many : NodeList → Read (List Node)
 many l =
