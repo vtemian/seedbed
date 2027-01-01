@@ -36,6 +36,7 @@ ghost { use Rattle.seedbed_python.specs.EscapeWalk as escape_walk };
 ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.FutureBuffer as future_buffer };
+ghost { use Rattle.seedbed_python.specs.FutureImports as future_imports };
 ghost { use Rattle.seedbed_python.specs.FutureSpelling as future_spelling };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
@@ -1557,6 +1558,7 @@ fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange>
 #[total]
 fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures alias { result ≡ future_imports.alias source.now arena.now id }
 {
     match alias_name(arena, id) {
         Some(name) => {
@@ -1573,6 +1575,7 @@ fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError
 #[total]
 fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures names { result ≡ future_imports.aliases source.now arena.now names }
 {
     let mut offset = 0;
     while offset < widen(names.len) {

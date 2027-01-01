@@ -27,6 +27,7 @@ use Rattle.seedbed_python.specs.FieldToken as field_token
 use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
+use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -237,7 +238,7 @@ check-future_name = record {
 
 abbrev pub check-check_aliases {𝓁} : parser_frames.check-check_aliases-given {𝓁, _}
 check-check_aliases = record {
-  loop-offset = λ _. Unit {0};
+  loop-offset = λ now. future_imports.Names now.source.now now.arena.now now.names now.offset;
   loop-offset-measure = λ now. now.args.names.len - now.offset;
 }
 

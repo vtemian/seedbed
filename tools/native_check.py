@@ -546,20 +546,28 @@ def alias_checks(target, paths):
         | inr way ↦ inl ({grind}, {grind}) ])""")
     offset = "known.loop-offset.offset"
     names = f"{inputs} known.args.names"
-    loop_steps(target, "check_aliases", ("loop-offset = λ _. Unit {0};", """loop-offset = λ now.
-      WalkAliases now.source.now now.arena.now now.names now.offset;"""),
+    args = "now.source.now now.arena.now now.names now.offset"
+    native = f"future_imports.Names {args}"
+    loop_steps(target, "check_aliases", (f"{native};", f"{native} ×\n      WalkAliases {args};"),
                ("from Rattle.seedbed_python.specs.AliasLoop use Walk as WalkAliases",
                 "from Rattle.seedbed_python.specs.AliasLoop use begin_aliases, more_aliases, Aliased as AliasedAt"),
-               (("loop-offset-init", f"begin_aliases {names}"),
-                ("loop-offset-preserved", f"""more_aliases {names} {offset} known.offset.result
-        known.list_item.result known.loop-offset.invariant
+               ())
+    more = f"""more_aliases {names} {offset} known.offset.result
+        known.list_item.result known.loop-offset.invariant.1
         ({grind}, known.list_item.ensures.value, elim known.after-match-list_item.branch [
             inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (AliasedAt {inputs} way.in-Some.field-0)
                 way.in_ok-check_alias.is way.check_alias.ensures.model)
-            | inr way ↦ inl ({grind}, refl) ]) known.offset.is""")))
+            | inr way ↦ inl ({grind}, refl) ]) known.offset.is"""
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    for role, proof in (("init", f"begin_aliases {names}"), ("preserved", more)):
+        text = paired_loop_proof(text, f"check-check_aliases-loop-offset-{role}", proof, index="offset")
+    for branch in ("-in_err-check_alias", ""):
+        text = paired_loop_proof(text, f"check-check_aliases-returns{branch}-clause-names", index="offset")
+    lib.write_text(text)
     paths(target, "check", "check_aliases", f"fn check_aliases({tree}, names: NodeList) -> {refused}",
           "AliasLoop", "Aliases", "end_aliases", ("-in_err-check_alias",), ("source.now", "arena.now", "names"),
-          witnesses=("loop-offset.offset", "loop-offset.invariant"), evidence={
+          witnesses=("loop-offset.offset", "loop-offset.invariant.1"), evidence={
               "-in_err-check_alias": f"""(inr ({grind}, known.in-Some.field-0, {grind},
         known.in_err-check_alias.field-0, subst (AliasedAt {inputs} known.in-Some.field-0)
             known.in_err-check_alias.is known.check_alias.ensures.model, refl))""",

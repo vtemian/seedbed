@@ -23,6 +23,7 @@ use Rattle.seedbed_python.specs.PlainSource as plain_source
 use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
+use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.FutureSpelling as future_spelling
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
@@ -225,6 +226,8 @@ from Rattle.seedbed_python.crate.needs use
     check-no_escape-loop-pos-init-goal, check-no_escape-loop-pos-preserved-goal,
     check-no_escape-returns-then-sub-lt32-clause-fast-goal, check-no_escape-returns-clause-fast-goal,
     check-scan_escapes-loop-pos-init-goal, check-scan_escapes-loop-pos-preserved-goal,
+    check-check_aliases-loop-offset-init-goal, check-check_aliases-loop-offset-preserved-goal,
+    check-check_aliases-returns-in_err-check_alias-clause-names-goal, check-check_aliases-returns-clause-names-goal,
     check-future_name-loop-pos-init-goal, check-future_name-loop-pos-preserved-goal,
     check-future_name-returns-then-len-ge16-clause-normalized-goal, check-future_name-returns-clause-normalized-goal,
     check-future_spelling-returns-clause-decision-goal,
@@ -269,7 +272,7 @@ use Rattle.seedbed_python.specs.TokenStream as stream
 use Rattle.seedbed_python.specs.BatchCursor as cursor
 use Rattle.seedbed_python.specs.NameToken as native_word
 use Rattle.seedbed_python.specs.OperatorToken as punct
-from std.Bool use false as single_step, true as batched
+from std.Bool use false as single_step, true as batched, true as keep_scanning
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
@@ -764,6 +767,39 @@ check-no_escape-returns-clause-fast known =
     escape_range.done known.args.source.now known.args.start known.args.end
         known.loop-pos.pos known.loop-pos.clean known.loop-pos.invariant.2
         (grind default_tactic) known.loop-pos.invariant.1
+
+pub check-check_aliases-loop-offset-init {𝓁} : check-check_aliases-loop-offset-init-goal {𝓁}
+check-check_aliases-loop-offset-init known =
+    future_imports.begin known.args.arena.now known.args.names
+        (future_imports.test known.args.source.now known.args.arena.now) 0
+
+pub check-check_aliases-loop-offset-preserved {𝓁} : check-check_aliases-loop-offset-preserved-goal {𝓁}
+check-check_aliases-loop-offset-preserved known =
+    let visit = future_imports.test known.args.source.now known.args.arena.now in
+    let i = known.loop-offset.offset in
+    let walk = known.loop-offset.invariant in
+    let step : future_imports.Names known.args.source.now known.args.arena.now known.args.names (i + 1) =
+      elim known.after-match-list_item.branch [
+        | inl way ↦ future_imports.advance known.args.arena.now known.args.names visit 0 i walk
+            way.in-Some.field-0 (grind default_tactic) keep_scanning (grind default_tactic)
+        | inr way ↦ future_imports.skip known.args.arena.now known.args.names visit 0 i walk
+            (grind default_tactic)
+      ] in
+    grind only (step, known.offset.is)
+
+pub check-check_aliases-returns-in_err-check_alias-clause-names {𝓁} :
+    check-check_aliases-returns-in_err-check_alias-clause-names-goal {𝓁}
+check-check_aliases-returns-in_err-check_alias-clause-names known =
+    future_imports.failed known.args.arena.now known.args.names
+        (future_imports.test known.args.source.now known.args.arena.now) 0
+        known.loop-offset.offset known.loop-offset.invariant known.in-Some.field-0
+        (grind default_tactic) known.in_err-check_alias.field-0 (grind default_tactic)
+
+pub check-check_aliases-returns-clause-names {𝓁} : check-check_aliases-returns-clause-names-goal {𝓁}
+check-check_aliases-returns-clause-names known =
+    future_imports.done known.args.arena.now known.args.names
+        (future_imports.test known.args.source.now known.args.arena.now) 0
+        known.loop-offset.offset known.loop-offset.invariant (grind default_tactic)
 
 pub check-future_name-loop-pos-init {𝓁} : check-future_name-loop-pos-init-goal {𝓁}
 check-future_name-loop-pos-init known =
