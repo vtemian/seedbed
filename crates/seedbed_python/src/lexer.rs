@@ -57,6 +57,7 @@ pub fn tokenize_packed(source: &[u8]) -> Result<PackedTokens, LexError> {
     scan::<true>(source)
 }
 
+#[inline(never)]
 fn scan<const COMPACT: bool>(source: &[u8]) -> Result<PackedTokens, LexError> {
     let mut state = start_state::<COMPACT>(source)?;
     while state.pos < source.len() {

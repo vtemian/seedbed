@@ -738,11 +738,7 @@ fn memoized(
     }
 }
 
-#[expect(
-    clippy::inline_always,
-    reason = "specialize seed reads and growth for Primary and TPrimary"
-)]
-#[inline(always)]
+#[inline]
 fn left_recursive(
     source: &[u8],
     state: &mut Parser,
@@ -756,11 +752,7 @@ fn left_recursive(
     }
 }
 
-#[expect(
-    clippy::inline_always,
-    reason = "keep repeated seed writes specialized to one memo slot"
-)]
-#[inline(always)]
+#[inline]
 fn grow(
     source: &[u8],
     state: &mut Parser,
