@@ -5,7 +5,7 @@ from RattleGenerated.Prelude use inl, inr
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, issue, mark, close
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Body
 from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
-from Rattle.seedbed_typescript.specs.Types use Suffix
+from Rattle.seedbed_typescript.specs.TypeTokens use Suffix
 from Rattle.seedbed_typescript.specs.CallableRules cap use FunctionProbe, FailedBinding, Callable
 from Rattle.seedbed_typescript.specs.TypeForms cap use TypeIndex, IndexCalls
 from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, Bang, AtomicCalls, BangCalls

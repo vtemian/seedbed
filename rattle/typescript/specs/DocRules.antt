@@ -6,14 +6,11 @@ from native.List use get_or
 from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
 from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip, Expect, issue, Emit, close, Reject
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
-from Rattle.seedbed_typescript.specs.Prediction use Argument
+pub from Rattle.seedbed_typescript.specs.TypeTokens use Start
 use Rattle.seedbed_typescript.specs.DocScan as scan
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, Annotation, ReturnCalls
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unless, doc-value, doc-parameter, annotation
-
-abbrev pub Start : Parser → Bool → Type 0
-Start p answer = (p.token.kind ≡ 28 → answer ≡ false) × (¬ (p.token.kind ≡ 28) → Argument p answer)
 
 abbrev pub DocStart : Parser → Bool → Type 0
 DocStart a valid =

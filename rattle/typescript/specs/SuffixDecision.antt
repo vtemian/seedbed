@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Skip
-from Rattle.seedbed_typescript.specs.Types use Start, Suffix
+from Rattle.seedbed_typescript.specs.TypeTokens use Start, Suffix
 from Rattle.seedbed_typescript.specs.TokenDomain use Kind, after
 from Rattle.seedbed_typescript.specs.TypeLookahead use TypeStart, argument, following, skipped
 from Rattle.seedbed_typescript.specs.ArgumentPrediction use test as probe

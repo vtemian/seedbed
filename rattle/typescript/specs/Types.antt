@@ -8,7 +8,7 @@ pub from Rattle.seedbed_typescript.specs.TupleRules 256 use Named, TupleHeading,
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use bad-colon, named, TupleEnd, TuplePrefix, tuple-open, tuple-more
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use tuple-final
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use Start, DocStart, DocRest, DocLead, DocOptional, DocValue, missing-value
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocStart, DocRest, DocLead, DocOptional, DocValue, missing-value
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use parameter-value, EndPath, PathScan, Spaced, DocPath, path-empty
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use path-space, path-ok, Receiver, DocHead, DocChild, DocParameter
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-invalid, doc-colon, doc-item, DocEnd, DocPrefix, doc-open
@@ -25,15 +25,4 @@ pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference,
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected, InvalidBase
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
 pub from Rattle.seedbed_typescript.specs.TypeTokens use MappedModifier, Numeric, LiteralStart, Negative, not-number, negative, Literals
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Skip
-from RattleGenerated.Prelude use ℕ, cond, Bool, true, false, ◌≡◌, ◌⊎◌
-
-abbrev pub Suffix : Parser → ℕ → Type 0
-Suffix p answer =
-    let k = p.token.kind in
-    (p.line ≡ true → answer ≡ 0) ×
-    (p.line ≡ false →
-        ((k ≡ 23) ⊎ (k ≡ 54) → answer ≡ k) ×
-        (k ≡ 58 → (q : Parser) × (starts : Bool) × Skip p q × Start q starts × answer ≡ cond starts 0 58) ×
-        (¬ (k ≡ 23) → ¬ (k ≡ 54) → ¬ (k ≡ 58) → answer ≡ 0))
+pub from Rattle.seedbed_typescript.specs.TypeTokens use Start, Suffix
