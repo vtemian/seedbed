@@ -244,7 +244,7 @@ check-check_aliases = record {
 
 abbrev pub check-scan_future_imports {𝓁} : parser_frames.check-scan_future_imports-given {𝓁, _}
 check-scan_future_imports = record {
-  loop-more = λ _. Unit {0};
+  loop-more = λ now. future_imports.Body now.source.now now.arena.now now.body now.args.from now.index now.more;
   loop-more-measure = λ now. cond now.more (now.args.body.len - now.index + 1) 0;
 }
 
