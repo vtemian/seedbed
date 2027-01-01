@@ -208,6 +208,7 @@ pub mod TokenScan
 pub mod TokenSyntax
 pub mod Tokenization
 pub mod TokenStream
+pub mod TreeViews
 pub mod UnicodeEdges
 pub mod Utf8
 pub mod Xid

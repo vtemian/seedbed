@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from RattleGenerated.Prelude use Bool, true, false, cond, Option, Some, None
+from RattleGenerated.Prelude use Bool, true, false, cond, ltb, Option, Some, None
 from native.List use get_elem?
 from std.Path use ◌≡◌
 use Rattle.seedbed_python.types as rt
@@ -98,6 +98,10 @@ alias_seen None = None
 abbrev pub Item : Tree → rt.tree-NodeList → ℕ → Option Id → Type 0
 Item arena list offset out = (list.len ≤ offset → out ≡ None) ×
     (offset < list.len → out ≡ get_elem? arena.lists (list.start + offset))
+
+abbrev pub item_at : Tree → rt.tree-NodeList → ℕ → Option Id
+item_at arena list offset =
+    cond (ltb offset list.len) (get_elem? arena.lists (list.start + offset)) None
 
 abbrev pub skipped : Tree → Option Id → ℕ
 skipped arena (Some id) = cond (documents arena id) 1 0

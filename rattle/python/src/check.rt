@@ -43,6 +43,7 @@ ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.TreeViews as tree_views };
 ghost { use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges };
 
 mod unicode;
@@ -1169,6 +1170,7 @@ fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId>
         (list.len ≤ offset → result ≡ None) ×
         (offset < list.len → result ≡ get_elem? arena.now.lists (list.start + offset))
     }
+    ensures view { result ≡ tree_views.item_at arena.now list offset }
 {
     if offset >= widen(list.len) {
         return None;
@@ -1260,7 +1262,9 @@ fn feature_name_ok(source: &[u8], name: TextRange) -> bool
 }
 
 #[total]
-fn module_body(arena: &Tree) -> Option<NodeList> {
+fn module_body(arena: &Tree) -> Option<NodeList>
+    ensures view { result ≡ tree_views.body_seen (tree_views.node_at arena.now arena.now.root) }
+{
     match kind_at(arena, arena.root) {
         Some(NodeKind::Mod(Mod::Module { body, .. })) => Some(*body),
         Some(NodeKind::Mod(
@@ -1286,7 +1290,9 @@ fn module_body(arena: &Tree) -> Option<NodeList> {
 }
 
 #[total]
-fn stmt_view_of(stmt: &Stmt) -> StmtView {
+fn stmt_view_of(stmt: &Stmt) -> StmtView
+    ensures view { result ≡ tree_views.stmt_of stmt.now }
+{
     match stmt {
         Stmt::Expr { value } => StmtView::Expression(*value),
         Stmt::ImportFrom {
@@ -1328,7 +1334,9 @@ fn stmt_view_of(stmt: &Stmt) -> StmtView {
 }
 
 #[total]
-fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
+fn stmt_view(arena: &Tree, id: NodeId) -> StmtView
+    ensures view { result ≡ tree_views.stmt_seen (tree_views.node_at arena.now id) }
+{
     match kind_at(arena, id) {
         Some(NodeKind::Stmt(stmt)) => stmt_view_of(stmt),
         Some(
@@ -1351,7 +1359,9 @@ fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
 }
 
 #[total]
-fn is_add_or_subtract(op: Operator) -> bool {
+fn is_add_or_subtract(op: Operator) -> bool
+    ensures view { result ≡ tree_views.sums op }
+{
     match op {
         Operator::Add | Operator::Sub => true,
         Operator::Mult
@@ -1369,7 +1379,9 @@ fn is_add_or_subtract(op: Operator) -> bool {
 }
 
 #[total]
-fn is_negation(op: UnaryOperator) -> bool {
+fn is_negation(op: UnaryOperator) -> bool
+    ensures view { result ≡ tree_views.negates op }
+{
     match op {
         UnaryOperator::USub => true,
         UnaryOperator::Invert | UnaryOperator::Not | UnaryOperator::UAdd => false,
@@ -1377,7 +1389,9 @@ fn is_negation(op: UnaryOperator) -> bool {
 }
 
 #[total]
-fn is_string_kind(kind: LiteralKind) -> bool {
+fn is_string_kind(kind: LiteralKind) -> bool
+    ensures view { result ≡ tree_views.textual kind }
+{
     match kind {
         LiteralKind::Str => true,
         LiteralKind::Int
@@ -1392,7 +1406,9 @@ fn is_string_kind(kind: LiteralKind) -> bool {
 }
 
 #[total]
-fn is_number_kind(kind: LiteralKind) -> bool {
+fn is_number_kind(kind: LiteralKind) -> bool
+    ensures view { result ≡ tree_views.numeric kind }
+{
     match kind {
         LiteralKind::Int | LiteralKind::Float | LiteralKind::Complex => true,
         LiteralKind::Str
@@ -1405,7 +1421,9 @@ fn is_number_kind(kind: LiteralKind) -> bool {
 }
 
 #[total]
-fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
+fn expr_view_of(expr: &Expr, start: usize) -> ExprView
+    ensures view { result ≡ tree_views.expr_of expr.now start }
+{
     match expr {
         Expr::Constant { value, .. } => ExprView::Constant(*value),
         Expr::UnaryOp { op, operand } => {
@@ -1456,7 +1474,9 @@ fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
 }
 
 #[total]
-fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
+fn expr_view(arena: &Tree, id: NodeId) -> ExprView
+    ensures view { result ≡ tree_views.expr_seen (tree_views.node_at arena.now id) }
+{
     match kind_at(arena, id) {
         Some(NodeKind::Expr(expr)) => expr_view_of(expr, start_at(arena, id)),
         Some(
@@ -1479,7 +1499,9 @@ fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
 }
 
 #[total]
-fn is_docstring(arena: &Tree, id: NodeId) -> bool {
+fn is_docstring(arena: &Tree, id: NodeId) -> bool
+    ensures view { result ≡ tree_views.documents arena.now id }
+{
     match stmt_view(arena, id) {
         StmtView::Expression(value) => match expr_view(arena, value) {
             ExprView::Constant(literal) => is_string_kind(literal.kind),
@@ -1508,7 +1530,9 @@ fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>
 }
 
 #[total]
-fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
+fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange>
+    ensures view { result ≡ tree_views.alias_seen (tree_views.node_at arena.now id) }
+{
     match kind_at(arena, id) {
         Some(NodeKind::Alias(alias)) => Some(alias.name),
         Some(
@@ -1581,7 +1605,9 @@ fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, P
 }
 
 #[total]
-fn future_prefix_start(arena: &Tree, body: NodeList) -> usize {
+fn future_prefix_start(arena: &Tree, body: NodeList) -> usize
+    ensures view { result ≡ tree_views.skipped arena.now (tree_views.item_at arena.now body 0) }
+{
     match list_item(arena, body, 0) {
         Some(id) if is_docstring(arena, id) => 1,
         Some(..) | None => 0,

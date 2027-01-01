@@ -254,6 +254,13 @@ normalized buffer. Only an explicit level of zero and the name `__future__`
 identify the module. Examples check Unicode expansions, case sensitivity,
 missing and relative import levels, reversed spans and reads past EOF.
 
+[TreeViews](specs/TreeViews.antt) specifies how the checks read a module
+body, a statement, an expression and an alias from an arbitrary tree.
+The first statement counts as a docstring only if it points to a string
+constant. A list can have a readable first entry even if its tail extends
+past the end of storage. The [examples](specs/ArenaExamples.antt) check
+these cases along with missing nodes and renamed imports.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
@@ -4570,7 +4577,7 @@ unchanged. The comparison with CPython is a fixture test. The proof
 compares the two implementations with the shared specification.
 
 `check_future_imports` matches on every source and tree, including
-trees with list items or a root outside the arena. `linked/TreeViews.antt`
+trees with list items or a root outside the arena. `specs/TreeViews.antt`
 states what each tree lookup reads, and `linked/TreeReads.antt` proves
 that the extracted lookups read the same. `linked/FutureName.antt` follows
 the normalized bytes for a non-ASCII span, including two-letter expansions.

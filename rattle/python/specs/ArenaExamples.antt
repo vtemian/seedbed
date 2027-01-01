@@ -1,5 +1,6 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.TreeViews as views
 from Rattle.seedbed_python.specs.AstMeaning use decode, meaning, Means, grow
 from Rattle.seedbed_python.types use
     tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span
@@ -130,3 +131,35 @@ pub unsupported : (ignore : rt.tree-TypeIgnore) →
     (sample (rt.Mod (rt.tree-Mod.FunctionType first (key 0))) arena ≡ None) ×
     (sample (rt.tree-NodeKind.TypeIgnore ignore) arena ≡ None)
 unsupported _ = (refl, refl, refl, refl)
+
+abbrev doc : rt.tree-LiteralKind → Tree
+doc kind = record arena {
+    nodes = [
+        record stmt { kind = rt.Stmt (rt.tree-Stmt.Expr (key 2)) }, root,
+        record stmt { kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant
+            (record { kind = kind; range = span }) None) }
+    ]
+}
+
+abbrev prefix : Tree → ℕ
+prefix a = views.skipped a (views.item_at a first 0)
+
+pub string_prefix :
+    prefix (doc rt.tree-LiteralKind.Str) ≡ 1 × prefix (doc rt.tree-LiteralKind.Bytes) ≡ 0 ×
+    prefix (doc rt.tree-LiteralKind.Int) ≡ 0 × prefix arena ≡ 0 ×
+    prefix (record arena { lists = [] }) ≡ 0 × prefix (record arena { lists = [ key 9 ] }) ≡ 0
+string_prefix = (refl, refl, refl, refl, refl, refl)
+
+pub truncated :
+    let l : rt.tree-NodeList = record { start = 1; len = 2 } in
+    views.item_at pair l 0 ≡ Some (key 1) × views.item_at pair l 1 ≡ None ×
+    views.item_at pair first 1 ≡ None × views.item_at pair empty 0 ≡ None
+truncated = (refl, refl, refl, refl)
+
+abbrev alias : Raw
+alias = record stmt { kind = rt.tree-NodeKind.Alias (record { name = span; asname = Some other }) }
+
+pub names :
+    views.alias_seen (Some alias) ≡ Some span × views.alias_seen (Some stmt) ≡ None ×
+    views.body_seen (Some root) ≡ Some first × views.body_seen (views.node_at arena (key 7)) ≡ None
+names = (refl, refl, refl, refl)
