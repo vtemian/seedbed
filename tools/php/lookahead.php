@@ -4,6 +4,8 @@ if (PHP_VERSION !== '8.5.3' || PHP_INT_SIZE !== 8 || ini_get('short_open_tag')) 
     throw new RuntimeException('Expected 64-bit PHP 8.5.3 with short tags off');
 }
 
+require __DIR__ . '/vocabulary.php';
+
 function probe(int $mode, string $suffix, bool $valid = false): void
 {
     [$prefix, $word, $index] = match ($mode) {
@@ -11,6 +13,11 @@ function probe(int $mode, string $suffix, bool $valid = false): void
         1 => ['<?php ', 'YiELd', 1],
         2 => ['<?php ', 'eNUm', 1],
         3 => ['<?php class C { ', '', 7],
+        5 => ['<?php ', '', 1],
+        6 => ['<?php $x->', '', 3],
+        7 => ['<?php $x?-> /**/ ', '', 6],
+        8 => ['<?php $x?->', '', 3],
+        9 => ['<?php $x-> /**/ -> ', '', 8],
     };
     $src = $prefix . $word . $suffix . ($mode === 3 ? ' int $x; }' : '');
     $raw = token_get_all($src);
@@ -32,25 +39,6 @@ function probe(int $mode, string $suffix, bool $valid = false): void
     $start = strlen($prefix . $word);
     $stop = strlen($prefix . $text);
     echo implode(' ', [$mode, $start, $kind, $stop, (int) $parsed, ...unpack('C*', $src)]), "\n";
-}
-
-function variants(string $word): Generator
-{
-    $letters = [];
-    for ($i = 0; $i < strlen($word); ++$i) {
-        if ($word[$i] >= 'a' && $word[$i] <= 'z') {
-            $letters[] = $i;
-        }
-    }
-    for ($mask = 0; $mask < (1 << count($letters)); ++$mask) {
-        $variant = $word;
-        foreach ($letters as $bit => $i) {
-            if (($mask >> $bit) & 1) {
-                $variant[$i] = strtoupper($word[$i]);
-            }
-        }
-        yield $variant;
-    }
 }
 
 for ($i = 0; $i < 256; ++$i) {
@@ -114,4 +102,20 @@ foreach (['private', 'protected', 'public'] as $name) {
     foreach (['', '(set', ' (set)', '( set)', '(set )', '/**/(set)', '(set)x', '(set)\\X', "\x08set\t"] as $suffix) {
         probe(3, $name . $suffix);
     }
+}
+
+foreach (spellings() as [$word]) {
+    probe(6, $word . ';', true);
+    probe(7, $word . ';', true);
+    probe(5, $word . '\\Then;', true);
+    probe(6, $word . '\\Then;');
+    probe(8, '\\' . $word . ';');
+}
+foreach (['private(set) $x;', 'PUBLIC(seT)x;', 'yield from $x;', "yield#\nfrom \$x\nfrom \$y;", 'enum e {}',
+          'enum extendsX {}', 'eChO\\', 'if\\Then;', 'namespace\\X;', '__halt_compiler();', 'B"text";'] as $s) {
+    if ($s !== 'B"text";') {
+        probe(5, $s);
+    }
+    probe(8, $s);
+    probe(9, $s);
 }

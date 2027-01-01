@@ -12,6 +12,7 @@ mod name;
 mod projection;
 mod tags;
 mod whitespace;
+mod word;
 
 pub use crate::comment::{Comment, read_comment};
 pub use crate::keyword::{after_visibility, keyword_candidate};
@@ -20,6 +21,7 @@ pub use crate::lookahead::{after_ampersand, after_enum, after_yield};
 pub use crate::name::{Name, NameShape, read_name};
 pub use crate::tags::{Opening, closing_width, html_end, opening};
 pub use crate::whitespace::whitespace_end;
+pub use crate::word::read_word;
 
 #[must_use]
 pub fn project_kind(kind: u16) -> Option<u8> {
