@@ -101,6 +101,12 @@ PHP accepted 202,988 of those inputs in parse mode and preserved their
 token arrays. Only PHP tested parser acceptance in this comparison.
 `php-aebc56-laneg` confirmed rejection of a wrong token, a shifted end,
 a truncated run and a duplicate replacing a setter capitalization.
+Lean reconstructs each probe in order and checks its mode, start and
+complete source. Intentional repeats include replacing a setter byte
+with itself. Spark job `php-aebc56-seq01` detected a substitution in
+each of the five groups that preserved both counts. It also rejected
+truncation and extra input. The parse flags come from PHP and Lean
+checks their totals per group.
 
 Spark job `php-aebc56-vis05` placed each visibility before a typed class
 property. Rust first read the entire name and looked up simple spellings.
