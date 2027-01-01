@@ -125,6 +125,28 @@ diagnostic returns and assume adequate machine stack and heap. Deep recursion
 can exhaust the native stack. The comparison with rustc 1.96.0 tests Rust 2024
 examples. Full grammar equivalence remains open.
 
+## Token trees
+
+[Delimiters.antt](specs/Delimiters.antt) specifies the successful delimiter
+structure of [rustc's token tree reader](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/lexer/tokentrees.rs#L14-L97).
+Each ordinary token becomes one leaf. An opening delimiter starts a nested
+forest and the corresponding closing delimiter ends it. The empty suffix
+represents EOF. A mismatched closer can trigger recovery in the compiler,
+but that recovery emits an error and does not give a clean parse.
+
+`Forest xs ys` consumes a prefix of `xs` leaving `ys`. The theorem `exact`
+proves that a flat stack scan accepts exactly the streams with a complete
+forest derivation. `sound` reconstructs a derivation and `complete` evaluates
+it, each for an arbitrary stack of enclosing delimiters. The Rattle helper
+`expected_close` checks its decision against the same delimiter symbols.
+
+Run `make -C rattle/rust delimiters` with the drivers built, `antt` and
+`antt-core` on PATH and `ANTT_STD` pointing to the pinned `antt/lib`.
+The comparison uses unexpanded macro invocations. It checks both drivers,
+rustc and AnTT proofs of acceptance or rejection on the projected tokens.
+The theorem starts after lexing. The connection to the compiler source
+and to Rattle's recursive group loop is tested on examples.
+
 ## Let expressions in conditions
 
 [Conditions.antt](specs/Conditions.antt) models the Rust 2024 placement of
