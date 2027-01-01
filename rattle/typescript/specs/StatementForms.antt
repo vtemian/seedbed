@@ -1,9 +1,21 @@
-from RattleGenerated.Prelude use ℕ, Bool, ◌≡◌, ◌↔◌, cond, eqb, false, length, ◌||◌, ◌&&◌
+from RattleGenerated.Prelude use ℕ, Bool, ◌⊎◌, ◌≤◌, ◌≡◌, ◌↔◌, cond, eqb, false, length, ◌||◌, ◌&&◌
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use last, issue
 
 from Rattle.seedbed_typescript.specs.TagError use report, depth
+
+abbrev pub Import : ℕ → Type 0
+Import k = (k ≡ 272) ⊎ (k ≡ 273)
+
+abbrev pub Export : ℕ → Type 0
+Export k = (k ≡ 271) ⊎ (k ≡ 278) ⊎ (k ≡ 279)
+
+abbrev pub Declaration : ℕ → Type 0
+Declaration k = (k ≡ 244) ⊎ (263 ≤ k × k ≤ 268) ⊎ Import k ⊎ Export k
+
+abbrev pub Statement : ℕ → Type 0
+Statement k = (242 ≤ k × k ≤ 260) ⊎ Declaration k
 
 abbrev pub unfinished : Parser → Bool
 unfinished a = eqb a.token.kind 3 && eqb a.token.code 1010

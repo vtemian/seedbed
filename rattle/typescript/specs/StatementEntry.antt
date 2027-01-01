@@ -7,22 +7,11 @@ from Rattle.seedbed_typescript.specs.Budget cap use Frame
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
 from Rattle.seedbed_typescript.specs.VariableRules cap use Head
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted, Declaration as PredictDecl
+pub from Rattle.seedbed_typescript.specs.StatementForms use Import, Export, Declaration, Statement
 from Rattle.seedbed_typescript.specs.JumpRules cap use jump, JumpKind, child, Jumps, VariableStatement
 
 abbrev pub control : ℕ → ℕ
 control k = cond (eqb k 101) 246 (cond (eqb k 92) 247 (cond (eqb k 117) 248 255))
-
-abbrev pub Import : ℕ → Type 0
-Import k = (k ≡ 272) ⊎ (k ≡ 273)
-
-abbrev pub Export : ℕ → Type 0
-Export k = (k ≡ 271) ⊎ (k ≡ 278) ⊎ (k ≡ 279)
-
-abbrev pub Declaration : ℕ → Type 0
-Declaration k = (k ≡ 244) ⊎ (263 ≤ k × k ≤ 268) ⊎ Import k ⊎ Export k
-
-abbrev pub Statement : ℕ → Type 0
-Statement k = (242 ≤ k × k ≤ 260) ⊎ Declaration k
 
 abbrev pub Invalid : ℕ → Type 0
 Invalid k =

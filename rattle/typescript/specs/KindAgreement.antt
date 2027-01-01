@@ -6,14 +6,15 @@ use Rattle.seedbed_typescript.specs.ChoiceRules as branches
 use Rattle.seedbed_typescript.specs.VariableRules as variables
 use Rattle.seedbed_typescript.specs.DispatchRules as dispatches
 use Rattle.seedbed_typescript.specs.StatementEntry as stmts
+use Rattle.seedbed_typescript.specs.StatementForms as forms
 use Rattle.seedbed_typescript.specs.TypeEntry as types
 use Rattle.seedbed_typescript.specs.Roots as roots
 use Rattle.seedbed_typescript.specs.MemberFields as members
 use Rattle.seedbed_typescript.specs.ObjectFields as objects
 use Rattle.seedbed_typescript.specs.TypeBodyFields as bodies
 
-pub statement : (cap k : ℕ) → ts.Statement k ↔ (stmts.Statement cap k ⊎ (k ≡ 283))
-statement cap k = grind
+pub statement : (k : ℕ) → ts.Statement k ↔ (forms.Statement k ⊎ (k ≡ 283))
+statement k = grind
 
 pub expression : (k : ℕ) →
     ts.Expression k ↔ (roots.Expression k ⊎ (k ≡ 231) ⊎ (k ≡ 233) ⊎ (k ≡ 283))
@@ -83,7 +84,7 @@ Declares cap p root =
     (variables.Head cap p × root ≡ 244) ⊎ (k ≡ 100 × root ≡ 263) ⊎ (k ≡ 86 × root ≡ 264) ⊎
     (k ≡ 120 × root ≡ 265) ⊎ (k ≡ 156 × root ≡ 266) ⊎ (k ≡ 94 × root ≡ 267) ⊎
     ((dispatches.ModuleKeyword cap k ⊎ k ≡ 162) × root ≡ 268) ⊎
-    (k ≡ 102 × stmts.Import cap root) ⊎ (k ≡ 95 × stmts.Export cap root)
+    (k ≡ 102 × forms.Import root) ⊎ (k ≡ 95 × forms.Export root)
 
 pub declaration : (cap : ℕ) (p : Parser) (root : ℕ) →
     ts.Declaration p.token.kind root ↔ Declares cap p root

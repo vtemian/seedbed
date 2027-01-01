@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use List, ℕ, length, Ok, ◌↔◌, ◌<◌, ◌�
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Tree use File as Valid
 from Rattle.seedbed_typescript.specs.File use StatementRoots, begin, next, Roots, rootAt, Output
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
 from Prim.Native.Nat use suc, ◌-◌
 from native.List use get_elem?, get_elem?-eq-get_or

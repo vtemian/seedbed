@@ -21,7 +21,8 @@ pub from Rattle.seedbed_typescript.specs.StatementForms use handler, iteration, 
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use More, Condition, left-error, tested, Flow, Header, Otherwise
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use OptionalSemi, Finish, Catch, unbound, bad-binding, bound
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use CaseError, InClause, Clause, Discriminant, Evaluated
-pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use control, Import, Export, Declaration, Statement, Invalid
+pub from Rattle.seedbed_typescript.specs.StatementForms use Import, Export, Declaration, Statement
+pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use control, Invalid
 pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ImportFollower, Restricted, Misplaced, misplaced, BodyError
 pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ListError, Start, Lead, Produces, NonEnum, Variables, Outcome
 pub from Rattle.seedbed_typescript.specs.JumpRules 256 use jump, JumpKind, JumpTail, HasOperand, Payload, Jump, operand-error, unfinished, standalone
