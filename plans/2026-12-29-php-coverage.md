@@ -28,7 +28,7 @@
 | Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
 | Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
 | Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | Open | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
-| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | Open | Rightmost qualifying start, misses, early exit, termination and token end bounds | 4,704 raw and 1,121 successful parse probes |
+| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | Open | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -121,8 +121,16 @@ for an ampersand. It selects the rightmost qualifying suffix. A matching
 `from` extends the token through the last letter. The enum and ampersand
 cases keep the original end. An enum name starting with `extends` or
 `implements`, ignoring ASCII case, leaves `enum` an ordinary identifier.
-The equivalence of this selection with comparing complete match lengths
-for competing enum rules remains to be proved.
+
+`Lookahead.longest_iff` characterizes the selected suffix and rule by
+the greatest end offset among all competing matches. The enum rule
+examines one name byte and the exceptions examine seven or ten bytes.
+A nonempty sequence of trivia can end only in whitespace or a slash.
+Consequently a later sequence cannot end inside either exception word
+or an ellipsis. For `yield from` the comparison includes one delimiter
+byte (the zero sentinel at EOF). The token excludes that byte.
+`Longest.read_eq` gives the returned kind and end for any maximal
+match. `no_candidate` accounts for searches without a match.
 
 On Spark, `php-aebc56-look03` compared the kind and exclusive end with
 PHP 8.5.3 on 4,704 inputs. Cases include every byte following `from`,

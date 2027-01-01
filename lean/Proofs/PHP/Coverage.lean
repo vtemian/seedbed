@@ -5,7 +5,7 @@ import Proofs.PHP.Names
 import Proofs.PHP.Projection
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
-import Spec.PHP.Full.Lookahead
+import Spec.PHP.Full.Longest
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -320,7 +320,10 @@ run_cmd do
       ``Spec.PHP.Full.Lookahead.miss_iff, ``Spec.PHP.Full.Lookahead.dead,
       ``Spec.PHP.Full.Lookahead.scan_eq, ``Spec.PHP.Full.Lookahead.find_iff,
       ``Spec.PHP.Full.Lookahead.absent_iff, ``Spec.PHP.Full.Lookahead.from_bounds,
-      ``Spec.PHP.Full.Lookahead.read_bound] do
+      ``Spec.PHP.Full.Lookahead.read_bound, ``Spec.PHP.Full.Lookahead.ends_later,
+      ``Spec.PHP.Full.Lookahead.longest, ``Spec.PHP.Full.Lookahead.longest_iff,
+      ``Spec.PHP.Full.Lookahead.no_candidate, ``Spec.PHP.Full.Lookahead.read_longest,
+      ``Spec.PHP.Full.Lookahead.Longest.read_eq] do
     checkProof decl
 
 end seedbed_php
