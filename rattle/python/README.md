@@ -287,6 +287,13 @@ from `__future__`. A second docstring, a relative import or a missing
 statement ends the prefix. The loop proof also covers resuming at any
 index and propagating the first invalid alias with its byte offset.
 
+[FutureFeature](specs/FutureFeature.antt) proves the same decision on the
+decoded tree. After an optional docstring, take the longest initial sequence
+of absolute future imports. The check rejects exactly when one of those
+imports names an unknown feature. The proof covers every starting position
+in the module body and in each import list. The [examples](specs/FutureFeatureExamples.antt)
+trace two renamed features after a text literal and after a bytes literal.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
