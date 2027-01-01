@@ -12,7 +12,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, close, Reset, scanned, ad
 use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.Atoms 256 as rule
 use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.Types 256 as ty
 
 ordinary : {xs : List ℕ} → ¬ (Classify xs 81)
 ordinary (hit spelling) = elim spelling [ ]

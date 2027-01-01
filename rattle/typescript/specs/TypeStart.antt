@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use Bool, true, Ok, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Types use Missing, MissingResult, EntryMode, enter
+from Rattle.seedbed_typescript.specs.Types 256 use Missing, MissingResult, EntryMode, enter
 from Rattle.seedbed_typescript.specs.Links use BaseType, type-syntax
 use Rattle.seedbed_typescript.specs.Unions 256 as joins
 pub from Rattle.seedbed_typescript.specs.TypeStartAt 256 use syntax-missing

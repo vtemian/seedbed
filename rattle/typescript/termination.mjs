@@ -36,7 +36,7 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Roots as expr',
   'use Rattle.seedbed_typescript.specs.Links as links',
   'use Rattle.seedbed_typescript.specs.AtomStart as atoms',
-  'use Rattle.seedbed_typescript.specs.Types as ty',
+  'use Rattle.seedbed_typescript.specs.Types 256 as ty',
   'use Rattle.seedbed_typescript.specs.Unions 256 as joins',
   'use Rattle.seedbed_typescript.specs.Signatures 256 as sigs',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
