@@ -36,10 +36,11 @@ Unicode normalization. Rust compares against one binding at a time
 without allocating. The selector grammar handles `*|` and `|` separately.
 
 Fold `attribute_step` from `CssAttribute::Start` over the tokens between
-the brackets. Check `attribute_complete` at the end. A bar immediately
-after a bare name stays ambiguous until the next significant token.
-`Bar` to `Value` recognizes `|=`. The transition from `Bar` to `After`
-requires resolution of the saved namespace prefix.
+the brackets. Check `attribute_complete` at the end. After a bare name
+and a bar, skip comments. Whitespace at this point is an error.
+An equals sign completes the `|=` matcher and moves `Bar` to `Value`.
+An identifier moves `Bar` to `After` and requires resolution of the
+saved namespace prefix.
 The transition proof covers all 11 states and 10 input classes.
 
 For namespace checking, start `CssAttributeCursor` with phase `Start`
