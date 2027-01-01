@@ -2,7 +2,9 @@ use super::{FileKind, SourceFile, SourceType, module_syntax, parse_source_file};
 use crate::check::directives::strict_parameter;
 use crate::check::flow::{check_control_flow, check_switch, check_throw};
 use crate::check::jump::duplicate_in_scope;
+use crate::check::object_check::private_name;
 use crate::check::operator::deletion;
+use crate::check::private_check::check_private_check;
 use crate::check::strict_names::{check_strict_names_in, strict_delete};
 use crate::parser::full::check_stack::{
     Cursor, Edge, Handle, Issue, Limit, Progress, Stack, View, earlier, walk,
@@ -61,6 +63,21 @@ fn strict_names(
     record(best, shared::STRICT_DELETE, name)
 }
 
+fn private_names(
+    src: &[u8],
+    file: &source_file::SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Option<Issue> {
+    let hits = check_private_check(src, file, node, info, path);
+    let key = private_name(file, info, path);
+    let best = record(None, shared::PRIVATE_RESERVED, hits.reserved);
+    let best = record(best, shared::PRIVATE_OUTSIDE, hits.outside);
+    let best = record(best, shared::PRIVATE_MISPLACED, hits.misplaced);
+    record(best, shared::OBJECT_PRIVATE, key)
+}
+
 struct Suite<'a> {
     src: &'a [u8],
     file: &'a SourceFile,
@@ -83,6 +100,8 @@ impl View for Suite<'_> {
         let syntax = record(control, shared::DIRECTIVE_PARAMETER, parameter);
         let names = strict_names(self.src, self.file, node, &info, path);
         let syntax = earlier(syntax, names);
+        let private = private_names(self.src, file, node, &info, path);
+        let syntax = earlier(syntax, private);
         let declaration = module_syntax::issue(file, node, &info);
         Progress {
             best: earlier(progress.best, earlier(syntax, declaration)),
@@ -233,6 +252,62 @@ mod tests {
         let grouped = "class C{#x;m(){delete (this?.a.#x)}}";
         assert_eq!(violation(direct, Js), (35, 22, 30));
         assert_eq!(violation(grouped, Jsx), (35, 23, 33));
+    }
+
+    #[test]
+    fn private_names_report_the_earliest_violation_then_the_lowest_priority() {
+        for (src, priority, start, stop) in [
+            ("class C{#constructor;}", 39, 8, 20),
+            ("class C{#\\u0063onstructor;}", 39, 8, 25),
+            ("o.#constructor", 39, 2, 14),
+            ("({#constructor:1})", 39, 2, 14),
+            ("o?.#x", 40, 3, 5),
+            ("o.#x;class C{#constructor;}", 40, 2, 4),
+            ("#x in o", 40, 0, 2),
+            ("class C{#x;m(){return #x;}}", 41, 22, 24),
+            ("class C{#x;m(){return o[#x]}}", 41, 24, 26),
+            ("class C{#x;m(){return (#x) in o}}", 41, 23, 25),
+            ("({#x:1})", 63, 2, 4),
+            ("delete o?.#x", 35, 7, 12),
+        ] {
+            for kind in [Js, Jsx, Cjs, Mjs] {
+                assert_eq!(violation(src, kind), (priority, start, stop), "{src}");
+            }
+        }
+        assert_eq!(violation("<A>{o?.#π}</A>", Jsx), (40, 7, 10));
+        assert!(matches!(
+            read(b"o.#x;}", Js, Script, 128, 128),
+            Err(Error::File(StageError::Parse(ParseError::SyntaxError {
+                offset: 5
+            })))
+        ));
+    }
+
+    #[test]
+    fn private_members_allow_direct_access_and_brand_checks() {
+        for src in [
+            "class C{#x;m(o){return #x in o}}",
+            "class C{m(o){return o?.#x} #\\u0078}",
+            "class C{#x;m(o){return ({[#x in o]:o?.#x,...o.#x})}}",
+        ] {
+            for kind in [Js, Jsx, Cjs, Mjs] {
+                assert!(
+                    read(src.as_bytes(), kind, Script, 128, 128).is_ok(),
+                    "{src}"
+                );
+            }
+        }
+        let src = b"class C{#x;m(o){return <A p={#x in o}>{o?.#x}</A>}}";
+        assert!(read(src, Jsx, Module, 128, 128).is_ok());
+        for kind in [full::FileKind::Ts, full::FileKind::Tsx] {
+            let Err(full::checked::Error::Violation(hit)) =
+                full::checked::read(b"o.#x", kind, 128, 128)
+            else {
+                panic!("expected the TypeScript private name restriction")
+            };
+            assert_eq!(hit.priority, 40);
+            assert_eq!((hit.span.start, hit.span.stop), (2, 4));
+        }
     }
 
     #[test]

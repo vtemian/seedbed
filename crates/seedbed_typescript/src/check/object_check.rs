@@ -199,7 +199,7 @@ fn key_owner(file: &SourceFile, path: &Stack) -> Option<Tag> {
     None
 }
 
-fn private_name(file: &SourceFile, info: &Header, path: &Stack) -> Option<Span> {
+pub(crate) fn private_name(file: &SourceFile, info: &Header, path: &Stack) -> Option<Span> {
     if matches!(info.tag, Tag::PrivateIdentifier) && key_owner(file, path).is_some() {
         return Some(info.span);
     }

@@ -1,6 +1,7 @@
 import Proofs.TypeScript.JavaScript.ModuleSyntax
 import Spec.TypeScript.JavaScript.DirectiveExamples
 import Spec.TypeScript.JavaScript.FlowExamples
+import Spec.TypeScript.JavaScript.PrivateExamples
 import Spec.TypeScript.JavaScript.StrictExamples
 open Aeneas Aeneas.Std Result
 
@@ -163,6 +164,35 @@ private theorem strict_names_spec {src : Slice U8} {x : source.SourceFile} {h : 
   rw [JavaScript.Checks.strictIssues, Full.firstIssue_append, single]
   exact recorded
 
+open parser.full.checked in
+private theorem private_names_spec {src : Slice U8} {x : source_file.SourceFile} {h : Handle}
+    {n : Full.Node} (all : Complete (specSource src) x)
+    (node : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (projection (specSource src) x).Path s fs)
+    (e : Full.CheckEnv) (bytes : e.src = specSource src) :
+    private_names src x h info s ⦃ r => BestRel r
+      (Full.firstIssue (JavaScript.Checks.privateNames.filterMap
+        (Full.SyntaxCheck.issue e ⟨n, Full.CheckCursor.path fs⟩))) ⦄ := by
+  rw [private_names]
+  apply WP.spec_bind (check.private_check.check_private_check_using src all node hdr path e bytes)
+  intro hits seen
+  apply WP.spec_bind (check.object_check.private_name_spec all hdr path e)
+  intro key found
+  let v : Full.Visit := ⟨n, Full.CheckCursor.path fs⟩
+  have reserved := @shared_slot e v PRIVATE_RESERVED _ _ hits.reserved
+    Full.ContextCheck.reserved_index (by unfold PRIVATE_RESERVED; rfl)
+    (congrArg Full.PrivateCheck.Result.reserved seen)
+  have outside := @shared_slot e v PRIVATE_OUTSIDE _ _ hits.outside
+    Full.ContextCheck.outside_index (by unfold PRIVATE_OUTSIDE; rfl)
+    (congrArg Full.PrivateCheck.Result.outside seen)
+  have misplaced := @shared_slot e v PRIVATE_MISPLACED _ _ hits.misplaced
+    Full.ContextCheck.misplaced_index (by unfold PRIVATE_MISPLACED; rfl)
+    (congrArg Full.PrivateCheck.Result.misplaced seen)
+  have object := @shared_slot e v OBJECT_PRIVATE _ _ key
+    Full.Objects.private_index (by unfold OBJECT_PRIVATE; rfl) found
+  exact shared_result (reserved.append (outside.append (misplaced.append object)))
+
 private def ops (src : Slice U8) (x : source.SourceFile) : Operations :=
   ⟨Seedbed_typescriptParserFullCheck_stackView.next ⟨src, x⟩,
    Seedbed_typescriptParserFullCheck_stackView.visit ⟨src, x⟩⟩
@@ -221,9 +251,13 @@ private theorem sound {src : Slice U8} {x : source.SourceFile}
     intro names strictHit
     apply WP.spec_bind (earlier_for_spec withParameter strictHit)
     intro afterStrict withNames
+    apply WP.spec_bind (private_names_spec all node hdr path e bytes)
+    intro fields fieldHit
+    apply WP.spec_bind (earlier_for_spec withNames fieldHit)
+    intro afterFields withFields
     apply WP.spec_bind (module_syntax.issue_spec all node hdr (Full.CheckCursor.path fs))
     intro decl second
-    apply WP.spec_bind (earlier_for_spec withNames second)
+    apply WP.spec_bind (earlier_for_spec withFields second)
     intro candidate joint
     apply WP.spec_bind (earlier_for_spec best joint)
     intro r win
