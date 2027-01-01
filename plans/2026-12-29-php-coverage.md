@@ -31,6 +31,7 @@
 | Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | `lookahead::advance` | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
 | Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
+| Script punctuation | [Fixed spellings and single ampersand resolution](../lean/Spec/PHP/Full/Punctuation.lean) | Open | Longest spelling, exact misses, width and progress in Lean | 8,802 punctuation tokens and 450 competing tokens |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -194,6 +195,16 @@ Spark job `php-aebc56-ctx02`, Rust and Lean matched 374,971 raw tokens
 across ten groups. PHP preserved the token arrays for the 263,367
 accepted inputs. Job `php-aebc56-ctxneg` caught a duplicate replacing
 a nullsafe property case and a one-byte error in an absolute name end.
+
+`make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
+the attribute prefix and each two-byte prefix of a three-byte operator.
+Each stem ends at EOF or precedes each of the 256 bytes. Spark job
+`php-aebc56-op02` matched 8,802 raw punctuation tokens with Lean.
+Eight of these short fragments parsed. Another 450 inputs start with
+a comment, close tag, variable or floating literal. The driver checks
+those kinds and ends separately. The scanner must dispatch those cases
+and longer competitors such as casts and heredoc headers before falling
+back to fixed punctuation. Resolve `&` only after excluding `&&` and `&=`.
 
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early

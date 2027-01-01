@@ -10,6 +10,7 @@ import Proofs.PHP.Words
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
+import Spec.PHP.Full.Punctuation
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -414,7 +415,12 @@ run_cmd do
       ``Spec.PHP.Full.Lookahead.Longest.read_eq, ``Spec.PHP.Full.Visibility.read_eq,
       ``Spec.PHP.Full.Visibility.bounds, ``Spec.PHP.Full.Word.read_iff,
       ``Spec.PHP.Full.Word.finish_bounds, ``Spec.PHP.Full.Word.classify_bounds,
-      ``Spec.PHP.Full.Word.progress, ``word.read_word_progress] do
+      ``Spec.PHP.Full.Word.progress, ``word.read_word_progress,
+      ``Spec.PHP.Full.Punctuation.inventory, ``Spec.PHP.Full.Punctuation.lookup_iff,
+      ``Spec.PHP.Full.Punctuation.Match.bounds, ``Spec.PHP.Full.Punctuation.atWidth_iff,
+      ``Spec.PHP.Full.Punctuation.best_iff, ``Spec.PHP.Full.Punctuation.longest_iff,
+      ``Spec.PHP.Full.Punctuation.miss_iff, ``Spec.PHP.Full.Punctuation.read_iff,
+      ``Spec.PHP.Full.Punctuation.progress] do
     checkProof decl
 
 end seedbed_php
