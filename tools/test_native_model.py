@@ -981,7 +981,32 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(2, invariants.count("WalkFuture"))
         args = "now.source.now now.args.name now.pos now.text"
         self.assertIn(f"future_buffer.Walk {args} ×\n      WalkName {args};", invariants)
+        aliases = "now.source.now now.arena.now now.names now.offset"
+        self.assertIn(f"future_imports.Names {aliases} ×\n      WalkAliases {aliases};", invariants)
+        statements = "now.source.now now.arena.now now.body now.args.from now.index now.more"
+        self.assertIn(f"future_imports.Body {statements} ×\n      WalkFuture {statements};", invariants)
         proof = self.lib.read_text()
+        for function, index, walk, action, failure, clause, call in (
+            ("check_aliases", "offset", "aliases", "skip", "check_alias", "names", "check_alias"),
+            ("scan_future_imports", "more", "scan_future", "missing", "more", "future", "future_import_step-more"),
+        ):
+            for role, step in (("init", "begin"), ("preserved", "more")):
+                head = f"\ncheck-{function}-loop-{index}-{role} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                native, linked = body.split(f"{step}_{walk} known.args.source.now")
+                if role == "preserved":
+                    self.assertIn(f"known.loop-{index}.invariant.0", native)
+                    self.assertIn("future_imports.advance", native)
+                    self.assertIn(f"future_imports.{action}", native)
+                    self.assertIn(f"known.loop-{index}.invariant.1", linked)
+                    self.assertIn(f"way.{call}.ensures.model", linked)
+            for branch in (f"-in_err-{failure}", ""):
+                for label, slot in ((clause, 0), ("model", 1)):
+                    head = f"\ncheck-{function}-returns{branch}-clause-{label} known ="
+                    self.assertEqual(1, proof.count(head))
+                    body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                    self.assertIn(f"known.loop-{index}.invariant.{slot}", body)
         for role, step in (("init", "begin"), ("preserved", "more")):
             head = f"\ncheck-future_name-loop-pos-{role} known ="
             self.assertEqual(1, proof.count(head))

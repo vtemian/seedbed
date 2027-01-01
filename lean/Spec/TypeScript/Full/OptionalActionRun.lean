@@ -49,7 +49,7 @@ def optionalName (src : Read.Input) (ctx : Context) (call : Call Value) (pos : N
     if (if first then propertyWord t else propertyWord t || t.kind == .eof) then
       match cutReply pos (call .property_access ctx pos) with
       | .fail why => .fail why
-      | .hit n stop tr => if n.kind = .privateIdentifier then .fail (.syntaxError pos)
+      | .hit n stop tr => if n.kind = .privateIdentifier ∧ src.language.typed then .fail (.syntaxError pos)
         else .hit (.property n) stop tr
     else .fail (.syntaxError t.span.start)
 
@@ -108,7 +108,7 @@ theorem eval_genericCall (required : Bool) :
       cases optionalArgs src ctx call q true <;> rfl
 
 theorem eval_optionalName (first : Bool) :
-    Doc.eval src.entry src.bytes call ctx pos (chainProperty (r := r) first) =
+    Doc.eval src.entry src.bytes call ctx pos (chainProperty (r := r) first src.language.typed) =
       optionalName src ctx call pos first := by
   cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => cases first <;> simp [chainProperty, requiredProperty, Doc.eval, optionalName, hs]
@@ -118,13 +118,13 @@ theorem eval_optionalName (first : Bool) :
       · simp [chainProperty, requiredProperty, Doc.eval, optionalName, hs, ok, Derivation.append]
         cases call .property_access ctx pos with
         | fail why => cases why <;> rfl
-        | hit n => by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
+        | hit n => cases src.language.typed <;> by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
       · simp [chainProperty, requiredProperty, Doc.eval, optionalName, hs, ok]
     · by_cases ok : propertyWord t = true
       · simp [chainProperty, Doc.eval, optionalName, hs, ok, Derivation.append]
         cases call .property_access ctx pos with
         | fail why => cases why <;> rfl
-        | hit n => by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
+        | hit n => cases src.language.typed <;> by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
       · simp [chainProperty, Doc.eval, optionalName, hs, ok]
 
 end Spec.TypeScript.Full

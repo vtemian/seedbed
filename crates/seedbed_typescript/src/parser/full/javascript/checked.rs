@@ -2,7 +2,8 @@ use super::{FileKind, SourceFile, SourceType, module_syntax, parse_source_file};
 use crate::check::directives::strict_parameter;
 use crate::check::flow::{check_control_flow, check_switch, check_throw};
 use crate::check::jump::duplicate_in_scope;
-use crate::check::strict_names::check_strict_names_in;
+use crate::check::operator::deletion;
+use crate::check::strict_names::{check_strict_names_in, strict_delete};
 use crate::parser::full::check_stack::{
     Cursor, Edge, Handle, Issue, Limit, Progress, Stack, View, earlier, walk,
 };
@@ -52,9 +53,12 @@ fn strict_names(
 ) -> Option<Issue> {
     let context = (path, is_module(file.source_type()));
     let hits = check_strict_names_in(src, &file.storage, node, info, context);
+    let private = deletion(src, &file.storage, (node, info.tag), path, true);
     let best = record(None, shared::STRICT_RESTRICTED, hits.restricted);
     let best = record(best, shared::STRICT_WITH, hits.with_statement);
-    record(best, shared::STRICT_DELETE, hits.delete_identifier)
+    let best = record(best, shared::OPERATOR_DELETE_PRIVATE, private);
+    let name = strict_delete(src, &file.storage, node, info, context);
+    record(best, shared::STRICT_DELETE, name)
 }
 
 struct Suite<'a> {
@@ -178,6 +182,57 @@ mod tests {
             assert!(read(src.as_bytes(), Mjs, Script, 128, 128).is_ok());
         }
         assert!(read(b"<A eval={o.arguments}/>", Jsx, Module, 128, 128).is_ok());
+    }
+
+    #[test]
+    fn deletion_looks_through_parentheses_in_strict_code() {
+        assert_eq!(violation("delete (((x)))", Mjs), (6, 10, 11));
+        assert_eq!(violation("'use strict';delete ((π))", Cjs), (6, 22, 24));
+        assert_eq!(violation("<A>{delete (x)}</A>", Jsx), (6, 12, 13));
+        assert!(read(b"delete (((x)))", Cjs, Module, 128, 128).is_ok());
+        for src in ["delete ((x,y))", "delete (x?.a);delete (x).a"] {
+            assert!(read(src.as_bytes(), Js, Module, 128, 128).is_ok());
+        }
+        for kind in [full::FileKind::Ts, full::FileKind::Tsx] {
+            let Err(full::checked::Error::Violation(hit)) =
+                full::checked::read(b"delete (((x)))", kind, 128, 128)
+            else {
+                panic!("expected the TypeScript operand restriction")
+            };
+            assert_eq!(hit.priority, 34);
+            assert_eq!((hit.span.start, hit.span.stop), (10, 11));
+        }
+    }
+
+    #[test]
+    fn deletion_of_a_private_field_marks_only_the_final_access() {
+        for (src, start, stop) in [
+            ("class C{#x;m(){delete this.#x}}", 22, 29),
+            ("class C{#x;m(){delete ((this.#x))}}", 24, 31),
+            ("class C{#x;m(o){delete (o.#x)}}", 24, 28),
+        ] {
+            for kind in [Js, Jsx, Mjs, Cjs] {
+                assert_eq!(violation(src, kind), (35, start, stop), "{src}");
+            }
+        }
+        let src = b"class C{#x;m(){delete this.#x.a}}";
+        assert!(read(src, Js, Script, 128, 128).is_ok());
+    }
+
+    #[test]
+    fn optional_private_reads_and_calls_parse_before_deletion_checks() {
+        for (src, kind) in [
+            ("class C{#x;m(o){return o?.#x()}}", Mjs),
+            ("class C{#x;m(o){return o?.a. /*x*/ #x}}", Cjs),
+            ("class C{#x;m(o){return <A>{o?.#x}</A>}}", Jsx),
+            ("class C{#x;m(){delete this?.#x.a}}", Js),
+        ] {
+            assert!(read(src.as_bytes(), kind, Script, 128, 128).is_ok());
+        }
+        let direct = "class C{#x;m(){delete this?.#x}}";
+        let grouped = "class C{#x;m(){delete (this?.a.#x)}}";
+        assert_eq!(violation(direct, Js), (35, 22, 30));
+        assert_eq!(violation(grouped, Jsx), (35, 23, 33));
     }
 
     #[test]
