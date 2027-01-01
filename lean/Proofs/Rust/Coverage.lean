@@ -3,6 +3,7 @@ import Proofs.Rust.Character
 import Proofs.Rust.Collect
 import Proofs.Rust.Cursor
 import Proofs.Rust.Function
+import Proofs.Rust.Identifier
 import Proofs.Rust.Initial
 import Proofs.Rust.Input
 import Proofs.Rust.Line
@@ -320,6 +321,26 @@ theorem coverage.xid_continue : ∀ (code : U32),
     unicode.tables.xid_continue code ⦃ r => r = Spec.Rust.xidContinue code.val ⦄ :=
   @unicode.tables.xid_continue_spec
 
+theorem coverage.unicode_step : ∀ (src : Slice U8) (pos : Usize) (first : Bool),
+    word.unicode_step src pos first ⦃ r =>
+      r.map (·.val) = Spec.Rust.xidStep (specSource src) pos.val first ⦄ :=
+  @word.unicode_step_spec
+
+theorem coverage.identifier_step : ∀ (src : Slice U8) (pos : Usize) (first : Bool),
+    word.identifier_step src pos first ⦃ r =>
+      r.map (·.val) = Spec.Rust.identifierStep (specSource src) pos.val first ⦄ :=
+  @word.identifier_step_spec
+
+theorem coverage.identifier_or_keyword_end_loop : ∀ (first : Bool) (src : Slice U8) (pos : Usize),
+    word.identifier_or_keyword_end_loop first src pos ⦃ r =>
+      r.val = Spec.Rust.identifierEnd (specSource src) pos.val first ⦄ :=
+  @word.identifier_or_keyword_end_loop_spec
+
+theorem coverage.identifier_or_keyword_end : ∀ (src : Slice U8) (pos : Usize),
+    word.identifier_or_keyword_end src pos ⦃ r =>
+      r.val = Spec.Rust.identifierOrKeywordEnd (specSource src) pos.val ⦄ :=
+  @word.identifier_or_keyword_end_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -330,6 +351,12 @@ structure Evidence where
   spec : Lean.Name
   correspondence : Option Correspondence
   tests : List String
+
+def identifierWords : List Evidence :=
+  ["IDENTIFIER_OR_KEYWORD.1", "IDENTIFIER_OR_KEYWORD.g1.1", "IDENTIFIER_OR_KEYWORD.g1.2"].map
+    fun key => ⟨key, ``Spec.Rust.identifierOrKeywordEnd,
+      some ⟨``word.identifier_or_keyword_end, `Proofs.Rust.Identifier, ``coverage.identifier_or_keyword_end⟩,
+      ["word::tests::maximal_identifier_or_keyword"]⟩
 
 def delimiters : List Evidence :=
   ["PUNCTUATION.31", "PUNCTUATION.32", "PUNCTUATION.46", "PUNCTUATION.47",
@@ -549,8 +576,17 @@ def evidence : List Evidence := [
     ["unicode::tests::unicode_properties"]⟩,
   ⟨"XID_Continue.1", ``Spec.Rust.xidContinue,
     some ⟨``unicode.tables.xid_continue, `Proofs.Rust.Unicode, ``coverage.xid_continue⟩,
-    ["unicode::tests::unicode_properties"]⟩
-] ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
+    ["unicode::tests::unicode_properties"]⟩,
+  ⟨"helper.unicode_step", ``Spec.Rust.xidStep,
+    some ⟨``word.unicode_step, `Proofs.Rust.Identifier, ``coverage.unicode_step⟩,
+    ["word::tests::identifier_positions_for_every_scalar"]⟩,
+  ⟨"helper.identifier_step", ``Spec.Rust.identifierStep,
+    some ⟨``word.identifier_step, `Proofs.Rust.Identifier, ``coverage.identifier_step⟩,
+    ["word::tests::identifier_positions_for_every_scalar"]⟩,
+  ⟨"helper.identifier_or_keyword_end_loop", ``Spec.Rust.identifierEnd,
+    some ⟨``word.identifier_or_keyword_end_loop, `Proofs.Rust.Identifier,
+      ``coverage.identifier_or_keyword_end_loop⟩, ["word::tests::maximal_identifier_or_keyword"]⟩
+] ++ identifierWords ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,

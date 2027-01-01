@@ -35,7 +35,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 .PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
-.PHONY: rust-evidence rust-coverage rust-initial rust-limits rust-generate
+.PHONY: rust-evidence rust-coverage rust-initial rust-limits rust-words rust-generate
 .PHONY: css-generate translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
 .PHONY: php-inventory php-reference php-comments php-names php-keywords php-generate php-grammar
 .PHONY: php-lookahead
@@ -430,6 +430,11 @@ rust-limits: toolchain tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Function
 	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/rust/limits.py
 
+rust-words: toolchain tools
+	cargo build --locked --quiet -p seedbed_rust --example rust_words
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Identifier
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/rust/words.py
+
 rust-inventory:
 	$(PYTHON) tools/rust/reference.py --write
 
@@ -468,7 +473,7 @@ define check_rust_translation
 	test -z "$$(git ls-files --others -- lean/SeedbedRust)"
 endef
 
-verify-rust-translation: rust-limits
+verify-rust-translation: rust-limits rust-words
 	$(check_rust_translation)
 	$(MAKE) translate-rust
 	$(check_rust_translation)
