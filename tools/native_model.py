@@ -4997,29 +4997,32 @@ def float_mark(target):
     module = "Rattle.seedbed_python.specs.FloatMark"
     file = target / "proofs/Invariants.antt"
     old = """parser-action-has_float_mark = record {
-  loop-index = λ _. Unit {0};"""
-    new = """parser-action-has_float_mark = record {
-  loop-index = λ now. TrackMark now.args.source.now now.args.start now.args.end now.index;"""
+  loop-index = λ now. numeric.Track now.args.source.now now.args.start now.args.end now.index;"""
+    new = old[:-1] + """ ×
+      TrackMark now.args.source.now now.args.start now.args.end now.index;"""
     file.write_text(f"from {module} use Track as TrackMark\n" + link.replace_once(file.read_text(), old, new))
     args = ("source.now", "start", "end")
     paths(target, "parser/action", "has_float_mark", "fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool",
           "FloatMark", "Mark", "mark_model", ("-then-byte-eq69",), args,
-          witnesses=("loop-index.index", "loop-index.invariant"))
+          witnesses=("loop-index.index", "loop-index.invariant.1"))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use initial, skip\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
-    for ending, proof in (
-        ("init", f"initial {inputs}"),
-        ("preserved", f"""skip {inputs} known.loop-index.index known.index.result
-    known.loop-index.invariant (grind default_tactic)"""),
-    ):
-        goal = f"parser-action-has_float_mark-loop-index-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof}
-"""
+    existing = "known.loop-index.invariant"
+    parts = {
+        "loop-index-init": f"initial {inputs}",
+        "loop-index-preserved": f"""skip {inputs} known.loop-index.index known.index.result
+      known.loop-index.invariant.1 (grind default_tactic)""",
+        "returns-then-byte-eq69-clause-exact": None,
+        "returns-clause-exact": None,
+    }
+    for role, extra in parts.items():
+        goal = f"parser-action-has_float_mark-{role} known =\n    "
+        body = text.split(goal, 1)[1].split("\n\n", 1)[0].rstrip()
+        native = body if role == "loop-index-init" else link.replace_once(body, existing, existing + ".0")
+        proof = f"({native},\n     {extra})" if extra else native
+        text = link.replace_once(text, goal + body, goal + proof)
     lib.write_text(text)
 
 
@@ -5880,9 +5883,8 @@ def openers(target):
     text = link.replace_once(inv.read_text(), "now.i ≤ length now.tokens.now;",
                              """now.i ≤ length now.tokens.now ×
       WalkWide now.tokens.now now.args.pos now.i;""")
-    text = link.replace_once(text, "get_elem? now.openers j ≡ some k → k ≤ j);",
-                             """get_elem? now.openers j ≡ some k → k ≤ j) ×
-      WalkOpeners now.tokens.now now.i now.top now.openers;""")
+    walk = "context.Walk now.tokens.now now.i now.top now.openers"
+    text = link.replace_once(text, walk + ";", walk + " ×\n      WalkOpeners now.tokens.now now.i now.top now.openers;")
     inv.write_text(f"from {module} use WalkWide, Walk as WalkOpeners\n" + text)
     xs = "known.args.tokens.now"
     track = "known.loop-i.i known.loop-i.invariant.1"
@@ -5900,7 +5902,7 @@ def openers(target):
           "Openers", "Wide", "wide_model", tuple(branch for branch in exits if branch), ("tokens.now", "pos"),
           evidence=exits)
     paths(target, "parser/string", "string_openers", "fn string_openers(tokens: &[Token]) -> Vec<usize>",
-          "Openers", "Openers", "openers_model", (), witnesses=("loop-i.i", "loop-i.top", "loop-i.invariant.3"))
+          "Openers", "Openers", "openers_model", (), witnesses=("loop-i.i", "loop-i.top", "loop-i.invariant.4"))
     paths(target, "parser/string", "prepare_format", "fn prepare_format(state: &mut Parser, pos: usize)",
           "Openers", "Prepared", "prepare_model", (), ("state.old", "pos", "state.new"), unit=True,
           evidence="""(elim known.after-if-is_empty.branch [
@@ -5912,9 +5914,6 @@ def openers(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs,
-                             "from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌\n"
-                             "from native.List use get_elem?, length, get_or-append\n"
-                             "from std.List use ◌∷◌, ◌++◌\n"
                              f"from {module} use begin_wide, more_wide, begin_openers, more_openers\n" + needs)
     for role, proof in (
         ("has_wide_format-loop-i-init", f"""(grind default_tactic,
@@ -5922,28 +5921,25 @@ def openers(target):
         ("has_wide_format-loop-i-preserved", f"""(grind default_tactic,
     more_wide {xs} known.args.pos {track} known.i.result known.element-tokens.value
         {seen} (grind default_tactic) (grind default_tactic))"""),
-        ("string_openers-loop-i-init", f"(grind, grind, grind, begin_openers {xs} _ (grind default_tactic))"),
-        ("string_openers-loop-i-preserved", f"""
-    let xs = known.loop-i.openers in
-    let t = known.loop-i.top in
-    let ys = known.borrow-push.new in
-    let grew : ys ≡ xs ++ [ t ] = grind default_tactic in
-    let kept : (j k : ℕ) → get_elem? ys j ≡ Some k → k ≤ j = λ j k found.
-        grind only (known.loop-i.invariant.0, known.loop-i.invariant.1, known.loop-i.invariant.2 j k,
-          grew, found, with_elements, get_elem?-eq-none ys {{n = j}}, get_elem?-eq-get_or ys 0 {{n = j}},
-          get_elem?-eq-get_or xs 0 {{n = j}}, get_or-append xs [ t ] 0 j) in
-    (grind with_elements, grind (with_elements, kept (t - 1) known.if-is_string_start.top), kept,
-    more_openers {xs} known.loop-i.i known.loop-i.top known.loop-i.openers known.loop-i.invariant.3
+    ):
+        goal = f"parser-string-{role}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+    for ending, proof in (
+        ("init", f"begin_openers {xs} _ (grind default_tactic)"),
+        ("preserved", f"""more_openers {xs} known.loop-i.i known.loop-i.top known.loop-i.openers known.loop-i.invariant.4
         known.i.result known.if-is_string_start.top known.borrow-push.new known.element-tokens.value {read}
         known.loop-i.invariant.0 (grind only (known.ranges.tokens-length, known.wide_words.address_space))
         grew known.i.is (elim known.if-is_string_start.branch [
           | inl way ↦ inl (grind default_tactic)
           | inr way ↦ inr (grind default_tactic, way.is_string_end.result, way.is_string_end.ensures.model,
-              grind with_elements, grind default_tactic) ]))"""),
+              grind with_elements, grind default_tactic) ])"""),
     ):
-        goal = f"parser-string-{role}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+        goal = f"parser-string-string_openers-loop-i-{ending} known =\n"
+        body = text.split(goal, 1)[1].split("\n\n", 1)[0]
+        if not body.endswith(")"):
+            raise SystemExit(f"expected a tuple for {goal}")
+        text = link.replace_once(text, goal + body, goal + body[:-1] + f",\n      {proof})")
     lib.write_text(text)
 
 
@@ -9023,21 +9019,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     check_public_contracts(target)
 
 
-def assemble(folder, result, target, *, keyword_table, select_sign):
-    keyword_table = keyword_table or select_sign
-    validate(folder, result)
-    for name in ("src", "tests", "examples", "specs", "proofs"):
-        shutil.copytree(link.RATTLE / name, target / name)
-    parts = library(result, target)
-    link.build_file(target, large=True)
-    types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
-    draft = result / "out/draft"
-    rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
-    specs = target / "specs"
-    (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
-    (_, _, labels), = native_cases.enums(types, rows)["TokenKind"]
-    (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
+def model_modules(specs, *, select_sign):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "ActionPlan", "CompoundActions", "SpanActions", "ArgumentValues", "Collect", "Extend", "SlashArguments",
@@ -9106,6 +9088,33 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     modules += ("UnicodeTable", "UnicodeMove", "UnicodeName")
     if select_sign:
         modules += ("SignChoice",)
+    exports = ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail",
+               "LambdaParts", "Guards", "ExpressionTable", "Cases", native_lists.MODULE,
+               "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls",
+               "ComparisonCalls", "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay",
+               "BinaryLevels", "RuleCalls")
+    for module in exports:
+        if (specs / f"{module}.antt").exists():
+            raise SystemExit(f"model would overwrite native specification {module}.antt")
+    return modules, exports
+
+
+def assemble(folder, result, target, *, keyword_table, select_sign):
+    keyword_table = keyword_table or select_sign
+    modules, exports = model_modules(link.RATTLE / "specs", select_sign=select_sign)
+    validate(folder, result)
+    for name in ("src", "tests", "examples", "specs", "proofs"):
+        shutil.copytree(link.RATTLE / name, target / name)
+    parts = library(result, target)
+    link.build_file(target, large=True)
+    types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
+    draft = result / "out/draft"
+    rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
+    specs = target / "specs"
+    (specs / "Projection.antt").write_text(native_types.projections(types, rows))
+    (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
+    (_, _, labels), = native_cases.enums(types, rows)["TokenKind"]
+    (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -9113,15 +9122,12 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     table.write_text(native_unicode.certificate(table.read_text(), (target / "src/check/unicode.rt").read_text(),
                                                 native_unicode.arrays(draft, parts)))
     root = specs / "Lib.antt"
-    imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
-                       "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
+    imports = "".join(f"pub mod {module}\n" for module in exports)
     root.write_text(imports + root.read_text())
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     lib.write_text(link.replace_once(lib.read_text(), needs, "from Rattle.seedbed_python.specs.ListEqual use"
-                                     " change_list\nfrom std.List use []\nfrom std.Path use refl, sym\n" + needs))
+                                     " change_list\n" + needs))
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
     memo_slots(target)

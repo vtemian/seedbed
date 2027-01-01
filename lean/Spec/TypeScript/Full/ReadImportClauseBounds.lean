@@ -20,16 +20,16 @@ private theorem tail_bounds {r : Rule} {α : Type} {a : Body r α} {x : α}
     (le : pos ≤ src.length)
     (hit : Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos a = .hit x stop tr) :
     pos ≤ stop ∧ stop ≤ src.length := by
-  rcases src with ⟨bytes, _ | entry⟩
-  · change Doc.eval none bytes (Read.run grammar ⟨bytes, none⟩ d) ctx pos a = _ at hit
-    rw [run_none, Doc.eval_plain] at hit
-    exact (eval_safe (run_safe grammar bytes d) a ctx pos le _ _ _ hit).bounds
-  · change Doc.eval (some entry) bytes (Read.run grammar ⟨bytes, some entry⟩ d) ctx pos a = _ at hit
+  rcases src with ⟨bytes, _ | entry, lang⟩
+  · change Doc.eval none bytes (Read.run grammar ⟨bytes, none, lang⟩ d) ctx pos a = _ at hit
+    rw [run_plain, Doc.eval_plain] at hit
+    exact (eval_safe (run_safe (JavaScript.grammar lang) bytes d) a ctx pos le _ _ _ hit).bounds
+  · change Doc.eval (some entry) bytes (Read.run grammar ⟨bytes, some entry, lang⟩ d) ctx pos a = _ at hit
     rw [run_some] at hit
-    have eq := Doc.eval_expand (Doc.run_expand grammar bytes d (some entry))
+    have eq := Doc.eval_expand (Doc.run_expand (JavaScript.specialize lang grammar) bytes d (some entry))
       (some entry) ctx pos a
     rw [hit, Doc.expand] at eq
-    exact (eval_safe (runFrom_safe grammar bytes d (some entry))
+    exact (eval_safe (runFrom_safe (JavaScript.grammar lang) bytes d (some entry))
       (a.inJSDoc (some entry)) ctx pos le _ _ _ eq).bounds
 
 private theorem after_token {r : Rule} {α : Type} {tail : Body r α} {k : TokenKind}

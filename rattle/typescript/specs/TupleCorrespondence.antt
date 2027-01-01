@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Ok, refl, ◌≡◌
+mod TupleCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, expect
+from Rattle.seedbed_typescript.specs.ListAgreement cap use tuple
+from Rattle.seedbed_typescript.specs.TupleProduction cap use Path, Member, begin, more, requests,
+    Match, rejected, stalled, stop, final, calls, site, ending
+use Rattle.seedbed_typescript.specs.TupleRules cap as local
+use Rattle.seedbed_typescript.specs.TupleMemberCorrespondence cap as member
+
+forward : {a p : Parser} → (d : local.TuplePrefix a p) →
+    (h : Path Member a p) × requests h ≡ local.TuplePrefixCalls d
+forward {a} {p} (local.tuple-open k skip) = (begin k ((advance {a = a} {b = p}).0 skip), refl)
+forward {p = q} (local.tuple-more {p} {x} pre n d sep lt) =
+    let l = forward pre in
+    let h = member.extract (site pre) d in
+    (more l.0 (λ stop. n ((tuple p).1 stop), h.0)
+        ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).0 sep) lt, rw (l.1, h.1) refl)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : local.Tuple m a b r) →
+    (h : Match m a b r) × calls h ≡ local.TupleCalls d
+extract (local.tuple-error {p} pre n d) =
+    let l = forward pre in
+    let h = member.extract (site pre) d in
+    (rejected l.0 (λ stop. n ((tuple p).1 stop), h.0), rw (l.1, h.1) refl)
+extract {b = b} (local.tuple-stalled {p} {x} pre n d sep le eq) =
+    let l = forward pre in
+    let h = member.extract (site pre) d in
+    (stalled l.0 (λ stop. n ((tuple p).1 stop), h.0)
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) le eq, rw (l.1, h.1) refl)
+extract {m} {b = b} {r} (local.tuple-end {p} pre k end) =
+    let l = forward pre in
+    (stop l.0 ((tuple p).0 k) ((ending {m = m} {p = p} {b = b} {r = r}).0 end), l.1)
+extract {m} {b = b} {r} (local.tuple-final {p} {x} pre n d last end) =
+    let l = forward pre in
+    let h = member.extract (site pre) d in
+    (final l.0 (λ stop. n ((tuple p).1 stop), h.0) last
+        ((ending {m = m} {p = x} {b = b} {r = r}).0 end), rw (l.1, h.1) refl)
+
+reverse : {a p : Parser} → (h : Path Member a p) →
+    (d : local.TuplePrefix a p) × local.TuplePrefixCalls d ≡ requests h
+reverse {a} {p} (begin k eq) = (local.tuple-open k ((advance {a = a} {b = p}).1 eq), refl)
+reverse {p = q} (more {p} {x} pre h sep lt) =
+    let l = reverse pre in
+    let d = member.restore (site l.0) h.1 in
+    (local.tuple-more l.0 (λ end. h.0 ((tuple p).0 end)) d.0
+        ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).1 sep) lt, rw (l.1, d.1) refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) →
+    (d : local.Tuple m a b r) × local.TupleCalls d ≡ calls h
+restore (rejected {p} pre h) =
+    let l = reverse pre in
+    let d = member.restore (site l.0) h.1 in
+    (local.tuple-error l.0 (λ end. h.0 ((tuple p).0 end)) d.0, rw (l.1, d.1) refl)
+restore {b = b} (stalled {p} {x} pre h sep le eq) =
+    let l = reverse pre in
+    let d = member.restore (site l.0) h.1 in
+    (local.tuple-stalled l.0 (λ end. h.0 ((tuple p).0 end)) d.0
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep) le eq, rw (l.1, d.1) refl)
+restore {m} {b = b} {r} (stop {p} pre k end) =
+    let l = reverse pre in
+    (local.tuple-end l.0 ((tuple p).1 k) ((ending {m = m} {p = p} {b = b} {r = r}).1 end), l.1)
+restore {m} {b = b} {r} (final {p} {x} pre h last end) =
+    let l = reverse pre in
+    let d = member.restore (site l.0) h.1 in
+    (local.tuple-final l.0 (λ end. h.0 ((tuple p).0 end)) d.0 last
+        ((ending {m = m} {p = x} {b = b} {r = r}).1 end), rw (l.1, d.1) refl)

@@ -1,0 +1,107 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, error-ParseError as Error, InvalidSyntax
+from Rattle.seedbed_python.specs.CheckResult use Out, Checked, combine, follow
+from Rattle.seedbed_python.specs.ParserInput use filtered, significant
+from RattleGenerated.Prelude use
+    List, Result, Ok, Err, Some, ℕ, refl, length, cond, ◌≡◌, ◌≤◌, ◌+◌, ◌↔◌, ◌⊎◌, inl, inr
+from native.List use drop, drop_of_length-le, get_elem?
+from std.List use [], ◌∷◌, filter_map
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub Verdict : Type 0 → Out → Type 0
+Verdict issue out = Checked issue out × ((e : Error) → out ≡ Err e → issue)
+
+pub chain : {p q : Type 0} {first next : Out} →
+    Verdict p first → Verdict q next → Verdict (p ⊎ q) (follow first next)
+chain {p = p} {q = q} {first = Ok tt} {next = next} h k =
+    (combine p q (Ok tt) next h.0 (λ _. k.0), λ e err. inr (k.1 e err))
+chain {p = p} {q = q} {first = Err e} {next = next} h k =
+    (combine p q (Err e) next h.0 (λ _. k.0), λ _ _. inl (h.1 e refl))
+
+pub transfer : (p q : Type 0) → (p ↔ q) → (out : Out) → Verdict q out → Verdict p out
+transfer p q eq out h =
+    (((λ ok issue. h.0.0.0 ok (eq.0 issue),
+       λ clear. h.0.0.1 (λ issue. clear (eq.1 issue))), h.0.1),
+     λ e bad. eq.1 (h.1 e bad))
+
+pub token_at : (ts : List Token) (i : ℕ) (t : Token) → get_elem? ts i ≡ Some t →
+    drop i ts ≡ t ∷ drop (suc i) ts
+token_at [] i t h = absurd (grind only h)
+token_at (x ∷ xs) zero t h = grind only h
+token_at (x ∷ xs) (suc i) t h = token_at xs i t h
+
+mod _ {A : Type 0} (advance : Token → A → Result A Error) where
+  abbrev pub step : Token → A → Result A Error
+  step t a = cond (significant t.kind) (advance t a) (Ok a)
+
+  mod _ (finish : A → Out) where
+    unfoldable pub scan : A → List Token → Out
+    scan a [] = finish a
+    scan a (t ∷ ts) = elim (advance t a) [
+      | Ok after ↦ scan after ts
+      | Err e ↦ Err e
+    ]
+
+    pub raw : (a : A) (t : Token) (ts : List Token) →
+        scan a (filtered (t ∷ ts)) ≡ elim (step t a) [
+          | Ok after ↦ scan after (filtered ts)
+          | Err e ↦ Err e ]
+    unfolding scan filter_map
+    raw a t ts = grind
+
+    mod _ (issue : A → List Token → Type 0)
+          (end : (a : A) → Verdict (issue a []) (finish a))
+          (next : (a b : A) (t : Token) (ts : List Token) → advance t a ≡ Ok b →
+              issue a (t ∷ ts) ↔ issue b ts)
+          (fail : (a : A) (t : Token) (ts : List Token) (e : Error) → advance t a ≡ Err e →
+              issue a (t ∷ ts) × ((i : ℕ) × e ≡ InvalidSyntax i)) where
+      pub verdict : (a : A) (xs : List Token) → Verdict (issue a xs) (scan a xs)
+      unfolding scan
+      verdict a [] = end a
+      verdict a (t ∷ ts) = cases (advance t a) refl (λ b. verdict b ts)
+        where
+          wanted : Out → Type 0
+          wanted = Verdict (issue a (t ∷ ts))
+
+          cases : (out : Result A Error) → advance t a ≡ out →
+              ((b : A) → Verdict (issue b ts) (scan b ts)) → wanted (scan a (t ∷ ts))
+          cases (Ok b) h ih =
+              let same : scan a (t ∷ ts) ≡ scan b ts = grind only h in
+              subst wanted (sym same)
+                (transfer (issue a (t ∷ ts)) (issue b ts) (next a b t ts h) (scan b ts) (ih b))
+          cases (Err e) h _ =
+              let bad = fail a t ts e h in
+              let same : scan a (t ∷ ts) ≡ Err (InvalidSyntax bad.1.0) = grind only (h, bad.1.1) in
+              subst wanted (sym same)
+                (((λ ok. absurd (grind only ok), λ clear. absurd (clear bad.0)), tt), λ _ _. bad.0)
+
+    mod _ (initial : A) (ts : List Token) where
+      abbrev pub run : Out
+      run = scan initial (filtered ts)
+
+      abbrev pub Walk : ℕ → A → Type 0
+      Walk i a = run ≡ scan a (filtered (drop i ts))
+
+      pub begin : Walk 0 initial
+      begin = refl
+
+      pub read : (i : ℕ) (a : A) (t : Token) → Walk i a → get_elem? ts i ≡ Some t →
+          run ≡ elim (step t a) [
+            | Ok after ↦ scan after (filtered (drop (suc i) ts))
+            | Err e ↦ Err e ]
+      read i a t h seen = h ∙ ap (λ xs. scan a (filtered xs)) (token_at ts i t seen)
+          ∙ raw a t (drop (suc i) ts)
+
+      pub more : (i : ℕ) (a : A) (t : Token) (j : ℕ) (after : A) →
+          Walk i a → get_elem? ts i ≡ Some t → step t a ≡ Ok after →
+          j ≡ i + 1 → Walk j after
+      more i a t j after h seen moved inc = grind only (read i a t h seen, moved, inc)
+
+      pub failed : (i : ℕ) (a : A) (t : Token) (e : Error) →
+          Walk i a → get_elem? ts i ≡ Some t → step t a ≡ Err e → Err e ≡ run
+      failed i a t e h seen bad = grind only (read i a t h seen, bad)
+
+      pub done : (i : ℕ) (a : A) → Walk i a → length ts ≤ i → finish a ≡ run
+      unfolding scan filter_map
+      done i a h exit = sym (h ∙ ap (λ xs. scan a (filtered xs)) (drop_of_length-le ts exit))

@@ -1,0 +1,70 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ControlActions use optionalSuite
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+
+pub data Form : Type 0 where
+    attempt : Form
+    handler : Form
+    starred : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.TryStmt) = Some attempt
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptBlock) = Some handler
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ExceptStarBlock) = Some starred
+form _ = None
+
+abbrev pub build : Form → List Token → Span → Tree Value → Value
+build attempt _ s (alt zero (seq (snoc (snoc (snoc (snoc nil (tok _)) (tok _)) (val (nodes b))) (val (nodes f))))) =
+    node (ast.tryStmt (children b) ast.nil ast.nil (children f) s)
+build attempt _ s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (nodes b))) (many hs)) o) f))) =
+    optionalSuite o (λ e. optionalSuite f (λ g.
+        node (ast.tryStmt (children b) (children (nodesOf hs)) (children e) (children g) s)))
+build attempt _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (nodes b))) (many hs)) o) f))) =
+    optionalSuite o (λ e. optionalSuite f (λ g.
+        node (ast.tryStarStmt (children b) (children (nodesOf hs)) (children e) (children g) s)))
+build handler _ s (alt zero (seq (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node e))) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler (ast.present e) None (children b) s)
+build handler xs s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node e))) (tok _)) (tok j)) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler (ast.present e) (Some (tokenSpan xs j)) (children b) s)
+build handler _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node e))) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler (ast.present e) None (children b) s)
+build handler _ s (alt (suc (suc (suc zero))) (seq (snoc (snoc (snoc nil (tok _)) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler ast.absent None (children b) s)
+build starred _ s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (node e))) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler (ast.present e) None (children b) s)
+build starred xs s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (node e))) (tok _)) (tok j)) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler (ast.present e) (Some (tokenSpan xs j)) (children b) s)
+build starred _ s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (node e))) (tok _)) (val (nodes b))))) =
+    node (ast.exceptHandler (ast.present e) None (children b) s)
+build _ _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f xs (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f xs (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

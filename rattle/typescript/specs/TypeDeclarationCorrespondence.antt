@@ -1,0 +1,72 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, inl, inr, refl, ◌≡◌
+mod TypeDeclarationCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use type-parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TypeDeclarationGrammar cap use Head, Match, missing-type-name, alias-line,
+    bad-type-name, bad-type-parameters, alias-equals, alias-value, alias-declaration, interface-bases,
+    interface-declaration, calls
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance, expect, semi
+from Rattle.seedbed_typescript.specs.MethodCorrespondence cap use generics
+use Rattle.seedbed_typescript.specs.TypeDeclarations cap as local
+use Rattle.seedbed_typescript.specs.HeritageCorrespondence cap as heritage
+use Rattle.seedbed_typescript.specs.TypeBodyCorrespondence cap as content
+
+abbrev header : (a p : Parser) → local.TypeHead a p → Head a p
+header _ _ d = (d.0, d.1, (d.2.1, d.2.2))
+
+abbrev rebuild : (a p : Parser) → (h : Head a p) → Run (type-parameters true h.0 p (Ok tt)) → local.TypeHead a p
+rebuild _ _ h d = (h.0, h.1, generics h.2 d)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : local.TypeDeclaration m a b r) →
+    (h : Match m a b r) × calls h ≡ local.TypeDeclarationCalls d
+extract {a = a} {b} (local.missing-type-name step eof code offset) =
+    (missing-type-name ((advance {a = a} {b = b}).0 step) eof code offset, refl)
+extract {a = a} {b} (local.alias-line k step more line eq) =
+    (alias-line k ((advance {a = a} {b = b}).0 step) more line eq, refl)
+extract (local.bad-type-name d) = (bad-type-name d, refl)
+extract (local.bad-type-parameters {p} name d) = (bad-type-parameters {p = p} name (d.1, d.2), refl)
+extract {a = a} {b} (local.alias-equals {p} {e = e} k d bad) =
+    (alias-equals {p = p} k (header a p d) ((expect {k = 64} {a = p} {b = b} {r = Err e}).0 bad), refl)
+extract {a = a} (local.alias-value {p} {q} k d eq bad) =
+    (alias-value {p = p} {q = q} k (header a p d) ((expect {k = 64} {a = p} {b = q} {r = Ok tt}).0 eq) bad, refl)
+extract {a = a} {r = r} (local.alias-declaration {p} {q} {x} {y} k d token value term eq) =
+    (alias-declaration {p = p} {q = q} {x = x} {y = y} k (header a p d)
+        ((expect {k = 64} {a = p} {b = q} {r = Ok tt}).0 token) value
+        ((semi {a = x} {b = y} {r = r}).0 term) eq, refl)
+extract {a = a} (local.interface-bases {p} k d bases) =
+    let l = heritage.extract bases in
+    (interface-bases k (header a p d) l.0, rw l.1 refl)
+extract {a = a} (local.interface-declaration {p} k d bases body eq) =
+    let l = heritage.extract bases in
+    let x = content.extract body in
+    (interface-declaration k (header a p d) l.0 x.0 eq, rw (l.1, x.1) refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) → Children (calls h) →
+    (d : local.TypeDeclaration m a b r) × local.TypeDeclarationCalls d ≡ calls h
+restore {a = a} {b} (missing-type-name step eof code offset) _ =
+    (local.missing-type-name ((advance {a = a} {b = b}).1 step) eof code offset, refl)
+restore {a = a} {b} (alias-line k step more line eq) _ =
+    (local.alias-line k ((advance {a = a} {b = b}).1 step) more line eq, refl)
+restore (bad-type-name h) _ = (local.bad-type-name h, refl)
+restore (bad-type-parameters {p} name h) kids =
+    (local.bad-type-parameters {p = p} name (generics h (kids _ refl)), refl)
+restore {a = a} {b} (alias-equals {p} {e = e} k h bad) kids =
+    (local.alias-equals {p = p} k (rebuild a p h (kids _ refl))
+        ((expect {k = 64} {a = p} {b = b} {r = Err e}).1 bad), refl)
+restore {a = a} (alias-value {p} {q} k h eq bad) kids =
+    (local.alias-value {p = p} {q = q} k (rebuild a p h (kids _ (inl refl)))
+        ((expect {k = 64} {a = p} {b = q} {r = Ok tt}).1 eq) bad, refl)
+restore {a = a} {r = r} (alias-declaration {p} {q} {x} {y} k h token value term eq) kids =
+    (local.alias-declaration {p = p} {q = q} {x = x} {y = y} k (rebuild a p h (kids _ (inl refl)))
+        ((expect {k = 64} {a = p} {b = q} {r = Ok tt}).1 token) value
+        ((semi {a = x} {b = y} {r = r}).1 term) eq, refl)
+restore {a = a} (interface-bases {p} k h bases) kids =
+    let l = heritage.replay bases (λ g n. kids g (inr n)) in
+    (local.interface-bases k (rebuild a p h (kids _ (inl refl))) l.0, rw l.1 refl)
+restore {a = a} (interface-declaration {p} k h bases body eq) kids =
+    let l = heritage.replay bases (λ g n. kids g (inr (inl n))) in
+    let x = content.restore body (λ g n. kids g (inr (inr n))) in
+    (local.interface-declaration k (rebuild a p h (kids _ (inl refl))) l.0 x.0 eq, rw (l.1, x.1) refl)

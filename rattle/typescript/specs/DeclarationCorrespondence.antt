@@ -10,6 +10,8 @@ from Rattle.seedbed_typescript.specs.DeclarationGrammar cap use Match, calls
 from Rattle.seedbed_typescript.specs.VariableDecision cap use head
 use Rattle.seedbed_typescript.specs.DeclarationGrammar cap as spec
 use Rattle.seedbed_typescript.specs.DispatchRules cap as local
+use Rattle.seedbed_typescript.specs.TypeDeclarationCorrespondence cap as types
+use Rattle.seedbed_typescript.specs.EnumCorrespondence cap as enums
 use Rattle.seedbed_typescript.specs.VariableStatement as variables
 use Rattle.seedbed_typescript.specs.VariableStatementAgreement cap as statement
 use Rattle.seedbed_typescript.specs.ModifiedVariable cap as modified
@@ -38,8 +40,10 @@ extract (local.decl-export {p} {f} _ k) = (spec.exported {p = p} {f = f} k, refl
 extract (local.decl-import {p} {f} _ k) = (spec.imported {p = p} {f = f} k, refl)
 extract (local.decl-function {p} {f} _ k) = (spec.routine {p = p} {f = f} k, refl)
 extract (local.decl-class {p} {f} _ k) = (spec.class-form {p = p} {f = f} k, refl)
-extract (local.decl-type {p} {f} _ k d) = (spec.typed {p = p} {f = f} k d, refl)
-extract (local.decl-enum {p} {f} _ k d) = (spec.enumeration {p = p} {f = f} k d, refl)
+extract (local.decl-type {p} {f} _ k d) =
+    let h = types.extract d in (spec.typed {p = p} {f = f} k h.0, rw h.1 refl)
+extract (local.decl-enum {p} {f} _ k d) =
+    let h = enums.extract d in (spec.enumeration {p = p} {f = f} k h.0, rw h.1 refl)
 extract (local.decl-module {p} {x} {f} _ h) =
     (spec.namespace {p = p} {x = x} {f = f} ((scope f p x).1 h), refl)
 extract {a} (local.missing-module {p} {b} {f} {e} _ kw tok plain brace err) =
@@ -62,10 +66,12 @@ replay (spec.routine {p} {f} k) kids =
     node (local.decl-function {p = p} {f = f} (project (kids _ (inl refl))) k) kids
 replay (spec.class-form {p} {f} k) kids =
     node (local.decl-class {p = p} {f = f} (project (kids _ (inl refl))) k) kids
-replay (spec.typed {p} {f} k d) kids =
-    node (local.decl-type {p = p} {f = f} (project (kids _ (inl refl))) k d) kids
-replay (spec.enumeration {p} {f} k d) kids =
-    node (local.decl-enum {p = p} {f = f} (project (kids _ (inl refl))) k d) kids
+replay (spec.typed {p} {f} k h) kids =
+    let d = types.restore h (λ g n. kids g (inr n)) in
+    node (local.decl-type {p = p} {f = f} (project (kids _ (inl refl))) k d.0) (rw d.1 kids)
+replay (spec.enumeration {p} {f} k h) kids =
+    let d = enums.restore h (λ g n. kids g (inr n)) in
+    node (local.decl-enum {p = p} {f = f} (project (kids _ (inl refl))) k d.0) (rw d.1 kids)
 replay (spec.namespace {p} {x} {f} h) kids =
     node (local.decl-module {p = p} {x = x} {f = f} (project (kids _ (inl refl))) ((scope f p x).0 h)) kids
 replay {a} (spec.unnamed {p} {b} {f} {e} kw tok plain brace err) kids =

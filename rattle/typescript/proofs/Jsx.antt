@@ -1,13 +1,14 @@
 from RattleGenerated.Prelude use refl, ◌≡◌, ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
-use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.Jsx 256 as rule
 use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
 use Rattle.seedbed_typescript.specs.JsxAgreement 256 as elements
 use Rattle.seedbed_typescript.specs.JsxLists 256 as lists
 use Rattle.seedbed_typescript.specs.JsxNames as names
 use Rattle.seedbed_typescript.specs.JsxContainers 256 as containers
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, Ok
 
@@ -521,6 +522,66 @@ parser-context-parse_jsx-returns-clause-derivation known =
         {y = known.borrow-children.new} known.prove-2 (grind) (grind)
         (links.kids-result known.children.ensures.derivation (grind) known.in_ok-children.is)
         (rule.closing {z = known.borrow-closing_name.new} {w = known.borrow-expect-3.new} (grind) (grind) (grind))
+
+pub parser-context-parse_jsx-returns-in_err-enter-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-enter-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-enter-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-enter-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-expect-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-expect-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-expect-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-expect-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-tag_name-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-tag_name-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-tag_name-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in-Err-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in-Err-clause-grammar-goal
+parser-context-parse_jsx-returns-in-Err-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in-Err-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in-Err-2-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in-Err-2-clause-grammar-goal
+parser-context-parse_jsx-returns-in-Err-2-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in-Err-2-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-expect-2-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-expect-2-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-expect-2-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-then-eat-clause-grammar :
+    needs.parser-context-parse_jsx-returns-then-eat-clause-grammar-goal
+parser-context-parse_jsx-returns-then-eat-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-then-eat-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-expect-3-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-expect-3-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-expect-3-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-expect-3-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-children-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-children-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-children-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-children-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-closing_name-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-closing_name-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-closing_name-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-closing_name-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-in_err-expect-4-clause-grammar :
+    needs.parser-context-parse_jsx-returns-in_err-expect-4-clause-grammar-goal
+parser-context-parse_jsx-returns-in_err-expect-4-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-in_err-expect-4-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-clause-grammar :
+    needs.parser-context-parse_jsx-returns-clause-grammar-goal
+parser-context-parse_jsx-returns-clause-grammar known =
+    checked-phrase.jsx (parser-context-parse_jsx-returns-clause-derivation known)
 
 pub parser-context-attributes-returns-clause-compiler :
     needs.parser-context-attributes-returns-clause-compiler-goal

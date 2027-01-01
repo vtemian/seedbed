@@ -1,0 +1,224 @@
+from Prim.Native.Nat use suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.GuardedRules as guarded
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LanguageStep as step
+use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NodeMeaning as store
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, token-Token as Token,
+    text-TextRange as Span, tree-NodeKind as Kind, TooDeep, TooLarge, Name, Star
+from Rattle.seedbed_python.specs.AstSpans use extra, extra_of_solid
+from Rattle.seedbed_python.specs.Grammar use of_fuel
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, choice, sequence
+from Rattle.seedbed_python.specs.PegRules use run
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_star_pattern
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, ℕ, refl, length, Bool, true, false, ⊤,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub child : Bool → guarded.Key
+child true = guarded.target
+child false = guarded.wildcard
+
+abbrev pub name : Bool → List Token → ℕ → Option Span
+name true xs p = Some (install.range xs (p + 1) (p + 2))
+name false _ _ = None
+
+abbrev pub kind : Bool → List Token → ℕ → Kind
+kind named xs p = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchStar (name named xs p))
+
+abbrev pub inner : Bool → List Token → ℕ → rt.tree-Node
+inner named xs p =
+    let m = install.range xs (p + 1) (p + 2) in
+    record { kind = guarded.kind (child named) m; range = m }
+
+abbrev pub after : Bool → Parser → ℕ → Parser
+after named old p =
+    let x = inner named old.tokens p in
+    record (install.tracked old x.kind) { arena = store.pushed old.arena x }
+
+abbrev pub Write : Bool → Parser → Parser → ℕ → Step → Type 0
+Write named old new p out =
+    let xs = old.tokens in
+    let n = length old.arena.nodes in
+    (n < 4294967296 → install.Finished (after named old p) new (kind named xs p)
+        (install.range xs p (p + 2)) (p + 2) out) ×
+    (4294967296 ≤ n → (new ≡ install.tracked old (inner named xs p).kind) × out ≡ Err TooLarge)
+
+mod _ (s : List ℕ) (xs : List Token) (p : ℕ) where
+  abbrev pub Accepts : Bool → Type 0
+  Accepts named = guarded.Accepts (child named) s xs (p + 1)
+
+  abbrev pub Select : (Bool → Type 0) → Type 0 → Type 0
+  Select write absent =
+      (Accepts true → write true) ×
+      (¬ Accepts true → (Accepts false → write false) × (¬ Accepts false → absent))
+
+abbrev pub Branch : Bool → List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Branch named s old new p d out =
+    let xs = old.tokens in
+    let absent = (new ≡ old) × out ≡ Ok None in
+    let accepts = Accepts s xs p named in
+    (¬ Has xs p Star → absent) ×
+    (Has xs p Star →
+      (d ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep (begin xs (p + 1)))) ×
+      (0 < d → (accepts → Write named old new p out) × (¬ accepts → absent)))
+
+abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Raw s old new p d out =
+    let xs = old.tokens in
+    let absent = (new ≡ old) × out ≡ Ok None in
+    (¬ Has xs p Star → absent) ×
+    (Has xs p Star →
+      (d ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep (begin xs (p + 1)))) ×
+      (0 < d → Select s xs p (λ named. Write named old new p out) absent))
+
+abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Checked s old new p d out =
+    (d ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep (begin old.tokens p))) ×
+    (0 < d → Raw s old new p (d - 1) out)
+
+mod _ (s : List ℕ) (xs : List Token) (p : ℕ) where
+  abbrev pub value : Bool → ast.Node
+  value named = ast.matchStar (name named xs p) (install.range xs p (p + 2))
+
+  solid : (named : Bool) → Accepts s xs p named →
+      extra xs p (p + 2) ≡ install.range xs p (p + 2)
+  solid named accepts = cases (get_elem? xs (p + 1)) refl
+    where
+      is_name : Has xs (p + 1) Name
+      is_name = grind only accepts
+
+      cases : (o : Option Token) → get_elem? xs (p + 1) ≡ o →
+          extra xs p (p + 2) ≡ install.range xs p (p + 2)
+      cases None gone = absurd (grind only (is_name, gone))
+      cases (Some t) seen = grind only (is_name, seen, extra_of_solid xs p (p + 1) t seen,
+          get_elem?-eq-none xs {n = p + 1})
+
+  pub generated : (n : ℕ) →
+      let out = language.parse s xs (suc (suc n)) r_star_pattern p in
+      (¬ Has xs p Star → out ≡ miss) ×
+      (Has xs p Star → Select s xs p
+        (λ named. out ≡ hit (ast.node (value named)) (p + 2)) (out ≡ miss))
+  unfolding eval choice sequence
+  generated n =
+      let call = step.step s xs (suc n) r_star_pattern p refl in
+      let target = guarded.generated s xs (p + 1) guarded.target n in
+      let wild = guarded.generated s xs (p + 1) guarded.wildcard n in
+      (λ absent. call ∙ (grind only absent),
+       λ star. (λ ok. call ∙ (grind only (star, target.0 ok, solid true ok)),
+         λ other. (λ ok. call ∙ (grind only (star, target.1 other, wild.0 ok, solid false ok)),
+          λ none. call ∙ (grind only (star, target.1 other, wild.1 none)))))
+
+mod _ (s : List ℕ) (old new : Parser) (p d : ℕ) where
+  abbrev xs : List Token
+  xs = old.tokens
+
+  abbrev pub Agrees : Step → Type 0
+  Agrees = result.NodeAgrees s old.tokens (actions.action s old.tokens) r_star_pattern p (d / 2) new.arena
+
+  abbrev pub Retained : Type 0
+  Retained = new.tokens ≡ old.tokens × new.memo ≡ old.memo × new.openers ≡ old.openers
+
+  pub sound : (out : Step) → Checked s old new p d out → Agrees out × Retained
+  unfolding run
+  sound out checked =
+      let read = generated s xs p 0 in
+      let depth : d ≡ 0 ⊎ 0 < d = grind in
+      elim depth [
+        | inl zero ↦ early (begin xs p) (grind only zero) (checked.0 zero)
+        | inr positive ↦
+            let raw = checked.1 positive in
+            let star : Has xs p Star ⊎ ¬ Has xs p Star = grind in
+            elim star [
+              | inr absent ↦ missed (raw.0 absent) (read.0 absent)
+              | inl has ↦
+                  let budget : d - 1 ≡ 0 ⊎ 0 < d - 1 = grind in
+                  elim budget [
+                    | inl short ↦ early (begin xs (p + 1)) (grind only short) ((raw.1 has).0 short)
+                    | inr enough ↦
+                        let picked = (raw.1 has).1 enough in
+                        let answer = read.1 has in
+                        elim (guarded.decide_guard s xs (p + 1) guarded.target) [
+                          | inl ok ↦ matched true (picked.0 ok) (answer.0 ok)
+                          | inr other ↦
+                              let rest = picked.1 other in
+                              let reply = answer.1 other in
+                              elim (guarded.decide_guard s xs (p + 1) guarded.wildcard) [
+                                | inl ok ↦ matched false (rest.0 ok) (reply.0 ok)
+                                | inr neither ↦ missed (rest.1 neither) (reply.1 neither)
+                              ]
+                        ]
+                  ]
+            ]
+      ]
+    where
+      early : (i : ℕ) → d / 2 ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep i) → Agrees out × Retained
+      early i zero h =
+          (subst Agrees (sym h.1) (ap (λ n. language.parse s xs n r_star_pattern p) zero), grind only h.0)
+
+      missed : (new ≡ old) × out ≡ Ok None → language.parse s xs 2 r_star_pattern p ≡ miss →
+          Agrees out × Retained
+      missed h eq = (subst Agrees (sym h.1)
+          (of_fuel s xs (actions.action s xs) 2 r_star_pattern p miss grind eq), grind only h.0)
+
+      matched : (named : Bool) → Write named old new p out →
+          language.parse s xs 2 r_star_pattern p ≡ hit (ast.node (value s xs p named)) (p + 2) →
+          Agrees out × Retained
+      matched named write eq =
+          let build = actions.action s xs in
+          let n = length old.arena.nodes in
+          let split : n < 4294967296 ⊎ 4294967296 ≤ n = grind in
+          let kept : Retained = grind only (write.0, write.1) in
+          elim split [
+            | inr full ↦
+                let h = write.1 full in
+                (subst Agrees (sym h.1) (inl (grind only (full, h.0))), kept)
+            | inl room ↦
+                let v = value s xs p named in
+                let parsed = of_fuel s xs build 2 r_star_pattern p (hit (ast.node v) (p + 2)) grind eq in
+                (store.confirms (after named old p) new (kind named xs p) (install.range xs p (p + 2))
+                   s build r_star_pattern p (p + 2) (d / 2) v out (write.0 room) (0, refl) parsed, kept)
+          ]
+
+abbrev pub pattern : rt.parser-dispatch-PatternRule2 → Bool
+pattern rt.parser-dispatch-PatternRule2.StarPattern = true
+pattern _ = false
+
+abbrev pub key : Rule → Bool
+key (rt.parser-dispatch-Rule.Pattern2 r) = pattern r
+key _ = false
+
+abbrev pub Routed : Bool → List ℕ → Parser → Parser → ℕ → ℕ → route.Out → Type 0
+Routed false _ _ _ _ _ _ = ⊤
+Routed true s old new p d out = elim (route.project out) [
+  | Some v ↦ Checked s old new p d v
+  | None ↦ ⊥
+]
+
+pub dispatch : (s : List ℕ) (old new : Parser) (p d : ℕ) (out : route.Out) →
+    Routed (key r_star_pattern) s old new p d out →
+    result.Agrees s old.tokens (actions.action s old.tokens) r_star_pattern p (d / 2) new.arena out
+dispatch s old new p d out routed = solve (route.project out) refl routed
+  where
+    agrees : route.Out → Type 0
+    agrees = result.Agrees s old.tokens (actions.action s old.tokens) r_star_pattern p (d / 2) new.arena
+
+    solve : (u : Option Step) → route.project out ≡ u → elim u [
+      | None ↦ ⊥
+      | Some step ↦ Checked s old new p d step
+    ] → agrees out
+    solve None _ bad = absurd bad
+    solve (Some v) seen h =
+        let eq : out ≡ result.wrap rt.parser-RuleValue.Node v = grind only seen in
+        subst agrees (sym eq) (sound s old new p d v h).0

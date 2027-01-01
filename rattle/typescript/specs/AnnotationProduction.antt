@@ -8,7 +8,10 @@ from Rattle.seedbed_typescript.specs.TypeEntry use EntryMode
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
 from Rattle.seedbed_typescript.specs.CompilerLookahead use AnnotationStart, Name
 from Rattle.seedbed_typescript.specs.Prediction use ContextName
-from Rattle.seedbed_typescript.specs.AtomDecision use peek, same
+from Rattle.seedbed_typescript.specs.AtomDecision use peek, same, look
+from Rattle.seedbed_typescript.specs.Movement use predict
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
 use Rattle.seedbed_typescript.specs.AnnotationRules as rules
 from Rattle.seedbed_typescript.specs.RuleBudget use bound, stable
 from Rattle.seedbed_typescript.specs.Replay use Clear
@@ -98,28 +101,37 @@ guard cap a answer =
               (peek a, (same {p = a}).1 refl, grind only (name, h))))
     ]
 
+abbrev pub after-is : Parser → Parser
+after-is a = next (leaf 80 a)
+
+pub keyword : {a q : Parser} → Head a → Emit 80 a q → q.token.kind ≡ 142
+keyword {a} {q} h tok =
+    let k = (look {p = a} {k = 142}).1 (grind only (h.2)) in
+    grind only (predict {p = a} {b = q} k tok.0)
+
+consumed : {a q x : Parser} → Emit 80 a q → Expect 142 q x (Ok tt) → x ≡ after-is a
+consumed {a} {q} tok kw =
+    grind only ((emission {k = 80} {a = a}).0 tok, (advance {a = q}).0 kw.1)
+
 pub data Returned (cap : ℕ) (a : Parser) : Parser → Step → Type 0 where
     other : {b : Parser} {r : Step} → ¬ (Head a) → EntryMode cap true a b r → Returned cap a b r
-    missing : {q b : Parser} {e : Diagnostic} → Head a → Emit 80 a q →
-        Expect 142 q b (Err e) → Returned cap a b (Err e)
-    rejected : {q x b : Parser} {e : Diagnostic} → Head a → Emit 80 a q →
-        Expect 142 q x (Ok tt) → EntryMode cap true x b (Err e) → Returned cap a b (Err e)
-    predicate : {q x y b : Parser} → Head a → Emit 80 a q → Expect 142 q x (Ok tt) →
-        EntryMode cap true x y (Ok tt) → b ≡ close (mark a) 183 y → Returned cap a b (Ok tt)
+    rejected : {b : Parser} {e : Diagnostic} → Head a →
+        EntryMode cap true (after-is a) b (Err e) → Returned cap a b (Err e)
+    predicate : {y b : Parser} → Head a → EntryMode cap true (after-is a) y (Ok tt) →
+        b ≡ close (mark a) 183 y → Returned cap a b (Ok tt)
 
 abbrev pub returns : {cap : ℕ} {a b : Parser} {r : Step} → Returned cap a b r → Calls
 returns {a = a} (other {b} {r} _ _) = one (typed true a b r)
-returns (missing _ _ _) = empty
-returns (rejected {x = x} {b} {e} _ _ _ _) = one (typed true x b (Err e))
-returns (predicate {x = x} {y} _ _ _ _ _) = one (typed true x y (Ok tt))
+returns {a = a} (rejected {b} {e} _ _) = one (typed true (after-is a) b (Err e))
+returns {a = a} (predicate {y} _ _ _) = one (typed true (after-is a) y (Ok tt))
 
 pub data Match (cap : ℕ) (mode returned : Bool) (a : Parser) : Parser → Step → Type 0 where
     omitted : {b : Parser} {r : Step} → ¬ (AnnotationStart a.token.kind) →
         b ≡ a → r ≡ Ok tt → Match cap mode returned a b r
     written : {q b : Parser} {r : Step} → returned ≡ false → AnnotationStart a.token.kind →
-        Skip a q → EntryMode cap mode q b r → Match cap mode returned a b r
+        q ≡ next a → EntryMode cap mode q b r → Match cap mode returned a b r
     signature : {q b : Parser} {r : Step} → returned ≡ true → AnnotationStart a.token.kind →
-        Skip a q → Returned cap q b r → Match cap mode returned a b r
+        q ≡ next a → Returned cap q b r → Match cap mode returned a b r
 
 abbrev pub calls : {cap : ℕ} {mode returned : Bool} {a b : Parser} {r : Step} →
     Match cap mode returned a b r → Calls
@@ -132,19 +144,28 @@ pub extract : {cap : ℕ} {a b : Parser} {r : Step} → (d : rules.Return cap a 
 extract {cap} {a} (rules.ordinary plain t) =
     (other (λ h. absurd (grind only (((guard cap a false).0 plain).1 h))) t, refl)
 extract {cap} {a} (rules.missing-is {q} hit tok bad) =
-    (missing {q = q} (((guard cap a true).0 hit).0 refl) tok bad, refl)
+    absurd (bad.0 (keyword {a = a} {q = q} (((guard cap a true).0 hit).0 refl) tok))
 extract {cap} {a} (rules.rejected-type {q} {x} hit tok kw bad) =
-    (rejected {q = q} {x = x} (((guard cap a true).0 hit).0 refl) tok kw bad, refl)
+    let eq = consumed {a = a} {q = q} {x = x} tok kw in
+    (rejected (((guard cap a true).0 hit).0 refl) (rw (← eq) bad), rw (← eq) refl)
 extract {cap} {a} (rules.predicate {q} {x} {y} hit tok kw ty end) =
-    (predicate {q = q} {x = x} {y = y} (((guard cap a true).0 hit).0 refl) tok kw ty end, refl)
+    let eq = consumed {a = a} {q = q} {x = x} tok kw in
+    (predicate {y = y} (((guard cap a true).0 hit).0 refl) (rw (← eq) ty) end, rw (← eq) refl)
+
+consume : {a : Parser} → Head a → Emit 80 a (leaf 80 a) × Expect 142 (leaf 80 a) (after-is a) (Ok tt)
+consume {a} hit =
+    let tok = (emission {k = 80} {a = a} {b = leaf 80 a}).1 refl in
+    (tok, (keyword {a = a} {q = leaf 80 a} hit tok, (advance {a = leaf 80 a} {b = after-is a}).1 refl))
 
 pub rebuild : {cap : ℕ} {a b : Parser} {r : Step} → (h : Returned cap a b r) →
     (d : rules.Return cap a b r) × rules.ReturnCalls cap d ≡ returns h
 rebuild {cap} {a} (other plain t) =
     (rules.ordinary ((guard cap a false).1 (grind only (plain))) t, refl)
-rebuild {cap} {a} (missing {q} hit tok bad) =
-    (rules.missing-is {q = q} ((guard cap a true).1 (grind only (hit))) tok bad, refl)
-rebuild {cap} {a} (rejected {q} {x} hit tok kw bad) =
-    (rules.rejected-type {q = q} {x = x} ((guard cap a true).1 (grind only (hit))) tok kw bad, refl)
-rebuild {cap} {a} (predicate {q} {x} {y} hit tok kw ty end) =
-    (rules.predicate {q = q} {x = x} {y = y} ((guard cap a true).1 (grind only (hit))) tok kw ty end, refl)
+rebuild {cap} {a} (rejected hit bad) =
+    let pre = consume {a = a} hit in
+    (rules.rejected-type {q = leaf 80 a} {x = after-is a}
+        ((guard cap a true).1 (grind only (hit))) pre.0 pre.1 bad, refl)
+rebuild {cap} {a} (predicate {y} hit ty end) =
+    let pre = consume {a = a} hit in
+    (rules.predicate {q = leaf 80 a} {x = after-is a} {y = y}
+        ((guard cap a true).1 (grind only (hit))) pre.0 pre.1 ty end, refl)

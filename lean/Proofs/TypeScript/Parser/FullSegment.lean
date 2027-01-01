@@ -77,6 +77,6 @@ theorem parse_namespace_segment_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_segment ctx q.pos.val) ⦄ := by
   rw [parse_namespace_segment]
   simpa only [reader.Input.run_plain] using
-    read_namespace_segment_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_namespace_segment_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

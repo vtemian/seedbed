@@ -1,0 +1,187 @@
+from Prim.Native.Nat use suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Bang as Bang, error-ParseError as Error, Exclamation,
+    token-TokenKind as Kind, check-Run as Run, check-Nest as Nest, String, Name, InvalidSyntax,
+    FstringMiddle, TstringMiddle
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.CheckResult use Out, follow, Rejected, reject_if, Oversized
+from Rattle.seedbed_python.specs.IntDigits use First, Valid
+use Rattle.seedbed_python.specs.DigitCheck as digits
+from Rattle.seedbed_python.specs.CheckPrefix use read as read_prefix
+use Rattle.seedbed_python.specs.MixedCheck as mixed
+use Rattle.seedbed_python.specs.ConversionCheck as conversions
+use Rattle.seedbed_python.specs.EscapeCheck as escapes
+from Rattle.seedbed_python.specs.EscapeHex use run as hex_run
+from Rattle.seedbed_python.specs.EscapeRange use scan as scan_escapes
+use Rattle.seedbed_python.specs.EscapeNest as nest
+use Rattle.seedbed_python.specs.EscapeToken as escape
+use Rattle.seedbed_python.specs.EscapeTraversal as traversal
+from RattleGenerated.Prelude use List, Ok, Err, Some, ℕ, length, false, refl, ◌≡◌, ◌≤◌, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use ◌⊎◌
+from std.List use [], ◌∷◌, filter_map
+from native.List use drop, get_elem?
+use Rattle.seedbed_python.specs.TokenScan as tokens
+pub from Rattle.seedbed_python.specs.TokenScan use token_at
+
+abbrev pub Quiet : Kind → Bang → Run → Type 0
+Quiet k b r = (b.waiting ≡ false) × ¬ (k ≡ Exclamation) ×
+    (r.«open» ≡ false) × (r.bytes ≡ false) × (mixed.ends k ≡ false) × (mixed.starts k ≡ false) ×
+    ¬ (k ≡ FstringMiddle) × ¬ (k ≡ TstringMiddle)
+
+mod _ (s : List ℕ) (ts : List Token) where
+  abbrev pub LiteralBad : Type 0
+  LiteralBad = mixed.Invalid s ts ⊎ (conversions.Invalid s ts ⊎ (escapes.Invalid s ts ⊎ digits.Invalid s ts))
+
+  abbrev pub early : Out
+  early = follow (mixed.run s ts)
+      (follow (conversions.run s ts) (follow (escapes.run s ts) (digits.run s ts)))
+
+  pub literals : tokens.Verdict LiteralBad early
+  literals = tokens.chain (mixed.complete s ts) (tokens.chain (conversions.complete s ts)
+      (tokens.chain (escapes.complete s ts) (digits.complete s ts)))
+
+  pub accepted_all : mixed.run s ts ≡ Ok tt → conversions.run s ts ≡ Ok tt →
+      escapes.run s ts ≡ Ok tt → Valid s ts (length ts) → early ≡ Ok tt
+  accepted_all m c e d = grind only (m, c, e, digits.success s ts d)
+
+  abbrev pub Priority : Out → Type 0
+  Priority out = (e : Error) → early ≡ Err e → out ≡ Err e
+
+  pub literal_error : (out : Out) → Priority out → LiteralBad → (out ≡ early) × Rejected out
+  literal_error out priority bad =
+      let issue = reject_if LiteralBad early literals.0 bad in
+      let err = priority (InvalidSyntax issue.0) issue.1 in
+      (grind only (err, issue.1), (issue.0, err))
+
+  pub mixed_first : (out : Out) → Priority out → mixed.Invalid s ts →
+      (out ≡ mixed.run s ts) × Rejected out
+  mixed_first out priority bad =
+      let issue = reject_if (mixed.Invalid s ts) (mixed.run s ts) (mixed.complete s ts).0 bad in
+      let err = priority (InvalidSyntax issue.0) (grind only issue.1) in
+      (grind only (err, issue.1), (issue.0, err))
+
+  pub conversion_next : (out : Out) → Priority out → ¬ mixed.Invalid s ts → conversions.Invalid s ts →
+      (out ≡ conversions.run s ts) × Rejected out
+  conversion_next out priority clear bad =
+      let ok = (mixed.complete s ts).0.0.1 clear in
+      let issue = reject_if (conversions.Invalid s ts) (conversions.run s ts) (conversions.result s ts) bad in
+      let err = priority (InvalidSyntax issue.0) (grind only (ok, issue.1)) in
+      (grind only (err, issue.1), (issue.0, err))
+
+  pub escape_third : (out : Out) → Priority out →
+      ¬ mixed.Invalid s ts → ¬ conversions.Invalid s ts → escapes.Invalid s ts →
+      (out ≡ escapes.run s ts) × Rejected out
+  escape_third out priority unmixed converted bad =
+      let texts = (mixed.complete s ts).0.0.1 unmixed in
+      let names = (conversions.result s ts).0.1 converted in
+      let issue = reject_if (escapes.Invalid s ts) (escapes.run s ts) (escapes.complete s ts).0 bad in
+      let err = priority (InvalidSyntax issue.0) (grind only (texts, names, issue.1)) in
+      (grind only (err, issue.1), (issue.0, err))
+
+  pub digits_last : (out : Out) → Priority out → ¬ mixed.Invalid s ts → ¬ conversions.Invalid s ts →
+      ¬ escapes.Invalid s ts → Oversized s ts →
+      (e : Error) × out ≡ Err e × First s ts e × First s (filtered ts) e
+  digits_last out priority unmixed converted escaped bad =
+      let texts = (mixed.complete s ts).0.0.1 unmixed in
+      let names = (conversions.result s ts).0.1 converted in
+      let strings = (escapes.complete s ts).0.0.1 escaped in
+      let issue = reject_if (digits.Invalid s ts) (digits.run s ts) (digits.complete s ts).0
+          ((digits.significant_limit s ts).1 bad) in
+      let e = InvalidSyntax issue.0 in
+      let first = digits.rejected s ts e issue.1 in
+      (e, priority e (grind only (texts, names, strings, issue.1)), first.0, first.1)
+
+  abbrev pub Conversion : ℕ → Bang → Type 0
+  Conversion = tokens.Walk (conversions.advance s) (conversions.finish s) conversions.idle ts
+
+  pub begin : Conversion 0 conversions.idle
+  begin = tokens.begin (conversions.advance s) (conversions.finish s) conversions.idle ts
+
+  pub read : (i : ℕ) (b : Bang) (t : Token) → Conversion i b → get_elem? ts i ≡ Some t →
+      conversions.run s ts ≡ elim (conversions.step s t b) [
+        | Ok after ↦ conversions.scan s after (filtered (drop (suc i) ts))
+        | Err e ↦ Err e ]
+  read = tokens.read (conversions.advance s) (conversions.finish s) conversions.idle ts
+
+  pub more : (i : ℕ) (b : Bang) (t : Token) (j : ℕ) (after : Bang) →
+      Conversion i b → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Ok after →
+      j ≡ i + 1 → Conversion j after
+  more = tokens.more (conversions.advance s) (conversions.finish s) conversions.idle ts
+
+  pub skip : (i : ℕ) (b : Bang) (t : Token) (j : ℕ) →
+      Conversion i b → get_elem? ts i ≡ Some t →
+      (b.waiting ≡ false × ¬ (t.kind ≡ Exclamation)) → j ≡ i + 1 → Conversion j b
+  skip i b t j h seen quiet = more i b t j b h seen (grind only (quiet.0, quiet.1))
+
+  pub failed : (i : ℕ) (b : Bang) (t : Token) (e : Error) →
+      Conversion i b → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Err e →
+      Err e ≡ conversions.run s ts
+  failed = tokens.failed (conversions.advance s) (conversions.finish s) conversions.idle ts
+
+  pub done : (i : ℕ) (b : Bang) → Conversion i b → length ts ≤ i →
+      conversions.finish s b ≡ conversions.run s ts
+  done = tokens.done (conversions.advance s) (conversions.finish s) conversions.idle ts
+
+  pub accepted : (i : ℕ) (b : Bang) → Conversion i b → length ts ≤ i → b.waiting ≡ false →
+      conversions.run s ts ≡ Ok tt
+  accepted i b h exit clear = grind only (done i b h exit, clear)
+
+  abbrev pub Stream : ℕ → Bang → Run → Nest → Type 0
+  Stream i b r n = Conversion i b × mixed.Walk s ts i r × traversal.Walk s ts i n
+
+  pub stream_begin : (n : Nest) → n ≡ nest.empty → Stream 0 conversions.idle mixed.idle n
+  stream_begin n empty =
+      (begin, tokens.begin (mixed.advance s) mixed.finish mixed.idle ts, traversal.begin s ts n empty)
+
+  pub stream_skip : (i : ℕ) (b : Bang) (r : Run) (n : Nest) (t : Token) (j : ℕ) →
+      Stream i b r n → i < length ts → get_elem? ts i ≡ Some t →
+      Quiet t.kind b r → j ≡ i + 1 → Stream j b r n
+  stream_skip i b r n t j h bound seen quiet inc =
+      let same : mixed.step s t r ≡ Ok r = grind only (quiet.2, quiet.3, quiet.4, quiet.5) in
+      let stable : n ≡ escape.update s t n = grind only (quiet.4, quiet.5) in
+      let clean : Ok tt ≡ escape.check s t n = grind only (quiet.5, quiet.6, quiet.7) in
+      (skip i b t j h.0 seen (quiet.0, quiet.1) inc,
+       tokens.more (mixed.advance s) mixed.finish mixed.idle ts i r t j r h.1 seen same inc,
+       traversal.more s ts (escapes.run s ts) i n t j n (Ok tt) h.2 bound seen stable clean refl inc)
+
+  pub stream_more : (i : ℕ) (b : Bang) (r : Run) (n : Nest) (t : Token) (j : ℕ) →
+      (after : Bang) (strings : Run) (nested : Nest) (out : Out) →
+      Stream i b r n → i < length ts → get_elem? ts i ≡ Some t → conversions.step s t b ≡ Ok after →
+      mixed.step s t r ≡ Ok strings → nested ≡ escape.update s t n → out ≡ escape.check s t n →
+      out ≡ Ok tt → j ≡ i + 1 → Stream j after strings nested
+  stream_more i b r n t j after strings nested out h bound seen a c updated checked ok inc =
+      (more i b t j after h.0 seen a inc,
+       tokens.more (mixed.advance s) mixed.finish mixed.idle ts i r t j strings h.1 seen c inc,
+       traversal.more s ts (escapes.run s ts) i n t j nested out h.2 bound seen updated checked ok inc)
+
+  pub unmixed : (i : ℕ) (r : Run) → mixed.Walk s ts i r → length ts ≤ i → Ok tt ≡ mixed.run s ts
+  unmixed = tokens.done (mixed.advance s) mixed.finish mixed.idle ts
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev source : List ℕ
+source = [ 33, 120, 32, 98, 39, 39, 32, 39, 39 ]
+
+abbrev competing : List Token
+competing = [ tok Exclamation 0 1, tok Name 1 2, tok String 3 6, tok String 7 9 ]
+
+pub precedence : (out : Out) → Priority source competing out →
+    (conversions.run source competing ≡ Err (InvalidSyntax 1)) × out ≡ Err (InvalidSyntax 7)
+unfolding tokens.scan read_prefix filter_map
+precedence out priority = (refl, priority (InvalidSyntax 7) refl)
+
+abbrev malformed : List ℕ
+malformed = [ 39, 92, 120, 39, 33, 120 ]
+
+abbrev with_conversion : List Token
+with_conversion = [ tok String 0 4, tok Exclamation 4 5, tok Name 5 6 ]
+
+pub conversion_before_escape : (out : Out) → Priority malformed with_conversion out →
+    (escapes.run malformed with_conversion ≡ Err (InvalidSyntax 1)) × out ≡ Err (InvalidSyntax 5)
+unfolding tokens.scan read_prefix filter_map scan_escapes hex_run
+conversion_before_escape out priority = (refl, priority (InvalidSyntax 5) refl)
+
+pub escape_alone : (out : Out) → Priority malformed [ tok String 0 4 ] out → out ≡ Err (InvalidSyntax 1)
+unfolding tokens.scan read_prefix filter_map scan_escapes hex_run
+escape_alone out priority = priority (InvalidSyntax 1) refl

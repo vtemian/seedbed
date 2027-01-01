@@ -1,0 +1,146 @@
+from Prim.Native.Nat use min, suc, zero
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NodeMeaning as store
+from Rattle.seedbed_python.specs.AstMeaning use decode, Means
+from Rattle.seedbed_python.specs.RuleAgreement use Projects
+from Rattle.seedbed_python.specs.Statements use Step
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-Hit as Hit, tree-Literal as Literal, tree-NodeId as Id,
+    tree-NodeKind as NodeKind, tree-Tree as Tree, error-ParseError as Error
+from Rattle.seedbed_python.types use tree-LiteralKind as Kind, text-TextRange as Span
+from Rattle.seedbed_python.specs.Numerals use zeros
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, Result, Ok, false, true, length, cond, eqb, leb, ltb, ℕ, refl, ⊤,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr, ◌&&◌, ◌||◌
+from native.List use get_or
+from std.Path use ap, sym, ◌∙◌
+
+abbrev pub mark : ℕ → Bool
+mark b = eqb b 46 || eqb b 101 || eqb b 69
+
+unfoldable pub search : List ℕ → ℕ → ℕ → Bool
+search _ zero _ = false
+search s (suc n) i = mark (get_or s i 0) || search s n (i + 1)
+
+abbrev pub marked : List ℕ → ℕ → ℕ → Bool
+marked s i end = search s (min end (length s) - i) i
+
+pub search_iff : (s : List ℕ) (n i : ℕ) → search s n i ≡ true ↔
+    ((j : ℕ) × i ≤ j × j < i + n × mark (get_or s j 0) ≡ true)
+unfolding search
+search_iff s zero i = (λ h. absurd (grind only h), λ h. absurd (grind only (h.1, h.2)))
+search_iff s (suc n) i =
+    let prev = search_iff s n (i + 1) in
+    (λ h.
+       let b = mark (get_or s i 0) in
+       let split : (b ≡ true) ⊎ (search s n (i + 1) ≡ true) = grind only h in
+       elim split [
+         | inl yesMark ↦ (i, grind, grind, yesMark)
+         | inr rest ↦
+             let found = prev.0 rest in
+             (found.0, grind only found.1, grind only found.2, found.3)
+       ],
+     λ h.
+       let split : (i ≡ h.0) ⊎ (i + 1 ≤ h.0) = grind only h.1 in
+       elim split [
+         | inl first ↦ grind only (first, h.3)
+         | inr later ↦ grind only (prev.1 (h.0, later, grind only h.2, h.3))
+       ])
+
+pub marked_iff : (s : List ℕ) (i end : ℕ) → marked s i end ≡ true ↔
+    ((j : ℕ) × i ≤ j × j < end × j < length s × mark (get_or s j 0) ≡ true)
+marked_iff s i end =
+    let proof = search_iff s (min end (length s) - i) i in
+    (λ h. let x = proof.0 h in
+        (x.0, x.1, grind only (x.1, x.2), grind only (x.1, x.2), x.3),
+     λ x. proof.1 (x.0, x.1, grind only (x.2, x.3), x.4))
+
+abbrev pub Track : List ℕ → ℕ → ℕ → ℕ → Type 0
+Track s start end i = marked s start end ≡ marked s i end
+
+mod _ (s : List ℕ) (start end i : ℕ) (h : Track s start end i) where
+  pub done : ¬ (i < end × i < length s) → false ≡ marked s start end
+  unfolding search
+  done stop =
+      let bound : min end (length s) - i ≡ zero = grind only stop in
+      sym (h ∙ ap (λ n. search s n i) bound)
+
+  pub step : i < end → i < length s →
+      marked s start end ≡ mark (get_or s i 0) || marked s (i + 1) end
+  unfolding search
+  step within valid =
+      let bound : min end (length s) - i ≡ suc (min end (length s) - (i + 1)) = grind only (within, valid) in
+      h ∙ ap (λ n. search s n i) bound
+
+  pub skip : (j : ℕ) → i < end → i < length s → mark (get_or s i 0) ≡ false → j ≡ i + 1 →
+      Track s start end j
+  skip j within valid noMark next = grind only (step within valid, noMark, next)
+
+  pub found : i < end → i < length s → mark (get_or s i 0) ≡ true → true ≡ marked s start end
+  found within valid seen = grind only (step within valid, seen)
+
+abbrev pub base : ℕ → Bool
+base b = eqb b 120 || eqb b 88 || eqb b 111 || eqb b 79 || eqb b 98 || eqb b 66
+
+abbrev pub kind : List ℕ → Span → Kind
+kind s r =
+    let p = r.start in
+    let q = r.end in
+    let int = rt.tree-LiteralKind.Int in
+    let float = rt.tree-LiteralKind.Float in
+    let b = get_or s (q - 1) 0 in
+    cond (ltb p q && leb q (length s))
+      (cond (eqb b 106 || eqb b 74) rt.tree-LiteralKind.Complex
+        (cond (leb 2 (q - p) && eqb (get_or s p 0) 48)
+          (cond (base (get_or s (p + 1) 0) || zeros s p (q - p)) int float)
+          (cond (marked s p q) float int)))
+      int
+
+abbrev pub constant : Literal → Option Literal → NodeKind
+constant value unicode = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant value unicode)
+
+abbrev pub Added : Parser → Parser → Literal → Option Literal → Result Id Error → Type 0
+Added old new value unicode = install.Added old new (constant value unicode) value.range
+
+abbrev pub Pushed : Parser → Parser → Literal → ℕ → Step → Type 0
+Pushed old new v p = install.Finished old new (constant v None) v.range (p + 1)
+
+abbrev pub literal : Span → Kind → Literal
+literal span k = record { range = span; kind = k }
+
+abbrev pub Const : Parser → Parser → Kind → ℕ → Step → Type 0
+Const old new k p = Pushed old new (literal (install.range old.tokens p (p + 1)) k) p
+
+abbrev pub number : List ℕ → Span → Literal
+number s span = literal span (kind s span)
+
+abbrev pub Numeric : List ℕ → Parser → Parser → ℕ → Step → Type 0
+Numeric s old new p = Pushed old new (number s (install.range old.tokens p (p + 1))) p
+
+abbrev pub IsNumber : Kind → Type 0
+IsNumber rt.tree-LiteralKind.Int = ⊤
+IsNumber rt.tree-LiteralKind.Float = ⊤
+IsNumber rt.tree-LiteralKind.Complex = ⊤
+IsNumber _ = ⊥
+
+pub classified : (s : List ℕ) (span : Span) → IsNumber (kind s span)
+classified s span = grind
+
+pub project : (a : Tree) (span : Span) (k : Kind) (unicode : Option Literal) →
+    IsNumber k → Projects (decode (record {
+      kind = constant (literal span k) unicode; range = span
+    })) a (ast.constant ast.number span)
+project _ _ rt.tree-LiteralKind.Int _ _ = (0, refl)
+project _ _ rt.tree-LiteralKind.Float _ _ = (0, refl)
+project _ _ rt.tree-LiteralKind.Complex _ _ = (0, refl)
+project _ _ _ _ bad = absurd bad
+
+pub meaning : (s : List ℕ) (old new : Parser) (p : ℕ) (z : Hit Id) →
+    Numeric s old new p (Ok (Some z)) →
+    Means new.arena z.value (ast.constant ast.number (install.range old.tokens p (p + 1)))
+meaning s old new p z h =
+    let span = install.range old.tokens p (p + 1) in
+    store.meaning_of old new (constant (number s span) None) span (p + 1) z
+      (ast.constant ast.number span) h (project old.arena span (kind s span) None (classified s span))

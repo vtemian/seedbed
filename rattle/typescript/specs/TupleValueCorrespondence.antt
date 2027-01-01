@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ℕ, refl, ◌↔◌, ◌≡◌
+mod TupleValueCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.TupleValueGrammar cap use Finish, Match, rest, rejected, element, calls
+use Rattle.seedbed_typescript.specs.TupleRules cap as local
+
+finish : (a x b : Parser) → local.OptionalItem a x b ↔ Finish a x b
+finish a x b =
+    (λ h. (grind only (h.0), grind only (h.1)), λ h. (grind only (h.0), grind only (h.1)))
+
+pub extract : {a b : Parser} {r : Step} → (d : local.TupleValue a b r) →
+    (h : Match a b r) × calls h ≡ local.TupleValueCalls d
+extract {a} (local.rest {p} {x} k op entry end) =
+    let eq = (advance {a = a} {b = p}).0 op in
+    (rest {x = x} k (rw eq at entry) end, rw eq refl)
+extract (local.element-error n entry) = (rejected n entry, refl)
+extract {a} {b} (local.element {x} n entry item) =
+    (element {x = x} n entry ((finish a x b).0 item), refl)
+
+pub restore : {a b : Parser} {r : Step} → (h : Match a b r) →
+    (d : local.TupleValue a b r) × local.TupleValueCalls d ≡ calls h
+restore {a} (rest {x} k entry end) =
+    (local.rest {p = next a} {x = x} k ((advance {a = a} {b = next a}).1 refl) entry end, refl)
+restore (rejected n entry) = (local.element-error n entry, refl)
+restore {a} {b} (element {x} n entry item) =
+    (local.element {x = x} n entry ((finish a x b).1 item), refl)

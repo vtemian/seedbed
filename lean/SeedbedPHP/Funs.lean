@@ -21,17 +21,6 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
-/-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 8:0-14:1
-    Visibility: public -/
-def read_byte
-  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
-  let i := Slice.len source
-  if pos < i
-  then let i1 ← Slice.index_usize source pos
-       ok (some i1)
-  else ok none
-
 /-- [seedbed_php::tags::byte_is]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
 def tags.byte_is
@@ -51,6 +40,399 @@ def tags.byte_is
       let i3 ← pos + offset
       let i4 ← Slice.index_usize source i3
       ok (i4 = byte)
+
+/-- [seedbed_php::comment::marker]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 9:0-17:1 -/
+def comment.marker
+  (source : Slice Std.U8) (pos : Std.Usize) (block : Bool) : Result Bool := do
+  if block
+  then
+    let b ← tags.byte_is source pos 0#usize 42#u8
+    let b1 ← tags.byte_is source pos 1#usize 47#u8
+    ok (b && b1)
+  else
+    let b ← tags.byte_is source pos 0#usize 13#u8
+    let b1 ← tags.byte_is source pos 0#usize 10#u8
+    let b2 ← tags.byte_is source pos 0#usize 63#u8
+    let b3 ← tags.byte_is source pos 1#usize 62#u8
+    ok ((b || b1) || (b2 && b3))
+
+/-- [seedbed_php::comment::boundary]: loop 0:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 20:4-25:5 -/
+@[rust_loop]
+def comment.boundary_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (block : Bool) :
+  Result Std.Usize
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← comment.marker source pos block
+    if b
+    then ok pos
+    else let pos1 ← pos + 1#usize
+         comment.boundary_loop source pos1 block
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::comment::boundary]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 19:0-27:1 -/
+@[reducible]
+def comment.boundary
+  (source : Slice Std.U8) (pos : Std.Usize) (block : Bool) :
+  Result Std.Usize
+  := do
+  comment.boundary_loop source pos block
+
+/-- [seedbed_php::comment::block]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 29:0-42:1 -/
+def comment.block
+  (source : Slice Std.U8) (pos : Std.Usize) : Result comment.Comment := do
+  let b ← tags.byte_is source pos 0#usize 42#u8
+  let b1 ← tags.byte_is source pos 1#usize 32#u8
+  let b2 ← tags.byte_is source pos 1#usize 9#u8
+  let b3 ← tags.byte_is source pos 1#usize 10#u8
+  let b4 ← tags.byte_is source pos 1#usize 13#u8
+  let «end» ← comment.boundary source pos true
+  let i := Slice.len source
+  if «end» >= i
+  then
+    ok
+      {
+        stop := «end»,
+        documentation := (b && (((b1 || b2) || b3) || b4)),
+        unfinished := («end» >= i)
+      }
+  else
+    let end1 ← «end» + 2#usize
+    ok
+      {
+        stop := end1,
+        documentation := (b && (((b1 || b2) || b3) || b4)),
+        unfinished := («end» >= i)
+      }
+
+/-- [seedbed_php::comment::read_comment]:
+    Source: 'crates/seedbed_php/src/comment.rs', lines 45:0-68:1
+    Visibility: public -/
+def comment.read_comment
+  (source : Slice Std.U8) (pos : Std.Usize) (property : Bool) :
+  Result (Option comment.Comment)
+  := do
+  let b ← tags.byte_is source pos 0#usize 35#u8
+  if b
+  then
+    if property
+    then
+      let start ← pos + 1#usize
+      let i ← comment.boundary source start false
+      ok (some { stop := i, documentation := false, unfinished := false })
+    else
+      let b1 ← tags.byte_is source pos 1#usize 91#u8
+      if b1
+      then ok none
+      else
+        let start ← pos + 1#usize
+        let i ← comment.boundary source start false
+        ok (some { stop := i, documentation := false, unfinished := false })
+  else
+    let b1 ← tags.byte_is source pos 0#usize 47#u8
+    if b1
+    then
+      let b2 ← tags.byte_is source pos 1#usize 42#u8
+      if b2
+      then let i ← pos + 2#usize
+           let c ← comment.block source i
+           ok (some c)
+      else
+        let b3 ← tags.byte_is source pos 1#usize 47#u8
+        if b3
+        then
+          let start ← pos + 2#usize
+          let i ← comment.boundary source start false
+          ok (some { stop := i, documentation := false, unfinished := false })
+        else ok none
+    else ok none
+
+/-- [seedbed_php::initial::parser::single]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 33:0-35:1 -/
+def initial.parser.single
+  (start : Std.Usize) (stop : Std.Usize) : Result Bool := do
+  if stop > start
+  then let i ← stop - start
+       ok (i = 1#usize)
+  else ok false
+
+/-- [seedbed_php::initial::parser::after_value]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 37:0-68:1 -/
+def initial.parser.after_value
+  (plus : Option Std.Usize) (start : Std.Usize) (token : initial.Token) :
+  Result (core.result.Result (initial.parser.Mode × initial.parser.Emit)
+    initial.parser.Expected)
+  := do
+  match token.kind with
+  | initial.Kind.Html =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.OpenTag =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.EchoTag =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.CloseTag =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Whitespace =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Echo =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Integer =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Plus =>
+    let b ← initial.parser.single start token.stop
+    if b
+    then
+      match plus with
+      | none =>
+        ok (core.result.Result.Ok (initial.parser.Mode.Operand (some start)
+          none, initial.parser.Emit.Zero))
+      | some op =>
+        ok (core.result.Result.Ok (initial.parser.Mode.Operand (some start)
+          none, initial.parser.Emit.One (initial.parser.Row.Add op)))
+    else ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Star =>
+    let b ← initial.parser.single start token.stop
+    if b
+    then
+      ok (core.result.Result.Ok (initial.parser.Mode.Operand plus (some start),
+        initial.parser.Emit.Zero))
+    else ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+  | initial.Kind.Semicolon =>
+    match plus with
+    | none =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.One (initial.parser.Row.Echo start token.stop)))
+    | some op =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.Two (initial.parser.Row.Add op)
+        (initial.parser.Row.Echo start token.stop)))
+  | initial.Kind.Eof =>
+    ok (core.result.Result.Err initial.parser.Expected.OperatorOrEnd)
+
+/-- [seedbed_php::initial::parser::transition]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 70:0-101:1 -/
+def initial.parser.transition
+  (mode : initial.parser.Mode) (start : Std.Usize) (token : initial.Token) :
+  Result (core.result.Result (initial.parser.Mode × initial.parser.Emit)
+    initial.parser.Expected)
+  := do
+  match mode with
+  | initial.parser.Mode.Top =>
+    match token.kind with
+    | initial.Kind.Html =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.One (initial.parser.Row.Html start token.stop)))
+    | initial.Kind.OpenTag =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.EchoTag =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.CloseTag =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Whitespace =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Echo =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Operand none none,
+        initial.parser.Emit.One (initial.parser.Row.Header start token.stop)))
+    | initial.Kind.Integer =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Plus =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Star =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+    | initial.Kind.Semicolon =>
+      ok (core.result.Result.Ok (initial.parser.Mode.Top,
+        initial.parser.Emit.One (initial.parser.Row.Empty start token.stop)))
+    | initial.Kind.Eof =>
+      ok (core.result.Result.Err initial.parser.Expected.Statement)
+  | initial.parser.Mode.Operand plus star =>
+    let b ←
+      match token.kind with
+      | initial.Kind.Html => ok false
+      | initial.Kind.OpenTag => ok false
+      | initial.Kind.EchoTag => ok false
+      | initial.Kind.CloseTag => ok false
+      | initial.Kind.Whitespace => ok false
+      | initial.Kind.Echo => ok false
+      | initial.Kind.Integer => ok true
+      | initial.Kind.Plus => ok false
+      | initial.Kind.Star => ok false
+      | initial.Kind.Semicolon => ok false
+      | initial.Kind.Eof => ok false
+    if b
+    then
+      let b1 ← initial.parser.single start token.stop
+      if b1
+      then
+        match star with
+        | none =>
+          ok (core.result.Result.Ok (initial.parser.Mode.Value plus,
+            initial.parser.Emit.One (initial.parser.Row.Number start)))
+        | some op =>
+          ok (core.result.Result.Ok (initial.parser.Mode.Value plus,
+            initial.parser.Emit.One (initial.parser.Row.Times op start)))
+      else ok (core.result.Result.Err initial.parser.Expected.Integer)
+    else ok (core.result.Result.Err initial.parser.Expected.Integer)
+  | initial.parser.Mode.Value plus =>
+    initial.parser.after_value plus start token
+
+/-- [seedbed_php::initial::parser::terminal]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 109:0-124:1 -/
+def initial.parser.terminal
+  (raw : initial.Token) : Result (Option initial.Token) := do
+  match raw.kind with
+  | initial.Kind.Html => ok (some raw)
+  | initial.Kind.OpenTag => ok none
+  | initial.Kind.EchoTag => ok (some { raw with kind := initial.Kind.Echo })
+  | initial.Kind.CloseTag =>
+    ok (some { raw with kind := initial.Kind.Semicolon })
+  | initial.Kind.Whitespace => ok none
+  | initial.Kind.Echo => ok (some raw)
+  | initial.Kind.Integer => ok (some raw)
+  | initial.Kind.Plus => ok (some raw)
+  | initial.Kind.Star => ok (some raw)
+  | initial.Kind.Semicolon => ok (some raw)
+  | initial.Kind.Eof => ok (some raw)
+
+/-- [seedbed_php::initial::parser::append]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 126:0-135:1 -/
+def initial.parser.append
+  (rows : alloc.vec.Vec initial.parser.Row) (emit : initial.parser.Emit) :
+  Result (alloc.vec.Vec initial.parser.Row)
+  := do
+  match emit with
+  | initial.parser.Emit.Zero => ok rows
+  | initial.parser.Emit.One row => alloc.vec.Vec.push rows row
+  | initial.parser.Emit.Two a b =>
+    let rows1 ← alloc.vec.Vec.push rows a
+    alloc.vec.Vec.push rows1 b
+
+/-- [seedbed_php::initial::parser::finish]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 137:0-151:1 -/
+def initial.parser.finish
+  (rows : alloc.vec.Vec initial.parser.Row) (mode : initial.parser.Mode)
+  (pos : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Unexpected)
+  := do
+  match mode with
+  | initial.parser.Mode.Top => ok (core.result.Result.Ok rows)
+  | initial.parser.Mode.Operand _ _ =>
+    ok (core.result.Result.Err
+      {
+        expected := initial.parser.Expected.Integer,
+        start := pos,
+        token := { kind := initial.Kind.Eof, stop := pos }
+      })
+  | initial.parser.Mode.Value _ =>
+    ok (core.result.Result.Err
+      {
+        expected := initial.parser.Expected.OperatorOrEnd,
+        start := pos,
+        token := { kind := initial.Kind.Eof, stop := pos }
+      })
+
+/-- [seedbed_php::initial::parser::parse_tokens]: loop 0:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 158:4-179:1
+    Visibility: public -/
+@[rust_loop]
+def initial.parser.parse_tokens_loop
+  (tokens : Slice initial.Token) (rows : alloc.vec.Vec initial.parser.Row)
+  (mode : initial.parser.Mode) (start : Std.Usize) (i : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Unexpected)
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let raw ← Slice.index_usize tokens i
+    let o ← initial.parser.terminal raw
+    match o with
+    | none =>
+      let i2 ← i + 1#usize
+      initial.parser.parse_tokens_loop tokens rows mode raw.stop i2
+    | some token =>
+      let r ← initial.parser.transition mode start token
+      match r with
+      | core.result.Result.Ok p =>
+        let (next, emit) := p
+        let rows1 ← initial.parser.append rows emit
+        let i2 ← i + 1#usize
+        initial.parser.parse_tokens_loop tokens rows1 next raw.stop i2
+      | core.result.Result.Err expected =>
+        ok (core.result.Result.Err { expected, start, token })
+  else initial.parser.finish rows mode start
+partial_fixpoint
+
+/-- [seedbed_php::initial::parser::parse_tokens]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 153:0-179:1
+    Visibility: public -/
+@[reducible]
+def initial.parser.parse_tokens
+  (tokens : Slice initial.Token) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Unexpected)
+  := do
+  initial.parser.parse_tokens_loop tokens (alloc.vec.Vec.new
+    initial.parser.Row) initial.parser.Mode.Top 0#usize 0#usize
+
+/-- [seedbed_php::initial::script_after]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 150:0-163:1 -/
+def initial.script_after (kind : initial.Kind) : Result Bool := do
+  match kind with
+  | initial.Kind.Html => ok false
+  | initial.Kind.OpenTag => ok true
+  | initial.Kind.EchoTag => ok true
+  | initial.Kind.CloseTag => ok false
+  | initial.Kind.Whitespace => ok true
+  | initial.Kind.Echo => ok true
+  | initial.Kind.Integer => ok true
+  | initial.Kind.Plus => ok true
+  | initial.Kind.Star => ok true
+  | initial.Kind.Semicolon => ok true
+  | initial.Kind.Eof => ok true
+
+/-- [seedbed_php::whitespace::space]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 1:0-3:1 -/
+def whitespace.space (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 32#uscalar => ok true
+  | 9#uscalar => ok true
+  | 10#uscalar => ok true
+  | 13#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_php::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 7:4-12:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← whitespace.space i1
+    if b
+    then let pos1 ← pos + 1#usize
+         whitespace.whitespace_end_loop source pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 6:0-14:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop source pos
 
 /-- [seedbed_php::tags::newline_width]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 8:0-14:1 -/
@@ -85,16 +467,167 @@ def tags.closing_width
     else ok none
   else ok none
 
-/-- [seedbed_php::tags::php_word]:
-    Source: 'crates/seedbed_php/src/tags.rs', lines 30:0-34:1 -/
-def tags.php_word (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
-  let b ← tags.byte_is source pos 2#usize 80#u8
-  let b1 ← tags.byte_is source pos 2#usize 112#u8
-  let b2 ← tags.byte_is source pos 3#usize 72#u8
-  let b3 ← tags.byte_is source pos 3#usize 104#u8
-  let b4 ← tags.byte_is source pos 4#usize 80#u8
-  let b5 ← tags.byte_is source pos 4#usize 112#u8
-  ok (((b || b1) && (b2 || b3)) && (b4 || b5))
+/-- [seedbed_php::initial::digit]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 92:0-94:1 -/
+def initial.digit (byte : Std.U8) : Result Bool := do
+  if 48#u8 <= byte
+  then if byte <= 57#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_php::read_byte]:
+    Source: 'crates/seedbed_php/src/lib.rs', lines 36:0-42:1
+    Visibility: public -/
+def read_byte
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
+  let i := Slice.len source
+  if pos < i
+  then let i1 ← Slice.index_usize source pos
+       ok (some i1)
+  else ok none
+
+/-- [seedbed_php::initial::paired]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 81:0-86:1 -/
+def initial.paired
+  (source : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) : Result Bool := do
+  let o ← read_byte source pos
+  match o with
+  | none => ok false
+  | some next => if next = byte
+                 then ok true
+                 else ok (next = 61#u8)
+
+/-- [seedbed_php::initial::letter]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 62:0-64:1 -/
+def initial.letter (byte : Std.U8) (lower : Std.U8) : Result Bool := do
+  let i ← lift (byte ||| 32#u8)
+  ok (i = lower)
+
+/-- [seedbed_php::initial::echo_word]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 66:0-74:1 -/
+def initial.echo_word
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 < 4#usize
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      let b ← initial.letter i3 101#u8
+      let i4 ← pos + 1#usize
+      let i5 ← Slice.index_usize source i4
+      let b1 ← initial.letter i5 99#u8
+      let i6 ← pos + 2#usize
+      let i7 ← Slice.index_usize source i6
+      let b2 ← initial.letter i7 104#u8
+      let i8 ← pos + 3#usize
+      let i9 ← Slice.index_usize source i8
+      let b3 ← initial.letter i9 111#u8
+      ok (((b && b1) && b2) && b3)
+
+/-- [seedbed_php::initial::boundary]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 51:0-60:1 -/
+def initial.boundary
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let i := Slice.len source
+  if pos >= i
+  then ok true
+  else
+    let b ← Slice.index_usize source pos
+    let b1 ← whitespace.space b
+    if b1
+    then ok true
+    else
+      let b2 ←
+        match b with
+        | 43#uscalar => ok true
+        | 42#uscalar => ok true
+        | 59#uscalar => ok true
+        | _ => ok false
+      if b2
+      then ok true
+      else
+        let o ← tags.closing_width source pos
+        ok (core.option.Option.is_some o)
+
+/-- [seedbed_php::initial::echo_keyword]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 77:0-79:1
+    Visibility: public -/
+def initial.echo_keyword
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let b ← initial.echo_word source pos
+  if b
+  then let i ← pos + 4#usize
+       initial.boundary source i
+  else ok false
+
+/-- [seedbed_php::initial::next_inside]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 97:0-140:1
+    Visibility: public -/
+def initial.next_inside
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option initial.Token)
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok (some { kind := initial.Kind.Eof, stop := pos })
+  else
+    let o ← tags.closing_width source pos
+    match o with
+    | none =>
+      let b ← Slice.index_usize source pos
+      let stop ← pos + 1#usize
+      if b = 43#u8
+      then
+        let b1 ← initial.paired source stop b
+        if b1
+        then ok none
+        else ok (some { kind := initial.Kind.Plus, stop })
+      else
+        if b = 42#u8
+        then
+          let b1 ← initial.paired source stop b
+          if b1
+          then ok none
+          else ok (some { kind := initial.Kind.Star, stop })
+        else
+          if b = 59#u8
+          then ok (some { kind := initial.Kind.Semicolon, stop })
+          else
+            let b1 ← whitespace.space b
+            if b1
+            then
+              let i1 ← whitespace.whitespace_end source pos
+              ok (some { kind := initial.Kind.Whitespace, stop := i1 })
+            else
+              let b2 ← initial.digit b
+              if b2
+              then
+                let b3 ← initial.boundary source stop
+                if b3
+                then ok (some { kind := initial.Kind.Integer, stop })
+                else
+                  let b4 ← initial.echo_keyword source pos
+                  if b4
+                  then
+                    let i1 ← pos + 4#usize
+                    ok (some { kind := initial.Kind.Echo, stop := i1 })
+                  else ok none
+              else
+                let b3 ← initial.echo_keyword source pos
+                if b3
+                then
+                  let i1 ← pos + 4#usize
+                  ok (some { kind := initial.Kind.Echo, stop := i1 })
+                else ok none
+    | some width =>
+      let i1 ← pos + width
+      ok (some { kind := initial.Kind.CloseTag, stop := i1 })
 
 /-- [seedbed_php::tags::tag_gap]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 36:0-45:1 -/
@@ -113,6 +646,17 @@ def tags.tag_gap
       if width = 0#usize
       then ok none
       else ok (some width)
+
+/-- [seedbed_php::tags::php_word]:
+    Source: 'crates/seedbed_php/src/tags.rs', lines 30:0-34:1 -/
+def tags.php_word (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let b ← tags.byte_is source pos 2#usize 80#u8
+  let b1 ← tags.byte_is source pos 2#usize 112#u8
+  let b2 ← tags.byte_is source pos 3#usize 72#u8
+  let b3 ← tags.byte_is source pos 3#usize 104#u8
+  let b4 ← tags.byte_is source pos 4#usize 80#u8
+  let b5 ← tags.byte_is source pos 4#usize 112#u8
+  ok (((b || b1) && (b2 || b3)) && (b4 || b5))
 
 /-- [seedbed_php::tags::opening]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 49:0-63:1
@@ -175,5 +719,520 @@ partial_fixpoint
 def tags.html_end
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   tags.html_end_loop source pos
+
+/-- [seedbed_php::initial::next_outside]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 28:0-49:1
+    Visibility: public -/
+def initial.next_outside
+  (source : Slice Std.U8) (pos : Std.Usize) : Result initial.Token := do
+  let i := Slice.len source
+  if pos >= i
+  then ok { kind := initial.Kind.Eof, stop := pos }
+  else
+    let o ← tags.opening source pos
+    match o with
+    | none =>
+      let i1 ← tags.html_end source pos
+      ok { kind := initial.Kind.Html, stop := i1 }
+    | some p =>
+      let (o1, width) := p
+      match o1 with
+      | tags.Opening.Php =>
+        let i1 ← pos + width
+        ok { kind := initial.Kind.OpenTag, stop := i1 }
+      | tags.Opening.Echo =>
+        let i1 ← pos + width
+        ok { kind := initial.Kind.EchoTag, stop := i1 }
+
+/-- [seedbed_php::initial::next_token]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 142:0-148:1 -/
+def initial.next_token
+  (source : Slice Std.U8) (pos : Std.Usize) (script : Bool) :
+  Result (Option initial.Token)
+  := do
+  if script
+  then initial.next_inside source pos
+  else let t ← initial.next_outside source pos
+       ok (some t)
+
+/-- [seedbed_php::initial::scan]: loop 0:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 171:4-180:1
+    Visibility: public -/
+@[rust_loop]
+def initial.scan_loop
+  (source : Slice Std.U8) (tokens : alloc.vec.Vec initial.Token)
+  (pos : Std.Usize) (script : Bool) :
+  Result (Option (alloc.vec.Vec initial.Token))
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let o ← initial.next_token source pos script
+    match o with
+    | none => ok none
+    | some token =>
+      let script1 ← initial.script_after token.kind
+      let tokens1 ← alloc.vec.Vec.push tokens token
+      initial.scan_loop source tokens1 token.stop script1
+  else ok (some tokens)
+partial_fixpoint
+
+/-- [seedbed_php::initial::scan]:
+    Source: 'crates/seedbed_php/src/initial.rs', lines 167:0-180:1
+    Visibility: public -/
+@[reducible]
+def initial.scan
+  (source : Slice Std.U8) : Result (Option (alloc.vec.Vec initial.Token)) := do
+  initial.scan_loop source (alloc.vec.Vec.new initial.Token) 0#usize false
+
+/-- [seedbed_php::initial::parser::parse]:
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 186:0-194:1
+    Visibility: public -/
+def initial.parser.parse
+  (source : Slice Std.U8) :
+  Result (core.result.Result (alloc.vec.Vec initial.parser.Row)
+    initial.parser.Error)
+  := do
+  let o ← initial.scan source
+  match o with
+  | none => ok (core.result.Result.Err initial.parser.Error.Unsupported)
+  | some tokens =>
+    let s := alloc.vec.Vec.deref tokens
+    let r ← initial.parser.parse_tokens s
+    match r with
+    | core.result.Result.Ok rows => ok (core.result.Result.Ok rows)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (initial.parser.Error.Unexpected e))
+
+/-- [seedbed_php::keyword::lower]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 3:0-8:1 -/
+def keyword.lower (b : Std.U8) : Result Std.U8 := do
+  if 65#u8 <= b
+  then if b <= 90#u8
+       then b + 32#u8
+       else ok b
+  else ok b
+
+/-- [seedbed_php::keyword::pack]: loop 0:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 13:4-16:5 -/
+@[rust_loop]
+def keyword.pack_loop
+  (text : Slice Std.U8) (key : Std.U128) (i : Std.Usize) :
+  Result Std.U128
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← 256#u128 * key
+    let i3 ← Slice.index_usize text i1
+    let i4 ← keyword.lower i3
+    let i5 ← lift (core.convert.num.FromU128U8.from i4)
+    let key1 ← i2 + i5
+    keyword.pack_loop text key1 i1
+  else ok key
+partial_fixpoint
+
+/-- [seedbed_php::keyword::pack]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 10:0-18:1 -/
+def keyword.pack (text : Slice Std.U8) : Result Std.U128 := do
+  let i := Slice.len text
+  keyword.pack_loop text 1#u128 i
+
+/-- [seedbed_php::keyword::lookup]: loop 0:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 23:4-36:1 -/
+@[rust_loop]
+def keyword.lookup_loop
+  (table : Slice (Std.U128 × Std.U16)) (key : Std.U128) (low : Std.Usize)
+  (high : Std.Usize) :
+  Result Std.U16
+  := do
+  if low < high
+  then
+    let i ← high - low
+    let i1 ← i / 2#usize
+    let mid ← low + i1
+    let p ← Slice.index_usize table mid
+    let (word, _) := p
+    let (_, token) := p
+    if word = key
+    then ok token
+    else
+      if key < word
+      then keyword.lookup_loop table key low mid
+      else let low1 ← mid + 1#usize
+           keyword.lookup_loop table key low1 high
+  else ok 262#u16
+partial_fixpoint
+
+/-- [seedbed_php::keyword::lookup]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 20:0-36:1 -/
+def keyword.lookup
+  (table : Slice (Std.U128 × Std.U16)) (key : Std.U128) : Result Std.U16 := do
+  let high := Slice.len table
+  keyword.lookup_loop table key 0#usize high
+
+/-- [seedbed_php::keywords::KEYWORDS]
+    Source: 'crates/seedbed_php/src/keywords.rs', lines 1:0-82:2 -/
+@[global_simps, irreducible]
+def keywords.KEYWORDS : Array (Std.U128 × Std.U16) 80#usize :=
+  Array.make 80#usize [
+    (91753#u128, 287#u16), (93798#u128, 311#u16), (94052#u128, 292#u16),
+    (94831#u128, 277#u16), (95073#u128, 301#u16), (23359073#u128, 279#u16),
+    (23423332#u128, 286#u16), (23425909#u128, 318#u16), (24273270#u128,
+    331#u16), (24276838#u128, 295#u16), (24276856#u128, 278#u16),
+    (24601966#u128, 284#u16), (24736372#u128, 314#u16), (5997027683#u128,
+    304#u16), (5997030501#u128, 289#u16), (6113293925#u128, 274#u16),
+    (6131379813#u128, 339#u16), (6164079461#u128, 291#u16), (6164868967#u128,
+    309#u16), (6248036453#u128, 286#u16), (6248687980#u128, 343#u16),
+    (1530826942841#u128, 281#u16), (1535122172023#u128, 293#u16),
+    (1535156120675#u128, 285#u16), (1539366481509#u128, 290#u16),
+    (1547856798051#u128, 315#u16), (1547856798061#u128, 306#u16),
+    (1560707166818#u128, 307#u16), (1565002721638#u128, 323#u16),
+    (1595368631395#u128, 336#u16), (1599429897845#u128, 332#u16),
+    (1599429899113#u128, 333#u16), (1599495828084#u128, 337#u16),
+    (1599580238448#u128, 280#u16), (1599664451427#u128, 312#u16),
+    (1612482504820#u128, 317#u16), (1620837560929#u128, 344#u16),
+    (1621156195685#u128, 334#u16), (390779417818480#u128, 326#u16),
+    (390779551970419#u128, 321#u16), (394077836373093#u128, 288#u16),
+    (396251340830579#u128, 302#u16), (400640495807591#u128, 320#u16),
+    (402912852600178#u128, 313#u16), (407297761504869#u128, 296#u16),
+    (98902661824536415#u128, 348#u16), (100597022178111081#u128, 272#u16),
+    (100612329441551716#u128, 299#u16), (100612363953202546#u128, 275#u16),
+    (100614528632975984#u128, 324#u16), (101440261580812134#u128, 297#u16),
+    (104537641670965349#u128, 340#u16), (104827942737438052#u128, 305#u16),
+    (106235278966810982#u128, 316#u16), (25319067146399407967#u128, 347#u16),
+    (25319067154989735775#u128, 346#u16), (25755068539595415907#u128, 345#u16),
+    (25755076266425609829#u128, 294#u16), (25757615043019435875#u128, 308#u16),
+    (26404439088901813606#u128, 310#u16), (26833398149011432033#u128, 322#u16),
+    (27196233674488112498#u128, 330#u16), (6481685137790244970335#u128,
+    349#u16), (6481685408270207180639#u128, 350#u16),
+    (6574351467623125840496#u128, 325#u16), (6592648751838320160361#u128,
+    338#u16), (6592648762837730943342#u128, 342#u16),
+    (6611961025912273858153#u128, 319#u16), (6647994335404249869925#u128,
+    303#u16), (1659310313292223212248927#u128, 351#u16),
+    (1687994783304072521084517#u128, 300#u16), (1692662095263900116414057#u128,
+    283#u16), (1701885179637786634120805#u128, 298#u16),
+    (1754145742341787880549737#u128, 341#u16),
+    (108744607915656024534077038431#u128, 352#u16),
+    (108744659954565366988309290847#u128, 353#u16),
+    (110606353677137756527519821417#u128, 273#u16),
+    (110606353677137771869294912882#u128, 276#u16),
+    (27838608689259310265329158872927#u128, 354#u16),
+    (1923206950301249097551428015077482335#u128, 335#u16)
+    ]
+
+/-- [seedbed_php::keyword::keyword_candidate]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 39:0-44:1
+    Visibility: public -/
+def keyword.keyword_candidate (text : Slice Std.U8) : Result Std.U16 := do
+  let i := Slice.len text
+  if i < 2#usize
+  then ok 262#u16
+  else
+    let i1 := Slice.len text
+    if i1 > 15#usize
+    then ok 262#u16
+    else
+      let s ← lift (Array.to_slice keywords.KEYWORDS)
+      let i2 ← keyword.pack text
+      keyword.lookup s i2
+
+/-- [seedbed_php::label::label_byte]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 3:0-9:1 -/
+def label.label_byte (b : Std.U8) (digits : Bool) : Result Bool := do
+  if 65#u8 <= b
+  then
+    if b <= 90#u8
+    then ok true
+    else
+      if 97#u8 <= b
+      then
+        if b <= 122#u8
+        then ok true
+        else
+          match b with
+          | 95#uscalar => ok true
+          | _ =>
+            if 128#u8 <= b
+            then
+              if b <= 255#u8
+              then ok true
+              else
+                if 48#u8 <= b
+                then if b <= 57#u8
+                     then ok digits
+                     else ok false
+                else ok false
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+      else
+        match b with
+        | 95#uscalar => ok true
+        | _ =>
+          if 128#u8 <= b
+          then
+            if b <= 255#u8
+            then ok true
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+  else
+    if 97#u8 <= b
+    then
+      if b <= 122#u8
+      then ok true
+      else
+        match b with
+        | 95#uscalar => ok true
+        | _ =>
+          if 128#u8 <= b
+          then
+            if b <= 255#u8
+            then ok true
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+    else
+      match b with
+      | 95#uscalar => ok true
+      | _ =>
+        if 128#u8 <= b
+        then
+          if b <= 255#u8
+          then ok true
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+        else
+          if 48#u8 <= b
+          then if b <= 57#u8
+               then ok digits
+               else ok false
+          else ok false
+
+/-- [seedbed_php::label::tail_end]: loop 0:
+    Source: 'crates/seedbed_php/src/label.rs', lines 12:4-17:5 -/
+@[rust_loop]
+def label.tail_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← label.label_byte i1 true
+    if b
+    then let pos1 ← pos + 1#usize
+         label.tail_end_loop source pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::label::tail_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 11:0-19:1 -/
+@[reducible]
+def label.tail_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  label.tail_end_loop source pos
+
+/-- [seedbed_php::label::label_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 22:0-27:1
+    Visibility: public -/
+def label.label_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let i := Slice.len source
+  if pos >= i
+  then ok none
+  else
+    let i1 ← Slice.index_usize source pos
+    let b ← label.label_byte i1 false
+    if b
+    then
+      let i2 ← pos + 1#usize
+      let i3 ← label.tail_end source i2
+      ok (some i3)
+    else ok none
+
+/-- [seedbed_php::label::variable_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 30:0-36:1
+    Visibility: public -/
+def label.variable_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 36#u8
+  if b
+  then let i ← pos + 1#usize
+       label.label_end source i
+  else ok none
+
+/-- [seedbed_php::projection::PROJECTED]
+    Source: 'crates/seedbed_php/src/projection.rs', lines 1:0-18:2 -/
+@[global_simps, irreducible]
+def projection.PROJECTED : Array Std.U8 413#usize :=
+  Array.make 413#usize [
+    0#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 17#u8, 183#u8, 2#u8,
+    184#u8, 16#u8, 2#u8, 2#u8, 177#u8, 178#u8, 14#u8, 12#u8, 174#u8, 13#u8,
+    11#u8, 15#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    6#u8, 176#u8, 9#u8, 4#u8, 10#u8, 5#u8, 19#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 181#u8, 2#u8, 175#u8,
+    8#u8, 2#u8, 182#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 179#u8, 7#u8, 180#u8, 18#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 1#u8, 2#u8, 3#u8, 20#u8, 21#u8,
+    22#u8, 23#u8, 24#u8, 25#u8, 26#u8, 27#u8, 28#u8, 29#u8, 30#u8, 31#u8,
+    32#u8, 33#u8, 34#u8, 35#u8, 36#u8, 37#u8, 38#u8, 39#u8, 40#u8, 41#u8,
+    42#u8, 43#u8, 44#u8, 45#u8, 46#u8, 47#u8, 48#u8, 49#u8, 50#u8, 51#u8,
+    52#u8, 53#u8, 54#u8, 55#u8, 56#u8, 57#u8, 58#u8, 59#u8, 60#u8, 61#u8,
+    62#u8, 63#u8, 64#u8, 65#u8, 66#u8, 67#u8, 68#u8, 69#u8, 70#u8, 71#u8,
+    72#u8, 73#u8, 74#u8, 75#u8, 76#u8, 77#u8, 78#u8, 79#u8, 80#u8, 81#u8,
+    82#u8, 83#u8, 84#u8, 85#u8, 86#u8, 87#u8, 88#u8, 89#u8, 90#u8, 91#u8,
+    92#u8, 93#u8, 94#u8, 95#u8, 96#u8, 97#u8, 98#u8, 99#u8, 100#u8, 101#u8,
+    102#u8, 103#u8, 104#u8, 105#u8, 106#u8, 107#u8, 108#u8, 109#u8, 110#u8,
+    111#u8, 112#u8, 113#u8, 114#u8, 115#u8, 116#u8, 117#u8, 118#u8, 119#u8,
+    120#u8, 121#u8, 122#u8, 123#u8, 124#u8, 125#u8, 126#u8, 127#u8, 128#u8,
+    129#u8, 130#u8, 131#u8, 132#u8, 133#u8, 134#u8, 135#u8, 136#u8, 137#u8,
+    138#u8, 139#u8, 140#u8, 141#u8, 142#u8, 143#u8, 144#u8, 145#u8, 146#u8,
+    147#u8, 148#u8, 149#u8, 150#u8, 151#u8, 152#u8, 255#u8, 255#u8, 255#u8,
+    52#u8, 176#u8, 255#u8, 159#u8, 160#u8, 161#u8, 162#u8, 163#u8, 164#u8,
+    165#u8, 166#u8, 167#u8, 168#u8, 169#u8, 170#u8, 171#u8, 172#u8, 173#u8
+    ]
+
+/-- [seedbed_php::project_kind]:
+    Source: 'crates/seedbed_php/src/lib.rs', lines 23:0-33:1
+    Visibility: public -/
+def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
+  if kind >= 413#u16
+  then ok (some 2#u8)
+  else
+    let i ← lift (core.convert.num.FromUsizeU16.from kind)
+    let symbol ← Array.index_usize projection.PROJECTED i
+    if symbol = core.num.U8.MAX
+    then ok none
+    else ok (some symbol)
+
+/-- [seedbed_php::name::link]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 17:0-23:1 -/
+def name.link
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let b ← tags.byte_is source pos 0#usize 92#u8
+  if b
+  then let i ← pos + 1#usize
+       label.label_end source i
+  else ok none
+
+/-- [seedbed_php::name::tail_end]: loop 0:
+    Source: 'crates/seedbed_php/src/name.rs', lines 26:4-28:5 -/
+@[rust_loop]
+def name.tail_end_loop
+  (pos : Std.Usize) (source : Slice Std.U8) : Result Std.Usize := do
+  let o ← name.link source pos
+  match o with
+  | none => ok pos
+  | some next => name.tail_end_loop next source
+partial_fixpoint
+
+/-- [seedbed_php::name::tail_end]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 25:0-30:1 -/
+@[reducible]
+def name.tail_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  name.tail_end_loop pos source
+
+/-- [seedbed_php::name::relative]: loop 0:
+    Source: 'crates/seedbed_php/src/name.rs', lines 37:4-44:1 -/
+@[rust_loop]
+def name.relative_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (i : Std.Usize) : Result Bool := do
+  if i < 9#usize
+  then
+    let i1 ← pos + i
+    let i2 ← Slice.index_usize source i1
+    let i3 ← lift (i2 ||| 32#u8)
+    let i4 ←
+      Array.index_usize
+        (Array.make 9#usize [
+          110#u8, 97#u8, 109#u8, 101#u8, 115#u8, 112#u8, 97#u8, 99#u8, 101#u8
+          ]) i
+    if i3 != i4
+    then ok false
+    else let i5 ← i + 1#usize
+         name.relative_loop source pos i5
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_php::name::relative]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 32:0-44:1 -/
+def name.relative
+  (source : Slice Std.U8) (pos : Std.Usize) (first : Std.Usize) :
+  Result Bool
+  := do
+  let i ← first - pos
+  if i != 9#usize
+  then ok false
+  else name.relative_loop source pos 0#usize
+
+/-- [seedbed_php::name::read_name]:
+    Source: 'crates/seedbed_php/src/name.rs', lines 47:0-74:1
+    Visibility: public -/
+def name.read_name
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option name.Name) := do
+  let o ← label.label_end source pos
+  match o with
+  | none =>
+    let b ← tags.byte_is source pos 0#usize 92#u8
+    if b
+    then
+      let stop ← name.tail_end source pos
+      if stop = pos
+      then
+        let i ← pos + 1#usize
+        ok (some { shape := name.NameShape.Separator, stop := i })
+      else ok (some { shape := name.NameShape.Absolute, stop })
+    else ok none
+  | some first =>
+    let stop ← name.tail_end source first
+    if stop = first
+    then ok (some { shape := name.NameShape.Simple, stop })
+    else
+      let b ← name.relative source pos first
+      if b
+      then ok (some { shape := name.NameShape.Relative, stop })
+      else ok (some { shape := name.NameShape.Qualified, stop })
 
 end seedbed_php

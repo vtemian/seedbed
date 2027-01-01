@@ -20,10 +20,27 @@ from Rattle.seedbed_python.specs.Indentation use Valid as Stack, level as column
 from Rattle.seedbed_python.specs.Tokenization use Active
 from Rattle.seedbed_python.specs.BatchCursor use Cursor as BatchCursor
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
+use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.ConstantMatch as constant_match
+use Rattle.seedbed_python.specs.PlainSource as plain_source
+use Rattle.seedbed_python.specs.FieldToken as field_token
+use Rattle.seedbed_python.specs.FieldCheck as field_check
+use Rattle.seedbed_python.specs.FieldStream as field_stream
+use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
+use Rattle.seedbed_python.specs.EscapeHex as escape_hex
+use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
+use Rattle.seedbed_python.specs.EscapeRange as escape_range
+use Rattle.seedbed_python.specs.EscapeTraversal as escape_traversal
+use Rattle.seedbed_python.specs.EscapeWalk as escape_walk
+use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
+use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
+use Rattle.seedbed_python.specs.MixedCheck as mixed_check
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready, phase
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
+use Rattle.seedbed_python.specs.StringContext as context
+use Rattle.seedbed_python.specs.NumericLiteral as numeric
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 use Rattle.seedbed_python.specs.StringBody as body
 use Rattle.seedbed_python.specs.Interpolation as interpolated
@@ -114,43 +131,48 @@ check-check_int_digits = record {
 abbrev pub check-check_stream {𝓁} : check-check_stream-given {𝓁, _}
 check-check_stream = record {
   loop-index = λ now. now.index ≤ length now.tokens.now ×
-      DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index;
+      DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index ×
+      check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest ×
+      field_stream.Fast now.source.now now.tokens.now now.index now.nest.depth now.retry;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
 abbrev pub check-ascii_span {𝓁} : parser_frames.check-ascii_span-given {𝓁, _}
 check-ascii_span = record {
-  loop-pos = λ now. now.args.end ≤ length now.source.now;
+  loop-pos = λ now. now.args.end ≤ length now.source.now ×
+      plain_source.Fast now.source.now now.args.start now.args.end now.pos now.clean;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-no_alias_span {𝓁} : parser_frames.check-no_alias_span-given {𝓁, _}
 check-no_alias_span = record {
-  loop-pos = λ now. now.args.end ≤ length now.source.now;
+  loop-pos = λ now. now.args.end ≤ length now.source.now ×
+      now.args.start ≤ now.pos × plain_source.Span now.source.now now.args.start now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-no_alias {𝓁} : parser_frames.check-no_alias-given {𝓁, _}
 check-no_alias = record {
-  loop-start = λ now. Unit {0};
+  loop-start = λ now. now.start ≤ length now.source.now × plain_source.Span now.source.now 0 now.start;
   loop-start-measure = λ now. length now.source - now.start;
 }
 
 abbrev pub check-string_prefix {𝓁} : parser_frames.check-string_prefix-given {𝓁, _}
 check-string_prefix = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. check_prefix.Walk now.source.now now.args.start now.args.end now.pos now.raw now.bytes;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-check_fields {𝓁} : parser_frames.check-check_fields-given {𝓁, _}
 check-check_fields = record {
-  loop-index = λ now. now.fields.level ≤ length now.fields.saved × now.fields.level ≤ now.index × now.fields.braces ≤ now.index;
+  loop-index = λ now. field_token.Bound now.index now.fields ×
+      field_check.Walk now.source.now now.tokens.now now.index now.fields;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
 abbrev pub check-check_mixed_bytes {𝓁} : parser_frames.check-check_mixed_bytes-given {𝓁, _}
 check-check_mixed_bytes = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. mixed_check.Walk now.source.now now.tokens.now now.index now.run;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
@@ -162,50 +184,54 @@ check-all_ascii = record {
 
 abbrev pub check-check_conversions {𝓁} : parser_frames.check-check_conversions-given {𝓁, _}
 check-check_conversions = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. check_walk.Conversion now.source.now now.tokens.now now.index now.bang;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
 abbrev pub check-hex_run {𝓁} : parser_frames.check-hex_run-given {𝓁, _}
 check-hex_run = record {
   loop-offset = λ now. (now.pos ≡ now.args.from + now.offset) × now.offset ≤ now.args.count ×
-      (0 < now.offset → now.pos ≤ now.args.end);
+      (0 < now.offset → now.pos ≤ now.args.end) ×
+      escape_hex.Walk now.source.now now.args.end now.args.from now.args.count now.pos now.offset;
   loop-offset-measure = λ now. now.args.count - now.offset;
 }
 
 abbrev pub check-unicode_name {𝓁} : parser_frames.check-unicode_name-given {𝓁, _}
 check-unicode_name = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. unicode_edges.Walk now.source.now now.args.start now.args.end now.pos now.state;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-named_escape {𝓁} : parser_frames.check-named_escape-given {𝓁, _}
 check-named_escape = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. escape_dispatch.Walk now.source.now now.args.end (now.args.from + 1) now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-no_escape {𝓁} : parser_frames.check-no_escape-given {𝓁, _}
 check-no_escape = record {
-  loop-pos = λ now. now.pos ≤ now.args.end × now.args.end ≤ length now.source.now;
+  loop-pos = λ now. now.pos ≤ now.args.end × now.args.end ≤ length now.source.now ×
+      escape_range.Walk now.source.now now.args.start now.args.end now.pos now.clean;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-scan_escapes {𝓁} : parser_frames.check-scan_escapes-given {𝓁, _}
 check-scan_escapes = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
 abbrev pub check-check_escapes {𝓁} : parser_frames.check-check_escapes-given {𝓁, _}
 check-check_escapes = record {
-  loop-index = λ now. now.nest.depth ≤ now.index;
+  loop-index = λ now. now.nest.depth ≤ now.index ×
+      escape_traversal.Walk now.source.now now.tokens.now now.index now.nest;
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
 abbrev pub check-future_name {𝓁} : parser_frames.check-future_name-given {𝓁, _}
 check-future_name = record {
-  loop-pos = λ now. length now.text ≤ 17;
+  loop-pos = λ now. length now.text ≤ 17 ×
+      future_buffer.Walk now.source.now now.args.name now.pos now.text;
   loop-pos-measure = λ now. now.args.name.end - now.pos;
 }
 
@@ -322,7 +348,8 @@ lexer-name-scan_name = record {
 
 abbrev pub lexer-name-constant_word {𝓁} : parser_frames.lexer-name-constant_word-given {𝓁, _}
 lexer-name-constant_word = record {
-  loop-index = λ now. now.index ≤ length now.word.now;
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      constant_match.Walk now.source.now now.args.start now.args.end now.word.now now.index now.pos;
   loop-index-measure = λ now. length now.word - now.index;
 }
 
@@ -680,7 +707,7 @@ parser-target-repeat_star_target = record {
 
 abbrev pub parser-action-has_float_mark {𝓁} : parser_frames.parser-action-has_float_mark-given {𝓁, _}
 parser-action-has_float_mark = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. numeric.Track now.args.source.now now.args.start now.args.end now.index;
   loop-index-measure = λ now. now.end - now.index;
 }
 
@@ -765,7 +792,8 @@ parser-string-has_wide_format = record {
 abbrev pub parser-string-string_openers {𝓁} : parser_frames.parser-string-string_openers-given {𝓁, _}
 parser-string-string_openers = record {
   loop-i = λ now. (length now.openers ≡ now.i) × now.top ≤ now.i ×
-      ((j k : ℕ) → get_elem? now.openers j ≡ some k → k ≤ j);
+      ((j k : ℕ) → get_elem? now.openers j ≡ some k → k ≤ j) ×
+      context.Walk now.tokens.now now.i now.top now.openers;
   loop-i-measure = λ now. length now.tokens - now.i;
 }
 

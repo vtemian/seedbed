@@ -5,18 +5,28 @@ from RattleOwnership.References use MutValue
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 use Rattle.seedbed_typescript.crate.contracts {𝓁} as contracts
 use Rattle.seedbed_typescript.specs.BaseResult as base-result
+use Rattle.seedbed_typescript.specs.BaseGrammarResult as base-grammar
+use Rattle.seedbed_typescript.specs.NamedGrammarResult as named-grammar
+use Rattle.seedbed_typescript.specs.ObjectTypeResult as object-grammar
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.TypeTemplateResult as template-result
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
+use Rattle.seedbed_typescript.specs.AssertionGrammarResult as assertion-grammar
+use Rattle.seedbed_typescript.specs.DocFunctionResult as doc-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
+use Rattle.seedbed_typescript.specs.IndexGrammarResult as index-grammar
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
+use Rattle.seedbed_typescript.specs.TupleValueResult as tuple-value
 use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
+use Rattle.seedbed_typescript.specs.TupleMemberGrammarResult as tuple-named
 use Rattle.seedbed_typescript.specs.TupleResult as tuple-result
+use Rattle.seedbed_typescript.specs.TupleGrammarResult as tuple-grammar
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix-test
 use Rattle.seedbed_typescript.specs.DocDecision as doc-test
 use Rattle.seedbed_typescript.specs.AnnotationProduction as typed-annotation
+use Rattle.seedbed_typescript.specs.ReturnTypeResult as return-type-result
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.DocFunctionAgreement 256 as doc-functions
 use Rattle.seedbed_typescript.specs.DocParameterAgreement 256 as doc-params
@@ -145,6 +155,26 @@ parser-types-parse_return_type-returns-clause-derivation known =
     (rule.predicate {x = known.borrow-expect.new} {y = known.borrow-parse_type-2.new}
         (grind) known.emit.ensures.transition (grind) (grind) (grind), grind)
 
+pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-grammar :
+    needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-grammar-goal
+parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation known)
+
+pub parser-types-parse_return_type-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_return_type-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_return_type-returns-in_err-expect-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-in_err-expect-clause-derivation known)
+
+pub parser-types-parse_return_type-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_return_type-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_return_type-returns-in_err-parse_type-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation known)
+
+pub parser-types-parse_return_type-returns-clause-grammar :
+    needs.parser-types-parse_return_type-returns-clause-grammar-goal
+parser-types-parse_return_type-returns-clause-grammar known =
+    return-type-result.conclude (parser-types-parse_return_type-returns-clause-derivation known)
+
 pub parser-types-parse_assertion-returns-then-not-matches-clause-derivation :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-derivation-goal
 parser-types-parse_assertion-returns-then-not-matches-clause-derivation known =
@@ -166,6 +196,21 @@ parser-types-parse_assertion-returns-clause-derivation known =
       | inr bare ↦ (rule.bare {p = known.borrow-emit.new}
             (known.borrow-leaf.new, grind, grind, grind) (grind) (grind), tt)
     ]
+
+pub parser-types-parse_assertion-returns-then-not-matches-clause-grammar :
+    needs.parser-types-parse_assertion-returns-then-not-matches-clause-grammar-goal
+parser-types-parse_assertion-returns-then-not-matches-clause-grammar known =
+    assertion-grammar.conclude (parser-types-parse_assertion-returns-then-not-matches-clause-derivation known) (grind)
+
+pub parser-types-parse_assertion-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_assertion-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_assertion-returns-in_err-parse_type-clause-grammar known =
+    assertion-grammar.conclude (parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation known) (grind)
+
+pub parser-types-parse_assertion-returns-clause-grammar :
+    needs.parser-types-parse_assertion-returns-clause-grammar-goal
+parser-types-parse_assertion-returns-clause-grammar known =
+    assertion-grammar.conclude (parser-types-parse_assertion-returns-clause-derivation known) (grind)
 
 pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-compiler :
     needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-compiler-goal
@@ -417,6 +462,35 @@ base-selection _ _ _ _ _ written eq =
         d.nested, d.transition, d.run,
         d.rescan, d.failure, d.template),
        d.bang))
+
+pub atomic-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    m ≡ gram.mark p.old → base-grammar.Result 256 p.old p.new r
+atomic-selection ghost call p m r written eq =
+    base-grammar.conclude (base-selection ghost call p m r written eq)
+
+pub named-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    m ≡ gram.mark p.old → named-grammar.Result 256 p.old p.new r
+named-selection ghost call p m r written eq =
+    named-grammar.conclude (base-selection ghost call p m r written eq)
+
+pub object-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    m ≡ gram.mark p.old → object-grammar.Result 256 p.old p.new r
+object-selection _ _ p _ r written eq =
+    let d = rw eq at written in
+    object-grammar.conclude {a = p.old} {b = p.new} {r = r} d.grammar
+
+pub tuple-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    tuple-grammar.Selection 256 m p.old p.new r
+tuple-selection _ _ p m r written =
+    tuple-grammar.select {m = m} {a = p.old} {b = p.new} {r = r} written.nested
 
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal
@@ -723,6 +797,36 @@ parser-types-parse_jsdoc_function-returns-clause-derivation known =
     (rule.doc-result {q = known.borrow-expect-2.new} {x = known.borrow-parse_return_annotation.new}
         known.prove.0 (grind) (grind) (grind), (known.prove.1, grind))
 
+pub parser-types-parse_jsdoc_function-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-expect-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-expect-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-progress-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-progress-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-derivation known) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-clause-grammar :
+    needs.parser-types-parse_jsdoc_function-returns-clause-grammar-goal
+parser-types-parse_jsdoc_function-returns-clause-grammar known =
+    doc-result.conclude (parser-types-parse_jsdoc_function-returns-clause-derivation known) (grind)
+
 pub parser-types-parse_base-returns-in_err-enter-clause-bang :
     needs.parser-types-parse_base-returns-in_err-enter-clause-bang-goal
 parser-types-parse_base-returns-in_err-enter-clause-bang known =
@@ -982,6 +1086,31 @@ parser-types-parse_index_type-returns-clause-choice known =
     let d = parser-types-parse_index_type-returns-clause-derivation known in
     index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
 
+pub parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-in_err-parse_type-clause-choice known)
+
+pub parser-types-parse_index_type-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_index_type-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_index_type-returns-in_err-expect-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-in_err-expect-clause-choice known)
+
+pub parser-types-parse_index_type-returns-then-type_start-clause-grammar :
+    needs.parser-types-parse_index_type-returns-then-type_start-clause-grammar-goal
+parser-types-parse_index_type-returns-then-type_start-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-then-type_start-clause-choice known)
+
+pub parser-types-parse_index_type-returns-in_err-expect-2-clause-grammar :
+    needs.parser-types-parse_index_type-returns-in_err-expect-2-clause-grammar-goal
+parser-types-parse_index_type-returns-in_err-expect-2-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-in_err-expect-2-clause-choice known)
+
+pub parser-types-parse_index_type-returns-clause-grammar :
+    needs.parser-types-parse_index_type-returns-clause-grammar-goal
+parser-types-parse_index_type-returns-clause-grammar known =
+    index-grammar.conclude (parser-types-parse_index_type-returns-clause-choice known)
+
 pub parser-types-parse_assertion-returns-then-not-matches-clause-choice :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-choice-goal
 parser-types-parse_assertion-returns-then-not-matches-clause-choice known =
@@ -1024,6 +1153,26 @@ parser-types-parse_tuple_type-returns-clause-choice known =
     let d = parser-types-parse_tuple_type-returns-clause-derivation known in
     tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
 
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice known)
+
+pub parser-types-parse_tuple_type-returns-then-eat-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-then-eat-clause-grammar-goal
+parser-types-parse_tuple_type-returns-then-eat-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-then-eat-clause-choice known)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-grammar-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice known)
+
+pub parser-types-parse_tuple_type-returns-clause-grammar :
+    needs.parser-types-parse_tuple_type-returns-clause-grammar-goal
+parser-types-parse_tuple_type-returns-clause-grammar known =
+    tuple-value.conclude (parser-types-parse_tuple_type-returns-clause-choice known)
+
 pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice :
     needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice-goal
 parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice known =
@@ -1060,6 +1209,36 @@ parser-types-parse_tuple_member-returns-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-clause-derivation known in
     tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
 
+pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar-goal
+parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-grammar-goal
+parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-grammar-goal
+parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_tuple_member-returns-in_err-expect-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-in_err-expect-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-grammar-goal
+parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice known)
+
+pub parser-types-parse_tuple_member-returns-clause-grammar :
+    needs.parser-types-parse_tuple_member-returns-clause-grammar-goal
+parser-types-parse_tuple_member-returns-clause-grammar known =
+    tuple-named.conclude (parser-types-parse_tuple_member-returns-clause-choice known)
+
 pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice :
     needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice-goal
 parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice known =
@@ -1083,6 +1262,26 @@ pub parser-types-parse_tuple-returns-clause-choice :
 parser-types-parse_tuple-returns-clause-choice known =
     let d = parser-types-parse_tuple-returns-clause-derivation known in
     tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar :
+    needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar-goal
+parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice known)
+
+pub parser-types-parse_tuple-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_tuple-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_tuple-returns-in_err-progress-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-in_err-progress-clause-choice known)
+
+pub parser-types-parse_tuple-returns-in_err-expect-clause-grammar :
+    needs.parser-types-parse_tuple-returns-in_err-expect-clause-grammar-goal
+parser-types-parse_tuple-returns-in_err-expect-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-in_err-expect-clause-choice known)
+
+pub parser-types-parse_tuple-returns-clause-grammar :
+    needs.parser-types-parse_tuple-returns-clause-grammar-goal
+parser-types-parse_tuple-returns-clause-grammar known =
+    tuple-grammar.conclude (parser-types-parse_tuple-returns-clause-choice known)
 
 pub parser-types-parse_template_type-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_template_type-returns-in_err-parse_type-clause-choice-goal

@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, Bool, inl, inr, refl
+mod OperandCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, Postfix, atom-type, suffix-type,
+    PostfixTypeCalls, OperandParse, OperandTypeCalls, operator-limit, operator-error, operator-type, inferred,
+    base-error, suffix-error, suffix-stalled, suffix-end
+from Rattle.seedbed_typescript.specs.OperandProduction cap use exhausted, failed, unary, parameter, postfix
+from Rattle.seedbed_typescript.specs.OperandGrammar cap use Walk, requests, Match, calls
+from Rattle.seedbed_typescript.specs.PostfixProduction cap use Plain, ordinary, operator, punctuation,
+    start, punctuate, indexed, invalid, rejected, stalled, done
+from Rattle.seedbed_typescript.specs.TerminalDecision use advance
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, equal, join
+use Rattle.seedbed_typescript.specs.SuffixDecision as suffix
+use Rattle.seedbed_typescript.specs.BaseCorrespondence cap as base
+use Rattle.seedbed_typescript.specs.IndexGrammar cap as bracket
+use Rattle.seedbed_typescript.specs.InferGrammar cap as infer
+
+walk : {a p : Parser} → (d : Postfix BaseSyntax a p) →
+    Plain a × (h : Walk a p) × Same (requests h) (PostfixTypeCalls d)
+walk {a} (atom-type k d) =
+    let h = base.extract d in
+    ((ordinary {a = a}).0 k, start h.0, h.1)
+walk {a} {p = b} (suffix-type {p} pre (inl d) grow) =
+    let l = walk pre in
+    (l.0, punctuate l.1 ((punctuation a p b).0 d) grow, l.2)
+walk (suffix-type pre (inr d) grow) =
+    let l = walk pre in
+    let h = bracket.extract d.1 in
+    (l.0, indexed l.1 (suffix.forward d.0) h.0 grow, join l.2 (equal h.1))
+
+back : {a p : Parser} → Plain a → (h : Walk a p) → Children (requests h) →
+    (d : Postfix BaseSyntax a p) × Same (PostfixTypeCalls d) (requests h)
+back {a} k (start h) kids =
+    let d = base.restore h kids in
+    (atom-type ((ordinary {a = a}).1 k) d.0, d.1)
+back {a} {p = b} k (punctuate {p} pre h grow) kids =
+    let l = back k pre kids in
+    (suffix-type l.0 (inl ((punctuation a p b).1 h)) grow, l.1)
+back k (indexed pre left h grow) kids =
+    let l = back k pre (λ g n. kids g (inl n)) in
+    let d = bracket.restore h in
+    (suffix-type l.0 (inr (suffix.reverse left, d.0)) grow, join l.1 (equal d.1))
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : OperandParse BaseSyntax mode a b r) →
+    (h : Match mode a b r) × Same (calls h) (OperandTypeCalls d)
+extract (operator-limit {a} k s limit err) =
+    (exhausted (operator.0 k, (advance {a = a}).0 s) limit err, equal refl)
+extract (operator-error {a} {p} k s room d) =
+    let h = extract d in
+    (failed {p = p} (operator.0 k, (advance {a = a}).0 s) room h.0, h.1)
+extract (operator-type {a} {p} k s room d depth end) =
+    let h = extract d in
+    (unary {p = p} (operator.0 k, (advance {a = a}).0 s) room h.0 depth end, h.1)
+extract (inferred d) =
+    let h = infer.extract d in
+    (parameter (infer.starts h.0) h.0, equal h.1)
+extract (base-error {a} k d) =
+    let h = base.extract d in
+    (postfix ((ordinary {a = a}).0 k) (invalid h.0), h.1)
+extract (suffix-error pre left d) =
+    let l = walk pre in
+    let h = bracket.extract d in
+    (postfix l.0 (rejected l.1 (suffix.forward left) h.0), join l.2 (equal h.1))
+extract (suffix-stalled {a} {p} {b} pre (inl d) stuck err) =
+    let l = walk pre in
+    (postfix l.0 (stalled l.1 (inl ((punctuation a p b).0 d)) stuck err), l.2)
+extract (suffix-stalled pre (inr d) stuck err) =
+    let l = walk pre in
+    let h = bracket.extract d.1 in
+    (postfix l.0 (stalled l.1 (inr (suffix.forward d.0, h.0)) stuck err), join l.2 (equal h.1))
+extract (suffix-end pre stop) =
+    let l = walk pre in
+    (postfix l.0 (done l.1 (suffix.forward stop)), l.2)
+
+pub restore : {mode : Bool} {a b : Parser} {r : Step} → (h : Match mode a b r) → Children (calls h) →
+    (d : OperandParse BaseSyntax mode a b r) × Same (OperandTypeCalls d) (calls h)
+restore (exhausted {a} k limit err) _ =
+    (operator-limit (operator.1 k.0) ((advance {a = a}).1 k.1) limit err, equal refl)
+restore (failed {a} {p} k room h) kids =
+    let d = restore h kids in
+    (operator-error {p = p} (operator.1 k.0) ((advance {a = a}).1 k.1) room d.0, d.1)
+restore (unary {a} {p} k room h depth end) kids =
+    let d = restore h kids in
+    (operator-type {p = p} (operator.1 k.0) ((advance {a = a}).1 k.1) room d.0 depth end, d.1)
+restore (parameter _ h) _ =
+    let d = infer.restore h in
+    (inferred d.0, equal d.1)
+restore (postfix {a} k (invalid h)) kids =
+    let d = base.restore h kids in
+    (base-error ((ordinary {a = a}).1 k) d.0, d.1)
+restore (postfix k (rejected pre left h)) kids =
+    let l = back k pre (λ g n. kids g (inl n)) in
+    let d = bracket.restore h in
+    (suffix-error l.0 (suffix.reverse left) d.0, join l.1 (equal d.1))
+restore (postfix {a} {b} k (stalled {p} pre (inl h) stuck err)) kids =
+    let l = back k pre kids in
+    (suffix-stalled l.0 (inl ((punctuation a p b).1 h)) stuck err, l.1)
+restore (postfix k (stalled pre (inr h) stuck err)) kids =
+    let l = back k pre (λ g n. kids g (inl n)) in
+    let d = bracket.restore h.1 in
+    (suffix-stalled l.0 (inr (suffix.reverse h.0, d.0)) stuck err, join l.1 (equal d.1))
+restore (postfix k (done pre stop)) kids =
+    let l = back k pre kids in
+    (suffix-end l.0 (suffix.reverse stop), l.1)

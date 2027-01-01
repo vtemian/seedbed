@@ -21,6 +21,362 @@ set_option maxRecDepth 2048
 
 namespace seedbed_rust
 
+/-- Trait implementation: [core::slice::cmp::{impl core::cmp::PartialEq<[U]> for [T]}]
+    Source: '/rustc/library/core/src/slice/cmp.rs', lines 14:0-16:28
+    Name pattern: [core::cmp::PartialEq<[@T], [@U]>] -/
+@[reducible, rust_trait_impl "core::cmp::PartialEq<[@T], [@U]>"]
+def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
+  (cmpPartialEqInst : core.cmp.PartialEq T U) : core.cmp.PartialEq (Slice T)
+  (Slice U) := {
+  eq := core.slice.cmp.PartialEqSlice.eq cmpPartialEqInst
+}
+
+/-- [seedbed_rust::line::after_byte]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 22:0-28:1 -/
+def line.after_byte
+  (src : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let i1 ← Slice.index_usize src pos
+    if i1 = byte
+    then let i2 ← pos + 1#usize
+         ok (some i2)
+    else ok none
+  else ok none
+
+/-- [seedbed_rust::block::after_pair]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 3:0-9:1 -/
+def block.after_pair
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) (second : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let o ← line.after_byte src pos first
+  match o with
+  | none => ok none
+  | some next => line.after_byte src next second
+
+/-- [seedbed_rust::block::block_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 14:4-29:1
+    Visibility: public -/
+@[rust_loop]
+def block.block_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (depth : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let o ← block.after_pair src pos 47#u8 42#u8
+    match o with
+    | none =>
+      let o1 ← block.after_pair src pos 42#u8 47#u8
+      match o1 with
+      | none => let pos1 ← pos + 1#usize
+                block.block_end_loop src pos1 depth
+      | some next =>
+        if depth = 0#usize
+        then ok o1
+        else
+          let depth1 ← depth - 1#usize
+          block.block_end_loop src next depth1
+    | some next =>
+      let depth1 ← depth + 1#usize
+      block.block_end_loop src next depth1
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_rust::block::block_end]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 12:0-29:1
+    Visibility: public -/
+@[reducible]
+def block.block_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  block.block_end_loop src pos 0#usize
+
+/-- [seedbed_rust::block::block_style]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 36:0-47:1 -/
+def block.block_style
+  (src : Slice Std.U8) (body : Std.Usize) : Result line.CommentStyle := do
+  let o ← line.after_byte src body 33#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok line.CommentStyle.Inner
+  else
+    let o1 ← line.after_byte src body 42#u8
+    match o1 with
+    | none => ok line.CommentStyle.Ordinary
+    | some next =>
+      let o2 ← line.after_byte src next 42#u8
+      let b1 := core.option.Option.is_none o2
+      if b1
+      then
+        let o3 ← line.after_byte src next 47#u8
+        let b2 := core.option.Option.is_none o3
+        if b2
+        then ok line.CommentStyle.Outer
+        else ok line.CommentStyle.Ordinary
+      else ok line.CommentStyle.Ordinary
+
+/-- [seedbed_rust::line::first_bare_cr]: loop 0:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 58:4-67:1
+    Visibility: public -/
+@[rust_loop]
+def line.first_bare_cr_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if pos < stop
+  then
+    let i := Slice.len src
+    if pos < i
+    then
+      let o ← line.after_byte src pos 13#u8
+      match o with
+      | none =>
+        let pos1 ← pos + 1#usize
+        line.first_bare_cr_loop src pos1 stop
+      | some next =>
+        let o1 ← line.after_byte src next 10#u8
+        let b := core.option.Option.is_none o1
+        if b
+        then ok (some pos)
+        else let pos1 ← pos + 1#usize
+             line.first_bare_cr_loop src pos1 stop
+    else ok none
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_rust::line::first_bare_cr]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 57:0-67:1
+    Visibility: public -/
+@[reducible]
+def line.first_bare_cr
+  (src : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  line.first_bare_cr_loop src pos stop
+
+/-- [seedbed_rust::block::block_comment]:
+    Source: 'crates/seedbed_rust/src/block.rs', lines 49:0-63:1
+    Visibility: public -/
+def block.block_comment
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (line.CommentStyle × Std.Usize))
+    block.BlockError)
+  := do
+  let o ← block.after_pair src pos 47#u8 42#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some body =>
+    let style ← block.block_style src body
+    let o1 ← block.block_end src body
+    match o1 with
+    | none =>
+      ok (core.result.Result.Err (block.BlockError.Unterminated style pos))
+    | some stop =>
+      let b ←
+        match style with
+        | line.CommentStyle.Ordinary => ok true
+        | line.CommentStyle.Inner => ok false
+        | line.CommentStyle.Outer => ok false
+      if b
+      then ok (core.result.Result.Ok (some (style, stop)))
+      else
+        let o2 ← line.first_bare_cr src body stop
+        match o2 with
+        | none => ok (core.result.Result.Ok (some (style, stop)))
+        | some i => ok (core.result.Result.Err (block.BlockError.BareCr i))
+
+/-- [seedbed_rust::cursor::significant]:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 3:0-21:1 -/
+def cursor.significant (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Bom => ok false
+  | token.TokenKind.Shebang => ok false
+  | token.TokenKind.Whitespace => ok false
+  | token.TokenKind.Line cs =>
+    match cs with
+    | line.CommentStyle.Ordinary => ok false
+    | line.CommentStyle.Inner => ok true
+    | line.CommentStyle.Outer => ok true
+  | token.TokenKind.Block cs =>
+    match cs with
+    | line.CommentStyle.Ordinary => ok false
+    | line.CommentStyle.Inner => ok true
+    | line.CommentStyle.Outer => ok true
+  | token.TokenKind.Word => ok true
+  | token.TokenKind.OpenParen => ok true
+  | token.TokenKind.CloseParen => ok true
+  | token.TokenKind.OpenBracket => ok true
+  | token.TokenKind.CloseBracket => ok true
+  | token.TokenKind.OpenBrace => ok true
+  | token.TokenKind.CloseBrace => ok true
+  | token.TokenKind.Eof => ok true
+
+/-- [seedbed_rust::cursor::next_significant]: loop 0:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 25:4-30:5
+    Visibility: public -/
+@[rust_loop]
+def cursor.next_significant_loop
+  (tokens : Slice token.Token) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len tokens
+  if pos < i
+  then
+    let t ← Slice.index_usize tokens pos
+    let b ← cursor.significant t.kind
+    if b
+    then ok pos
+    else let pos1 ← pos + 1#usize
+         cursor.next_significant_loop tokens pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::cursor::next_significant]:
+    Source: 'crates/seedbed_rust/src/cursor.rs', lines 24:0-32:1
+    Visibility: public -/
+@[reducible]
+def cursor.next_significant
+  (tokens : Slice token.Token) (pos : Std.Usize) : Result Std.Usize := do
+  cursor.next_significant_loop tokens pos
+
+/-- [seedbed_rust::initial::delimiter]:
+    Source: 'crates/seedbed_rust/src/initial.rs', lines 3:0-13:1 -/
+def initial.delimiter (byte : Std.U8) : Result (Option token.TokenKind) := do
+  match byte with
+  | 40#uscalar => ok (some token.TokenKind.OpenParen)
+  | 41#uscalar => ok (some token.TokenKind.CloseParen)
+  | 91#uscalar => ok (some token.TokenKind.OpenBracket)
+  | 93#uscalar => ok (some token.TokenKind.CloseBracket)
+  | 123#uscalar => ok (some token.TokenKind.OpenBrace)
+  | 125#uscalar => ok (some token.TokenKind.CloseBrace)
+  | _ => ok none
+
+/-- [seedbed_rust::word::ascii_word_byte]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 1:0-7:1 -/
+def word.ascii_word_byte (byte : Std.U8) (first : Bool) : Result Bool := do
+  match byte with
+  | 95#uscalar => ok true
+  | _ =>
+    if 65#u8 <= byte
+    then
+      if byte <= 90#u8
+      then ok true
+      else
+        if 97#u8 <= byte
+        then
+          if byte <= 122#u8
+          then ok true
+          else
+            if 48#u8 <= byte
+            then if byte <= 57#u8
+                 then ok (¬ first)
+                 else ok false
+            else ok false
+        else
+          if 48#u8 <= byte
+          then if byte <= 57#u8
+               then ok (¬ first)
+               else ok false
+          else ok false
+    else
+      if 97#u8 <= byte
+      then
+        if byte <= 122#u8
+        then ok true
+        else
+          if 48#u8 <= byte
+          then if byte <= 57#u8
+               then ok (¬ first)
+               else ok false
+          else ok false
+      else
+        if 48#u8 <= byte
+        then if byte <= 57#u8
+             then ok (¬ first)
+             else ok false
+        else ok false
+
+/-- [seedbed_rust::word::ascii_word_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 12:4-18:5
+    Visibility: public -/
+@[rust_loop]
+def word.ascii_word_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) (first : Bool) :
+  Result Std.Usize
+  := do
+  let i := Slice.len src
+  if pos < i
+  then
+    let i1 ← Slice.index_usize src pos
+    let b ← word.ascii_word_byte i1 first
+    if b
+    then let pos1 ← pos + 1#usize
+         word.ascii_word_end_loop src pos1 false
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::word::ascii_word_end]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 10:0-20:1
+    Visibility: public -/
+@[reducible]
+def word.ascii_word_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  word.ascii_word_end_loop src pos true
+
+/-- [seedbed_rust::whitespace::whitespace]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 3:0-5:1 -/
+def whitespace.whitespace (value : Std.U32) : Result Bool := do
+  if 9#u32 <= value
+  then
+    if value <= 13#u32
+    then ok true
+    else
+      match value with
+      | 32#uscalar => ok true
+      | 133#uscalar => ok true
+      | _ =>
+        if 8206#u32 <= value
+        then
+          if value <= 8207#u32
+          then ok true
+          else
+            if 8232#u32 <= value
+            then if value <= 8233#u32
+                 then ok true
+                 else ok false
+            else ok false
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+  else
+    match value with
+    | 32#uscalar => ok true
+    | 133#uscalar => ok true
+    | _ =>
+      if 8206#u32 <= value
+      then
+        if value <= 8207#u32
+        then ok true
+        else
+          if 8232#u32 <= value
+          then if value <= 8233#u32
+               then ok true
+               else ok false
+          else ok false
+      else
+        if 8232#u32 <= value
+        then if value <= 8233#u32
+             then ok true
+             else ok false
+        else ok false
+
 /-- [seedbed_rust::input::read_byte]:
     Source: 'crates/seedbed_rust/src/input.rs', lines 8:0-17:1 -/
 def input.read_byte
@@ -32,15 +388,6 @@ def input.read_byte
     let i2 ← pos + 1#usize
     ok (some { value := i1, next := i2 })
   else ok none
-
-/-- [seedbed_rust::input::utf8::tail_byte]:
-    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 3:0-8:1 -/
-def input.utf8.tail_byte
-  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
-  let o ← input.read_byte src pos
-  match o with
-  | none => ok 0#u8
-  | some step => ok step.value
 
 /-- [seedbed_rust::input::utf8::continuation]:
     Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 10:0-12:1 -/
@@ -81,6 +428,15 @@ def input.utf8.second_allowed
          else ok false
     else ok false
   | _ => input.utf8.continuation byte
+
+/-- [seedbed_rust::input::utf8::tail_byte]:
+    Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 3:0-8:1 -/
+def input.utf8.tail_byte
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
+  let o ← input.read_byte src pos
+  match o with
+  | none => ok 0#u8
+  | some step => ok step.value
 
 /-- [seedbed_rust::input::utf8::decode_at]:
     Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 26:0-60:1
@@ -156,6 +512,237 @@ def input.utf8.decode_at
         else ok none
       else ok none
 
+/-- [seedbed_rust::input::read_character]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 47:0-62:1
+    Visibility: public -/
+def input.read_character
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (Std.U32 × Std.Usize)) Std.Usize)
+  := do
+  let i := Slice.len src
+  if pos = i
+  then ok (core.result.Result.Ok none)
+  else
+    let o ← input.utf8.decode_at src pos
+    match o with
+    | none => ok (core.result.Result.Err pos)
+    | some p =>
+      let (value, width) := p
+      let next ← pos + width
+      if value = 13#u32
+      then
+        let o1 ← input.read_byte src next
+        match o1 with
+        | none => ok (core.result.Result.Ok (some (value, next)))
+        | some byte =>
+          if byte.value = 10#u8
+          then ok (core.result.Result.Ok (some (10#u32, byte.next)))
+          else ok (core.result.Result.Ok (some (value, next)))
+      else ok (core.result.Result.Ok (some (value, next)))
+
+/-- [seedbed_rust::whitespace::whitespace_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 9:4-14:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.whitespace_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) : Result Std.Usize := do
+  let r ← input.read_character src pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok pos
+    | some p =>
+      let (value, next) := p
+      let b ← whitespace.whitespace value
+      if b
+      then whitespace.whitespace_end_loop next src
+      else ok pos
+  | core.result.Result.Err _ => ok pos
+partial_fixpoint
+
+/-- [seedbed_rust::whitespace::whitespace_end]:
+    Source: 'crates/seedbed_rust/src/whitespace.rs', lines 8:0-16:1
+    Visibility: public -/
+@[reducible]
+def whitespace.whitespace_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.whitespace_end_loop pos src
+
+/-- [seedbed_rust::line::line_style]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 30:0-40:1 -/
+def line.line_style
+  (src : Slice Std.U8) (body : Std.Usize) : Result line.CommentStyle := do
+  let o ← line.after_byte src body 33#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok line.CommentStyle.Inner
+  else
+    let o1 ← line.after_byte src body 47#u8
+    match o1 with
+    | none => ok line.CommentStyle.Ordinary
+    | some next =>
+      let o2 ← line.after_byte src next 47#u8
+      let b1 := core.option.Option.is_none o2
+      if b1
+      then ok line.CommentStyle.Outer
+      else ok line.CommentStyle.Ordinary
+
+/-- [seedbed_rust::input::normalized_byte]:
+    Source: 'crates/seedbed_rust/src/input.rs', lines 20:0-33:1
+    Visibility: public -/
+def input.normalized_byte
+  (src : Slice Std.U8) (pos : Std.Usize) : Result (Option input.ByteStep) := do
+  let o ← input.read_byte src pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value = 13#u8
+    then
+      let o1 ← input.read_byte src first.next
+      match o1 with
+      | none => ok o
+      | some second => if second.value = 10#u8
+                       then ok o1
+                       else ok o
+    else ok o
+
+/-- [seedbed_rust::line::line_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 4:4-14:1
+    Visibility: public -/
+@[rust_loop]
+def line.line_end_loop
+  (pos : Std.Usize) (src : Slice Std.U8) (doc : Bool) :
+  Result (core.result.Result Std.Usize Std.Usize)
+  := do
+  let o ← input.normalized_byte src pos
+  match o with
+  | none => ok (core.result.Result.Ok pos)
+  | some step =>
+    if step.value = 10#u8
+    then ok (core.result.Result.Ok pos)
+    else
+      if doc
+      then
+        if step.value = 13#u8
+        then ok (core.result.Result.Err pos)
+        else line.line_end_loop step.next src doc
+      else line.line_end_loop step.next src doc
+partial_fixpoint
+
+/-- [seedbed_rust::line::line_end]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 3:0-14:1
+    Visibility: public -/
+@[reducible]
+def line.line_end
+  (src : Slice Std.U8) (pos : Std.Usize) (doc : Bool) :
+  Result (core.result.Result Std.Usize Std.Usize)
+  := do
+  line.line_end_loop pos src doc
+
+/-- [seedbed_rust::line::line_comment]:
+    Source: 'crates/seedbed_rust/src/line.rs', lines 42:0-54:1
+    Visibility: public -/
+def line.line_comment
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (line.CommentStyle × Std.Usize))
+    Std.Usize)
+  := do
+  let o ← line.after_byte src pos 47#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some next =>
+    let o1 ← line.after_byte src next 47#u8
+    match o1 with
+    | none => ok (core.result.Result.Ok none)
+    | some body =>
+      let style ← line.line_style src body
+      let b ←
+        match style with
+        | line.CommentStyle.Ordinary => ok true
+        | line.CommentStyle.Inner => ok false
+        | line.CommentStyle.Outer => ok false
+      let r ← line.line_end src body (¬ b)
+      match r with
+      | core.result.Result.Ok stop =>
+        ok (core.result.Result.Ok (some (style, stop)))
+      | core.result.Result.Err «at» => ok (core.result.Result.Err «at»)
+
+/-- [seedbed_rust::trivia::scan_trivia]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 6:0-32:1
+    Visibility: public -/
+def trivia.scan_trivia
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (token.TokenKind × Std.Usize))
+    token.LexError)
+  := do
+  let stop ← whitespace.whitespace_end src pos
+  if stop != pos
+  then ok (core.result.Result.Ok (some (token.TokenKind.Whitespace, stop)))
+  else
+    let r ← line.line_comment src pos
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none =>
+        let r1 ← block.block_comment src pos
+        match r1 with
+        | core.result.Result.Ok o1 =>
+          match o1 with
+          | none => ok (core.result.Result.Ok none)
+          | some p =>
+            let (style, next) := p
+            ok (core.result.Result.Ok (some (token.TokenKind.Block style,
+              next)))
+        | core.result.Result.Err be =>
+          match be with
+          | block.BlockError.Unterminated style i =>
+            let i1 := Slice.len src
+            ok (core.result.Result.Err
+              {
+                issue := (token.LexIssue.Unterminated style),
+                start := i,
+                stop := i1
+              })
+          | block.BlockError.BareCr i =>
+            let i1 ← i + 1#usize
+            ok (core.result.Result.Err
+              { issue := token.LexIssue.BareCr, start := i, stop := i1 })
+      | some p =>
+        let (style, next) := p
+        ok (core.result.Result.Ok (some (token.TokenKind.Line style, next)))
+    | core.result.Result.Err i =>
+      let i1 ← i + 1#usize
+      ok (core.result.Result.Err
+        { issue := token.LexIssue.BareCr, start := i, stop := i1 })
+
+/-- [seedbed_rust::initial::scan_initial]:
+    Source: 'crates/seedbed_rust/src/initial.rs', lines 15:0-31:1
+    Visibility: public -/
+def initial.scan_initial
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option (token.TokenKind × Std.Usize))
+    token.LexError)
+  := do
+  let i := Slice.len src
+  if pos >= i
+  then
+    let i1 := Slice.len src
+    if pos = i1
+    then ok (core.result.Result.Ok (some (token.TokenKind.Eof, pos)))
+    else ok (core.result.Result.Ok none)
+  else
+    let i1 ← Slice.index_usize src pos
+    let o ← initial.delimiter i1
+    match o with
+    | none =>
+      let stop ← word.ascii_word_end src pos
+      if stop = pos
+      then trivia.scan_trivia src pos
+      else ok (core.result.Result.Ok (some (token.TokenKind.Word, stop)))
+    | some kind =>
+      let i2 ← pos + 1#usize
+      ok (core.result.Result.Ok (some (kind, i2)))
+
 /-- [seedbed_rust::input::utf8::validate_utf8]: loop 0:
     Source: 'crates/seedbed_rust/src/input/utf8.rs', lines 64:4-71:1
     Visibility: public -/
@@ -185,25 +772,6 @@ def input.utf8.validate_utf8
   (src : Slice Std.U8) : Result (core.result.Result Unit Std.Usize) := do
   input.utf8.validate_utf8_loop src 0#usize
 
-/-- [seedbed_rust::input::normalized_byte]:
-    Source: 'crates/seedbed_rust/src/input.rs', lines 20:0-33:1
-    Visibility: public -/
-def input.normalized_byte
-  (src : Slice Std.U8) (pos : Std.Usize) : Result (Option input.ByteStep) := do
-  let o ← input.read_byte src pos
-  match o with
-  | none => ok none
-  | some first =>
-    if first.value = 13#u8
-    then
-      let o1 ← input.read_byte src first.next
-      match o1 with
-      | none => ok o
-      | some second => if second.value = 10#u8
-                       then ok o1
-                       else ok o
-    else ok o
-
 /-- [seedbed_rust::input::source_start]:
     Source: 'crates/seedbed_rust/src/input.rs', lines 35:0-45:1
     Visibility: public -/
@@ -222,32 +790,594 @@ def input.source_start
       else ok (core.result.Result.Ok 0#usize)
   | core.result.Result.Err pos => ok (core.result.Result.Err pos)
 
-/-- [seedbed_rust::input::read_character]:
-    Source: 'crates/seedbed_rust/src/input.rs', lines 47:0-62:1
+/-- [seedbed_rust::parser::{seedbed_rust::parser::InitialFunction}::span]:
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 16:4-21:5
     Visibility: public -/
-def input.read_character
-  (src : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option (Std.U32 × Std.Usize)) Std.Usize)
+def parser.InitialFunction.span
+  (self : parser.InitialFunction) : Result terminal.Span := do
+  ok { self.keyword with stop := self.body.stop }
+
+/-- [seedbed_rust::parser::{seedbed_rust::parser::InitialFile}::span]:
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 32:4-37:5
+    Visibility: public -/
+def parser.InitialFile.span
+  (self : parser.InitialFile) : Result terminal.Span := do
+  ok { self.eof with start := 0#u32 }
+
+/-- [seedbed_rust::token::token_span]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 48:0-62:1
+    Visibility: public -/
+def token.token_span
+  (tokens : Slice token.Token) (index : Std.Usize) :
+  Result (Option (Std.U32 × Std.U32))
+  := do
+  let i := Slice.len tokens
+  if index >= i
+  then ok none
+  else
+    let start ←
+      if index = 0#usize
+      then ok 0#u32
+      else
+        do
+        let i1 ← index - 1#usize
+        let t ← Slice.index_usize tokens i1
+        ok t.stop
+    let t ← Slice.index_usize tokens index
+    if start > t.stop
+    then ok none
+    else ok (some (start, t.stop))
+
+/-- [seedbed_rust::spelling::byte_index]:
+    Source: 'crates/seedbed_rust/src/spelling.rs', lines 1:0-7:1 -/
+def spelling.byte_index (offset : Std.U32) : Result Std.Usize := do
+  let b ← lift (core.num.U32.to_le_bytes offset)
+  let i ← Array.index_usize b 0#usize
+  let i1 ← lift (core.convert.num.FromUsizeU8.from i)
+  let i2 ← Array.index_usize b 1#usize
+  let i3 ← lift (core.convert.num.FromUsizeU8.from i2)
+  let i4 ← 256#usize * i3
+  let i5 ← i1 + i4
+  let i6 ← Array.index_usize b 2#usize
+  let i7 ← lift (core.convert.num.FromUsizeU8.from i6)
+  let i8 ← 65536#usize * i7
+  let i9 ← i5 + i8
+  let i10 ← Array.index_usize b 3#usize
+  let i11 ← lift (core.convert.num.FromUsizeU8.from i10)
+  let i12 ← 16777216#usize * i11
+  i9 + i12
+
+/-- [seedbed_rust::spelling::spells]:
+    Source: 'crates/seedbed_rust/src/spelling.rs', lines 10:0-14:1
+    Visibility: public -/
+def spelling.spells
+  (src : Slice Std.U8) (start : Std.U32) (stop : Std.U32) (key : Slice Std.U8)
+  :
+  Result Bool
+  := do
+  let lo ← spelling.byte_index start
+  let hi ← spelling.byte_index stop
+  if lo <= hi
+  then
+    let i := Slice.len src
+    if hi <= i
+    then
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
+          { start := lo, «end» := hi }
+      core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s key
+    else ok false
+  else ok false
+
+/-- [seedbed_rust::terminal::accepts_initial]:
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 24:0-38:1 -/
+def terminal.accepts_initial
+  (src : Slice Std.U8) (kind : token.TokenKind) (span : terminal.Span)
+  (want : terminal.InitialTerminal) :
+  Result Bool
+  := do
+  match want with
+  | terminal.InitialTerminal.KeywordFn =>
+    let b ←
+      match kind with
+      | token.TokenKind.Bom => ok false
+      | token.TokenKind.Shebang => ok false
+      | token.TokenKind.Whitespace => ok false
+      | token.TokenKind.Line _ => ok false
+      | token.TokenKind.Block _ => ok false
+      | token.TokenKind.Word => ok true
+      | token.TokenKind.OpenParen => ok false
+      | token.TokenKind.CloseParen => ok false
+      | token.TokenKind.OpenBracket => ok false
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let s ← lift (Array.to_slice (Array.make 2#usize [ 102#u8, 110#u8 ]))
+      spelling.spells src span.start span.stop s
+    else ok false
+  | terminal.InitialTerminal.NameMain =>
+    let b ←
+      match kind with
+      | token.TokenKind.Bom => ok false
+      | token.TokenKind.Shebang => ok false
+      | token.TokenKind.Whitespace => ok false
+      | token.TokenKind.Line _ => ok false
+      | token.TokenKind.Block _ => ok false
+      | token.TokenKind.Word => ok true
+      | token.TokenKind.OpenParen => ok false
+      | token.TokenKind.CloseParen => ok false
+      | token.TokenKind.OpenBracket => ok false
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 109#u8, 97#u8, 105#u8, 110#u8 ]))
+      spelling.spells src span.start span.stop s
+    else ok false
+  | terminal.InitialTerminal.OpenParen =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok true
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.CloseParen =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok true
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.OpenBrace =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok true
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.CloseBrace =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok true
+    | token.TokenKind.Eof => ok false
+  | terminal.InitialTerminal.Eof =>
+    match kind with
+    | token.TokenKind.Bom => ok false
+    | token.TokenKind.Shebang => ok false
+    | token.TokenKind.Whitespace => ok false
+    | token.TokenKind.Line _ => ok false
+    | token.TokenKind.Block _ => ok false
+    | token.TokenKind.Word => ok false
+    | token.TokenKind.OpenParen => ok false
+    | token.TokenKind.CloseParen => ok false
+    | token.TokenKind.OpenBracket => ok false
+    | token.TokenKind.CloseBracket => ok false
+    | token.TokenKind.OpenBrace => ok false
+    | token.TokenKind.CloseBrace => ok false
+    | token.TokenKind.Eof => ok true
+
+/-- [seedbed_rust::terminal::demand_initial]:
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 40:0-56:1
+    Visibility: public -/
+def terminal.demand_initial
+  (src : Slice Std.U8) (tokens : Slice token.Token) (pos : Std.Usize)
+  (want : terminal.InitialTerminal) :
+  Result (core.result.Result (terminal.Span × Std.Usize)
+    terminal.InitialError)
+  := do
+  let i ← cursor.next_significant tokens pos
+  let o ← token.token_span tokens i
+  match o with
+  | none => ok (core.result.Result.Err terminal.InitialError.InvalidStream)
+  | some p =>
+    let (start, stop) := p
+    let t ← Slice.index_usize tokens i
+    let b ← terminal.accepts_initial src t.kind { start, stop } want
+    if b
+    then
+      let i1 ← i + 1#usize
+      ok (core.result.Result.Ok ({ start, stop }, i1))
+    else
+      ok (core.result.Result.Err (terminal.InitialError.Expected want
+        { start, stop }))
+
+/-- [seedbed_rust::token::pack_token]:
+    Source: 'crates/seedbed_rust/src/token.rs', lines 40:0-45:1
+    Visibility: public -/
+def token.pack_token
+  (kind : token.TokenKind) (stop : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from stop
+  match r with
+  | core.result.Result.Ok stop1 => ok (some { kind, stop := stop1 })
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_rust::stream::stream_token]:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 6:0-32:1 -/
+def stream.stream_token
+  (src : Slice Std.U8) (header : (Std.Usize × Std.Usize)) (pos : Std.Usize) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) token.LexError)
+  := do
+  let (i, i1) := header
+  if pos < i
+  then ok (core.result.Result.Ok (token.TokenKind.Bom, i))
+  else
+    if pos < i1
+    then ok (core.result.Result.Ok (token.TokenKind.Shebang, i1))
+    else
+      let r ← initial.scan_initial src pos
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          let r1 ← input.read_character src pos
+          match r1 with
+          | core.result.Result.Ok o =>
+            match o with
+            | none =>
+              let i2 ← pos + 1#usize
+              ok (core.result.Result.Err
+                { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2
+                })
+            | some p =>
+              let (_, stop) := p
+              ok (core.result.Result.Err
+                { issue := token.LexIssue.Unsupported, start := pos, stop })
+          | core.result.Result.Err _ =>
+            let i2 ← pos + 1#usize
+            ok (core.result.Result.Err
+              { issue := token.LexIssue.InvalidUtf8, start := pos, stop := i2 })
+        | some token => ok (core.result.Result.Ok token)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (token.TokenKind × Std.Usize) (core.convert.FromSame token.LexError)
+          residual
+
+/-- [seedbed_rust::trivia::trivia_step]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 34:0-46:1 -/
+def trivia.trivia_step
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let stop ← whitespace.whitespace_end src pos
+  if stop != pos
+  then ok stop
+  else
+    let r ← line.line_comment src pos
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none =>
+        let r1 ← block.block_comment src pos
+        match r1 with
+        | core.result.Result.Ok o1 =>
+          match o1 with
+          | none => ok pos
+          | some p =>
+            let (cs, next) := p
+            match cs with
+            | line.CommentStyle.Ordinary => ok next
+            | line.CommentStyle.Inner => ok pos
+            | line.CommentStyle.Outer => ok pos
+        | core.result.Result.Err _ => ok pos
+      | some p =>
+        let (cs, next) := p
+        match cs with
+        | line.CommentStyle.Ordinary => ok next
+        | line.CommentStyle.Inner =>
+          let r1 ← block.block_comment src pos
+          match r1 with
+          | core.result.Result.Ok o1 =>
+            match o1 with
+            | none => ok pos
+            | some p1 =>
+              let (cs1, next1) := p1
+              match cs1 with
+              | line.CommentStyle.Ordinary => ok next1
+              | line.CommentStyle.Inner => ok pos
+              | line.CommentStyle.Outer => ok pos
+          | core.result.Result.Err _ => ok pos
+        | line.CommentStyle.Outer =>
+          let r1 ← block.block_comment src pos
+          match r1 with
+          | core.result.Result.Ok o1 =>
+            match o1 with
+            | none => ok pos
+            | some p1 =>
+              let (cs1, next1) := p1
+              match cs1 with
+              | line.CommentStyle.Ordinary => ok next1
+              | line.CommentStyle.Inner => ok pos
+              | line.CommentStyle.Outer => ok pos
+          | core.result.Result.Err _ => ok pos
+    | core.result.Result.Err _ =>
+      let r1 ← block.block_comment src pos
+      match r1 with
+      | core.result.Result.Ok o =>
+        match o with
+        | none => ok pos
+        | some p =>
+          let (cs, next) := p
+          match cs with
+          | line.CommentStyle.Ordinary => ok next
+          | line.CommentStyle.Inner => ok pos
+          | line.CommentStyle.Outer => ok pos
+      | core.result.Result.Err _ => ok pos
+
+/-- [seedbed_rust::trivia::trivia_end]: loop 0:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 50:4-56:5
+    Visibility: public -/
+@[rust_loop]
+def trivia.trivia_end_loop
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let next ← trivia.trivia_step src pos
+  if next = pos
+  then ok pos
+  else trivia.trivia_end_loop src next
+partial_fixpoint
+
+/-- [seedbed_rust::trivia::trivia_end]:
+    Source: 'crates/seedbed_rust/src/trivia.rs', lines 49:0-57:1
+    Visibility: public -/
+@[reducible]
+def trivia.trivia_end
+  (src : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  trivia.trivia_end_loop src pos
+
+/-- [seedbed_rust::shebang::shebang_end]:
+    Source: 'crates/seedbed_rust/src/shebang.rs', lines 5:0-19:1 -/
+def shebang.shebang_end
+  (src : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  let o ← block.after_pair src start 35#u8 33#u8
+  match o with
+  | none => ok start
+  | some body =>
+    let i ← trivia.trivia_end src body
+    let o1 ← line.after_byte src i 91#u8
+    let b := core.option.Option.is_some o1
+    if b
+    then ok start
+    else
+      let r ← line.line_end src body false
+      match r with
+      | core.result.Result.Ok stop =>
+        let o2 ← input.normalized_byte src stop
+        match o2 with
+        | none => ok stop
+        | some lf => ok lf.next
+      | core.result.Result.Err _ => ok start
+
+/-- [seedbed_rust::shebang::source_prefix]:
+    Source: 'crates/seedbed_rust/src/shebang.rs', lines 21:0-26:1
+    Visibility: public -/
+def shebang.source_prefix
+  (src : Slice Std.U8) :
+  Result (core.result.Result (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let r ← input.source_start src
+  match r with
+  | core.result.Result.Ok start =>
+    let i ← shebang.shebang_end src start
+    ok (core.result.Result.Ok (start, i))
+  | core.result.Result.Err pos => ok (core.result.Result.Err pos)
+
+/-- [seedbed_rust::stream::tokenize_initial]: loop 0:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 60:4-82:5
+    Visibility: public -/
+@[rust_loop]
+def stream.tokenize_initial_loop
+  (src : Slice Std.U8) (header : (Std.Usize × Std.Usize))
+  (tokens : alloc.vec.Vec token.Token) (pos : Std.Usize)
+  (remaining : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec token.Token) token.LexError)
+  := do
+  if remaining = 0#usize
+  then
+    ok (core.result.Result.Err
+      { issue := token.LexIssue.TokenLimit, start := pos, stop := pos })
+  else
+    let r ← stream.stream_token src header pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (kind, stop) := val
+      let o ← token.pack_token kind stop
+      match o with
+      | none =>
+        let i := Slice.len src
+        ok (core.result.Result.Err
+          { issue := token.LexIssue.SourceTooLong, start := 0#usize, stop := i
+          })
+      | some token =>
+        let tokens1 ← alloc.vec.Vec.push tokens token
+        let i := Slice.len src
+        if pos = i
+        then ok (core.result.Result.Ok tokens1)
+        else
+          let remaining1 ← remaining - 1#usize
+          stream.tokenize_initial_loop src header tokens1 stop remaining1
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (alloc.vec.Vec token.Token) (core.convert.FromSame token.LexError)
+        residual
+partial_fixpoint
+
+/-- [seedbed_rust::stream::tokenize_initial]:
+    Source: 'crates/seedbed_rust/src/stream.rs', lines 34:0-83:1
+    Visibility: public -/
+def stream.tokenize_initial
+  (src : Slice Std.U8) (limit : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec token.Token) token.LexError)
   := do
   let i := Slice.len src
-  if pos = i
-  then ok (core.result.Result.Ok none)
-  else
-    let o ← input.utf8.decode_at src pos
-    match o with
-    | none => ok (core.result.Result.Err pos)
-    | some p =>
-      let (value, width) := p
-      let next ← pos + width
-      if value = 13#u32
-      then
-        let o1 ← input.read_byte src next
-        match o1 with
-        | none => ok (core.result.Result.Ok (some (value, next)))
-        | some byte =>
-          if byte.value = 10#u8
-          then ok (core.result.Result.Ok (some (10#u32, byte.next)))
-          else ok (core.result.Result.Ok (some (value, next)))
-      else ok (core.result.Result.Ok (some (value, next)))
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+  match r with
+  | core.result.Result.Ok _ =>
+    let r1 ← shebang.source_prefix src
+    match r1 with
+    | core.result.Result.Ok «prefix» =>
+      let max_tokens ← core.num.Usize.MAX / 32#usize
+      let remaining ← if limit < max_tokens
+                        then ok limit
+                        else ok max_tokens
+      stream.tokenize_initial_loop src «prefix» (alloc.vec.Vec.new
+        token.Token) 0#usize remaining
+    | core.result.Result.Err start =>
+      let i1 ← start + 1#usize
+      ok (core.result.Result.Err
+        { issue := token.LexIssue.InvalidUtf8, start, stop := i1 })
+  | core.result.Result.Err _ =>
+    let i1 := Slice.len src
+    ok (core.result.Result.Err
+      { issue := token.LexIssue.SourceTooLong, start := 0#usize, stop := i1 })
+
+/-- [seedbed_rust::parser::parse_initial]:
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 40:0-65:1
+    Visibility: public -/
+def parser.parse_initial
+  (src : Slice Std.U8) (limit : Std.Usize) :
+  Result (core.result.Result parser.InitialFile terminal.InitialError)
+  := do
+  let r ← stream.tokenize_initial src limit
+  match r with
+  | core.result.Result.Ok ts =>
+    let s := alloc.vec.Vec.deref ts
+    let r1 ←
+      terminal.demand_initial src s 0#usize terminal.InitialTerminal.KeywordFn
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (keyword, pos) := val
+      let s1 := alloc.vec.Vec.deref ts
+      let r2 ←
+        terminal.demand_initial src s1 pos terminal.InitialTerminal.NameMain
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let («name», pos1) := val1
+        let s2 := alloc.vec.Vec.deref ts
+        let r3 ←
+          terminal.demand_initial src s2 pos1
+            terminal.InitialTerminal.OpenParen
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let (lp, pos2) := val2
+          let s3 := alloc.vec.Vec.deref ts
+          let r4 ←
+            terminal.demand_initial src s3 pos2
+              terminal.InitialTerminal.CloseParen
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let (rp, pos3) := val3
+            let s4 := alloc.vec.Vec.deref ts
+            let r5 ←
+              terminal.demand_initial src s4 pos3
+                terminal.InitialTerminal.OpenBrace
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let (lb, pos4) := val4
+              let s5 := alloc.vec.Vec.deref ts
+              let r6 ←
+                terminal.demand_initial src s5 pos4
+                  terminal.InitialTerminal.CloseBrace
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                let (rb, pos5) := val5
+                let s6 := alloc.vec.Vec.deref ts
+                let r7 ←
+                  terminal.demand_initial src s6 pos5
+                    terminal.InitialTerminal.Eof
+                let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf6 with
+                | core.ops.control_flow.ControlFlow.Continue val6 =>
+                  let (eof, _) := val6
+                  ok (core.result.Result.Ok
+                    {
+                      tokens := ts,
+                      item :=
+                        {
+                          keyword,
+                          «name»,
+                          parameters := { lp with stop := rp.stop },
+                          body := { lb with stop := rb.stop }
+                        },
+                      eof
+                    })
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    parser.InitialFile (core.convert.FromSame
+                    terminal.InitialError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  parser.InitialFile (core.convert.FromSame
+                  terminal.InitialError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                parser.InitialFile (core.convert.FromSame
+                terminal.InitialError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              parser.InitialFile (core.convert.FromSame terminal.InitialError)
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.InitialFile (core.convert.FromSame terminal.InitialError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.InitialFile (core.convert.FromSame terminal.InitialError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.InitialFile (core.convert.FromSame terminal.InitialError)
+        residual
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (terminal.InitialError.Lexical e))
 
 end seedbed_rust

@@ -165,6 +165,6 @@ theorem parse_meta_property_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .meta_property ctx q.pos.val) ⦄ := by
   rw [parse_meta_property]
   simpa only [reader.Input.run_plain] using
-    read_meta_property_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_meta_property_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.keyword_head

@@ -29,6 +29,20 @@ crate will use only core and alloc. See the [coverage report](2026-12-29-php-cov
 8. Measure compact storage, peak and retained memory, wall time including destruction,
    adversarial nesting and throughput on the same host and corpus across release builds.
 
+## Contextual words and ampersands
+
+1. Define the complete trivia pieces allowed in lookahead and prove that the set of
+   active states recognizes exactly their concatenations. Include the two possible
+   endings of a hash comment starting with a line break.
+2. Specify selection across all matching prefixes. Keep the end of the lookahead
+   separate from the token end for `enum` and ampersands. Verify the Rust transitions,
+   longest match and early exit against these specifications.
+3. Compose the result with names, property context and visibility suffixes. Compare
+   both PHP modes, including cases where a longer match changes the token kind.
+4. Measure repeated ambiguous prefixes in complete files. A linear search from each
+   ampersand can still rescan a long shared suffix. Include repeated `&#` followed
+   by a newline, another hash and another newline before a final variable.
+
 ## LR design
 
 An explicit stack and postorder tree avoid native recursion. The research branch at

@@ -1,0 +1,108 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Scan as Scan, Clean, Bad, error-ParseError as Error, InvalidSyntax
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.EscapeRange use bad
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, None, Some, true, false, length, ℕ, refl,
+    ◌||◌, ◌<◌, ◌≡◌, ◌↔◌
+from native.List use get_elem?, take
+from std.List use [], ◌∷◌, foldl
+from std.Path use subst, sym
+
+abbrev pub finish : {A : Type 0} → A → Out
+finish _ = Ok tt
+
+mod _ {A : Type 0} (next : A → Token → A) (probe : A → Token → Scan) where
+  abbrev pub advance : Token → A → Result A Error
+  advance t a = elim (probe a t) [
+    | Clean ↦ Ok (next a t)
+    | Bad off ↦ Err (InvalidSyntax off)
+  ]
+
+  abbrev pub scan : A → List Token → Out
+  scan = tokens.scan advance finish
+
+  abbrev pub at : A → List Token → ℕ → Scan
+  at a xs i = elim (get_elem? xs i) [
+    | None ↦ Clean
+    | Some t ↦ probe (foldl next a (take i xs)) t
+  ]
+
+  pub shift : (a : A) (t : Token) (ts : List Token) (i : ℕ) →
+      at a (t ∷ ts) (suc i) ≡ at (next a t) ts i
+  shift a t ts i = refl
+
+  unfoldable pub found : A → List Token → Bool
+  found a [] = false
+  found a (t ∷ ts) = bad (probe a t) || found (next a t) ts
+
+  abbrev pub Issue : A → List Token → Type 0
+  Issue a xs = (i : ℕ) × i < length xs × bad (at a xs i) ≡ true
+
+  abbrev pub First : A → List Token → ℕ → ℕ → Type 0
+  First a xs i off = i < length xs × at a xs i ≡ Bad off ×
+      ((j : ℕ) → j < i → at a xs j ≡ Clean)
+
+  abbrev pub Classified : A → List Token → Out → Type 0
+  Classified a xs (Ok _) = found a xs ≡ false × ¬ Issue a xs
+  Classified a xs (Err (InvalidSyntax off)) = found a xs ≡ true × ((i : ℕ) × First a xs i off)
+  Classified _ _ (Err _) = ⊥
+
+  mod _ (a : A) (t : Token) (ts : List Token) (clean : probe a t ≡ Clean) where
+    later : Issue a (t ∷ ts) → Issue (next a t) ts
+    later (zero, _, h) = absurd (grind only (clean, h))
+    later (suc i, bound, h) = (i, grind only bound, h)
+
+    earlier : (i : ℕ) → ((j : ℕ) → j < i → at (next a t) ts j ≡ Clean) →
+        (j : ℕ) → j < suc i → at a (t ∷ ts) j ≡ Clean
+    earlier i clear zero _ = clean
+    earlier i clear (suc j) lt = clear j (grind only lt)
+
+    prepend : (out : Out) → Classified (next a t) ts out → Classified a (t ∷ ts) out
+    unfolding found
+    prepend (Ok _) h = (grind only (h.0, clean), λ w. h.1 (later w))
+    prepend (Err (InvalidSyntax off)) h =
+        let first = h.1.1 in
+        (grind only (h.0, clean), (suc h.1.0, (grind only first.0, first.1, earlier h.1.0 first.2)))
+    prepend (Err _) h = absurd h
+
+  pub classify : (a : A) (xs : List Token) → Classified a xs (scan a xs)
+  unfolding tokens.scan found
+  classify a [] = (refl, λ w. absurd (grind only w.1))
+  classify a (t ∷ ts) = cases (probe a t) refl (classify (next a t) ts)
+    where
+      cases : (p : Scan) → probe a t ≡ p → Classified (next a t) ts (scan (next a t) ts) →
+          Classified a (t ∷ ts) (scan a (t ∷ ts))
+      cases Clean h tail =
+          let same : scan a (t ∷ ts) ≡ scan (next a t) ts = grind only h in
+          subst (Classified a (t ∷ ts)) (sym same) (prepend a t ts h (scan (next a t) ts) tail)
+      cases (Bad off) h _ =
+          let same : scan a (t ∷ ts) ≡ Err (InvalidSyntax off) = grind only h in
+          subst (Classified a (t ∷ ts)) (sym same)
+            (grind only h, (0, (grind, h, λ _ lt. absurd (grind only lt))))
+
+  mod _ (a : A) (xs : List Token) where
+    pub witness : (i off : ℕ) → First a xs i off → Issue a xs
+    witness i off h = (i, h.0, grind only h.1)
+
+    facts : (out : Out) → Classified a xs out →
+        tokens.Verdict (Issue a xs) out × (Issue a xs ↔ found a xs ≡ true)
+    facts (Ok tt) h =
+        ((((λ _. h.1, λ _. refl), tt), λ _ no. absurd (grind only no)),
+         (λ w. absurd (h.1 w), λ no. absurd (grind only (no, h.0))))
+    facts (Err (InvalidSyntax off)) h =
+        let w = witness h.1.0 off h.1.1 in
+        ((((λ no. absurd (grind only no), λ clear. absurd (clear w)), tt), λ _ _. w),
+         (λ _. h.0, λ _. w))
+    facts (Err _) h = absurd h
+
+    pub verdict : tokens.Verdict (Issue a xs) (scan a xs)
+    verdict = (facts (scan a xs) (classify a xs)).0
+
+    pub detected : Issue a xs ↔ found a xs ≡ true
+    detected = (facts (scan a xs) (classify a xs)).1
+
+    pub first : (off : ℕ) → scan a xs ≡ Err (InvalidSyntax off) → (i : ℕ) × First a xs i off
+    first off h = (subst (Classified a xs) h (classify a xs)).1

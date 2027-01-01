@@ -1,0 +1,20 @@
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ConcatActions use Form, form, strings
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, ref, next, end, loop
+from RattleGenerated.Prelude use Some, true, refl, ◌≡◌
+
+abbrev parts : Syntax Rule expr
+parts = choose (alternative (ref py.r_fstring) (alternative (ref py.r_string) none))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax strings = choose
+    (alternative (group (next (loop true parts) end))
+    (alternative (group (next (loop true (ref py.r_tstring)) end)) none))
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub concatenation : Checked py.r_strings strings
+concatenation = (refl, refl)

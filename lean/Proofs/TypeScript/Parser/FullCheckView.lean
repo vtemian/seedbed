@@ -85,10 +85,10 @@ structure Operations where
   evaluate : Handle → Stack → Progress → Result Progress
 
 structure Sound (ops : Operations) (p : Projection) (step : Full.Best → Full.Visit → Full.Best)
-    (keep : alloc.vec.Vec Siblings → Prop) : Prop where
+    (keep : alloc.vec.Vec Siblings → Prop) (keys : Keys := Full.checkAlternatives) : Prop where
   next : ∀ {h n c xs}, p.node h n → p.suffix h c xs →
     ops.read h c ⦃ r => p.EdgeRel h r xs ⦄
-  visit : ∀ {h n s fs b a}, p.node h n → p.Path s fs → Winner b.best a → keep b.memo →
-    ops.evaluate h s b ⦃ r => Winner r.best (step a ⟨n, path fs⟩) ∧ keep r.memo ⦄
+  visit : ∀ {h n s fs b a}, p.node h n → p.Path s fs → WinnerFor keys b.best a → keep b.memo →
+    ops.evaluate h s b ⦃ r => WinnerFor keys r.best (step a ⟨n, path fs⟩) ∧ keep r.memo ⦄
 
 end seedbed_typescript.parser.full.check_stack

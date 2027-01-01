@@ -42,7 +42,7 @@ template h _ (template-tail {x = x} {y} pre d span end) =
     let moved = before h pre in
     (template-tail {x = x} {y = y} moved.0 (entry h tt d) span end, join moved.1 (same tt))
 
-object : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+pub object : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : ObjectLayer lo (Mapped lo) (TypeBody lo) m a b r) →
     (u : ObjectLayer hi (Mapped hi) (TypeBody hi) m a b r) × Carries (ObjectCalls lo d) (ObjectCalls hi u)
 object h clear (inl d) = let moved = mapped h clear d.1 in (inl (d.0, moved.0), moved.1)

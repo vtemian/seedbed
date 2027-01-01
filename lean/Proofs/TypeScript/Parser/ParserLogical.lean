@@ -40,9 +40,9 @@ theorem scan_spec (src : Input) [src.Fresh] (pos : Usize) (goal : token.Goal) (m
     exact congrArg ScanResult.ok ht
 
 theorem scan_plain_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
-    scan ⟨src, none, none⟩ pos goal mode ⦃ out =>
+    scan ⟨src, none, none, none⟩ pos goal mode ⦃ out =>
       specScan out = Initial.scan (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ := by
-  simpa only [Input.scan_plain] using scan_spec ⟨src, none, none⟩ pos goal mode
+  simpa only [Input.scan_plain] using scan_spec ⟨src, none, none, none⟩ pos goal mode
 
 theorem scanned_bounds {src : Source} {pos : Nat} {g : Goal} {d : Initial.Doc.Reader}
     {x : token.Token} (hi : d.scan src pos g = .ok (specToken x)) :

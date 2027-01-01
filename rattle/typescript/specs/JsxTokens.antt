@@ -3,7 +3,7 @@ from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, co
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape, Decoded
 from Rattle.seedbed_typescript.specs.Lexeme use Wide
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Name
-from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
+from Rattle.seedbed_typescript.specs.ModuleBindings use Dot, EntityRight
 from native.List use get_or
 pub from Rattle.seedbed_typescript.specs.KeywordEscape use Plain
 from Prim.Native.Nat use ◌-◌

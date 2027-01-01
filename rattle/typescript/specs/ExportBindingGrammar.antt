@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use false, Ok, Err, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, next
+use Rattle.seedbed_typescript.specs.SpecifierGrammar as list
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a p = (a.token.kind ≡ 156 → p ≡ next a) × (¬ (a.token.kind ≡ 156) → p ≡ a)
+
+abbrev pub Named : Parser → Parser → Parser → Type 0
+Named a p q = Start a p × (x : Parser) × Expected 42 p x (Ok tt) × Expected 130 x q (Ok tt)
+
+abbrev pub Star : Parser → Parser → Type 0
+Star a b =
+    ((p : Parser) × Start a p × Expected 42 p b (Ok tt) × ¬ (b.token.kind ≡ 130)) ⊎
+    ((p q x : Parser) × Named a p q × ¬ (q.token.kind ≡ 1) × list.Label q x (Ok tt) × b ≡ close (mark p) 281 x)
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    braces : {p b : Parser} {r : Step} → Start a p → ¬ (p.token.kind ≡ 42) →
+        list.Match false p b r → Match a b r
+    absent : {p b : Parser} {e : Diagnostic} → Named a p b → b.token.kind ≡ 1 →
+        e ≡ record { code = 1003; offset = b.end } → Match a b (Err e)
+    invalid : {p q b : Parser} {e : Diagnostic} → Named a p q → ¬ (q.token.kind ≡ 1) →
+        list.Label q b (Err e) → Match a b (Err e)
+    missing : {b : Parser} {e : Diagnostic} → Star a b → ¬ (b.token.kind ≡ 161) →
+        e ≡ issue b.token 1005 → Match a b (Err e)
+    source : {b : Parser} → Star a b → b.token.kind ≡ 161 → Match a b (Ok tt)

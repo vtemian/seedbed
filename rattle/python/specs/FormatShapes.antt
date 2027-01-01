@@ -1,0 +1,23 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.FormatActions use Form, form, format, template
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, choose, group, alternative, none, atom, ref, next, end, loop
+from RattleGenerated.Prelude use Some, true, false, refl, ◌≡◌
+
+abbrev kColon : Syntax Rule expr
+kColon = atom (λ t. elim t.kind [ | rt.token-TokenKind.Colon ↦ true | _ ↦ false ]) false
+
+abbrev part : Form → Rule
+part format = py.r_fstring_format_spec
+part template = py.r_tstring_format_spec
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax f = choose (alternative (group (next kColon (next (loop false (ref (part f))) end))) none)
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub formats : Checked py.r_fstring_full_format_spec format × Checked py.r_tstring_full_format_spec template
+formats = ((refl, refl), (refl, refl))

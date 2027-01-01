@@ -87,9 +87,14 @@ def witnesses(driver, path):
         ok = compiler(case.source, "-Zparse-crate-root-only") is not None
         require(ok == case.rustc_accepts, ("unexpected rustc decision", case))
         size = path.write_bytes(case.source.encode())
-        tree, error = read_rows(driver, path, 4)
+        tree, error = read_rows(driver, path, 4, "--raw")
         require(error is None, ("missing raw tree", case, error))
         validate_tree(tree, size)
+        checked, issue = read_rows(driver, path, 4)
+        if ok:
+            require(issue is None and checked == tree, ("changed checked tree", case, issue))
+        else:
+            require(issue is not None and issue[0] == 13, ("expected let rejection", case, issue))
         term = project(tree, case.rule)
         allow = "false" if case.rule == "LetStatement.1" else "true"
         print(f"case{i} {case.source}", flush=True)

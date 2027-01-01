@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use true, Ok, Err, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, Finish
+from Rattle.seedbed_typescript.specs.ModuleLookahead use one
+from Rattle.seedbed_typescript.specs.ModuleSourceGrammar use Path, expression
+from Rattle.seedbed_typescript.specs.ImportClauseGrammar use Name
+use Rattle.seedbed_typescript.specs.QualifiedGrammar as entity
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a p = (x : Parser) × Name a x (Ok tt) × Expected 64 x p (Ok tt)
+
+abbrev pub Internal : Parser → Type 0
+Internal p = ¬ (p.token.kind ≡ 149 × (one p).kind ≡ 21)
+
+abbrev pub Require : Parser → Parser → Type 0
+Require p x = (one p).kind ≡ 21 × Expected 149 p x (Ok tt)
+
+abbrev pub External : Parser → Parser → Type 0
+External p x = (q : Parser) × Require p q × Expected 21 q x (Ok tt)
+
+pub data Target (a : Parser) : Parser → Type 0 where
+    reference : {p b : Parser} → Start a p → Internal p → entity.Match true 1003 p b (Ok tt) → Target a b
+    loaded : {p x y z b : Parser} → Start a p → External p x → Path x y (Ok tt) →
+        Expected 22 y z (Ok tt) → b ≡ close (mark p) 284 z → Target a b
+
+abbrev pub target : {a b : Parser} → Target a b → Calls
+target (reference _ _ _) = empty
+target (loaded {x = x} {y} _ _ _ _ _) = expression x y (Ok tt)
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → Name a b (Err e) → Match m a b (Err e)
+    equals : {p b : Parser} {e : Diagnostic} → Name a p (Ok tt) → Expected 64 p b (Err e) → Match m a b (Err e)
+    unknown : {p b : Parser} {e : Diagnostic} → Start a p → Internal p →
+        entity.Match true 1003 p b (Err e) → Match m a b (Err e)
+    opening : {p x b : Parser} {e : Diagnostic} → Start a p → Require p x →
+        Expected 21 x b (Err e) → Match m a b (Err e)
+    argument : {p x b : Parser} {e : Diagnostic} → Start a p → External p x → Path x b (Err e) → Match m a b (Err e)
+    closing : {p x y b : Parser} {e : Diagnostic} → Start a p → External p x → Path x y (Ok tt) →
+        Expected 22 y b (Err e) → Match m a b (Err e)
+    done : {p q b : Parser} {r : Step} → Target a p → Finish p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m 272 q ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (invalid _) = empty
+calls (equals _ _) = empty
+calls (unknown _ _ _) = empty
+calls (opening _ _ _) = empty
+calls (argument {x = x} {b} {e} _ _ _) = expression x b (Err e)
+calls (closing {x = x} {y} _ _ _ _) = expression x y (Ok tt)
+calls (done h _ _) = target h

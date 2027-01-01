@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, refl, ◌≡◌
+mod InferConstraint (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, constraint-body
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Body
+from Rattle.seedbed_typescript.specs.OperandRules cap use InferBound, unbounded, failed-bound,
+    constraint, ambiguous, ConstraintCalls
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+pub data Match (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} → ¬ (ts.InferStart a.token.kind) → b ≡ a → Match mode a b (Ok tt)
+    failed : {b : Parser} {e : Diagnostic} → ts.InferStart a.token.kind →
+        Body false (next a) b (Err e) → Match mode a b (Err e)
+    kept : {b : Parser} → ts.InferStart a.token.kind → Body false (next a) b (Ok tt) →
+        ts.InferCommit mode b.token.kind → Match mode a b (Ok tt)
+    rolled : {x b : Parser} → ts.InferStart a.token.kind → Body false (next a) x (Ok tt) →
+        ¬ (ts.InferCommit mode x.token.kind) → b ≡ a → Match mode a b (Ok tt)
+
+abbrev pub calls : {mode : Bool} {a b : Parser} {r : Step} → Match mode a b r → Calls
+calls (absent _ _) = empty
+calls {a = a} (failed {b} {e} _ _) = one (constraint-body (next a) b (Err e))
+calls {a = a} (kept {b} _ _ _) = one (constraint-body (next a) b (Ok tt))
+calls {a = a} (rolled {x} _ _ _ _) = one (constraint-body (next a) x (Ok tt))
+
+pub extract : {mode : Bool} {a b : Parser} {r : Step} → (d : InferBound mode a b r) →
+    (h : Match mode a b r) × calls h ≡ ConstraintCalls d
+extract (unbounded n eq) = (absent n eq, refl)
+extract {a = a} (failed-bound {p} k s child) =
+    let step = (advance {a = a} {b = p}).0 s in
+    (failed k (rw step at child), rw step refl)
+extract {a = a} (constraint {p} k s child keep) =
+    let step = (advance {a = a} {b = p}).0 s in
+    (kept k (rw step at child) (grind only (keep)), rw step refl)
+extract {a = a} (ambiguous {p} {x} k s child mode q eq) =
+    let step = (advance {a = a} {b = p}).0 s in
+    (rolled {x = x} k (rw step at child) (grind only (mode, q)) eq, rw step refl)
+
+pub restore : {mode : Bool} {a b : Parser} {r : Step} → (h : Match mode a b r) →
+    (d : InferBound mode a b r) × ConstraintCalls d ≡ calls h
+restore (absent n eq) = (unbounded n eq, refl)
+restore {a = a} (failed k child) = (failed-bound k ((advance {a = a}).1 refl) child, refl)
+restore {a = a} (kept k child keep) =
+    (constraint k ((advance {a = a}).1 refl) child (grind only (keep)), refl)
+restore {a = a} (rolled {x} k child undo eq) =
+    (ambiguous {x = x} k ((advance {a = a}).1 refl) child (grind only (undo)) (grind only (undo)) eq, refl)

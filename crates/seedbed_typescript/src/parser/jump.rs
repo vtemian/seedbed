@@ -143,6 +143,7 @@ pub fn parse_break_statement(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -159,6 +160,7 @@ pub fn parse_continue_statement(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -175,6 +177,7 @@ pub fn parse_debugger_statement(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -334,6 +337,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

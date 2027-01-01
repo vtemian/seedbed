@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌≡◌
+mod TypeBodyCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TypeBodyGrammar cap use Prefix, start, append, prefix,
+    Members, rejected, stalled, finish, requests, Body, missing, opened, calls
+from Rattle.seedbed_typescript.specs.TerminalDecision use expect
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.ListAgreement cap use members
+use Rattle.seedbed_typescript.specs.TypeMembers cap as local
+use Rattle.seedbed_typescript.specs.TypeMemberCorrespondence cap as item
+
+forward : {a b : Parser} → (d : local.MemberPrefix a b) →
+    (h : Prefix a b) × prefix h ≡ local.MemberPrefixCalls d
+forward local.no-members = (start, refl)
+forward (local.next-member {p} pre more d lt) =
+    let l = forward pre in
+    let x = item.extract d in
+    (append l.0 (λ stop. more ((members p).1 stop)) x.0 lt, rw (l.1, x.1) refl)
+
+pub collect : {a b : Parser} {r : Step} → (d : local.Members a b r) →
+    (h : Members a b r) × requests h ≡ local.MembersCalls d
+collect (local.rejected-member {p} pre more d) =
+    let l = forward pre in
+    let x = item.extract d in
+    (rejected l.0 (λ stop. more ((members p).1 stop)) x.0, rw (l.1, x.1) refl)
+collect (local.stalled-member {p} pre more d le eq) =
+    let l = forward pre in
+    let x = item.extract d in
+    (stalled l.0 (λ stop. more ((members p).1 stop)) x.0 le eq, rw (l.1, x.1) refl)
+collect {b = b} {r} (local.close-members {p} pre stop d) =
+    let l = forward pre in
+    (finish l.0 ((members p).0 stop) ((expect {k = 20} {a = p} {b = b} {r = r}).0 d), l.1)
+
+pub extract : {a b : Parser} {r : Step} → (d : local.TypeBody a b r) →
+    (h : Body a b r) × calls h ≡ local.TypeBodyCalls d
+extract {a} {b} (local.missing-open {e = e} d) =
+    (missing ((expect {k = 19} {a = a} {b = b} {r = Err e}).0 d), refl)
+extract {a} (local.opened {p} intro d) =
+    let h = collect d in (opened ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).0 intro) h.0, h.1)
+
+reverse : {a b : Parser} → (h : Prefix a b) → Children (prefix h) →
+    (d : local.MemberPrefix a b) × local.MemberPrefixCalls d ≡ prefix h
+reverse start _ = (local.no-members, refl)
+reverse (append {p} pre more h lt) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    let x = item.restore h (λ g n. kids g (inr n)) in
+    (local.next-member l.0 (λ stop. more ((members p).0 stop)) x.0 lt, rw (l.1, x.1) refl)
+
+pub replay : {a b : Parser} {r : Step} → (h : Members a b r) → Children (requests h) →
+    (d : local.Members a b r) × local.MembersCalls d ≡ requests h
+replay (rejected {p} pre more h) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    let x = item.restore h (λ g n. kids g (inr n)) in
+    (local.rejected-member l.0 (λ stop. more ((members p).0 stop)) x.0, rw (l.1, x.1) refl)
+replay (stalled {p} pre more h le eq) kids =
+    let l = reverse pre (λ g n. kids g (inl n)) in
+    let x = item.restore h (λ g n. kids g (inr n)) in
+    (local.stalled-member l.0 (λ stop. more ((members p).0 stop)) x.0 le eq, rw (l.1, x.1) refl)
+replay {b = b} {r} (finish {p} pre stop h) kids =
+    let l = reverse pre kids in
+    (local.close-members l.0 ((members p).1 stop) ((expect {k = 20} {a = p} {b = b} {r = r}).1 h), l.1)
+
+pub restore : {a b : Parser} {r : Step} → (h : Body a b r) → Children (calls h) →
+    (d : local.TypeBody a b r) × local.TypeBodyCalls d ≡ calls h
+restore {a} {b} (missing {e = e} h) _ =
+    (local.missing-open ((expect {k = 19} {a = a} {b = b} {r = Err e}).1 h), refl)
+restore {a} (opened {p} intro h) kids =
+    let d = replay h kids in (local.opened ((expect {k = 19} {a = a} {b = p} {r = Ok tt}).1 intro) d.0, d.1)

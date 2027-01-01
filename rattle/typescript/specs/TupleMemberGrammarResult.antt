@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ℕ
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule
+from Rattle.seedbed_typescript.specs.TupleMemberGrammar use Match, calls
+from Rattle.seedbed_typescript.specs.TupleMemberCorrespondence use extract, restore
+from Rattle.seedbed_typescript.specs.TupleHeading use Site
+from Rattle.seedbed_typescript.specs.TupleMember use forward, reverse
+use Rattle.seedbed_typescript.specs.TupleMemberResult as checked
+use Rattle.seedbed_typescript.specs.ProductionTransfer as law
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+
+abbrev pub Language : Parser → Rule
+Language a cap b r = (h : Match cap a b r) × ((g : Goal) → Need (calls cap h) g → grammar.Tree cap g)
+
+pub agreement : (a : Parser) → Site a → law.Same (checked.Spec a) (Language a)
+agreement a site cap b r =
+    (λ meaning.
+        let d = reverse cap site meaning in
+        let h = extract cap site d.0 in
+        (h.0, λ g i. grammar.derive cap (d.1 g (rw (← h.1) i))),
+     λ (h, kids).
+        let d = restore cap site h in
+        forward cap site (d.0, λ g i. grammar.replay cap (kids g (rw (← d.1) i))))
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r = Site a → law.Result (Language a) cap b r (Ready cap 3 a)
+
+pub conclude : {cap : ℕ} {a b : Parser} {r : Step} → checked.Checked cap a b r → Result cap a b r
+conclude {cap} {a} d site = law.transport (checked.Spec a) (Language a) (agreement a site) (d site).0

@@ -1,0 +1,101 @@
+from Prim.Native.Nat use min, suc, zero
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.StringContent as content
+from Rattle.seedbed_python.types use text-TextRange as Span, parser-string-PairScan as Scan
+from Rattle.seedbed_python.specs.StringPairs use
+    escape, step, boundary, addText, loop, scan, trimmedRange, pieceCount, textPieces
+from RattleGenerated.Prelude use
+    Bool, List, cond, false, leb, length, ltb, true, ℕ, refl,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev add : ℕ → ℕ → ℕ
+add n m = cond (leb 2 n || leb 2 m) 2 (cond (leb 2 (n + m)) 2 (n + m))
+
+pub saturation : (n m : ℕ) → add n m ≡ min 2 (n + m)
+saturation n m = grind
+
+mod _ (src : List ℕ) (end : ℕ) (raw : Bool) where
+  unfoldable pub last : ℕ → Scan → ℕ
+  last zero s = s.last
+  last (suc fuel) s = cond (ltb s.index end && leb end (length src))
+      (last fuel (step src end raw s)) s.last
+
+  pub boundaryOnly : (fuel : ℕ) (s : Scan) (n : ℕ) → (loop src end raw fuel s n).0 ≡ last fuel s
+  unfolding last loop
+  boundaryOnly zero _ _ = refl
+  boundaryOnly (suc fuel) s n =
+      let t = step src end raw s in
+      grind only (boundaryOnly fuel t (addText src raw s.last t.last n))
+
+  abbrev increment : ℕ → ℕ → ℕ → ℕ
+  increment i j n = add n (cond (content.textIsEmpty src (span i j) raw) 0 1)
+
+  unfoldable pub pieces : ℕ → Scan → ℕ → ℕ → ℕ × ℕ
+  pieces zero _ i n = (i, n)
+  pieces (suc fuel) s i n =
+      let t = step src end raw s in
+      cond (ltb s.index end && leb end (length src))
+        (cond (ltb i t.last) (pieces fuel t t.last (increment i t.last n)) (pieces fuel t i n)) (i, n)
+
+  pub counted : (fuel : ℕ) (s : Scan) (n : ℕ) → s.last ≤ s.index → n ≤ 2 →
+      loop src end raw fuel s n ≡ pieces fuel s s.last n
+  unfolding pieces loop
+  counted zero _ _ _ _ = refl
+  counted (suc fuel) s n valid small =
+      let t = step src end raw s in
+      let m = addText src raw s.last t.last n in
+      let ih = counted fuel t m in
+      let agrees : s.last < t.last → m ≡ increment s.last t.last n = grind only small in
+      grind only (small, boundary src end raw s valid, agrees, ih)
+
+abbrev state : ℕ → Bool → ℕ → Scan
+state i named j = record { index = i; named = named; last = j }
+
+pub escapes :
+    escape [ 92 ] 0 1 false true ≡ (1, true) ×
+    escape [ 92, 123 ] 0 2 false false ≡ (1, false) ×
+    escape [ 92, 125 ] 0 2 true true ≡ (1, true) ×
+    escape [ 92, 78, 123 ] 0 3 false false ≡ (3, true) ×
+    escape [ 92, 78, 123 ] 0 3 true false ≡ (2, false) ×
+    escape [ 92, 78, 123 ] 0 2 false false ≡ (2, false)
+escapes = (refl, refl, refl, refl, refl, refl)
+
+pub braces :
+    step [ 125, 125 ] 2 false (state 0 true 0) ≡ state 1 false 1 ×
+    step [ 125, 125 ] 2 false (state 0 false 0) ≡ state 2 false 2 ×
+    step [ 123, 123 ] 1 true (state 0 true 0) ≡ state 1 true 1 ×
+    step [ 123, 65 ] 2 false (state 0 true 0) ≡ state 2 true 2 ×
+    step [ 92, 78, 123 ] 3 false (state 0 false 0) ≡ state 3 true 0
+braces = (refl, refl, refl, refl, refl)
+
+pub names :
+    let src = [ 92, 78, 123, 65, 125, 66 ] in
+    scan src (span 0 6) false ≡ (5, 1) × scan src (span 0 6) true ≡ (6, 2) ×
+    scan [ 92, 123, 125 ] (span 0 3) false ≡ (3, 1) ×
+    scan [ 123, 123 ] (span 0 3) false ≡ (0, 0)
+unfolding loop content.loop
+names = (refl, refl, refl, refl)
+
+pub suffix :
+    let src = [ 125, 125, 92, 13, 10 ] in
+    trimmedRange src (span 0 5) false ≡ span 0 2 × trimmedRange src (span 0 5) true ≡ span 0 5 ×
+    trimmedRange src (span 2 5) false ≡ span 2 5 × trimmedRange src (span 0 3) false ≡ span 0 3 ×
+    pieceCount src (span 0 5) false ≡ 1 × pieceCount src (span 0 5) true ≡ 2 ×
+    pieceCount src (span 2 5) false ≡ 0 × pieceCount src (span 2 5) true ≡ 1
+unfolding loop content.loop
+suffix = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub totals :
+    let src = [ 123, 123, 125, 125, 123, 123, 120 ] in
+    let a = ast.constant ast.string (span 0 6) in
+    let b = ast.constant ast.bytes (span 6 7) in
+    let c = ast.ext ast.joinedStr ast.nil (span 0 7) in
+    pieceCount src (span 0 6) false ≡ 2 × textPieces src false [ a, b ] 0 ≡ 2 ×
+    textPieces src false [ b ] 0 ≡ 1 × textPieces src false [ a, c, b ] 0 ≡ 0 ×
+    textPieces src false [] 3 ≡ 3
+unfolding textPieces loop content.loop
+totals = (refl, refl, refl, refl, refl)

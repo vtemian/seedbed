@@ -713,6 +713,35 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'jsx-parent') {
+      const accepted = ['<A/>', '<A><B/></A>', '<A><B></B></A>', '<A><A></A></A>']
+      const rejected = [
+        '<A><B></A>', '<A><B></A></A>', '<A><B></C>', '<A><B></C></A>', '<A><A></A>', '<A><B></A></B>',
+        '<A><B></A></C>', '<A><B></A>bad', '<A><B></A></>', '<A><B></A >', '<A><B></ A>', '<A><B></A',
+        '<A>< B></A>', '<A><B></A x>', '<A><B></A/>', '<A><B></a>', '<A.B><Z></A>', '<A><Z></A.B>',
+        '<A.B><Z></A.B>', '<A:B><Z></A:B>', '<this.A><Z></this.A>', '<A a="s"><C/><B></A>',
+        '<A>{foo}<B></A>', '<A<T> x={foo}><B></A>', '<A x=<B/>><C></A>', '<A><B><C></B></A>', '<A>{<B></A>}',
+        '<A><B x=<C></A>/>', '<><A><B></A></>', '<><B></>', '<A><B></A.>', '<A><B></A:>', '<A><B></A.></A>',
+        '<A><B></A:></A>', '<A>< /*x*/ B></A>', '<A><B></ /*x*/ A>', '<X><A><B></A></X>', '<A><B></A>;',
+        '<A><B></A.foo>', '<A><B></A/* */>', '<X><A><B></A></Z>', '<X><A><B></A></X></Z>', '<A><B></A-x>',
+        '<A-x><B></A-x>', '<a:b><c></a:b>', '<this><Z></this>', '<A><B></A!.>', '<A.B><Z></A . B>',
+        '<A.B><Z></A. B>', '<A><B></A :>', '<A><B></A .>', '<A><B></A::>', '<A><B></A\u0301>',
+        '<A.B><Z></A.B.>', '<A:B><Z></A:B:>', '<A><B></B>', '<A><B></A.B></A>', '<A><B></A:B></A>',
+        '<A><B></a></A>', '<A><B></A.B/>', '<A><B></A name="s">'
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        rows.forEach((s, i) => example(`jsx-parent-${status}-${i}`, s, status, '.tsx'))
+      }
+      if (recovery) return
+    }
+    if (recovery === 'jsx-outer-recovery') {
+      const cases = [
+        '<A><B></A><Z/>', '<A><B><C></A>', '<A><B><C></A></A>', '<A><><B></A></>', '<X><A><B></A>',
+        '<><A><B></A>', '<A><B></A> <>', '<A><B></A><B></B></A>'
+      ]
+      cases.forEach((s, i) => example(`jsx-outer-recovery-${i}`, s, 1, '.tsx'))
+      return
+    }
     if (!recovery || recovery === 'empty-index') {
       const trivia = ['', ' ', '\n', '/**/', ' /*x*/ ', '\r\n', '//comment\n', '\u2028', '/*', '  /*']
       const heads = ['a[', 'a?.[', 'new C()[', 'new A<T>[']
@@ -3440,7 +3469,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'chain-context', 'empty-index', 'assignment-context', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['arrow-angle', 'arrow-module', 'arrow-colon', 'arrow-statement', 'object-property', 'member-marker', 'member-error', 'declare-field', 'member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'chain-context', 'jsx-parent', 'jsx-outer-recovery', 'empty-index', 'assignment-context', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-next', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

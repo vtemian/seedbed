@@ -24,7 +24,7 @@ Opened a f i j loc p =
     Expect 32 q x (Ok tt) × p ≡ close (mark a) (cond f 290 287) x
 
 finish : (a : Parser) (f : Bool) (i j loc : ℕ) (p y : Parser) → a.depth < cap →
-    Opened a f i j loc p → children.Kids (cond f a.end loc) f p y (Ok tt) →
+    Opened a f i j loc p → children.Kids (cond f a.end loc, i, j) f p y (Ok tt) →
     Done cap (enter a) y (Ok tt) → Ready cap 6 y → Element a
 finish a f i j loc p y lt pre d done cur =
     let kind = cond f 289 285 in
@@ -56,7 +56,7 @@ paired a lt inputs (f, i, j, loc, q, head-rule, calls, pre, cur) =
             let p = close (mark a) k x in
             let start = frame.wrap cap k (enter a) x (mark a) (frame.compose (enter a) q x pre tail) in
             let ready : Ready cap 6 p = frame.after q p cur (frame.wrap cap k q x (mark a) tail) (grind only (lt)) in
-            let at-name = cond f a.end loc in
+            let at-name : ℕ × ℕ × ℕ = (cond f a.end loc, i, j) in
             let kids = children.total at-name f p ready (below a p lt start inputs) in
             bind p (children.Kids at-name f) kids
                 (λ b e bad step. failure a b e lt (frame.compose (enter a) p b start step)

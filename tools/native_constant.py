@@ -1,4 +1,4 @@
-from native_check import loop_steps
+from native_check import append_loop_steps, loop_steps
 
 
 def word(target, paths):
@@ -10,17 +10,16 @@ def word(target, paths):
     read = "(grind default_tactic, known.element-word.is, known.constant_letter-letter.ensures.model)"
     begin = f"word_begin {inputs} (grind default_tactic)"
     more = f"""word_more {inputs} {state}
-        {letter} known.element-word.value known.loop-index.invariant.1 {read}
+        {letter} known.element-word.value known.loop-index.invariant.2 {read}
         known.index.result known.pos.result (grind default_tactic) (grind default_tactic)
         (grind default_tactic) (grind default_tactic)"""
-    bound = "now.index ≤ length now.word.now"
-    loop_steps(target, "constant_word",
-               (bound + ";", bound + " ×\n"
-                "      WalkWord now.source.now now.args.start now.args.end now.word.now now.index now.pos;"),
+    args_now = "now.source.now now.args.start now.args.end now.word.now now.index now.pos"
+    native = f"constant_match.Walk {args_now}"
+    loop_steps(target, "constant_word", (f"{native};", f"{native} ×\n      WalkWord {args_now};"),
                (f"{module} Walk as WalkWord", f"{module} word_begin, word_more"),
-               (("loop-index-init", f"(grind, {begin})"),
-                ("loop-index-preserved", f"(grind default_tactic, {more})")), prefix="lexer-name")
-    walked = "(inr (known.loop-index.index, known.loop-index.pos, known.loop-index.invariant.1,"
+               (), prefix="lexer-name")
+    append_loop_steps(target, "lexer-name-constant_word-loop-index", (("init", begin), ("preserved", more)))
+    walked = "(inr (known.loop-index.index, known.loop-index.pos, known.loop-index.invariant.2,"
     paths(target, "lexer/name", "constant_word",
           "fn constant_word(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool",
           "ConstantWord", "Match", "word_model", ("-then-sub-len", "-then-letter-sub"), args,

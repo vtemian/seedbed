@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, length, inl, inr, refl, ◌≡◌
+mod JsxChildrenCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.JsxTokens use unclosed
+from Rattle.seedbed_typescript.specs.JsxAttributeCorrespondence cap use expression, rebuild
+from Rattle.seedbed_typescript.specs.JsxChildrenGrammar cap use Child, element, braces, text, item,
+    Forest, start, append, forest, Kids, missing, done, failed, unfinished, invalid, blocked, calls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.MovementDriver use reset
+use Rattle.seedbed_typescript.specs.JsxRules cap as local
+
+forward : {a b : Parser} {r : Step} →
+    (d : local.Child a b r) → (h : Child a b r) × item h ≡ local.ChildCalls d
+forward (local.nested bound test slash frame root) = (element bound test slash frame root, refl)
+forward (local.interpolation bound test d) = let h = expression d in (braces bound test h.0, h.1)
+forward {a} (local.content {end} {pos} {x} test scan bound loc move out) =
+    let same = (reset a end).2 x move in
+    (text {end = end} {pos = pos} test scan bound loc (rw same out), refl)
+
+back : {a b : Parser} {r : Step} → (h : Child a b r) → Children (item h) →
+    (d : local.Child a b r) × local.ChildCalls d ≡ item h
+back (element bound test slash frame root) _ = (local.nested bound test slash frame root, refl)
+back (braces bound test h) kids = let d = rebuild h kids in (local.interpolation bound test d.0, d.1)
+back {a} (text {end} {pos} test scan bound loc out) _ =
+    let x = reset a end in
+    (local.content {end = end} {pos = pos} {x = x.0} test scan bound loc x.1 out, refl)
+
+prefix : {a p : Parser} → (d : local.Forest a p) → (h : Forest a p) × forest h ≡ local.ForestCalls d
+prefix local.start = (start, refl)
+prefix (local.more pre d lt) = let l = prefix pre in let v = forward d in
+    (append l.0 v.0 lt, rw (l.1, v.1) refl)
+
+recover : {a p : Parser} → (h : Forest a p) → Children (forest h) →
+    (d : local.Forest a p) × local.ForestCalls d ≡ forest h
+recover start _ = (local.start, refl)
+recover (append pre h lt) kids =
+    let l = recover pre (λ g n. kids g (inl n)) in let v = back h (λ g n. kids g (inr n)) in
+    (local.more l.0 v.0 lt, rw (l.1, v.1) refl)
+
+pub extract : {n : ℕ × ℕ × ℕ} {f : Bool} {a b : Parser} {r : Step} →
+    (d : local.Children n f a b r) →
+    (h : Kids (unclosed n.0 f, n.1, n.2) a b r) × calls h ≡ local.ChildrenCalls d
+extract (local.eof pre bound err) = let l = prefix pre in (missing l.0 bound err, l.1)
+extract (local.close-tag pre test) = let l = prefix pre in (done l.0 test, l.1)
+extract (local.child-error pre d err) = let l = prefix pre in let v = forward d in
+    (failed l.0 v.0 err, rw (l.1, v.1) refl)
+extract {b = b} (local.text-eof {p} {problem} pre test scan move err) =
+    let l = prefix pre in let same = (reset p (length p.source.now)).2 b move in
+    (unfinished {err = problem} l.0 test scan (grind only (same)) err, l.1)
+extract (local.text-error {end = end} pre test scan bound out) =
+    let l = prefix pre in (invalid {end = end} l.0 test scan bound out, l.1)
+extract (local.no-progress pre d stuck err) = let l = prefix pre in let v = forward d in
+    (blocked l.0 v.0 stuck err, rw (l.1, v.1) refl)
+
+pub restore : (n : ℕ × ℕ × ℕ) (f : Bool) {a b : Parser} {r : Step} →
+    (h : Kids (unclosed n.0 f, n.1, n.2) a b r) → Children (calls h) →
+    (d : local.Children n f a b r) × local.ChildrenCalls d ≡ calls h
+restore _ _ (missing pre bound err) kids = let l = recover pre kids in (local.eof l.0 bound err, l.1)
+restore _ _ (done pre test) kids = let l = recover pre kids in (local.close-tag l.0 test, l.1)
+restore _ _ (failed pre h err) kids =
+    let l = recover pre (λ g n. kids g (inl n)) in let v = back h (λ g n. kids g (inr n)) in
+    (local.child-error l.0 v.0 err, rw (l.1, v.1) refl)
+restore _ _ (unfinished {p} {err = problem} pre test scan out err) kids =
+    let l = recover pre kids in let x = reset p (length p.source.now) in
+    (local.text-eof {problem = problem} l.0 test scan (rw out x.1) err, l.1)
+restore _ _ (invalid {end = end} pre test scan bound out) kids =
+    let l = recover pre kids in (local.text-error {end = end} l.0 test scan bound out, l.1)
+restore _ _ (blocked pre h stuck err) kids =
+    let l = recover pre (λ g n. kids g (inl n)) in let v = back h (λ g n. kids g (inr n)) in
+    (local.no-progress l.0 v.0 stuck err, rw (l.1, v.1) refl)

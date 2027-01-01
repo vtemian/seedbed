@@ -1,0 +1,98 @@
+from Prim.Native.String use String
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.ByteSpan use bytes, every
+from Rattle.seedbed_python.specs.Future use AsciiSpan, Spelling
+from Rattle.seedbed_python.specs.FutureBuffer use normalize, tail
+from Rattle.seedbed_python.specs.FutureText use fallback
+from Rattle.seedbed_python.specs.Keywords use codes, matches, matches_iff
+from Rattle.seedbed_python.specs.ParserInput use SameText
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, ℕ, cond, eqb, ltb, leb, length, true, false, refl,
+    ◌≡◌, ◌↔◌, ◌&&◌, ◌||◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr
+from native.List use get_or, get_or-eq_default
+from std.List use all, [], ◌∷◌, ◌++◌
+
+either : {p q : Bool} {P Q : Type 0} → (p ≡ true ↔ P) → (q ≡ true ↔ Q) →
+    (p || q) ≡ true ↔ (P ⊎ Q)
+either first rest = grind only (first, rest)
+
+mod _ (s : List ℕ) (n : Span) where
+  abbrev pub ascii : Bool
+  ascii = all (bytes s n.start n.end) (λ b. ltb b 128)
+
+  pub ascii_iff : ascii ≡ true ↔ AsciiSpan s n.start n.end
+  ascii_iff =
+      let at = every s n.start n.end (λ b. ltb b 128) in
+      (λ h j lo hi _. grind only (at.0 h j lo hi),
+       λ h. at.1 λ j lo hi.
+          let split : (j < length s) ⊎ (length s ≤ j) = grind in
+          elim split [
+            | inl before ↦ grind only (h j lo hi before)
+            | inr past ↦ grind only (get_or-eq_default s 0 {n = j} past)
+          ])
+
+  abbrev pub text : String → Bool
+  text w = leb n.start n.end && leb n.end (length s) && matches s n.start n.end (codes w)
+
+  text_iff : (w : String) → text w ≡ true ↔ SameText s n (codes w)
+  text_iff w =
+      let meaning = matches_iff s n.start n.end (codes w) in
+      (λ h. (meaning (grind only h) (grind only h)).0 (grind only h),
+       λ h. grind only (h.0, h.1, (meaning h.0 h.1).1 h))
+
+  abbrev pub spell : Bool → Bool
+  spell false = text "__future__"
+  spell true =
+      text "nested_scopes" || (text "generators" || (text "division" ||
+      (text "absolute_import" || (text "with_statement" || (text "print_function" ||
+      (text "unicode_literals" || (text "barry_as_FLUFL" || (text "generator_stop" ||
+      text "annotations"))))))))
+
+  pub spell_iff : (feature : Bool) → spell feature ≡ true ↔ Spelling s n feature
+  spell_iff false = text_iff "__future__"
+  spell_iff true =
+      either (text_iff "nested_scopes") (either (text_iff "generators") (either (text_iff "division")
+      (either (text_iff "absolute_import") (either (text_iff "with_statement")
+      (either (text_iff "print_function") (either (text_iff "unicode_literals")
+      (either (text_iff "barry_as_FLUFL") (either (text_iff "generator_stop")
+      (text_iff "annotations")))))))))
+
+abbrev pub accept : List ℕ → Span → Bool → Bool
+accept s n feature =
+    let xs = normalize s n in
+    cond (ascii s n) (spell s n feature) (spell xs (record { start = 0; end = length xs }) feature)
+
+abbrev pub absolute : List ℕ → Option Span → Option ℕ → Bool
+absolute s (Some n) (Some level) = eqb level 0 && accept s n false
+absolute _ _ _ = false
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev fullwidth : List ℕ
+fullwidth = [ 95, 0xef, 0xbc, 0xbf ] ++ codes "future__"
+
+pub levels :
+    absolute fullwidth (Some (span 0 12)) (Some 0) ≡ true ×
+    absolute fullwidth (Some (span 0 12)) (Some 1) ≡ false ×
+    absolute fullwidth (Some (span 0 12)) None ≡ false ×
+    absolute fullwidth None (Some 0) ≡ false
+unfolding all tail fallback
+levels = (refl, refl, refl, refl)
+
+pub features :
+    accept ([ 32, 100, 0xe2, 0x85, 0xb3 ] ++ codes "ision") (span 1 10) true ≡ true ×
+    accept ([ 100, 105, 0xe2, 0x85, 0xb5 ] ++ codes "sion") (span 0 9) true ≡ true ×
+    accept (codes "braces") (span 0 6) true ≡ false ×
+    accept (codes "barry_as_FLUFL") (span 0 14) true ≡ true ×
+    accept (codes "barry_as_flufl") (span 0 14) true ≡ false
+unfolding all tail fallback
+features = (refl, refl, refl, refl, refl)
+
+pub boundaries :
+    accept fullwidth (span 0 3) false ≡ false ×
+    ascii (codes "division") (span 0 9) ≡ true ×
+    accept (codes "division") (span 0 9) true ≡ false ×
+    ascii fullwidth (span 12 0) ≡ true × accept fullwidth (span 12 0) false ≡ false
+unfolding all tail fallback native.List.replicate
+boundaries = (refl, refl, refl, refl, refl)

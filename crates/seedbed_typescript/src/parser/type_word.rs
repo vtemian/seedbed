@@ -121,6 +121,7 @@ pub fn parse_this_type(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -137,6 +138,7 @@ pub fn parse_async_arrow_head(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -153,6 +155,7 @@ pub fn parse_keyword_type(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -291,6 +294,7 @@ mod tests {
             src,
             entry: Some(entry),
             ahead: None,
+            javascript: None,
         }
     }
 

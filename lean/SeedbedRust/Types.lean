@@ -20,11 +20,123 @@ set_option maxRecDepth 2048
 
 namespace seedbed_rust
 
+/-- [seedbed_rust::line::CommentStyle]
+    Source: 'crates/seedbed_rust/src/line.rs', lines 16:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive line.CommentStyle where
+| Ordinary : line.CommentStyle
+| Inner : line.CommentStyle
+| Outer : line.CommentStyle
+
+/-- [seedbed_rust::block::BlockError]
+    Source: 'crates/seedbed_rust/src/block.rs', lines 31:0-34:1
+    Visibility: public -/
+@[discriminant isize]
+inductive block.BlockError where
+| Unterminated : line.CommentStyle → Std.Usize → block.BlockError
+| BareCr : Std.Usize → block.BlockError
+
+/-- [seedbed_rust::token::TokenKind]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 3:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TokenKind where
+| Bom : token.TokenKind
+| Shebang : token.TokenKind
+| Whitespace : token.TokenKind
+| Line : line.CommentStyle → token.TokenKind
+| Block : line.CommentStyle → token.TokenKind
+| Word : token.TokenKind
+| OpenParen : token.TokenKind
+| CloseParen : token.TokenKind
+| OpenBracket : token.TokenKind
+| CloseBracket : token.TokenKind
+| OpenBrace : token.TokenKind
+| CloseBrace : token.TokenKind
+| Eof : token.TokenKind
+
+/-- [seedbed_rust::token::Token]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 19:0-22:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  stop : Std.U32
+
 /-- [seedbed_rust::input::ByteStep]
     Source: 'crates/seedbed_rust/src/input.rs', lines 3:0-6:1
     Visibility: public -/
 structure input.ByteStep where
   value : Std.U8
   next : Std.Usize
+
+/-- [seedbed_rust::token::LexIssue]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 24:0-31:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.LexIssue where
+| BareCr : token.LexIssue
+| Unterminated : line.CommentStyle → token.LexIssue
+| InvalidUtf8 : token.LexIssue
+| Unsupported : token.LexIssue
+| SourceTooLong : token.LexIssue
+| TokenLimit : token.LexIssue
+
+/-- [seedbed_rust::token::LexError]
+    Source: 'crates/seedbed_rust/src/token.rs', lines 33:0-37:1
+    Visibility: public -/
+structure token.LexError where
+  issue : token.LexIssue
+  start : Std.Usize
+  stop : Std.Usize
+
+/-- [seedbed_rust::terminal::Span]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 3:0-6:1
+    Visibility: public -/
+structure terminal.Span where
+  start : Std.U32
+  stop : Std.U32
+
+/-- [seedbed_rust::parser::InitialFunction]
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 7:0-12:1
+    Visibility: public -/
+structure parser.InitialFunction where
+  keyword : terminal.Span
+  «name» : terminal.Span
+  parameters : terminal.Span
+  body : terminal.Span
+
+/-- [seedbed_rust::parser::InitialFile]
+    Source: 'crates/seedbed_rust/src/parser.rs', lines 24:0-28:1
+    Visibility: public -/
+structure parser.InitialFile where
+  tokens : alloc.vec.Vec token.Token
+  item : parser.InitialFunction
+  eof : terminal.Span
+
+/-- [seedbed_rust::terminal::InitialTerminal]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 8:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive terminal.InitialTerminal where
+| KeywordFn : terminal.InitialTerminal
+| NameMain : terminal.InitialTerminal
+| OpenParen : terminal.InitialTerminal
+| CloseParen : terminal.InitialTerminal
+| OpenBrace : terminal.InitialTerminal
+| CloseBrace : terminal.InitialTerminal
+| Eof : terminal.InitialTerminal
+
+/-- [seedbed_rust::terminal::InitialError]
+    Source: 'crates/seedbed_rust/src/terminal.rs', lines 18:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive terminal.InitialError where
+| Lexical : token.LexError → terminal.InitialError
+| Expected :
+  terminal.InitialTerminal →
+  terminal.Span →
+  terminal.InitialError
+| InvalidStream : terminal.InitialError
 
 end seedbed_rust

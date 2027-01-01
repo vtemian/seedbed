@@ -38,15 +38,15 @@ theorem guess_spec (k : rule.Rule) : guess k ⦃ r => ∀ g, r = some g → k = 
   unfold pick at eq
   split at eq <;> cases eq <;> rfl
 
-def Fact (src : Source) (m : Missed) : Prop :=
+def Fact (src : Source) (lang : JavaScript.Language) (m : Missed) : Prop :=
   Plain m.context ∧ ∀ ctx : Initial.Context, ctx.mode = specMode m.mode →
     m.context = full.project ctx →
-    Initial.run Full.grammar src (Full.ranks.fuel src) (rule.decode m.guess.rule) ctx m.pos.val =
-      .fail .miss
+    Initial.run (JavaScript.grammar lang) src (Full.ranks.fuel src)
+      (rule.decode m.guess.rule) ctx m.pos.val = .fail .miss
 
-def Memory.Sound (src : Source) (m : Memory) : Prop :=
+def Memory.Sound (src : Source) (lang : JavaScript.Language) (m : Memory) : Prop :=
   m.size.val ≤ 65536 ∧ (∀ n, m.limit = some n → Full.ranks.fuel src ≤ n.val) ∧
-    ∀ x, Slot.Saved x ∈ m.rows.val → Fact src x
+    ∀ x, Slot.Saved x ∈ m.rows.val → Fact src lang x
 
 structure Eligible (src : reader.Input) (s : full.Parser) (k : rule.Rule) (q : full.Request)
     (m : Missed) : Prop where
@@ -59,7 +59,8 @@ structure Eligible (src : reader.Input) (s : full.Parser) (k : rule.Rule) (q : f
   bound : q.pos.val ≤ (specSource src.src).length
   room : Full.ranks.fuel (specSource src.src) ≤ q.depth.val
 
-theorem attempt_spec {src : reader.Input} {m : Memory} (sound : m.Sound (specSource src.src))
+theorem attempt_spec {src : reader.Input} {m : Memory}
+    (sound : m.Sound (specSource src.src) src.spec.language)
     (s : full.Parser) (k : rule.Rule) (q : full.Request) :
     m.attempt src s k q ⦃ r => ∀ a, r = some a → Eligible src s k q a.missed ⦄ := by
   unfold Memory.attempt
@@ -91,9 +92,11 @@ theorem attempt_spec {src : reader.Input} {m : Memory} (sound : m.Sound (specSou
           · simp
         · simp
 
-theorem knows_spec {src : Source} {m : Memory} (sound : m.Sound src) (x : Attempt)
+variable {lang : JavaScript.Language}
+
+theorem knows_spec {src : Source} {m : Memory} (sound : m.Sound src lang) (x : Attempt)
     (plain : Plain x.missed.context) :
-    m.knows x ⦃ r => r = true → Fact src x.missed ⦄ := by
+    m.knows x ⦃ r => r = true → Fact src lang x.missed ⦄ := by
   unfold Memory.knows
   simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
   split
@@ -111,18 +114,18 @@ theorem knows_spec {src : Source} {m : Memory} (sound : m.Sound src) (x : Attemp
     cases old with
     | Empty => simp
     | Saved y =>
-      have fact : Fact src y := sound.2.2 y (by
+      have fact : Fact src lang y := sound.2.2 y (by
         rw [ho]
         exact List.getElem_mem _)
       apply WP.spec_mono (same_spec fact.1 plain)
       intro r same eq
       exact same eq ▸ fact
 
-theorem known_spec {src : Source} {m : Memory} (sound : m.Sound src) (a : Option Attempt)
+theorem known_spec {src : Source} {m : Memory} (sound : m.Sound src lang) (a : Option Attempt)
     (plain : ∀ x, a = some x → Plain x.missed.context) :
     (match a with
       | none => ok false
-      | some x => m.knows x) ⦃ r => r = true → ∃ x, a = some x ∧ Fact src x.missed ⦄ := by
+      | some x => m.knows x) ⦃ r => r = true → ∃ x, a = some x ∧ Fact src lang x.missed ⦄ := by
   cases a with
   | none => simp
   | some x =>
@@ -137,15 +140,15 @@ theorem blank_spec (rows : Usize) :
   rintro slots ⟨eq, _⟩ x
   simp [eq]
 
-private theorem place_spec {src : Source} {m : Memory} (sound : m.Sound src) {x : Missed}
-    (fact : Fact src x) (v : alloc.vec.Vec Slot)
-    (facts : ∀ y, Slot.Saved y ∈ v.val → Fact src y) :
+private theorem place_spec {src : Source} {m : Memory} (sound : m.Sound src lang) {x : Missed}
+    (fact : Fact src lang x) (v : alloc.vec.Vec Slot)
+    (facts : ∀ y, Slot.Saved y ∈ v.val → Fact src lang y) :
     (if decide (v.length = 0) = true then ok { m with rows := v } else do
       let i ← index x
       let j ← i % alloc.vec.Vec.len v
       let (_, back) ← alloc.vec.Vec.index_mut
         (core.slice.index.SliceIndexUsizeSlice Slot) v j
-      ok { m with rows := back (Slot.Saved x) }) ⦃ out => out.Sound src ⦄ := by
+      ok { m with rows := back (Slot.Saved x) }) ⦃ out => out.Sound src lang ⦄ := by
   split
   · rw [WP.spec_ok]
     exact ⟨sound.1, sound.2.1, facts⟩
@@ -168,8 +171,8 @@ private theorem place_spec {src : Source} {m : Memory} (sound : m.Sound src) {x 
     · cases new
       exact fact
 
-theorem insert_spec {src : Source} {m : Memory} (sound : m.Sound src) {x : Missed}
-    (fact : Fact src x) : m.insert x ⦃ out => out.Sound src ⦄ := by
+theorem insert_spec {src : Source} {m : Memory} (sound : m.Sound src lang) {x : Missed}
+    (fact : Fact src lang x) : m.insert x ⦃ out => out.Sound src lang ⦄ := by
   unfold Memory.insert
   simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
   split
@@ -179,9 +182,9 @@ theorem insert_spec {src : Source} {m : Memory} (sound : m.Sound src) {x : Misse
   · rw [Std.bind_ok]
     exact place_spec sound fact m.rows sound.2.2
 
-theorem settle_spec {src : Source} {m : Memory} (sound : m.Sound src) (a : Option Attempt)
-    (nodes : Usize) (r : Reply) (fact : ∀ x, a = some x → r = missed → Fact src x.missed) :
-    m.settle a nodes r ⦃ out => out.Sound src ⦄ := by
+theorem settle_spec {src : Source} {m : Memory} (sound : m.Sound src lang) (a : Option Attempt)
+    (nodes : Usize) (r : Reply) (fact : ∀ x, a = some x → r = missed → Fact src lang x.missed) :
+    m.settle a nodes r ⦃ out => out.Sound src lang ⦄ := by
   unfold Memory.settle
   cases a with
   | none => simpa using sound
@@ -221,8 +224,8 @@ theorem size_spec (length : Usize) : size length ⦃ n => n.val ≤ 65536 ⦄ :=
   · step as ⟨n, hn⟩
     scalar_tac
 
-theorem new_spec (src : Slice U8) :
-    Memory.new (Slice.len src) ⦃ m => m.Sound (specSource src) ⦄ := by
+theorem new_spec (src : Slice U8) (language : JavaScript.Language) :
+    Memory.new (Slice.len src) ⦃ m => m.Sound (specSource src) language ⦄ := by
   unfold Memory.new
   apply WP.spec_bind (ample_spec _)
   intro limit bound
@@ -268,19 +271,20 @@ private theorem projected (can : memory.Eligible src s k q m)
 
 private theorem settled (can : memory.Eligible src s k q m) (ctx : Initial.Context) :
     Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val (rule.decode k) ctx
-      q.pos.val = Initial.run Full.grammar (specSource src.src)
+      q.pos.val = Initial.run (JavaScript.grammar src.spec.language) (specSource src.src)
         (Full.ranks.fuel (specSource src.src)) (rule.decode k) ctx q.pos.val := by
-  have present : (Full.grammar (rule.decode k)).isSome = true := by
-    rw [← rule.encode_available, rule.encode_decode]
+  have checked := JavaScript.grammar_checked src.spec.language
+  have present : (JavaScript.grammar src.spec.language (rule.decode k)).isSome = true := by
+    rw [JavaScript.grammar, JavaScript.specialize_present, ← rule.encode_available, rule.encode_decode]
     rfl
-  obtain ⟨bytes, entry, _⟩ := src
+  obtain ⟨bytes, entry, _, _⟩ := src
   have entry := can.entry
   dsimp only at entry
   subst entry
-  rw [Full.driver_grammar, reader.Input.run_plain]
-  rcases Initial.Ranks.run_outcome (ctx := ctx) Full.grammar_checked present can.bound
+  rw [Full.driver_grammar, reader.Input.run_language]
+  rcases Initial.Ranks.run_outcome (ctx := ctx) checked present can.bound
       q.depth.val with exhausted | same
-  · have finished := Initial.Ranks.run_settled (ctx := ctx) Full.grammar_checked present can.bound
+  · have finished := Initial.Ranks.run_settled (ctx := ctx) checked present can.bound
       (Nat.lt_of_lt_of_le (Initial.Ranks.enough _ _ _ _) can.room)
     rw [exhausted] at finished
     exact finished.elim
@@ -288,7 +292,7 @@ private theorem settled (can : memory.Eligible src s k q m) (ctx : Initial.Conte
 
 theorem Answer.skip (can : memory.Eligible src s k q m) (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext (specSource src.src) s (rule.decode k) q.context ctx) (h : s.log.Valid)
-    (fact : memory.Fact (specSource src.src) m) : Answer src s q k ctx missed s := by
+    (fact : memory.Fact (specSource src.src) src.spec.language m) : Answer src s q k ctx missed s := by
   refine ⟨.refl h, rfl, ?_⟩
   rw [settled can]
   have known := fact.2 ctx (by rw [can.mode, hm]) (by rw [can.context, projected can hc])
@@ -297,7 +301,8 @@ theorem Answer.skip (can : memory.Eligible src s k q m) (hm : ctx.mode = specMod
 
 theorem Answer.fact (can : memory.Eligible src s k q m) (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext (specSource src.src) s (rule.decode k) q.context ctx)
-    (post : Answer src s q k ctx missed out) : memory.Fact (specSource src.src) m := by
+    (post : Answer src s q k ctx missed out) :
+    memory.Fact (specSource src.src) src.spec.language m := by
   refine ⟨can.context ▸ can.plain, ?_⟩
   intro other mode context
   have same : other = ctx := by

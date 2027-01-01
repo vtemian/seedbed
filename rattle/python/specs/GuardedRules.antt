@@ -1,0 +1,205 @@
+from Prim.Native.Nat use suc, ◌/◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NodeMeaning as store
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.RuleAgreement as result
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-dispatch-Rule as Rule, token-Token as Token,
+    text-TextRange as Span, tree-NodeKind as Kind, TooDeep, Name, Exclamation, Dot, Lpar, Equal
+from Rattle.seedbed_python.specs.AstMeaning use decode
+from Rattle.seedbed_python.specs.AstSpans use extra_of_solid
+from Rattle.seedbed_python.specs.Grammar use of_fuel
+from Rattle.seedbed_python.specs.ParserInput use Has, SoftKeyword, begin
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, choice, sequence
+from Rattle.seedbed_python.specs.PegRules use run, keep, lookup
+from Rattle.seedbed_python.specs.PegSyntax use eval, accepts_iff
+from Rattle.seedbed_python.specs.PythonGrammar use
+    r_fstring_conversion, r_pattern_capture_target, r_wildcard_pattern
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Err, Ok, ℕ, refl, ⊤, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+from std.Path use ap, subst, sym
+
+pub data Key : Type 0 where
+    conversion : Key
+    target : Key
+    wildcard : Key
+
+abbrev pub rule : Key → Rule
+rule conversion = r_fstring_conversion
+rule target = r_pattern_capture_target
+rule wildcard = r_wildcard_pattern
+
+abbrev pub Accepts : Key → List ℕ → List Token → ℕ → Type 0
+Accepts conversion _ xs p = Has xs p Exclamation × Has xs (p + 1) Name
+Accepts target s xs p =
+    Has xs p Name × ¬ SoftKeyword s xs p [ 95 ] ×
+    ¬ (Has xs (p + 1) Dot ⊎ Has xs (p + 1) Lpar ⊎ Has xs (p + 1) Equal)
+Accepts wildcard s xs p = SoftKeyword s xs p [ 95 ] × ¬ Has xs (p + 1) Equal
+
+abbrev pub index : Key → ℕ → ℕ
+index conversion p = p + 1
+index _ p = p
+
+abbrev pub span : Key → List Token → ℕ → Span
+span k xs p = install.range xs (index k p) (index k p + 1)
+
+abbrev pub kind : Key → Span → Kind
+kind conversion m = install.name rt.tree-ExprContext.Load m
+kind target m = install.name rt.tree-ExprContext.Store m
+kind wildcard _ = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs None None)
+
+abbrev pub node : Key → Span → ast.Node
+node conversion m = ast.name rt.tree-ExprContext.Load m
+node target m = ast.name rt.tree-ExprContext.Store m
+node wildcard m = ast.matchAs ast.absent None m
+
+pub project : (k : Key) (m : Span) (a : rt.tree-Tree) →
+    result.Projects (decode (record { kind = kind k m; range = m })) a (node k m)
+project conversion m a = (0, refl)
+project target m a = (0, refl)
+project wildcard m a = (0, refl)
+
+abbrev pub Checked : Key → List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Checked k s old new p d out =
+    let m = span k old.tokens p in
+    let accepts = Accepts k s old.tokens p in
+    (d ≡ 0 → (new ≡ old) × out ≡ Err (TooDeep (begin old.tokens p))) ×
+    (0 < d → (¬ accepts → (new ≡ old) × out ≡ Ok None) ×
+      (accepts → install.Finished old new (kind k m) m (index k p + 1) out))
+
+mod _ (s : List ℕ) (xs : List Token) (p : ℕ) where
+  underscore : SoftKeyword s xs p [ 95 ] ⊎ ¬ SoftKeyword s xs p [ 95 ]
+  underscore = cases (get_elem? xs p) refl
+    where
+      cases : (o : Option Token) → get_elem? xs p ≡ o →
+          SoftKeyword s xs p [ 95 ] ⊎ ¬ SoftKeyword s xs p [ 95 ]
+      cases None gone = grind only gone
+      cases (Some t) seen = grind only (seen, accepts_iff s [ 95 ] t)
+
+  pub decide_guard : (k : Key) → Accepts k s xs p ⊎ ¬ Accepts k s xs p
+  decide_guard conversion = grind
+  decide_guard target = grind only underscore
+  decide_guard wildcard = grind only underscore
+
+  abbrev pub Reads : Key → Reply ast.Value → Type 0
+  Reads k out =
+      (Accepts k s xs p → out ≡ hit (ast.node (node k (span k xs p))) (index k p + 1)) ×
+      (¬ Accepts k s xs p → out ≡ miss)
+
+  pub generated : (k : Key) (n : ℕ) → Reads k (language.parse s xs (suc n) (rule k) p)
+  unfolding run keep lookup eval choice sequence
+  generated conversion n = decide (get_elem? xs (p + 1)) refl
+    where
+      decide : (o : Option Token) → get_elem? xs (p + 1) ≡ o →
+          Reads conversion (language.parse s xs (suc n) r_fstring_conversion p)
+      decide None gone = grind only gone
+      decide (Some t) seen = grind only (seen, store.single xs (p + 1) t seen)
+  generated target n = decide (get_elem? xs p) refl
+    where
+      decide : (o : Option Token) → get_elem? xs p ≡ o →
+          Reads target (language.parse s xs (suc n) r_pattern_capture_target p)
+      decide None gone = grind only gone
+      decide (Some t) seen = grind only (seen, store.single xs p t seen, accepts_iff s [ 95 ] t)
+  generated wildcard n = decide (get_elem? xs p) refl
+    where
+      decide : (o : Option Token) → get_elem? xs p ≡ o →
+          Reads wildcard (language.parse s xs (suc n) r_wildcard_pattern p)
+      decide None gone = grind only gone
+      decide (Some t) seen =
+          grind only (seen, store.single xs p t seen, accepts_iff s [ 95 ] t, extra_of_solid xs p p t seen)
+
+mod _ (k : Key) (s : List ℕ) (old new : Parser) (p d : ℕ) where
+  abbrev pub Agrees : Step → Type 0
+  Agrees = result.NodeAgrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena
+
+  pub sound : (out : Step) → Checked k s old new p d out → Agrees out
+  unfolding run
+  sound out checked =
+      let split : (d ≡ 0) ⊎ 0 < d = grind in
+      elim split [
+        | inl eq ↦ subst Agrees (sym (checked.0 eq).1)
+            (ap (λ i. language.parse s old.tokens (i / 2) (rule k) p) eq)
+        | inr positive ↦
+            let xs = old.tokens in
+            let build = actions.action s xs in
+            let read = generated s xs p k 0 in
+            let cases = decide_guard s xs p k in
+            elim cases [
+              | inr other ↦
+                  subst Agrees (sym ((checked.1 positive).0 other).1)
+                    (of_fuel s xs build 1 (rule k) p miss grind (read.1 other))
+              | inl ok ↦
+                  let m = span k xs p in
+                  let q = index k p + 1 in
+                  store.confirms old new (kind k m) m s build (rule k) p q (d / 2) (node k m) out
+                    ((checked.1 positive).1 ok) (project k m old.arena)
+                    (of_fuel s xs build 1 (rule k) p (hit (ast.node (node k m)) q) grind (read.0 ok))
+            ]
+      ]
+
+  pub retained : (out : Step) → Checked k s old new p d out →
+      new.tokens ≡ old.tokens × new.memo ≡ old.memo × new.openers ≡ old.openers
+  retained out h =
+      let cases : (d ≡ 0) ⊎ 0 < d = grind in
+      elim cases [
+        | inl eq ↦ grind only (h.0 eq).0
+        | inr positive ↦
+            let split = decide_guard s old.tokens p k in
+            elim split [
+              | inr other ↦ grind only ((h.1 positive).0 other).0
+              | inl ok ↦ let write = (h.1 positive).1 ok in grind only (write.0, write.1)
+            ]
+      ]
+
+abbrev pub string : rt.parser-dispatch-StringRule → Option Key
+string rt.parser-dispatch-StringRule.FstringConversion = Some conversion
+string _ = None
+
+abbrev pub first : rt.parser-dispatch-PatternRule1 → Option Key
+first rt.parser-dispatch-PatternRule1.PatternCaptureTarget = Some target
+first _ = None
+
+abbrev pub second : rt.parser-dispatch-PatternRule2 → Option Key
+second rt.parser-dispatch-PatternRule2.WildcardPattern = Some wildcard
+second _ = None
+
+abbrev pub key : Rule → Option Key
+key (rt.parser-dispatch-Rule.String r) = string r
+key (rt.parser-dispatch-Rule.Pattern1 r) = first r
+key (rt.parser-dispatch-Rule.Pattern2 r) = second r
+key _ = None
+
+pub selects : (k : Key) → key (rule k) ≡ Some k
+selects conversion = refl
+selects target = refl
+selects wildcard = refl
+
+abbrev pub Routed : Option Key → List ℕ → Parser → Parser → ℕ → ℕ → route.Out → Type 0
+Routed None _ _ _ _ _ _ = ⊤
+Routed (Some k) s old new p d out = elim (route.project out) [
+  | Some v ↦ Checked k s old new p d v
+  | None ↦ ⊥
+]
+
+pub dispatch : (k : Key) (s : List ℕ) (old new : Parser) (p d : ℕ) (out : route.Out) →
+    Routed (key (rule k)) s old new p d out →
+    result.Agrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena out
+dispatch k s old new p d out routed = solve (route.project out) refl
+    (subst (λ u. Routed u s old new p d out) (selects k) routed)
+  where
+    solve : (u : Option Step) → route.project out ≡ u → elim u [
+      | None ↦ ⊥
+      | Some step ↦ Checked k s old new p d step
+    ] → result.Agrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena out
+    solve None _ bad = absurd bad
+    solve (Some step) seen checked =
+        let eq : out ≡ result.wrap rt.parser-RuleValue.Node step = grind only seen in
+        subst (result.Agrees s old.tokens (actions.action s old.tokens) (rule k) p (d / 2) new.arena)
+          (sym eq) (sound k s old new p d step checked)

@@ -5,6 +5,11 @@ const read = path => readFileSync(path, 'utf8')
 const tracked = new Set(['derivation', 'failure', 'nested', 'start', 'jumps', 'transition', 'grammar', 'run', 'compiler', 'origin', 'pass', 'choice', 'literal'])
 const sections = ['terminal', 'composition', 'success', 'dispatch', 'pending']
 
+function contractImports(source) {
+  const pattern = /^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+)(?: 256)? as (\w+) \};$/gm
+  return new Map([...source.matchAll(pattern)].map(([, spec, alias]) => [alias, spec]))
+}
+
 function obligations() {
   const pattern = /^abbrev pub parser-\w+-(\w+)-size :/gm
   const measures = read('proofs/Invariants/Termination.antt')
@@ -15,8 +20,7 @@ function obligations() {
   const parts = readdirSync(directory).filter(name => name.endsWith('.rt'))
   for (const path of ['src/parser.rt', ...parts.map(name => directory + name)]) {
     const source = read(path).split('#[cfg(test)]')[0]
-    const imports = new Map([...source.matchAll(/use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+)/g)]
-      .map(([, spec, alias]) => [alias, spec]))
+    const imports = contractImports(source)
     const heads = /^(?:pub(?:\(\w+\))? )?fn (\w+)\b([^\n]*)([\s\S]*?)^(?:\{|\})/gm
     for (const [, name, signature, contracts] of source.matchAll(heads)) {
       const header = (signature + contracts).split(/\n +(?:ensures|requires|total_if|panics_only_if) /, 1)[0].trimEnd()
@@ -40,14 +44,17 @@ export function declared(module, relation, load = read) {
   const pattern = new RegExp('^(abbrev pub|pub data) ' + relation + ' ', 'm')
   const body = load('specs/' + module + '.antt')
   if (pattern.test(body)) return true
-  const exported = /^pub from Rattle\.seedbed_typescript\.specs\.(\w+)( 256)? use ([\w, -]+)$/gm
+  const parameter = /^mod (\w+) \((\w+) : ℕ\) where$/m
+  const owner = parameter.exec(body)
+  const exported = /^pub from Rattle\.seedbed_typescript\.specs\.(\w+)(?: (\w+))? use ([\w, -]+)$/gm
   for (const [, target, budget, names] of body.matchAll(exported)) {
     if (!names.split(', ').includes(relation)) continue
     const rules = load('specs/' + target + '.antt')
     if (!pattern.test(rules)) continue
     if (budget) {
-      const header = /^mod (\w+) \(\w+ : ℕ\) where$/m.exec(rules)
-      if (header?.[1] === target) return true
+      if (parameter.exec(rules)?.[1] !== target) continue
+      if (owner?.[1] === module && budget === owner[2]) return true
+      if (!/^\s*mod\s/m.test(body) && budget === '256') return true
     } else if (!/^\s*mod\s/m.test(rules)) {
       return true
     }
@@ -235,6 +242,7 @@ const required = {
     computed: 'result ≡ (RawDriver.tokenize source.now).0',
     rebuild: 'Rebuild.source source.now result ≡ source.now'
   }],
+  sufficient_depth: ['parser', { capacity: 'SourceDepth.Capacity bytes result' }],
   parse: ['parser', {
     run: 'File.Parse source.now tsx result',
     exact: 'FileProof.Exact File.Parse source.now tsx result',
@@ -329,8 +337,7 @@ const methods = {
 }
 
 function requireClause(name, source, body) {
-  const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
-    .map(([, spec, alias]) => [alias, spec]))
+  const imports = contractImports(source)
   const [head, ...extra] = [...source.matchAll(/^#\[total\]\n(?:pub(?:\(\w+\))? )?fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm)]
     .filter(([, fn]) => fn === name)
   if (!head || extra.length) throw Error('Missing total entry point ' + name)
@@ -341,8 +348,7 @@ function requireClause(name, source, body) {
 }
 
 function requireContract(name, source, expected, requires = '', visibility = 'pub', signature = '') {
-  const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
-    .map(([, spec, alias]) => [alias, spec]))
+  const imports = contractImports(source)
   const heads = /^#\[total\]\n(?:pub(?:\(super\))? )?fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
   const found = [...source.matchAll(heads)].filter(([, fn]) => fn === name)
   const prefix = '#[total]\n' + (visibility ? visibility + ' ' : '') + 'fn '
@@ -536,6 +542,9 @@ export function terminalInventory(graph, load = read) {
     }
     if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing terminal proof ' + name)
   }
+  const statements = load('src/parser/statement.rt').split('#[cfg(test)]')[0]
+  requireClause('type_specifier', statements, '(result ≡ true) ↔ ModuleLookahead.TypeOnly p.now')
+  requireClause('import_phase', statements, '(result ≡ true) ↔ ModuleLookahead.Phase p.now')
   requireClause('follows_instantiation', load('src/parser/expression.rt').split('#[cfg(test)]')[0],
     'TokenEvidence.Decision p.now result')
   if (!/^pub mod TokenEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing token evidence')

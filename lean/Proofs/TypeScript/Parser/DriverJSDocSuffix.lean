@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser
 
 theorem reader.Input.with_entry_eq (src : reader.Input) (pos : Usize) :
     src.with_entry pos = ok (src.entered pos) := by
-  rcases src with ⟨_, _ | _, _⟩ <;> rfl
+  rcases src with ⟨_, _ | _, _, _⟩ <;> rfl
 
 namespace driver.jsdoc_type
 

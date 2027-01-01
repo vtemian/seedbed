@@ -1,12 +1,16 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
 ORACLE_VERSION := $(shell cat tools/python-oracle-version)
+PHP_CLI ?= php
+PHP_INVENTORY := $(addprefix crates/seedbed_php/grammar/,symbols.tsv productions.tsv NOTICE)
+PHP_RULES := lean/Spec/PHP/Full/Rules.lean crates/seedbed_php/src/projection.rs crates/seedbed_php/src/keywords.rs
 LOCAL_PYTHON := $(wildcard .tools/python/cpython-$(ORACLE_VERSION)-*/bin/python3.14)
 PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
+CSS_GENERATED := crates/seedbed_css/src/selectors/pseudos.rs
 TS_LAYOUTS := $(PYTHON) -B tools/typescript/check_layouts/generate.py
 TS_CHOICES := $(PYTHON) -B -m tools.typescript.check_choices.generate
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv results.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
@@ -28,10 +32,12 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus rules-graph rules-contracts bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-corpus ts-release ts-bench ts-bench-pgo ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: js-test262
 .PHONY: rust-inventory rust-reference rust-grammar translate-rust verify-rust verify-rust-translation
-.PHONY: rust-evidence rust-coverage
-.PHONY: translate-css verify-css verify-css-translation
-.PHONY: php-grammar translate-php verify-php verify-php-translation
+.PHONY: rust-evidence rust-coverage rust-initial rust-limits
+.PHONY: css-generate translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
+.PHONY: php-inventory php-reference php-comments php-names php-keywords php-generate php-grammar
+.PHONY: translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
 	@echo "all checks passed"
@@ -48,14 +54,16 @@ clippy:
 		-D clippy::cognitive_complexity -D clippy::let_underscore_must_use -D clippy::map_err_ignore \
 		-D clippy::or_fun_call -D clippy::string_add -D clippy::string_slice
 
-test:
+test: rust-initial
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
 	PYTHONPATH=tools $(PYTHON) -m unittest discover -s tools/perf
+	$(PYTHON) -m unittest discover -s tools/php
 	$(PYTHON) -m unittest discover -s tools/rust
 	$(PYTHON) -m unittest discover -s tools/typescript
 	node tools/typescript/probe_audit.mjs
 	node tools/typescript/probe_fixtures.mjs
+	node tools/typescript/javascript/probe_test262.mjs
 	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 core:
@@ -64,10 +72,44 @@ core:
 grammar: ts-grammar rust-grammar php-grammar
 	$(PYTHON) tools/check_grammar.py
 
+php-inventory:
+	$(PYTHON) tools/php/inventory.py --write "$(PHP_SOURCE)"
+
+php-reference: tools php-grammar
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Rules
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/php/inventory.py --compare "$(PHP_SOURCE)"
+
+php-comments: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Comments
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
+		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/comments.php | \
+		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Comments.lean)' _ "$(PHP_CLI)"
+
+php-names: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Names
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
+		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/names.php | \
+		cargo run --quiet --locked -p seedbed_php --example php_names | \
+		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Names.lean)' _ "$(PHP_CLI)"
+
+php-keywords: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.KeywordKey
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
+		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/keywords.php | \
+		cargo run --quiet --locked -p seedbed_php --example php_names -- --keywords | \
+		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Keywords.lean)' _ "$(PHP_CLI)"
+
+php-generate:
+	$(PYTHON) tools/php/grammar.py --write
+
 php-grammar:
+	git ls-files --error-unmatch -- $(PHP_INVENTORY) $(PHP_RULES)
+	git diff --exit-code -- $(PHP_INVENTORY) $(PHP_RULES)
+	$(PYTHON) tools/php/inventory.py
+	$(PYTHON) tools/php/grammar.py
 	$(PYTHON) tools/typescript/check_imports.py --language PHP
 
-generate: ts-generate
+generate: ts-generate php-generate css-generate
 	$(PYTHON) tools/gen_xid.py
 	$(PYTHON) tools/gen_unicode_names.py
 	$(PYTHON) tools/gen_tree.py
@@ -76,6 +118,10 @@ generate: ts-generate
 	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
+	git diff --exit-code -- $(CSS_GENERATED)
+	git ls-files --error-unmatch -- $(CSS_GENERATED)
+	git diff --exit-code -- $(PHP_RULES)
+	git ls-files --error-unmatch -- $(PHP_RULES)
 	$(TS_LAYOUTS) --index
 	$(TS_CHOICES) --index
 	git diff --exit-code -- $(TS_GENERATED)
@@ -96,6 +142,11 @@ ast:
 corpus-tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
 	$(PYTHON) tools/corpus_tokens.py
+
+js-test262:
+	@test -n "$(TEST262)" || { echo "set TEST262 to a clean test262 checkout"; exit 1; }
+	cargo build --quiet --locked --release --package seedbed_typescript --example ts_scan
+	node tools/typescript/javascript/test262.mjs "$(TEST262)" "$(JS_REPORT)"
 
 ts-corpus:
 	@test -n "$(TS_CORPUS)" || { echo "set TS_CORPUS to a folder of TypeScript files"; exit 1; }
@@ -289,13 +340,14 @@ ts-utf8: ts-lexical ts-projection ts-scan-driver
 
 translate: translate-python translate-ts translate-rust translate-css translate-php
 
-translate-php: tools
+translate-php: tools php-generate
 	mkdir -p lean/llbc
 	cd crates/seedbed_php && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_php.llbc
 	rm -rf lean/SeedbedPHP
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_php.llbc -dest lean -subdir SeedbedPHP -split-files -loops-to-rec -max-heartbeats 3000000
 
 define check_php_translation
+	git diff --exit-code -- $(PHP_RULES)
 	git ls-files --error-unmatch -- lean/SeedbedPHP/Types.lean lean/SeedbedPHP/Funs.lean
 	git diff --exit-code -- lean/SeedbedPHP
 	test -z "$$(git ls-files --others -- lean/SeedbedPHP)"
@@ -312,13 +364,35 @@ verify-php: verify-php-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/PHP lean/Spec/PHP
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedPHP $$(find Spec/PHP Proofs/PHP -name '*.lean')
 
-translate-css: tools
+css-tools:
+	cd tools/css && npm ci --ignore-scripts --no-audit --no-fund --engine-strict
+
+css-tokens css-trees:
+	@test -f tools/css/node_modules/@csstools/css-tokenizer/package.json || { echo "run make css-tools first"; exit 1; }
+	cargo build --locked --quiet --package seedbed_css --example css_tokens
+	node tools/css/tokens.mjs target/debug/examples/css_tokens $(if $(filter css-trees,$@),--trees)
+
+css-bench-build:
+	cargo build --locked --release --package seedbed_css --example css_bench
+	node tools/css/bench.mjs target/release/examples/css_bench --preflight
+
+css-bench:
+	node tools/css/bench.mjs target/release/examples/css_bench
+
+css-generate: tools
+	$(PYTHON) tools/typescript/check_imports.py --language CSS
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.CSS.Selector.Key
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake env lean -DwarningAsError=true --run ../tools/css/Pseudos.lean
+
+translate-css: css-generate
 	mkdir -p lean/llbc
 	cd crates/seedbed_css && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_css.llbc
 	rm -rf lean/SeedbedCSS
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_css.llbc -dest lean -subdir SeedbedCSS -split-files -loops-to-rec -max-heartbeats 3000000
 
 define check_css_translation
+	git diff --exit-code -- $(CSS_GENERATED)
+	git ls-files --error-unmatch -- $(CSS_GENERATED)
 	git diff --exit-code -- lean/SeedbedCSS
 	test -z "$$(git ls-files --others -- lean/SeedbedCSS)"
 endef
@@ -335,6 +409,15 @@ verify-css-translation:
 verify-css: verify-css-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/CSS lean/Spec/CSS
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedCSS $$(find Spec/CSS Proofs/CSS -name '*.lean')
+
+rust-initial: toolchain
+	cargo build --locked --quiet -p seedbed_rust --example rust_initial
+	$(PYTHON) tools/rust/initial.py
+
+rust-limits: toolchain tools
+	cargo build --locked --quiet -p seedbed_rust --example rust_initial
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Function
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/rust/limits.py
 
 rust-inventory:
 	$(PYTHON) tools/rust/reference.py --write
@@ -367,7 +450,7 @@ define check_rust_translation
 	test -z "$$(git ls-files --others -- lean/SeedbedRust)"
 endef
 
-verify-rust-translation:
+verify-rust-translation: rust-limits
 	$(check_rust_translation)
 	$(MAKE) translate-rust
 	$(check_rust_translation)

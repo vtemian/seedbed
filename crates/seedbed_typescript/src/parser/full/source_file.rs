@@ -5,6 +5,7 @@ use super::file_operation::{self, Failure, Reparse};
 use super::file_reparse::Selected;
 use super::{Items, Node, NodeId, Parser};
 use crate::text::Span;
+use crate::token::Mode;
 use crate::trace::Trace;
 
 pub struct SourceFile {
@@ -84,6 +85,25 @@ impl SourceFile {
     #[must_use]
     pub fn state(&self) -> &Parser {
         &self.parser
+    }
+}
+
+pub(super) fn javascript_tree(range: Span, list: Items, eof: Span, state: Parser) -> SourceFile {
+    let source_kind = match state.mode {
+        Mode::Ts => FileKind::Ts,
+        Mode::Tsx => FileKind::Tsx,
+    };
+    SourceFile {
+        source_kind,
+        range,
+        list,
+        last: eof,
+        hints: file_hints::empty(),
+        external: None,
+        module_kind: Indicator::Script,
+        decision: None,
+        again: false,
+        parser: state,
     }
 }
 

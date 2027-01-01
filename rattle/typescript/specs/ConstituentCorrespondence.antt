@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, refl, inl, inr
+mod ConstituentCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax
+from Rattle.seedbed_typescript.specs.UnionRules cap use Constituent, ConstituentCalls, probe-error, function,
+    constructor, operand
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, guard, equal, join
+use Rattle.seedbed_typescript.specs.SeriesGrammar cap as spec
+use Rattle.seedbed_typescript.specs.OperandCorrespondence cap as item
+use Rattle.seedbed_typescript.specs.FunctionLookaheadProof cap as look
+
+pub extract : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    (d : Constituent BaseSyntax mode outer inner a b r) →
+    (h : spec.Constituent mode outer inner a b r) × Same (spec.part h) (ConstituentCalls d)
+extract {a = a} (probe-error {e = e} g d end) =
+    let h = look.error a e d in
+    (spec.exhausted g h.0 end, equal h.1)
+extract {a = a} (function g d end err) =
+    let h = look.extract {a = a} {b = true} d in
+    (spec.function g h.0 end err, equal h.1)
+extract {a = a} (constructor g d k end err) =
+    let h = look.extract {a = a} {b = false} d in
+    (spec.constructor g h.0 (((look.constructor a true).0 k).0 refl) end err, equal h.1)
+extract {a = a} (operand head d) =
+    let h = item.extract d in
+    (spec.operand (λ g. ((look.extract {a = a} {b = false} (head g).0).0,
+        λ k. absurd (grind only (((look.constructor a false).0 (head g).1).1 k)))) h.0,
+     join (guard (λ g. equal (look.extract {a = a} {b = false} (head g).0).1)) h.1)
+
+pub restore : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    (h : spec.Constituent mode outer inner a b r) → Children (spec.part h) →
+    (d : Constituent BaseSyntax mode outer inner a b r) × Same (ConstituentCalls d) (spec.part h)
+restore {a = a} (spec.exhausted {e = e} g h end) kids =
+    let d = look.recover a e h kids in
+    (probe-error g d.0 end, equal d.1)
+restore (spec.function g h end err) kids =
+    let d = look.restore h kids in
+    (function g d.0 end err, equal d.1)
+restore {a = a} (spec.constructor g h k end err) kids =
+    let d = look.restore h kids in
+    (constructor g d.0 ((look.constructor a true).1 (grind only (k))) end err, equal d.1)
+restore {a = a} (spec.operand head h) kids =
+    let d = item.restore h (λ goal i. kids goal (inr i)) in
+    (operand (λ g. ((look.restore (head g).0 (λ goal i. kids goal (inl (g, i)))).0,
+        (look.constructor a false).1 (grind only ((head g).1)))) d.0,
+     join (guard (λ g. equal (look.restore (head g).0 (λ goal i. kids goal (inl (g, i)))).1)) d.1)

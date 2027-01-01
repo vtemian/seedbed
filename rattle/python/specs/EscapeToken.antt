@@ -1,0 +1,102 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as Kind, check-Nest as Nest, check-Scan as Scan,
+    String, FstringStart, TstringStart, FstringMiddle, TstringMiddle, FstringEnd, TstringEnd,
+    Comment, Clean, Bad, InvalidSyntax
+use Rattle.seedbed_python.specs.ActiveStack as stack
+use Rattle.seedbed_python.specs.EscapeNest as nest
+use Rattle.seedbed_python.specs.LiteralEscapes as literal
+from Rattle.seedbed_python.specs.CheckResult use Out, Checked
+from Rattle.seedbed_python.specs.CheckPrefix use read
+from Rattle.seedbed_python.specs.EscapeHex use run
+from Rattle.seedbed_python.specs.EscapeRange use result, bad, scan
+from Rattle.seedbed_python.specs.EscapeWalk use report
+from Rattle.seedbed_python.specs.ParserInput use significant
+from Rattle.seedbed_python.specs.StringContext use starts, ends
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, cond, false, true, length, ℕ, refl, ◌+◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use subst, sym, ◌∙◌
+
+abbrev string : Kind → Bool
+string String = true
+string _ = false
+
+abbrev middle : Kind → Bool
+middle FstringMiddle = true
+middle TstringMiddle = true
+middle _ = false
+
+mod _ (s : List ℕ) where
+  abbrev pub next : List Bool → Token → List Bool
+  next st t = cond (starts t.kind) (nest.flag s t ∷ st) (cond (ends t.kind) (stack.tail st) st)
+
+  abbrev pub probe : List Bool → Token → Scan
+  probe st t = cond (string t.kind) (literal.inspect s t)
+      (cond (middle t.kind) (cond (stack.head false st) Clean
+        (result s t.range.end false t.range.start)) Clean)
+
+  pub ignored : (st : List Bool) (t : Token) → significant t.kind ≡ false →
+      next st t ≡ st × probe st t ≡ Clean
+  ignored st t trivia = grind only trivia
+
+  mod _ (t : Token) where
+    abbrev pub update : Nest → Nest
+    update n = cond (starts t.kind) (nest.enter s t n) (cond (ends t.kind) (nest.leave n) n)
+
+    abbrev pub check : Nest → Out
+    check n = cond (string t.kind) (literal.check s t)
+        (cond (middle t.kind) (nest.middle s t (nest.raw n)) (Ok tt))
+
+    pub growth : (n : Nest) → length (update n).raws ≤ length n.raws + 1
+    growth n = grind only (nest.growth s t n)
+
+    pub state : (n : Nest) → nest.Valid n →
+        nest.Valid (update n) × nest.view (update n) ≡ next (nest.view n) t
+    state n fits = grind only (fits, nest.entered s t n fits, nest.left n fits)
+
+    pub output : (n : Nest) → nest.Valid n → check n ≡ report (probe (nest.view n) t)
+    output n fits = grind only (nest.top n fits)
+
+    abbrev pub Matches : Nest → Nest → Out → Type 0
+    Matches n after out = nest.Valid after × nest.view after ≡ next (nest.view n) t ×
+        length after.raws ≤ length n.raws + 1 × out ≡ report (probe (nest.view n) t)
+
+    pub transition : (n after : Nest) (out : Out) → nest.Valid n →
+        after ≡ update n → out ≡ check n → Matches n after out
+    transition n after out fits updated checked =
+        let moved = state n fits in
+        subst (λ u. Matches n u out) (sym updated)
+          (moved.0, moved.1, growth n, checked ∙ output n fits)
+
+    pub verdict : (n : Nest) → nest.Valid n →
+        Checked (bad (probe (nest.view n) t) ≡ true) (check n)
+    verdict n fits = subst (Checked (bad (probe (nest.view n) t) ≡ true))
+        (sym (output n fits)) (literal.checked (probe (nest.view n) t))
+
+abbrev tok : Kind → ℕ → ℕ → Token
+tok k i j = record { kind = k; range = record { start = i; end = j } }
+
+abbrev src : List ℕ
+src = [ 114, 102, 39, 116, 34, 92, 120, 34, 39 ]
+
+abbrev outer : Nest
+outer = update src (tok FstringStart 0 3) nest.empty
+
+abbrev inner : Nest
+inner = update src (tok TstringStart 3 5) outer
+
+abbrev back : Nest
+back = update src (tok TstringEnd 7 8) inner
+
+pub examples :
+    nest.view inner ≡ [ false, true ] ×
+    probe src (nest.view inner) (tok TstringMiddle 5 7) ≡ Bad 5 ×
+    check src (tok TstringMiddle 5 7) inner ≡ Err (InvalidSyntax 5) ×
+    check src (tok FstringMiddle 5 7) back ≡ Ok tt ×
+    check src (tok String 4 8) back ≡ Err (InvalidSyntax 5) ×
+    update src (tok Comment 5 7) back ≡ back ×
+    check src (tok Comment 5 7) back ≡ Ok tt ×
+    nest.view (update src (tok FstringEnd 8 9) back) ≡ [] ×
+    check src (tok FstringMiddle 5 7) nest.empty ≡ Err (InvalidSyntax 5)
+unfolding read scan run
+examples = (refl, refl, refl, refl, refl, refl, refl, refl, refl)

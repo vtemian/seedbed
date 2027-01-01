@@ -1,0 +1,100 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Constant, bytes, string
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, eqb, false, ltb, true, ℕ, ◌+◌, ◌||◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌, Option, refl
+from native.List use get_elem?, get_or, get_elem?-eq-none, get_elem?-eq-get_or
+
+mod _ (src : List ℕ) where
+  unfoldable pub scan : ℕ → ℕ → ℕ → ℕ
+  scan zero _ i = i
+  scan (suc fuel) end i = cond (ltb i end)
+      (cond (is_ascii_alphabetic (get_or src i 0)) (scan fuel end (i + 1)) i) i
+
+  abbrev pub prefixEnd : Span → ℕ
+  prefixEnd s = scan (s.end + 1) s.end s.start
+
+  unfoldable pub contains : ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+  contains _ _ zero _ _ = false
+  contains lo hi (suc fuel) end i = cond (ltb i end) (elim (get_elem? src i) [
+    | Some b ↦ cond (eqb b lo || eqb b hi) true (contains lo hi fuel end (i + 1))
+    | None ↦ false
+  ]) false
+
+  abbrev pub prefixHas : Span → ℕ → ℕ → Bool
+  prefixHas s lo hi = contains lo hi (s.end + 1) (prefixEnd s) s.start
+
+  abbrev pub raw : Span → Bool
+  raw s = prefixHas s 114 82
+
+  abbrev pub kind : Span → Constant
+  kind s = cond (prefixHas s 98 66) bytes string
+
+  pub bounds : (fuel end i : ℕ) → i ≤ end → i ≤ scan fuel end i × scan fuel end i ≤ end
+  unfolding scan
+  bounds zero end i inside = (grind, inside)
+  bounds (suc n) end i inside = grind only (inside, bounds n end (i + 1))
+
+  pub first : (fuel end i j : ℕ) → i ≤ j → j ≤ end → j < i + fuel →
+      ((k : ℕ) → i ≤ k → k < j → is_ascii_alphabetic (get_or src k 0) ≡ true) →
+      (j < end → is_ascii_alphabetic (get_or src j 0) ≡ false) → scan fuel end i ≡ j
+  unfolding scan
+  first zero _ _ _ before _ room _ _ = absurd (grind only (before, room))
+  first (suc n) end i j before inside room letters stop =
+      let later : i < j → scan n end (i + 1) ≡ j =
+            λ lt. first n end (i + 1) j (grind only lt) inside (grind only room)
+                (λ k lo hi. letters k (grind only lo) hi) stop in
+      grind only (before, inside, letters i grind, later, stop)
+
+  pub longest : (s : Span) (j : ℕ) → s.start ≤ j → j ≤ s.end →
+      ((k : ℕ) → s.start ≤ k → k < j → is_ascii_alphabetic (get_or src k 0) ≡ true) →
+      (j < s.end → is_ascii_alphabetic (get_or src j 0) ≡ false) → prefixEnd s ≡ j
+  longest s j lo hi = first (s.end + 1) s.end s.start j lo hi (grind only hi)
+
+  pub no_prefix : (s : Span) (lo hi : ℕ) → is_ascii_alphabetic (get_or src s.start 0) ≡ false →
+      prefixHas s lo hi ≡ false
+  unfolding scan contains
+  no_prefix s lo hi stopped = grind only stopped
+
+  mod _ (lo hi : ℕ) where
+    abbrev pub Matches : ℕ → Type 0
+    Matches i = (get_elem? src i ≡ Some lo) ⊎ (get_elem? src i ≡ Some hi)
+
+    pub found : (fuel end i j : ℕ) → i ≤ j → j < end → j < i + fuel → Matches j →
+        contains lo hi fuel end i ≡ true
+    unfolding contains
+    found zero _ _ _ before _ room _ = absurd (grind only (before, room))
+    found (suc n) end i j before inside room hit =
+        let more : i < j → contains lo hi n end (i + 1) ≡ true =
+              λ lt. found n end (i + 1) j (grind only lt) inside (grind only room) hit in
+        let at_byte : (b : Option ℕ) → get_elem? src i ≡ b → contains lo hi (suc n) end i ≡ true =
+              λ b. elim b as (λ k. get_elem? src i ≡ k → contains lo hi (suc n) end i ≡ true) [
+                | None ↦ λ eq. absurd (grind only (eq, before, hit, get_elem?-eq-none src {n = j},
+                    get_elem?-eq-get_or src 0 {n = i}))
+                | Some c ↦ λ eq. grind only (eq, before, inside, hit, more)
+              ] in
+        at_byte (get_elem? src i) refl
+
+    pub included : (s : Span) (j : ℕ) → s.start ≤ s.end → s.start ≤ j → j < prefixEnd s →
+        Matches j → prefixHas s lo hi ≡ true
+    included s j valid before inside =
+        let limit = (bounds (s.end + 1) s.end s.start valid).1 in
+        found (s.end + 1) (prefixEnd s) s.start j before inside (grind only (inside, limit))
+
+    pub missing : (fuel end i : ℕ) → ((j : ℕ) → i ≤ j → j < end → ¬ Matches j) →
+        contains lo hi fuel end i ≡ false
+    unfolding contains
+    missing zero _ _ _ = refl
+    missing (suc n) end i absent =
+        let more = missing n end (i + 1) (λ j lo hi. absent j (grind only lo) hi) in
+        let at_byte : (b : Option ℕ) → get_elem? src i ≡ b → contains lo hi (suc n) end i ≡ false =
+              λ b. elim b as (λ k. get_elem? src i ≡ k → contains lo hi (suc n) end i ≡ false) [
+                | None ↦ λ eq. grind only eq
+                | Some c ↦ λ eq. grind only (eq, more, absent i grind)
+              ] in
+        at_byte (get_elem? src i) refl
+
+    pub excluded : (s : Span) → ((j : ℕ) → s.start ≤ j → j < prefixEnd s → ¬ Matches j) →
+        prefixHas s lo hi ≡ false
+    excluded s = missing (s.end + 1) (prefixEnd s) s.start

@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.DocScan use ahead
 from Rattle.seedbed_typescript.specs.Movement use nth
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.VariableRules 256 use Start, Omitted
-from Rattle.seedbed_typescript.specs.Modules use AttributeName
+from Rattle.seedbed_typescript.specs.ModuleBindings use AttributeName
 from Rattle.seedbed_typescript.specs.AtomStart use ItemStart
 from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleLabel
 from Rattle.seedbed_typescript.specs.ListDecision 256 use attribute

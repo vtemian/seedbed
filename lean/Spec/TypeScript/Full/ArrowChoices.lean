@@ -7,12 +7,17 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
+def genericSelect (src : Read.Input) (ctx : Context) (pos : Nat) (isAsync : Bool)
+    (selected : Bool → Reply Node) (rest : Reply Node) : Reply Node :=
+  if src.language.typed then parenSelect (arrowDecisionReply src ctx pos isAsync true) selected rest
+  else rest
+
 def arrowChoices (src : Read.Input) (ctx : Context) (pos : Nat)
     (selected : Bool → Bool → Bool → Reply Node) : Reply Node :=
   parenSelect (arrowDecisionReply src ctx pos false false) (selected false false)
-    (parenSelect (arrowDecisionReply src ctx pos false true) (selected false true)
+    (genericSelect src ctx pos false (selected false true)
       (parenSelect (arrowDecisionReply src ctx pos true false) (selected true false)
-        (parenSelect (arrowDecisionReply src ctx pos true true) (selected true true) (.fail .miss))))
+        (genericSelect src ctx pos true (selected true true) (.fail .miss))))
 
 variable {src : Read.Input} {ctx : Context} {pos stop : Nat} {extra : Rule → Bool}
   {isAsync generic : Bool} {v : ArrowDecision} {tr : Derivation}
@@ -61,12 +66,23 @@ theorem run_incremental_arrow_choices (d : Nat) (on : extra .arrow_function = tr
         (choiceReply (arrowResult src ctx pos d true "async_simple" (Read.run (incremental extra) src d))
           (arrowChoices src ctx pos
             (parenArrowSelected src ctx pos (Read.run (incremental extra) src d)))) := by
-  rw [Read.incremental_step (body := arrowFunction) on rfl (by decide), Read.eval]
-  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos arrowFunction = _
-  rw [arrowFunction, Doc.eval_choice, eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice,
-    eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice, Doc.eval_choice, Doc.eval_choice, arrowChoices]
+  rw [Read.incremental_step on (JavaScript.grammar_arrow _) (by decide), Read.eval, eval_arrowForm]
+  dsimp only
+  rw [eval_simpleArrow (src := src) _ _ _ rfl, eval_simpleArrow (src := src) _ _ _ rfl, arrowChoices]
   let call := Read.run (incremental extra) src d
   let selected := parenArrowSelected src ctx pos call
+  unfold genericSelect
+  cases src.language.typed
+  case false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    have last := eval_parenChoice (src := src) (ctx := ctx) (pos := pos) (call := call)
+      ⟨"async_parenthesized", by decide⟩ true false rfl rfl (.fail .miss) (fun _ => rfl)
+    have plain := eval_parenChoice (src := src) (ctx := ctx) (pos := pos) (call := call)
+      ⟨"parenthesized", by decide⟩ false false rfl rfl
+      (parenSelect (arrowDecisionReply src ctx pos true false) (selected true false) (.fail .miss))
+      (fun hit => by rw [asyncAfterPlain_miss hit false]; rfl)
+    rw [last, plain]
+  simp only [↓reduceIte]
   have last := eval_parenChoice (src := src) (ctx := ctx) (pos := pos) (call := call)
     ⟨"async_generic", by decide⟩ true true rfl rfl (.fail .miss) (fun _ => rfl)
   rw [arrowChoice_last] at last
@@ -105,7 +121,12 @@ theorem arrowChoices_congr {f g : Bool → Bool → Bool → Reply Node}
       .hit (if definite then .definite else .possible) pos {} →
         f isAsync generic definite = g isAsync generic definite) :
     arrowChoices src ctx pos f = arrowChoices src ctx pos g := by
-  unfold arrowChoices
+  unfold arrowChoices genericSelect
+  cases src.language.typed
+  case false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    exact parenSelect_congr (same false false) (parenSelect_congr (same true false) rfl)
+  simp only [↓reduceIte]
   apply parenSelect_congr (same false false)
   apply parenSelect_congr (same false true)
   apply parenSelect_congr (same true false)

@@ -80,6 +80,7 @@ pub fn parse_optional_modifier(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -104,6 +105,7 @@ pub fn parse_readonly_modifier(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -240,6 +242,7 @@ mod tests {
             src,
             entry: Some(0),
             ahead: None,
+            javascript: None,
         }
     }
 

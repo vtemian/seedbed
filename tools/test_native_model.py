@@ -600,24 +600,60 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"({head}-{label} known)", body)
 
     def test_token_checks_carry_the_extracted_loop_in_their_invariants(self):
-        for path in ("src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        runtime = port_runtime.erase("check", (self.root / "src/check.rt").read_text()).split()
         native_model.native_check.string_flags(self.root, native_model.paths)
         native_model.native_check.token_loops(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         proof = self.lib.read_text()
+        self.assertEqual(runtime, port_runtime.erase("check", source).split())
         self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
-        for name, module, walk, state in (
-            ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
-            ("check_conversions", "conversionloop", "WalkConversion", "bang"),
+        self.assertIn("ensures flags { result ≡ check_prefix.prefix source.now start end }", source)
+        args = "now.source.now now.args.start now.args.end now.pos now.raw now.bytes"
+        self.assertIn(f"check_prefix.Walk {args} ×\n      WalkFlags {args};", invariants)
+
+        def prefix_proof(goal):
+            head = f"\ncheck-string_prefix-{goal} known ="
+            self.assertEqual(proof.count(head), 1)
+            return proof.split(head, 1)[1].split("\n\n", 1)[0]
+
+        self.assertIn("check_prefix.begin", prefix_proof("loop-pos-init"))
+        self.assertIn("flags_begin", prefix_proof("loop-pos-init"))
+        native, linked = prefix_proof("loop-pos-preserved").split("flags_more")
+        self.assertIn("check_prefix.more", native)
+        self.assertIn("known.loop-pos.invariant.0", native)
+        self.assertIn("known.loop-pos.invariant.1", linked)
+        self.assertIn("known.loop-pos.invariant.0", prefix_proof("returns-clause-flags"))
+        self.assertIn("known.loop-pos.invariant.1", prefix_proof("returns-clause-model"))
+
+        def loop(name, goal):
+            head = f"\ncheck-{name}-{goal} known ="
+            self.assertEqual(proof.count(head), 1)
+            return proof.split(head, 1)[1].split("\n\n", 1)[0]
+
+        for name, word, state, invariant, scan, endings in (
+            ("check_mixed_bytes", "mixed", "run", "mixed_check.Walk", "token_scan", ("-in_err-run", "")),
+            ("check_conversions", "conversion", "bang", "check_walk.Conversion", "check_walk",
+             ("-in_err-bang", "-then-waiting", "")),
         ):
-            self.assertIn(f"ensures model {{ {module}.Finished source.now tokens.now result }}", source)
+            self.assertIn(f"ensures {word} {{ result ≡ {word}_check.run source.now tokens.now }}", source)
+            self.assertIn(f"ensures model {{ {word}loop.Finished source.now tokens.now result }}", source)
             body = invariants.split(f"check-{name} = record {{", 1)[1].split("\n}", 1)[0]
-            self.assertIn(f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};", body)
-            for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
-                self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
+            args = f"now.source.now now.tokens.now now.index now.{state}"
+            self.assertIn(f"loop-index = λ now. {invariant} {args} ×\n      Walk{word.title()} {args};", body)
+            first = loop(name, "loop-index-init")
+            self.assertIn(f"{scan}.begin", first)
+            self.assertIn(f"begin_{word}", first)
+            native, linked = loop(name, "loop-index-preserved").split(f"more_{word}")
+            self.assertIn(f"{scan}.more", native)
+            self.assertIn("known.loop-index.invariant.0", native)
+            self.assertIn("known.loop-index.invariant.1", linked)
+            for branch in endings:
+                self.assertIn("known.loop-index.invariant.0", loop(name, f"returns{branch}-clause-{word}"))
+                self.assertIn("known.loop-index.invariant.1", loop(name, f"returns{branch}-clause-model"))
 
     def test_conversion_names_check_one_normalized_letter(self):
         path = "src/check.rt"
@@ -684,17 +720,94 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
         for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkUnicode", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
             self.assertEqual(2, invariants.count(walk))
-        self.assertIn("known.element-pages.is", proof)
-        self.assertIn("known.element-pages-2.is", proof)
+        self.assertIn("escape_hex.Walk now.source.now now.args.end now.args.from now.args.count now.pos now.offset ×\n"
+                      "      WalkHex now.source.now now.args.from now.args.end now.args.count now.pos now.offset;",
+                      invariants)
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-hex_run-loop-offset-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"hex_{step} known.args.source.now")
+            self.assertIn(f"escape_hex.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-offset.invariant.3", native)
+                self.assertIn("known.loop-offset.invariant.4", linked)
+        for branch in ("-then-not-is_hex_digit", ""):
+            for label, slot in (("digits", 3), ("model", 4)):
+                head = f"\ncheck-hex_run-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-offset.invariant.{slot}", body)
+        for label in ("edge", "model"):
+            head = f"\ncheck-unicode_edge-returns-clause-{label} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.element-pages.is", body)
+            self.assertIn("known.element-pages-2.is", body)
+        state = "now.source.now now.args.start now.args.end now.pos now.state"
+        self.assertIn(f"unicode_edges.Walk {state} ×\n      WalkUnicode {state};", invariants)
+        self.assertIn("escape_dispatch.Walk now.source.now now.args.end (now.args.from + 1) now.pos ×\n"
+                      "      WalkClose now.source.now (now.args.from + 1) now.args.end now.pos;", invariants)
+
+        def position_loop(function, module, prefix, clause, branches, slot=0):
+            for role, step in (("init", "begin"), ("preserved", "more")):
+                head = f"\ncheck-{function}-loop-pos-{role} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                native, linked = body.split(f"{prefix}_{step} known.args.source.now")
+                self.assertIn(f"{module}.{step} known.args.source.now", native)
+                if role == "preserved":
+                    self.assertIn(f"known.loop-pos.invariant.{slot}", native)
+                    self.assertIn(f"known.loop-pos.invariant.{slot + 1}", linked)
+            for branch in branches:
+                for label, index in ((clause, slot), ("model", slot + 1)):
+                    head = f"\ncheck-{function}-returns{branch}-clause-{label} known ="
+                    self.assertEqual(1, proof.count(head))
+                    body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                    self.assertIn(f"known.loop-pos.invariant.{index}", body)
+
+        position_loop("unicode_name", "unicode_edges", "unicode", "name", ("-then-state-eq0", ""))
+        position_loop("named_escape", "escape_dispatch", "close", "named", ("",))
+        state = "now.source.now now.args.start now.args.end now.pos now.clean"
+        self.assertIn(f"escape_range.Walk {state} ×\n      WalkClear {state};", invariants)
+        position_loop("no_escape", "escape_range", "clear", "fast", ("",), slot=2)
+        self.assertIn("escape_walk.Walk now.source.now now.args.end now.args.bytes now.args.start now.pos ×\n"
+                      "      WalkScan now.source.now now.args.start now.args.end now.args.bytes now.pos;", invariants)
+        position_loop("scan_escapes", "escape_walk", "slash", "scanned", ("-in-Invalid", ""))
+        state = "now.source.now now.tokens.now now.index now.nest"
+        self.assertIn(f"escape_traversal.Walk {state} ×\n      WalkNest {state};", invariants)
+        self.assertIn("ensures escapes { result ≡ escape_check.run source.now tokens.now }", source)
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-check_escapes-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"{step}_escapes known.args.source.now")
+            self.assertIn(f"escape_traversal.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-index.invariant.1", native)
+                self.assertIn("known.loop-index.invariant.2", linked)
+        for branch in ("-in_err-escape_token", ""):
+            for label, slot in (("escapes", 1), ("model", 2)):
+                head = f"\ncheck-check_escapes-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
+        self.assertIn("ensures scanned { escape_walk.Outcome source.now end bytes start result }", source)
+        self.assertIn("ensures report { result ≡ escape_walk.report found }", source)
+        self.assertIn("ensures fast { escape_range.Fast source.now start end result }", source)
+        self.assertIn("ensures named { result ≡ escape_dispatch.named source.now end from }", source)
+        self.assertIn("ensures step { result ≡ escape_dispatch.step source.now end at bytes }", source)
         self.assertIn("known.unicode_move-state.ensures.model", proof)
         self.assertIn("known.unicode_edge-edge.ensures.model", proof)
         self.assertIn("way.unicode_name.ensures.model", proof)
         for step, count in (("clear_begin", 1), ("clear_more", 1), ("clear_end", 2)):
             self.assertEqual(count, proof.count(f"{step} known.args.source.now"))
-        self.assertIn("check-no_escape-returns-then-sub-lt32-clause-model known =", proof)
+        for label in ("fast", "model"):
+            self.assertEqual(1, proof.count(f"\ncheck-no_escape-returns-then-sub-lt32-clause-{label} known ="))
         self.assertEqual(2, proof.count("known.no_escape.ensures.model"))
-        for branch in ("-then-no_escape", "-in-Invalid", ""):
-            self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
+        for label in ("scanned", "model"):
+            self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns-then-no_escape-clause-{label} known ="))
+        self.assertEqual(1, proof.count("known.no_escape.ensures.fast.1"))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
         for step in ("close_begin", "close_more", "close_end"):
@@ -715,7 +828,37 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-stream_needed-returns{branch}-clause-model known ="))
         self.assertIn("known.stream_needed.ensures.model", proof)
         self.assertIn("known.stream_needed.ensures.digit_limit", proof)
-        self.assertEqual(1, proof.count("\ncheck-check_stream-loop-index-preserved known ="))
+        self.assertIn("check_walk.Stream now.source.now now.tokens.now now.index now.bang now.run now.nest ×\n"
+                      "      field_stream.Fast now.source.now now.tokens.now now.index now.nest.depth now.retry ×\n"
+                      "      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry;",
+                      invariants)
+        for role, step in (("init", "begin"), ("preserved", "skip"), ("preserved-2", "more")):
+            head = f"\ncheck-check_stream-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"{step}_stream known.args.source.now")
+            self.assertIn(f"check_walk.stream_{step} known.args.source.now", native)
+            field_step = "begin" if role == "init" else "more"
+            self.assertIn(f"field_stream.{field_step} known.args.source.now", native)
+            if role != "init":
+                self.assertIn("known.loop-index.invariant.3", native)
+                self.assertIn("known.loop-index.invariant.4", native)
+                self.assertIn("known.retry_fields-retry.ensures.retrying", native)
+                self.assertIn("known.loop-index.invariant.5", linked)
+        for branch in ("-then-no_alias", ""):
+            for label, slot in (("conversion", "3.0"), ("mixed", "3.1"), ("escapes", "3.2"), ("model", "5")):
+                head = f"\ncheck-check_stream-returns{branch}-clause-{label} known "
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
+            head = f"\ncheck-check_stream-returns{branch}-clause-fields known "
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            if branch:
+                self.assertIn("known.loop-index.invariant.4", body)
+                self.assertIn("known.no_alias.ensures.names", body)
+            else:
+                self.assertIn("known.check_fields.ensures.fields", body)
         self.assertEqual(1, proof.count("skip_stream known.args.source.now"))
         self.assertIn("elim known.if-not-retry.branch", proof)
         self.assertIn("known.no_alias.ensures.model", proof)
@@ -738,7 +881,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(sorted(places), places)
 
     def test_field_pass_links_the_name_check_and_each_return_after_literals(self):
-        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
         native_check.token_pass(self.root, native_model.paths)
@@ -755,8 +898,26 @@ class ImplementationLinks(unittest.TestCase):
                          "model { fieldvisit.Needs source.now tok pending result }",
                          "model { fieldloop.Finished source.now tokens.now result }"):
             self.assertEqual(1, linked.count(f"ensures {contract}"))
-        self.assertIn("WalkFields now.source.now now.tokens.now", (self.root / "proofs/Invariants.antt").read_text())
+        args = "now.source.now now.tokens.now now.index now.fields"
+        self.assertIn(f"field_check.Walk {args} ×\n      WalkFields {args};",
+                      (self.root / "proofs/Invariants.antt").read_text())
         proof = self.lib.read_text()
+        for role, step, linked_step in (("init", "begin", "begin_fields"), ("preserved", "skip", "more_fields"),
+                                        ("preserved-2", "more", "more_fields")):
+            head = f"\ncheck-check_fields-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, model = body.split(f"{linked_step} known.args.source.now")
+            self.assertIn(f"field_check.{step} known.args.source.now", native)
+            if role != "init":
+                self.assertIn("known.loop-index.invariant.1", native)
+                self.assertIn("known.loop-index.invariant.2", model)
+        for branch in ("-in_err-fields", ""):
+            for label, slot in (("fields", 1), ("model", 2)):
+                head = f"\ncheck-check_fields-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
         self.assertEqual(proof.count("known = field_step_model "), 9)
         self.assertEqual(proof.count("known.needs_field.ensures.model"), 3)
         self.assertEqual(proof.count("(skip_field "), 1)
@@ -764,20 +925,41 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known = end_fields "), 2)
         self.assertEqual(proof.count("known = checked_tokens "), 3)
         self.assertEqual(proof.count("known.check_stream.ensures.model"), 3)
+        self.assertIn("ensures tokens { result ≡ field_stream.result source.now tokens.now }", linked)
+        for branch in ("-in-Ok", "-in_err-check_literals", ""):
+            for label in ("tokens", "exact"):
+                self.assertEqual(1, proof.count(f"\ncheck-check_tokens-returns{branch}-clause-{label} known ="))
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         for walk in ("WalkAscii", "WalkAlias", "WalkWindow"):
             self.assertEqual(2, invariants.count(walk))
         for name, exits in (("ascii", 2), ("alias", 3), ("window", 2)):
             for step, count in (("begin", 1), ("more", 1), ("end", exits)):
                 self.assertEqual(count, proof.count(f"{name}_{step} known.args.source.now"))
+        for function, index, name, slot, step in (
+            ("ascii_span", "pos", "ascii", 2, "next"),
+            ("no_alias_span", "pos", "alias", 3, "extend"),
+            ("no_alias", "start", "window", 2, "join"),
+        ):
+            prefix = f"\ncheck-{function}-loop-{index}"
+            for role, linked_step in (("init", "begin"), ("preserved", "more")):
+                head = f"{prefix}-{role} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                native, linked_step_body = body.split(f"{name}_{linked_step} known.args.source.now")
+                self.assertIn("plain_source.", native)
+                if role == "preserved":
+                    self.assertIn(f"plain_source.{step} known.args.source.now", native)
+                    self.assertIn(f"known.loop-{index}.invariant.{slot - 1}", native)
+                    self.assertIn(f"known.loop-{index}.invariant.{slot}", linked_step_body)
+            body = proof.split(f"\ncheck-{function}-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.loop-{index}.invariant.{slot}", body)
         self.assertIn("known.constant_name.ensures.model", proof)
         self.assertIn("known.check_fields.ensures.model", proof)
 
     def test_future_import_checks_follow_the_module_prefix(self):
-        for path in ("src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
-        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
         check = native_model.native_check
         for step in (check.future_names, check.tree_views, check.alias_checks, check.future_step, check.future_scan):
             step(self.root, native_model.paths)
@@ -797,7 +979,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(2, invariants.count("WalkAliases"))
         self.assertEqual(2, invariants.count("WalkName"))
         self.assertEqual(2, invariants.count("WalkFuture"))
+        args = "now.source.now now.args.name now.pos now.text"
+        self.assertIn(f"future_buffer.Walk {args} ×\n      WalkName {args};", invariants)
         proof = self.lib.read_text()
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-future_name-loop-pos-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"{step}_name known.args.source.now")
+            self.assertIn(f"future_buffer.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-pos.invariant.1", native)
+                self.assertIn("known.future_letter-letter.ensures.exact", native)
+                self.assertIn("known.loop-pos.invariant.2", linked)
+                self.assertIn("known.future_letter-letter.ensures.model", linked)
+        for branch in ("-then-len-ge16", ""):
+            for label, slot in (("normalized", 1), ("model", 2)):
+                head = f"\ncheck-future_name-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-pos.invariant.{slot}", body)
         for goal in ("check_aliases-returns-in_err-check_alias-clause-model",
                      "future_name-loop-pos-preserved", "future_name-returns-then-len-ge16-clause-model",
                      "future_matches-returns-then-all_ascii-clause-model", "future_matches-returns-clause-model",
@@ -1956,6 +2157,10 @@ class ImplementationLinks(unittest.TestCase):
         for name in set(calls):
             body = linked.split(f"fn from_{name}(", 1)[1].split("\n}", 1)[0]
             model = name.title().replace("_", "")
+            self.assertEqual(body.count("ensures projection {"), 1)
+            if name not in {"node", "lookahead", "operator"}:
+                tag = model[0].lower() + model[1:]
+                self.assertIn(f"ensures projection {{ result ≡ rule_tag.encode rule_tag.{tag} step }}", body)
             self.assertIn(f"ensures model {{ rulevalues.{model} step result }}", body)
             for suffix in ("-in_err-step", ""):
                 goal = f"parser-from_{name}-returns{suffix}-clause-model"
@@ -4284,6 +4489,7 @@ class ImplementationLinks(unittest.TestCase):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
         source.write_text(original)
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         inv = self.root / "proofs/Invariants.antt"
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.openers(self.root)
@@ -4292,10 +4498,19 @@ class ImplementationLinks(unittest.TestCase):
                          port_runtime.erase("parser/string", linked).split())
         self.assertIn("openers.Wide tokens.now pos result", linked)
         self.assertIn("openers.Openers tokens.now result", linked)
+        self.assertIn("ensures exact { result ≡ context.table tokens.now }", linked)
+        self.assertIn("ensures cache { context.Prepared state.old state.new }", linked)
         self.assertIn("openers.Prepared state.old pos state.new", linked)
         self.assertIn("WalkWide now.tokens.now now.args.pos now.i", inv.read_text())
-        self.assertIn("WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
+        self.assertIn("context.Walk now.tokens.now now.i now.top now.openers ×\n"
+                      "      WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
         proof = self.lib.read_text()
+        self.assertIn("context.begin known.args.tokens.now),\n      begin_openers", proof)
+        self.assertIn("kept, next,\n      more_openers", proof)
+        self.assertIn("known.element-tokens.value known.loop-i.invariant.3", proof)
+        self.assertIn("known.loop-i.openers known.loop-i.invariant.4", proof)
+        self.assertIn("context.finish known.args.tokens.now", proof)
+        self.assertIn("known.loop-i.top known.loop-i.invariant.4", proof)
         for function in ("has_wide_format", "string_openers"):
             for label in ("loop-i-init", "loop-i-preserved", "returns-clause-model"):
                 self.assertEqual(1, proof.count(f"parser-string-{function}-{label} known ="))
@@ -4562,20 +4777,33 @@ class ImplementationLinks(unittest.TestCase):
     def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         invariant = self.root / "proofs/Invariants.antt"
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.float_mark(self.root)
         self.assertEqual(port_runtime.erase("parser/action", source).split(),
                          port_runtime.erase("parser/action", self.source.read_text()).split())
         self.assertIn("floatmark.Mark source.now start end result", self.source.read_text())
+        self.assertIn("result ≡ numeric.marked source.now start end", self.source.read_text())
+        self.assertIn("numeric.Track now.args.source.now now.args.start now.args.end now.index ×", invariant.read_text())
         self.assertIn("TrackMark now.args.source.now now.args.start now.args.end now.index", invariant.read_text())
         proof = self.lib.read_text()
-        self.assertIn("has_float_mark-loop-index-init known = initial", proof)
-        self.assertIn("has_float_mark-loop-index-preserved known = skip", proof)
+        for role, branch in (("init", "initial"), ("preserved", "skip")):
+            goal = f"has_float_mark-loop-index-{role} known ="
+            self.assertEqual(1, proof.count(goal))
+            body = proof.split(goal, 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"{branch} known.args.source.now", body)
+            if role == "preserved":
+                self.assertIn("numeric.skip", body)
+                self.assertIn("known.loop-index.invariant.0", body)
+                self.assertIn("known.loop-index.invariant.1", body)
         for suffix in ("-then-byte-eq69", ""):
+            native = f"has_float_mark-returns{suffix}-clause-exact known ="
+            self.assertEqual(1, proof.count(native))
+            self.assertIn("known.loop-index.invariant.0", proof.split(native, 1)[1].split("\n\n", 1)[0])
             clause = f"has_float_mark-returns{suffix}-clause-model known = mark_model"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.loop-index.index known.loop-index.invariant", body)
+            self.assertIn("known.loop-index.index known.loop-index.invariant.1", body)
 
     def test_number_kind_distinguishes_leading_zero_and_float_mark_branches(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
@@ -5240,6 +5468,8 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         native_model.captures(self.root)
         linked = source.read_text()
+        self.assertEqual(linked.count(" as capture };"), 1)
+        self.assertIn("capture_rule.Checked source.now state.old state.new pos budget result", linked)
         self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
                          port_runtime.erase("parser/pattern", linked).split())
         for rule in ("Target", "Double"):
@@ -5953,6 +6183,7 @@ class ImplementationLinks(unittest.TestCase):
     def test_constant_words_link_guards_each_letter_and_the_three_spellings(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
         source.write_text(original)
         invariant = self.root / "proofs/Invariants.antt"
@@ -5965,8 +6196,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("ensures model { conversionscalar.Constant code first result }", linked)
         self.assertIn("ensures model { constantword.Match source.now start end word.now result }", linked)
         self.assertIn("ensures model { constantname.Name source.now start end result }", linked)
-        self.assertIn("WalkWord now.source.now now.args.start now.args.end", invariant.read_text())
+        args = "now.source.now now.args.start now.args.end now.word.now now.index now.pos"
+        self.assertIn(f"constant_match.Walk {args} ×\n      WalkWord {args};", invariant.read_text())
         proofs = self.lib.read_text()
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\nlexer-name-constant_word-loop-index-{role} known ="
+            self.assertEqual(1, proofs.count(head))
+            body = proofs.split(head, 1)[1].split("\n\n", 1)[0]
+            native, model = body.split(f"word_{step} known.args.source.now")
+            self.assertIn(f"constant_match.{step} known.args.source.now", native)
+            if role == "preserved":
+                self.assertIn("known.loop-index.invariant.1", native)
+                self.assertIn("known.loop-index.invariant.2", model)
+        for branch in ("-then-letter-sub", ""):
+            for label, slot in (("exact", 1), ("model", 2)):
+                head = f"\nlexer-name-constant_word-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proofs.count(head))
+                body = proofs.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
         self.assertEqual(proofs.count("known = constant_scalar_model "), 9)
         self.assertIn("known.conversion_scalar.ensures.model", proofs)
         self.assertIn("way.constant_scalar.ensures.model", proofs)
@@ -7066,25 +7313,43 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"{goal} known = finish_{name.lower()}_model", proof)
         self.assertEqual(proof.count("known.make_arguments-node.result known.make_arguments-node.ensures.model"), 4)
 
+    def test_model_modules_leave_native_specifications_intact(self):
+        project = native_model.link.RATTLE
+        modules, exports = native_model.model_modules(project / "specs", select_sign=True)
+        self.assertEqual(len(exports), len(set(exports)))
+        self.assertIn("ArenaListActions", exports)
+        for module in modules:
+            text = (project / "linked" / f"{module}.antt").read_text()
+            self.assertNotIn("specs.ListActions use Model-", text, module)
+        for module in ("Projection", "ListEqual", "ArenaListActions"):
+            path = self.root / f"{module}.antt"
+            path.touch()
+            with self.assertRaisesRegex(SystemExit, f"overwrite native specification {module}"):
+                native_model.model_modules(self.root, select_sign=False)
+            path.unlink()
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()
         source.write_text(original)
         specs = self.root / "specs"
         specs.mkdir()
+        native = (native_model.link.RATTLE / "specs/ListActions.antt").read_text()
+        (specs / "ListActions.antt").write_text(native)
         actions = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(actions)
         native_model.arena(self.root)
         native_model.actions(self.root)
         native_lists.attach(self.root, native_model.paths)
         linked = source.read_text()
-        models = (specs / "ListActions.antt").read_text()
+        self.assertEqual((specs / "ListActions.antt").read_text(), native)
+        models = (specs / "ArenaListActions.antt").read_text()
         proof = self.lib.read_text()
         for stem, field, equation in [
             ("list", "lists", "nodes"), ("identifiers", "identifiers", "identifiers"),
             ("optional_list", "optional_lists", "optional"), ("cmp_operators", "cmp_operators", "comparisons"),
         ]:
-            self.assertIn(f"listactions.Model-push_{stem} self.old self.new items.now result", linked)
+            self.assertIn(f"arenalistactions.Model-push_{stem} self.old self.new items.now result", linked)
             self.assertIn(f"impl.Tree-push-{stem.replace('_', '-')}-loop\n        t t.{field}", models)
             self.assertIn(f"loops.{equation}", models)
             self.assertEqual(proof.count(f"= push_{stem}_model known.args.self.old"), 4)

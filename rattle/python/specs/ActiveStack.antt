@@ -1,0 +1,70 @@
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next, written_next
+from RattleGenerated.Prelude use
+    List, cond, ltb, ℕ, refl, length, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use
+    get_or, get_elem?-eq-get_or, set, take, length-append, length-set, length-reverse, length-take_of_le, take-length
+from std.List use [], ◌∷◌, ◌++◌, reverse, reverse-append
+from std.Path use ap, sym, ◌∙◌
+
+mod _ {A : Type 0} where
+  abbrev pub tail : List A → List A
+  tail [] = []
+  tail (_ ∷ xs) = xs
+
+  abbrev pub head : A → List A → A
+  head other [] = other
+  head _ (x ∷ _) = x
+
+  mod _ (xs : List A) (d : ℕ) where
+    abbrev pub live : List A
+    live = reverse (take d xs)
+
+    pub size : d ≤ length xs → length live ≡ d
+    size fits = length-reverse (take d xs) ∙ length-take_of_le d xs fits
+
+    abbrev pub put : A → List A
+    put x = cond (ltb d (length xs)) (set xs d x) (xs ++ [ x ])
+
+    pub growth : (x : A) → length (put x) ≤ length xs + 1
+    growth x = grind only (length-set xs d x, length-append xs [ x ])
+
+    pub fits_next : (x : A) → d ≤ length xs → d + 1 ≤ length (put x)
+    fits_next x fits = grind only (fits, length-set xs d x, length-append xs [ x ])
+
+    pub written : (x : A) → d ≤ length xs → take (d + 1) (put x) ≡ take d xs ++ [ x ]
+    written x fits =
+        let cases : (d < length xs) ⊎ (d ≡ length xs) = grind only fits in
+        elim cases [
+          | inl below ↦ grind only (below, written_next xs d x below)
+          | inr last ↦ grind only (last, length-append xs [ x ], take-length xs, take-length (xs ++ [ x ]))
+        ]
+
+  pub push : (xs : List A) (d : ℕ) (x : A) → d ≤ length xs →
+      live (put xs d x) (d + 1) ≡ x ∷ live xs d
+  push xs d x fits = ap reverse (written xs d x fits) ∙ reverse-append (take d xs) [ x ]
+
+  pub last : (xs : List A) (d : ℕ) (other : A) → 0 < d → d ≤ length xs →
+      live xs d ≡ get_or xs (d - 1) other ∷ live xs (d - 1)
+  last xs d other some fits =
+      let k = d - 1 in
+      let hit = get_elem?-eq-get_or xs other {n = k} (grind only (some, fits)) in
+      let prefix = take_next xs k hit in
+      ap (live xs) (grind only some) ∙ ap reverse prefix ∙ reverse-append (take k xs) [ get_or xs k other ]
+
+  pub pop : (xs : List A) (d : ℕ) (other : A) → d ≤ length xs →
+      live xs (d - 1) ≡ tail (live xs d)
+  pop xs d other fits =
+      let cases : (d ≡ 0) ⊎ (0 < d) = grind in
+      elim cases [
+        | inl empty ↦ grind only empty
+        | inr some ↦ sym (ap tail (last xs d other some fits))
+      ]
+
+  pub top : (xs : List A) (d : ℕ) (other : A) → d ≤ length xs →
+      cond (ltb 0 d) (get_or xs (d - 1) other) other ≡ head other (live xs d)
+  top xs d other fits =
+      let cases : (d ≡ 0) ⊎ (0 < d) = grind in
+      elim cases [
+        | inl empty ↦ grind only empty
+        | inr some ↦ grind only (some, last xs d other some fits)
+      ]

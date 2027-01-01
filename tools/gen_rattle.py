@@ -6,6 +6,8 @@ from pathlib import Path
 
 import gen_dispatch
 import gen_parser_frames
+import gen_python_actions
+import gen_python_certificates
 import gen_python_peg
 import gen_tree
 import gen_unicode_names
@@ -150,17 +152,47 @@ def dispatch_contracts(dispatch: Path) -> str:
         ("Rule", "leaves", "leaves", "key"),
         ("StatementRule", "augassign", "aug", "statement"),
         ("Rule", "augassign", "aug", "key"),
+        ("LambdaRule", "parameter", "param", "parameter"),
+        ("Rule", "parameter", "param", "key"),
+        ("PatternRule1", "numeric", "numeric", "pattern"),
+        ("Rule", "numeric", "numeric", "key"),
+        ("StringRule", "guarded", "guarded", "string"),
+        ("PatternRule1", "guarded", "guarded", "first"),
+        ("PatternRule2", "guarded", "guarded", "second"),
+        ("Rule", "guarded", "guarded", "key"),
+        ("PatternRule2", "double_star", "prefix", "pattern"),
+        ("Rule", "double_star", "prefix", "key"),
+        ("PatternRule1", "capture", "capture_rule", "pattern"),
+        ("Rule", "capture", "capture_rule", "key"),
+        ("PatternRule2", "starred", "star_rule", "pattern"),
+        ("Rule", "starred", "star_rule", "key"),
     )
     for owner, label, module, selector in routes:
         start = text.index(f"impl {owner} {{")
         stop = text.index("\n}", start)
         frame = text.index(gen_parser_frames.CLAUSE, start, stop) + len(gen_parser_frames.CLAUSE)
-        clause = (f"\n        ensures {label} {{ {module}.Routed ({module}.{selector} self)"
+        source = " source.now" if label in {"numeric", "guarded", "double_star", "capture", "starred"} else ""
+        clause = (f"\n        ensures {label} {{ {module}.Routed ({module}.{selector} self){source}"
                   " state.old state.new pos budget result }")
         text = text[:frame] + clause + text[frame:]
     text = text.replace(
         "impl DefinitionRule {",
         "ghost { use Rattle.seedbed_python.specs.LeafRules as leaves };\n\nimpl DefinitionRule {",
+    )
+    text = text.replace(
+        "impl LambdaRule {",
+        "ghost { use Rattle.seedbed_python.specs.LambdaParameter as param };\n\nimpl LambdaRule {",
+    )
+    text = text.replace(
+        "impl PatternRule1 {",
+        "ghost { use Rattle.seedbed_python.specs.CaptureRule as capture_rule };\n"
+        "ghost { use Rattle.seedbed_python.specs.NumericRule as numeric };\n"
+        "ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };\n\nimpl PatternRule1 {",
+    )
+    text = text.replace(
+        "impl PatternRule2 {",
+        "ghost { use Rattle.seedbed_python.specs.StarRule as star_rule };\n"
+        "ghost { use Rattle.seedbed_python.specs.PrefixRules as prefix };\n\nimpl PatternRule2 {",
     )
     return text.replace(
         "impl StatementRule {",
@@ -184,6 +216,8 @@ def outputs() -> dict[Path, str]:
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
         dispatch: routes,
         ROOT / "specs/PythonGrammar.antt": gen_python_peg.render(routes),
+        ROOT / "specs/PythonActions.antt": gen_python_actions.render(routes),
+        ROOT / "specs/PythonCertificates.antt": gen_python_certificates.render(routes),
     }
 
 

@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
 mod OperandProduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeClause
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit, mark, close
 from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, OperandParse, OperandTypeCalls,
     operator-limit, operator-error, operator-type, inferred, base-error, suffix-error, suffix-stalled, suffix-end
@@ -21,17 +22,21 @@ Execution mode = Operand mode false
 abbrev pub Prefix : Parser → Parser → Type 0
 Prefix a p = ts.TypeOperator a.token.kind × p ≡ next a
 
-pub data Meaning (mode : Bool) : Parser → Parser → Step → Type 0 where
+pub data Form (param : Bool → TypeClause) (plain : TypeClause) (mode : Bool) :
+        Parser → Parser → Step → Type 0 where
     exhausted : {a b : Parser} {e : Diagnostic} → Prefix a b → cap ≤ b.depth →
-        e ≡ depth-limit b → Meaning mode a b (Err e)
+        e ≡ depth-limit b → Form param plain mode a b (Err e)
     failed : {a p b : Parser} {e : Diagnostic} → Prefix a p → p.depth < cap →
-        Meaning mode (enter p) b (Err e) → Meaning mode a b (Err e)
-    unary : {a p x b : Parser} → Prefix a p → p.depth < cap → Meaning mode (enter p) x (Ok tt) →
+        Form param plain mode (enter p) b (Err e) → Form param plain mode a b (Err e)
+    unary : {a p x b : Parser} → Prefix a p → p.depth < cap → Form param plain mode (enter p) x (Ok tt) →
         x.depth ≡ (enter p).depth → b ≡ close (mark a) ts.type_operatorNode (record x { depth = p.depth }) →
-        Meaning mode a b (Ok tt)
-    parameter : {a b : Parser} {r : Step} → a.token.kind ≡ ts.type_infer → infer.Meaning mode a b r →
-        Meaning mode a b r
-    postfix : {a b : Parser} {r : Step} → Plain a → post.Meaning a b r → Meaning mode a b r
+        Form param plain mode a b (Ok tt)
+    parameter : {a b : Parser} {r : Step} → a.token.kind ≡ ts.type_infer → param mode a b r →
+        Form param plain mode a b r
+    postfix : {a b : Parser} {r : Step} → Plain a → plain a b r → Form param plain mode a b r
+
+abbrev pub Meaning : Bool → TypeClause
+Meaning = Form infer.Meaning post.Meaning
 
 convert : {mode : Bool} {a b : Parser} {r : Step} → (d : OperandParse BaseSyntax mode a b r) →
     Children (OperandTypeCalls d) → Meaning mode a b r
@@ -48,13 +53,9 @@ convert (base-error {a} k d) sub = postfix ((ordinary {a = a}).0 k) (post.invali
 convert (suffix-error pre left d) sub =
     let l = chain.0 (pre, λ g n. sub g (inl n)) in
     postfix l.0 (post.rejected l.1 (suffix.forward left) (bracket.forward (d, λ g n. sub g (inr n))))
-convert (suffix-stalled {p = p} pre (inl d) stuck err) sub =
+convert (suffix-stalled {a} {p} {b} pre (inl d) stuck err) sub =
     let l = chain.0 (pre, sub) in
-    let eq = (advance {a = p}).0 d.1 in
-    postfix l.0 (post.stalled l.1 (inl (elim d.2 [
-        | inl v ↦ inl (suffix.forward v.0, rw eq at v.1)
-        | inr v ↦ inr (suffix.forward v.0, rw eq at v.1)
-    ])) stuck err)
+    postfix l.0 (post.stalled l.1 (inl ((post.punctuation a p b).0 d)) stuck err)
 convert (suffix-stalled pre (inr d) stuck err) sub =
     let l = chain.0 (pre, λ g n. sub g (inl n)) in
     postfix l.0 (post.stalled l.1 (inr (suffix.forward d.0,

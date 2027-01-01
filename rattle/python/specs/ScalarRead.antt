@@ -1,0 +1,67 @@
+from Prim.Native.Nat use ◌*◌
+from Rattle.core.specs.Text.Str use lowest_after, highest_after
+from Rattle.seedbed_python.specs.Identifier use decoded_once
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, leb, true, false, ℕ, ◌+◌, ◌-◌, ◌&&◌, ◌≡◌
+from native.List use get_or, get_or-eq_default
+
+abbrev between : ℕ → ℕ → ℕ → Bool
+between lo b hi = leb lo b && leb b hi
+
+abbrev next : ℕ → ℕ → Bool
+next a b = between (lowest_after a) b (highest_after a)
+
+abbrev tail : ℕ → Bool
+tail b = between 128 b 191
+
+abbrev two : ℕ → ℕ → ℕ
+two a b = (a - 192) * 64 + (b - 128)
+
+abbrev three : ℕ → ℕ → ℕ → ℕ
+three a b c = (a - 224) * 4096 + (b - 128) * 64 + (c - 128)
+
+abbrev four : ℕ → ℕ → ℕ → ℕ → ℕ
+four a b c d = (a - 240) * 262144 + (b - 128) * 4096 + (c - 128) * 64 + (d - 128)
+
+abbrev pub read : List ℕ → ℕ → Option (ℕ × ℕ)
+read s i =
+    let a = get_or s i 0 in
+    let b = get_or s (i + 1) 0 in
+    let c = get_or s (i + 2) 0 in
+    let d = get_or s (i + 3) 0 in
+    cond (between 194 a 223 && tail b) (Some (two a b, 2))
+      (cond (between 224 a 239 && next a b && tail c) (Some (three a b c, 3))
+        (cond (between 240 a 244 && next a b && tail c && tail d) (Some (four a b c d, 4)) None))
+
+mod _ (s : List ℕ) (i : ℕ) where
+  abbrev a : ℕ
+  a = get_or s i 0
+  abbrev b : ℕ
+  b = get_or s (i + 1) 0
+  abbrev c : ℕ
+  c = get_or s (i + 2) 0
+  abbrev d : ℕ
+  d = get_or s (i + 3) 0
+
+  width2 : between 194 a 223 ≡ true → tail b ≡ true → Decodes s i (Some (two a b, 2))
+  width2 lead second = grind only (lead, second, get_or-eq_default s 0 {n = i + 1})
+
+  width3 : between 224 a 239 ≡ true → next a b ≡ true → tail c ≡ true →
+      Decodes s i (Some (three a b c, 3))
+  width3 lead second third = grind only (lead, second, third, get_or-eq_default s 0 {n = i + 2})
+
+  width4 : between 240 a 244 ≡ true → next a b ≡ true → tail c ≡ true → tail d ≡ true →
+      Decodes s i (Some (four a b c d, 4))
+  width4 lead second third fourth = grind only (lead, second, third, fourth, get_or-eq_default s 0 {n = i + 3})
+
+  invalid : (between 194 a 223 && tail b) ≡ false →
+      (between 224 a 239 && next a b && tail c) ≡ false →
+      (between 240 a 244 && next a b && tail c && tail d) ≡ false → Decodes s i None
+  invalid bad2 bad3 bad4 code valid = absurd (grind only (bad2, bad3, bad4, valid.0, valid.1, valid.2))
+
+  pub exact : Decodes s i (read s i)
+  exact = grind only (width2, width3, width4, invalid)
+
+  pub unique : (result : Option (ℕ × ℕ)) → Decodes s i result → result ≡ read s i
+  unique result h = decoded_once s i result (read s i) h exact

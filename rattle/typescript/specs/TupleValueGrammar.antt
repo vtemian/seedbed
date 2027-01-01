@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, length, ◌≡◌, ◌+◌, ◌<◌
+from Prim.Native.Nat use ◌-◌
+from native.List use set
+mod TupleValueGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, last, Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.TupleRules cap use child
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, typed
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Finish : Parser → Parser → Parser → Type 0
+Finish a x b =
+    let k = last x in
+    let change = length a.nodes + 1 < length x.nodes × ts.TupleOptional k.kind k.start (child x).start in
+    let optional = record k { kind = ts.tuple_optional } in
+    (change → b ≡ record x { nodes = set x.nodes (length x.nodes - 1) optional }) ×
+    (¬ change → b ≡ x)
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    rest : {x b : Parser} {r : Step} → a.token.kind ≡ ts.tuple_dots → Entry (next a) x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) ts.tuple_rest x | Err _ ↦ x ] → Match a b r
+    rejected : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ ts.tuple_dots) → Entry a b (Err e) → Match a b (Err e)
+    element : {x b : Parser} → ¬ (a.token.kind ≡ ts.tuple_dots) → Entry a x (Ok tt) → Finish a x b → Match a b (Ok tt)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} (rest {x} {r = r} _ _ _) = one (typed true (next a) x r)
+calls {a} (rejected {b} {e} _ _) = one (typed true a b (Err e))
+calls {a} (element {x} _ _ _) = one (typed true a x (Ok tt))

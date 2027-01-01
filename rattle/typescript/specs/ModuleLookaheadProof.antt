@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.ModuleLookahead use one, two, three, TypeOnly, Phase
+from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, TypeSpecifier, ImportPhase
+from Rattle.seedbed_typescript.specs.DocScan use ahead, mode
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read
+from Rattle.seedbed_typescript.specs.TokenEvidence use first, second, third, canParseModuleExportName,
+    nextTokenIsStringLiteral, nextTokenIsFromKeywordOrEqualsToken, tokenAfterImportDefinitelyProducesImportDeclaration
+from Rattle.seedbed_typescript.specs.SpecifierDriver 0 use typed
+from Rattle.seedbed_typescript.specs.BindingsDriver 0 use phase
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+
+pub following : (p : Parser) (k : ℕ) → Nth p 1 k ↔ k ≡ (one p).kind
+following p k = (λ h. first {p = p} h, λ eq. (one p, next here (ahead p p.token.end).2, grind only (eq)))
+
+valid : (p : Parser) (t : Token) → Kind (ahead p t.end).0.kind
+valid p t = read {s = p.source.now} {i = t.end} {mode = mode p t.end} (ahead p t.end).2
+
+type-test : (p : Parser) {b : Bool} → TypeSpecifier p b → (b ≡ true ↔ TypeOnly p)
+type-test p d =
+    let cases : (p.token.kind ≡ 156) ⊎ ¬ (p.token.kind ≡ 156) = grind in
+    elim cases [
+      | inr out ↦ grind only (out, d.0 out)
+      | inl kw ↦
+          let x = d.1 kw in
+          let a = first {p = p} x.1 in
+          let test : (x.0 ≡ 130) ⊎ ¬ (x.0 ≡ 130) = grind only (kw) in
+          elim test [
+            | inr n ↦ grind only (kw, a, n, x.2 n, canParseModuleExportName (valid p p.token))
+            | inl alias ↦
+                let y = x.3 alias in
+                let b = second {p = p} y.1 in
+                let again : (y.0 ≡ 130) ⊎ ¬ (y.0 ≡ 130) = grind only (kw) in
+                elim again [
+                  | inr n ↦ grind only (kw, a, alias, b, n, y.2 n, canParseModuleExportName (valid p (one p)))
+                  | inl twice ↦
+                      let z = y.3 twice in
+                      grind only (kw, a, alias, b, twice, third {p = p} z.1, z.2,
+                          canParseModuleExportName (valid p (two p)))
+                ]
+          ]
+    ]
+
+phase-test : (p : Parser) {b : Bool} → ImportPhase p b → (b ≡ true ↔ Phase p)
+phase-test p d =
+    let k = p.token.kind in let x = (one p).kind in
+    let cases : (¬ (k ≡ 166) × ¬ (k ≡ 156)) ⊎ (k ≡ 166 × x ≡ 161) ⊎ (k ≡ 166 × ¬ (x ≡ 161)) ⊎
+        (k ≡ 156 × x ≡ 161) ⊎ (k ≡ 156 × ¬ (x ≡ 161)) = grind in
+    elim cases [
+      | inl other ↦ grind only (other, d.0 other.0 other.1)
+      | inr (inl word) ↦ grind only (word, nextTokenIsStringLiteral {p = p} d word.0 word.1)
+      | inr (inr (inl ordinary)) ↦
+          let t = d.1 ordinary.0 in let eq = first {p = p} t.1 in
+          let n : ¬ (t.0 ≡ 161) = grind only (ordinary, eq) in grind only (ordinary, eq, t.3 n)
+      | inr (inr (inr (inl word))) ↦ grind only (word, nextTokenIsFromKeywordOrEqualsToken {p = p} d word.0 word.1)
+      | inr (inr (inr (inr ordinary))) ↦
+          grind only (ordinary, valid p p.token, tokenAfterImportDefinitelyProducesImportDeclaration {p = p} d ordinary.0 ordinary.1)
+    ]
+
+pub modifier : (p : Parser) (b : Bool) → TypeSpecifier p b ↔ (b ≡ true ↔ TypeOnly p)
+modifier p b =
+    (type-test p, λ h.
+        let t = typed p in let eq = bit {x = b} {y = t.0} h (type-test p t.1) in rw eq t.1)
+
+pub prefix : (p : Parser) (b : Bool) → ImportPhase p b ↔ (b ≡ true ↔ Phase p)
+prefix p b =
+    (phase-test p, λ h.
+        let t = phase p in let eq = bit {x = b} {y = t.0} h (phase-test p t.1) in rw eq t.1)

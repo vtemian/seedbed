@@ -1,0 +1,106 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.ForwardActions as forward
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ExceptionActions use actions, build, attempt, handler, starred
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use gather, Items, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev suite : List Node → Tree Value
+suite ns = present (val (nodes ns))
+
+abbrev cleanup : List Node → Value → Tree Value
+cleanup b f = alt 0 (seq (snoc (snoc (snoc (snoc nil (tok 0)) (tok 1)) (val (nodes b))) (val f)))
+
+abbrev block : ℕ → List Node → Items → Tree Value → Tree Value → Tree Value
+block i b hs o f = alt i (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 0)) (tok 1)) (val (nodes b))) (many hs)) o) f))
+
+abbrev regular : ℕ → Node → List Node → Tree Value
+regular i e b = alt i (seq (snoc (snoc (snoc (snoc nil (tok 4)) (val (node e))) (tok 6)) (val (nodes b))))
+
+abbrev alias : Node → ℕ → List Node → Tree Value
+alias e j b = alt 1 (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 4)) (val (node e))) (tok 6)) (tok j)) (tok 8)) (val (nodes b))))
+
+abbrev bare : List Node → Tree Value
+bare b = alt 3 (seq (snoc (snoc (snoc nil (tok 11)) (tok 12)) (val (nodes b))))
+
+abbrev star : ℕ → Node → List Node → Tree Value
+star i e b = alt i (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok 4)) (tok 5)) (val (node e))) (tok 7)) (val (nodes b))))
+
+abbrev starAlias : Node → ℕ → List Node → Tree Value
+starAlias e j b = alt 1 (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok 4)) (tok 5)) (val (node e))) (tok 7)) (tok j)) (tok 9)) (val (nodes b))))
+
+mod _ (xs : List Token) (s : Span) where
+  pub handlers : (e : Node) (b : List Node) →
+      let h = node (ast.exceptHandler (ast.present e) None (children b) s) in
+      build handler xs s (regular 0 e b) ≡ h × build handler xs s (regular 2 e b) ≡ h ×
+      build starred xs s (star 0 e b) ≡ h × build starred xs s (star 2 e b) ≡ h ×
+      build handler xs s (bare b) ≡ node (ast.exceptHandler ast.absent None (children b) s)
+  handlers _ _ = (refl, refl, refl, refl, refl)
+
+  pub aliases : (e : Node) (j : ℕ) (b : List Node) →
+      let h = node (ast.exceptHandler (ast.present e) (Some (tokenSpan xs j)) (children b) s) in
+      build handler xs s (alias e j b) ≡ h × build starred xs s (starAlias e j b) ≡ h
+  aliases _ _ _ = (refl, refl)
+
+  pub ordinary : (b e f : List Node) (hs : Items) →
+      let make = ast.tryStmt (children b) (children (nodesOf hs)) in
+      build attempt xs s (cleanup b (nodes f)) ≡ node (ast.tryStmt (children b) ast.nil ast.nil (children f) s) ×
+      build attempt xs s (block 1 b hs absent absent) ≡ node (make (children []) (children []) s) ×
+      build attempt xs s (block 1 b hs (suite e) absent) ≡ node (make (children e) (children []) s) ×
+      build attempt xs s (block 1 b hs absent (suite f)) ≡ node (make (children []) (children f) s) ×
+      build attempt xs s (block 1 b hs (suite e) (suite f)) ≡ node (make (children e) (children f) s)
+  ordinary _ _ _ _ = (refl, refl, refl, refl, refl)
+
+  pub groups : (b e f : List Node) (hs : Items) →
+      let make = ast.tryStarStmt (children b) (children (nodesOf hs)) in
+      build attempt xs s (block 2 b hs absent absent) ≡ node (make (children []) (children []) s) ×
+      build attempt xs s (block 2 b hs (suite e) absent) ≡ node (make (children e) (children []) s) ×
+      build attempt xs s (block 2 b hs absent (suite f)) ≡ node (make (children []) (children f) s) ×
+      build attempt xs s (block 2 b hs (suite e) (suite f)) ≡ node (make (children e) (children f) s)
+  groups _ _ _ _ = (refl, refl, refl, refl)
+
+  pub malformed : (n : Node) (hs : Items) →
+      build starred xs s (bare []) ≡ ast.none ×
+      build handler xs s (star 0 n []) ≡ ast.none × build starred xs s (alias n 7 []) ≡ ast.none ×
+      build attempt xs s (cleanup [] (node n)) ≡ ast.none ×
+      build attempt xs s (block 1 [] hs (present (val (node n))) absent) ≡ ast.none ×
+      build attempt xs s (block 2 [] hs (suite []) empty) ≡ ast.none
+  malformed _ _ = (refl, refl, refl, refl, refl, refl)
+
+abbrev tail : ℕ → ℕ → List Node → Tree Value
+tail i j b = alt 0 (seq (snoc (snoc (snoc nil (tok i)) (tok j)) (val (nodes b))))
+
+pub ordered : (xs : List Token) (next : Action Value) (n : Node) (b c d e f : List Node) →
+    let run = forward.actions (actions xs next) in
+    let first = run py.r_except_block 4 11 (alias n 7 c) in
+    let second = run py.r_except_block 11 15 (bare d) in
+    let hs = snoc (snoc nil (val first)) (val second) in
+    let otherwise = run py.r_else_block 15 19 (tail 15 16 e) in
+    let final = run py.r_finally_block 19 23 (tail 19 20 f) in
+    run py.r_try_stmt 0 23 (block 1 b hs (present (val otherwise)) (present (val final))) ≡
+        node (ast.tryStmt (children b) (children [
+            ast.exceptHandler (ast.present n) (Some (tokenSpan xs 7)) (children c) (extra xs 4 11),
+            ast.exceptHandler ast.absent None (children d) (extra xs 11 15)
+          ]) (children e) (children f) (extra xs 0 23))
+unfolding gather
+ordered _ _ _ _ _ _ _ _ = refl
+
+pub group_alias : (xs : List Token) (next : Action Value) (n : Node) (b c : List Node) →
+    let run = actions xs next in
+    let h = run py.r_except_star_block 4 12 (starAlias n 8 c) in
+    run py.r_try_stmt 0 12 (block 2 b (snoc nil (val h)) absent absent) ≡
+        node (ast.tryStarStmt (children b) (children [
+            ast.exceptHandler (ast.present n) (Some (tokenSpan xs 8)) (children c) (extra xs 4 12)
+          ]) (children []) (children []) (extra xs 0 12))
+unfolding gather
+group_alias _ _ _ _ _ = refl

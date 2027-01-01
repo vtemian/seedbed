@@ -1,0 +1,39 @@
+from Prim.Native.Nat use suc
+use Rattle.seedbed_python.specs.PythonActions as actions
+from Rattle.seedbed_python.types use token-Token as Token, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.Ast use Value
+from Rattle.seedbed_python.specs.Grammar use fuel, stable_at_bound, parse_mono
+from Rattle.seedbed_python.specs.Language use parse, result
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, cutMiss, timeout, val, select, action
+from Rattle.seedbed_python.specs.PegRules use Calls, run, keep, lookup
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use body, left, leader
+from RattleGenerated.Prelude use List, false, length, ℕ, refl, ◌≤◌, ◌≡◌
+from std.Path use sym, ◌∙◌
+
+abbrev pub calls : (Rule → ℕ → Reply Value) → Calls Rule Value
+calls f r p = select (f r p) (λ v q. hit (val v) q) miss cutMiss
+
+mod _ (s : List ℕ) (xs : List Token) where
+  abbrev pub expand : (Rule → ℕ → Reply Value) → Rule → ℕ → Reply Value
+  expand f r = action (actions.action s xs r) (eval s xs (calls f) (body r))
+
+  pub step : (n : ℕ) (r : Rule) (p : ℕ) → left r ≡ false →
+      parse s xs (suc n) r p ≡ expand (parse s xs n) r p
+  unfolding run keep lookup
+  step n r p ordinary = grind only (ordinary, leader r)
+
+  pub settled : (r : Rule) (p : ℕ) → p ≤ length xs → left r ≡ false →
+      result s xs r p ≡ expand (result s xs) r p
+  settled r p valid ordinary =
+      let n = fuel xs in
+      sym (stable_at_bound s xs (actions.action s xs) (suc n) r p valid grind) ∙ step n r p ordinary
+
+  pub less : (m n : ℕ) (r : Rule) (p : ℕ) → m ≤ n →
+      parse s xs n r p ≡ timeout → parse s xs m r p ≡ timeout
+  less m n r p le later = inspect (parse s xs m r p) refl
+    where
+      inspect : (a : Reply Value) → parse s xs m r p ≡ a → parse s xs m r p ≡ timeout
+      inspect timeout h = h
+      inspect a h = grind only (later, h,
+          parse_mono s xs (actions.action s xs) m n le r p (λ eq. absurd (grind only (eq, h))))

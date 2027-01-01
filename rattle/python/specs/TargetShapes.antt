@@ -1,0 +1,81 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.TargetActions use
+    Form, form, targets, tupleSeq, starred, store, starAtom, single, member, primary, delete, delAtom
+from Rattle.seedbed_python.specs.PegSyntax use
+    Syntax, expr, items, alternatives, choose, group, alternative, none, atom, ref, next, end, opt, loop, ahead
+from RattleGenerated.Prelude use Some, Bool, true, false, refl, ◌≡◌
+
+abbrev kComma : Syntax Rule expr
+kComma = atom (λ t. elim t.kind [ | rt.token-TokenKind.Comma ↦ true | _ ↦ false ]) false
+abbrev kStar : Syntax Rule expr
+kStar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Star ↦ true | _ ↦ false ]) false
+abbrev kDot : Syntax Rule expr
+kDot = atom (λ t. elim t.kind [ | rt.token-TokenKind.Dot ↦ true | _ ↦ false ]) false
+abbrev kName : Syntax Rule expr
+kName = atom (λ t. elim t.kind [ | rt.token-TokenKind.Name ↦ true | _ ↦ false ]) false
+abbrev kLpar : Syntax Rule expr
+kLpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lpar ↦ true | _ ↦ false ]) false
+abbrev kRpar : Syntax Rule expr
+kRpar = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rpar ↦ true | _ ↦ false ]) false
+abbrev kLsqb : Syntax Rule expr
+kLsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Lsqb ↦ true | _ ↦ false ]) false
+abbrev kRsqb : Syntax Rule expr
+kRsqb = atom (λ t. elim t.kind [ | rt.token-TokenKind.Rsqb ↦ true | _ ↦ false ]) false
+
+abbrev branch : Syntax Rule items → Syntax Rule alternatives → Syntax Rule alternatives
+branch xs = alternative (group xs)
+
+abbrev last : Syntax Rule expr → Syntax Rule alternatives
+last e = branch (next e end) none
+
+abbrev series : Bool → Syntax Rule items
+series plus = next (ref py.r_star_target) (next (loop plus (group (next kComma (next (ref py.r_star_target) end))))
+    (next (opt kComma) end))
+
+abbrev grouped : Rule → Syntax Rule items
+grouped r = next kLpar (next (ref r) (next kRpar end))
+
+abbrev atomic : Rule → Rule → Rule → Syntax Rule expr
+atomic r t l = choose (branch (next kName end) (branch (grouped r)
+    (branch (next kLpar (next (opt (ref t)) (next kRpar end)))
+    (branch (next kLsqb (next (opt (ref l)) (next kRsqb end))) none))))
+
+abbrev look : Bool → Syntax Rule items
+look more = next (ahead more (ref py.r_t_lookahead)) end
+
+abbrev access : Bool → Syntax Rule alternatives → Syntax Rule expr
+access more rest = choose
+    (branch (next (ref py.r_t_primary) (next kDot (next kName (look more))))
+    (branch (next (ref py.r_t_primary) (next kLsqb (next (ref py.r_slices) (next kRsqb (look more))))) rest))
+
+abbrev pub syntax : Form → Syntax Rule expr
+syntax targets = choose (branch (next (ref py.r_star_target) (next (ahead false kComma) end)) (branch (series false) none))
+syntax tupleSeq = choose (branch (series true) (branch (next (ref py.r_star_target) (next kComma end)) none))
+syntax starred = choose (branch (next kStar (next (group (next (ahead false kStar) (next (ref py.r_star_target) end))) end))
+    (last (ref py.r_target_with_star_atom)))
+syntax store = access false (last (ref py.r_star_atom))
+syntax starAtom = atomic py.r_target_with_star_atom py.r_star_targets_tuple_seq py.r_star_targets_list_seq
+syntax single = choose (branch (next (ref py.r_single_subscript_attribute_target) end)
+    (branch (next kName end) (branch (grouped py.r_single_target) none)))
+syntax member = access false none
+syntax primary = access true (branch (next (ref py.r_t_primary) (next (ref py.r_genexp) (look true)))
+    (branch (next (ref py.r_t_primary) (next kLpar (next (opt (ref py.r_arguments)) (next kRpar (look true)))))
+    (branch (next (ref py.r_atom) (look true)) none)))
+syntax delete = access false (last (ref py.r_del_t_atom))
+syntax delAtom = atomic py.r_del_target py.r_del_targets py.r_del_targets
+
+abbrev pub Checked : Rule → Form → Type 0
+Checked r f = (form r ≡ Some f) × (py.body r ≡ syntax f)
+
+pub sequences : Checked py.r_star_targets targets × Checked py.r_star_targets_tuple_seq tupleSeq ×
+    Checked py.r_star_target starred
+sequences = ((refl, refl), (refl, refl), (refl, refl))
+
+pub assignments : Checked py.r_target_with_star_atom store × Checked py.r_star_atom starAtom ×
+    Checked py.r_single_target single × Checked py.r_single_subscript_attribute_target member
+assignments = ((refl, refl), (refl, refl), (refl, refl), (refl, refl))
+
+pub suffixes : Checked py.r_t_primary primary × Checked py.r_del_target delete × Checked py.r_del_t_atom delAtom
+suffixes = ((refl, refl), (refl, refl), (refl, refl))

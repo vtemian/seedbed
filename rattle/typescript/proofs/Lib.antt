@@ -114,7 +114,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-emit-returns
     parser-impl-Parser-a-emit-returns-clause-transition-goal
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
-use Rattle.seedbed_typescript.specs.Arrows as arrow
+use Rattle.seedbed_typescript.specs.Arrows 256 as arrow
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal,
     parser-expression-arrow_start-returns-then-exclude_arrow-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
@@ -122,12 +122,13 @@ from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-ret
     parser-expression-arrow_start-returns-clause-grammar-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
-use Rattle.seedbed_typescript.specs.Modules as modules
+use Rattle.seedbed_typescript.specs.Modules 256 as modules
 from Rattle.seedbed_typescript.crate.needs use parser-types-infer_bound-returns-then-at-clause-frame-goal,
     parser-types-infer_bound-returns-then-at-clause-derivation-goal, parser-types-infer_bound-returns-then-at-clause-compiler-goal,
-    parser-types-infer_bound-returns-then-at-clause-choice-goal
+    parser-types-infer_bound-returns-then-at-clause-choice-goal, parser-types-infer_bound-returns-then-at-clause-grammar-goal
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
+use Rattle.seedbed_typescript.specs.InferConstraintResult as constraint-grammar
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-clause-form-goal
 
@@ -141,7 +142,7 @@ from Rattle.seedbed_typescript.crate.needs use
 use Rattle.seedbed_typescript.specs.BinaryAgreement 256 as binary-schema
 use Rattle.seedbed_typescript.specs.BinaryFields 256 as infix-fields
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
-use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Binary 256 as binary
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 use Rattle.seedbed_typescript.specs.Types as types
@@ -150,6 +151,12 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-types-function_type-returns-then-matches-clause-derivation-goal,
     parser-types-function_type-returns-then-matches-2-clause-derivation-goal,
     parser-types-function_type-returns-clause-derivation-goal,
+    parser-types-function_type-returns-then-not-at-clause-grammar-goal,
+    parser-types-function_type-returns-then-matches-clause-grammar-goal,
+    parser-types-function_type-returns-then-matches-2-clause-grammar-goal,
+    parser-types-function_type-returns-clause-grammar-goal,
+    parser-types-signature_modifiers-returns-then-at-clause-grammar-goal,
+    parser-types-signature_modifiers-returns-clause-grammar-goal,
     parser-types-signature_modifiers-loop-p-init-goal,
     parser-types-signature_modifiers-loop-p-preserved-goal,
     parser-types-starts_argument-loop-token-init-goal,
@@ -173,6 +180,8 @@ from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declarati
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler-goal
 use Rattle.seedbed_typescript.specs.Prediction as predict
+use Rattle.seedbed_typescript.specs.SignatureModifierCorrespondence as signature-moves
+use Rattle.seedbed_typescript.specs.FunctionLookaheadResult as function-result
 use Rattle.seedbed_typescript.specs.UnaryDecision as unary-decision
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
@@ -597,6 +606,11 @@ parser-types-infer_bound-returns-then-at-clause-choice known =
     let d = parser-types-infer_bound-returns-then-at-clause-derivation known in
     infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
 
+pub parser-types-infer_bound-returns-then-at-clause-grammar {𝓁} :
+    parser-types-infer_bound-returns-then-at-clause-grammar-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-grammar known =
+    constraint-grammar.conclude (parser-types-infer_bound-returns-then-at-clause-choice known)
+
 pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback {𝓁} : parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known = λ _.
     let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame known) (grind with_elements) in
@@ -643,6 +657,16 @@ pub parser-types-starts_argument-loop-token-preserved {𝓁} :
 parser-types-starts_argument-loop-token-preserved known =
     (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.scan_at-token.ensures.trace, grind)
 
+pub parser-types-signature_modifiers-returns-then-at-clause-grammar {𝓁} :
+    parser-types-signature_modifiers-returns-then-at-clause-grammar-goal {𝓁}
+parser-types-signature_modifiers-returns-then-at-clause-grammar known =
+    signature-moves.conclude known.args.emit known.args.p.old known.args.p.new (grind)
+
+pub parser-types-signature_modifiers-returns-clause-grammar {𝓁} :
+    parser-types-signature_modifiers-returns-clause-grammar-goal {𝓁}
+parser-types-signature_modifiers-returns-clause-grammar known =
+    signature-moves.conclude known.args.emit known.args.p.old known.args.p.new (grind)
+
 pub parser-types-signature_modifiers-loop-p-init {𝓁} :
     parser-types-signature_modifiers-loop-p-init-goal {𝓁}
 parser-types-signature_modifiers-loop-p-init known = (grind, grind, grind, predict.first)
@@ -677,6 +701,34 @@ parser-types-function_type-returns-clause-derivation known =
     ((predict.named {p = known.borrow-signature_modifiers.new}
         (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
         (grind) (grind), tt), tt)
+
+pub parser-types-function_type-returns-then-not-at-clause-grammar {𝓁} :
+    parser-types-function_type-returns-then-not-at-clause-grammar-goal {𝓁}
+parser-types-function_type-returns-then-not-at-clause-grammar known =
+    function-result.conclude {a = known.args.p.old} {b = known.args.p.new} (grind)
+        (parser-types-function_type-returns-then-not-at-clause-derivation known)
+
+pub parser-types-function_type-returns-then-matches-clause-grammar {𝓁} :
+    parser-types-function_type-returns-then-matches-clause-grammar-goal {𝓁}
+parser-types-function_type-returns-then-matches-clause-grammar known =
+    function-result.conclude {a = known.args.p.old} {b = known.args.p.new}
+        (grind parser-types-function_type-default_tactic)
+        (parser-types-function_type-returns-then-matches-clause-derivation known)
+
+pub parser-types-function_type-returns-then-matches-2-clause-grammar {𝓁} :
+    parser-types-function_type-returns-then-matches-2-clause-grammar-goal {𝓁}
+parser-types-function_type-returns-then-matches-2-clause-grammar known =
+    function-result.conclude {a = known.args.p.old} {b = known.args.p.new}
+        {r = known.after-match-parse_binding.binding}
+        (parser-types-function_type-returns-then-matches-2-clause-rollback known)
+        (parser-types-function_type-returns-then-matches-2-clause-derivation known)
+
+pub parser-types-function_type-returns-clause-grammar {𝓁} :
+    parser-types-function_type-returns-clause-grammar-goal {𝓁}
+parser-types-function_type-returns-clause-grammar known =
+    function-result.conclude {a = known.args.p.old} {b = known.args.p.new}
+        (grind parser-types-function_type-default_tactic)
+        (parser-types-function_type-returns-clause-derivation known)
 
 pub parser-append_nodes-loop-i-preserved {𝓁} : parser-append_nodes-loop-i-preserved-goal {𝓁}
 parser-append_nodes-loop-i-preserved known =

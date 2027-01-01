@@ -45,10 +45,8 @@ private theorem candidate_spec (src : reader.Input) [src.Fresh] (mode : token.Mo
       (Full.arrowDecisionReply src.spec ctx q.pos.val isAsync) selected rest
       (Full.parenSelect (Full.arrowDecisionReply src.spec ctx q.pos.val isAsync false)
         (selected false)
-        (Full.parenSelect (Full.arrowDecisionReply src.spec ctx q.pos.val isAsync true)
-          (selected true) rest)) r ⦄ := by
-  let fallback := Full.parenSelect
-    (Full.arrowDecisionReply src.spec ctx q.pos.val isAsync true) (selected true) rest
+        (Full.genericSelect src.spec ctx q.pos.val isAsync (selected true) rest)) r ⦄ := by
+  let fallback := Full.genericSelect src.spec ctx q.pos.val isAsync (selected true) rest
   unfold candidate
   apply WP.spec_bind (pick_spec src mode q ctx isAsync false selected fallback hm hc)
   intro first post
@@ -58,7 +56,11 @@ private theorem candidate_spec (src : reader.Input) [src.Fresh] (mode : token.Mo
     cases e <;> simp only [CandidatePost] at post
     case Lexical => rw [WP.spec_ok]; exact post
     rw [post]
-    exact pick_spec src mode q ctx isAsync true selected rest hm hc
+    unfold fallback Full.genericSelect
+    rw [reader.Input.typed_eq]
+    cases src.javascript
+    · exact pick_spec src mode q ctx isAsync true selected rest hm hc
+    · exact (WP.spec_ok _).mpr rfl
 
 theorem delimited_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -71,7 +73,7 @@ theorem delimited_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : f
     (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
   let probe := Full.arrowDecisionReply src.spec ctx q.pos.val
   let after := Full.parenSelect (probe true false) (selected true false)
-    (Full.parenSelect (probe true true) (selected true true) (.fail .miss))
+    (Full.genericSelect src.spec ctx q.pos.val true (selected true true) (.fail .miss))
   unfold delimited Full.arrowChoices
   apply WP.spec_bind (candidate_spec src s.mode q ctx false (selected false) after hm hc)
   intro first plain

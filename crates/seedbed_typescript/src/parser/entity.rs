@@ -73,6 +73,7 @@ pub fn parse_entity_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -240,6 +241,7 @@ mod tests {
                 src,
                 entry: Some(0),
                 ahead: None,
+                javascript: None,
             };
             let Ok((name, stop)) = super::read_entity_name(input, &mut state, request(4)) else {
                 panic!("expected a qualified name")

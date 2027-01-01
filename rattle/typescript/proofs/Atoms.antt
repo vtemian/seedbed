@@ -6,7 +6,7 @@ use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
 use Rattle.seedbed_typescript.specs.TemplatePiece as template-piece
-use Rattle.seedbed_typescript.specs.Atoms as rule
+use Rattle.seedbed_typescript.specs.Atoms 256 as rule
 use Rattle.seedbed_typescript.specs.FastChain as quick
 from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
@@ -17,7 +17,7 @@ use Rattle.seedbed_typescript.specs.HeritageResult as ancestry
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
-use Rattle.seedbed_typescript.specs.Methods as method
+use Rattle.seedbed_typescript.specs.Methods 256 as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, None, Some, Ok, Err, true, false
 

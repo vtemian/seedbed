@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Arrows {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
-use Rattle.seedbed_typescript.specs.Arrows as rule
+use Rattle.seedbed_typescript.specs.Arrows 256 as rule
 use Rattle.seedbed_typescript.specs.FastArrow as fast
 use Rattle.seedbed_typescript.specs.ArrowReturn as returned
 use Rattle.seedbed_typescript.specs.ArrowFields 256 as fields

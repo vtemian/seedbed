@@ -11,7 +11,7 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.CompoundActions use vector
 from Rattle.seedbed_python.specs.FileTail use hit, values
 from Rattle.seedbed_python.specs.Items use slice
-from Rattle.seedbed_python.specs.ListActions use Model-add_cmp_operators
+from Rattle.seedbed_python.specs.ArenaListActions use Model-add_cmp_operators
 from Rattle.seedbed_python.specs.Lists use Add
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Steps use Agrees, Passed, chain

@@ -1,4 +1,4 @@
-"""Audit Rust 2024 parse-only decisions and the checked tree driver's nesting limits."""
+"""Audit Rust 2024 parse-only decisions, including deeply nested inputs."""
 
 import argparse
 import csv
@@ -24,20 +24,28 @@ def syntax():
     for rule, body in [("Module.1", ";"), ("Module.2", " {}")]:
         for visibility in ("", "pub ", "pub(crate) "):
             yield Case(rule, visibility + "mod foo" + body, True)
-            yield Case(rule, visibility + "unsafe mod foo" + body, True, (7, len(visibility) + 7))
+            yield Case(rule, visibility + "unsafe mod foo" + body, True)
             yield Case(rule, visibility + "unsafe unsafe mod foo" + body, False)
+        for safety in ("", "unsafe "):
+            item = safety + "mod m" + body
+            for template in ("fn f(){%s}", "mod outer {%s}"):
+                yield Case(rule, template % item, True)
+            for template in ("trait X {%s}", "impl X {%s}", 'unsafe extern "C" {%s}'):
+                yield Case(rule, template % item, False)
 
-    for rule, template, offset in [
-        ("TypeParam.1", "trait X<T: %s> {}", 11),
-        ("TypeBoundWhereClauseItem.1", "fn f<T>() where T: %s {}", 20),
-        ("TypeAlias.1", "trait X {type T: %s;}", 17),
-        ("TypeParamBounds.1", "type T = A + %s;", 13),
-        ("TraitObjectType.1", "type T = dyn %s;", 13),
+    for rule, template in [
+        ("TypeParam.1", "trait X<T: %s> {}"),
+        ("TypeBoundWhereClauseItem.1", "fn f<T>() where T: %s {}"),
+        ("TypeAlias.1", "trait X {type T: %s;}"),
+        ("TypeParamBounds.1", "type T = A + %s;"),
+        ("TraitObjectType.1", "type T = dyn %s;"),
     ]:
-        for bound in ("Send", "Send +", "for<'a> Fn(&'a i32) +"):
+        for bound in ("", "Send", "Send +", "for<'a> Fn(&'a i32) +"):
             yield Case(rule, template % bound, True)
         yield Case(rule, template % "?", False)
-        yield Case(rule, template % "", True, (11, offset))
+    yield Case("TraitObjectType.1", "type T = A<B<dyn Send +>>;", True)
+    yield Case("TraitObjectType.1", "type T = dyn Send + ?;", False)
+    yield Case("TypeParam.1", "trait X<T: /* empty */ > { type Item: ; }", True)
 
     for rule, template in [
         ("IfExpression.1", "fn f(){ if %s {} }"),
@@ -48,27 +56,27 @@ def syntax():
             yield Case(rule, template % condition, True)
         for condition in ("(let x=a)", "a && (let x=b)", "f(let x=a)", "let x=a || b",
                           "a || let x=b", "let x=a && b || c", "a || (b && let x=y)"):
-            yield Case(rule, template % condition, False, "accepted")
+            yield Case(rule, template % condition, False)
     yield Case("LetStatement.1", "fn f(){ let _ = x; }", True)
-    yield Case("LetStatement.1", "fn f(){ let _ = let x=a; }", False, "accepted")
-    yield Case("LetStatement.1", "fn f(){ let _ = (let x=a); }", False, "accepted")
+    yield Case("LetStatement.1", "fn f(){ let _ = let x=a; }", False)
+    yield Case("LetStatement.1", "fn f(){ let _ = (let x=a); }", False)
 
 
 def nesting():
-    for rule, limit, offset, prefix, opening, atom, closing, suffix in [
-        ("GroupedExpression.1", 253, 261, "fn f(){", "(", "x", ")", ";}"),
-        ("NegationExpression.2", 253, 261, "fn f(){", "!", "true", "", ";}"),
-        ("ReferenceType.1", 254, 262, "type T=", "&", "u8", "", ";"),
-        ("ReferencePattern.1", 254, 260, "fn f(", "&", "x", "", ":u8){}"),
-        ("GenericArgs.2", 127, 263, "type T=", "A<", "u8", ">", ";"),
-        ("BlockExpression.1", 127, 134, "fn f(){", "{", "", "}", "}"),
-        ("Module.2", 256, 1536, "", "mod m{", "", "}", ""),
-        ("DelimTokenTree.1", 254, 257, "m!{", "(", "", ")", "}"),
-        ("UseTree.2", 254, 259, "use ", "{", "a", "}", ";"),
+    for rule, former_limit, prefix, opening, atom, closing, suffix in [
+        ("GroupedExpression.1", 253, "fn f(){", "(", "x", ")", ";}"),
+        ("NegationExpression.2", 253, "fn f(){", "!", "true", "", ";}"),
+        ("ReferenceType.1", 254, "type T=", "&", "u8", "", ";"),
+        ("ReferencePattern.1", 254, "fn f(", "&", "x", "", ":u8){}"),
+        ("GenericArgs.2", 127, "type T=", "A<", "u8", ">", ";"),
+        ("BlockExpression.1", 127, "fn f(){", "{", "", "}", "}"),
+        ("Module.2", 256, "", "mod m{", "", "}", ""),
+        ("DelimTokenTree.1", 254, "m!{", "(", "", ")", "}"),
+        ("UseTree.2", 254, "use ", "{", "a", "}", ";"),
     ]:
-        for n in (limit, limit + 1):
+        for n in (former_limit, former_limit + 1, 2 * former_limit + 1):
             source = prefix + opening * n + atom + closing * n + suffix
-            yield Case(rule, source, True, None if n == limit else (6, offset))
+            yield Case(rule, source, True)
 
 
 def compare(case, driver, path):

@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌≡◌
+mod IndexGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+from Rattle.seedbed_typescript.specs.SuffixDecision use checked
+from Rattle.seedbed_typescript.specs.TypeLookahead use TypeStart
+from Rattle.seedbed_typescript.specs.TypeForms cap use TypeIndex, IndexCalls, array-type, bad-index, indexed
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, typed
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub End : Mark → ℕ → Parser → Parser → Step → Type 0
+End m k q b r = (x : Parser) × Expected ts.type_close q x r ×
+    b ≡ elim r [ | Ok _ ↦ close m k x | Err _ ↦ x ]
+
+abbrev pub Child : Type 1
+Child = Parser → Parser → Step → Type 0
+
+pub data Form (child : Child) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    array : {p b : Parser} {r : Step} → Expected ts.type_open a p (Ok tt) → ¬ (TypeStart p) →
+        End m ts.type_arrayNode p b r → Form child m a b r
+    invalid : {p b : Parser} {e : Diagnostic} → Expected ts.type_open a p (Ok tt) → TypeStart p →
+        child p b (Err e) → Form child m a b (Err e)
+    access : {p q b : Parser} {r : Step} → Expected ts.type_open a p (Ok tt) → TypeStart p →
+        child p q (Ok tt) → End m ts.type_indexNode q b r → Form child m a b r
+
+abbrev pub Match : Mark → Child
+Match = Form Entry
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (array _ _ _) = empty
+calls (invalid {p} {b} {e} _ _ _) = one (typed true p b (Err e))
+calls (access {p} {q} _ _ _ _) = one (typed true p q (Ok tt))
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : TypeIndex m a b r) →
+    (h : Match m a b r) × calls h ≡ IndexCalls d
+extract {a = a} {r = r} (array-type {p} {x} k s test right eq) =
+    let h = (checked {a = a} {answer = false} s).0 test in
+    (array {p = p} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (λ bad. absurd (grind only (h.1 bad))) (x, (expect {k = 24} {a = p} {b = x} {r = r}).0 right, eq), refl)
+extract {a = a} (bad-index {p} k s test child) =
+    (invalid {p = p} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (((checked {a = a} {answer = true} s).0 test).0 refl) child, refl)
+extract {a = a} {r = r} (indexed {p} {q} {x} k s test child right eq) =
+    (access {p = p} {q = q} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (((checked {a = a} {answer = true} s).0 test).0 refl) child
+        (x, (expect {k = 24} {a = q} {b = x} {r = r}).0 right, eq), refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) →
+    (d : TypeIndex m a b r) × IndexCalls d ≡ calls h
+restore {a = a} {r = r} (array {p} left n end) =
+    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
+    (array-type {p = p} {x = end.0} d.0 d.1
+        ((checked {a = a} {answer = false} d.1).1 (λ eq. absurd (grind only (eq)), λ h. absurd (n h)))
+        ((expect {k = 24} {a = p} {b = end.0} {r = r}).1 end.1) end.2, refl)
+restore {a = a} (invalid {p} left h v) =
+    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
+    (bad-index d.0 d.1 ((checked {a = a} {answer = true} d.1).1 (λ _. h, λ _. refl)) v, refl)
+restore {a = a} {r = r} (access {p} {q} left h v end) =
+    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
+    (indexed {x = end.0} d.0 d.1 ((checked {a = a} {answer = true} d.1).1 (λ _. h, λ _. refl)) v
+        ((expect {k = 24} {a = q} {b = end.0} {r = r}).1 end.1) end.2, refl)

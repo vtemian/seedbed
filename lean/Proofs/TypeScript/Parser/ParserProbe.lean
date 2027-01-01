@@ -17,7 +17,7 @@ theorem probe_spec (src : Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
   cases star <;> rw [WP.spec_ok] <;> rfl
 
 theorem probe_plain_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    probe ⟨src, none, none⟩ pos mode ⦃ next => next.val = pos.val ⦄ :=
-  probe_spec ⟨src, none, none⟩ pos mode
+    probe ⟨src, none, none, none⟩ pos mode ⦃ next => next.val = pos.val ⦄ :=
+  probe_spec ⟨src, none, none, none⟩ pos mode
 
 end seedbed_typescript.parser.reader

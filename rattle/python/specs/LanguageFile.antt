@@ -1,0 +1,91 @@
+from Prim.Native.Nat use suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PythonActions as actions
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use token-Token as Token, EndOfFile
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children, moduleNode
+from Rattle.seedbed_python.specs.Grammar use fuel, stable_at_bound
+from Rattle.seedbed_python.specs.Language use parse, parseFile, result, File, exact, ends_iff
+from Rattle.seedbed_python.specs.ParserInput use filtered, Has, Ends, eof
+from Rattle.seedbed_python.specs.Peg use Reply, hit, miss, cutMiss, fatal, timeout, sequence, choice
+from Rattle.seedbed_python.specs.PegRules use run, keep, lookup
+from Rattle.seedbed_python.specs.PegSyntax use eval
+from Rattle.seedbed_python.specs.PythonGrammar use r_file, r_statements
+from RattleGenerated.Prelude use
+    List, Some, None, ℕ, refl, ◌+◌, ◌≡◌, ◌↔◌
+from native.List use get_elem?
+from std.List use [], ◌∷◌, filter_map
+from std.Path use sym, ◌∙◌
+
+abbrev moduleValue : Value → Value
+moduleValue (nodes ns) = node (moduleNode (children ns))
+moduleValue _ = ast.none
+
+abbrev close : List Token → ℕ → Value → Reply Value
+close xs i v = elim (get_elem? xs i) [
+  | None ↦ miss
+  | Some t ↦ elim t.kind [ | EndOfFile ↦ hit v (i + 1) | _ ↦ miss ]
+]
+
+abbrev pub finish : List Token → Reply Value → Reply Value
+finish xs (hit v i) = close xs i (moduleValue v)
+finish xs miss = close xs 0 (node (moduleNode ast.nil))
+finish xs cutMiss = close xs 0 (node (moduleNode ast.nil))
+finish _ fatal = fatal
+finish _ timeout = timeout
+
+pub step : (src : List ℕ) (xs : List Token) (n : ℕ) →
+    parse src xs (suc n) r_file 0 ≡ finish xs (parse src xs n r_statements 0)
+unfolding run keep lookup eval choice sequence
+step src xs n = grind
+
+pub resolved : (src : List ℕ) (xs : List Token) →
+    result src xs r_file 0 ≡ finish xs (result src xs r_statements 0)
+resolved src xs =
+    let n = fuel xs in
+    sym (stable_at_bound src xs (actions.action src xs) (suc n) r_file 0 grind grind) ∙ step src xs n
+
+pub exhausted : (src : List ℕ) (raw : List Token) (n : ℕ) →
+    let xs = filtered raw in
+    parseFile src raw (suc n) ≡ timeout ↔ (Ends xs × parse src xs n r_statements 0 ≡ timeout)
+exhausted src raw n =
+    let xs = filtered raw in
+    let eq = step src xs n in
+    let check = ends_iff xs in
+    (λ h. (check.0 (grind only h), grind only (eq, h)), λ h. grind only (eq, check.1 h.0, h.1))
+
+pub from_statements : (src : List ℕ) (raw : List Token) (ns : List Node) (i : ℕ) →
+    let xs = filtered raw in
+    Ends xs → result src xs r_statements 0 ≡ hit (nodes ns) i → Has xs i EndOfFile →
+    File src raw (hit (node (moduleNode (children ns))) (i + 1))
+from_statements src raw ns i last parsed end =
+    let xs = filtered raw in
+    (exact src raw _).1 (grind only ((ends_iff xs).1 last, resolved src xs, parsed, end))
+
+pub empty : (src : List ℕ) (raw : List Token) →
+    let xs = filtered raw in
+    Ends xs → result src xs r_statements 0 ≡ miss → Has xs 0 EndOfFile →
+    File src raw (hit (node (moduleNode ast.nil)) 1)
+empty src raw last parsed end =
+    let xs = filtered raw in
+    (exact src raw _).1 (grind only ((ends_iff xs).1 last, resolved src xs, parsed, end))
+
+pub rejected : (src : List ℕ) (raw : List Token) →
+    let xs = filtered raw in
+    Ends xs → result src xs r_statements 0 ≡ fatal → File src raw fatal
+rejected src raw last parsed =
+    let xs = filtered raw in
+    (exact src raw _).1 (grind only ((ends_iff xs).1 last, resolved src xs, parsed))
+
+abbrev token : rt.token-TokenKind → Token
+token k = record { kind = k; range = record { start = 0; end = 0 } }
+
+pub endings :
+    let skipped = [ token rt.ByteOrderMark, token rt.NonLogicalNewline ] in
+    parseFile [] [] 0 ≡ miss ×
+    parseFile [] skipped 0 ≡ miss ×
+    parseFile [] [ eof 0, token rt.Comment ] 0 ≡ timeout ×
+    parseFile [] [ eof 0, token rt.Name ] 0 ≡ miss ×
+    finish [ eof 0, eof 1 ] miss ≡ hit (node (moduleNode ast.nil)) 1
+unfolding run filter_map
+endings = (refl, refl, refl, refl, refl)

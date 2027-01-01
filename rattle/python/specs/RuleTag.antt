@@ -1,0 +1,152 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.LeafRules as leaves
+use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+from Rattle.seedbed_python.types use
+    parser-RuleValue as Raw, tree-NodeId as Id, tree-CmpOperator as Comparison,
+    parser-NameDefaultPair as Parameter, parser-SlashWithDefault as Slash,
+    parser-StarEtc as Star, tree-Operator as Operator
+from Rattle.seedbed_python.specs.RuleAgreement use Step, wrap
+from RattleGenerated.Prelude use List, Option, Some, None, Err, Ok, ℕ, refl, ◌≡◌, ◌↔◌
+from std.Path use ap, sym, ◌∙◌
+
+pub data Shape : Type 0 where
+    node : Shape
+    nodes : Shape
+    comparison : Shape
+    arguments : Shape
+    pair : Shape
+    pairs : Shape
+    parameter : Shape
+    slashDefaults : Shape
+    starParameters : Shape
+    lookahead : Shape
+    operator : Shape
+
+abbrev pub Payload : Shape → Type 0
+Payload node = Id
+Payload nodes = List Id
+Payload comparison = Comparison × Id
+Payload arguments = List Id × List Id
+Payload pair = Option Id × Id
+Payload pairs = List (Option Id) × List Id
+Payload parameter = Parameter
+Payload slashDefaults = Slash
+Payload starParameters = Star
+Payload lookahead = Unit {0}
+Payload operator = Operator
+
+abbrev pub tag : (k : Shape) → Payload k → Raw
+tag node = rt.parser-RuleValue.Node
+tag nodes = rt.parser-RuleValue.Nodes
+tag comparison = λ x. rt.parser-RuleValue.Comparison x.0 x.1
+tag arguments = λ x. rt.parser-RuleValue.Arguments x.0 x.1
+tag pair = λ x. rt.parser-RuleValue.Pair x.0 x.1
+tag pairs = λ x. rt.parser-RuleValue.Pairs x.0 x.1
+tag parameter = rt.parser-RuleValue.Parameter
+tag slashDefaults = rt.parser-RuleValue.SlashDefaults
+tag starParameters = rt.parser-RuleValue.StarParameters
+tag lookahead = λ _. rt.parser-RuleValue.Lookahead
+tag operator = rt.parser-RuleValue.Operator
+
+abbrev pub encode : (k : Shape) → Step (Payload k) → Step Raw
+encode k = wrap (tag k)
+
+abbrev pub split : Raw → (k : Shape) × Payload k
+split (rt.parser-RuleValue.Node x) = (node, x)
+split (rt.parser-RuleValue.Nodes xs) = (nodes, xs)
+split (rt.parser-RuleValue.Comparison op x) = (comparison, (op, x))
+split (rt.parser-RuleValue.Arguments xs ys) = (arguments, (xs, ys))
+split (rt.parser-RuleValue.Pair k x) = (pair, (k, x))
+split (rt.parser-RuleValue.Pairs ks xs) = (pairs, (ks, xs))
+split (rt.parser-RuleValue.Parameter x) = (parameter, x)
+split (rt.parser-RuleValue.SlashDefaults x) = (slashDefaults, x)
+split (rt.parser-RuleValue.StarParameters x) = (starParameters, x)
+split rt.parser-RuleValue.Lookahead = (lookahead, tt)
+split (rt.parser-RuleValue.Operator x) = (operator, x)
+
+pub unpack : (k : Shape) (x : Payload k) → split (tag k x) ≡ (k, x)
+unpack node _ = refl
+unpack nodes _ = refl
+unpack comparison _ = refl
+unpack arguments _ = refl
+unpack pair _ = refl
+unpack pairs _ = refl
+unpack parameter _ = refl
+unpack slashDefaults _ = refl
+unpack starParameters _ = refl
+unpack lookahead tt = refl
+unpack operator _ = refl
+
+pub repack : (x : Raw) → tag (split x).0 (split x).1 ≡ x
+repack (rt.parser-RuleValue.Node x) = refl
+repack (rt.parser-RuleValue.Nodes xs) = refl
+repack (rt.parser-RuleValue.Comparison op x) = refl
+repack (rt.parser-RuleValue.Arguments xs ys) = refl
+repack (rt.parser-RuleValue.Pair k x) = refl
+repack (rt.parser-RuleValue.Pairs ks xs) = refl
+repack (rt.parser-RuleValue.Parameter x) = refl
+repack (rt.parser-RuleValue.SlashDefaults x) = refl
+repack (rt.parser-RuleValue.StarParameters x) = refl
+repack rt.parser-RuleValue.Lookahead = refl
+repack (rt.parser-RuleValue.Operator x) = refl
+
+pub node_projection : (x : Step (Payload node)) (out : Step Raw) →
+    route.project out ≡ Some x ↔ out ≡ encode node x
+node_projection x out = (λ h. grind only h, λ h. grind only h)
+
+pub lookahead_projection : (x : Step (Payload lookahead)) → leaves.tag x ≡ encode lookahead x
+lookahead_projection _ = refl
+
+pub operator_projection : (x : Step (Payload operator)) → aug.tag x ≡ encode operator x
+operator_projection _ = refl
+
+abbrev pub Tagged : Type 0
+Tagged = (k : Shape) × Payload k
+
+abbrev pub inspect : Step Raw → Step Tagged
+inspect (Ok (Some z)) = Ok (Some record { value = split z.value; end = z.end })
+inspect (Ok None) = Ok None
+inspect (Err e) = Err e
+
+abbrev pub restore : Step Tagged → Step Raw
+restore = wrap (λ v. tag v.0 v.1)
+
+abbrev pub mark : (k : Shape) → Step (Payload k) → Step Tagged
+mark k (Ok (Some z)) = Ok (Some record { value = (k, z.value); end = z.end })
+mark _ (Ok None) = Ok None
+mark _ (Err e) = Err e
+
+pub restore_inspect : (out : Step Raw) → restore (inspect out) ≡ out
+restore_inspect (Ok (Some z)) =
+    ap (λ x. Ok (Some record { value = x; end = z.end })) (repack z.value)
+restore_inspect (Ok None) = refl
+restore_inspect (Err _) = refl
+
+pub recover : (k : Shape) (x : Step (Payload k)) → inspect (encode k x) ≡ mark k x
+recover k (Ok (Some z)) =
+    ap (λ x. Ok (Some record { value = x; end = z.end })) (unpack k z.value)
+recover _ (Ok None) = refl
+recover _ (Err _) = refl
+
+pub inspect_restore : (x : Step Tagged) → inspect (restore x) ≡ x
+inspect_restore (Ok (Some z)) =
+    ap (λ x. Ok (Some record { value = x; end = z.end })) (unpack z.value.0 z.value.1)
+inspect_restore (Ok None) = refl
+inspect_restore (Err _) = refl
+
+pub exact : (k : Shape) (x : Step (Payload k)) (out : Step Raw) →
+    out ≡ encode k x ↔ inspect out ≡ mark k x
+exact k x out =
+    let same = recover k x in
+    (λ h. ap inspect h ∙ same,
+     λ h. sym (restore_inspect out) ∙ ap restore (h ∙ sym same) ∙ restore_inspect (encode k x))
+
+pub same_hit : (k l : Shape) (x : Payload k) (y : Payload l) (p q : ℕ) →
+    encode k (Ok (Some record { value = x; end = p })) ≡
+      encode l (Ok (Some record { value = y; end = q })) →
+    (k ≡ l) × (p ≡ q) × (◌≡◌ {A = Tagged} (k, x) (l, y))
+same_hit k l x y p q h =
+    let tags : tag k x ≡ tag l y = grind only h in
+    let values = sym (unpack k x) ∙ ap split tags ∙ unpack l y in
+    (ap (λ t. t.0) values, grind only h, values)

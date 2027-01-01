@@ -25,6 +25,10 @@ PREFIXES = {"scanner": "scan_", "parser": "parse_", "check": "check_"}
 SHARED = "seedbed_typescript.check.regex.check_regex"
 RECURSIVE = "seedbed_typescript.parser.recursive."
 ENTRY_MODULE = "Proofs.TypeScript.Parser.DriverEntries"
+JAVASCRIPT = "seedbed_typescript.parser.full.javascript."
+JAVASCRIPT_ENTRIES = {
+    JAVASCRIPT + "source.parse_source_file": "Proofs.TypeScript.JavaScript.File",
+}
 ParserStages = dict[str, frozenset[str]]
 PARSER_STAGES = {
     "initial": frozenset({"initial"}),
@@ -213,6 +217,21 @@ def rust_functions(files: dict[str, str]) -> set[str]:
     return found
 
 
+def javascript_entries(functions: set[str], theorems: frozenset[str]) -> set[str]:
+    found = {name for name in functions if name.startswith(JAVASCRIPT)}
+    if extra := found - JAVASCRIPT_ENTRIES.keys():
+        raise ValueError(f"Unregistered JavaScript function {min(extra)}")
+    for name, module in JAVASCRIPT_ENTRIES.items():
+        if name not in found:
+            raise ValueError(f"Missing JavaScript function {name}")
+        owner, operation = name.rsplit(".", 1)
+        proof = f"{owner}.javascript_{operation}_spec"
+        witness = f"seedbed_typescript.coverage.javascript_{operation}"
+        if f"-\t{proof}\t{module}\t{witness}" not in theorems:
+            raise ValueError(f"Missing JavaScript proof for {name}")
+    return found
+
+
 def implemented(ledger: str, functions: set[str], rules: set[str] | None = None,
                 specified: dict[str, str] | None = None,
                 parser_stages: ParserStages | None = None) -> set[str]:
@@ -324,7 +343,9 @@ def main() -> int:
         for path in tracked.split("\0") if path.endswith(".rs")
     }
     rules = {key.split(".")[0] for key in current.modes}
-    functions = implemented(files["implementations.tsv"], rust_functions(sources), rules,
+    entries = rust_functions(sources)
+    javascript = javascript_entries(entries, current.theorems)
+    functions = implemented(files["implementations.tsv"], entries - javascript, rules,
                             current.specified, current.parser_stages)
     errors = check(current, completed(current, files["theorems.txt"], functions), baseline(ROOT))
     for error in errors:

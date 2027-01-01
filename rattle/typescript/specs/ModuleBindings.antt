@@ -1,9 +1,19 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier, ImportPhase
-from Rattle.seedbed_typescript.specs.SourceRules 256 use Item
 pub from Rattle.seedbed_typescript.specs.Types use AfterDot
 from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+
+abbrev pub AttributeName : Parser → Parser → Step → Type 0
+AttributeName a b r =
+    let k = a.token.kind in
+    elim r [
+      | Ok _ ↦ (k ≡ 11 × Emit 11 a b) ⊎ (80 ≤ k × Emit 80 a b)
+      | Err e ↦ ¬ (k ≡ 11) × k < 80 × Reject 1478 a b e
+    ]
+
+abbrev pub Item : Parser → Type 0
+Item p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
 
 abbrev pub EntityHead : Bool → ℕ → Parser → Parser → Step → Type 0
 EntityHead strict missing a b r =

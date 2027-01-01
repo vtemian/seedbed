@@ -107,6 +107,6 @@ forest {a} {b} (jsx.more {p} pre d _) next ih =
     append {accepts = JsxChild} a p b (forest pre (λ g h. next g (inl h)) (λ x y h. ih x y (inl h)))
         (child d (λ g h. next g (inr h)) (λ x y h. ih x y (inr h)))
 
-pub children : {n : ℕ} {f : Bool} {a b : Parser} → (d : jsx.Children n f a b (Ok tt)) →
+pub children : {n : ℕ × ℕ × ℕ} {f : Bool} {a b : Parser} → (d : jsx.Children n f a b (Ok tt)) →
     Runs (jsx.ChildrenCalls d) → Nested (jsx.ChildrenCalls d) → Children a b
 children (jsx.close-tag pre _) next ih = forest pre next ih

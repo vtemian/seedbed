@@ -56,6 +56,7 @@ pub fn parse_qualified_name(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         request,
@@ -211,6 +212,7 @@ mod tests {
             src: b"x.\n* <T>",
             entry: Some(0),
             ahead: None,
+            javascript: None,
         };
         assert!(matches!(
             super::read_qualified_name(input, &mut state, q),

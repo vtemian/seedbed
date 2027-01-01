@@ -84,19 +84,8 @@ theorem types_spec [src.Fresh] (ready : TypeCases src s t head ctx answer) (hm :
 private theorem generic_progress {src : Full.Read.Input} {d pos stop : Nat} {ctx : Initial.Context}
     {v : Full.Delimited} {tr : Initial.Derivation}
     (hit : Full.Read.run (Full.incremental Full.driverRules) src d .type_parameters ctx pos =
-      .hit v stop tr) : pos ≤ stop := by
-  have le : pos ≤ src.length := by
-    cases d with
-    | zero => cases hit
-    | succ d =>
-      rw [Full.run_incremental_type_parameters d rfl, Full.typeParameterListReply,
-        Full.enclosedReply] at hit
-      cases hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
-      | error => rw [hs] at hit; cases hit
-      | ok =>
-        have bounds := (reader.scan_valid hs).1.1.bounds
-        exact bounds.1.trans bounds.2
-  exact (Full.Read.incremental_progress (r := .type_parameters) rfl le hit).1.le
+      .hit v stop tr) : pos ≤ stop :=
+  Full.Read.run_hit_le hit
 
 theorem function_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

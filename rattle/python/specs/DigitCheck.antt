@@ -1,0 +1,150 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Scan as Scan, Bad, Clean, InvalidSyntax, error-ParseError as Error
+from Rattle.seedbed_python.specs.IntDigits use TooLong, First, Valid
+from Rattle.seedbed_python.specs.DigitSpan use oversized, limit
+from Rattle.seedbed_python.specs.CheckResult use Out, Oversized, valid, refusal
+from Rattle.seedbed_python.specs.ParserInput use significant, filtered
+from Rattle.seedbed_python.specs.EscapeRange use bad
+use Rattle.seedbed_python.specs.IndexedScan as indexed
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from RattleGenerated.Prelude use
+    List, Option, Bool, Some, None, Ok, Err, cond, false, true, length, ℕ, refl,
+    ◌≡◌, ◌↔◌, ◌<◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.List use [], ◌∷◌, filter_map, any
+from std.Path use sym, subst, ◌∙◌
+
+abbrev idle : Unit {0} → Token → Unit {0}
+idle _ _ = tt
+
+mod _ (s : List ℕ) where
+  abbrev probe : Unit {0} → Token → Scan
+  probe _ t = cond (oversized s t) (Bad t.range.start) Clean
+
+  abbrev pub scan : List Token → Out
+  scan = indexed.scan idle probe tt
+
+  abbrev pub run : List Token → Out
+  run ts = scan (filtered ts)
+
+  abbrev pub Invalid : List Token → Type 0
+  Invalid ts = Oversized s (filtered ts)
+
+  pub kept : (t : Token) → oversized s t ≡ true → significant t.kind ≡ true
+  kept t hit = grind only ((limit s t).0 hit).0
+
+  pub any_filtered : (ts : List Token) → any (filtered ts) (oversized s) ≡ any ts (oversized s)
+  unfolding any filter_map
+  any_filtered [] = refl
+  any_filtered (t ∷ ts) = grind only (kept t, any_filtered ts)
+
+  pub filtered_result : (ts : List Token) → run ts ≡ scan ts
+  unfolding tokens.scan filter_map
+  filtered_result [] = refl
+  filtered_result (t ∷ ts) = grind only (kept t, filtered_result ts)
+
+  pub found : (ts : List Token) → indexed.found idle probe tt ts ≡ any ts (oversized s)
+  unfolding indexed.found any
+  found [] = refl
+  found (t ∷ ts) = grind only (found ts)
+
+  abbrev pub at : List Token → ℕ → Bool
+  at ts i = elim (get_elem? ts i) [
+    | Some t ↦ oversized s t
+    | None ↦ false
+  ]
+
+  pub position : (ts : List Token) (i : ℕ) → at ts i ≡ bad (indexed.at idle probe tt ts i)
+  position ts i = grind
+
+  abbrev pub Long : List Token → Type 0
+  Long ts = (i : ℕ) × i < length ts × at ts i ≡ true
+
+  pub detected : (ts : List Token) → Long ts ↔ any ts (oversized s) ≡ true
+  detected ts =
+      let h = indexed.detected idle probe tt ts in
+      (λ w. sym (found ts) ∙ h.0 (w.0, w.1, grind only (position ts w.0, w.2)),
+       λ hit.
+          let w = h.1 (found ts ∙ hit) in
+          (w.0, w.1, grind only (position ts w.0, w.2)))
+
+  pub indexed_limit : (ts : List Token) → Oversized s ts ↔ Long ts
+  indexed_limit ts =
+      (λ w. (w.0, w.2, grind only (w.3, (limit s w.1).1 w.4)),
+       λ w. locate w.0 w.1 (get_elem? ts w.0) refl w.2)
+    where
+      locate : (i : ℕ) → i < length ts → (item : Option Token) → get_elem? ts i ≡ item →
+          at ts i ≡ true → Oversized s ts
+      locate i bound None seen hit = absurd (grind only (seen, hit))
+      locate i bound (Some t) seen hit = (i, t, bound, seen, (limit s t).0 (grind only (seen, hit)))
+
+  pub oversized_any : (ts : List Token) → Oversized s ts ↔ any ts (oversized s) ≡ true
+  oversized_any ts =
+      let a = indexed_limit ts in
+      let b = detected ts in
+      (λ w. b.0 (a.0 w), λ hit. a.1 (b.1 hit))
+
+  pub significant_limit : (ts : List Token) → Invalid ts ↔ Oversized s ts
+  significant_limit ts =
+      let a = oversized_any (filtered ts) in
+      let b = oversized_any ts in
+      (λ w. b.1 (sym (any_filtered ts) ∙ a.0 w), λ w. a.1 (any_filtered ts ∙ b.0 w))
+
+  pub verdict : (xs : List Token) → tokens.Verdict (Oversized s xs) (scan xs)
+  verdict xs =
+      let a = oversized_any xs in
+      let b = indexed.detected idle probe tt xs in
+      tokens.transfer (Oversized s xs) (indexed.Issue idle probe tt xs)
+        ((λ w. b.1 (found xs ∙ a.0 w)), (λ w. a.1 (sym (found xs) ∙ b.0 w)))
+        (scan xs) (indexed.verdict idle probe tt xs)
+
+  pub complete : (ts : List Token) → tokens.Verdict (Invalid ts) (run ts)
+  complete ts = verdict (filtered ts)
+
+  abbrev pub FirstFiltered : List Token → ℕ → ℕ → Type 0
+  FirstFiltered ts = indexed.First idle probe tt (filtered ts)
+
+  pub first : (ts : List Token) (off : ℕ) → run ts ≡ Err (InvalidSyntax off) →
+      (i : ℕ) × FirstFiltered ts i off
+  first ts = indexed.first idle probe tt (filtered ts)
+
+  fails : (xs : List Token) (i : ℕ) (t : Token) → get_elem? xs i ≡ Some t →
+      Valid s xs i → TooLong s t → scan xs ≡ Err (InvalidSyntax t.range.start)
+  unfolding tokens.scan
+  fails [] _ _ seen _ _ = absurd (grind only seen)
+  fails (x ∷ xs) zero t seen _ hit = grind only (seen, (limit s t).1 hit)
+  fails (x ∷ xs) (suc i) t seen before hit =
+      let clear : ¬ (oversized s x ≡ true) = λ h. before 0 grind x refl ((limit s x).0 h) in
+      let rest : Valid s xs i = λ j bound u at_j. before (suc j) (grind only bound) u at_j in
+      grind only (clear, fails xs i t seen rest hit)
+
+  pub failure : (ts : List Token) (e : Error) → First s ts e → Err e ≡ run ts
+  failure ts e h = sym (filtered_result ts ∙ fails ts h.0 h.1 h.3 h.4 h.5 ∙ (grind only h.6))
+
+  pub success : (ts : List Token) → Valid s ts (length ts) → Ok tt ≡ run ts
+  success ts h = sym (filtered_result ts ∙ (verdict ts).0.0.1 ((valid s ts).0 h))
+
+  pub failure_at : (ts : List Token) (off : ℕ) → scan ts ≡ Err (InvalidSyntax off) →
+      First s ts (InvalidSyntax off)
+  failure_at ts off err =
+      let w = indexed.first idle probe tt ts off err in
+      let i = w.0 in
+      let allowed : Valid s ts i = λ j bound t seen hit.
+          absurd (grind only (w.1.2 j bound, seen, (limit s t).1 hit)) in
+      locate i w.1.0 allowed w.1.1 (get_elem? ts i) refl
+    where
+      locate : (i : ℕ) → i < length ts → Valid s ts i → indexed.at idle probe tt ts i ≡ Bad off →
+          (item : Option Token) → get_elem? ts i ≡ item → First s ts (InvalidSyntax off)
+      locate i bound before hit None seen = absurd (grind only (seen, hit))
+      locate i bound before hit (Some t) seen =
+          (i, t, bound, seen, before, (limit s t).0 (grind only (seen, hit)), grind only (seen, hit))
+
+  pub rejected : (ts : List Token) (e : Error) → run ts ≡ Err e →
+      First s ts e × First s (filtered ts) e
+  rejected ts e err =
+      let why = refusal (run ts) (complete ts).0.1 e err in
+      let syntax : run ts ≡ Err (InvalidSyntax why.0) = grind only (err, why.1) in
+      subst (λ u. First s ts u × First s (filtered ts) u) (sym why.1)
+        (failure_at ts why.0 (sym (filtered_result ts) ∙ syntax),
+         failure_at (filtered ts) why.0 syntax)

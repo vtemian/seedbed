@@ -21,6 +21,7 @@ from Rattle.seedbed_rust.crate.given use
 from Rattle.seedbed_rust.specs.Tokens use Run
 from Rattle.seedbed_rust.crate.given use check-spans-given
 from Rattle.seedbed_rust.specs.Tree use Prefix as TreePrefix
+from Rattle.seedbed_rust.specs.Tokens use Remaining
 
 abbrev pub ascii-scan_digits {𝓁} : ascii-scan_digits-given {𝓁, _}
 ascii-scan_digits = record {
@@ -53,6 +54,14 @@ abbrev pub name-contains {𝓁} : name-contains-given {𝓁, _}
 name-contains = record {
   loop-lo = λ now. now.lo ≤ now.hi × now.hi ≤ length now.ranges.now;
   loop-lo-measure = λ now. now.hi - now.lo;
+}
+
+abbrev pub check-placements {𝓁} : given.check-placements-given {𝓁, _}
+check-placements = record {
+  loop-i = λ now. now.i ≤ length now.nodes.now;
+  loop-i-measure = λ now. length now.nodes - now.i;
+  loop-stack = λ now. now.i < length now.nodes.now;
+  loop-stack-measure = λ now. length now.stack;
 }
 
 abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
@@ -140,27 +149,27 @@ lexer-tokenize = record {
 
 abbrev pub parser-impl-Parser-a-path {𝓁} : given.parser-impl-Parser-a-path-given {𝓁, _}
 parser-impl-Parser-a-path = record {
-  loop-self = λ now. now.self.old.depth ≡ now.args.self.old.depth;
+  loop-self = λ now. now.self.old.frame ≡ now.args.self.old.frame;
   loop-self-measure = λ now. 18446744073709551616 - now.self.end;
 }
 
 abbrev pub parser-impl-Parser-a-group-size : MutValue Parser → ℕ
-parser-impl-Parser-a-group-size p = 256 - p.old.depth
+parser-impl-Parser-a-group-size p = Remaining p.old.frame
 
 abbrev pub parser-impl-Parser-a-group {𝓁} : given.parser-impl-Parser-a-group-given {𝓁, _}
 parser-impl-Parser-a-group = record {
-  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self = λ now. now.outer ≡ now.args.self.old.frame × Remaining now.self.old.frame < Remaining now.outer;
   loop-self-measure = λ now. 18446744073709551616 - now.self.end;
 }
 
 abbrev pub parser-impl-Parser-a-use_tree-size : MutValue Parser → ℕ
-parser-impl-Parser-a-use_tree-size p = 256 - p.old.depth
+parser-impl-Parser-a-use_tree-size p = Remaining p.old.frame
 
 abbrev pub parser-impl-Parser-a-use_tree {𝓁} : given.parser-impl-Parser-a-use_tree-given {𝓁, _}
 parser-impl-Parser-a-use_tree = record {
-  loop-self = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self = λ now. now.outer ≡ now.args.self.old.frame × Remaining now.self.old.frame < Remaining now.outer;
   loop-self-measure = λ now. 18446744073709551616 - now.self.end;
-  loop-self-then-eat = λ now. now.args.self.old.depth < 256 × now.self.old.depth ≡ now.args.self.old.depth + 1;
+  loop-self-then-eat = λ now. now.outer ≡ now.args.self.old.frame × Remaining now.self.old.frame < Remaining now.outer;
   loop-self-then-eat-measure = λ now. 18446744073709551616 - now.self.end;
 }
 

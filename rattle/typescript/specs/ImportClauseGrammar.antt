@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use Bool, true, false, cond, eqb, Ok, Err, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.Names use Identifier
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.QualifiedGrammar use Head
+use Rattle.seedbed_typescript.specs.SpecifierGrammar as list
+
+abbrev pub Name : Parser → Parser → Step → Type 0
+Name a b (Ok _) = Identifier a.token.kind × b ≡ leaf (cond (eqb a.token.kind 81) 81 80) a
+Name a b (Err e) = ¬ (Identifier a.token.kind) × b ≡ a × e ≡ issue a.token 1003
+
+pub data Group (a : Parser) : Parser → Step → Type 0 where
+    named : {b : Parser} {r : Step} → ¬ (a.token.kind ≡ 42) → list.Match true a b r → Group a b r
+    missing : {p b : Parser} {e : Diagnostic} → Expected 42 a p (Ok tt) →
+        Expected 130 p b (Err e) → Group a b (Err e)
+    star : {p q x b : Parser} {r : Step} → Expected 42 a p (Ok tt) → Expected 130 p q (Ok tt) →
+        Head true 1003 q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 275 x ] → Group a b r
+
+abbrev pub Begin : Bool → Parser → Parser → Type 0
+Begin false a x = x ≡ a
+Begin true a x = (p : Parser) × Name a p (Ok tt) × Expected 28 p x (Ok tt)
+
+abbrev pub Bound : Bool → Parser → Parser → Type 0
+Bound def a b =
+    (def ≡ true × Name a b (Ok tt) × ¬ (b.token.kind ≡ 28)) ⊎
+    ((x : Parser) × Begin def a x × Group x b (Ok tt))
+
+pub data Match (m : Mark) (def : Bool) (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → def ≡ true → Name a b (Err e) → Match m def a b (Err e)
+    failed : {x b : Parser} {e : Diagnostic} → Begin def a x → Group x b (Err e) → Match m def a b (Err e)
+    source : {x b : Parser} {r : Step} → Bound def a x → Expected 161 (close m 274 x) b r → Match m def a b r

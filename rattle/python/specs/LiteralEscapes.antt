@@ -1,0 +1,69 @@
+from Rattle.seedbed_python.types use
+    token-Token as Token, check-Prefix as Prefix, check-Scan as Scan, String, Clean, Bad, InvalidSyntax
+from Rattle.seedbed_python.specs.CheckPrefix use prefix, read
+from Rattle.seedbed_python.specs.CheckResult use Checked, Out
+from Rattle.seedbed_python.specs.EscapeHex use byte, run
+from Rattle.seedbed_python.specs.EscapeRange use result, bad, scan
+from Rattle.seedbed_python.specs.EscapeWalk use report, done_at, exact
+from RattleGenerated.Prelude use
+    List, Bool, cond, eqb, leb, false, true, ℕ, refl, Ok, Err,
+    ◌+◌, ◌-◌, ◌≤◌, ◌≡◌, ◌&&◌, ◌⊎◌
+from std.List use [], ◌∷◌
+from std.Path use sym
+
+pub checked : (out : Scan) → Checked (bad out ≡ true) (report out)
+checked Clean = ((λ _ no. absurd (grind only no), λ _. refl), tt)
+checked (Bad i) = ((λ no. absurd (grind only no), λ no. absurd (no refl)), tt)
+
+abbrev pub stop : ℕ → ℕ → ℕ → ℕ
+stop end i q = cond (leb (i + q) end) (end - q) i
+
+mod _ (s : List ℕ) where
+  abbrev pub width : ℕ → ℕ → ℕ
+  width i end = cond (leb (i + 6) end && eqb (byte s (i + 1)) (byte s i) &&
+      eqb (byte s (i + 2)) (byte s i)) 3 1
+
+  pub widths : (i end : ℕ) → (width i end ≡ 1) ⊎ ((width i end ≡ 3) × i + 6 ≤ end)
+  widths i end = grind
+
+  pub empty : (i : ℕ) (bytes : Bool) → result s i bytes i ≡ Clean
+  empty i bytes = sym (exact s i bytes i Clean (done_at s i bytes i (grind)))
+
+  abbrev pub content : ℕ → Prefix → Scan
+  content end p =
+      let q = width p.quote_at end in
+      let i = p.quote_at + q in
+      cond p.raw Clean (result s (stop end i q) p.bytes i)
+
+  pub missing : (end : ℕ) (p : Prefix) → end ≤ p.quote_at → content end p ≡ Clean
+  missing end p past = grind only (past, empty (p.quote_at + 1) p.bytes)
+
+  abbrev pub inspect : Token → Scan
+  inspect t = content t.range.end (prefix s t.range.start t.range.end)
+
+  abbrev pub string_bad : Token → Bool
+  string_bad t = bad (inspect t)
+
+  abbrev pub check : Token → Out
+  check t = report (inspect t)
+
+  pub verdict : (t : Token) → Checked (string_bad t ≡ true) (check t)
+  verdict t = checked (inspect t)
+
+abbrev literal : ℕ → ℕ → Token
+literal i end = record { kind = String; range = record { start = i; end = end } }
+
+pub examples :
+    width [ 39, 39, 39 ] 0 5 ≡ 1 × width [ 39, 39, 39 ] 0 6 ≡ 3 ×
+    check [ 34, 92, 120, 71, 48, 34 ] (literal 0 6) ≡ Err (InvalidSyntax 1) ×
+    check [ 39, 39, 39, 92, 117, 39, 39, 39 ] (literal 0 8) ≡ Err (InvalidSyntax 3) ×
+    check [ 114, 39, 92, 117, 39 ] (literal 0 5) ≡ Ok tt ×
+    check [ 98, 39, 92, 117, 39 ] (literal 0 5) ≡ Ok tt ×
+    check [ 98, 39, 92, 120, 39 ] (literal 0 5) ≡ Err (InvalidSyntax 2) ×
+    check [ 32, 66, 82, 34, 92, 120, 34 ] (literal 1 7) ≡ Ok tt ×
+    check [ 32, 66, 34, 92, 120, 34 ] (literal 1 6) ≡ Err (InvalidSyntax 3) ×
+    check [ 39, 92, 120, 48, 65, 39 ] (literal 0 6) ≡ Ok tt ×
+    check [ 92, 120 ] (literal 0 4) ≡ Ok tt ×
+    check [ 32, 34 ] (literal 1 2) ≡ Ok tt × check [] (literal 4 2) ≡ Ok tt
+unfolding read scan run
+examples = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)

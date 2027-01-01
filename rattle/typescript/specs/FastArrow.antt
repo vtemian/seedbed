@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, false, length, refl, ◌<◌, ◌≡
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, Name
-from Rattle.seedbed_typescript.specs.Arrows use Candidate, Compound
+from Rattle.seedbed_typescript.specs.Arrows 256 use Candidate, Compound
 from Rattle.seedbed_typescript.specs.Ascii use lead
 from Rattle.seedbed_typescript.specs.Lexeme use Raw
 from Rattle.seedbed_typescript.specs.FastLook use Visible, direct

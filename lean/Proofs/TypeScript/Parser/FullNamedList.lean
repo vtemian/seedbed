@@ -108,7 +108,7 @@ theorem parse_named_imports_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .named_imports ctx q.pos.val) ⦄ := by
   rw [parse_named_imports]
   simpa only [reader.Input.run_plain] using
-    read_named_imports_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_named_imports_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_named_exports_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -117,6 +117,6 @@ theorem parse_named_exports_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .named_exports ctx q.pos.val) ⦄ := by
   rw [parse_named_exports]
   simpa only [reader.Input.run_plain] using
-    read_named_exports_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_named_exports_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named_list

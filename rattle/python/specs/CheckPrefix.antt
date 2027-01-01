@@ -1,0 +1,157 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use check-Prefix as Prefix
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, true, length, ℕ, refl,
+    ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌||◌, ◌⊎◌, ◌↔◌, inl, inr
+from native.List use get_or, get_or-eq_default
+from std.List use [], ◌∷◌
+from std.Path use ap, subst, sym
+
+abbrev pub quote : ℕ → Bool
+quote c = eqb c 39 || eqb c 34
+
+abbrev pub raw : ℕ → Bool
+raw c = eqb c 114 || eqb c 82
+
+abbrev pub bytes : ℕ → Bool
+bytes c = eqb c 98 || eqb c 66
+
+abbrev pub flags : ℕ → Bool → Bool → Prefix
+flags pos r b = record { quote_at = pos; raw = r; bytes = b }
+
+abbrev pub join : Bool → Bool → Prefix → Prefix
+join r b p = flags p.quote_at (r || p.raw) (b || p.bytes)
+
+mod _ (s : List ℕ) where
+  unfoldable pub read : ℕ → ℕ → Prefix
+  read zero i = flags i false false
+  read (suc n) i =
+      let c = get_or s i 0 in
+      cond (quote c) (flags i false false) (join (raw c) (bytes c) (read n (i + 1)))
+
+  abbrev pub prefix : ℕ → ℕ → Prefix
+  prefix i end = read (end - i) i
+
+  pub padded : (n i : ℕ) → length s ≤ i → read n i ≡ flags (i + n) false false
+  unfolding read
+  padded zero i outside = grind
+  padded (suc n) i outside =
+      let tail = padded n (i + 1) (grind only outside) in
+      grind only (tail, get_or-eq_default s 0 outside)
+
+  pub stop : (i end : ℕ) → end ≤ i → prefix i end ≡ flags i false false
+  unfolding read
+  stop i end h =
+      let count : end - i ≡ zero = grind only h in
+      ap (λ n. read n i) count
+
+  pub first : (i end : ℕ) → i < end →
+      prefix i end ≡ cond (quote (get_or s i 0)) (flags i false false)
+        (join (raw (get_or s i 0)) (bytes (get_or s i 0)) (prefix (i + 1) end))
+  unfolding read
+  first i end h =
+      let count : end - i ≡ suc (end - (i + 1)) = grind only h in
+      ap (λ n. read n i) count
+
+  abbrev pub Walk : ℕ → ℕ → ℕ → Bool → Bool → Type 0
+  Walk start end i r b = prefix start end ≡ join r b (prefix i end)
+
+  pub begin : (start end : ℕ) → Walk start end start false false
+  begin start end = grind
+
+  mod _ (start end i : ℕ) (r b : Bool) (h : Walk start end i r b) where
+    pub more : (j : ℕ) (nr nb : Bool) → i < end → quote (get_or s i 0) ≡ false →
+        ((i < length s → j ≡ i + 1) × (¬ (i < length s) → j ≡ end)) →
+        nr ≡ (r || raw (get_or s i 0)) → nb ≡ (b || bytes (get_or s i 0)) →
+        Walk start end j nr nb
+    more j nr nb before clear next ru bt =
+        let cases : (i < length s) ⊎ (length s ≤ i) = grind in
+        elim cases [
+          | inl inside ↦ grind only (h, first i end before, clear, next.0 inside, ru, bt)
+          | inr past ↦
+              let out = next.1 (grind only past) in
+              let short = padded (end - i) i past in
+              grind only (h, before, out, short, stop j end (grind only out),
+                get_or-eq_default s 0 past, ru, bt)
+        ]
+
+    pub done : (i < end → quote (get_or s i 0) ≡ true) → flags i r b ≡ prefix start end
+    done exit =
+        let cases : (i < end) ⊎ (end ≤ i) = grind in
+        elim cases [
+          | inl before ↦ grind only (h, first i end before, exit before)
+          | inr past ↦ grind only (h, stop i end past)
+        ]
+
+  abbrev pub Seen : (ℕ → Bool) → ℕ → ℕ → Type 0
+  Seen test lo hi = (j : ℕ) × lo ≤ j × j < hi × test (get_or s j 0) ≡ true
+
+  abbrev pub Flags : ℕ → ℕ → Prefix → Type 0
+  Flags i end p =
+      i ≤ p.quote_at × p.quote_at ≤ end ×
+      (p.quote_at < end → quote (get_or s p.quote_at 0) ≡ true) ×
+      ¬ Seen quote i p.quote_at ×
+      ((p.raw ≡ true) ↔ Seen raw i p.quote_at) ×
+      ((p.bytes ≡ true) ↔ Seen bytes i p.quote_at)
+
+  pub empty : (test : ℕ → Bool) (i : ℕ) → ¬ Seen test i i
+  empty test i w = absurd (grind only (w.1, w.2))
+
+  pub here : (i end : ℕ) → i ≤ end → (i < end → quote (get_or s i 0) ≡ true) →
+      Flags i end (flags i false false)
+  here i end room h = (grind, room, h, empty quote i,
+      (λ bad. absurd (grind only bad), λ w. absurd (empty raw i w)),
+      (λ bad. absurd (grind only bad), λ w. absurd (empty bytes i w)))
+
+  pub seen : (test : ℕ → Bool) (i hi : ℕ) (b : Bool) → i < hi →
+      ((b ≡ true) ↔ Seen test (i + 1) hi) →
+      (((test (get_or s i 0) || b) ≡ true) ↔ Seen test i hi)
+  seen test i hi b inside tail =
+      (λ h.
+         let split : (test (get_or s i 0) ≡ true) ⊎ (b ≡ true) = grind only h in
+         elim split [
+           | inl marked_here ↦ (i, grind, inside, marked_here)
+           | inr later ↦ let w = tail.0 later in (w.0, grind only w.1, w.2, w.3)
+         ],
+       λ w.
+         let split : (i ≡ w.0) ⊎ (i + 1 ≤ w.0) = grind only w.1 in
+         elim split [
+           | inl eq ↦ grind only (eq, w.3)
+           | inr later ↦ grind only (tail.1 (w.0, later, w.2, w.3))
+         ])
+
+  pub prepend : (i n : ℕ) (p : Prefix) → quote (get_or s i 0) ≡ false →
+      Flags (i + 1) (i + 1 + n) p →
+      Flags i (i + suc n) (join (raw (get_or s i 0)) (bytes (get_or s i 0)) p)
+  prepend i n p clear h = (grind only h.0, grind only h.1, λ lt. h.2 (grind only lt),
+      λ w. h.3 (w.0, grind only (w.1, w.3, clear), w.2, w.3),
+      seen raw i p.quote_at p.raw (grind only h.0) h.4,
+      seen bytes i p.quote_at p.bytes (grind only h.0) h.5)
+
+  pub describes : (n i : ℕ) → Flags i (i + n) (read n i)
+  unfolding read
+  describes zero i = here i (i + 0) (grind) (λ bad. absurd (grind only bad))
+  describes (suc n) i =
+      let c = get_or s i 0 in
+      let tail = read n (i + 1) in
+      let split : (quote c ≡ true) ⊎ (quote c ≡ false) = grind in
+      elim split [
+        | inl hit ↦
+            let eq : read (suc n) i ≡ flags i false false = grind only hit in
+            subst (Flags i (i + suc n)) (sym eq) (here i (i + suc n) (grind) (λ _. hit))
+        | inr miss ↦
+            let eq : read (suc n) i ≡ join (raw c) (bytes c) tail = grind only miss in
+            subst (Flags i (i + suc n)) (sym eq) (prepend i n tail miss (describes n (i + 1)))
+      ]
+
+  pub exact : (start end : ℕ) → Flags start (start + (end - start)) (prefix start end)
+  exact start end = describes (end - start) start
+
+pub examples :
+    prefix [ 45, 98, 39 ] 0 3 ≡ flags 2 false true ×
+    prefix [ 82, 66, 34, 114 ] 0 4 ≡ flags 2 true true ×
+    prefix [ 39, 114, 98 ] 0 3 ≡ flags 0 false false ×
+    prefix [ 114, 98 ] 0 5 ≡ flags 5 true true ×
+    prefix [ 98 ] 3 1 ≡ flags 3 false false
+unfolding read
+examples = (refl, refl, refl, refl, refl)

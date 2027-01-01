@@ -2,6 +2,8 @@ from RattleGenerated.Prelude use ℕ, true, Ok, Err, cond, eqb, refl, ◌↔◌,
 mod AssertionProduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, typed
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Subject, SubjectError, Asserted,
     Assertion, AssertionCalls, bad-subject, bare, bad-type, asserted
 from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
@@ -47,13 +49,47 @@ name {a} {p} =
         (d.0, intro, (subject {a = a} {q = d.0} intro).1 d.2,
             (emission {k = SubjectKind d.0} {a = d.0} {b = p}).1 d.3))
 
-pub data Meaning (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    invalid : {q b : Parser} {e : Diagnostic} → Intro a q → Bad q b e → Meaning m a b (Err e)
+pub data Form (child : Parser → Parser → Step → Type 0) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    invalid : {q b : Parser} {e : Diagnostic} → Intro a q → Bad q b e → Form child m a b (Err e)
     absent : {p b : Parser} → Name a p → ¬ (p.token.kind ≡ ts.isToken) →
-        b ≡ close m ts.predicateNode p → Meaning m a b (Ok tt)
+        b ≡ close m ts.predicateNode p → Form child m a b (Ok tt)
     present : {p x b : Parser} {r : Step} → Name a p → p.token.kind ≡ ts.isToken →
-        Parameter (next p) x r → b ≡ elim r [ | Ok _ ↦ close m ts.predicateNode x | Err _ ↦ x ] →
-        Meaning m a b r
+        child (next p) x r → b ≡ elim r [ | Ok _ ↦ close m ts.predicateNode x | Err _ ↦ x ] →
+        Form child m a b r
+
+abbrev pub Meaning : Mark → Parser → Parser → Step → Type 0
+Meaning = Form Parameter
+
+abbrev pub Match : Mark → Parser → Parser → Step → Type 0
+Match = Form Entry
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (invalid _ _) = empty
+calls (absent _ _ _) = empty
+calls (present {p} {x} {r = r} _ _ _ _) = one (typed true (next p) x r)
+
+pub extract : {m : Mark} {a b : Parser} {r : Step} → (d : Assertion m a b r) →
+    (h : Match m a b r) × calls h ≡ AssertionCalls d
+extract {a = a} {b} (bad-subject {q} d err) =
+    (invalid {q = q} ((emission {k = 131} {a = a}).0 d) ((bad {a = a} {q = q} {b = b} d).0 err), refl)
+extract (bare d n eq) = (absent (name.0 d) n eq, refl)
+extract {b = b} (bad-type {p} {x} d k u) =
+    let step = (advance {a = p} {b = x}).0 k.1 in
+    (present {p = p} {x = b} (name.0 d) k.0 (rw (← step) u) refl, rw step refl)
+extract (asserted {p} {x} {y} d k u eq) =
+    let step = (advance {a = p} {b = x}).0 k.1 in
+    (present {p = p} {x = y} (name.0 d) k.0 (rw (← step) u) eq, rw step refl)
+
+pub restore : {m : Mark} {a b : Parser} {r : Step} → (h : Match m a b r) →
+    (d : Assertion m a b r) × AssertionCalls d ≡ calls h
+restore {a = a} {b} (invalid {q} intro err) =
+    let d = (emission {k = 131} {a = a} {b = q}).1 intro in
+    (bad-subject d ((bad {a = a} {q = q} {b = b} d).1 err), refl)
+restore (absent d n eq) = (bare (name.1 d) n eq, refl)
+restore {r = Err _} (present {p} {x} d k u eq) =
+    rw eq (bad-type {x = next p} (name.1 d) (k, (advance {a = p}).1 refl) u, refl)
+restore {r = Ok _} (present {p} {x} d k u eq) =
+    (asserted {x = next p} {y = x} (name.1 d) (k, (advance {a = p}).1 refl) u eq, refl)
 
 pub forward : {m : Mark} {a b : Parser} {r : Step} → Execution m a b r → Meaning m a b r
 forward {a = a} {b} (bad-subject {q} d err, _) =

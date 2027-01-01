@@ -1,0 +1,102 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.ExpressionActions use seconds
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use Items, gather
+from Rattle.seedbed_python.specs.TargetActions use
+    actions, build, targets, tupleSeq, starred, store, starAtom, single, member, primary, delete, delAtom
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev series : ℕ → Node → Items → Tree Value → Tree Value
+series i n ns o = alt i (seq (snoc (snoc (snoc nil (val (node n))) (many ns)) o))
+abbrev named : ℕ → ℕ → Tree Value
+named i j = alt i (seq (snoc nil (tok j)))
+abbrev wrapped : ℕ → Tree Value → Tree Value
+wrapped i t = alt i (seq (snoc (snoc (snoc nil (tok 0)) t) (tok 2)))
+abbrev attr : Node → ℕ → Tree Value → Tree Value
+attr n i t = alt 0 (seq (snoc (snoc (snoc (snoc nil (val (node n))) (tok 1)) (tok i)) t))
+abbrev suffix : ℕ → Value → Tree Value → Tree Value
+suffix i v t = alt i (seq (snoc (snoc (snoc (snoc (snoc nil (val v)) (tok 3)) t) (tok 5)) empty))
+abbrev pass : ℕ → Value → Tree Value
+pass i v = alt i (seq (snoc nil (val v)))
+abbrev base : ℕ → Value → Tree Value
+base i v = alt i (seq (snoc (snoc nil (val v)) empty))
+
+mod _ (xs : List Token) (s : Span) where
+  pub commas : (n : Node) (ns : Items) (v : Value) →
+      build targets xs s (base 0 v) ≡ v ×
+      build targets xs s (series 1 n ns absent) ≡ node (ast.tuple (children (n ∷ seconds ns)) rt.tree-ExprContext.Store s) ×
+      build tupleSeq xs s (series 0 n ns (present (tok 3))) ≡ nodes (n ∷ seconds ns) ×
+      build tupleSeq xs s (alt 1 (seq (snoc (snoc nil (val (node n))) (tok 1)))) ≡ nodes [ n ]
+  commas _ _ _ = (refl, refl, refl, refl)
+
+  pub nested : (n : Node) (v : Value) →
+      build starred xs s (alt 0 (seq (snoc (snoc nil (tok 0)) (seq (snoc (snoc nil empty) (val (node n))))))) ≡
+          node (ast.starred n rt.tree-ExprContext.Store s) ×
+      build starred xs s (pass 1 v) ≡ v × build store xs s (pass 2 v) ≡ v × build single xs s (pass 0 v) ≡ v ×
+      build delete xs s (pass 2 v) ≡ v × build primary xs s (base 4 v) ≡ v
+  nested _ _ = (refl, refl, refl, refl, refl, refl)
+
+  pub atoms : (i : ℕ) (n : Node) (ns : List Node) →
+      build starAtom xs s (named 0 i) ≡ node (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) ×
+      build single xs s (named 1 i) ≡ node (ast.name rt.tree-ExprContext.Store (tokenSpan xs i)) ×
+      build delAtom xs s (named 0 i) ≡ node (ast.name rt.tree-ExprContext.Del (tokenSpan xs i)) ×
+      build single xs s (wrapped 2 (val (node n))) ≡ node n × build delAtom xs s (wrapped 1 (val (node n))) ≡ node n ×
+      build starAtom xs s (wrapped 1 (val (node n))) ≡ node n ×
+      build starAtom xs s (wrapped 2 absent) ≡ node (ast.tuple ast.nil rt.tree-ExprContext.Store s) ×
+      build starAtom xs s (wrapped 3 (present (val (nodes ns)))) ≡ node (ast.list (children ns) rt.tree-ExprContext.Store s) ×
+      build delAtom xs s (wrapped 2 (present (val (nodes ns)))) ≡ node (ast.tuple (children ns) rt.tree-ExprContext.Del s) ×
+      build delAtom xs s (wrapped 3 absent) ≡ node (ast.list ast.nil rt.tree-ExprContext.Del s)
+  atoms _ _ _ = (refl, refl, refl, refl, refl, refl, refl, refl, refl, refl)
+
+  pub accesses : (a b : Node) (i : ℕ) →
+      let dot = attr a i empty in
+      let sub = suffix 1 (node a) (val (node b)) in
+      build member xs s dot ≡ node (ast.attribute a (tokenSpan xs i) rt.tree-ExprContext.Store s) ×
+      build store xs s dot ≡ build member xs s dot ×
+      build delete xs s dot ≡ node (ast.attribute a (tokenSpan xs i) rt.tree-ExprContext.Del s) ×
+      build primary xs s sub ≡ node (ast.subscript a b rt.tree-ExprContext.Load s) ×
+      build member xs s sub ≡ node (ast.subscript a b rt.tree-ExprContext.Store s) ×
+      build store xs s sub ≡ build member xs s sub
+  accesses _ _ _ = (refl, refl, refl, refl, refl, refl)
+
+  pub calls : (a b : Node) (ps ks : List Node) →
+      build primary xs s (alt 2 (seq (snoc (snoc (snoc nil (val (node a))) (val (node b))) empty))) ≡
+          node (ast.call a (children [ b ]) ast.nil s) ×
+      build primary xs s (suffix 3 (node a) absent) ≡ node (ast.call a ast.nil ast.nil s) ×
+      build primary xs s (suffix 3 (node a) (present (val (ast.args ps ks)))) ≡
+          node (ast.call a (children ps) (children ks) s)
+  calls _ _ _ _ = (refl, refl, refl)
+
+  pub malformed : (n : Node) →
+      build store xs s (attr n 2 absent) ≡ ast.none × build member xs s (pass 2 (node n)) ≡ ast.none ×
+      build targets xs s (series 1 n nil empty) ≡ ast.none ×
+      build primary xs s (suffix 3 (node n) (present (val (nodes [])))) ≡ ast.none
+  malformed _ = (refl, refl, refl, refl)
+
+pub indexed : (xs : List Token) (next : Action Value) (a i : Node) →
+    let run = actions xs next in
+    let field = run py.r_t_primary 0 3 (attr a 2 empty) in
+    let t = suffix 1 field (val (node i)) in
+    let n = ast.attribute a (tokenSpan xs 2) rt.tree-ExprContext.Load (extra xs 0 3) in
+    run py.r_del_target 0 6 t ≡ node (ast.subscript n i rt.tree-ExprContext.Del (extra xs 0 6)) ×
+    run py.r_target_with_star_atom 0 6 t ≡ node (ast.subscript n i rt.tree-ExprContext.Store (extra xs 0 6))
+indexed _ _ _ _ = (refl, refl)
+
+pub singleton : (xs : List Token) (next : Action Value) →
+    let run = actions xs next in
+    let a = run py.r_star_atom 0 1 (named 0 0) in
+    let b = run py.r_target_with_star_atom 0 1 (pass 2 a) in
+    let v = run py.r_star_target 0 1 (pass 1 b) in
+    let n = ast.name rt.tree-ExprContext.Store (tokenSpan xs 0) in
+    run py.r_star_targets 0 1 (base 0 v) ≡ node n ×
+    run py.r_star_targets 0 2 (alt 1 (seq (snoc (snoc (snoc nil (val v)) (many nil)) (present (tok 1))))) ≡
+        node (ast.tuple (children [ n ]) rt.tree-ExprContext.Store (extra xs 0 2))
+unfolding gather
+singleton _ _ = (refl, refl)

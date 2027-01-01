@@ -21,125 +21,369 @@ set_option maxRecDepth 2048
 
 namespace seedbed_css
 
-/-- [seedbed_css::comment::pair_at]:
-    Source: 'crates/seedbed_css/src/comment.rs', lines 3:0-8:1 -/
-def comment.pair_at
-  (source : Slice Std.U8) (pos : Std.Usize) (a : Std.U8) (b : Std.U8) :
-  Result Bool
-  := do
-  let i := Slice.len source
-  if pos >= i
-  then ok false
-  else
-    let i1 := Slice.len source
-    let i2 ← i1 - pos
-    if i2 < 2#usize
-    then ok false
-    else
-      let i3 ← Slice.index_usize source pos
-      if i3 = a
-      then
-        let i4 ← pos + 1#usize
-        let i5 ← Slice.index_usize source i4
-        ok (i5 = b)
-      else ok false
-
-/-- [seedbed_css::comment::comment_end]: loop 0:
-    Source: 'crates/seedbed_css/src/comment.rs', lines 11:4-18:1 -/
+/-- [seedbed_css::body::children]: loop 0:
+    Source: 'crates/seedbed_css/src/body.rs', lines 4:4-11:1 -/
 @[rust_loop]
-def comment.comment_end_loop
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  let i := Slice.len source
-  if pos < i
+def body.children_loop
+  (rows : Slice row.Row) (lo : Std.Usize) (pos : Std.Usize) : Result Bool := do
+  if pos > lo
   then
-    let b ← comment.pair_at source pos 42#u8 47#u8
-    if b
-    then pos + 2#usize
-    else let pos1 ← pos + 1#usize
-         comment.comment_end_loop source pos1
-  else ok pos
+    let i ← pos - 1#usize
+    let r ← Slice.index_usize rows i
+    if r.first < lo
+    then ok false
+    else body.children_loop rows lo r.first
+  else ok true
 partial_fixpoint
 
-/-- [seedbed_css::comment::comment_end]:
-    Source: 'crates/seedbed_css/src/comment.rs', lines 10:0-18:1 -/
+/-- [seedbed_css::body::children]:
+    Source: 'crates/seedbed_css/src/body.rs', lines 3:0-11:1 -/
 @[reducible]
-def comment.comment_end
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  comment.comment_end_loop source pos
+def body.children
+  (rows : Slice row.Row) (lo : Std.Usize) (pos : Std.Usize) : Result Bool := do
+  body.children_loop rows lo pos
 
-/-- [seedbed_css::comment::comment_token]:
-    Source: 'crates/seedbed_css/src/comment.rs', lines 21:0-30:1
-    Visibility: public -/
-def comment.comment_token
-  (source : Slice Std.U8) (start : Std.Usize) :
-  Result (Option token.Token)
-  := do
-  let b ← comment.pair_at source start 47#u8 42#u8
-  if b
-  then
-    let i ← start + 2#usize
-    let i1 ← comment.comment_end source i
-    ok (some { kind := token.CssKind.Comment, start, stop := i1 })
-  else ok none
-
-/-- [seedbed_css::escape::whitespace]:
-    Source: 'crates/seedbed_css/src/escape.rs', lines 4:0-6:1 -/
-def escape.whitespace (c : Std.U32) : Result Bool := do
-  match c with
-  | 9#uscalar => ok true
-  | 10#uscalar => ok true
-  | 32#uscalar => ok true
-  | _ => ok false
-
-/-- [seedbed_css::escape::hex_digit]:
-    Source: 'crates/seedbed_css/src/escape.rs', lines 8:0-15:1 -/
-def escape.hex_digit (c : Std.U32) : Result (Option Std.U32) := do
-  if 48#u32 <= c
-  then
-    if c <= 57#u32
-    then let i ← c - 48#u32
-         ok (some i)
+/-- [seedbed_css::row::shape]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 37:0-51:1 -/
+def row.shape
+  (n : row.Row) (i : Std.Usize) (cursor : Std.Usize) : Result Bool := do
+  match n.kind with
+  | row.CssNodeKind.Leaf k =>
+    let b ←
+      match k with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok false
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok true
+    if b
+    then ok false
+    else if n.first = i
+         then ok (n.start < n.stop)
+         else ok false
+  | row.CssNodeKind.Branch k =>
+    let b ←
+      match k with
+      | row.CssBranch.Stylesheet => ok true
+      | row.CssBranch.AtRule => ok false
+      | row.CssBranch.QualifiedRule => ok false
+      | row.CssBranch.Block => ok false
+      | row.CssBranch.Declaration => ok false
+      | row.CssBranch.Value => ok false
+      | row.CssBranch.Important => ok false
+      | row.CssBranch.FunctionValue => ok false
+      | row.CssBranch.Parens => ok false
+      | row.CssBranch.Brackets => ok false
+      | row.CssBranch.Curly => ok false
+      | row.CssBranch.Invalid => ok false
+    if b
+    then ok false
     else
+      if n.stop != cursor
+      then ok false
+      else
+        if n.first = i
+        then
+          let b1 ←
+            match k with
+            | row.CssBranch.Stylesheet => ok false
+            | row.CssBranch.AtRule => ok false
+            | row.CssBranch.QualifiedRule => ok false
+            | row.CssBranch.Block => ok false
+            | row.CssBranch.Declaration => ok false
+            | row.CssBranch.Value => ok true
+            | row.CssBranch.Important => ok false
+            | row.CssBranch.FunctionValue => ok false
+            | row.CssBranch.Parens => ok false
+            | row.CssBranch.Brackets => ok false
+            | row.CssBranch.Curly => ok false
+            | row.CssBranch.Invalid => ok false
+          if b1
+          then ok (n.start > 0#usize)
+          else ok false
+        else ok (n.start < n.stop)
+
+/-- [seedbed_css::row::boundary]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 33:0-35:1 -/
+def row.boundary
+  (rows : Slice row.Row) (i : Std.Usize) : Result Std.Usize := do
+  if i = 0#usize
+  then ok 0#usize
+  else let i1 ← i - 1#usize
+       let r ← Slice.index_usize rows i1
+       ok r.stop
+
+/-- [seedbed_css::row::valid_body_row]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 54:0-63:1
+    Visibility: public -/
+def row.valid_body_row
+  (rows : Slice row.Row) (size : Std.Usize) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len rows
+  if i >= i1
+  then ok false
+  else
+    let n ← Slice.index_usize rows i
+    if n.first <= i
+    then
+      if n.stop <= size
+      then
+        let i2 ← row.boundary rows n.first
+        if n.start = i2
+        then let i3 ← row.boundary rows i
+             row.shape n i i3
+        else ok false
+      else ok false
+    else ok false
+
+/-- [seedbed_css::body::check_body]: loop 0:
+    Source: 'crates/seedbed_css/src/body.rs', lines 19:4-26:1
+    Visibility: public -/
+@[rust_loop]
+def body.check_body_loop
+  (rows : Slice row.Row) (size : Std.Usize) (stop : Std.Usize) (i : Std.Usize)
+  :
+  Result Bool
+  := do
+  if i < stop
+  then
+    let b ← row.valid_body_row rows size i
+    if b
+    then
+      let r ← Slice.index_usize rows i
+      let b1 ← body.children rows r.first i
+      if b1
+      then let i1 ← i + 1#usize
+           body.check_body_loop rows size stop i1
+      else ok false
+    else ok false
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_css::body::check_body]:
+    Source: 'crates/seedbed_css/src/body.rs', lines 14:0-26:1
+    Visibility: public -/
+def body.check_body
+  (rows : Slice row.Row) (size : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len rows
+  if stop > i
+  then ok false
+  else body.check_body_loop rows size stop 0#usize
+
+/-- [seedbed_css::priority::item_end]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 15:0-21:1 -/
+def priority.item_end
+  (tokens : Slice token.Token) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len tokens
+  if i >= i1
+  then ok true
+  else
+    let t ← Slice.index_usize tokens i
+    match t.kind with
+    | token.CssKind.Bom => ok false
+    | token.CssKind.Whitespace => ok false
+    | token.CssKind.Comment => ok false
+    | token.CssKind.Ident => ok false
+    | token.CssKind.Function => ok false
+    | token.CssKind.AtKeyword => ok false
+    | token.CssKind.Hash => ok false
+    | token.CssKind.IdHash => ok false
+    | token.CssKind.String => ok false
+    | token.CssKind.BadString => ok false
+    | token.CssKind.Url => ok false
+    | token.CssKind.BadUrl => ok false
+    | token.CssKind.Delim => ok false
+    | token.CssKind.Number => ok false
+    | token.CssKind.Percentage => ok false
+    | token.CssKind.Dimension => ok false
+    | token.CssKind.Cdo => ok false
+    | token.CssKind.Cdc => ok false
+    | token.CssKind.Colon => ok false
+    | token.CssKind.Semicolon => ok true
+    | token.CssKind.Comma => ok false
+    | token.CssKind.OpenParen => ok false
+    | token.CssKind.CloseParen => ok false
+    | token.CssKind.OpenBracket => ok false
+    | token.CssKind.CloseBracket => ok false
+    | token.CssKind.OpenBrace => ok false
+    | token.CssKind.CloseBrace => ok true
+    | token.CssKind.Eof => ok true
+
+/-- [seedbed_css::links::component_end]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 72:0-77:1
+    Visibility: public -/
+def links.component_end
+  (links : links.CssLinks) (i : Std.Usize) : Result Std.Usize := do
+  let i1 := alloc.vec.Vec.len links.slots
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        links.slots i
+    if i2 > i
+    then ok i2
+    else ok (alloc.vec.Vec.len links.slots)
+  else ok (alloc.vec.Vec.len links.slots)
+
+/-- [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}::eq]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31
+    Visibility: public -/
+def token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+  (self : token.CssKind) (other : token.CssKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [seedbed_css::head::kind_at]:
+    Source: 'crates/seedbed_css/src/head.rs', lines 22:0-24:1 -/
+def head.kind_at
+  (tokens : Slice token.Token) (i : Std.Usize) (k : token.CssKind) :
+  Result Bool
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let t ← Slice.index_usize tokens i
+    token.CssKind.Insts.CoreCmpPartialEqCssKind.eq t.kind k
+  else ok false
+
+/-- [seedbed_css::classify::first_brace]: loop 0:
+    Source: 'crates/seedbed_css/src/classify.rs', lines 6:4-17:1 -/
+@[rust_loop]
+def classify.first_brace_loop
+  (tokens : Slice token.Token) (table : links.CssLinks) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let b ← priority.item_end tokens i
+  if b
+  then ok none
+  else
+    let b1 ← head.kind_at tokens i token.CssKind.OpenBrace
+    if b1
+    then ok (some i)
+    else
+      let next ← links.component_end table i
+      if next <= i
+      then ok none
+      else classify.first_brace_loop tokens table next
+partial_fixpoint
+
+/-- [seedbed_css::classify::first_brace]:
+    Source: 'crates/seedbed_css/src/classify.rs', lines 5:0-17:1 -/
+@[reducible]
+def classify.first_brace
+  (tokens : Slice token.Token) (table : links.CssLinks) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  classify.first_brace_loop tokens table i
+
+/-- [seedbed_css::spelling::ascii_lower]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 4:0-6:1 -/
+def spelling.ascii_lower (c : Std.U32) : Result Std.U32 := do
+  let b ←
+    if 65#u32 <= c
+    then if c <= 90#u32
+         then ok true
+         else ok false
+    else ok false
+  if b
+  then c + 32#u32
+  else ok c
+
+/-- [seedbed_css::run::digit]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 12:0-14:1 -/
+def run.digit (c : Std.U32) : Result Bool := do
+  if 48#u32 <= c
+  then if c <= 57#u32
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_css::identifier::between]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 13:0-15:1 -/
+def identifier.between
+  (lo : Std.U32) (c : Std.U32) (hi : Std.U32) : Result Bool := do
+  if lo <= c
+  then ok (c <= hi)
+  else ok false
+
+/-- [seedbed_css::identifier::wide_start]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 17:0-31:1 -/
+def identifier.wide_start (c : Std.U32) : Result Bool := do
+  let b ← identifier.between 192#u32 c 214#u32
+  let b1 ← identifier.between 216#u32 c 246#u32
+  let b2 ← identifier.between 248#u32 c 893#u32
+  let b3 ← identifier.between 895#u32 c 8191#u32
+  let b4 ← identifier.between 8204#u32 c 8205#u32
+  let b5 ← identifier.between 8255#u32 c 8256#u32
+  let b6 ← identifier.between 8304#u32 c 8591#u32
+  let b7 ← identifier.between 11264#u32 c 12271#u32
+  let b8 ← identifier.between 12289#u32 c 55295#u32
+  let b9 ← identifier.between 63744#u32 c 64975#u32
+  let b10 ← identifier.between 65008#u32 c 65533#u32
+  let b11 ← identifier.between 65536#u32 c 1114111#u32
+  ok (((((((((((((c = 183#u32) || b) || b1) || b2) || b3) || b4) || b5) || b6)
+    || b7) || b8) || b9) || b10) || b11)
+
+/-- [seedbed_css::identifier::name_start]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 33:0-39:1 -/
+def identifier.name_start (c : Std.U32) : Result Bool := do
+  if c < 128#u32
+  then
+    match c with
+    | 95#uscalar => ok true
+    | _ =>
       if 65#u32 <= c
       then
-        if c <= 70#u32
-        then let i ← c - 55#u32
-             ok (some i)
+        if c <= 90#u32
+        then ok true
         else
           if 97#u32 <= c
-          then
-            if c <= 102#u32
-            then let i ← c - 87#u32
-                 ok (some i)
-            else ok none
-          else ok none
+          then if c <= 122#u32
+               then ok true
+               else ok false
+          else ok false
       else
         if 97#u32 <= c
-        then if c <= 102#u32
-             then let i ← c - 87#u32
-                  ok (some i)
-             else ok none
-        else ok none
-  else
-    if 65#u32 <= c
-    then
-      if c <= 70#u32
-      then let i ← c - 55#u32
-           ok (some i)
-      else
-        if 97#u32 <= c
-        then if c <= 102#u32
-             then let i ← c - 87#u32
-                  ok (some i)
-             else ok none
-        else ok none
-    else
-      if 97#u32 <= c
-      then if c <= 102#u32
-           then let i ← c - 87#u32
-                ok (some i)
-           else ok none
-      else ok none
+        then if c <= 122#u32
+             then ok true
+             else ok false
+        else ok false
+  else identifier.wide_start c
+
+/-- [seedbed_css::run::name_code]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 16:0-18:1 -/
+def run.name_code (c : Std.U32) : Result Bool := do
+  if c = 45#u32
+  then ok true
+  else let b ← run.digit c
+       if b
+       then ok true
+       else identifier.name_start c
 
 /-- [seedbed_css::input::normalize]:
     Source: 'crates/seedbed_css/src/input.rs', lines 90:0-96:1 -/
@@ -401,6 +645,84 @@ def identifier.peek
   | none => ok { value := 0#u32, next := pos }
   | some s => ok s
 
+/-- [seedbed_css::identifier::valid_escape]:
+    Source: 'crates/seedbed_css/src/identifier.rs', lines 41:0-43:1 -/
+def identifier.valid_escape
+  (source : Slice Std.U8) (first : input.Scalar) : Result Bool := do
+  if first.value = 92#u32
+  then let s ← identifier.peek source first.next
+       ok (s.value != 10#u32)
+  else ok false
+
+/-- [seedbed_css::escape::escape_value]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 31:0-37:1 -/
+def escape.escape_value (c : Std.U32) : Result Std.U32 := do
+  if c = 0#u32
+  then ok 65533#u32
+  else
+    if c > 1114111#u32
+    then ok 65533#u32
+    else
+      let b ←
+        if 55296#u32 <= c
+        then if c <= 57343#u32
+             then ok true
+             else ok false
+        else ok false
+      if b
+      then ok 65533#u32
+      else ok c
+
+/-- [seedbed_css::escape::hex_digit]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 8:0-15:1 -/
+def escape.hex_digit (c : Std.U32) : Result (Option Std.U32) := do
+  if 48#u32 <= c
+  then
+    if c <= 57#u32
+    then let i ← c - 48#u32
+         ok (some i)
+    else
+      if 65#u32 <= c
+      then
+        if c <= 70#u32
+        then let i ← c - 55#u32
+             ok (some i)
+        else
+          if 97#u32 <= c
+          then
+            if c <= 102#u32
+            then let i ← c - 87#u32
+                 ok (some i)
+            else ok none
+          else ok none
+      else
+        if 97#u32 <= c
+        then if c <= 102#u32
+             then let i ← c - 87#u32
+                  ok (some i)
+             else ok none
+        else ok none
+  else
+    if 65#u32 <= c
+    then
+      if c <= 70#u32
+      then let i ← c - 55#u32
+           ok (some i)
+      else
+        if 97#u32 <= c
+        then if c <= 102#u32
+             then let i ← c - 87#u32
+                  ok (some i)
+             else ok none
+        else ok none
+    else
+      if 97#u32 <= c
+      then if c <= 102#u32
+           then let i ← c - 87#u32
+                ok (some i)
+           else ok none
+      else ok none
+
 /-- [seedbed_css::escape::hex_tail]: loop 0:
     Source: 'crates/seedbed_css/src/escape.rs', lines 19:4-27:5 -/
 @[rust_loop]
@@ -432,24 +754,14 @@ def escape.hex_tail
   let (pos1, value1) ← escape.hex_tail_loop source pos value 5#usize
   ok { value := value1, next := pos1 }
 
-/-- [seedbed_css::escape::escape_value]:
-    Source: 'crates/seedbed_css/src/escape.rs', lines 31:0-37:1 -/
-def escape.escape_value (c : Std.U32) : Result Std.U32 := do
-  if c = 0#u32
-  then ok 65533#u32
-  else
-    if c > 1114111#u32
-    then ok 65533#u32
-    else
-      let b ←
-        if 55296#u32 <= c
-        then if c <= 57343#u32
-             then ok true
-             else ok false
-        else ok false
-      if b
-      then ok 65533#u32
-      else ok c
+/-- [seedbed_css::escape::whitespace]:
+    Source: 'crates/seedbed_css/src/escape.rs', lines 4:0-6:1 -/
+def escape.whitespace (c : Std.U32) : Result Bool := do
+  match c with
+  | 9#uscalar => ok true
+  | 10#uscalar => ok true
+  | 32#uscalar => ok true
+  | _ => ok false
 
 /-- [seedbed_css::escape::read_escaped]:
     Source: 'crates/seedbed_css/src/escape.rs', lines 40:0-61:1
@@ -472,66 +784,950 @@ def escape.read_escaped
     then ok { last with value := i }
     else ok { raw with value := i }
 
-/-- [seedbed_css::identifier::between]:
-    Source: 'crates/seedbed_css/src/identifier.rs', lines 13:0-15:1 -/
-def identifier.between
-  (lo : Std.U32) (c : Std.U32) (hi : Std.U32) : Result Bool := do
-  if lo <= c
-  then ok (c <= hi)
+/-- [seedbed_css::run::run_point]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 20:0-36:1 -/
+def run.run_point
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
+  Result (Option input.Scalar)
+  := do
+  let s ← identifier.peek source pos
+  match kind with
+  | run.CssRun.Name =>
+    let b ← run.name_code s.value
+    if b
+    then ok (some s)
+    else
+      let b1 ← identifier.valid_escape source s
+      if b1
+      then let s1 ← escape.read_escaped source s.next
+           ok (some s1)
+      else ok none
+  | run.CssRun.Digits =>
+    let accept ← run.digit s.value
+    if accept
+    then ok (some s)
+    else ok none
+  | run.CssRun.Spaces =>
+    let accept ← escape.whitespace s.value
+    if accept
+    then ok (some s)
+    else ok none
+
+/-- [seedbed_css::spelling::name_matches]: loop 0:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 11:4-25:1
+    Visibility: public -/
+@[rust_loop]
+def spelling.name_matches_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len lowercase
+  if i < i1
+  then
+    if pos >= stop
+    then ok false
+    else
+      let o ← run.run_point source pos run.CssRun.Name
+      match o with
+      | none => ok false
+      | some s =>
+        let i2 ← spelling.ascii_lower s.value
+        let i3 ← Slice.index_usize lowercase i
+        let i4 ← lift (core.convert.num.FromU32U8.from i3)
+        if i2 != i4
+        then ok false
+        else
+          let i5 ← i + 1#usize
+          spelling.name_matches_loop source s.next stop lowercase i5
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::spelling::name_matches]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 9:0-25:1
+    Visibility: public -/
+@[reducible]
+def spelling.name_matches
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) :
+  Result Bool
+  := do
+  spelling.name_matches_loop source pos stop lowercase 0#usize
+
+/-- [seedbed_css::priority::priority_word]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 27:0-29:1 -/
+def priority.priority_word
+  (source : Slice Std.U8) (t : token.Token) : Result Bool := do
+  let b ←
+    match t.kind with
+    | token.CssKind.Bom => ok false
+    | token.CssKind.Whitespace => ok false
+    | token.CssKind.Comment => ok false
+    | token.CssKind.Ident => ok true
+    | token.CssKind.Function => ok false
+    | token.CssKind.AtKeyword => ok false
+    | token.CssKind.Hash => ok false
+    | token.CssKind.IdHash => ok false
+    | token.CssKind.String => ok false
+    | token.CssKind.BadString => ok false
+    | token.CssKind.Url => ok false
+    | token.CssKind.BadUrl => ok false
+    | token.CssKind.Delim => ok false
+    | token.CssKind.Number => ok false
+    | token.CssKind.Percentage => ok false
+    | token.CssKind.Dimension => ok false
+    | token.CssKind.Cdo => ok false
+    | token.CssKind.Cdc => ok false
+    | token.CssKind.Colon => ok false
+    | token.CssKind.Semicolon => ok false
+    | token.CssKind.Comma => ok false
+    | token.CssKind.OpenParen => ok false
+    | token.CssKind.CloseParen => ok false
+    | token.CssKind.OpenBracket => ok false
+    | token.CssKind.CloseBracket => ok false
+    | token.CssKind.OpenBrace => ok false
+    | token.CssKind.CloseBrace => ok false
+    | token.CssKind.Eof => ok false
+  if b
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 9#usize [
+          105#u8, 109#u8, 112#u8, 111#u8, 114#u8, 116#u8, 97#u8, 110#u8, 116#u8
+          ]))
+    spelling.name_matches source t.start t.stop s
   else ok false
 
-/-- [seedbed_css::identifier::wide_start]:
-    Source: 'crates/seedbed_css/src/identifier.rs', lines 17:0-31:1 -/
-def identifier.wide_start (c : Std.U32) : Result Bool := do
-  let b ← identifier.between 192#u32 c 214#u32
-  let b1 ← identifier.between 216#u32 c 246#u32
-  let b2 ← identifier.between 248#u32 c 893#u32
-  let b3 ← identifier.between 895#u32 c 8191#u32
-  let b4 ← identifier.between 8204#u32 c 8205#u32
-  let b5 ← identifier.between 8255#u32 c 8256#u32
-  let b6 ← identifier.between 8304#u32 c 8591#u32
-  let b7 ← identifier.between 11264#u32 c 12271#u32
-  let b8 ← identifier.between 12289#u32 c 55295#u32
-  let b9 ← identifier.between 63744#u32 c 64975#u32
-  let b10 ← identifier.between 65008#u32 c 65533#u32
-  let b11 ← identifier.between 65536#u32 c 1114111#u32
-  ok (((((((((((((c = 183#u32) || b) || b1) || b2) || b3) || b4) || b5) || b6)
-    || b7) || b8) || b9) || b10) || b11)
+/-- [seedbed_css::priority::bang]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 23:0-25:1 -/
+def priority.bang (source : Slice Std.U8) (t : token.Token) : Result Bool := do
+  let b ←
+    match t.kind with
+    | token.CssKind.Bom => ok false
+    | token.CssKind.Whitespace => ok false
+    | token.CssKind.Comment => ok false
+    | token.CssKind.Ident => ok false
+    | token.CssKind.Function => ok false
+    | token.CssKind.AtKeyword => ok false
+    | token.CssKind.Hash => ok false
+    | token.CssKind.IdHash => ok false
+    | token.CssKind.String => ok false
+    | token.CssKind.BadString => ok false
+    | token.CssKind.Url => ok false
+    | token.CssKind.BadUrl => ok false
+    | token.CssKind.Delim => ok true
+    | token.CssKind.Number => ok false
+    | token.CssKind.Percentage => ok false
+    | token.CssKind.Dimension => ok false
+    | token.CssKind.Cdo => ok false
+    | token.CssKind.Cdc => ok false
+    | token.CssKind.Colon => ok false
+    | token.CssKind.Semicolon => ok false
+    | token.CssKind.Comma => ok false
+    | token.CssKind.OpenParen => ok false
+    | token.CssKind.CloseParen => ok false
+    | token.CssKind.OpenBracket => ok false
+    | token.CssKind.CloseBracket => ok false
+    | token.CssKind.OpenBrace => ok false
+    | token.CssKind.CloseBrace => ok false
+    | token.CssKind.Eof => ok false
+  if b
+  then let s ← identifier.peek source t.start
+       ok (s.value = 33#u32)
+  else ok false
 
-/-- [seedbed_css::identifier::name_start]:
-    Source: 'crates/seedbed_css/src/identifier.rs', lines 33:0-39:1 -/
-def identifier.name_start (c : Std.U32) : Result Bool := do
-  if c < 128#u32
+/-- [seedbed_css::priority::trivia]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 4:0-6:1 -/
+def priority.trivia (kind : token.CssKind) : Result Bool := do
+  match kind with
+  | token.CssKind.Bom => ok true
+  | token.CssKind.Whitespace => ok true
+  | token.CssKind.Comment => ok true
+  | token.CssKind.Ident => ok false
+  | token.CssKind.Function => ok false
+  | token.CssKind.AtKeyword => ok false
+  | token.CssKind.Hash => ok false
+  | token.CssKind.IdHash => ok false
+  | token.CssKind.String => ok false
+  | token.CssKind.BadString => ok false
+  | token.CssKind.Url => ok false
+  | token.CssKind.BadUrl => ok false
+  | token.CssKind.Delim => ok false
+  | token.CssKind.Number => ok false
+  | token.CssKind.Percentage => ok false
+  | token.CssKind.Dimension => ok false
+  | token.CssKind.Cdo => ok false
+  | token.CssKind.Cdc => ok false
+  | token.CssKind.Colon => ok false
+  | token.CssKind.Semicolon => ok false
+  | token.CssKind.Comma => ok false
+  | token.CssKind.OpenParen => ok false
+  | token.CssKind.CloseParen => ok false
+  | token.CssKind.OpenBracket => ok false
+  | token.CssKind.CloseBracket => ok false
+  | token.CssKind.OpenBrace => ok false
+  | token.CssKind.CloseBrace => ok false
+  | token.CssKind.Eof => ok false
+
+/-- [seedbed_css::priority::skip_trivia]: loop 0:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 9:4-11:5 -/
+@[rust_loop]
+def priority.skip_trivia_loop
+  (tokens : Slice token.Token) (i : Std.Usize) : Result Std.Usize := do
+  let i1 := Slice.len tokens
+  if i < i1
   then
-    match c with
-    | 95#uscalar => ok true
-    | _ =>
-      if 65#u32 <= c
+    let t ← Slice.index_usize tokens i
+    let b ← priority.trivia t.kind
+    if b
+    then let i2 ← i + 1#usize
+         priority.skip_trivia_loop tokens i2
+    else ok i
+  else ok i
+partial_fixpoint
+
+/-- [seedbed_css::priority::skip_trivia]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 8:0-13:1 -/
+@[reducible]
+def priority.skip_trivia
+  (tokens : Slice token.Token) (i : Std.Usize) : Result Std.Usize := do
+  priority.skip_trivia_loop tokens i
+
+/-- [seedbed_css::priority::is_important]:
+    Source: 'crates/seedbed_css/src/priority.rs', lines 32:0-40:1
+    Visibility: public -/
+def priority.is_important
+  (source : Slice Std.U8) (tokens : Slice token.Token) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len tokens
+  if i >= i1
+  then ok false
+  else
+    let t ← Slice.index_usize tokens i
+    let b ← priority.bang source t
+    if b
+    then
+      let i2 ← i + 1#usize
+      let word ← priority.skip_trivia tokens i2
+      let i3 := Slice.len tokens
+      if word < i3
       then
-        if c <= 90#u32
-        then ok true
-        else
-          if 97#u32 <= c
-          then if c <= 122#u32
-               then ok true
-               else ok false
-          else ok false
+        let t1 ← Slice.index_usize tokens word
+        let b1 ← priority.priority_word source t1
+        if b1
+        then
+          let i4 ← word + 1#usize
+          let i5 ← priority.skip_trivia tokens i4
+          priority.item_end tokens i5
+        else ok false
+      else ok false
+    else ok false
+
+/-- [seedbed_css::classify::ordinary_value]:
+    Source: 'crates/seedbed_css/src/classify.rs', lines 19:0-29:1 -/
+def classify.ordinary_value
+  (source : Slice Std.U8) (tokens : Slice token.Token) (table : links.CssLinks)
+  (start : Std.Usize) :
+  Result Bool
+  := do
+  let value ← priority.skip_trivia tokens start
+  let o ← classify.first_brace tokens table value
+  match o with
+  | none => ok true
+  | some i =>
+    if i != value
+    then ok false
+    else
+      let i1 ← links.component_end table i
+      let tail ← priority.skip_trivia tokens i1
+      let b ← priority.item_end tokens tail
+      if b
+      then ok true
+      else priority.is_important source tokens tail
+
+/-- [seedbed_css::head::hyphen_end]:
+    Source: 'crates/seedbed_css/src/head.rs', lines 5:0-10:1 -/
+def head.hyphen_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← run.run_point source pos run.CssRun.Name
+  match o with
+  | none => ok none
+  | some s => if s.value = 45#u32
+              then ok (some s.next)
+              else ok none
+
+/-- [seedbed_css::head::custom_prefix]:
+    Source: 'crates/seedbed_css/src/head.rs', lines 12:0-20:1 -/
+def head.custom_prefix
+  (source : Slice Std.U8) («name» : token.Token) : Result Bool := do
+  let o ← head.hyphen_end source «name».start
+  match o with
+  | none => ok false
+  | some next =>
+    let o1 ← head.hyphen_end source next
+    match o1 with
+    | none => ok false
+    | some stop => ok (stop <= «name».stop)
+
+/-- [seedbed_css::head::declaration_head]:
+    Source: 'crates/seedbed_css/src/head.rs', lines 27:0-40:1
+    Visibility: public -/
+def head.declaration_head
+  (source : Slice Std.U8) (tokens : Slice token.Token) (i : Std.Usize) :
+  Result (Option (Std.Usize × Bool))
+  := do
+  let i1 := Slice.len tokens
+  if i >= i1
+  then ok none
+  else
+    let «name» ← Slice.index_usize tokens i
+    let (ck, b) ←
+      match «name».kind with
+      | token.CssKind.Bom => ok (token.CssKind.Bom, false)
+      | token.CssKind.Whitespace => ok (token.CssKind.Whitespace, false)
+      | token.CssKind.Comment => ok (token.CssKind.Comment, false)
+      | token.CssKind.Ident => ok (token.CssKind.Ident, true)
+      | token.CssKind.Function => ok (token.CssKind.Function, false)
+      | token.CssKind.AtKeyword => ok (token.CssKind.AtKeyword, false)
+      | token.CssKind.Hash => ok (token.CssKind.Hash, false)
+      | token.CssKind.IdHash => ok (token.CssKind.IdHash, false)
+      | token.CssKind.String => ok (token.CssKind.String, false)
+      | token.CssKind.BadString => ok (token.CssKind.BadString, false)
+      | token.CssKind.Url => ok (token.CssKind.Url, false)
+      | token.CssKind.BadUrl => ok (token.CssKind.BadUrl, false)
+      | token.CssKind.Delim => ok (token.CssKind.Delim, false)
+      | token.CssKind.Number => ok (token.CssKind.Number, false)
+      | token.CssKind.Percentage => ok (token.CssKind.Percentage, false)
+      | token.CssKind.Dimension => ok (token.CssKind.Dimension, false)
+      | token.CssKind.Cdo => ok (token.CssKind.Cdo, false)
+      | token.CssKind.Cdc => ok (token.CssKind.Cdc, false)
+      | token.CssKind.Colon => ok (token.CssKind.Colon, false)
+      | token.CssKind.Semicolon => ok (token.CssKind.Semicolon, false)
+      | token.CssKind.Comma => ok (token.CssKind.Comma, false)
+      | token.CssKind.OpenParen => ok (token.CssKind.OpenParen, false)
+      | token.CssKind.CloseParen => ok (token.CssKind.CloseParen, false)
+      | token.CssKind.OpenBracket => ok (token.CssKind.OpenBracket, false)
+      | token.CssKind.CloseBracket => ok (token.CssKind.CloseBracket, false)
+      | token.CssKind.OpenBrace => ok (token.CssKind.OpenBrace, false)
+      | token.CssKind.CloseBrace => ok (token.CssKind.CloseBrace, false)
+      | token.CssKind.Eof => ok (token.CssKind.Eof, false)
+    if b
+    then
+      let i2 ← i + 1#usize
+      let colon ← priority.skip_trivia tokens i2
+      let b1 ← head.kind_at tokens colon token.CssKind.Colon
+      if b1
+      then
+        let b2 ← head.custom_prefix source { «name» with kind := ck }
+        ok (some (colon, b2))
+      else ok none
+    else ok none
+
+/-- [seedbed_css::classify::classify]:
+    Source: 'crates/seedbed_css/src/classify.rs', lines 32:0-56:1
+    Visibility: public -/
+def classify.classify
+  (source : Slice Std.U8) (tokens : Slice token.Token) (table : links.CssLinks)
+  (i : Std.Usize) (nested : Bool) :
+  Result row.CssBranch
+  := do
+  let b ← head.kind_at tokens i token.CssKind.AtKeyword
+  if b
+  then ok row.CssBranch.AtRule
+  else
+    let o ← head.declaration_head source tokens i
+    match o with
+    | none => ok row.CssBranch.QualifiedRule
+    | some p =>
+      let (colon, custom) := p
+      if custom
+      then
+        if nested
+        then ok row.CssBranch.Declaration
+        else ok row.CssBranch.Invalid
       else
-        if 97#u32 <= c
-        then if c <= 122#u32
+        if nested
+        then
+          let i1 ← colon + 1#usize
+          let b1 ← classify.ordinary_value source tokens table i1
+          if b1
+          then ok row.CssBranch.Declaration
+          else ok row.CssBranch.QualifiedRule
+        else ok row.CssBranch.QualifiedRule
+
+/-- [seedbed_css::comment::pair_at]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 3:0-8:1 -/
+def comment.pair_at
+  (source : Slice Std.U8) (pos : Std.Usize) (a : Std.U8) (b : Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos >= i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 < 2#usize
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      if i3 = a
+      then
+        let i4 ← pos + 1#usize
+        let i5 ← Slice.index_usize source i4
+        ok (i5 = b)
+      else ok false
+
+/-- [seedbed_css::comment::comment_end]: loop 0:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 11:4-18:1 -/
+@[rust_loop]
+def comment.comment_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← comment.pair_at source pos 42#u8 47#u8
+    if b
+    then pos + 2#usize
+    else let pos1 ← pos + 1#usize
+         comment.comment_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_css::comment::comment_end]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 10:0-18:1 -/
+@[reducible]
+def comment.comment_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  comment.comment_end_loop source pos
+
+/-- [seedbed_css::comment::comment_token]:
+    Source: 'crates/seedbed_css/src/comment.rs', lines 21:0-30:1
+    Visibility: public -/
+def comment.comment_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let b ← comment.pair_at source start 47#u8 42#u8
+  if b
+  then
+    let i ← start + 2#usize
+    let i1 ← comment.comment_end source i
+    ok (some { kind := token.CssKind.Comment, start, stop := i1 })
+  else ok none
+
+/-- [seedbed_css::dispatch::{impl core::clone::Clone for seedbed_css::dispatch::CssAction}::clone]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:9-4:14
+    Visibility: public -/
+def dispatch.CssAction.Insts.CoreCloneClone.clone
+  (self : dispatch.CssAction) : Result dispatch.CssAction := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::clone::Clone for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:9-4:14 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreCloneClone : core.clone.Clone
+  dispatch.CssAction := {
+  clone := dispatch.CssAction.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::marker::Copy for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:16-4:20 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreMarkerCopy : core.marker.Copy
+  dispatch.CssAction := {
+  cloneInst := dispatch.CssAction.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::dispatch::{impl core::cmp::PartialEq<seedbed_css::dispatch::CssAction> for seedbed_css::dispatch::CssAction}::eq]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:22-4:31
+    Visibility: public -/
+def dispatch.CssAction.Insts.CoreCmpPartialEqCssAction.eq
+  (self : dispatch.CssAction) (other : dispatch.CssAction) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::cmp::PartialEq<seedbed_css::dispatch::CssAction> for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:22-4:31 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreCmpPartialEqCssAction : core.cmp.PartialEq
+  dispatch.CssAction dispatch.CssAction := {
+  eq := dispatch.CssAction.Insts.CoreCmpPartialEqCssAction.eq
+}
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::marker::StructuralPartialEq for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:22-4:31 -/
+@[reducible]
+def dispatch.CssAction.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq dispatch.CssAction := {
+}
+
+/-- Trait implementation: [seedbed_css::dispatch::{impl core::cmp::Eq for seedbed_css::dispatch::CssAction}]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def dispatch.CssAction.Insts.CoreCmpEq : core.cmp.Eq dispatch.CssAction
+  := {
+  partialEqInst := dispatch.CssAction.Insts.CoreCmpPartialEqCssAction
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    dispatch.CssAction.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::dispatch::component_close]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 16:0-30:1 -/
+def dispatch.component_close
+  (top : row.CssBranch) : Result (Option token.CssKind) := do
+  match top with
+  | row.CssBranch.Stylesheet => ok none
+  | row.CssBranch.AtRule => ok none
+  | row.CssBranch.QualifiedRule => ok none
+  | row.CssBranch.Block => ok none
+  | row.CssBranch.Declaration => ok none
+  | row.CssBranch.Value => ok none
+  | row.CssBranch.Important => ok none
+  | row.CssBranch.FunctionValue => ok (some token.CssKind.CloseParen)
+  | row.CssBranch.Parens => ok (some token.CssKind.CloseParen)
+  | row.CssBranch.Brackets => ok (some token.CssKind.CloseBracket)
+  | row.CssBranch.Curly => ok (some token.CssKind.CloseBrace)
+  | row.CssBranch.Invalid => ok none
+
+/-- [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssBranch> for seedbed_css::row::CssBranch}::eq]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:22-3:31
+    Visibility: public -/
+def row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq
+  (self : row.CssBranch) (other : row.CssBranch) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [seedbed_css::dispatch::nested_body]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 32:0-37:1 -/
+def dispatch.nested_body
+  (top : row.CssBranch) (parent : row.CssBranch) : Result Bool := do
+  let b ←
+    match top with
+    | row.CssBranch.Stylesheet => ok false
+    | row.CssBranch.AtRule => ok false
+    | row.CssBranch.QualifiedRule => ok false
+    | row.CssBranch.Block => ok true
+    | row.CssBranch.Declaration => ok true
+    | row.CssBranch.Value => ok true
+    | row.CssBranch.Important => ok true
+    | row.CssBranch.FunctionValue => ok false
+    | row.CssBranch.Parens => ok false
+    | row.CssBranch.Brackets => ok false
+    | row.CssBranch.Curly => ok false
+    | row.CssBranch.Invalid => ok false
+  if b
+  then ok true
+  else
+    row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq parent row.CssBranch.Block
+
+/-- [seedbed_css::dispatch::action]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 40:0-73:1
+    Visibility: public -/
+def dispatch.action
+  (top : row.CssBranch) (parent : row.CssBranch) (kind : token.CssKind) :
+  Result dispatch.CssAction
+  := do
+  let o ← dispatch.component_close top
+  match o with
+  | none =>
+    let nested ← dispatch.nested_body top parent
+    let b ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind
+        token.CssKind.CloseBrace
+    let close_block ← if b
+                        then ok nested
+                        else ok false
+    let semi ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind
+        token.CssKind.Semicolon
+    let end_at_rule ←
+      if semi
+      then
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.AtRule
+      else ok false
+    let separator ← if semi
+                      then ok nested
+                      else ok false
+    let b1 ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Colon
+    let value ←
+      if b1
+      then
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.Declaration
+      else ok false
+    let b2 ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Delim
+    let candidate ←
+      if b2
+      then
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.Value
+      else ok false
+    let b3 ←
+      row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+        row.CssBranch.Stylesheet
+    let list ←
+      if b3
+      then ok true
+      else
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top
+          row.CssBranch.Block
+    let b4 ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Cdo
+    let marker ←
+      if b4
+      then ok true
+      else
+        token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind token.CssKind.Cdc
+    let start ←
+      if list
+      then
+        do
+        let b5 ← priority.trivia kind
+        if b5
+        then ok false
+        else if nested
+             then ok true
+             else ok (¬ marker)
+      else ok false
+    if close_block
+    then ok dispatch.CssAction.CloseBlock
+    else
+      if end_at_rule
+      then ok dispatch.CssAction.EndAtRule
+      else
+        if separator
+        then ok dispatch.CssAction.Separator
+        else
+          if value
+          then ok dispatch.CssAction.Value
+          else
+            if candidate
+            then ok dispatch.CssAction.Priority
+            else
+              if start
+              then ok dispatch.CssAction.Start
+              else ok dispatch.CssAction.Shift
+  | some close =>
+    let b ← token.CssKind.Insts.CoreCmpPartialEqCssKind.eq kind close
+    if b
+    then ok dispatch.CssAction.Close
+    else ok dispatch.CssAction.Shift
+
+/-- [seedbed_css::dispatch::open_group]:
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 76:0-116:1
+    Visibility: public -/
+def dispatch.open_group
+  (top : row.CssBranch) (kind : token.CssKind) :
+  Result (Option row.CssBranch)
+  := do
+  match kind with
+  | token.CssKind.Bom => ok none
+  | token.CssKind.Whitespace => ok none
+  | token.CssKind.Comment => ok none
+  | token.CssKind.Ident => ok none
+  | token.CssKind.Function => ok (some row.CssBranch.FunctionValue)
+  | token.CssKind.AtKeyword => ok none
+  | token.CssKind.Hash => ok none
+  | token.CssKind.IdHash => ok none
+  | token.CssKind.String => ok none
+  | token.CssKind.BadString => ok none
+  | token.CssKind.Url => ok none
+  | token.CssKind.BadUrl => ok none
+  | token.CssKind.Delim => ok none
+  | token.CssKind.Number => ok none
+  | token.CssKind.Percentage => ok none
+  | token.CssKind.Dimension => ok none
+  | token.CssKind.Cdo => ok none
+  | token.CssKind.Cdc => ok none
+  | token.CssKind.Colon => ok none
+  | token.CssKind.Semicolon => ok none
+  | token.CssKind.Comma => ok none
+  | token.CssKind.OpenParen => ok (some row.CssBranch.Parens)
+  | token.CssKind.CloseParen => ok none
+  | token.CssKind.OpenBracket => ok (some row.CssBranch.Brackets)
+  | token.CssKind.CloseBracket => ok none
+  | token.CssKind.OpenBrace =>
+    let b ←
+      match top with
+      | row.CssBranch.Stylesheet => ok false
+      | row.CssBranch.AtRule => ok true
+      | row.CssBranch.QualifiedRule => ok true
+      | row.CssBranch.Block => ok false
+      | row.CssBranch.Declaration => ok false
+      | row.CssBranch.Value => ok false
+      | row.CssBranch.Important => ok false
+      | row.CssBranch.FunctionValue => ok false
+      | row.CssBranch.Parens => ok false
+      | row.CssBranch.Brackets => ok false
+      | row.CssBranch.Curly => ok false
+      | row.CssBranch.Invalid => ok true
+    if b
+    then ok (some row.CssBranch.Block)
+    else ok (some row.CssBranch.Curly)
+  | token.CssKind.CloseBrace => ok none
+  | token.CssKind.Eof => ok none
+
+/-- [seedbed_css::file::eof_row]:
+    Source: 'crates/seedbed_css/src/file.rs', lines 4:0-9:1 -/
+def file.eof_row
+  (n : row.Row) (size : Std.Usize) (i : Std.Usize) : Result Bool := do
+  let b ←
+    match n.kind with
+    | row.CssNodeKind.Leaf ck =>
+      match ck with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok false
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok true
+    | row.CssNodeKind.Branch _ => ok false
+  if b
+  then
+    if n.start = size
+    then if n.stop = size
+         then ok (n.first = i)
+         else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_css::file::root_row]:
+    Source: 'crates/seedbed_css/src/file.rs', lines 11:0-16:1 -/
+def file.root_row (n : row.Row) (size : Std.Usize) : Result Bool := do
+  let b ←
+    match n.kind with
+    | row.CssNodeKind.Leaf _ => ok false
+    | row.CssNodeKind.Branch cb =>
+      match cb with
+      | row.CssBranch.Stylesheet => ok true
+      | row.CssBranch.AtRule => ok false
+      | row.CssBranch.QualifiedRule => ok false
+      | row.CssBranch.Block => ok false
+      | row.CssBranch.Declaration => ok false
+      | row.CssBranch.Value => ok false
+      | row.CssBranch.Important => ok false
+      | row.CssBranch.FunctionValue => ok false
+      | row.CssBranch.Parens => ok false
+      | row.CssBranch.Brackets => ok false
+      | row.CssBranch.Curly => ok false
+      | row.CssBranch.Invalid => ok false
+  if b
+  then
+    if n.start = 0#usize
+    then if n.stop = size
+         then ok (n.first = 0#usize)
+         else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_css::file::check]:
+    Source: 'crates/seedbed_css/src/file.rs', lines 19:0-28:1
+    Visibility: public -/
+def file.check (rows : Slice row.Row) (size : Std.Usize) : Result Bool := do
+  let i := Slice.len rows
+  if i < 2#usize
+  then ok false
+  else
+    let i1 := Slice.len rows
+    let i2 ← i1 - 2#usize
+    let b ← body.check_body rows size i2
+    if b
+    then
+      let i3 ← row.boundary rows i2
+      if i3 = size
+      then
+        let r ← Slice.index_usize rows i2
+        let b1 ← file.eof_row r size i2
+        if b1
+        then
+          let i4 ← i2 + 1#usize
+          let r1 ← Slice.index_usize rows i4
+          file.root_row r1 size
+        else ok false
+      else ok false
+    else ok false
+
+/-- [seedbed_css::url::forbidden_url]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 5:0-7:1 -/
+def url.forbidden_url (c : Std.U32) : Result Bool := do
+  if 1#u32 <= c
+  then
+    if c <= 8#u32
+    then ok true
+    else
+      match c with
+      | 11#uscalar => ok true
+      | 34#uscalar => ok true
+      | 39#uscalar => ok true
+      | 40#uscalar => ok true
+      | 92#uscalar => ok true
+      | 127#uscalar => ok true
+      | _ =>
+        if 14#u32 <= c
+        then if c <= 31#u32
              then ok true
              else ok false
         else ok false
-  else identifier.wide_start c
+  else
+    match c with
+    | 11#uscalar => ok true
+    | 34#uscalar => ok true
+    | 39#uscalar => ok true
+    | 40#uscalar => ok true
+    | 92#uscalar => ok true
+    | 127#uscalar => ok true
+    | _ =>
+      if 14#u32 <= c
+      then if c <= 31#u32
+           then ok true
+           else ok false
+      else ok false
 
-/-- [seedbed_css::identifier::valid_escape]:
-    Source: 'crates/seedbed_css/src/identifier.rs', lines 41:0-43:1 -/
-def identifier.valid_escape
-  (source : Slice Std.U8) (first : input.Scalar) : Result Bool := do
-  if first.value = 92#u32
-  then let s ← identifier.peek source first.next
-       ok (s.value != 10#u32)
-  else ok false
+/-- [seedbed_css::run::run_end]: loop 0:
+    Source: 'crates/seedbed_css/src/run.rs', lines 40:4-42:5
+    Visibility: public -/
+@[rust_loop]
+def run.run_end_loop
+  (kind : run.CssRun) (source : Slice Std.U8) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let o ← run.run_point source pos kind
+  match o with
+  | none => ok pos
+  | some s => run.run_end_loop kind source s.next
+partial_fixpoint
+
+/-- [seedbed_css::run::run_end]:
+    Source: 'crates/seedbed_css/src/run.rs', lines 39:0-44:1
+    Visibility: public -/
+@[reducible]
+def run.run_end
+  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
+  Result Std.Usize
+  := do
+  run.run_end_loop kind source pos
+
+/-- [seedbed_css::url::url_item]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 9:0-19:1 -/
+def url.url_item
+  (source : Slice Std.U8) (s : input.Scalar) : Result (Bool × Std.Usize) := do
+  let b ← escape.whitespace s.value
+  if b
+  then
+    let stop ← run.run_end source s.next run.CssRun.Spaces
+    let s1 ← identifier.peek source stop
+    if s1.value != 0#u32
+    then ok (s1.value != 41#u32, stop)
+    else ok (false, stop)
+  else
+    let b1 ← identifier.valid_escape source s
+    if b1
+    then let s1 ← escape.read_escaped source s.next
+         ok (false, s1.next)
+    else let b2 ← url.forbidden_url s.value
+         ok (b2, s.next)
+
+/-- [seedbed_css::url::url_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/url.rs', lines 23:4-35:1 -/
+@[rust_loop]
+def url.url_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (bad : Bool) :
+  Result (Bool × Std.Usize)
+  := do
+  let s ← identifier.peek source pos
+  if s.value = 0#u32
+  then ok (bad, pos)
+  else
+    if s.value = 41#u32
+    then ok (bad, s.next)
+    else
+      let (invalid, next) ← url.url_item source s
+      url.url_tail_loop source next (bad || invalid)
+partial_fixpoint
+
+/-- [seedbed_css::url::url_tail]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 21:0-35:1 -/
+@[reducible]
+def url.url_tail
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Bool × Std.Usize) := do
+  url.url_tail_loop source pos false
+
+/-- [seedbed_css::url::unquoted_url]:
+    Source: 'crates/seedbed_css/src/url.rs', lines 38:0-42:1
+    Visibility: public -/
+def url.unquoted_url
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (token.CssKind × Std.Usize)
+  := do
+  let (bad, stop) ← url.url_tail source pos
+  if bad
+  then ok (token.CssKind.BadUrl, stop)
+  else ok (token.CssKind.Url, stop)
+
+/-- [seedbed_css::quoted::is_quote]:
+    Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
+def quoted.is_quote (c : Std.U32) : Result Bool := do
+  match c with
+  | 34#uscalar => ok true
+  | 39#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_css::ident::url_form]: loop 0:
+    Source: 'crates/seedbed_css/src/ident.rs', lines 8:4-11:5 -/
+@[rust_loop]
+def ident.url_form_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (last : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  let o ← run.run_point source pos run.CssRun.Spaces
+  match o with
+  | none => ok (pos, last)
+  | some s => ident.url_form_loop source s.next pos
+partial_fixpoint
+
+/-- [seedbed_css::ident::url_form]:
+    Source: 'crates/seedbed_css/src/ident.rs', lines 6:0-21:1 -/
+def ident.url_form
+  (source : Slice Std.U8) (start : Std.Usize) (pos : Std.Usize) :
+  Result token.Token
+  := do
+  let (pos1, last) ← ident.url_form_loop source pos pos
+  let s ← identifier.peek source pos1
+  let b ← quoted.is_quote s.value
+  if b
+  then ok { kind := token.CssKind.Function, start, stop := last }
+  else
+    let (kind, stop) ← url.unquoted_url source pos1
+    ok { kind, start, stop }
 
 /-- [seedbed_css::identifier::initial]:
     Source: 'crates/seedbed_css/src/identifier.rs', lines 45:0-47:1 -/
@@ -556,6 +1752,30 @@ def identifier.starts_identifier
     else identifier.initial source second
   else identifier.initial source first
 
+/-- [seedbed_css::ident::ident_like]:
+    Source: 'crates/seedbed_css/src/ident.rs', lines 24:0-45:1
+    Visibility: public -/
+def ident.ident_like
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let b ← identifier.starts_identifier source start
+  if b
+  then
+    let stop ← run.run_end source start run.CssRun.Name
+    let s ← identifier.peek source stop
+    if s.value = 40#u32
+    then
+      let s1 ←
+        lift (Array.to_slice (Array.make 3#usize [ 117#u8, 114#u8, 108#u8 ]))
+      let b1 ← spelling.name_matches source start stop s1
+      if b1
+      then let t ← ident.url_form source start s.next
+           ok (some t)
+      else ok (some { kind := token.CssKind.Function, start, stop := s.next })
+    else ok (some { kind := token.CssKind.Ident, start, stop })
+  else ok none
+
 /-- [seedbed_css::input::{impl core::clone::Clone for seedbed_css::input::Scalar}::clone]:
     Source: 'crates/seedbed_css/src/input.rs', lines 1:9-1:14
     Visibility: public -/
@@ -576,6 +1796,104 @@ def input.Scalar.Insts.CoreCloneClone : core.clone.Clone input.Scalar := {
 def input.Scalar.Insts.CoreMarkerCopy : core.marker.Copy input.Scalar := {
   cloneInst := input.Scalar.Insts.CoreCloneClone
 }
+
+/-- [seedbed_css::links::close_for]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 8:0-38:1 -/
+def links.close_for
+  (kind : token.CssKind) : Result (Option token.CssKind) := do
+  match kind with
+  | token.CssKind.Bom => ok none
+  | token.CssKind.Whitespace => ok none
+  | token.CssKind.Comment => ok none
+  | token.CssKind.Ident => ok none
+  | token.CssKind.Function => ok (some token.CssKind.CloseParen)
+  | token.CssKind.AtKeyword => ok none
+  | token.CssKind.Hash => ok none
+  | token.CssKind.IdHash => ok none
+  | token.CssKind.String => ok none
+  | token.CssKind.BadString => ok none
+  | token.CssKind.Url => ok none
+  | token.CssKind.BadUrl => ok none
+  | token.CssKind.Delim => ok none
+  | token.CssKind.Number => ok none
+  | token.CssKind.Percentage => ok none
+  | token.CssKind.Dimension => ok none
+  | token.CssKind.Cdo => ok none
+  | token.CssKind.Cdc => ok none
+  | token.CssKind.Colon => ok none
+  | token.CssKind.Semicolon => ok none
+  | token.CssKind.Comma => ok none
+  | token.CssKind.OpenParen => ok (some token.CssKind.CloseParen)
+  | token.CssKind.CloseParen => ok none
+  | token.CssKind.OpenBracket => ok (some token.CssKind.CloseBracket)
+  | token.CssKind.CloseBracket => ok none
+  | token.CssKind.OpenBrace => ok (some token.CssKind.CloseBrace)
+  | token.CssKind.CloseBrace => ok none
+  | token.CssKind.Eof => ok none
+
+/-- [seedbed_css::links::closes]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 40:0-45:1 -/
+def links.closes
+  («open» : token.CssKind) (next : token.CssKind) : Result Bool := do
+  let o ← links.close_for «open»
+  match o with
+  | none => ok false
+  | some expected =>
+    token.CssKind.Insts.CoreCmpPartialEqCssKind.eq expected next
+
+/-- [seedbed_css::links::component_links]: loop 0:
+    Source: 'crates/seedbed_css/src/links.rs', lines 52:4-67:5
+    Visibility: public -/
+@[rust_loop]
+def links.component_links_loop
+  (tokens : Slice token.Token) (slots : alloc.vec.Vec Std.Usize)
+  (top : Std.Usize) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let t ← Slice.index_usize tokens i
+    let «end» ← i + 1#usize
+    let o ← links.close_for t.kind
+    let b := core.option.Option.is_some o
+    if b
+    then
+      let slots1 ← alloc.vec.Vec.push slots top
+      links.component_links_loop tokens slots1 i «end»
+    else
+      let (slots1, top1) ←
+        if top < i
+        then
+          do
+          let t1 ← Slice.index_usize tokens top
+          let b1 ← links.closes t1.kind t.kind
+          if b1
+          then
+            let parent ←
+              alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+                Std.Usize) slots top
+            let (_, index_mut_back) ←
+              alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+                Std.Usize) slots top
+            let slots2 := index_mut_back «end»
+            ok (slots2, parent)
+          else ok (slots, top)
+        else ok (slots, top)
+      let slots2 ← alloc.vec.Vec.push slots1 «end»
+      links.component_links_loop tokens slots2 top1 «end»
+  else ok slots
+partial_fixpoint
+
+/-- [seedbed_css::links::component_links]:
+    Source: 'crates/seedbed_css/src/links.rs', lines 48:0-69:1
+    Visibility: public -/
+def links.component_links
+  (tokens : Slice token.Token) : Result links.CssLinks := do
+  let top := Slice.len tokens
+  let slots ←
+    links.component_links_loop tokens (alloc.vec.Vec.new Std.Usize) top 0#usize
+  ok { slots }
 
 /-- [seedbed_css::marker::marker_token]:
     Source: 'crates/seedbed_css/src/marker.rs', lines 5:0-38:1
@@ -618,13 +1936,412 @@ def marker.marker_token
         else ok none
       else ok none
 
-/-- [seedbed_css::quoted::is_quote]:
-    Source: 'crates/seedbed_css/src/quoted.rs', lines 4:0-6:1 -/
-def quoted.is_quote (c : Std.U32) : Result Bool := do
+/-- [seedbed_css::number::after_sign]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 4:0-11:1 -/
+def number.after_sign
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let s ← identifier.peek source pos
+  let b ←
+    match s.value with
+    | 43#uscalar => ok true
+    | 45#uscalar => ok true
+    | _ => ok false
+  if b
+  then ok s.next
+  else ok pos
+
+/-- [seedbed_css::number::with_digits]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 13:0-16:1 -/
+def number.with_digits
+  (source : Slice Std.U8) (fallback : Std.Usize) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let stop ← run.run_end source pos run.CssRun.Digits
+  if pos < stop
+  then ok stop
+  else ok fallback
+
+/-- [seedbed_css::number::fraction_end]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 18:0-25:1 -/
+def number.fraction_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let s ← identifier.peek source pos
+  if s.value = 46#u32
+  then number.with_digits source pos s.next
+  else ok pos
+
+/-- [seedbed_css::number::exponent_end]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 27:0-34:1 -/
+def number.exponent_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let s ← identifier.peek source pos
+  let b ←
+    match s.value with
+    | 69#uscalar => ok true
+    | 101#uscalar => ok true
+    | _ => ok false
+  if b
+  then
+    let i ← number.after_sign source s.next
+    number.with_digits source pos i
+  else ok pos
+
+/-- [seedbed_css::number::number_end]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 37:0-46:1
+    Visibility: public -/
+def number.number_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let start ← number.after_sign source pos
+  let whole ← run.run_end source start run.CssRun.Digits
+  let stop ← number.fraction_end source whole
+  if start < stop
+  then let i ← number.exponent_end source stop
+       ok (some i)
+  else ok none
+
+/-- [seedbed_css::number::numeric_token]:
+    Source: 'crates/seedbed_css/src/number.rs', lines 49:0-73:1
+    Visibility: public -/
+def number.numeric_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let o ← number.number_end source start
+  match o with
+  | none => ok none
+  | some stop =>
+    let b ← identifier.starts_identifier source stop
+    if b
+    then
+      let i ← run.run_end source stop run.CssRun.Name
+      ok (some { kind := token.CssKind.Dimension, start, stop := i })
+    else
+      let s ← identifier.peek source stop
+      if s.value = 37#u32
+      then
+        ok (some { kind := token.CssKind.Percentage, start, stop := s.next })
+      else ok (some { kind := token.CssKind.Number, start, stop })
+
+/-- [seedbed_css::parser::{impl core::clone::Clone for seedbed_css::parser::CssMark}::clone]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 7:9-7:14
+    Visibility: public -/
+def parser.CssMark.Insts.CoreCloneClone.clone
+  (self : parser.CssMark) : Result parser.CssMark := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::parser::{impl core::clone::Clone for seedbed_css::parser::CssMark}]
+    Source: 'crates/seedbed_css/src/parser.rs', lines 7:9-7:14 -/
+@[reducible]
+def parser.CssMark.Insts.CoreCloneClone : core.clone.Clone parser.CssMark := {
+  clone := parser.CssMark.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::parser::{impl core::marker::Copy for seedbed_css::parser::CssMark}]
+    Source: 'crates/seedbed_css/src/parser.rs', lines 7:16-7:20 -/
+@[reducible]
+def parser.CssMark.Insts.CoreMarkerCopy : core.marker.Copy parser.CssMark := {
+  cloneInst := parser.CssMark.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::empty]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 21:4-27:5 -/
+def parser.CssBuild.empty : Result parser.CssBuild := do
+  ok
+    {
+      slots := (alloc.vec.Vec.new parser.CssMark),
+      depth := 0#usize,
+      rows := (alloc.vec.Vec.new row.Row)
+    }
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::at_depth]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 29:4-34:5 -/
+def parser.CssBuild.at_depth
+  (self : parser.CssBuild) (offset : Std.Usize) : Result row.CssBranch := do
+  if offset >= self.depth
+  then ok row.CssBranch.Stylesheet
+  else
+    let i ← self.depth - 1#usize
+    let i1 ← i - offset
+    let cm ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.CssMark) self.slots i1
+    ok cm.kind
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::begin_mark]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 36:4-48:5 -/
+def parser.CssBuild.begin_mark
+  (self : parser.CssBuild) (kind : row.CssBranch) (start : Std.Usize) :
+  Result parser.CssBuild
+  := do
+  let i := alloc.vec.Vec.len self.rows
+  let i1 := alloc.vec.Vec.len self.slots
+  let v ←
+    if self.depth < i1
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          parser.CssMark) self.slots self.depth
+      ok (index_mut_back { kind, start, first := i })
+    else
+      alloc.vec.Vec.push self.slots ({ kind, start, first := i } :
+        parser.CssMark)
+  let i2 ← self.depth + 1#usize
+  ok { self with slots := v, depth := i2 }
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::leaf]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 50:4-57:5 -/
+def parser.CssBuild.leaf
+  (self : parser.CssBuild) (t : token.Token) : Result parser.CssBuild := do
+  let i := alloc.vec.Vec.len self.rows
+  let v ←
+    alloc.vec.Vec.push self.rows
+      ({
+         kind := (row.CssNodeKind.Leaf t.kind),
+         start := t.start,
+         stop := t.stop,
+         first := i
+       } : row.Row)
+  ok { self with rows := v }
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::end_mark]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 59:4-76:5 -/
+def parser.CssBuild.end_mark
+  (self : parser.CssBuild) (stop : Std.Usize) (block : Bool) :
+  Result parser.CssBuild
+  := do
+  if self.depth = 0#usize
+  then ok self
+  else
+    let i ← self.depth - 1#usize
+    let mark ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.CssMark) self.slots i
+    let kind ←
+      if block
+      then ok mark.kind
+      else
+        do
+        let b ←
+          row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq mark.kind
+            row.CssBranch.QualifiedRule
+        if b
+        then ok row.CssBranch.Invalid
+        else ok mark.kind
+    let v ←
+      alloc.vec.Vec.push self.rows
+        ({
+           kind := (row.CssNodeKind.Branch kind),
+           start := mark.start,
+           stop,
+           first := mark.first
+         } : row.Row)
+    ok { self with depth := i, rows := v }
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::finish_item]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 78:4-94:5 -/
+def parser.CssBuild.finish_item
+  (self : parser.CssBuild) (stop : Std.Usize) : Result parser.CssBuild := do
+  let cb ← parser.CssBuild.at_depth self 0#usize
+  match cb with
+  | row.CssBranch.Stylesheet => ok self
+  | row.CssBranch.AtRule => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.QualifiedRule => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.Block => ok self
+  | row.CssBranch.Declaration => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.Value =>
+    let self1 ← parser.CssBuild.end_mark self stop false
+    parser.CssBuild.end_mark self1 stop false
+  | row.CssBranch.Important =>
+    let self1 ← parser.CssBuild.end_mark self stop false
+    parser.CssBuild.end_mark self1 stop false
+  | row.CssBranch.FunctionValue => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.Parens => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.Brackets => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.Curly => parser.CssBuild.end_mark self stop false
+  | row.CssBranch.Invalid => parser.CssBuild.end_mark self stop false
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::shift]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 96:4-101:5 -/
+def parser.CssBuild.shift
+  (self : parser.CssBuild) (t : token.Token) : Result parser.CssBuild := do
+  let cb ← parser.CssBuild.at_depth self 0#usize
+  let o ← dispatch.open_group cb t.kind
+  let self1 ←
+    match o with
+    | none => ok self
+    | some group => parser.CssBuild.begin_mark self group t.start
+  parser.CssBuild.leaf self1 t
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::act]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 103:4-139:5 -/
+def parser.CssBuild.act
+  (self : parser.CssBuild) (source : Slice Std.U8) (tokens : Slice token.Token)
+  (table : links.CssLinks) (i : Std.Usize) :
+  Result parser.CssBuild
+  := do
+  let t ← Slice.index_usize tokens i
+  let top ← parser.CssBuild.at_depth self 0#usize
+  let cb ← parser.CssBuild.at_depth self 1#usize
+  let ca ← dispatch.action top cb t.kind
+  match ca with
+  | dispatch.CssAction.Shift => parser.CssBuild.shift self t
+  | dispatch.CssAction.Close =>
+    let self1 ← parser.CssBuild.leaf self t
+    parser.CssBuild.end_mark self1 t.stop false
+  | dispatch.CssAction.CloseBlock =>
+    let self1 ← parser.CssBuild.finish_item self t.start
+    let self2 ← parser.CssBuild.leaf self1 t
+    let self3 ← parser.CssBuild.end_mark self2 t.stop false
+    parser.CssBuild.end_mark self3 t.stop true
+  | dispatch.CssAction.EndAtRule =>
+    let self1 ← parser.CssBuild.leaf self t
+    parser.CssBuild.end_mark self1 t.stop false
+  | dispatch.CssAction.Separator =>
+    let self1 ← parser.CssBuild.finish_item self t.start
+    parser.CssBuild.leaf self1 t
+  | dispatch.CssAction.Value =>
+    let self1 ← parser.CssBuild.leaf self t
+    parser.CssBuild.begin_mark self1 row.CssBranch.Value t.stop
+  | dispatch.CssAction.Priority =>
+    let b ← priority.is_important source tokens i
+    let self1 ←
+      if b
+      then
+        do
+        let self2 ← parser.CssBuild.end_mark self t.start false
+        parser.CssBuild.begin_mark self2 row.CssBranch.Important t.start
+      else ok self
+    parser.CssBuild.leaf self1 t
+  | dispatch.CssAction.Start =>
+    let b ←
+      row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top row.CssBranch.Block
+    let kind ← classify.classify source tokens table i b
+    let self1 ← parser.CssBuild.begin_mark self kind t.start
+    parser.CssBuild.shift self1 t
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::walk]: loop 0:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 143:8-150:5 -/
+@[rust_loop]
+def parser.CssBuild.walk_loop
+  (self : parser.CssBuild) (source : Slice Std.U8) (tokens : Slice token.Token)
+  (table : links.CssLinks) (i : Std.Usize) :
+  Result parser.CssBuild
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let t ← Slice.index_usize tokens i
+    let b ←
+      token.CssKind.Insts.CoreCmpPartialEqCssKind.eq t.kind token.CssKind.Eof
+    if b
+    then ok self
+    else
+      let self1 ← parser.CssBuild.act self source tokens table i
+      let i2 ← i + 1#usize
+      parser.CssBuild.walk_loop self1 source tokens table i2
+  else ok self
+partial_fixpoint
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::walk]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 141:4-150:5 -/
+@[reducible]
+def parser.CssBuild.walk
+  (self : parser.CssBuild) (source : Slice Std.U8) (tokens : Slice token.Token)
+  (table : links.CssLinks) :
+  Result parser.CssBuild
+  := do
+  parser.CssBuild.walk_loop self source tokens table 0#usize
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::drain]: loop 0:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 154:8-158:9 -/
+@[rust_loop]
+def parser.CssBuild.drain_loop
+  (self : parser.CssBuild) (size : Std.Usize) (block : Bool) :
+  Result ((alloc.vec.Vec parser.CssMark) × Std.Usize × (alloc.vec.Vec
+    row.Row))
+  := do
+  if self.depth > 0#usize
+  then
+    let top ← parser.CssBuild.at_depth self 0#usize
+    let self1 ← parser.CssBuild.end_mark self size block
+    let block1 ←
+      row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq top row.CssBranch.Block
+    parser.CssBuild.drain_loop self1 size block1
+  else ok (self.slots, self.depth, self.rows)
+partial_fixpoint
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::drain]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 152:4-159:5 -/
+def parser.CssBuild.drain
+  (self : parser.CssBuild) (size : Std.Usize) : Result parser.CssBuild := do
+  let (v, i, v1) ← parser.CssBuild.drain_loop self size false
+  ok { slots := v, depth := i, rows := v1 }
+
+/-- [seedbed_css::parser::{seedbed_css::parser::CssBuild}::trailer]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 161:4-173:5 -/
+def parser.CssBuild.trailer
+  (self : parser.CssBuild) (size : Std.Usize) : Result parser.CssBuild := do
+  let self1 ←
+    parser.CssBuild.leaf self
+      { kind := token.CssKind.Eof, start := size, stop := size }
+  let v ←
+    alloc.vec.Vec.push self1.rows
+      ({
+         kind := (row.CssNodeKind.Branch row.CssBranch.Stylesheet),
+         start := 0#usize,
+         stop := size,
+         first := 0#usize
+       } : row.Row)
+  ok { self1 with rows := v }
+
+/-- [seedbed_css::token::punctuation]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 44:0-57:1 -/
+def token.punctuation (c : Std.U32) : Result token.CssKind := do
   match c with
-  | 34#uscalar => ok true
-  | 39#uscalar => ok true
-  | _ => ok false
+  | 40#uscalar => ok token.CssKind.OpenParen
+  | 41#uscalar => ok token.CssKind.CloseParen
+  | 91#uscalar => ok token.CssKind.OpenBracket
+  | 93#uscalar => ok token.CssKind.CloseBracket
+  | 123#uscalar => ok token.CssKind.OpenBrace
+  | 125#uscalar => ok token.CssKind.CloseBrace
+  | 58#uscalar => ok token.CssKind.Colon
+  | 59#uscalar => ok token.CssKind.Semicolon
+  | 44#uscalar => ok token.CssKind.Comma
+  | _ => ok token.CssKind.Delim
+
+/-- [seedbed_css::token::fallback_token]:
+    Source: 'crates/seedbed_css/src/token.rs', lines 60:0-81:1
+    Visibility: public -/
+def token.fallback_token
+  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
+  let first ← identifier.peek source start
+  if first.value = 0#u32
+  then
+    let i := Slice.len source
+    let i1 := Slice.len source
+    ok { kind := token.CssKind.Eof, start := i, stop := i1 }
+  else
+    let b ← escape.whitespace first.value
+    if b
+    then
+      let i ← run.run_end source first.next run.CssRun.Spaces
+      ok { kind := token.CssKind.Whitespace, start, stop := i }
+    else
+      let ck ← token.punctuation first.value
+      ok { kind := ck, start, stop := first.next }
+
+/-- [seedbed_css::scan::numeric_lead]:
+    Source: 'crates/seedbed_css/src/scan.rs', lines 23:0-25:1 -/
+def scan.numeric_lead (c : Std.U32) : Result Bool := do
+  if c = 43#u32
+  then ok true
+  else
+    if c = 45#u32
+    then ok true
+    else if c = 46#u32
+         then ok true
+         else run.digit c
 
 /-- [seedbed_css::quoted::string_next]:
     Source: 'crates/seedbed_css/src/quoted.rs', lines 8:0-14:1 -/
@@ -680,6 +2397,280 @@ def quoted.string_token
     ok (some { kind, start, stop })
   else ok none
 
+/-- [seedbed_css::prefixed::prefixed_token]:
+    Source: 'crates/seedbed_css/src/prefixed.rs', lines 5:0-25:1
+    Visibility: public -/
+def prefixed.prefixed_token
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Option token.Token)
+  := do
+  let first ← identifier.peek source start
+  if first.value = 35#u32
+  then
+    let stop ← run.run_end source first.next run.CssRun.Name
+    if first.next < stop
+    then
+      let b ← identifier.starts_identifier source first.next
+      if b
+      then ok (some { kind := token.CssKind.IdHash, start, stop })
+      else ok (some { kind := token.CssKind.Hash, start, stop })
+    else ok none
+  else
+    if first.value = 64#u32
+    then
+      let b ← identifier.starts_identifier source first.next
+      if b
+      then
+        let i ← run.run_end source first.next run.CssRun.Name
+        ok (some { kind := token.CssKind.AtKeyword, start, stop := i })
+      else ok none
+    else ok none
+
+/-- [seedbed_css::scan::special_token]:
+    Source: 'crates/seedbed_css/src/scan.rs', lines 9:0-21:1 -/
+def scan.special_token
+  (source : Slice Std.U8) (start : Std.Usize) (c : Std.U32) :
+  Result (Option token.Token)
+  := do
+  if c = 47#u32
+  then comment.comment_token source start
+  else
+    let b ← quoted.is_quote c
+    if b
+    then quoted.string_token source start
+    else
+      if c = 35#u32
+      then prefixed.prefixed_token source start
+      else
+        if c = 64#u32
+        then prefixed.prefixed_token source start
+        else
+          if c = 45#u32
+          then marker.marker_token source start
+          else
+            if c = 60#u32
+            then marker.marker_token source start
+            else
+              if c = 65279#u32
+              then marker.marker_token source start
+              else ok none
+
+/-- [seedbed_css::scan::scan]:
+    Source: 'crates/seedbed_css/src/scan.rs', lines 28:0-42:1
+    Visibility: public -/
+def scan.scan
+  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
+  let s ← identifier.peek source start
+  let o ← scan.special_token source start s.value
+  match o with
+  | none =>
+    let b ← scan.numeric_lead s.value
+    if b
+    then
+      let o1 ← number.numeric_token source start
+      match o1 with
+      | none =>
+        let o2 ← ident.ident_like source start
+        match o2 with
+        | none => token.fallback_token source start
+        | some t => ok t
+      | some t => ok t
+    else
+      let o1 ← ident.ident_like source start
+      match o1 with
+      | none => token.fallback_token source start
+      | some t => ok t
+  | some t => ok t
+
+/-- [seedbed_css::tokenize::tokenize]: loop 0:
+    Source: 'crates/seedbed_css/src/tokenize.rs', lines 8:4-15:5
+    Visibility: public -/
+@[rust_loop]
+def tokenize.tokenize_loop
+  (source : Slice Std.U8) (tokens : alloc.vec.Vec token.Token)
+  (pos : Std.Usize) :
+  Result (alloc.vec.Vec token.Token)
+  := do
+  let token ← scan.scan source pos
+  let tokens1 ← alloc.vec.Vec.push tokens token
+  let i := Slice.len source
+  if pos >= i
+  then ok tokens1
+  else tokenize.tokenize_loop source tokens1 token.stop
+partial_fixpoint
+
+/-- [seedbed_css::tokenize::tokenize]:
+    Source: 'crates/seedbed_css/src/tokenize.rs', lines 5:0-16:1
+    Visibility: public -/
+@[reducible]
+def tokenize.tokenize
+  (source : Slice Std.U8) : Result (alloc.vec.Vec token.Token) := do
+  tokenize.tokenize_loop source (alloc.vec.Vec.new token.Token) 0#usize
+
+/-- [seedbed_css::parser::parse]:
+    Source: 'crates/seedbed_css/src/parser.rs', lines 177:0-187:1
+    Visibility: public -/
+def parser.parse (source : Slice Std.U8) : Result (alloc.vec.Vec row.Row) := do
+  let state ← parser.CssBuild.empty
+  let tokens ← tokenize.tokenize source
+  let s := alloc.vec.Vec.deref tokens
+  let table ← links.component_links s
+  let s1 := alloc.vec.Vec.deref tokens
+  let state1 ← parser.CssBuild.walk state source s1 table
+  let i := Slice.len source
+  let state2 ← parser.CssBuild.drain state1 i
+  let i1 := Slice.len source
+  let state3 ← parser.CssBuild.trailer state2 i1
+  ok state3.rows
+
+/-- [seedbed_css::row::{impl core::clone::Clone for seedbed_css::row::CssBranch}::clone]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:9-3:14
+    Visibility: public -/
+def row.CssBranch.Insts.CoreCloneClone.clone
+  (self : row.CssBranch) : Result row.CssBranch := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::row::{impl core::clone::Clone for seedbed_css::row::CssBranch}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:9-3:14 -/
+@[reducible]
+def row.CssBranch.Insts.CoreCloneClone : core.clone.Clone row.CssBranch := {
+  clone := row.CssBranch.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::marker::Copy for seedbed_css::row::CssBranch}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:16-3:20 -/
+@[reducible]
+def row.CssBranch.Insts.CoreMarkerCopy : core.marker.Copy row.CssBranch := {
+  cloneInst := row.CssBranch.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssBranch> for seedbed_css::row::CssBranch}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:22-3:31 -/
+@[reducible]
+def row.CssBranch.Insts.CoreCmpPartialEqCssBranch : core.cmp.PartialEq
+  row.CssBranch row.CssBranch := {
+  eq := row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::marker::StructuralPartialEq for seedbed_css::row::CssBranch}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:22-3:31 -/
+@[reducible]
+def row.CssBranch.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq row.CssBranch := {
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::cmp::Eq for seedbed_css::row::CssBranch}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 3:33-3:35 -/
+@[reducible]
+impl_def row.CssBranch.Insts.CoreCmpEq : core.cmp.Eq row.CssBranch := {
+  partialEqInst := row.CssBranch.Insts.CoreCmpPartialEqCssBranch
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    row.CssBranch.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::row::{impl core::clone::Clone for seedbed_css::row::CssNodeKind}::clone]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:9-19:14
+    Visibility: public -/
+def row.CssNodeKind.Insts.CoreCloneClone.clone
+  (self : row.CssNodeKind) : Result row.CssNodeKind := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::row::{impl core::clone::Clone for seedbed_css::row::CssNodeKind}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:9-19:14 -/
+@[reducible]
+def row.CssNodeKind.Insts.CoreCloneClone : core.clone.Clone row.CssNodeKind
+  := {
+  clone := row.CssNodeKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::marker::Copy for seedbed_css::row::CssNodeKind}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:16-19:20 -/
+@[reducible]
+def row.CssNodeKind.Insts.CoreMarkerCopy : core.marker.Copy row.CssNodeKind
+  := {
+  cloneInst := row.CssNodeKind.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}]
+    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
+@[reducible]
+def token.CssKind.Insts.CoreCmpPartialEqCssKind : core.cmp.PartialEq
+  token.CssKind token.CssKind := {
+  eq := token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
+}
+
+/-- [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssNodeKind> for seedbed_css::row::CssNodeKind}::eq]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:22-19:31
+    Visibility: public -/
+def row.CssNodeKind.Insts.CoreCmpPartialEqCssNodeKind.eq
+  (self : row.CssNodeKind) (other : row.CssNodeKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | row.CssNodeKind.Leaf __self_0 =>
+      match other with
+      | row.CssNodeKind.Leaf __arg1_0 =>
+        token.CssKind.Insts.CoreCmpPartialEqCssKind.eq __self_0 __arg1_0
+      | row.CssNodeKind.Branch _ => fail panic
+    | row.CssNodeKind.Branch __self_0 =>
+      match other with
+      | row.CssNodeKind.Leaf _ => fail panic
+      | row.CssNodeKind.Branch __arg1_0 =>
+        row.CssBranch.Insts.CoreCmpPartialEqCssBranch.eq __self_0 __arg1_0
+  else ok false
+
+/-- Trait implementation: [seedbed_css::row::{impl core::cmp::PartialEq<seedbed_css::row::CssNodeKind> for seedbed_css::row::CssNodeKind}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:22-19:31 -/
+@[reducible]
+def row.CssNodeKind.Insts.CoreCmpPartialEqCssNodeKind : core.cmp.PartialEq
+  row.CssNodeKind row.CssNodeKind := {
+  eq := row.CssNodeKind.Insts.CoreCmpPartialEqCssNodeKind.eq
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::marker::StructuralPartialEq for seedbed_css::row::CssNodeKind}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:22-19:31 -/
+@[reducible]
+def row.CssNodeKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq row.CssNodeKind := {
+}
+
+/-- [seedbed_css::row::{impl core::cmp::Eq for seedbed_css::row::CssNodeKind}::assert_fields_are_eq]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:33-19:35
+    Visibility: public -/
+def row.CssNodeKind.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : row.CssNodeKind) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [seedbed_css::row::{impl core::cmp::Eq for seedbed_css::row::CssNodeKind}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 19:33-19:35 -/
+@[reducible]
+def row.CssNodeKind.Insts.CoreCmpEq : core.cmp.Eq row.CssNodeKind := {
+  partialEqInst := row.CssNodeKind.Insts.CoreCmpPartialEqCssNodeKind
+  assert_fields_are_eq := row.CssNodeKind.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [seedbed_css::row::{impl core::clone::Clone for seedbed_css::row::Row}::clone]:
+    Source: 'crates/seedbed_css/src/row.rs', lines 25:9-25:14
+    Visibility: public -/
+def row.Row.Insts.CoreCloneClone.clone (self : row.Row) : Result row.Row := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::row::{impl core::clone::Clone for seedbed_css::row::Row}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 25:9-25:14 -/
+@[reducible]
+def row.Row.Insts.CoreCloneClone : core.clone.Clone row.Row := {
+  clone := row.Row.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::row::{impl core::marker::Copy for seedbed_css::row::Row}]
+    Source: 'crates/seedbed_css/src/row.rs', lines 25:16-25:20 -/
+@[reducible]
+def row.Row.Insts.CoreMarkerCopy : core.marker.Copy row.Row := {
+  cloneInst := row.Row.Insts.CoreCloneClone
+}
+
 /-- [seedbed_css::run::{impl core::clone::Clone for seedbed_css::run::CssRun}::clone]:
     Source: 'crates/seedbed_css/src/run.rs', lines 5:9-5:14
     Visibility: public -/
@@ -701,77 +2692,268 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
-/-- [seedbed_css::run::digit]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 12:0-14:1 -/
-def run.digit (c : Std.U32) : Result Bool := do
-  if 48#u32 <= c
-  then if c <= 57#u32
-       then ok true
-       else ok false
-  else ok false
-
-/-- [seedbed_css::run::name_code]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 16:0-18:1 -/
-def run.name_code (c : Std.U32) : Result Bool := do
-  if c = 45#u32
-  then ok true
-  else let b ← run.digit c
-       if b
-       then ok true
-       else identifier.name_start c
-
-/-- [seedbed_css::run::run_point]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 20:0-36:1 -/
-def run.run_point
-  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
-  Result (Option input.Scalar)
-  := do
-  let s ← identifier.peek source pos
-  match kind with
-  | run.CssRun.Name =>
-    let b ← run.name_code s.value
-    if b
-    then ok (some s)
-    else
-      let b1 ← identifier.valid_escape source s
-      if b1
-      then let s1 ← escape.read_escaped source s.next
-           ok (some s1)
-      else ok none
-  | run.CssRun.Digits =>
-    let accept ← run.digit s.value
-    if accept
-    then ok (some s)
-    else ok none
-  | run.CssRun.Spaces =>
-    let accept ← escape.whitespace s.value
-    if accept
-    then ok (some s)
-    else ok none
-
-/-- [seedbed_css::run::run_end]: loop 0:
-    Source: 'crates/seedbed_css/src/run.rs', lines 40:4-42:5
+/-- [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14
     Visibility: public -/
-@[rust_loop]
-def run.run_end_loop
-  (kind : run.CssRun) (source : Slice Std.U8) (pos : Std.Usize) :
-  Result Std.Usize
+def selectors.pseudos.CssPseudo.Insts.CoreCloneClone.clone
+  (self : selectors.pseudos.CssPseudo) :
+  Result selectors.pseudos.CssPseudo
   := do
-  let o ← run.run_point source pos kind
-  match o with
-  | none => ok pos
-  | some s => run.run_end_loop kind source s.next
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::clone::Clone for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:9-1:14 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreCloneClone : core.clone.Clone
+  selectors.pseudos.CssPseudo := {
+  clone := selectors.pseudos.CssPseudo.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::marker::Copy for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:16-1:20 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.pseudos.CssPseudo := {
+  cloneInst := selectors.pseudos.CssPseudo.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::pseudos::{impl core::cmp::PartialEq<seedbed_css::selectors::pseudos::CssPseudo> for seedbed_css::selectors::pseudos::CssPseudo}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:22-1:31
+    Visibility: public -/
+def selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo.eq
+  (self : selectors.pseudos.CssPseudo) (other : selectors.pseudos.CssPseudo) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::cmp::PartialEq<seedbed_css::selectors::pseudos::CssPseudo> for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:22-1:31 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo :
+  core.cmp.PartialEq selectors.pseudos.CssPseudo selectors.pseudos.CssPseudo
+  := {
+  eq := selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo.eq
+}
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:22-1:31 -/
+@[reducible]
+def selectors.pseudos.CssPseudo.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.pseudos.CssPseudo := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::pseudos::{impl core::cmp::Eq for seedbed_css::selectors::pseudos::CssPseudo}]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 1:33-1:35 -/
+@[reducible]
+impl_def selectors.pseudos.CssPseudo.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.pseudos.CssPseudo := {
+  partialEqInst := selectors.pseudos.CssPseudo.Insts.CoreCmpPartialEqCssPseudo
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.pseudos.CssPseudo.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::pseudos::PSEUDOS]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 24:0-102:2 -/
+@[global_simps, irreducible]
+def selectors.pseudos.PSEUDOS
+  : Array (Std.U128 × selectors.pseudos.CssPseudo) 77#usize :=
+  Array.make 77#usize [
+    (1331#u128, selectors.pseudos.CssPseudo.Forgiving), (37170#u128,
+    selectors.pseudos.CssPseudo.Direction), (41011#u128,
+    selectors.pseudos.CssPseudo.Relational), (47604#u128,
+    selectors.pseudos.CssPseudo.Negation), (1443271#u128,
+    selectors.pseudos.CssPseudo.Language), (1451467#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1556654#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1654260#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (34820274#u128,
+    selectors.pseudos.CssPseudo.Generated), (39240345#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (40341171#u128,
+    selectors.pseudos.CssPseudo.Action), (42457266#u128,
+    selectors.pseudos.CssPseudo.Action), (47681580#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (47894692#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (53591557#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (56668452#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (57939525#u128,
+    selectors.pseudos.CssPseudo.Forgiving), (1111107269#u128,
+    selectors.pseudos.CssPseudo.Action), (1146306117#u128,
+    selectors.pseudos.CssPseudo.Generated), (1511599282#u128,
+    selectors.pseudos.CssPseudo.Marker), (1612369060#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1629657400#u128,
+    selectors.pseudos.CssPseudo.Punctuation), (1733499192#u128,
+    selectors.pseudos.CssPseudo.Punctuation), (1746476212#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (37854751908#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (38305076692#u128,
+    selectors.pseudos.CssPseudo.Current), (38828823956#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (38829078692#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (40199336100#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44516290852#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (51944138183#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (54934218183#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (55433375908#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (58304286884#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1149743015371#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1157106967948#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1247252918436#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1423800580325#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1632768604204#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1723948386468#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (38111599470023#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44297500269844#u128,
+    selectors.pseudos.CssPseudo.Highlight), (51273322997124#u128,
+    selectors.pseudos.CssPseudo.NthChild), (55148588546457#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (56259948193262#u128,
+    selectors.pseudos.CssPseudo.Element), (58758647622820#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1347541291902405#u128,
+    selectors.pseudos.CssPseudo.FirstLine), (1360521726596270#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1549886196819332#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1669497814787460#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1764754842003077#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1885853590794532#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (43121321331402116#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (52503895557694981#u128,
+    selectors.pseudos.CssPseudo.NthType), (54466616237625522#u128,
+    selectors.pseudos.CssPseudo.Element), (57598538586658580#u128,
+    selectors.pseudos.CssPseudo.SearchText), (58602017295832852#u128,
+    selectors.pseudos.CssPseudo.Element), (1379882282904080562#u128,
+    selectors.pseudos.CssPseudo.FirstLetter), (1386112081800601902#u128,
+    selectors.pseudos.CssPseudo.Action), (1587083478351635973#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1709565775150999045#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1717701567234226405#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1746850960028188846#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1931114063461396772#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44156233056164406789#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (44355586616544496005#u128,
+    selectors.pseudos.CssPseudo.Action), (45614054670096484850#u128,
+    selectors.pseudos.CssPseudo.Element), (47778886550438741637#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (62812457340618517668#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1720447539235857376644#u128,
+    selectors.pseudos.CssPseudo.NthChild), (1900208726972688845298#u128,
+    selectors.pseudos.CssPseudo.Element), (42708870821659145803220#u128,
+    selectors.pseudos.CssPseudo.Backed), (1236266607328487351199116#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1761738280177530762323461#u128,
+    selectors.pseudos.CssPseudo.NthType), (58483083866096045441433326#u128,
+    selectors.pseudos.CssPseudo.Ordinary), (1867928135628919528448742981#u128,
+    selectors.pseudos.CssPseudo.Ordinary),
+    (1516946842898148462407076958702#u128, selectors.pseudos.CssPseudo.Backed)
+    ]
+
+/-- [seedbed_css::selectors::extend]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 9:0-18:1 -/
+def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
+  if key = 0#u128
+  then ok 0#u128
+  else
+    let i ← 1#u128 <<< 123#i32
+    if key >= i
+    then ok 0#u128
+    else
+      match c with
+      | 45#uscalar => 32#u128 * key
+      | _ =>
+        if 97#u32 <= c
+        then
+          if c <= 122#u32
+          then
+            let i1 ← 32#u128 * key
+            let i2 ← c - 96#u32
+            let i3 ← lift (core.convert.num.FromU128U32.from i2)
+            i1 + i3
+          else ok 0#u128
+        else ok 0#u128
+
+/-- [seedbed_css::selectors::name_key]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 22:4-33:1 -/
+@[rust_loop]
+def selectors.name_key_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
+  :
+  Result Std.U128
+  := do
+  if pos < stop
+  then
+    let o ← run.run_point source pos run.CssRun.Name
+    match o with
+    | none => ok 0#u128
+    | some s =>
+      let i ← spelling.ascii_lower s.value
+      let key1 ← selectors.extend key i
+      if key1 = 0#u128
+      then ok 0#u128
+      else selectors.name_key_loop source s.next stop key1
+  else if pos = stop
+       then ok key
+       else ok 0#u128
 partial_fixpoint
 
-/-- [seedbed_css::run::run_end]:
-    Source: 'crates/seedbed_css/src/run.rs', lines 39:0-44:1
-    Visibility: public -/
+/-- [seedbed_css::selectors::name_key]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 20:0-33:1 -/
 @[reducible]
-def run.run_end
-  (source : Slice Std.U8) (pos : Std.Usize) (kind : run.CssRun) :
-  Result Std.Usize
+def selectors.name_key
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Std.U128
   := do
-  run.run_end_loop kind source pos
+  selectors.name_key_loop source pos stop 1#u128
+
+/-- [seedbed_css::selectors::lookup]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 38:4-51:1 -/
+@[rust_loop]
+def selectors.lookup_loop
+  (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
+  (low : Std.Usize) (high : Std.Usize) :
+  Result (Option selectors.pseudos.CssPseudo)
+  := do
+  if low < high
+  then
+    let i ← high - low
+    let i1 ← i / 2#usize
+    let mid ← low + i1
+    let p ← Slice.index_usize table mid
+    let (word, _) := p
+    let (_, role) := p
+    if word = key
+    then ok (some role)
+    else
+      if key < word
+      then selectors.lookup_loop table key low mid
+      else let low1 ← mid + 1#usize
+           selectors.lookup_loop table key low1 high
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_css::selectors::lookup]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 35:0-51:1 -/
+def selectors.lookup
+  (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
+  Result (Option selectors.pseudos.CssPseudo)
+  := do
+  let high := Slice.len table
+  selectors.lookup_loop table key 0#usize high
+
+/-- [seedbed_css::selectors::pseudo_role]:
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 54:0-56:1
+    Visibility: public -/
+def selectors.pseudo_role
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result (Option selectors.pseudos.CssPseudo)
+  := do
+  let s ← lift (Array.to_slice selectors.pseudos.PSEUDOS)
+  let i ← selectors.name_key source start stop
+  selectors.lookup s i
+
+/-- [seedbed_css::stylesheet::parse_checked]:
+    Source: 'crates/seedbed_css/src/stylesheet.rs', lines 5:0-12:1
+    Visibility: public -/
+def stylesheet.parse_checked
+  (source : Slice Std.U8) : Result (Option (alloc.vec.Vec row.Row)) := do
+  let rows ← parser.parse source
+  let s := alloc.vec.Vec.deref rows
+  let i := Slice.len source
+  let b ← file.check s i
+  if b
+  then ok (some rows)
+  else ok none
 
 /-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::CssKind}::clone]:
     Source: 'crates/seedbed_css/src/token.rs', lines 5:9-5:14
@@ -794,23 +2976,6 @@ def token.CssKind.Insts.CoreMarkerCopy : core.marker.Copy token.CssKind := {
   cloneInst := token.CssKind.Insts.CoreCloneClone
 }
 
-/-- [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}::eq]:
-    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31
-    Visibility: public -/
-def token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
-  (self : token.CssKind) (other : token.CssKind) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
-
-/-- Trait implementation: [seedbed_css::token::{impl core::cmp::PartialEq<seedbed_css::token::CssKind> for seedbed_css::token::CssKind}]
-    Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
-@[reducible]
-def token.CssKind.Insts.CoreCmpPartialEqCssKind : core.cmp.PartialEq
-  token.CssKind token.CssKind := {
-  eq := token.CssKind.Insts.CoreCmpPartialEqCssKind.eq
-}
-
 /-- Trait implementation: [seedbed_css::token::{impl core::marker::StructuralPartialEq for seedbed_css::token::CssKind}]
     Source: 'crates/seedbed_css/src/token.rs', lines 5:22-5:31 -/
 @[reducible]
@@ -821,8 +2986,10 @@ def token.CssKind.Insts.CoreMarkerStructuralPartialEq :
 /-- Trait implementation: [seedbed_css::token::{impl core::cmp::Eq for seedbed_css::token::CssKind}]
     Source: 'crates/seedbed_css/src/token.rs', lines 5:33-5:35 -/
 @[reducible]
-def token.CssKind.Insts.CoreCmpEq : core.cmp.Eq token.CssKind := {
+impl_def token.CssKind.Insts.CoreCmpEq : core.cmp.Eq token.CssKind := {
   partialEqInst := token.CssKind.Insts.CoreCmpPartialEqCssKind
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    token.CssKind.Insts.CoreCmpEq
 }
 
 /-- [seedbed_css::token::{impl core::clone::Clone for seedbed_css::token::Token}::clone]:
@@ -845,41 +3012,5 @@ def token.Token.Insts.CoreCloneClone : core.clone.Clone token.Token := {
 def token.Token.Insts.CoreMarkerCopy : core.marker.Copy token.Token := {
   cloneInst := token.Token.Insts.CoreCloneClone
 }
-
-/-- [seedbed_css::token::punctuation]:
-    Source: 'crates/seedbed_css/src/token.rs', lines 44:0-57:1 -/
-def token.punctuation (c : Std.U32) : Result token.CssKind := do
-  match c with
-  | 40#uscalar => ok token.CssKind.OpenParen
-  | 41#uscalar => ok token.CssKind.CloseParen
-  | 91#uscalar => ok token.CssKind.OpenBracket
-  | 93#uscalar => ok token.CssKind.CloseBracket
-  | 123#uscalar => ok token.CssKind.OpenBrace
-  | 125#uscalar => ok token.CssKind.CloseBrace
-  | 58#uscalar => ok token.CssKind.Colon
-  | 59#uscalar => ok token.CssKind.Semicolon
-  | 44#uscalar => ok token.CssKind.Comma
-  | _ => ok token.CssKind.Delim
-
-/-- [seedbed_css::token::fallback_token]:
-    Source: 'crates/seedbed_css/src/token.rs', lines 60:0-81:1
-    Visibility: public -/
-def token.fallback_token
-  (source : Slice Std.U8) (start : Std.Usize) : Result token.Token := do
-  let first ← identifier.peek source start
-  if first.value = 0#u32
-  then
-    let i := Slice.len source
-    let i1 := Slice.len source
-    ok { kind := token.CssKind.Eof, start := i, stop := i1 }
-  else
-    let b ← escape.whitespace first.value
-    if b
-    then
-      let i ← run.run_end source first.next run.CssRun.Spaces
-      ok { kind := token.CssKind.Whitespace, start, stop := i }
-    else
-      let ck ← token.punctuation first.value
-      ok { kind := ck, start, stop := first.next }
 
 end seedbed_css

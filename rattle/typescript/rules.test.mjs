@@ -222,6 +222,42 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Assignment', '')), /Unlisted grammar clause parse_expr grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Chain', '')), /Unlisted grammar clause parse_chain grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Left', '')), /Unlisted grammar clause parse_left grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.JsxElement', '')), /Unlisted grammar clause parse_jsx grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=SpecifierResult.One', '')), /Unlisted grammar clause parse_specifier grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=SpecifierResult.List', '')), /Unlisted grammar clause parse_specifiers grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=QualifiedResult.Exact', '')), /Unlisted grammar clause entity_name grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ImportClauseCorrespondence.Bindings', '')), /Unlisted grammar clause import_bindings grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ImportClauseCorrespondence.Clause', '')), /Unlisted grammar clause import_clause grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=AliasResult.Result', '')), /Unlisted grammar clause parse_alias grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Import', '')), /Unlisted grammar clause parse_import grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ExportBindingCorrespondence.Bindings', '')), /Unlisted grammar clause export_bindings grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Export', '')), /Unlisted grammar clause parse_export grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=FunctionLookaheadResult.Result', '')), /Unlisted grammar clause function_type grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ReturnTypeResult.Result', '')), /Unlisted grammar clause parse_return_type grammar/)
+  assert.throws(() => inventory(table.replace(',nested=CallableResult.Result', '')), /Unlisted grammar clause parse_type nested/)
+  assert.throws(() => inventory(table.replace(',grammar=ImportOptionsResult.Result', '')), /Unlisted grammar clause parse_attributes grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=ReferenceGrammarResult.Result', '')), /Unlisted grammar clause parse_reference grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=DocFunctionResult.Result', '')), /Unlisted grammar clause parse_jsdoc_function grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=AssertionGrammarResult.Result', '')), /Unlisted grammar clause parse_assertion grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TypeSignatureResult.Result', '')), /Unlisted grammar clause parse_signature grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TypeMemberResult.Result', '')), /Unlisted grammar clause parse_member grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TypeBodyResult.ListResult', '')), /Unlisted grammar clause parse_members grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TypeBodyResult.Result', '')), /Unlisted grammar clause parse_type_body grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=MappedResult.Result', '')), /Unlisted grammar clause parse_mapped grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TypeDeclarationResult.Result', '')), /Unlisted grammar clause type_declaration grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=EnumResult.Result', '')), /Unlisted grammar clause enumeration grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TupleValueResult.Result', '')), /Unlisted grammar clause parse_tuple_type grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TupleMemberGrammarResult.Result', '')), /Unlisted grammar clause parse_tuple_member grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=TupleGrammarResult.Result', '')), /Unlisted grammar clause parse_tuple grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=InferConstraintResult.Result', '')), /Unlisted grammar clause infer_bound grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=InferGrammarResult.Result', '')), /Unlisted grammar clause parse_infer grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=IndexGrammarResult.Result', '')), /Unlisted grammar clause parse_index_type grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=OperandGrammarResult.Result', '')), /Unlisted grammar clause parse_operand grammar/)
+  assert.throws(() => inventory(table.replace(',nested=SeriesGrammarResult.Union', '')), /Unlisted grammar clause parse_union nested/)
+  assert.throws(() => inventory(table.replace(',nested=SeriesGrammarResult.Intersection', '')), /Unlisted grammar clause parse_intersection nested/)
+  assert.throws(() => inventory(table.replace(',nested=SeriesGrammarResult.Constituent', '')), /Unlisted grammar clause parse_constituent nested/)
+  assert.throws(() => inventory(table.replace(',transition=PhraseResult.TypeEntry', '')), /Unlisted grammar clause parse_type transition/)
+  assert.throws(() => inventory(table.replace(',grammar=ConditionalResult.Result', '')), /Unlisted grammar clause type_expression grammar/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -248,6 +284,25 @@ test('a budgeted rule requires a public specialization and a declaration', () =>
   assert.ok(!check(rule, def.replace('ℕ', 'Bool')))
   assert.ok(!check(rule, def.replace('Rules', 'Other')))
   assert.ok(!check(rule, def.replace('Second', 'Third')))
+})
+
+test('a grammar module must forward its own depth parameter to the reexported production', () => {
+  const view = 'mod View (limit : ℕ) where\npub from Rattle.seedbed_typescript.specs.Rules limit use Variable'
+  const rules = 'mod Rules (cap : ℕ) where\npub data Variable : Type 0 where\n'
+  const check = (source, target = rules) => declared('View', 'Variable', path => {
+    if (path === 'specs/View.antt') return source
+    assert.equal(path, 'specs/Rules.antt')
+    return target
+  })
+  assert.ok(check(view))
+  assert.ok(!check(view.replace(' limit use', ' cap use')))
+  assert.ok(!check(view.replace(' limit use', ' 256 use')))
+  assert.ok(!check(view.replace(' limit use', ' use')))
+  assert.ok(!check(view.replace('View', 'Other')))
+  assert.ok(!check(view.replace('ℕ', 'Bool')))
+  assert.ok(!check(view.split('\n')[1]))
+  assert.ok(!check(view, rules.replace('ℕ', 'Bool')))
+  assert.ok(!check(view, rules.split('\n')[1]))
 })
 
 test('a budget-independent import requires a matching unparameterized declaration', () => {
@@ -376,6 +431,7 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('syntax.Language source.now tsx restricted', 'syntax.Language source.now tsx false'), /parse_syntax language/)
   assert.throws(change('SyntaxFile as syntax', 'File as syntax'), /parse_syntax exact/)
   assert.throws(change('CheckedFile as checkedfile', 'Other as checkedfile'), /parse_checked verified/)
+  assert.throws(change('source_depth.Capacity bytes result', 'source_depth.Capacity 0 result'), /sufficient_depth capacity/)
   assert.throws(change('computed.Raw source.now tsx', 'computed.Raw source.now false'), /parse settled/)
   assert.throws(change('file_contract.Raw 256 source.now tsx', 'file_contract.Raw 255 source.now tsx'), /parse grammar/)
   assert.throws(change('file_contract.Declaration 256 source.now false', 'file_contract.Declaration 255 source.now false'), /parse_declaration_file grammar/)
@@ -1490,6 +1546,10 @@ test('terminal projections require the matching methods, compiler helpers and lo
   assert.throws(change('(BaseEnd k ↔ ((k ≡ 1) ⊎ (k ≡ 19) ⊎ ts.IsHeritageClause2 k))', 'BaseEnd k'),
     /Missing terminal proof isHeritageClause2/)
   assert.throws(change('abbrev pub IsBinaryOperator2 :', ''), /Missing token decision isBinaryOperator2/)
+  assert.throws(change('module_start.TypeOnly p.now', 'module_start.Phase p.now'),
+    /Changed decision contract type_specifier/)
+  assert.throws(change('module_start.Phase p.now', 'module_start.TypeOnly p.now'),
+    /Changed decision contract import_phase/)
   assert.throws(change('token_evidence.Decision p.now result', 'token_evidence.Decision p.now false'),
     /Changed decision contract follows_instantiation/)
   assert.throws(change('predict.Instantiation p.now result', 'predict.Instantiation p.now true'),

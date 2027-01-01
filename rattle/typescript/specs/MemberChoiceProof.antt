@@ -15,7 +15,7 @@ from Rattle.seedbed_typescript.specs.FunctionGrammar use Star
 from Rattle.seedbed_typescript.specs.Grammar use Take
 from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers
 from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
-from Rattle.seedbed_typescript.specs.MemberChoice use Nonempty, Missing, Keyed, Index, Accessor, Named,
+from Rattle.seedbed_typescript.specs.MemberChoice use Nonempty, Missing, Keyed, Index, AccessorAs, Accessor, Named,
     Ordinary, Constructor, Key, Callable
 use Rattle.seedbed_typescript.specs.ConstructorName as ctor
 use Rattle.seedbed_typescript.specs.MemberRules cap as local
@@ -44,8 +44,9 @@ index p b =
     (λ h. isIndexSignature {p = p} h,
      λ h. let same = bit {x = b} {y = d.0} h (isIndexSignature {p = p} d.1) in rw same d.1)
 
-pub accessor : (p q : Parser) (k : ℕ) → methods.Accessor 175 p q k ↔ Accessor p q k
-accessor p q k =
+pub accessor-as : (fallback : ℕ) → ¬ (fallback ≡ 178) → ¬ (fallback ≡ 179) →
+    (p q : Parser) (k : ℕ) → methods.Accessor fallback p q k ↔ AccessorAs fallback p q k
+accessor-as fallback ng ns p q k =
     let valid = read (ahead p p.token.end).2 in
     let step = advance {a = p} {b = q} in
     let word = (p.token.kind ≡ 139) ⊎ (p.token.kind ≡ 153) in
@@ -53,11 +54,14 @@ accessor p q k =
     (λ d. elim cases [
       | inl hit ↦
           let r = d.1 hit in
-          grind only (valid, (look {p = p}).0 r.1, r.2, d.2, d.3, step)
+          grind only (ng, ns, valid, (look {p = p}).0 r.1, r.2, d.2, d.3, step)
       | inr other ↦ grind only (other, d.0 other, d.2)
     ], λ h. (grind only (h),
         λ hit. (following p, (look {p = p}).1 refl, grind only (h, valid, hit)),
-        grind only (h), grind only (h, step)))
+        grind only (h, ng, ns), grind only (h, step)))
+
+pub accessor : (p q : Parser) (k : ℕ) → methods.Accessor 175 p q k ↔ Accessor p q k
+accessor = accessor-as 175 (grind) (grind)
 
 pub ready : (a p : Parser) (async : Bool) →
     local.Ready a async p ↔ (Keyed a p × Modifiers true a p (Ok async))

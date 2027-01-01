@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+mod TypeSignatureGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, type-parameters, parameters, block
+from Rattle.seedbed_typescript.specs.MethodGrammar cap use Generic
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, local-params, local-result, SignatureHeader
+from Rattle.seedbed_typescript.specs.IndexSignatureGrammar use Ending
+
+abbrev pub Accessor : ℕ → Type 0
+Accessor k = (k ≡ 178) ⊎ (k ≡ 179)
+
+abbrev pub Arrow : ℕ → Parser → Type 0
+Arrow k p = ¬ (Accessor k) × p.token.kind ≡ 39
+
+abbrev pub Body : ℕ → Parser → Type 0
+Body k x = Accessor k × x.token.kind ≡ 19
+
+abbrev pub formals : Parser → Parser → Parser → Step → Calls
+formals a q p r = both (one (type-parameters true a q (Ok tt))) (one (parameters false true (local-params false a q) p r))
+
+abbrev pub header : Parser → Parser → Parser → Parser → Step → Calls
+header a q p = SignatureHeader a q (local-params false a q) p (local-result a p)
+
+pub data Match (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    bad-generics : {b : Parser} {e : Diagnostic} → Generic a b (Err e) → Match m k a b (Err e)
+    bad-list : {q b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → Match m k a b (Err e)
+    arrow : {q p b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → Arrow k p →
+        b ≡ local-result a p → e ≡ issue p.token 1005 → Match m k a b (Err e)
+    bad-return : {q p b : Parser} {e : Diagnostic} → Generic a q (Ok tt) → ¬ (Arrow k p) → Match m k a b (Err e)
+    body : {q p x y b : Parser} {r : Step} → Generic a q (Ok tt) → ¬ (Arrow k p) → Body k x →
+        b ≡ elim r [ | Ok _ ↦ close m k (restore a y) | Err _ ↦ y ] → Match m k a b r
+    end : {q p x b : Parser} {r : Step} → Generic a q (Ok tt) → ¬ (Arrow k p) → ¬ (Body k x) →
+        Ending m k x b r → Match m k a b r
+
+abbrev pub calls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → Match m k a b r → Calls
+calls {a = a} (bad-generics {b} {e} _) = one (type-parameters true a b (Err e))
+calls {a = a} (bad-list {q} {b} {e} _) = formals a q b (Err e)
+calls {a = a} (arrow {q} {p} _ _ _ _) = formals a q p (Ok tt)
+calls {a = a} (bad-return {q} {p} {b} {e} _ _) = header a q p b (Err e)
+calls {a = a} (body {q} {p} {x} {y} {r = r} _ _ _ _) =
+    both (header a q p x (Ok tt)) (one (block (context false false x) y r))
+calls {a = a} (end {q} {p} {x} _ _ _ _) = header a q p x (Ok tt)

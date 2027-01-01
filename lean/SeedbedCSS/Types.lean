@@ -54,6 +54,41 @@ inductive token.CssKind where
 | CloseBrace : token.CssKind
 | Eof : token.CssKind
 
+/-- [seedbed_css::row::CssBranch]
+    Source: 'crates/seedbed_css/src/row.rs', lines 4:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive row.CssBranch where
+| Stylesheet : row.CssBranch
+| AtRule : row.CssBranch
+| QualifiedRule : row.CssBranch
+| Block : row.CssBranch
+| Declaration : row.CssBranch
+| Value : row.CssBranch
+| Important : row.CssBranch
+| FunctionValue : row.CssBranch
+| Parens : row.CssBranch
+| Brackets : row.CssBranch
+| Curly : row.CssBranch
+| Invalid : row.CssBranch
+
+/-- [seedbed_css::row::CssNodeKind]
+    Source: 'crates/seedbed_css/src/row.rs', lines 20:0-23:1
+    Visibility: public -/
+@[discriminant isize]
+inductive row.CssNodeKind where
+| Leaf : token.CssKind → row.CssNodeKind
+| Branch : row.CssBranch → row.CssNodeKind
+
+/-- [seedbed_css::row::Row]
+    Source: 'crates/seedbed_css/src/row.rs', lines 26:0-31:1
+    Visibility: public -/
+structure row.Row where
+  kind : row.CssNodeKind
+  start : Std.Usize
+  stop : Std.Usize
+  first : Std.Usize
+
 /-- [seedbed_css::token::Token]
     Source: 'crates/seedbed_css/src/token.rs', lines 38:0-42:1
     Visibility: public -/
@@ -62,12 +97,11 @@ structure token.Token where
   start : Std.Usize
   stop : Std.Usize
 
-/-- [seedbed_css::input::Scalar]
-    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
+/-- [seedbed_css::links::CssLinks]
+    Source: 'crates/seedbed_css/src/links.rs', lines 4:0-6:1
     Visibility: public -/
-structure input.Scalar where
-  value : Std.U32
-  next : Std.Usize
+structure links.CssLinks where
+  slots : alloc.vec.Vec Std.Usize
 
 /-- [seedbed_css::run::CssRun]
     Source: 'crates/seedbed_css/src/run.rs', lines 6:0-10:1
@@ -77,5 +111,65 @@ inductive run.CssRun where
 | Name : run.CssRun
 | Digits : run.CssRun
 | Spaces : run.CssRun
+
+/-- [seedbed_css::input::Scalar]
+    Source: 'crates/seedbed_css/src/input.rs', lines 2:0-5:1
+    Visibility: public -/
+structure input.Scalar where
+  value : Std.U32
+  next : Std.Usize
+
+/-- [seedbed_css::dispatch::CssAction]
+    Source: 'crates/seedbed_css/src/dispatch.rs', lines 5:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dispatch.CssAction where
+| Shift : dispatch.CssAction
+| Close : dispatch.CssAction
+| CloseBlock : dispatch.CssAction
+| EndAtRule : dispatch.CssAction
+| Separator : dispatch.CssAction
+| Value : dispatch.CssAction
+| Priority : dispatch.CssAction
+| Start : dispatch.CssAction
+
+/-- [seedbed_css::parser::CssMark]
+    Source: 'crates/seedbed_css/src/parser.rs', lines 8:0-12:1 -/
+structure parser.CssMark where
+  kind : row.CssBranch
+  start : Std.Usize
+  first : Std.Usize
+
+/-- [seedbed_css::parser::CssBuild]
+    Source: 'crates/seedbed_css/src/parser.rs', lines 14:0-18:1 -/
+structure parser.CssBuild where
+  slots : alloc.vec.Vec parser.CssMark
+  depth : Std.Usize
+  rows : alloc.vec.Vec row.Row
+
+/-- [seedbed_css::selectors::pseudos::CssPseudo]
+    Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.pseudos.CssPseudo where
+| Ordinary : selectors.pseudos.CssPseudo
+| Action : selectors.pseudos.CssPseudo
+| Forgiving : selectors.pseudos.CssPseudo
+| Negation : selectors.pseudos.CssPseudo
+| Relational : selectors.pseudos.CssPseudo
+| Direction : selectors.pseudos.CssPseudo
+| Language : selectors.pseudos.CssPseudo
+| NthChild : selectors.pseudos.CssPseudo
+| NthType : selectors.pseudos.CssPseudo
+| Generated : selectors.pseudos.CssPseudo
+| FirstLine : selectors.pseudos.CssPseudo
+| FirstLetter : selectors.pseudos.CssPseudo
+| Punctuation : selectors.pseudos.CssPseudo
+| Marker : selectors.pseudos.CssPseudo
+| Element : selectors.pseudos.CssPseudo
+| SearchText : selectors.pseudos.CssPseudo
+| Current : selectors.pseudos.CssPseudo
+| Highlight : selectors.pseudos.CssPseudo
+| Backed : selectors.pseudos.CssPseudo
 
 end seedbed_css

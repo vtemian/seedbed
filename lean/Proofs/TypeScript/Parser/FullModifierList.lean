@@ -85,6 +85,6 @@ theorem parse_modifier_list_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list ctx q.pos.val) ⦄ := by
   rw [parse_modifier_list]
   simpa only [reader.Input.run_plain] using
-    read_modifier_list_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_modifier_list_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.modifier_list

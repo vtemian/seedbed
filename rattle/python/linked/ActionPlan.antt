@@ -10,7 +10,7 @@ from Rattle.seedbed_python.specs.Actions use NativeStep, FinishSolid, match_code
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.FileTail use hit, deref
 from Rattle.seedbed_python.specs.Items use slice
-from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.ArenaListActions use Model-add_list
 from Rattle.seedbed_python.specs.Lists use Add
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain

@@ -240,6 +240,7 @@ pub(super) fn decide_plain(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         mode,
         request,

@@ -3,8 +3,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.Prediction use
     IndexTail, Index, ModifierKind, ContextName, ClassModifier, MemberScan, first-member, skip-modifier,
     ClassStart, TypeScan, first-type, type-modifier, TypeStart
-from Rattle.seedbed_typescript.specs.Classes use Static
-from Rattle.seedbed_typescript.specs.Methods use Accessor
+from Rattle.seedbed_typescript.specs.Classes 256 use Static
+from Rattle.seedbed_typescript.specs.Methods 256 use Accessor
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
 use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.Maximal as max

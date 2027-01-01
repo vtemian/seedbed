@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use true, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, doc-parameter, annotation
+from Rattle.seedbed_typescript.specs.CompilerLists use StopJSDocParameters
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, next
+
+abbrev pub Stop : Parser → Type 0
+Stop a = StopJSDocParameters a.token.kind
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    start : {p : Parser} → a.token.kind ≡ 100 → Expected 21 (next a) p (Ok tt) → Prefix a p
+    more : {p x b : Parser} → Prefix a p → ¬ (Stop p) → Expected 28 x b (Ok tt) →
+        p.token.start < b.token.start → Prefix a b
+
+abbrev pub parameters : {a p : Parser} → Prefix a p → Calls
+parameters (start _ _) = empty
+parameters (more {p} {x} pre _ _ _) = both (parameters pre) (one (doc-parameter p x (Ok tt)))
+
+pub data Items (a : Parser) : Parser → Type 0 where
+    end : {b : Parser} → Prefix a b → Stop b → Items a b
+    last : {p b : Parser} → Prefix a p → ¬ (Stop p) → ¬ (b.token.kind ≡ 28) → Items a b
+
+abbrev pub list : {a b : Parser} → Items a b → Calls
+list (end pre _) = parameters pre
+list (last {p} {b} pre _ _) = both (parameters pre) (one (doc-parameter p b (Ok tt)))
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    opening : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 100 → Expected 21 (next a) b (Err e) → Match m a b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Match m a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Expected 28 x b (Ok tt) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Match m a b (Err e)
+    closing : {p b : Parser} {e : Diagnostic} → Items a p → Expected 22 p b (Err e) → Match m a b (Err e)
+    annotated : {p q x b : Parser} {r : Step} → Items a p → Expected 22 p q (Ok tt) →
+        b ≡ elim r [ | Ok _ ↦ close m 318 x | Err _ ↦ x ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (opening _ _) = empty
+calls (rejected {p} {b} {e} pre _) = both (parameters pre) (one (doc-parameter p b (Err e)))
+calls (stalled {p} {x} pre _ _ _ _) = both (parameters pre) (one (doc-parameter p x (Ok tt)))
+calls (closing items _) = list items
+calls (annotated {q = q} {x} {r = r} items _ _) = both (list items) (one (annotation true true q x r))

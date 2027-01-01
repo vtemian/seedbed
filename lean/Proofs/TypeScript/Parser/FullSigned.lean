@@ -92,7 +92,7 @@ theorem parse_optional_modifier_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .optional_modifier ctx q.pos.val) ⦄ := by
   rw [parse_optional_modifier]
   simpa only [reader.Input.run_plain] using
-    read_optional_modifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_optional_modifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 theorem read_readonly_modifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -113,6 +113,6 @@ theorem parse_readonly_modifier_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .readonly_modifier ctx q.pos.val) ⦄ := by
   rw [parse_readonly_modifier]
   simpa only [reader.Input.run_plain] using
-    read_readonly_modifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
+    read_readonly_modifier_spec ⟨src, none, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.signed

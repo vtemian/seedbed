@@ -1,0 +1,128 @@
+from Prim.Native.Nat use min
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.StringContent as content
+use Rattle.seedbed_python.specs.StringPairs as pairs
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, constant, ext, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.FormatActions use actions, build, result
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.JoinedActions use joinedValues
+from Rattle.seedbed_python.specs.ListActions use Items, gather, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StringContext use depth, cached, Prepared, Valid, prepared_raw
+from Rattle.seedbed_python.specs.StringFold use items, foldItems, fold, run, all
+from Rattle.seedbed_python.specs.StringPrefix use contains, scan
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, false, leb, ℕ, refl, ◌+◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use ap, ◌∙◌
+
+abbrev add : ℕ → Option ℕ → Option ℕ
+add _ None = None
+add m (Some n) = Some (m + n)
+
+abbrev bounded : ℕ → Option ℕ → ℕ
+bounded _ None = 0
+bounded n (Some m) = min 2 (n + m)
+
+combine : (n m : ℕ) (t : Option ℕ) → bounded (min 2 (n + m)) t ≡ bounded n (add m t)
+combine _ _ None = refl
+combine n m (Some t) = grind
+
+abbrev pub multiple : Option ℕ → Bool
+multiple None = false
+multiple (Some n) = leb 2 n
+
+threshold : (t : Option ℕ) → leb 2 (bounded 0 t) ≡ multiple t
+threshold None = refl
+threshold (Some n) = grind
+
+mod _ (src : List ℕ) (raw : Bool) where
+  unfoldable pub total : List Node → Option ℕ
+  total [] = Some 0
+  total (constant _ s ∷ ns) = add (pairs.pieceCount src s raw) (total ns)
+  total (_ ∷ _) = None
+
+  pub counted : (ns : List Node) (n : ℕ) → n ≤ 2 →
+      pairs.textPieces src raw ns n ≡ bounded n (total ns)
+  unfolding total pairs.textPieces
+  counted [] n small = grind only small
+  counted (constant _ s ∷ ns) n _ =
+      let m = pairs.pieceCount src s raw in
+      counted ns (min 2 (n + m)) grind ∙ combine n m (total ns)
+  counted (_ ∷ _) _ _ = refl
+
+  pub choose : (s : Span) (ns : List Node) → result src raw s ns ≡
+      cond (multiple (total ns)) (constant ast.string s)
+          (ext ast.joinedStr (children (foldItems (items (joinedValues src raw ns)))) s)
+  choose s ns =
+      let h = ap (leb 2) (counted ns 0 grind) ∙ threshold (total ns) in
+      grind only h
+
+abbrev body : ℕ → Items → Tree Value
+body i parts = alt 0 (seq (snoc (snoc nil (tok i)) (many parts)))
+
+pub prepared : (src : List ℕ) (next : Action Value) (old new : rt.parser-Parser) →
+    Prepared old new → Valid old.tokens old.openers → (p q i : ℕ) (parts : Items) →
+    let act = actions src old.tokens next in
+    let raw = cached new.tokens src new.openers p in
+    let out = node (result src raw (extra old.tokens p q) (nodesOf parts)) in
+    act py.r_fstring_full_format_spec p q (body i parts) ≡ out ×
+    act py.r_tstring_full_format_spec p q (body i parts) ≡ out
+prepared src next old new change valid p q i parts =
+    let h = prepared_raw old new src p change valid in
+    (grind only h, grind only h)
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev token : rt.token-TokenKind → ℕ → ℕ → Token
+token k i j = record { kind = k; range = span i j }
+
+pub nested : (next : Action Value) →
+    let src = [ 82, 102, 34, 116, 34, 58, 34, 58, 123, 123, 92, 10, 34 ] in
+    let xs = [ token rt.FstringStart 0 3, token rt.TstringStart 3 5, token rt.Colon 5 6,
+        token rt.TstringEnd 6 7, token rt.Colon 7 8, token rt.FstringMiddle 8 12, token rt.FstringEnd 12 13 ] in
+    let parts = snoc nil (val (node (constant ast.string (span 8 12)))) in
+    let act = actions src xs next in
+    act py.r_fstring_full_format_spec 4 7 (body 2 parts) ≡ node (constant ast.string (extra xs 4 7)) ×
+    act py.r_tstring_full_format_spec 2 3 (body 4 parts) ≡ node (ext ast.joinedStr
+        (children [ constant ast.string (span 8 10) ]) (extra xs 2 3))
+unfolding depth scan contains gather pairs.textPieces pairs.loop content.loop joinedValues items fold run all children
+nested _ = (refl, refl)
+
+pub mixed : (n : Node) (s : Span) →
+    let a = constant ast.string (span 0 3) in
+    let b = constant ast.bytes (span 3 4) in
+    let field = ast.formatted n 114 ast.absent s in
+    let parts = snoc (snoc nil (val (node a))) (val (node b)) in
+    let runAt = build [ 123, 123, 65, 66 ] [] 0 s in
+    runAt (body 0 (snoc nil (val (node a)))) ≡ node (constant ast.string s) ×
+    runAt (body 0 (snoc parts empty)) ≡ node (constant ast.string s) ×
+    runAt (body 0 (snoc parts (val (node field)))) ≡
+        node (ext ast.joinedStr (children [ constant ast.string (span 0 4), field ]) s)
+unfolding depth gather pairs.textPieces pairs.loop content.loop joinedValues items fold run all children
+mixed _ _ = (refl, refl, refl)
+
+pub emptyAndMalformed : (src : List ℕ) (xs : List Token) (p : ℕ) (s : Span) →
+    let act = build src xs p s in
+    act (body 0 nil) ≡ node (ext ast.joinedStr ast.nil s) ×
+    act (alt 1 (seq (snoc (snoc nil (tok 0)) (many nil)))) ≡ ast.none ×
+    act (alt 0 (seq (snoc (snoc nil empty) (many nil)))) ≡ ast.none ×
+    act (alt 0 (seq (snoc (snoc nil (tok 0)) empty))) ≡ ast.none
+unfolding gather pairs.textPieces joinedValues items fold children
+emptyAndMalformed _ _ _ _ = (refl, refl, refl, refl)
+
+pub fragments : (s : Span) →
+    let a = constant ast.string (span 0 1) in
+    let b = constant ast.string (span 1 2) in
+    let nested = ext ast.joinedStr (children [ b ]) s in
+    let f = result [ 65, 66 ] false s in
+    f [ a ] ≡ ext ast.joinedStr (children [ a ]) s ×
+    f [ a, b ] ≡ constant ast.string s ×
+    f [ a, nested ] ≡ ext ast.joinedStr (children [ constant ast.string (span 0 2) ]) s
+unfolding pairs.textPieces pairs.loop content.loop joinedValues items fold run all children ast.elements
+fragments _ = (refl, refl, refl)

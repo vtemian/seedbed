@@ -1,0 +1,120 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+use Rattle.seedbed_python.specs.StringContent as content
+use Rattle.seedbed_python.specs.StringPrefix as prefix
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, constant, ext, elements, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.ConcatActions use
+    actions, build, strings, part, templatePart, flatten, anyJoined, concatenateStrings, concatenateTemplates
+from Rattle.seedbed_python.specs.DisplayActions use altNode
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use Items, gather, nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, val, snoc, nil
+from Rattle.seedbed_python.specs.StringFold use Item, item, items, foldItems, fold, run, all
+from RattleGenerated.Prelude use List, false, true, ℕ, refl, ◌||◌, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌, append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+mod _ (f : Node → List Item) where
+  unfoldable pub collect : List Node → List Item → List Item
+  collect [] acc = acc
+  collect (n ∷ ns) acc = collect ns (acc ++ f n)
+
+  pub ordered : (ns : List Node) (acc : List Item) → collect ns acc ≡ acc ++ flatten f ns
+  unfolding collect flatten
+  ordered [] acc = sym (append-nil acc)
+  ordered (n ∷ ns) acc = ordered ns (acc ++ f n) ∙ append_assoc acc (f n) (flatten f ns)
+
+pub any_append : (ns ms : List Node) → anyJoined (ns ++ ms) ≡ (anyJoined ns || anyJoined ms)
+unfolding anyJoined
+any_append [] ms = refl
+any_append (ext ast.joinedStr _ _ ∷ _) _ = refl
+any_append (_ ∷ ns) ms = any_append ns ms
+
+abbrev body : ℕ → Items → Tree Value
+body i xs = alt i (seq (snoc nil (many xs)))
+
+mod _ (src : List ℕ) (xs : List Token) (next : Action Value) (p q : ℕ) where
+  pub joined : (ts : Items) → anyJoined (gather altNode ts []) ≡ true →
+      actions src xs next py.r_strings p q (body 0 ts) ≡ node (ext ast.joinedStr
+          (children (foldItems (collect (part src) (gather altNode ts []) []))) (extra xs p q))
+  joined ts has = grind only (has, ordered (part src) (gather altNode ts []) [])
+
+  pub templates : (ts : Items) → actions src xs next py.r_strings p q (body 1 ts) ≡
+      node (ext ast.templateStr (children (foldItems (collect templatePart (nodesOf ts) []))) (extra xs p q))
+  templates ts = grind only (ordered templatePart (nodesOf ts) [])
+
+mod _ (src : List ℕ) (s : Span) where
+  pub one : (n : Node) → anyJoined [ n ] ≡ false → concatenateStrings src s [ n ] ≡ n
+  one n plain = grind only plain
+
+  pub first : (k : ast.Constant) (r : Span) (n : Node) (ns : List Node) →
+      anyJoined (n ∷ ns) ≡ false → concatenateStrings src s (constant k r ∷ n ∷ ns) ≡ constant k s
+  unfolding anyJoined
+  first k r n ns plain = grind only plain
+
+  pub embedded : (ns : List Node) →
+      part src (ext ast.joinedStr (children ns) s) ≡ items ns ×
+      templatePart (ext ast.templateStr (children ns) s) ≡ items ns
+  embedded ns = (ap items (ast.elements_children ns), ap items (ast.elements_children ns))
+
+  pub plainOnly : (k : ast.Constant) →
+      part src (constant k s) ≡ [ record (item (constant k s)) { empty = content.plainIsEmpty src s } ] ×
+      templatePart (constant k s) ≡ [ item (constant k s) ]
+  plainOnly _ = (refl, refl)
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev ordinary : ℕ → Node → Tree Value
+ordinary i n = alt i (val (node n))
+
+pub alternatives :
+    let a = constant ast.bytes (span 1 4) in
+    let b = constant ast.string (span 5 7) in
+    let s = span 0 8 in
+    let xs = snoc (snoc (snoc nil (ordinary 1 a)) empty) (ordinary 0 b) in
+    let run = build strings [] s in
+    run (body 0 xs) ≡ node (constant ast.bytes s) ×
+    run (body 0 (snoc nil (ordinary 3 b))) ≡ node b × run (body 0 nil) ≡ node (constant ast.string s) ×
+    run (body 0 (snoc nil (val (node a)))) ≡ node (constant ast.string s) ×
+    run (body 1 xs) ≡ node (ext ast.templateStr ast.nil s) ×
+    run (body 2 xs) ≡ ast.none × run (alt 0 (seq (snoc nil empty))) ≡ ast.none
+unfolding gather anyJoined flatten fold children
+alternatives = (refl, refl, refl, refl, refl, refl, refl)
+
+pub emptyParts :
+    let src = [ 34, 34, 32, 102, 34, 34 ] in
+    let s = span 0 6 in
+    let a = constant ast.string (span 0 2) in
+    let b = ext ast.joinedStr ast.nil (span 3 6) in
+    let c = ext ast.joinedStr (children [ a ]) (span 3 6) in
+    concatenateStrings src s [ a, b ] ≡ ext ast.joinedStr ast.nil s ×
+    concatenateStrings src s [ c ] ≡ ext ast.joinedStr (children [ a ]) s ×
+    concatenateStrings src s [ a ] ≡ a × concatenateTemplates s [ a ] ≡ ext ast.templateStr (children [ a ]) s
+unfolding children elements items anyJoined flatten fold run all prefix.scan prefix.contains content.loop
+emptyParts = (refl, refl, refl, refl)
+
+pub mixture : (v : Node) →
+    let src = [ 34, 97, 34, 32, 102, 34, 98, 123, 120, 125, 34 ] in
+    let a = constant ast.string (span 0 3) in
+    let b = constant ast.string (span 6 7) in
+    let c = ast.formatted v 114 ast.absent (span 7 10) in
+    let d = ext ast.joinedStr (children [ b, c ]) (span 4 11) in
+    let captures = snoc (snoc nil (ordinary 1 a)) (ordinary 0 d) in
+    build strings src (span 0 11) (body 0 captures) ≡
+        node (ext ast.joinedStr (children [ constant ast.string (span 0 7), c ]) (span 0 11))
+unfolding gather children elements items anyJoined flatten fold run all prefix.scan prefix.contains content.loop
+mixture _ = refl
+
+pub nesting :
+    let s = span 0 9 in
+    let a = constant ast.string (span 2 3) in
+    let b = ext ast.joinedStr (children [ a ]) s in
+    let t = ext ast.templateStr (children [ a, b ]) s in
+    let ts = snoc (snoc nil (val (node t))) (val (node b)) in
+    build strings [] s (body 1 ts) ≡ node (ext ast.templateStr (children [ a, b, b ]) s) ×
+    concatenateStrings [] s [ t, b ] ≡ ext ast.joinedStr (children [ t, a ]) s
+unfolding gather children elements items anyJoined flatten fold run all
+nesting = (refl, refl)

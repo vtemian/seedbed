@@ -1,0 +1,49 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use
+    tree-NodeId as Id, tree-CmpOperator as Comparison, TooDeep, InvalidSyntax, TooLarge
+from Rattle.seedbed_python.specs.RuleTag use
+    Shape, Payload, encode, inspect, tag, node, nodes, comparison, arguments, pair, pairs,
+    parameter, slashDefaults, starParameters, same_hit
+from RattleGenerated.Prelude use Ok, Err, Some, None, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev a : Id
+a = record { field-0 = 0 }
+
+abbrev b : Id
+b = record { field-0 = 1 }
+
+pub arguments_order :
+    let arg : rt.parser-Hit (Payload arguments) = record { value = ([ a ], [ b, a ]); end = 7 } in
+    encode arguments (Ok (Some arg)) ≡
+      Ok (Some record { value = rt.parser-RuleValue.Arguments [ a ] [ b, a ]; end = 7 })
+arguments_order = refl
+
+pub comparison_fields : (op : Comparison) (p : ℕ) →
+    inspect (Ok (Some record { value = rt.parser-RuleValue.Comparison op b; end = p })) ≡
+      Ok (Some record { value = (comparison, (op, b)); end = p })
+comparison_fields op p = refl
+
+pub pair_slots :
+    tag pair (None, a) ≡ rt.parser-RuleValue.Pair None a ×
+    tag pairs ([ None, Some b ], [ b, a ]) ≡ rt.parser-RuleValue.Pairs [ None, Some b ] [ b, a ]
+pair_slots = (refl, refl)
+
+pub parameter_kinds : (p : Payload parameter) →
+    tag parameter p ≡ rt.parser-RuleValue.Parameter p ×
+    tag slashDefaults (record { plain_names = [ a ]; names_with_defaults = [ p ] }) ≡
+      rt.parser-RuleValue.SlashDefaults (record { plain_names = [ a ]; names_with_defaults = [ p ] }) ×
+    tag starParameters (record { vararg = Some b; kwonlyargs = [ p ]; kwarg = None }) ≡
+      rt.parser-RuleValue.StarParameters (record { vararg = Some b; kwonlyargs = [ p ]; kwarg = None })
+parameter_kinds p = (refl, refl, refl)
+
+pub not_singleton : (x : Id) (p q : ℕ) →
+    ¬ (encode node (Ok (Some record { value = x; end = p })) ≡
+       encode nodes (Ok (Some record { value = [ x ]; end = q })))
+not_singleton x p q h = absurd (grind only (same_hit node nodes x [ x ] p q h).0)
+
+pub unsuccessful : (k : Shape) (i : ℕ) →
+    encode k (Ok None) ≡ Ok None × encode k (Err TooLarge) ≡ Err TooLarge ×
+    encode k (Err (TooDeep i)) ≡ Err (TooDeep i) ×
+    encode k (Err (InvalidSyntax i)) ≡ Err (InvalidSyntax i)
+unsuccessful k i = (refl, refl, refl, refl)

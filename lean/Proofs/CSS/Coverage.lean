@@ -1,6 +1,22 @@
-import Proofs.CSS.Comment
-import Proofs.CSS.Marker
-import Proofs.CSS.Quoted
+import Proofs.CSS.Action
+import Proofs.CSS.Body
+import Proofs.CSS.Build
+import Proofs.CSS.Checked
+import Proofs.CSS.Classify
+import Proofs.CSS.Components
+import Proofs.CSS.Dispatch
+import Proofs.CSS.File
+import Proofs.CSS.Forest
+import Proofs.CSS.Head
+import Proofs.CSS.Links
+import Proofs.CSS.Parse
+import Proofs.CSS.Parser
+import Proofs.CSS.Perform
+import Proofs.CSS.Priority
+import Proofs.CSS.Row
+import Proofs.CSS.Selector.Pseudo
+import Proofs.CSS.Storage
+import Proofs.CSS.Tokenize
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_css
@@ -37,6 +53,100 @@ theorem coverage.string_token : ∀ (src : Slice U8) (p : Usize),
     quoted.string_token src p ⦃ r => r.map specToken = Spec.CSS.stringToken (specSource src) p.val ⦄ :=
   @quoted.string_token_spec
 
+theorem coverage.number_end : ∀ (src : Slice U8) (p : Usize),
+    number.number_end src p ⦃ r => r.map (·.val) = Spec.CSS.numberEnd (specSource src) p.val ⦄ :=
+  @number.number_end_spec
+
+theorem coverage.numeric_token : ∀ (src : Slice U8) (p : Usize),
+    number.numeric_token src p ⦃ r => r.map specToken = Spec.CSS.numericToken (specSource src) p.val ⦄ :=
+  @number.numeric_token_spec
+
+theorem coverage.prefixed_token : ∀ (src : Slice U8) (p : Usize),
+    prefixed.prefixed_token src p ⦃ r => r.map specToken = Spec.CSS.prefixedToken (specSource src) p.val ⦄ :=
+  @prefixed.prefixed_token_spec
+
+theorem coverage.name_matches : ∀ (src : Slice U8) (p stop : Usize) (word : Slice U8),
+    spelling.name_matches src p stop word ⦃ r => r =
+      Spec.CSS.nameMatches (specSource src) p.val stop.val (specSource word) ⦄ :=
+  @spelling.name_matches_spec
+
+theorem coverage.pseudo_role : ∀ (src : Slice U8) (p stop : Usize),
+    selectors.pseudo_role src p stop ⦃ r => r.map selectors.specPseudo =
+      Spec.CSS.Selector.pseudoRole (specSource src) p.val stop.val ⦄ :=
+  @selectors.pseudo_role_spec
+
+theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
+    url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
+      Spec.CSS.unquotedUrl (specSource src) p.val ⦄ :=
+  @url.unquoted_url_spec
+
+theorem coverage.ident_like : ∀ (src : Slice U8) (p : Usize),
+    ident.ident_like src p ⦃ r => r.map specToken = Spec.CSS.identLike (specSource src) p.val ⦄ :=
+  @ident.ident_like_spec
+
+theorem coverage.scan : ∀ (src : Slice U8) (p : Usize),
+    scan.scan src p ⦃ r => specToken r = Spec.CSS.scan (specSource src) p.val ⦄ :=
+  @scan.scan_spec
+
+theorem coverage.tokenize : ∀ (src : Slice U8), src.length < Usize.max →
+    tokenize.tokenize src ⦃ r => r.val.map specToken = Spec.CSS.tokenize (specSource src) ⦄ :=
+  @tokenize.tokenize_spec
+
+theorem coverage.valid_body_row : ∀ (rows : Slice row.Row) (size i : Usize),
+    row.valid_body_row rows size i ⦃ b =>
+      b = true ↔ Spec.CSS.ValidBodyRow (rows.val.map specRow) size.val i.val ⦄ :=
+  @row.valid_body_row_spec
+
+theorem coverage.check_body : ∀ (rows : Slice row.Row) (size stop : Usize),
+    body.check_body rows size stop ⦃ b =>
+      b = true ↔ Spec.CSS.BodyPrefix (rows.val.map specRow) size.val stop.val ⦄ :=
+  @body.check_body_spec
+
+theorem coverage.check : ∀ (rows : Slice row.Row) (size : Usize),
+    file.check rows size ⦃ b => b = true ↔ Spec.CSS.File (rows.val.map specRow) size.val ⦄ :=
+  @file.check_spec
+
+theorem coverage.component_links : ∀ ts : Slice token.Token,
+    links.component_links ts ⦃ r => specLinks r = Spec.CSS.componentEnds (ts.val.map specToken) ⦄ :=
+  @links.component_links_spec
+
+theorem coverage.component_end : ∀ (table : links.CssLinks) (i : Usize),
+    links.component_end table i ⦃ r => r.val = Spec.CSS.componentEnd (specLinks table) i.val ⦄ :=
+  @links.component_end_spec
+
+theorem coverage.is_important : ∀ (src : Slice U8) (ts : Slice token.Token) (i : Usize),
+    priority.is_important src ts i ⦃ b =>
+      b = Spec.CSS.important (specSource src) (ts.val.map specToken) i.val ⦄ :=
+  @priority.is_important_spec
+
+theorem coverage.declaration_head : ∀ (src : Slice U8) (ts : Slice token.Token) (i : Usize),
+    head.declaration_head src ts i ⦃ r => r.map (fun p => (p.1.val, p.2)) =
+      Spec.CSS.declarationHead (specSource src) (ts.val.map specToken) i.val ⦄ :=
+  @head.declaration_head_spec
+
+theorem coverage.classify : ∀ (src : Slice U8) (ts : Slice token.Token) (table : links.CssLinks)
+    (i : Usize) (nested : Bool), classify.classify src ts table i nested ⦃ r => specBranch r =
+      Spec.CSS.classify (specSource src) (ts.val.map specToken) (specLinks table) i.val nested ⦄ :=
+  @classify.classify_spec
+
+theorem coverage.action : ∀ (top parent : row.CssBranch) (k : token.CssKind),
+    dispatch.action top parent k ⦃ r => specAction r =
+      Spec.CSS.action (specBranch top) (specBranch parent) (specKind k) ⦄ :=
+  @dispatch.action_spec
+
+theorem coverage.open_group : ∀ (top : row.CssBranch) (k : token.CssKind),
+    dispatch.open_group top k ⦃ r => r.map specBranch = Spec.CSS.openGroup (specBranch top) (specKind k) ⦄ :=
+  @dispatch.open_group_spec
+
+theorem coverage.parse : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max →
+    parser.parse src ⦃ r => r.val.map specRow = Spec.CSS.parse (specSource src) ⦄ :=
+  @parser.parse_spec
+
+theorem coverage.parse_checked : ∀ (src : Slice U8), 3 * src.length + 2 ≤ Usize.max →
+    stylesheet.parse_checked src ⦃ r => ∀ out,
+      r.map (fun v => v.val.map specRow) = out ↔ Spec.CSS.Checked (specSource src) out ⦄ :=
+  @stylesheet.parse_checked_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -63,7 +173,41 @@ run_cmd do
       (``comment.comment_token, ``Spec.CSS.commentToken, `Spec.CSS.Comment,
         `Proofs.CSS.Comment, ``coverage.comment_token),
       (``quoted.string_token, ``Spec.CSS.stringToken, `Spec.CSS.Quoted,
-        `Proofs.CSS.Quoted, ``coverage.string_token)] do
+        `Proofs.CSS.Quoted, ``coverage.string_token),
+      (``number.number_end, ``Spec.CSS.numberEnd, `Spec.CSS.Number, `Proofs.CSS.Number, ``coverage.number_end),
+      (``number.numeric_token, ``Spec.CSS.numericToken, `Spec.CSS.Number,
+        `Proofs.CSS.Number, ``coverage.numeric_token),
+      (``prefixed.prefixed_token, ``Spec.CSS.prefixedToken, `Spec.CSS.Prefixed,
+        `Proofs.CSS.Prefixed, ``coverage.prefixed_token),
+      (``spelling.name_matches, ``Spec.CSS.nameMatches, `Spec.CSS.Spelling,
+        `Proofs.CSS.Spelling, ``coverage.name_matches),
+      (``selectors.pseudo_role, ``Spec.CSS.Selector.pseudoRole, `Spec.CSS.Selector.Name,
+        `Proofs.CSS.Selector.Pseudo, ``coverage.pseudo_role),
+      (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
+        `Proofs.CSS.Url, ``coverage.unquoted_url),
+      (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
+      (``scan.scan, ``Spec.CSS.scan, `Spec.CSS.Scan, `Proofs.CSS.Scan, ``coverage.scan),
+      (``row.valid_body_row, ``Spec.CSS.ValidBodyRow, `Spec.CSS.Row,
+        `Proofs.CSS.Row, ``coverage.valid_body_row),
+      (``body.check_body, ``Spec.CSS.BodyPrefix, `Spec.CSS.Body, `Proofs.CSS.Body, ``coverage.check_body),
+      (``file.check, ``Spec.CSS.File, `Spec.CSS.File, `Proofs.CSS.File, ``coverage.check),
+      (``links.component_links, ``Spec.CSS.componentEnds, `Spec.CSS.Components,
+        `Proofs.CSS.Links, ``coverage.component_links),
+      (``links.component_end, ``Spec.CSS.componentEnd, `Spec.CSS.Links, `Proofs.CSS.Links, ``coverage.component_end),
+      (``priority.is_important, ``Spec.CSS.important, `Spec.CSS.Priority,
+        `Proofs.CSS.Priority, ``coverage.is_important),
+      (``head.declaration_head, ``Spec.CSS.declarationHead, `Spec.CSS.Head,
+        `Proofs.CSS.Head, ``coverage.declaration_head),
+      (``classify.classify, ``Spec.CSS.classify, `Spec.CSS.Classify,
+        `Proofs.CSS.Classify, ``coverage.classify),
+      (``dispatch.action, ``Spec.CSS.action, `Spec.CSS.Action, `Proofs.CSS.Dispatch, ``coverage.action),
+      (``dispatch.open_group, ``Spec.CSS.openGroup, `Spec.CSS.Action,
+        `Proofs.CSS.Dispatch, ``coverage.open_group),
+      (``parser.parse, ``Spec.CSS.parse, `Spec.CSS.Parse, `Proofs.CSS.Parser, ``coverage.parse),
+      (``stylesheet.parse_checked, ``Spec.CSS.Checked, `Spec.CSS.Checked,
+        `Proofs.CSS.Checked, ``coverage.parse_checked),
+      (``tokenize.tokenize, ``Spec.CSS.tokenize, `Spec.CSS.Tokenize,
+        `Proofs.CSS.Tokenize, ``coverage.tokenize)] do
     let proof := fn.appendAfter "_spec"
     checkModule fn `SeedbedCSS.Funs
     checkModule spec specModule
@@ -83,6 +227,42 @@ run_cmd do
       ``Spec.CSS.markerToken_advances, ``Spec.CSS.markerToken_bom,
       ``Spec.CSS.commentToken_advances, ``Spec.CSS.commentEnd_first,
       ``Spec.CSS.stringToken_advances, ``Spec.CSS.stringTail_eof, ``Spec.CSS.stringTail_newline,
+      ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
+      ``Spec.CSS.prefixedToken_advances, ``Spec.CSS.prefixedToken_name,
+      ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
+      ``Spec.CSS.Selector.folded_iff, ``Spec.CSS.Selector.pseudoRole_iff,
+      ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
+      ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
+      ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
+      ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
+      ``Spec.CSS.Trace.ordered, ``Spec.CSS.Trace.covers, ``tokenize.tokenize_exact, ``tokenize.tokenize_lossless,
+      ``Spec.CSS.Means.unique, ``Spec.CSS.Means.encode, ``Spec.CSS.Means.full, ``Spec.CSS.Layout.forest,
+      ``Spec.CSS.Layout.children, ``body.children_spec,
+      ``Spec.CSS.File.interpret, ``Spec.CSS.File.trailer,
+      ``Spec.CSS.componentEnds_bounds, ``Spec.CSS.Pairing.Represents.opening,
+      ``Spec.CSS.Pairing.Represents.plain, ``Spec.CSS.Pairing.Represents.closing,
+      ``Spec.CSS.componentEnd_bounds, ``links.close_for_spec, ``links.closes_spec,
+      ``priority.skip_trivia_spec, ``priority.item_end_spec,
+      ``Spec.CSS.customPrefix_exact, ``Spec.CSS.declarationHead_colon,
+      ``Spec.CSS.firstBrace_step, ``Spec.CSS.classify_cases,
+      ``Spec.CSS.Build.Built.beginMark, ``Spec.CSS.Build.Built.leaf,
+      ``Spec.CSS.Build.Full.value, ``Spec.CSS.Build.Ready.endMark,
+      ``Spec.CSS.Build.count_endMark, ``Spec.CSS.Build.tokens_leaf, ``Spec.CSS.Build.tokens_endMark,
+      ``parser.CssBuild.Valid.depth, ``parser.CssBuild.Valid.count,
+      ``parser.CssBuild.empty_spec, ``parser.CssBuild.at_depth_spec,
+      ``parser.CssBuild.begin_mark_spec, ``parser.CssBuild.leaf_spec, ``parser.CssBuild.end_mark_spec,
+      ``Spec.CSS.Build.Ready.act, ``Spec.CSS.Build.tokens_act, ``Spec.CSS.Build.count_act,
+      ``Spec.CSS.Build.act_close, ``Spec.CSS.Build.act_mismatch, ``Spec.CSS.Build.act_priority,
+      ``parser.CssBuild.finish_item_spec, ``parser.CssBuild.shift_spec,
+      ``parser.CssBuild.act_spec, ``parser.CssBuild.act_step,
+      ``Spec.CSS.Build.closing_iff, ``Spec.CSS.Build.runs_iff, ``Spec.CSS.Build.walk_trace,
+      ``Spec.CSS.parse_exact, ``Spec.CSS.exact_unique, ``Spec.CSS.parse_properties,
+      ``Spec.CSS.parse_lossless, ``Spec.CSS.parse_tree, ``Spec.CSS.tree_unique, ``Spec.CSS.Tree.encode,
+      ``parser.CssBuild.walk_loop_spec, ``parser.CssBuild.drain_loop_spec,
+      ``parser.CssBuild.drain_spec, ``parser.CssBuild.trailer_spec,
+      ``parser.parse_exact, ``parser.parse_lossless, ``parser.parse_passes,
+      ``Spec.CSS.checked_iff, ``Spec.CSS.checked_unique,
+      ``stylesheet.parse_checked_eq, ``stylesheet.parse_checked_lossless,
       ``Spec.CSS.Trace.total, ``Spec.CSS.Trace.unique, ``Spec.CSS.Trace.exact_iff,
       ``Spec.CSS.Trace.final_eof, ``Spec.CSS.Trace.length_bound, ``Spec.CSS.Trace.lossless] do
     checkProof decl

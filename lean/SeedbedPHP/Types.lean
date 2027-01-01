@@ -20,6 +20,92 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::comment::Comment]
+    Source: 'crates/seedbed_php/src/comment.rs', lines 3:0-7:1
+    Visibility: public -/
+structure comment.Comment where
+  stop : Std.Usize
+  documentation : Bool
+  unfinished : Bool
+
+/-- [seedbed_php::initial::parser::Row]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 5:0-13:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Row where
+| Html : Std.Usize → Std.Usize → initial.parser.Row
+| Empty : Std.Usize → Std.Usize → initial.parser.Row
+| Header : Std.Usize → Std.Usize → initial.parser.Row
+| Number : Std.Usize → initial.parser.Row
+| Times : Std.Usize → Std.Usize → initial.parser.Row
+| Add : Std.Usize → initial.parser.Row
+| Echo : Std.Usize → Std.Usize → initial.parser.Row
+
+/-- [seedbed_php::initial::parser::Mode]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 15:0-19:1 -/
+@[discriminant isize]
+inductive initial.parser.Mode where
+| Top : initial.parser.Mode
+| Operand : Option Std.Usize → Option Std.Usize → initial.parser.Mode
+| Value : Option Std.Usize → initial.parser.Mode
+
+/-- [seedbed_php::initial::parser::Emit]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 21:0-25:1 -/
+@[discriminant isize]
+inductive initial.parser.Emit where
+| Zero : initial.parser.Emit
+| One : initial.parser.Row → initial.parser.Emit
+| Two : initial.parser.Row → initial.parser.Row → initial.parser.Emit
+
+/-- [seedbed_php::initial::parser::Expected]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 27:0-31:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Expected where
+| Statement : initial.parser.Expected
+| Integer : initial.parser.Expected
+| OperatorOrEnd : initial.parser.Expected
+
+/-- [seedbed_php::initial::Kind]
+    Source: 'crates/seedbed_php/src/initial.rs', lines 8:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.Kind where
+| Html : initial.Kind
+| OpenTag : initial.Kind
+| EchoTag : initial.Kind
+| CloseTag : initial.Kind
+| Whitespace : initial.Kind
+| Echo : initial.Kind
+| Integer : initial.Kind
+| Plus : initial.Kind
+| Star : initial.Kind
+| Semicolon : initial.Kind
+| Eof : initial.Kind
+
+/-- [seedbed_php::initial::Token]
+    Source: 'crates/seedbed_php/src/initial.rs', lines 22:0-25:1
+    Visibility: public -/
+structure initial.Token where
+  kind : initial.Kind
+  stop : Std.Usize
+
+/-- [seedbed_php::initial::parser::Unexpected]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 103:0-107:1
+    Visibility: public -/
+structure initial.parser.Unexpected where
+  expected : initial.parser.Expected
+  start : Std.Usize
+  token : initial.Token
+
+/-- [seedbed_php::initial::parser::Error]
+    Source: 'crates/seedbed_php/src/initial/parser.rs', lines 181:0-184:1
+    Visibility: public -/
+@[discriminant isize]
+inductive initial.parser.Error where
+| Unsupported : initial.parser.Error
+| Unexpected : initial.parser.Unexpected → initial.parser.Error
+
 /-- [seedbed_php::tags::Opening]
     Source: 'crates/seedbed_php/src/tags.rs', lines 25:0-28:1
     Visibility: public -/
@@ -27,5 +113,23 @@ namespace seedbed_php
 inductive tags.Opening where
 | Php : tags.Opening
 | Echo : tags.Opening
+
+/-- [seedbed_php::name::NameShape]
+    Source: 'crates/seedbed_php/src/name.rs', lines 4:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive name.NameShape where
+| Simple : name.NameShape
+| Separator : name.NameShape
+| Absolute : name.NameShape
+| Relative : name.NameShape
+| Qualified : name.NameShape
+
+/-- [seedbed_php::name::Name]
+    Source: 'crates/seedbed_php/src/name.rs', lines 12:0-15:1
+    Visibility: public -/
+structure name.Name where
+  shape : name.NameShape
+  stop : Std.Usize
 
 end seedbed_php

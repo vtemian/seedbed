@@ -42,6 +42,217 @@ and an unclosed bracket at byte 5 for `if x(`.
 
 The parser checks cover token entry requirements, module roots and file spans.
 The checked paths also enforce the integer digit limit.
+Every failure of the standalone `check` function is an
+[`InvalidSyntax` error with a byte offset](specs/CheckResult.antt).
+This holds for arbitrary tokens and trees. The separate caller proves
+that any decimal token exceeding the digit limit forces rejection.
+The [boundary examples](specs/CheckResultExamples.antt) cover runs
+of 4,300 and 4,301 ones. All literal checks pass at the limit for these
+tokens. Above the limit, `check` reports byte zero.
+
+The [digit scan](specs/DigitSpan.antt) agrees with filtering the
+[requested bytes](specs/ByteSpan.antt) for ASCII digits. Underscores
+are allowed and add nothing to the count. The nonzero flag records
+whether any digit is nonzero. A leading ASCII `0` exempts the token
+from the limit. Missing bytes have value zero and fail the decimal
+test. The proof covers arbitrary starting counts and flags.
+
+The [integer token check](specs/DigitCheck.antt) reports the first
+oversized number in token order. Filtering out comments, nonlogical
+newlines and the byte order mark preserves the complete result.
+On failure the proof identifies the first offending token in both
+lists and ties the reported byte offset to its start.
+
+[String prefixes in the checker](specs/CheckPrefix.antt) extend up to
+the first single or double quote in the token range. The two flags
+record the presence of `r` or `R` and `b` or `B` before that quote.
+The proof includes arbitrary token ranges. Missing bytes read as zero,
+and an inverted range gives an empty prefix at the starting position.
+
+The [hexadecimal scan](specs/EscapeHex.antt) succeeds exactly when every
+requested byte occurs before the end of the range and is a hex digit.
+An empty scan always succeeds. For `\U`, the checker requires eight digits
+and accepts values through `0010FFFF`. The examples cover that limit,
+`00110000`, a non-hex digit and a range that ends one byte early.
+
+The [Unicode name checker](specs/UnicodeEdges.antt) reads the 128 Rattle
+pages in order. Each word stores five 25-bit transitions. The proof covers
+the two array lookups, lane selection, ASCII case folding and the complete
+walk from the initial state. A missing transition rejects the name immediately.
+The examples include the alias `LF`, lowercase `lf` in a slice and a truncated
+name. The Unicode 16 generation tests check the table contents separately.
+
+The [escape checker](specs/EscapeDispatch.antt) requires two hex digits
+after `\x` in both bytes and text. Only text checks `\u`, `\U` and `\N`.
+For `\N{…}` it looks for the first closing brace and requires a nonempty,
+recognized name. When the input ends before the specified range, jumping
+to the end gives the same answer as reading the remaining bytes as zeros.
+The step returns the end position for a final backslash or a starting
+position at or beyond the end.
+
+The [fast path](specs/EscapeRange.antt) succeeds exactly when the range
+is in bounds, spans at least 32 bytes and contains no backslash. In this
+case the recursive escape scan returns `Clean` for both text and bytes
+for any number of steps. A shorter range always takes the ordinary scan.
+
+The [ordinary scan](specs/EscapeWalk.antt) agrees with the recursive scan
+for any budget of at least one step per remaining byte. Each successful
+escape advances the position. A failure identifies the first invalid
+escape reached by the scan. Its offset points at the backslash within the
+requested range, and `scan_result` returns `InvalidSyntax` at that offset.
+
+The [literal check](specs/LiteralEscapes.antt) skips raw strings. For
+other strings it removes the opening and closing delimiters before the
+scan. A triple delimiter requires three identical opening bytes and room
+for six delimiter bytes in the range. If no content remains, the check
+succeeds. The examples distinguish `B"\x"` from `BR"\x"` at a nonzero
+starting offset and cover incomplete and inverted token ranges.
+
+For [nested f-strings and t-strings](specs/EscapeNest.antt), the checker
+keeps one raw flag per open string. The [stack proof](specs/ActiveStack.antt)
+reads the active part of the buffer from the top down. Closing a string
+restores the outer flag and leaves the buffer available for reuse. The
+next opening can overwrite that slot. Text fragments in a raw string
+skip escape checks. Other fragments report the exact error offset.
+
+The [per-token proof](specs/EscapeToken.antt) connects `escape_token` to
+that stack and the literal scanner. Opening and closing tokens change
+the stack. A fragment uses the top flag, with an empty stack treated as
+non-raw. A complete literal uses its own prefix even inside a raw string.
+The proof gives the exact stack and result on every branch, including
+the offset on failure. Trivia leaves the stack unchanged and succeeds.
+
+The [token scan](specs/TokenScan.antt) relates a loop over raw tokens
+to a scan over significant tokens. Its verdict proves success exactly
+when the specified problem is absent. On failure it supplies a witness
+to that problem and proves the error is a syntax error.
+
+For checks that can fail at a token and always succeed at EOF, the
+[indexed scan](specs/IndexedScan.antt) reconstructs the state before
+each token by folding over its predecessors. The recursive scan reports
+an error exactly when some index fails this test. It returns the offset
+of the first such token in traversal order.
+
+The [escape specification](specs/EscapeCheck.antt) starts with an empty
+stack and indexes significant tokens. Its examples include a raw outer
+string, an inner string and two invalid fragments. The earlier fragment
+reports byte 7 even though the next one would report byte 3.
+
+The [loop invariant](specs/EscapeTraversal.antt) connects `check_escapes`
+to this specification. At every step the remaining significant tokens
+and the active raw flags determine the same result as the entire scan.
+The flag buffer holds at most one slot per token already visited. The
+proof also covers starting at any index with a valid stack satisfying
+this bound, including a buffer with inactive slots.
+
+[Mixed literals](specs/MixedCheck.antt) are adjacent significant tokens
+where one ends a string, the other starts one and exactly one is a bytes
+literal. The `check_mixed_bytes` loop reports the start of the second
+token of the first such pair. Comments and nonlogical newlines preserve
+the preceding string boundary. A logical newline breaks the pair.
+
+[Conversion checks](specs/ConversionCheck.antt) prove how each token
+updates a pending `!`. The scan over significant tokens succeeds exactly
+when each `!` has an adjacent, valid conversion name. A bad successor
+reports its start. A missing successor reports the source length.
+The [loop invariant](specs/CheckWalk.antt) proves that `check_conversions`
+returns this exact result on the original token stream, including trivia.
+The combined scan tracks mixed literals, conversions and escapes. Each
+skipped token preserves the state of all three checks.
+A separate [caller](obligations/src/lib.rt) proves that
+`check` reports a mixed pair ahead of any conversion error. In the token
+sequence for `!x b'' ''`, the conversion fails at byte 1 and the mixed
+pair at byte 7. The result is `InvalidSyntax 7`. With no mixed pair,
+`check` reports the exact conversion error if there is one.
+If both checks pass, the first invalid escape determines the error.
+For example, the tokens for `'\x'!x` contain a bad escape at byte 1 and
+a bad conversion at byte 5. The conversion wins. With just the string
+token, the result is `InvalidSyntax 1`.
+The [examples](specs/ConversionCheckExamples.antt) cover Unicode aliases,
+truncated names, comments and explicit end-of-file tokens.
+
+The [literal checks](specs/CheckWalk.antt) succeed exactly when the
+significant tokens have no mixed pair, conversion error, invalid escape
+or oversized integer. On failure, `check` reports the exact error from
+the first failing check in that order. When the digit limit decides the
+result, the caller identifies the first offending token in both the
+original and filtered lists. All three checked parsing entry points
+guarantee all four checks on success. A file that passes the literal
+checks can still fail a later check.
+
+The [constant letter reader](specs/ConstantText.antt) recognizes the
+Unicode aliases for letters in `None`, `True` and `False`. It returns
+the ASCII letter and the original UTF-8 width. An unmapped character
+retains its first byte and width. A malformed sequence consumes one
+byte. A read at or beyond the end returns zero with width one.
+The [examples](specs/ConstantTextExamples.antt) check all 179 non-ASCII
+aliases in the Unicode 16 identifier table.
+
+The [constant name check](specs/ConstantMatch.antt) matches the whole
+byte range and requires it to be longer than the ASCII spelling.
+For example, `Ｎone` is an alias and `None` is an ordinary keyword.
+The proof rules out a match if a letter extends past the end or bytes
+remain after the last letter. It also justifies skipping the check
+when the first byte is ASCII other than `N`, `T` or `F`, or when no
+non-ASCII character in the source maps to an ASCII letter.
+
+The [source scan](specs/PlainSource.antt) checks this last condition
+in windows of 256 bytes. ASCII windows pass immediately. In other
+windows the letter reader can read beyond the window to finish a
+character. One example splits `º` across bytes 255 and 256. The first
+window detects the alias for `o`.
+
+The [field state](specs/FieldState.antt) records the brace depth at
+the start of each open f-string or t-string. The [transition proof](specs/FieldToken.antt)
+shows that the current depth and the saved outer depths agree with a
+stack, including when a new string reuses a saved slot. Both the buffer
+length and the brace depth stay within the number of tokens processed.
+An equals sign exactly three braces above the innermost starting depth
+sets a pending flag. If the next significant token is `!`, `:` or `}`,
+the checker reports its start. A name that is an alias for a constant
+also fails at its start. The [examples](specs/FieldTokenExamples.antt)
+cover nesting, comments, adjacent depths and skipped names.
+
+[FieldCheck](specs/FieldCheck.antt) proves that `check_fields` returns the
+result of scanning the significant tokens in order. An error identifies the
+first failing token and its start offset. Comments and nonlogical newlines
+preserve the pending flag. A pending equals sign alone at the end of the
+stream passes this check.
+
+[FieldStream](specs/FieldStream.antt) proves that a successful `check_stream`
+also passes the field check. Before skipping any token the loop tests for
+an equals sign inside an interpolated string. When none has occurred and
+the source contains no constant aliases, the field scan cannot fail.
+If the combined scan fails, `check_tokens` repeats the checks in order.
+The result gives literal errors priority over field errors, even when
+the offending field appears earlier in the token list.
+
+The [public contracts](src/check.rt) preserve those priorities in `check`.
+When the literal checks pass, a field error identifies the first failing
+significant token and its byte offset. A successful `parse_checked`,
+`parse_checked_owned` or `parse_checked_reusing` also guarantees a clean
+field scan. A [separate caller](obligations/src/lib.rt) proves these
+properties using the published contracts.
+
+[FutureText](specs/FutureText.antt) extends the constant name reader for
+`__future__` imports. The reader keeps the UTF-8 width even when a single
+character expands to `iv`, `vi` or `st`. The [examples](specs/FutureTextExamples.antt)
+cover all 246 additional single-letter mappings, the four characters that
+expand to two letters, truncated input and reads at EOF.
+
+The [name buffer proof](specs/FutureBuffer.antt) connects `future_name`
+to a scan that spends at most one step per input byte. It checks the
+16-byte limit before each character. A final two-letter expansion can
+therefore leave 17 bytes. Any further character makes the result empty.
+The scan also returns an empty buffer if a decoded character crosses the
+end of the requested range.
+
+[FutureSpelling](specs/FutureSpelling.antt) proves the exact decisions
+of `future_spelling`, `future_matches`, `feature_name_ok` and `is_future_module`.
+ASCII names use the original source range. Other names use the entire
+normalized buffer. Only an explicit level of zero and the name `__future__`
+identify the module. Examples check Unicode expansions, case sensitivity,
+missing and relative import levels, reversed spans and reads past EOF.
 
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
@@ -58,12 +269,20 @@ shapes to grammar values. It decodes node references against the returned
 tree and proves that a successful decoding stays unique as the arena grows.
 It distinguishes a miss, a syntax error, depth exhaustion and storage overflow.
 
+All eleven `from_*` functions in [the parser](src/parser.rt) have native
+contracts. [RuleTag](specs/RuleTag.antt) proves that each tagged hit
+preserves the internal payload, its variant and its end token. A single
+node and a singleton list of nodes remain distinct. The reverse conversion
+recovers both lists of arguments in order, optional keys and every
+parameter field. [Examples](specs/RuleTagExamples.antt) also check that
+the conversions preserve misses and error offsets.
+
 The [separate caller](obligations/src/lib.rt) connects `parse_rule` to
-the semantic grammar for six rules. Given tokens satisfying
-`ParserInput.Ready`, it proves that a proposed reply matches the returned
-result [if and only if](specs/OneToken.antt) it is the rule's eventual
-answer. A hit consumes one significant token. The public end position is
-the byte offset just past that token. A miss gives `Ok(None)`.
+the semantic grammar for fifteen rules. Given tokens satisfying
+`ParserInput.Ready`, the caller proves that a proposed reply matches a
+successful result [if and only if](specs/RuleCall.antt) it is the grammar's
+answer with the end position converted to bytes. A hit ends just past the
+last significant token consumed. A miss gives `Ok(None)`.
 
 * [Keyword statements](specs/KeywordAgreement.antt) produce a singleton
   tree for `pass_stmt`, `break_stmt` and `continue_stmt`, with the exact
@@ -75,9 +294,74 @@ the byte offset just past that token. A miss gives `Ok(None)`.
   corresponding operator for each of the 13 spellings. The
   [examples](specs/AugmentedExamples.antt) include `//=` after a comment
   and show why the public end offset still counts the skipped bytes.
+* [Lambda parameters](specs/LambdaParameter.antt) accept a name and build
+  an argument without an annotation. The proof covers the exact token
+  range, the returned tree and the effect of exhausting the parser budget.
+* [Numeric patterns](specs/NumericRule.antt) accept a `Number` token for
+  both `real_number` and `imaginary_number`. Its source text determines
+  whether the raw tree stores `Int`, `Float` or `Complex`. All three
+  project to the same numeric AST category with the token's range.
+* [Name and wildcard rules](specs/GuardedRules.antt) cover
+  `fstring_conversion`, `pattern_capture_target` and `wildcard_pattern`.
+  The first consumes `!` and a name and uses only the name's range.
+  The other two distinguish a capture from `_` and check the next token.
+* [Capture patterns](specs/CaptureRule.antt) first store the name and
+  then append a `MatchAs` node. The proof covers both writes. If the
+  name takes the last slot, the parser retains it, sets the pattern
+  flag and returns `TooLarge`.
+* [Star patterns](specs/StarRule.antt) try a capture before a wildcard.
+  The outer `MatchStar` spans both tokens. In `*x`, its name spans just
+  `x`. In `*_`, it has no name. The proof covers both writes and the
+  pattern flag even when the arena was already full.
+* [Double-star patterns](specs/PrefixRules.antt) require `**` and return
+  the capture target parsed at the next token. The same proof transfers
+  a child rule's agreement through ten grammar rules with a leading token.
+  The public count includes only rules verified through the executable
+  parser.
 
-Agreement between the executable parser and the grammar for the remaining
-193 rules and the complete set of AST actions is still open.
+[Language](specs/Language.antt) uses the complete set of AST actions.
+For each of the 199 rules, the [dispatcher](specs/PythonActions.antt) selects
+exactly one family and the [certificate](specs/PythonCertificates.antt)
+connects that family to the rule's grammar. The fifteen public rule proofs
+above use this same dispatcher.
+
+For those fifteen rules, the [public contract](specs/RuleTrace.antt)
+preserves the internal token position and the parser state on return.
+The [caller](obligations/src/lib.rt) can compare any successful result
+or miss with the grammar after [converting token positions to byte
+offsets](specs/RuleCall.antt). Distinct positions can share a byte
+offset, as [the EOF example](specs/RuleAgreementExamples.antt) shows.
+The contract also connects syntax errors to a committed grammar failure,
+depth errors to a timeout at depth 600 and storage errors to a full arena.
+
+[Rule observations](specs/RuleObservation.antt) give an equivalent way
+to prove agreement at any token position through EOF. The grammar can
+time out at the parser's depth limit even when the parser finishes.
+Every completed reply must match the grammar at full fuel. Conversely,
+a depth error requires a timeout at the smaller budget. A storage error
+still requires a full arena. The [choice and sequence proofs](specs/PegObservation.antt)
+need evidence only for the path taken. A miss after a cut skips the
+remaining alternatives, as the [examples](specs/ObservationExamples.antt) show.
+
+For [six rules that return a child's result](specs/DelegateRules.antt),
+the proof checks every alternative against the generated grammar, in
+order. These are `annotated_rhs`, `compare_op_bitwise_or_pair`, `import_stmt`,
+`pattern`, `closed_pattern` and `maybe_star_pattern`. A miss passes the
+updated parser state to the next call at the same token. A hit or an
+error ends the search. The [examples](specs/DelegateExamples.antt) use
+the native `star_pattern` contract for the first branch of `maybe_star_pattern`.
+The transfer theorem requires agreement for each child actually called.
+These six rules still need complete proofs through the public entry point.
+
+[File parsing](specs/LanguageFile.antt) filters trivia, checks the final
+token and reads optional statements followed by an endmarker.
+[StatementGrammar](specs/StatementGrammar.antt) proves that a successful
+grammar parse yields a module. Each statement can contribute several
+nodes, in source order. The proof records the index of the endmarker
+actually consumed, even when the input contains more than one.
+
+Agreement between the executable parser and the grammar remains open
+for 184 rules, including the file entry point.
 
 The comparison with the Lean lexical specification, grammar and tree
 semantics, and the complete set of seven post-parse checks still use
@@ -1151,8 +1435,8 @@ The future-import and complex-key scans are also total. The contracts
 give the exact kind, source range, starting offset and list element
 lookups, including their results outside the tree. `specs/Future.antt`
 fixes the ten feature spellings and the level-zero module name
-`__future__`. The direct contracts cover ASCII decisions and bound the
-buffer for normalized names. The imaginary-number
+`__future__`. The direct contracts cover both ASCII and normalized names
+and bound the normalization buffer. The imaginary-number
 test checks the bounds and the final `j` or `J`. These proofs cover the
 predicates used by the scans. They leave the choice of which statements
 and patterns to visit open.

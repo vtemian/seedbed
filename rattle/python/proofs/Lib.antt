@@ -13,6 +13,29 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
+from Rattle.seedbed_python.specs use Preserves, arena_grows, grows, memo_after_start
+from Rattle.seedbed_python.types use parser-Parser as Parser, parser-dispatch-Rule as Rule
+from Rattle.seedbed_python.specs.ParserInput use Started
+use Rattle.seedbed_python.specs.RuleTrace as trace
+use Rattle.seedbed_python.specs.CheckWalk as check_walk
+use Rattle.seedbed_python.specs.ConstantMatch as constant_match
+use Rattle.seedbed_python.specs.PlainSource as plain_source
+use Rattle.seedbed_python.specs.FieldCheck as field_check
+use Rattle.seedbed_python.specs.FieldStream as field_stream
+use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
+use Rattle.seedbed_python.specs.FutureSpelling as future_spelling
+use Rattle.seedbed_python.specs.DigitCheck as digit_check
+use Rattle.seedbed_python.specs.DigitSpan as digit_span
+use Rattle.seedbed_python.specs.EscapeHex as escape_hex
+use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
+use Rattle.seedbed_python.specs.EscapeRange as escape_range
+use Rattle.seedbed_python.specs.EscapeTraversal as escape_traversal
+use Rattle.seedbed_python.specs.EscapeWalk as escape_walk
+use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes
+use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges
+use Rattle.seedbed_python.specs.CheckPrefix as check_prefix
+use Rattle.seedbed_python.specs.MixedCheck as mixed_check
+use Rattle.seedbed_python.specs.TokenScan as token_scan
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 use Rattle.seedbed_python.specs.StringBody as body
@@ -22,7 +45,35 @@ use Rattle.seedbed_python.specs.KeywordGrammar as keyword_grammar
 use Rattle.seedbed_python.specs.KeywordDispatch as keyword_route
 use Rattle.seedbed_python.specs.OneToken as one_token
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
+use Rattle.seedbed_python.specs.LambdaParameter as param
+use Rattle.seedbed_python.specs.StringContext as context
+use Rattle.seedbed_python.specs.NodeInstall as install
+use Rattle.seedbed_python.specs.NumericLiteral as numeric
+use Rattle.seedbed_python.specs.NumericRule as numbers
+from Rattle.seedbed_python.specs.AstSpans use solid_iff
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
+from native.List use get_elem?, length, get_or-append
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use some
 from Rattle.seedbed_python.crate.needs use
+    parser-action-has_float_mark-loop-index-init-goal,
+    parser-action-has_float_mark-loop-index-preserved-goal,
+    parser-action-has_float_mark-returns-then-byte-eq69-clause-exact-goal,
+    parser-action-has_float_mark-returns-clause-exact-goal,
+    parser-parse_rule-returns-in_err-state-clause-parameter-goal,
+    parser-parse_rule-returns-in_err-found-clause-parameter-goal,
+    parser-parse_rule-returns-clause-parameter-goal,
+    parser-parse_rule-returns-in_err-state-clause-numeric-goal,
+    parser-parse_rule-returns-in_err-found-clause-numeric-goal,
+    parser-parse_rule-returns-clause-numeric-goal,
+    parser-parse_rule-returns-in_err-state-clause-trace-goal,
+    parser-parse_rule-returns-in_err-found-clause-trace-goal,
+    parser-parse_rule-returns-clause-trace-goal,
+    parser-action-node_range-returns-clause-exact-goal,
+    parser-action-finish_solid-returns-clause-installed-goal,
+    parser-string-string_openers-loop-i-init-goal,
+    parser-string-string_openers-loop-i-preserved-goal,
+    parser-string-string_openers-returns-clause-exact-goal,
     parser-parse_rule-returns-in_err-state-clause-augassign-goal,
     parser-parse_rule-returns-in_err-found-clause-augassign-goal,
     parser-parse_rule-returns-clause-augassign-goal,
@@ -148,8 +199,61 @@ from Rattle.seedbed_python.crate.needs use
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
     check-int_digits_step-returns-then-sub-le4300-goal,
-    check-check_stream-loop-index-preserved-goal,
+    check-check_int_digits-returns-in_err-int_digits_step-clause-digits-goal,
+    check-check_int_digits-returns-clause-digits-goal,
+    check-string_prefix-loop-pos-init-goal, check-string_prefix-loop-pos-preserved-goal,
+    check-string_prefix-returns-clause-flags-goal,
+    check-check_stream-loop-index-init-goal, check-check_stream-loop-index-preserved-goal,
+    check-check_tokens-returns-in-Ok-clause-priority-goal,
+    check-check_tokens-returns-in-Ok-clause-tokens-goal,
+    check-check_tokens-returns-in_err-check_literals-clause-tokens-goal, check-check_tokens-returns-clause-tokens-goal,
+    check-hex_run-loop-offset-init-goal, check-hex_run-loop-offset-preserved-goal,
+    check-ascii_span-loop-pos-init-goal, check-ascii_span-loop-pos-preserved-goal,
+    check-ascii_span-returns-clause-ascii-goal,
+    check-no_alias_span-loop-pos-init-goal, check-no_alias_span-loop-pos-preserved-goal,
+    check-no_alias-loop-start-init-goal, check-no_alias-loop-start-preserved-goal,
+    check-no_alias-returns-clause-names-goal,
+    lexer-name-constant_word-loop-index-init-goal, lexer-name-constant_word-loop-index-preserved-goal,
+    lexer-name-constant_word-returns-then-letter-sub-clause-exact-goal,
+    lexer-name-constant_word-returns-clause-exact-goal,
+    check-hex_run-returns-then-not-is_hex_digit-clause-digits-goal, check-hex_run-returns-clause-digits-goal,
+    check-unicode_edge-returns-clause-edge-goal,
+    check-unicode_name-loop-pos-init-goal, check-unicode_name-loop-pos-preserved-goal,
+    check-unicode_name-returns-then-state-eq0-clause-name-goal, check-unicode_name-returns-clause-name-goal,
+    check-named_escape-loop-pos-init-goal, check-named_escape-loop-pos-preserved-goal,
+    check-named_escape-returns-clause-named-goal,
+    check-no_escape-loop-pos-init-goal, check-no_escape-loop-pos-preserved-goal,
+    check-no_escape-returns-then-sub-lt32-clause-fast-goal, check-no_escape-returns-clause-fast-goal,
+    check-scan_escapes-loop-pos-init-goal, check-scan_escapes-loop-pos-preserved-goal,
+    check-future_name-loop-pos-init-goal, check-future_name-loop-pos-preserved-goal,
+    check-future_name-returns-then-len-ge16-clause-normalized-goal, check-future_name-returns-clause-normalized-goal,
+    check-future_spelling-returns-clause-decision-goal,
+    check-future_matches-returns-then-all_ascii-clause-decision-goal, check-future_matches-returns-clause-decision-goal,
+    check-scan_escapes-returns-then-no_escape-clause-scanned-goal,
+    check-scan_escapes-returns-in-Invalid-clause-scanned-goal, check-scan_escapes-returns-clause-scanned-goal,
+    check-string_escapes-returns-then-quote_at-end-clause-literal-goal, check-string_escapes-returns-clause-literal-goal,
+    check-middle_escapes-returns-clause-middle-goal,
+    check-check_escapes-loop-index-init-goal, check-check_escapes-loop-index-preserved-goal,
+    check-check_fields-loop-index-init-goal, check-check_fields-loop-index-preserved-goal,
+    check-check_fields-loop-index-preserved-2-goal,
+    check-check_fields-returns-in_err-fields-clause-fields-goal, check-check_fields-returns-clause-fields-goal,
+    check-check_escapes-returns-in_err-escape_token-clause-escapes-goal,
+    check-check_escapes-returns-clause-escapes-goal,
+    check-check_stream-loop-index-preserved-2-goal,
+    check-check_stream-returns-then-no_alias-clause-fields-goal, check-check_stream-returns-clause-fields-goal,
+    check-check_stream-returns-then-no_alias-clause-conversion-goal,
+    check-check_stream-returns-clause-conversion-goal,
+    check-check_stream-returns-then-no_alias-clause-mixed-goal, check-check_stream-returns-clause-mixed-goal,
+    check-check_stream-returns-then-no_alias-clause-escapes-goal, check-check_stream-returns-clause-escapes-goal,
+    check-check_mixed_bytes-loop-index-init-goal, check-check_mixed_bytes-loop-index-preserved-goal,
+    check-check_mixed_bytes-returns-in_err-run-clause-mixed-goal, check-check_mixed_bytes-returns-clause-mixed-goal,
+    check-check_conversions-loop-index-init-goal, check-check_conversions-loop-index-preserved-goal,
+    check-check_conversions-returns-in_err-bang-clause-conversion-goal,
+    check-check_conversions-returns-then-waiting-clause-conversion-goal,
+    check-check_conversions-returns-clause-conversion-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
+    check-scan_digits-returns-then-byte-ne95-clause-exact-goal,
+    check-scan_digits-returns-clause-exact-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
@@ -449,6 +553,34 @@ pub check-int_digits_step-returns-then-sub-le4300 {𝓁} :
 check-int_digits_step-returns-then-sub-le4300 known =
     short_span known.args.source.now known.args.tok (grind)
 
+pub check-check_int_digits-returns-in_err-int_digits_step-clause-digits {𝓁} :
+    check-check_int_digits-returns-in_err-int_digits_step-clause-digits-goal {𝓁}
+check-check_int_digits-returns-in_err-int_digits_step-clause-digits known =
+    digit_check.failure known.args.source.now known.args.tokens.now known.in_err-int_digits_step.field-0
+        (grind default_tactic)
+
+pub check-check_int_digits-returns-clause-digits {𝓁} : check-check_int_digits-returns-clause-digits-goal {𝓁}
+check-check_int_digits-returns-clause-digits known =
+    digit_check.success known.args.source.now known.args.tokens.now (grind default_tactic)
+
+pub check-string_prefix-loop-pos-init {𝓁} : check-string_prefix-loop-pos-init-goal {𝓁}
+check-string_prefix-loop-pos-init known =
+    check_prefix.begin known.args.source.now known.args.start known.args.end
+
+pub check-string_prefix-loop-pos-preserved {𝓁} : check-string_prefix-loop-pos-preserved-goal {𝓁}
+check-string_prefix-loop-pos-preserved known =
+    check_prefix.more known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.loop-pos.invariant
+        known.next_text_byte-pos.result known.after-if-letter-eq114.raw known.after-if-letter-eq98.bytes
+        (grind default_tactic) (grind default_tactic) known.next_text_byte-pos.ensures.exact
+        (grind default_tactic) (grind default_tactic)
+
+pub check-string_prefix-returns-clause-flags {𝓁} : check-string_prefix-returns-clause-flags-goal {𝓁}
+check-string_prefix-returns-clause-flags known =
+    check_prefix.done known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.loop-pos.invariant
+        (grind default_tactic)
+
 pub check-scan_digits-loop-pos-init {𝓁} : check-scan_digits-loop-pos-init-goal {𝓁}
 unfolding count
 check-scan_digits-loop-pos-init known = grind
@@ -457,11 +589,499 @@ pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-pre
 unfolding count
 check-scan_digits-loop-pos-preserved known = grind
 
+pub check-scan_digits-returns-then-byte-ne95-clause-exact {𝓁} :
+    check-scan_digits-returns-then-byte-ne95-clause-exact-goal {𝓁}
+check-scan_digits-returns-then-byte-ne95-clause-exact known =
+    digit_span.exact known.args.source.now known.args.start known.args.end _ (grind default_tactic)
+
+pub check-scan_digits-returns-clause-exact {𝓁} : check-scan_digits-returns-clause-exact-goal {𝓁}
+check-scan_digits-returns-clause-exact known =
+    digit_span.exact known.args.source.now known.args.start known.args.end _ (grind default_tactic)
+
+pub lexer-name-constant_word-loop-index-init {𝓁} : lexer-name-constant_word-loop-index-init-goal {𝓁}
+lexer-name-constant_word-loop-index-init known =
+    (grind default_tactic,
+     constant_match.begin known.args.source.now known.args.start known.args.end known.args.word.now
+        (grind default_tactic))
+
+pub lexer-name-constant_word-loop-index-preserved {𝓁} : lexer-name-constant_word-loop-index-preserved-goal {𝓁}
+lexer-name-constant_word-loop-index-preserved known =
+    (grind default_tactic,
+     constant_match.more known.args.source.now known.args.start known.args.end known.args.word.now
+        known.loop-index.index known.loop-index.pos known.loop-index.invariant.1
+        known.constant_letter-letter.result known.element-word.value known.element-word.is
+        known.constant_letter-letter.ensures.exact known.index.result known.pos.result
+        (grind default_tactic) (grind default_tactic) (grind default_tactic) known.index.is known.pos.is)
+
+pub lexer-name-constant_word-returns-then-letter-sub-clause-exact {𝓁} :
+    lexer-name-constant_word-returns-then-letter-sub-clause-exact-goal {𝓁}
+lexer-name-constant_word-returns-then-letter-sub-clause-exact known =
+    constant_match.failed known.args.source.now known.args.start known.args.end known.args.word.now
+        known.loop-index.index known.loop-index.pos known.loop-index.invariant.1
+        known.constant_letter-letter.result known.element-word.value known.element-word.is
+        known.constant_letter-letter.ensures.exact (grind default_tactic)
+
+pub lexer-name-constant_word-returns-clause-exact {𝓁} : lexer-name-constant_word-returns-clause-exact-goal {𝓁}
+lexer-name-constant_word-returns-clause-exact known =
+    constant_match.done known.args.source.now known.args.start known.args.end known.args.word.now
+        known.loop-index.index known.loop-index.pos known.loop-index.invariant.1 (grind default_tactic)
+
+pub check-ascii_span-loop-pos-init {𝓁} : check-ascii_span-loop-pos-init-goal {𝓁}
+check-ascii_span-loop-pos-init known =
+    (grind default_tactic,
+     plain_source.start known.args.source.now known.args.start known.args.end (grind default_tactic))
+
+pub check-ascii_span-loop-pos-preserved {𝓁} : check-ascii_span-loop-pos-preserved-goal {𝓁}
+check-ascii_span-loop-pos-preserved known =
+    (known.loop-pos.invariant.0,
+     plain_source.next known.args.source.now known.args.start known.args.end known.loop-pos.pos known.loop-pos.clean
+        known.element-source.value known.pos.result known.loop-pos.invariant.1 (grind default_tactic)
+        known.loop-pos.invariant.0 known.element-source.is known.pos.is)
+
+pub check-ascii_span-returns-clause-ascii {𝓁} : check-ascii_span-returns-clause-ascii-goal {𝓁}
+check-ascii_span-returns-clause-ascii known =
+    plain_source.done known.args.source.now known.args.start known.args.end known.loop-pos.pos known.loop-pos.clean
+        known.loop-pos.invariant.1 known.loop-pos.invariant.0 (grind default_tactic)
+
+pub check-no_alias_span-loop-pos-init {𝓁} : check-no_alias_span-loop-pos-init-goal {𝓁}
+check-no_alias_span-loop-pos-init known =
+    (grind default_tactic, grind, plain_source.empty known.args.source.now known.args.start)
+
+pub check-no_alias_span-loop-pos-preserved {𝓁} : check-no_alias_span-loop-pos-preserved-goal {𝓁}
+check-no_alias_span-loop-pos-preserved known =
+    (known.loop-pos.invariant.0, grind default_tactic,
+     plain_source.extend known.args.source.now known.args.start known.loop-pos.pos known.pos.result
+        known.loop-pos.invariant.2 (grind default_tactic) known.pos.is)
+
+pub check-no_alias-loop-start-init {𝓁} : check-no_alias-loop-start-init-goal {𝓁}
+check-no_alias-loop-start-init known =
+    (grind, plain_source.empty known.args.source.now 0)
+
+pub check-no_alias-loop-start-preserved {𝓁} : check-no_alias-loop-start-preserved-goal {𝓁}
+check-no_alias-loop-start-preserved known =
+    (grind default_tactic,
+     plain_source.join known.args.source.now 0 known.loop-start.start known.if-sub-gt256.end
+        known.loop-start.invariant.1 (elim known.not-then-not-ascii_span.branch [
+          | inl fast ↦ plain_source.ascii known.args.source.now known.loop-start.start known.if-sub-gt256.end
+              (known.ascii_span.ensures.ascii.0 fast.if-not-ascii_span.is)
+          | inr wide ↦ (wide.no_alias_span.ensures.clear.0 wide.if-not-no_alias_span.is).1 ]))
+
+pub check-no_alias-returns-clause-names {𝓁} : check-no_alias-returns-clause-names-goal {𝓁}
+check-no_alias-returns-clause-names known _ =
+    plain_source.no_name known.args.source.now (plain_source.complete known.args.source.now
+        known.loop-start.start known.loop-start.invariant.1 (grind default_tactic))
+
+pub check-hex_run-loop-offset-init {𝓁} : check-hex_run-loop-offset-init-goal {𝓁}
+check-hex_run-loop-offset-init known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     escape_hex.begin known.args.source.now known.args.end known.args.from known.args.count)
+
+pub check-hex_run-loop-offset-preserved {𝓁} : check-hex_run-loop-offset-preserved-goal {𝓁}
+check-hex_run-loop-offset-preserved known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     escape_hex.more known.args.source.now known.args.end known.args.from known.args.count
+        known.loop-offset.pos known.loop-offset.offset known.loop-offset.invariant.3
+        known.pos.result known.offset.result (grind default_tactic) (grind default_tactic)
+        (grind default_tactic) known.pos.is known.offset.is)
+
+pub check-hex_run-returns-then-not-is_hex_digit-clause-digits {𝓁} :
+    check-hex_run-returns-then-not-is_hex_digit-clause-digits-goal {𝓁}
+check-hex_run-returns-then-not-is_hex_digit-clause-digits known =
+    escape_hex.failed known.args.source.now known.args.end known.args.from known.args.count
+        known.loop-offset.pos known.loop-offset.offset known.loop-offset.invariant.3
+        (grind default_tactic) (grind default_tactic)
+
+pub check-hex_run-returns-clause-digits {𝓁} : check-hex_run-returns-clause-digits-goal {𝓁}
+check-hex_run-returns-clause-digits known =
+    escape_hex.done known.args.source.now known.args.end known.args.from known.args.count
+        known.loop-offset.pos known.loop-offset.offset known.loop-offset.invariant.3 (grind default_tactic)
+
+pub check-unicode_edge-returns-clause-edge {𝓁} : check-unicode_edge-returns-clause-edge-goal {𝓁}
+check-unicode_edge-returns-clause-edge known =
+    (grind default_tactic) ∙ unicode_edges.read known.args.index known.element-pages.value
+        known.element-pages-2.value known.element-pages.is known.element-pages-2.is known.if-index-ge81920.is
+
+pub check-unicode_name-loop-pos-init {𝓁} : check-unicode_name-loop-pos-init-goal {𝓁}
+check-unicode_name-loop-pos-init known =
+    unicode_edges.begin known.args.source.now known.args.start known.args.end
+
+pub check-unicode_name-loop-pos-preserved {𝓁} : check-unicode_name-loop-pos-preserved-goal {𝓁}
+check-unicode_name-loop-pos-preserved known =
+    unicode_edges.more known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant
+        known.pos.result known.unicode_move-state.result known.loop-pos-test.is
+        (grind default_tactic) (grind default_tactic) known.pos.is
+
+pub check-unicode_name-returns-then-state-eq0-clause-name {𝓁} :
+    check-unicode_name-returns-then-state-eq0-clause-name-goal {𝓁}
+check-unicode_name-returns-then-state-eq0-clause-name known =
+    unicode_edges.failed known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant known.loop-pos-test.is
+        (grind default_tactic)
+
+pub check-unicode_name-returns-clause-name {𝓁} : check-unicode_name-returns-clause-name-goal {𝓁}
+check-unicode_name-returns-clause-name known =
+    unicode_edges.done known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.state known.loop-pos.invariant (grind default_tactic)
+
+pub check-named_escape-loop-pos-init {𝓁} : check-named_escape-loop-pos-init-goal {𝓁}
+check-named_escape-loop-pos-init known =
+    escape_dispatch.begin known.args.source.now known.args.end (known.args.from + 1)
+        known.start.result known.start.is
+
+pub check-named_escape-loop-pos-preserved {𝓁} : check-named_escape-loop-pos-preserved-goal {𝓁}
+check-named_escape-loop-pos-preserved known =
+    escape_dispatch.more known.args.source.now known.args.end (known.args.from + 1)
+        known.loop-pos.pos known.loop-pos.invariant known.next_text_byte-pos.result
+        (grind default_tactic) (grind default_tactic) known.next_text_byte-pos.ensures.exact
+
+pub check-named_escape-returns-clause-named {𝓁} : check-named_escape-returns-clause-named-goal {𝓁}
+check-named_escape-returns-clause-named known =
+    let found = escape_dispatch.done known.args.source.now known.args.end (known.args.from + 1)
+        known.loop-pos.pos known.loop-pos.invariant (grind default_tactic) in
+    grind (default_tactic, found)
+
+pub check-no_escape-loop-pos-init {𝓁} : check-no_escape-loop-pos-init-goal {𝓁}
+check-no_escape-loop-pos-init known =
+    (grind default_tactic, grind default_tactic,
+     escape_range.begin known.args.source.now known.args.start known.args.end (grind default_tactic))
+
+pub check-no_escape-loop-pos-preserved {𝓁} : check-no_escape-loop-pos-preserved-goal {𝓁}
+check-no_escape-loop-pos-preserved known =
+    (grind default_tactic, grind default_tactic,
+     escape_range.more known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.clean known.loop-pos.invariant.2
+        known.pos.result _ known.pos.is
+        (grind (with_elements, get_elem?-eq-get_or known.args.source.now 0)))
+
+pub check-no_escape-returns-then-sub-lt32-clause-fast {𝓁} :
+    check-no_escape-returns-then-sub-lt32-clause-fast-goal {𝓁}
+check-no_escape-returns-then-sub-lt32-clause-fast known =
+    escape_range.short known.args.source.now known.args.start known.args.end (grind default_tactic)
+
+pub check-no_escape-returns-clause-fast {𝓁} : check-no_escape-returns-clause-fast-goal {𝓁}
+check-no_escape-returns-clause-fast known =
+    escape_range.done known.args.source.now known.args.start known.args.end
+        known.loop-pos.pos known.loop-pos.clean known.loop-pos.invariant.2
+        (grind default_tactic) known.loop-pos.invariant.1
+
+pub check-future_name-loop-pos-init {𝓁} : check-future_name-loop-pos-init-goal {𝓁}
+check-future_name-loop-pos-init known =
+    (grind default_tactic, future_buffer.begin known.args.source.now known.args.name
+        known.new-text.result (grind default_tactic))
+
+pub check-future_name-loop-pos-preserved {𝓁} : check-future_name-loop-pos-preserved-goal {𝓁}
+check-future_name-loop-pos-preserved known =
+    (grind default_tactic,
+     future_buffer.more known.args.source.now known.args.name
+        known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1
+        known.loop-pos-test.is known.future_letter-letter.result known.future_letter-letter.ensures.exact
+        known.pos.result known.if-letter-ne0.text
+        (grind default_tactic) known.pos.is (grind default_tactic))
+
+pub check-future_name-returns-then-len-ge16-clause-normalized {𝓁} :
+    check-future_name-returns-then-len-ge16-clause-normalized-goal {𝓁}
+check-future_name-returns-then-len-ge16-clause-normalized known =
+    let failed = future_buffer.failed known.args.source.now known.args.name
+        known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1
+        known.loop-pos-test.is known.future_letter-letter.result known.future_letter-letter.ensures.exact
+        (grind default_tactic) in
+    grind (default_tactic, failed)
+
+pub check-future_name-returns-clause-normalized {𝓁} : check-future_name-returns-clause-normalized-goal {𝓁}
+check-future_name-returns-clause-normalized known =
+    future_buffer.done known.args.source.now known.args.name
+        known.loop-pos.pos known.loop-pos.text known.loop-pos.invariant.1 (grind default_tactic)
+
+pub check-future_spelling-returns-clause-decision {𝓁} : check-future_spelling-returns-clause-decision-goal {𝓁}
+check-future_spelling-returns-clause-decision known =
+    grind (default_tactic, future_spelling.spell_iff known.args.source.now known.args.name known.args.feature)
+
+pub check-future_matches-returns-then-all_ascii-clause-decision {𝓁} :
+    check-future_matches-returns-then-all_ascii-clause-decision-goal {𝓁}
+check-future_matches-returns-then-all_ascii-clause-decision known =
+    grind (default_tactic, future_spelling.ascii_iff known.args.source.now known.args.name)
+
+pub check-future_matches-returns-clause-decision {𝓁} : check-future_matches-returns-clause-decision-goal {𝓁}
+check-future_matches-returns-clause-decision known =
+    grind (with_elements, future_spelling.ascii_iff known.args.source.now known.args.name)
+
+pub check-scan_escapes-loop-pos-init {𝓁} : check-scan_escapes-loop-pos-init-goal {𝓁}
+check-scan_escapes-loop-pos-init known =
+    escape_walk.begin known.args.source.now known.args.end known.args.bytes known.args.start
+
+pub check-scan_escapes-loop-pos-preserved {𝓁} : check-scan_escapes-loop-pos-preserved-goal {𝓁}
+check-scan_escapes-loop-pos-preserved known =
+    escape_walk.more known.args.source.now known.args.end known.args.bytes known.args.start
+        known.loop-pos.pos known.loop-pos.invariant _ known.loop-pos-test.is
+        (elim known.if-byte_at-eq92.branch [
+          | inl way ↦ inl (grind default_tactic, grind default_tactic)
+          | inr way ↦ inr (grind default_tactic, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])
+
+pub check-scan_escapes-returns-then-no_escape-clause-scanned {𝓁} :
+    check-scan_escapes-returns-then-no_escape-clause-scanned-goal {𝓁}
+check-scan_escapes-returns-then-no_escape-clause-scanned known =
+    λ n _. known.no_escape.ensures.fast.1 known.if-no_escape.is known.args.bytes n
+
+pub check-scan_escapes-returns-in-Invalid-clause-scanned {𝓁} :
+    check-scan_escapes-returns-in-Invalid-clause-scanned-goal {𝓁}
+check-scan_escapes-returns-in-Invalid-clause-scanned known =
+    escape_walk.failed known.args.source.now known.args.end known.args.bytes known.args.start
+        known.loop-pos.pos known.loop-pos.invariant known.loop-pos-test.is
+        (grind default_tactic) (grind default_tactic)
+
+pub check-scan_escapes-returns-clause-scanned {𝓁} : check-scan_escapes-returns-clause-scanned-goal {𝓁}
+check-scan_escapes-returns-clause-scanned known =
+    escape_walk.done known.args.source.now known.args.end known.args.bytes known.args.start
+        known.loop-pos.pos known.loop-pos.invariant (grind default_tactic)
+
+pub check-string_escapes-returns-then-quote_at-end-clause-literal {𝓁} :
+    check-string_escapes-returns-then-quote_at-end-clause-literal-goal {𝓁}
+check-string_escapes-returns-then-quote_at-end-clause-literal known =
+    let empty = literal_escapes.missing known.args.source.now known.args.tok.range.end
+        known.string_prefix-prefix.result (grind default_tactic) in
+    grind (default_tactic, empty)
+
+pub check-string_escapes-returns-clause-literal {𝓁} : check-string_escapes-returns-clause-literal-goal {𝓁}
+check-string_escapes-returns-clause-literal known =
+    let scanned = escape_walk.exact known.args.source.now known.if-sub-quotes.end
+        known.string_prefix-prefix.result.bytes known.start.result known.scan_escapes.result
+        known.scan_escapes.ensures.scanned in
+    grind (default_tactic, scanned)
+
+pub check-middle_escapes-returns-clause-middle {𝓁} : check-middle_escapes-returns-clause-middle-goal {𝓁}
+check-middle_escapes-returns-clause-middle known =
+    let scanned = escape_walk.exact known.args.source.now known.args.tok.range.end single_step
+        known.args.tok.range.start known.scan_escapes.result known.scan_escapes.ensures.scanned in
+    grind (default_tactic, scanned)
+
+pub check-check_fields-loop-index-init {𝓁} : check-check_fields-loop-index-init-goal {𝓁}
+check-check_fields-loop-index-init known =
+    (grind default_tactic, field_check.begin known.args.source.now known.args.tokens.now)
+
+pub check-check_fields-loop-index-preserved {𝓁} : check-check_fields-loop-index-preserved-goal {𝓁}
+check-check_fields-loop-index-preserved known =
+    let moved = field_check.skip known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1
+        known.element-tokens.value known.element-tokens.is known.index.result known.loop-index.invariant.0
+        (grind only (known.needs_field.ensures.needed, known.if-not-needs_field.is)) known.index.is in
+    (moved.0, moved.1)
+
+pub check-check_fields-loop-index-preserved-2 {𝓁} : check-check_fields-loop-index-preserved-2-goal {𝓁}
+check-check_fields-loop-index-preserved-2 known =
+    let moved = field_check.more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1
+        known.element-tokens.value known.element-tokens.is known.index.result known.in_ok-fields.field-0
+        known.loop-index.invariant.0
+        (grind only (known.field_step-fields.ensures.transition, known.in_ok-fields.is)) known.index.is in
+    (moved.0, moved.1)
+
+pub check-check_fields-returns-in_err-fields-clause-fields {𝓁} :
+    check-check_fields-returns-in_err-fields-clause-fields-goal {𝓁}
+check-check_fields-returns-in_err-fields-clause-fields known =
+    field_check.failed known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1
+        known.element-tokens.value known.element-tokens.is known.in_err-fields.field-0
+        (grind only (known.field_step-fields.ensures.transition, known.in_err-fields.is))
+
+pub check-check_fields-returns-clause-fields {𝓁} : check-check_fields-returns-clause-fields-goal {𝓁}
+check-check_fields-returns-clause-fields known =
+    field_check.done known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.fields known.loop-index.invariant.1 (grind default_tactic)
+
+pub check-check_escapes-loop-index-init {𝓁} : check-check_escapes-loop-index-init-goal {𝓁}
+check-check_escapes-loop-index-init known =
+    (grind default_tactic,
+     escape_traversal.begin known.args.source.now known.args.tokens.now _ (grind default_tactic))
+
+pub check-check_escapes-loop-index-preserved {𝓁} : check-check_escapes-loop-index-preserved-goal {𝓁}
+check-check_escapes-loop-index-preserved known =
+    (grind default_tactic,
+     escape_traversal.more known.args.source.now known.args.tokens.now _
+        known.loop-index.index known.loop-index.nest known.element-tokens.value known.index.result
+        known.borrow-escape_token.new known.escape_token.result known.loop-index.invariant.1
+        (grind default_tactic) known.element-tokens.is known.escape_token.ensures.updated
+        known.escape_token.ensures.checked (grind only known.in_ok-escape_token.is) known.index.is)
+
+pub check-check_escapes-returns-in_err-escape_token-clause-escapes {𝓁} :
+    check-check_escapes-returns-in_err-escape_token-clause-escapes-goal {𝓁}
+check-check_escapes-returns-in_err-escape_token-clause-escapes known =
+    escape_traversal.failed known.args.source.now known.args.tokens.now _
+        known.loop-index.index known.loop-index.nest known.element-tokens.value
+        known.borrow-escape_token.new known.escape_token.result known.in_err-escape_token.field-0
+        known.loop-index.invariant.1 known.element-tokens.is known.escape_token.ensures.updated
+        known.escape_token.ensures.checked known.in_err-escape_token.is
+
+pub check-check_escapes-returns-clause-escapes {𝓁} : check-check_escapes-returns-clause-escapes-goal {𝓁}
+check-check_escapes-returns-clause-escapes known =
+    escape_traversal.done known.args.source.now known.args.tokens.now _
+        known.loop-index.index known.loop-index.nest known.loop-index.invariant.1 (grind default_tactic)
+
+pub check-check_tokens-returns-in-Ok-clause-tokens {𝓁} : check-check_tokens-returns-in-Ok-clause-tokens-goal {𝓁}
+check-check_tokens-returns-in-Ok-clause-tokens known =
+    let ok = check_walk.accepted_all known.args.source.now known.args.tokens.now
+        (known.check_stream.ensures.mixed (grind default_tactic))
+        (known.check_stream.ensures.conversion (grind default_tactic))
+        (known.check_stream.ensures.escapes (grind default_tactic))
+        (known.check_stream.ensures.digit_limit (grind default_tactic)) in
+    field_stream.accepted known.args.source.now known.args.tokens.now ok
+        (known.check_stream.ensures.fields (grind default_tactic))
+
+pub check-check_tokens-returns-in_err-check_literals-clause-tokens {𝓁} :
+    check-check_tokens-returns-in_err-check_literals-clause-tokens-goal {𝓁}
+check-check_tokens-returns-in_err-check_literals-clause-tokens known =
+    grind only (known.check_literals.ensures.literals, known.in_err-check_literals.is)
+
+pub check-check_tokens-returns-clause-tokens {𝓁} : check-check_tokens-returns-clause-tokens-goal {𝓁}
+check-check_tokens-returns-clause-tokens known =
+    grind only (known.check_literals.ensures.literals, known.in_ok-check_literals.is, known.check_fields.ensures.fields)
+
+pub check-check_tokens-returns-in-Ok-clause-priority {𝓁} : check-check_tokens-returns-in-Ok-clause-priority-goal {𝓁}
+check-check_tokens-returns-in-Ok-clause-priority known e err =
+    let ok = check_walk.accepted_all known.args.source.now known.args.tokens.now
+        (known.check_stream.ensures.mixed (grind default_tactic))
+        (known.check_stream.ensures.conversion (grind default_tactic))
+        (known.check_stream.ensures.escapes (grind default_tactic))
+        (known.check_stream.ensures.digit_limit (grind default_tactic)) in
+    sym ok ∙ err
+
+pub check-check_stream-loop-index-init {𝓁} : check-check_stream-loop-index-init-goal {𝓁}
+check-check_stream-loop-index-init known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     check_walk.stream_begin known.args.source.now known.args.tokens.now _ (grind default_tactic),
+     field_stream.begin known.args.source.now known.args.tokens.now)
+
 pub check-check_stream-loop-index-preserved {𝓁} : check-check_stream-loop-index-preserved-goal {𝓁}
 check-check_stream-loop-index-preserved known =
     let short = skipped_span known.args.source.now known.element-tokens.value
         (known.stream_needed.ensures.digit_limit known.if-not-stream_needed.is) in
-    (grind default_tactic, grind (default_tactic, short), grind default_tactic)
+    let quiet = known.stream_needed.ensures.quiet known.if-not-stream_needed.is in
+    (grind default_tactic, grind (default_tactic, short), grind default_tactic,
+     check_walk.stream_skip known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.bang known.loop-index.run known.loop-index.nest
+        known.element-tokens.value known.index.result known.loop-index.invariant.3
+        (grind default_tactic) known.element-tokens.is quiet known.index.is,
+     field_stream.more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.nest known.loop-index.retry known.element-tokens.value
+        known.index.result known.loop-index.nest known.retry_fields-retry.result known.loop-index.invariant.4
+        known.element-tokens.is known.retry_fields-retry.ensures.retrying
+        (grind only (quiet.4, quiet.5)) known.index.is)
+
+pub check-check_stream-loop-index-preserved-2 {𝓁} : check-check_stream-loop-index-preserved-2-goal {𝓁}
+check-check_stream-loop-index-preserved-2 known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     check_walk.stream_more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.bang known.loop-index.run known.loop-index.nest
+        known.element-tokens.value known.index.result known.in_ok-bang.field-0 known.in_ok-run.field-0
+        known.borrow-escape_token.new known.escape_token.result
+        known.loop-index.invariant.3 (grind default_tactic) known.element-tokens.is
+        (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is))
+        (grind only (known.mixed_step-run.ensures.step, known.in_ok-run.is))
+        known.escape_token.ensures.updated known.escape_token.ensures.checked
+        (grind only known.in_ok-escape_token.is) known.index.is,
+     field_stream.more known.args.source.now known.args.tokens.now
+        known.loop-index.index known.loop-index.nest known.loop-index.retry known.element-tokens.value
+        known.index.result known.borrow-escape_token.new known.retry_fields-retry.result known.loop-index.invariant.4
+        known.element-tokens.is known.retry_fields-retry.ensures.retrying known.escape_token.ensures.updated known.index.is)
+
+pub check-check_stream-returns-then-no_alias-clause-fields {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-fields-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-fields known ok =
+    field_stream.done known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.nest.depth known.loop-index.retry known.loop-index.invariant.4
+        (grind default_tactic) known.if-not-retry.is (known.no_alias.ensures.names known.if-no_alias.is)
+
+pub check-check_stream-returns-clause-fields {𝓁} : check-check_stream-returns-clause-fields-goal {𝓁}
+check-check_stream-returns-clause-fields known ok =
+    sym known.check_fields.ensures.fields ∙ ok
+
+pub check-check_stream-returns-then-no_alias-clause-conversion {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-conversion-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-conversion known ok =
+    check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant.3.0 (grind default_tactic) known.if-waiting.is
+
+pub check-check_stream-returns-clause-conversion {𝓁} : check-check_stream-returns-clause-conversion-goal {𝓁}
+check-check_stream-returns-clause-conversion known ok =
+    check_walk.accepted known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant.3.0 (grind default_tactic) known.if-waiting.is
+
+pub check-check_stream-returns-then-no_alias-clause-mixed {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-mixed-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-mixed known ok =
+    sym (check_walk.unmixed known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.run known.loop-index.invariant.3.1 (grind default_tactic))
+
+pub check-check_stream-returns-clause-mixed {𝓁} : check-check_stream-returns-clause-mixed-goal {𝓁}
+check-check_stream-returns-clause-mixed known ok =
+    sym (check_walk.unmixed known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.run known.loop-index.invariant.3.1 (grind default_tactic))
+
+pub check-check_stream-returns-then-no_alias-clause-escapes {𝓁} :
+    check-check_stream-returns-then-no_alias-clause-escapes-goal {𝓁}
+check-check_stream-returns-then-no_alias-clause-escapes known ok =
+    sym (escape_traversal.done known.args.source.now known.args.tokens.now _ known.loop-index.index
+        known.loop-index.nest known.loop-index.invariant.3.2 (grind default_tactic))
+
+pub check-check_stream-returns-clause-escapes {𝓁} : check-check_stream-returns-clause-escapes-goal {𝓁}
+check-check_stream-returns-clause-escapes known ok =
+    sym (escape_traversal.done known.args.source.now known.args.tokens.now _ known.loop-index.index
+        known.loop-index.nest known.loop-index.invariant.3.2 (grind default_tactic))
+
+pub check-check_mixed_bytes-loop-index-init {𝓁} : check-check_mixed_bytes-loop-index-init-goal {𝓁}
+check-check_mixed_bytes-loop-index-init known =
+    token_scan.begin (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+
+pub check-check_mixed_bytes-loop-index-preserved {𝓁} : check-check_mixed_bytes-loop-index-preserved-goal {𝓁}
+check-check_mixed_bytes-loop-index-preserved known =
+    token_scan.more (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+        known.loop-index.index known.loop-index.run known.element-tokens.value known.index.result known.in_ok-run.field-0
+        known.loop-index.invariant known.element-tokens.is
+        (grind only (known.mixed_step-run.ensures.step, known.in_ok-run.is)) known.index.is
+
+pub check-check_mixed_bytes-returns-in_err-run-clause-mixed {𝓁} :
+    check-check_mixed_bytes-returns-in_err-run-clause-mixed-goal {𝓁}
+check-check_mixed_bytes-returns-in_err-run-clause-mixed known =
+    token_scan.failed (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+        known.loop-index.index known.loop-index.run known.element-tokens.value known.in_err-run.field-0
+        known.loop-index.invariant known.element-tokens.is
+        (grind only (known.mixed_step-run.ensures.step, known.in_err-run.is))
+
+pub check-check_mixed_bytes-returns-clause-mixed {𝓁} : check-check_mixed_bytes-returns-clause-mixed-goal {𝓁}
+check-check_mixed_bytes-returns-clause-mixed known =
+    token_scan.done (mixed_check.advance known.args.source.now) mixed_check.finish mixed_check.idle known.args.tokens.now
+        known.loop-index.index known.loop-index.run known.loop-index.invariant (grind default_tactic)
+
+pub check-check_conversions-loop-index-init {𝓁} : check-check_conversions-loop-index-init-goal {𝓁}
+check-check_conversions-loop-index-init known =
+    check_walk.begin known.args.source.now known.args.tokens.now
+
+pub check-check_conversions-loop-index-preserved {𝓁} : check-check_conversions-loop-index-preserved-goal {𝓁}
+check-check_conversions-loop-index-preserved known =
+    check_walk.more known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+        known.element-tokens.value known.index.result known.in_ok-bang.field-0
+        known.loop-index.invariant known.element-tokens.is
+        (grind only (known.conversion_step-bang.ensures.step, known.in_ok-bang.is)) known.index.is
+
+pub check-check_conversions-returns-in_err-bang-clause-conversion {𝓁} :
+    check-check_conversions-returns-in_err-bang-clause-conversion-goal {𝓁}
+check-check_conversions-returns-in_err-bang-clause-conversion known =
+    check_walk.failed known.args.source.now known.args.tokens.now known.loop-index.index known.loop-index.bang
+        known.element-tokens.value known.in_err-bang.field-0 known.loop-index.invariant known.element-tokens.is
+        (grind only (known.conversion_step-bang.ensures.step, known.in_err-bang.is))
+
+pub check-check_conversions-returns-then-waiting-clause-conversion {𝓁} :
+    check-check_conversions-returns-then-waiting-clause-conversion-goal {𝓁}
+check-check_conversions-returns-then-waiting-clause-conversion known =
+    let end = check_walk.done known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant (grind default_tactic) in
+    grind (default_tactic, end)
+
+pub check-check_conversions-returns-clause-conversion {𝓁} : check-check_conversions-returns-clause-conversion-goal {𝓁}
+check-check_conversions-returns-clause-conversion known =
+    let end = check_walk.done known.args.source.now known.args.tokens.now known.loop-index.index
+        known.loop-index.bang known.loop-index.invariant (grind default_tactic) in
+    grind (default_tactic, end)
 
 pub lexer-open-returns-clause-nesting {𝓁} : lexer-open-returns-clause-nesting-goal {𝓁}
 lexer-open-returns-clause-nesting known =
@@ -1289,3 +1909,140 @@ parser-compact_tokens-returns known =
     let done = take_of_length-le known.args.tokens {i = known.loop-index.index} (grind) in
     let shorter = shrink _ known.loop-index.kept _ known.loop-index.used _ (grind) known.resize.ensures.value in
     grind only (known.loop-index.invariant.3, shorter, done)
+
+pub parser-string-string_openers-loop-i-init {𝓁} : parser-string-string_openers-loop-i-init-goal {𝓁}
+parser-string-string_openers-loop-i-init known =
+    (grind, grind, grind, grind (context.begin known.args.tokens.now))
+
+pub parser-string-string_openers-loop-i-preserved {𝓁} : parser-string-string_openers-loop-i-preserved-goal {𝓁}
+parser-string-string_openers-loop-i-preserved known =
+    let xs = known.loop-i.openers in
+    let t = known.loop-i.top in
+    let ys = known.borrow-push.new in
+    let grew : ys ≡ xs ++ [ t ] = grind default_tactic in
+    let kept : (j k : ℕ) → get_elem? ys j ≡ some k → k ≤ j = λ j k found.
+        grind only (known.loop-i.invariant.0, known.loop-i.invariant.1, known.loop-i.invariant.2 j k,
+          grew, found, with_elements, get_elem?-eq-none ys {n = j}, get_elem?-eq-get_or ys 0 {n = j},
+          get_elem?-eq-get_or xs 0 {n = j}, get_or-append xs [ t ] 0 j) in
+    let next = context.more known.args.tokens.now known.loop-i.i t xs known.i.result
+          known.if-is_string_start.top ys known.element-tokens.value known.loop-i.invariant.3
+          (grind default_tactic) known.element-tokens.is grew known.i.is (grind default_tactic) in
+    (grind with_elements, grind (with_elements, kept (t - 1) known.if-is_string_start.top), kept, next)
+
+pub parser-string-string_openers-returns-clause-exact {𝓁} :
+    parser-string-string_openers-returns-clause-exact-goal {𝓁}
+parser-string-string_openers-returns-clause-exact known =
+    context.finish known.args.tokens.now known.loop-i.i known.loop-i.top known.loop-i.openers
+        known.loop-i.invariant.3 (grind default_tactic)
+
+pub parser-action-node_range-returns-clause-exact {𝓁} : parser-action-node_range-returns-clause-exact-goal {𝓁}
+parser-action-node_range-returns-clause-exact known =
+    install.ranged known.args.state.now.tokens known.args.start known.args.end _
+      (grind only known.start_offset.ensures.value) known.end_offset.ensures.value
+
+pub parser-action-finish_solid-returns-clause-installed {𝓁} :
+    parser-action-finish_solid-returns-clause-installed-goal {𝓁}
+parser-action-finish_solid-returns-clause-installed known =
+    let end = (solid_iff known.args.state.old.tokens known.args.start known.args.end
+        known.last_solid_end.result).0 known.last_solid_end.ensures.value in
+    grind only (known.start_offset.ensures.value, end, known.track_pattern-patterns.ensures.marked,
+        known.push-node.ensures.value, known.in_ok-node.is, known.matched.ensures.value, known.end-state)
+
+pub parser-parse_rule-returns-in_err-state-clause-parameter {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-parameter-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-parameter known which ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-parameter {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-parameter-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-parameter known =
+    param.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.parameter
+
+pub parser-parse_rule-returns-clause-parameter {𝓁} : parser-parse_rule-returns-clause-parameter-goal {𝓁}
+parser-parse_rule-returns-clause-parameter known =
+    param.publish known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.parameter
+
+pub parser-action-has_float_mark-loop-index-init {𝓁} : parser-action-has_float_mark-loop-index-init-goal {𝓁}
+parser-action-has_float_mark-loop-index-init known =
+    refl
+
+pub parser-action-has_float_mark-loop-index-preserved {𝓁} :
+    parser-action-has_float_mark-loop-index-preserved-goal {𝓁}
+parser-action-has_float_mark-loop-index-preserved known =
+    numeric.skip known.args.source.now known.args.start known.args.end known.loop-index.index
+      known.loop-index.invariant known.index.result known.if-index-end.is
+      (grind default_tactic) (grind default_tactic) known.index.is
+
+pub parser-action-has_float_mark-returns-then-byte-eq69-clause-exact {𝓁} :
+    parser-action-has_float_mark-returns-then-byte-eq69-clause-exact-goal {𝓁}
+parser-action-has_float_mark-returns-then-byte-eq69-clause-exact known =
+    numeric.found known.args.source.now known.args.start known.args.end known.loop-index.index
+      known.loop-index.invariant known.if-index-end.is (grind default_tactic) (grind default_tactic)
+
+pub parser-action-has_float_mark-returns-clause-exact {𝓁} :
+    parser-action-has_float_mark-returns-clause-exact-goal {𝓁}
+parser-action-has_float_mark-returns-clause-exact known =
+    numeric.done known.args.source.now known.args.start known.args.end known.loop-index.index
+      known.loop-index.invariant (grind default_tactic)
+
+pub parser-parse_rule-returns-in_err-state-clause-numeric {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-numeric-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-numeric known k which ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-numeric {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-numeric-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-numeric known =
+    numbers.publish known.args.source.now known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (grind default_tactic) known.args.rule known.parse-found.ensures.numeric
+
+pub parser-parse_rule-returns-clause-numeric {𝓁} : parser-parse_rule-returns-clause-numeric-goal {𝓁}
+parser-parse_rule-returns-clause-numeric known =
+    numbers.publish known.args.source.now known.args.tokens.now known.in_ok-state.field-0 known.borrow-parse.new
+      known.parse-found.result _ (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ]) known.args.rule known.parse-found.ensures.numeric
+
+record_call : (s : List ℕ) (xs : List span_token) (r : Rule) (old new : Parser)
+    (out : keyword_route.Out) (a : keyword_route.Answer) → Started xs old → Preserves old new →
+    trace.Routed s r old new 0 1200 out → keyword_route.Finish new out a → trace.Public s xs r a
+record_call s xs r old new out a start frame routed finish ready =
+    let memo = memo_after_start xs old new start frame in
+    (old, new, out, start, frame.0, arena_grows old new (grows old new frame), memo.0, memo.1, routed, finish)
+
+pub parser-parse_rule-returns-in_err-state-clause-trace {𝓁} :
+    parser-parse_rule-returns-in_err-state-clause-trace-goal {𝓁}
+parser-parse_rule-returns-in_err-state-clause-trace known ready =
+    absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))
+
+pub parser-parse_rule-returns-in_err-found-clause-trace {𝓁} :
+    parser-parse_rule-returns-in_err-found-clause-trace-goal {𝓁}
+parser-parse_rule-returns-in_err-found-clause-trace known =
+    let h = known.parse-found.ensures in
+    record_call known.args.source.now known.args.tokens.now known.args.rule
+      known.in_ok-state.field-0 known.borrow-parse.new known.parse-found.result _
+      (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric, h.guarded, h.double_star, h.capture, h.starred)
+      (grind default_tactic)
+
+pub parser-parse_rule-returns-clause-trace {𝓁} : parser-parse_rule-returns-clause-trace-goal {𝓁}
+parser-parse_rule-returns-clause-trace known =
+    let h = known.parse-found.ensures in
+    record_call known.args.source.now known.args.tokens.now known.args.rule
+      known.in_ok-state.field-0 known.borrow-parse.new known.parse-found.result _
+      (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))
+      h.frame (h.grammar, h.leaves, h.augassign, h.parameter, h.numeric, h.guarded, h.double_star, h.capture, h.starred)
+      (elim known.match-found.branch [
+        | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is, way.end_offset-end.ensures.value)
+        | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is, way.value-is)
+      ])

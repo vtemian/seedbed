@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.QualifiedGrammar use Match
+from Rattle.seedbed_typescript.specs.QualifiedCorrespondence use extract, restore
+from Rattle.seedbed_typescript.specs.ModuleBindings use Entity
+from Rattle.seedbed_typescript.specs.EntityProof use unique
+from Rattle.seedbed_typescript.specs.EntityDriver use total
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+
+abbrev pub Exact : Bool → ℕ → Parser → Parser → Step → Type 0
+Exact strict missing a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Match strict missing a c s)) ×
+    ((cap : ℕ) → ¬ (missing ≡ 2321) → State a → Done cap a b r)
+
+pub conclude : {strict : Bool} {missing : ℕ} {a b : Parser} {r : Step} →
+    Entity strict missing a b r → Exact strict missing a b r
+conclude {strict} {missing} {a} {b} {r} d =
+    (λ c s. (λ eq. rw (← eq.0, ← eq.1) (extract d),
+              λ h. unique strict missing a b c r s d (restore h)),
+     λ cap safe cur. let x = total cap strict missing a safe cur in
+        let eq = unique strict missing a b x.0 r x.1 d x.2 in rw (eq.0, eq.1) x.3)

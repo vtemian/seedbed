@@ -8,15 +8,272 @@
 | Closing tags | `?>` followed by at most one CRLF, CR or LF | `closing_width` | [Exact lookahead, newline width, tag width and progress](../lean/Proofs/PHP/Boundaries.lean) | All two-byte inputs and all two-byte suffixes, truncated input and maximum offset |
 | Opening tags | Long and echo openings, short tags off | `opening` | [Exact kind, width, separator and progress](../lean/Proofs/PHP/Opening.lean) | All eight capitalizations, all separator bytes, truncations, echo and short tags |
 | HTML | Longest prefix without an opening | `html_end` | [Termination, exact span, uniqueness and progress](../lean/Proofs/PHP/Html.lean) | All two-byte prefixes before an echo tag and a truncated long tag, offsets and near misses |
-| Initial scanner | Whitespace, echo, single digits, plus, star, semicolon, EOF | Open | Termination by suffix length and exact mixed token example | 500 PHP raw streams |
-| Initial grammar | HTML, empty and echo statements, left associative sums and products | Open | Two mixed files, chained addition and no derivation for an empty echo | Parsed token comparisons and 16 operator trees |
-| Full scanner, grammar and checks | Open | Open | Open | Open |
+| Script whitespace | Space, tab, CR and LF | `whitespace_end` | [Exact longest run, termination and progress](../lean/Proofs/PHP/Whitespace.lean) | All two-byte prefixes, vertical tab, form feed, EOF and maximum offset |
+| Initial echo keyword | ASCII spelling and fragment boundary | `initial::echo_keyword` | [Exact result and four-byte span](../lean/Proofs/PHP/Echo.lean) | All capitalizations, single-byte substitutions and two-byte suffixes |
+| Initial scan outside PHP | HTML, either opening tag or EOF | `initial::next_outside` | [Exact kind and span, progress and EOF equivalence](../lean/Proofs/PHP/Outside.lean) | Mixed HTML, binary prefix, EOF and maximum offset |
+| Initial scan inside PHP | Closing tags, whitespace, echo, single digits, plus, star, semicolon, EOF | `initial::next_inside` | [Exact result including unsupported input](../lean/Proofs/PHP/Inside.lean) and [width bounds](../lean/Spec/PHP/Inside.lean) | All two-byte inputs, mixed script, EOF and maximum offset |
+| Initial file scan | Repeated reads and mode changes | `initial::scan` | [Termination and exact stream or failure on every slice](../lean/Proofs/PHP/Scan.lean) | 73,995 PHP raw streams and 73,991 parsed streams |
+| Initial grammar | [HTML, empty and echo statements, left associative sums and products](../lean/Spec/PHP/Parse.lean) | `initial::parser` | [Soundness, completeness, uniqueness and exclusion on error](../lean/Spec/PHP/Derivation.lean) | Two mixed trees, 16 operator trees, missing operand, missing terminator, unsupported literal |
+| Initial tree storage | [Flat rows with byte offsets](../lean/Spec/PHP/Postorder.lean) | `initial::parser::Row` | Exact decoding in both directions, injectivity and row count bound | Mixed tree, missing operands and incomplete echo |
+| Initial parser transitions | [Phase and pending operator offsets](../lean/Spec/PHP/Transition.lean) | `initial::parser::transition` | [Exact mode, rows and errors](../lean/Proofs/PHP/Transition.lean), equivalence to each tree step and row count bound | Multiplication inside addition, repeated addition, semicolon, malformed spans and missing operands |
+| Initial token parser | Terminal projection and `Initial.run` | `initial::parser::parse_tokens` | [Exact encoded tree or diagnostic on every token slice, vector bounds and termination](../lean/Proofs/PHP/Driver.lean) | Both mixed files, closing tag as semicolon, EOF after trivia |
+| Initial file parser | [Byte length at EOF and encoded derivations](../lean/Spec/PHP/File.lean) | `initial::parser::parse` | [Exact result for all bytes, decoded tree iff derivable, exclusion on error and both mixed trees](../lean/Proofs/PHP/File.lean) | 73,989 Bison trees, four shared errors, two unary plus differences and a long chain |
+| Full context-free grammar | [Ordered tree derivations](../lean/Spec/PHP/Full/Grammar.lean) and [all 635 productions](../lean/Spec/PHP/Full/Rules.lean) | Open | Forest arity and [a projected echo file](../lean/Spec/PHP/Full/Examples.lean) | Rule bodies, external token numbers, precedence and conflict decisions |
+| Full tree encoding | [Shifts and reductions in postorder](../lean/Spec/PHP/Full/Replay.lean) | Open | Exact decoding both ways, unique symbol and terminal yield per tree | Echo file, empty rule, missing and reversed children, extra roots, wrong symbols and unknown rule |
+| Full terminal projection | [External token numbers to parser symbols](../lean/Spec/PHP/Full/Projection.lean) | `project_kind` | [Exact result for every 16-bit ID](../lean/Proofs/PHP/Projection.lean), skips, EOF, symbol bound and retained leaf spans | All 65,536 IDs and PHP's 152 named tokens |
+| Initial trees in the full grammar | [Expansion into productions](../lean/Spec/PHP/Full/Embedding.lean) | Existing initial parser | [Every successful translated parse gives a full grammar derivation](../lean/Proofs/PHP/Embedding.lean) | Echo tag expansion matches the explicit full tree |
+| Comments | [Line and block boundaries, documentation, unfinished blocks, property context](../lean/Spec/PHP/Full/Comments.lean) | `read_comment` | [Exact result for every slice, offset and context flag](../lean/Proofs/PHP/Comments.lean), termination, first marker, uniqueness, progress, bounds and exact condition for an unfinished block | 196,628 raw and 195,348 parse probes |
+| Labels and variables | [First byte, continuation and dollar prefix](../lean/Spec/PHP/Full/Labels.lean) | `label_end`, `variable_end` | [Exact longest label, misses, variable spans, termination and progress](../lean/Proofs/PHP/Labels.lean) | All two-byte sequences after a property operator and a dollar, EOF and maximum offset |
+| Name shapes | [Plain, qualified, relative, absolute and separator](../lean/Spec/PHP/Full/Names.lean) | `read_name` | [Exact result for every slice and offset](../lean/Proofs/PHP/Names.lean), termination, equivalence with maximal segments, misses and progress | 512 namespace capitalizations in three contexts, incomplete segments and a chain of 100,000 labels |
+| Keyword candidates | [ASCII case folding and 80 single-label spellings](../lean/Spec/PHP/Full/Keywords.lean) | `keyword_candidate` | [Exact result for every byte slice](../lean/Proofs/PHP/Keyword.lean), inventory, spelling uniqueness, misses, label and width bounds | All 19,804 capitalizations and 320 near misses in both PHP modes |
+| Packed keyword lookup | [Base 256 encoding with a length marker](../lean/Spec/PHP/Full/KeywordKey.lean) | `keyword::pack`, `keyword::lookup` | Injectivity on bytes, 128-bit bound through 15 bytes, exact table, binary search and termination | Every byte fold, every entry and gap, empty input, zero bytes and the longest spelling |
+| Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | Open | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
+| Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | Open | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
+| Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
+
+The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
+productions including artificial acceptance, 49 empty rules, 185 terminal slots
+and 189 nonterminals. Four rules override precedence. `make php-generate`
+renders the independent Lean grammar from the two pinned inventories without
+reading any automaton. `make php-grammar` checks the result against the index.
+
+`Full.Derives` relates a symbol, a tree and its exact terminal sequence. Each
+branch must name a production and its children must derive the right-hand
+symbols in order. `Full.echo_file` derives the projected tokens of `<?=1?>`
+from the augmented start. The relation admits ambiguity. It places no lexical
+constraints on offsets and runs no reduction actions.
+
+The Lean decoder takes an explicit trace. Each shift records the whole terminal.
+A reduction pops exactly the ordered right-hand symbols of its production.
+`Full.decode_iff` proves that replay ends with a single tree and symbol exactly
+when the tree derives the shifts and the trace is its postorder encoding.
+`Full.derives_iff` gives the converse starting from a proposed tree and input.
+Each tree determines its symbol and terminal sequence. An input may still have
+several trees. The decoder does not choose which action to take next.
+
+`Full.projectKind` skips exactly comments, documentation comments, opening
+tags without echo and whitespace. It projects an echo tag to echo and a
+closing tag to a semicolon. Only token zero gives EOF. The invalid slot
+receives unassigned numbers, including a literal ampersand. Both classified
+ampersands have their own symbols. The projection preserves both endpoints
+even on a zero-width terminal. It does not interpret lexical errors or
+decide which tokens actually reach the parser.
+
+Rust uses a generated 413-byte table with 255 for trivia. The Lean kernel
+checks the decoded translation of every entry against `Full.projectKind`.
+The proof covers the array access and the fallback for all larger IDs.
+The Rust test uses the external numbers in the pinned inventory.
+
+On Spark, `php-aebc56-projoracle` checked `token_name` and the PHP 8.5.3
+constants for IDs 260 through 411. PHP names the scope operator
+`T_DOUBLE_COLON` where the grammar uses `T_PAAMAYIM_NEKUDOTAYIM`.
+Both modes agreed on tags, comments and the two classified ampersands.
+Raw tokenization returned a literal ampersand in `"$x[&]"`, a zero-width
+string content token in `"$x[ bad]"`, a bad character for NUL in script
+and a comment for an unfinished block. Parse mode rejected all four.
+
+`make php-comments PHP_CLI=/path/to/php` compares Lean with 64-bit PHP
+8.5.3 using short tags off. Spark job `php-aebc56-cm01` checked all two-byte
+suffixes after `/*`, `//` and `#`, plus 20 cases including NUL, documentation
+whitespace, closing tags and both property operators. The first token at
+the probe must agree on comment kind and exclusive end or on absence.
+PHP recognizes `#[` as a line comment while waiting for a property and as
+an attribute opener in ordinary script. The caller supplies that context.
+Spark job `php-aebc56-croracle` also ran those probes directly against
+Rust, reconstructing each input including its PHP opening and optional
+property access. Rust agreed on presence, kind, end and unfinished flag.
+The reader leaves line endings and closing tags after line comments for
+the next token. It includes a block's closing delimiter in the span.
+
+Parse mode required identical token arrays on success and the exact PHP
+error for the 65,538 unfinished blocks. The 1,280 raw-only cases start the
+line comment suffix with CR or LF, or put `[` immediately after `#`.
+The second byte can then be unrelated syntax.
+
+The lookahead for `yield from`, `enum` and ampersands requires its own
+trivia grammar. A line must reach CR or LF, even across `?>`. Blocks
+must close and neither kind can contain NUL. A newline immediately
+after `#` can end the comment or count as its first body byte. The six
+states preserve both choices. Spark job `php-aebc56-gapstudy` observed
+that in `yield#\nfrom $x\nfrom $y` the token includes the second
+`from`. Here `\n` represents a single LF.
+
+Job `php-aebc56-gap01` placed each candidate between `$a & ` and `$b;`
+in a PHP script. It tried every two-byte sequence excluding dollar
+signs in four contexts. Each pair appeared alone, after `#` or `//`
+with a final LF, and inside `/*` and `*/`. Another 16 inputs covered
+edge cases. Only one dollar can occur after the ampersand.
+Lean accepted the entire intervening span exactly when PHP reported
+an ampersand before a variable, with 192,822 hits. All successful
+`TOKEN_PARSE` calls gave the raw arrays. Parse errors were counted
+separately without checking their diagnostics.
+
+The executable specification stores six booleans after each byte.
+An earlier function-valued representation timed out on the short probes
+in `php-aebc56-gap03`. Job `php-aebc56-gap04` checked the record version
+on 350,000 bytes of repeated hash and block comments, a complete and
+an incomplete continuation, and the same 260,116 PHP probes.
+
+`Lookahead.read` takes the offset and bytes after a recognized word or
+single ampersand. The caller must handle longer names, `&&` and `&=` first.
+The search considers every trivia prefix, including the empty one only
+for an ampersand. It selects the rightmost qualifying suffix. A matching
+`from` extends the token through the last letter. The enum and ampersand
+cases keep the original end. An enum name starting with `extends` or
+`implements`, ignoring ASCII case, leaves `enum` an ordinary identifier.
+
+`Lookahead.longest_iff` characterizes the selected suffix and rule by
+the greatest end offset among all competing matches. The enum rule
+examines one name byte and the exceptions examine seven or ten bytes.
+A nonempty sequence of trivia can end only in whitespace or a slash.
+Consequently a later sequence cannot end inside either exception word
+or an ellipsis. For `yield from` the comparison includes one delimiter
+byte (the zero sentinel at EOF). The token excludes that byte.
+`Longest.read_eq` gives the returned kind and end for any maximal
+match. `no_candidate` accounts for searches without a match.
+
+On Spark, `php-aebc56-look03` compared the kind and exclusive end with
+PHP 8.5.3 on 4,704 inputs. Cases include every byte following `from`,
+all capitalizations of the two excluded prefixes, simultaneous hash
+comment endings, NUL, EOF, a variable and an ellipsis. All 1,121
+successful parse calls returned identical token arrays to raw mode.
+The remaining parse errors were outside this lexical comparison.
+
+Spark job `php-aebc56-nmoracle2` compared Lean with PHP 8.5.3 on 132,623
+raw probes. The label cases checked for a string token after `$x->` and
+the variable cases for a variable token starting at the dollar. Each
+considered all two-byte suffixes, including bytes above 127 and NUL.
+The name probes covered `namespace\X`, `namespace2\Foo` and
+`\namespace\Bar` in every capitalization of the word `namespace`.
+The comparison checked presence, kind and exclusive end. The 70,685
+cases consisting of a complete name, label or variable before the
+semicolon also matched the full token arrays in parse mode.
+
+The Lean kernel checks the translated byte classifier on all 256 values
+in both positions. The scan proof uses the remaining byte count to show
+termination. A variable consumes the dollar and at least one label byte.
+An isolated dollar or one followed by a digit leaves the input untouched.
+Spark job `php-aebc56-laboracle` compared both Rust readers directly with
+PHP on 131,072 raw probes. The 69,142 complete labels and variables also
+had identical PHP token arrays with `TOKEN_PARSE`.
+
+Spark job `php-aebc56-nameoracle` repeated all 132,623 probes against
+both Rust and Lean, including 1,551 name cases. A separator joins a name
+only when followed by a label. A leading separator without a label is a
+token of its own. Only a first label of exactly nine bytes that spells
+`namespace` ignoring ASCII case can introduce a relative name.
+The name reader treats an unqualified keyword as a simple label. The
+script scanner still needs to classify it according to context.
+
+Run `make php-names PHP_CLI=/path/to/php` with 64-bit PHP 8.5.3 to
+compare all three readers. PHP emits the input bytes, start, token kind
+and end. Rust checks each row before forwarding it to Lean. The target
+adds four nullsafe property cases to the probes above, for 132,627 raw
+and 70,687 parse comparisons. In `$x?->if\Then` the property ends at
+`if`. Parse mode runs only for complete names, properties and variables.
+On Spark, `php-aebc56-np02` also checked that both readers of the rows
+reject a changed kind or end and that Lean rejects a truncated run.
+
+`make php-keywords PHP_CLI=/path/to/php` checks the single-label
+vocabulary against PHP 8.5.3. The Lean specification lists the lowercase
+spellings independently. The probes read terminal names and numbers from
+the grammar inventory and add `die` as an alias of `exit`. Only ASCII
+letters change case. Each word followed by an underscore, zero digit,
+byte 128 or byte 255 is an ordinary identifier.
+
+Spark job `php-aebc56-kw02` matched all 20,124 raw probes and checked
+the complete PHP token arrays with `TOKEN_PARSE`. The probes use an
+enum declaration for `enum` and an empty payload for `__halt_compiler`.
+All other words occupy a method name, where parse mode reports a string
+token even for a keyword. Job `php-aebc56-kwneg` checked rejection of
+a changed ID, a duplicate spelling and an incomplete run.
+
+The packed key stores the first folded byte in the least significant
+position and a one immediately above the last byte. The marker keeps
+trailing zero bytes distinct. The length guard rejects inputs outside
+2 to 15 bytes before packing. Spark job `php-aebc56-key01` compared both
+Lean lookups with the same PHP probes.
+
+Rust folds the input in reverse and searches a sorted table of packed
+keys and external token IDs. The kernel checks that the translated table
+is strictly ordered and contains exactly the pairs from the independent
+vocabulary. Each search step preserves every possible hit in the smaller
+interval. Spark job `php-aebc56-kroracle` matched all 20,124 probes with
+Rust and confirmed that the generator detects changes to a key or ID.
+The `php-keywords` target now sends the PHP rows through Rust before
+checking both Lean lookups. Spark job `php-aebc56-kp01` ran it alongside
+`php-names` and tested the comparison driver with
+`cargo test --locked -p seedbed_php --example php_names`.
+Each of the 320 distinct near misses must use a lowercase inventory
+spelling with one of the four suffixes. Job `php-aebc56-miss01` checked
+rejection of an empty spelling and a substituted identifier.
+
+Candidate lookup takes a single spelling. The scanner must still combine
+it with the lookahead, the three visibility suffixes `(set)` and property
+context. The specification of parser feedback and the halt payload
+remains open.
+
+`parse_full_derivation` connects every success of the translated initial
+parser to the full grammar. It decodes the Rust rows and expands the initial
+tree into numbered productions, preserving operator grouping. The resulting
+tree derives exactly the projected initial scan from the augmented start,
+including EOF at the source length. This proves inclusion in the context-free
+grammar. It makes no claim about the full scanner, LR selection or rejection
+of files outside the initial fragment.
+
+On Spark, `php-aebc56-ref01` ran `make php-reference` with the PHP 8.5.3
+sources and GNU Bison 3.8.2. The Lean kernel checked 3,410 equalities
+against the fresh report. These cover 635 rules, 185 priority slots,
+all 413 external numbers including gaps, and all 2,177 reported conflicts.
+Lean selected 1,237 shifts, 899 reductions and 41 nonassociative errors.
+In a separate in-memory copy, `php-aebc56-refnegative` changed rule 448,
+moved the integer token from 260 to 38 and swapped a shift with a reduction.
+Lean rejected all five affected equalities. This comparison assumes the
+reported conflict sites.
+Proving their completeness, the LR states, lookaheads, transitions and table
+encoding, and tracking witnesses and near misses per rule remain open.
 
 `Initial.derives` equates the complete projected stream, including EOF, to a typed tree's
 terminals. Products can occur inside sums. A sum cannot be a product operand.
 A literal semicolon before a closing tag leaves an empty statement. A closing tag
 immediately after the expression terminates the echo. A scanner result of `none`
 means the input is outside this fragment. It makes no claim about PHP rejection.
+
+`Initial.parse_iff` proves that the executable Lean parser returns a tree exactly
+when `Initial.derives` holds for that tree. Each successful transition extends
+the terminal sequence by one token. Conversely the parser consumes every product,
+sum and statement with its prescribed grouping. A successful file has exactly
+one tree. An unsupported lexical feature has its own error. A syntax error
+reports the unexpected projected token, its byte span and the expected category.
+For example `<?=+1?>` is valid PHP but unary plus has no initial derivation.
+
+The initial encoding visits subexpressions before their operator. A product by a
+single digit stores the star and the right operand together. An echo has a header
+row before its expression and a terminator row after it. The decoder recovers a
+given tree if and only if its input is that tree's encoding. This includes all
+byte positions. The row count never exceeds the number of projected terminals.
+
+The compact parser needs only the phase and at most two pending operator offsets.
+It emits the pending addition when it sees the next plus or terminator. A pending
+addition reserves one row. Each step needs at most one new row after accounting
+for this reservation, even when the terminator emits both an addition and an echo.
+The Rust transition consumes one projected terminal, with an explicit start
+offset, and emits zero, one or two rows. A row uses at most three machine words.
+The proof also covers malformed spans, including reversed offsets.
+
+`parse_tokens` accepts the raw token slice without an explicit EOF. It advances
+the start offset even for ignored whitespace and long opening tags. It projects
+an echo tag to echo and a closing tag to a semicolon, keeping their full spans.
+The loop proof relates every remaining suffix to the independent parser with
+EOF at the last supplied end offset, or zero for an empty slice.
+
+The source entry point scans the whole input before parsing. Unsupported input
+therefore takes priority over an earlier syntax error. The proof identifies
+the end of the last raw token with the source length. For every byte slice
+and statement list, `parse_derives` proves that Rust returns rows decoding to
+that list exactly when the source derives it. The two concrete witnesses cover
+`A<?php echo 1 + 2 * 3; ?>B` and `A<?=1+2*3?>\r\nB`. A Rust stress test parses
+100,000 repetitions of `+2*3` after `<?=1` and releases all 300,003 rows without recursion.
 
 On Linux ARM64, Lean 4.36.0 checked [the examples](../lean/Spec/PHP/Examples.lean).
 An additional one-off probe compared Lean directly with PHP 8.5.3 on the four files,
@@ -40,6 +297,58 @@ The HTML tests put each possible two-byte prefix before `<?=` and `<?ph`. In a
 separate probe PHP 8.5.3 returned those same HTML spans with `<?=0?>` and `<?ph`
 in both modes. The Rust scan returns the original offset for an immediate opening,
 EOF or a position beyond EOF. It advances on nonempty HTML.
+
+The whitespace probe put each possible byte pair and a line feed after `<?=0;`.
+In all 65,536 raw streams the next token was whitespace exactly when the prefix
+started with space, tab, CR or LF. Each such token covered the maximal run. Six
+accepted files with whitespace on both sides of `0;` agreed in both PHP modes.
+Rust unit tests check the endpoint at a nonzero offset for all the same byte pairs.
+
+The initial echo recognizer requires EOF, whitespace, `+`, `*`, `;` or a closing
+tag immediately after the word. Other boundaries such as a quote or a comment
+remain outside this fragment. PHP 8.5.3 identified all 16 case variants of
+`echo` as keywords and the corresponding `echo1` variants as identifiers in
+both modes. All 1,793 supported two-byte suffixes preserved the raw echo token.
+
+The initial Rust token stores its kind and exclusive end. The caller supplies the
+start offset. A layout test bounds the token by two machine words. Outside PHP
+each read before EOF advances within the slice. At or beyond EOF the token has
+zero width at the requested offset.
+
+Of the 65,536 two-byte script inputs, 1,859 start with a token in the initial
+fragment. PHP 8.5.3 matched its expected raw kind and bytes in a separate probe.
+It kept `++`, `+=`, `**` and `*=` intact. The probe also checked each digit
+followed by addition or multiplication in 20 complete files in both modes.
+
+The scanner stores one token per nonempty span. The Lean view recovers the
+start from the previous end and appends EOF at the final byte offset. The loop
+proof bounds the token count by the consumed byte count and shows that extending
+the vector preserves the entire decoded prefix for any continuation.
+The scanner and parser proofs use the Aeneas vector model for tokens and
+rows. It assumes allocation succeeds and does not account for the allocator's
+byte capacity limit.
+
+Spark probe `php-aebc56-scan04` compared release Rust with PHP 8.5.3 by token
+name or punctuation, start and exclusive end. The 73,995 inputs include all
+73,728 combinations of eight long tag spellings, six separators, six closing
+suffixes, sixteen echo spellings and sixteen arithmetic groupings. Another
+256 inputs vary the HTML byte around an echo tag. Eleven cases cover the mixed
+examples, adjacent tags, binary HTML, empty input, unary plus and syntax errors.
+PHP returned identical tokens in both modes for 73,991 inputs. Only the raw
+mode returned tokens for `<?=?>`, `<?=1* *2?>`, `<?php echo 1` and `<?=1+*2?>`.
+These comparisons exercise lexing. They do not establish parser acceptance.
+
+Spark probes `php-aebc56-fileoracle` and `php-aebc56-file06` replayed the same 73,995 PHP raw streams
+against the Bison XML automaton, checking the right-hand symbols on each
+reduction. It projected literal, multiplication, addition and statement
+reductions to the initial row format. Release Rust matched all 73,989
+in-fragment trees including operator positions, statement boundaries and
+empty statements. The four PHP errors above agreed on the unexpected
+semicolon, star or EOF. Rust matched the spans from the automaton. PHP
+reported line one and no byte range. Its missing terminator message also
+allows a comma. The two other files, `<?=+1?>` and `<?=1+ +2?>`, parsed in
+PHP and Bison. Rust expected an integer at the unary plus in each file.
+None of these probes executed the analyzed programs.
 
 A separate probe replayed the GNU Bison 3.8.2 XML automaton for the pinned grammar
 on all 16 ways to put `+` and `*` between five digits in an echo tag. Lean checked each
@@ -68,7 +377,41 @@ warmup. Each scan borrows the input and returns a single offset without allocati
 
 The comparison ran single-threaded in the exclusive benchmark lane on a shared
 host. Peak RSS of the whole process including the input was 2,628 KiB.
-Full-file tokenization, parsing, tree destruction and retained memory remain unmeasured.
+
+## Initial file scan measurement
+
+Spark job `php-aebc56-scanbench01` ran single-threaded on the same host in the
+exclusive lane with the same Rust settings. PHP 8.5.3 CLI used `-O2` and short
+tags off. Each process warmed up once. The medians cover nine samples of four
+raw scans including result destruction. RSS is the process peak in KiB.
+
+| Repeated input | Bytes | Tokens | Rust MiB/s | Rust RSS | PHP MiB/s | PHP RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `<p><?php echo 1 + 2 * 3; ?></p>` and LF | 1,048,576 | 524,289 | 1113.2 | 10,948 | 38.9 | 121,076 |
+| `<?=1+2*3?>` | 1,048,570 | 733,999 | 1064.4 | 14,140 | 33.5 | 141,580 |
+
+Rust returned 16-byte tokens in a vector with capacity 1,048,576 in both cases.
+PHP's `token_get_all` materialized text and arrays and supports the full language.
+The synthetic inputs exercise only the initial fragment.
+
+## Initial file parser measurement
+
+Spark job `php-aebc56-filebench01` used the same release settings, inputs,
+exclusive lane, sampling and units. It ran the previous Rust scanner binary,
+then Rust `parse` and PHP 8.5.3 `token_get_all` with `TOKEN_PARSE` in separate
+processes, including destruction. Rust returns a flat tree after scanning.
+PHP parses the full language and returns token arrays with text.
+
+| Input | Rust scan MiB/s | Rust rows | Rust parse MiB/s | Rust parse RSS | PHP MiB/s | PHP RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mixed | 466.5 | 262,145 | 114.6 | 17,012 | 31.3 | 138,564 |
+| Dense | 1077.8 | 629,142 | 72.7 | 28,856 | 23.1 | 171,996 |
+
+Rust retained 24-byte rows with capacities of 524,288 and 1,048,576 respectively.
+The unchanged scan binary varied from 1113.2 to 466.5 MiB/s on mixed input
+between sessions. Runs were single-threaded without CPU affinity on the shared
+ARM64 host. These observations cannot isolate the cost of tree construction.
+Project throughput and retained memory on real files remain unmeasured.
 
 ## Reference inputs
 

@@ -1,0 +1,67 @@
+from Rattle.seedbed_python.types use
+    check-Fields as Fields, token-Token as Token, token-TokenKind as Kind, error-ParseError as Error,
+    check-Scan as Scan, Bad, Clean, InvalidSyntax
+from Rattle.seedbed_python.specs.FieldState use
+    State, Valid, bases, view, entered, left, update, pending, equal, braces, fault, execute
+from Rattle.seedbed_python.specs.StringContext use starts, ends
+from Rattle.seedbed_python.specs.ParserInput use significant
+from Rattle.seedbed_python.specs.ActiveStack use tail
+use Rattle.seedbed_python.specs.IndexedScan as indexed
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, cond, eqb, false, length, ℕ,
+    ◌&&◌, ◌+◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev pub idle : State
+idle = ([], 0, false)
+
+abbrev pub third : List ℕ → ℕ → Bool
+third [] _ = false
+third (base ∷ _) d = eqb d (base + 3)
+
+abbrev pub next : State → Token → State
+next a t =
+    let k = t.kind in
+    cond (starts k) (a.1 ∷ a.0, a.1, false)
+      (cond (ends k) (tail a.0, a.1, false)
+        (a.0, braces k a.1, equal k && third a.0 a.1))
+
+pub armed : (k : Kind) (f : Fields) → pending k f ≡ (equal k && third (bases f) f.braces)
+armed k f = grind
+
+abbrev pub Bound : ℕ → Fields → Type 0
+Bound i f = Valid f × length f.saved ≤ i × f.braces ≤ i
+
+pub grow : (i : ℕ) (f : Fields) (t : Token) → Bound i f → Bound (i + 1) (update t.kind f)
+grow i f t h =
+    let push = entered f h.0 in
+    let pop = left f h.0 in
+    grind only (h.0, h.1, h.2, push.0, push.1, pop.0)
+
+pub moved : (f : Fields) (t : Token) → Valid f → view (update t.kind f) ≡ next (view f) t
+moved f t valid = grind only ((entered f valid).2, (left f valid).1, armed t.kind f)
+
+mod _ (s : List ℕ) where
+  abbrev pub probe : State → Token → Scan
+  probe a t = cond (fault s t a.2) (Bad t.range.start) Clean
+
+  abbrev pub advance : Token → State → Result State Error
+  advance = indexed.advance next probe
+
+  abbrev pub step : Token → State → Result State Error
+  step = tokens.step advance
+
+  pub ignored : (t : Token) (f : Fields) → significant t.kind ≡ false → execute s t f ≡ Ok f
+  ignored t f trivia = grind only trivia
+
+  pub success : (i : ℕ) (t : Token) (f after : Fields) → Bound i f →
+      execute s t f ≡ Ok after → Bound (i + 1) after × step t (view f) ≡ Ok (view after)
+  success i t f after h hit =
+      let larger : Bound (i + 1) f = (h.0, grind only h.1, grind only h.2) in
+      let out = grow i f t h in
+      (grind only (hit, larger, out), grind only (hit, moved f t h.0))
+
+  pub failure : (t : Token) (f : Fields) (e : Error) → execute s t f ≡ Err e →
+      step t (view f) ≡ Err e × e ≡ InvalidSyntax t.range.start
+  failure t f e bad = grind only bad

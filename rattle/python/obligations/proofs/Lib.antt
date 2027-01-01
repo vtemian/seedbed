@@ -3,6 +3,12 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
+    checks-returns-clause-oversized-goal,
+    checks-returns-clause-conversion-goal,
+    checks-returns-clause-mixed-goal, checks-returns-clause-next_conversion-goal,
+    checks-returns-clause-escape-goal, checks-returns-clause-next_escape-goal,
+    checks-returns-clause-literals-goal, checks-returns-clause-next_digits-goal,
+    checks-returns-clause-invalid_field-goal, checks-returns-clause-next_field-goal,
     rule-returns-clause-keywords-goal,
     rule-returns-clause-generated-goal,
     rule-returns-clause-eventual-goal,
@@ -11,6 +17,11 @@ from Rattle.python_obligations.crate.needs use
     rule-returns-clause-leaf_result-goal,
     rule-returns-clause-leaf_ast-goal,
     rule-returns-clause-augmented_ast-goal,
+    rule-returns-clause-language-goal,
+    rule-returns-clause-parameter_ast-goal,
+    rule-returns-clause-numeric_ast-goal,
+    rule-returns-clause-trace-goal,
+    rule-returns-clause-bytes-goal,
     tokenizers-returns-clause-agreement-goal,
     tokenizers-returns-clause-count-goal,
     tokenizers-returns-clause-well_formed-goal,
@@ -25,9 +36,21 @@ from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
+from Rattle.seedbed_python.specs.CheckResult use digit_rejection, rejects
+from Rattle.seedbed_python.specs.CheckWalk use mixed_first, conversion_next, escape_third, digits_last, literal_error
+use Rattle.seedbed_python.specs.ConversionCheck as conversions
+use Rattle.seedbed_python.specs.EscapeCheck as escapes
+use Rattle.seedbed_python.specs.FieldCheck as fields
+from Rattle.seedbed_python.specs.FieldStream use field_error
 from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
 from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
 from Rattle.seedbed_python.specs.KeywordGrammar use action_for
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.LambdaParameter as param
+use Rattle.seedbed_python.specs.NumericRule as numeric
+use Rattle.seedbed_python.specs.RuleCall as calls
+use Rattle.seedbed_python.specs.RuleTrace as trace
+use Rattle.seedbed_python.specs.KeywordDispatch as route
 use Rattle.seedbed_python.specs.LeafRules as leaves
 use Rattle.seedbed_python.specs.AugmentedAssignment as aug
 use Rattle.seedbed_python.specs.OneToken as one_token
@@ -38,6 +61,53 @@ from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file
 from Prim.Native.Nat use suc
 from RattleGenerated.Prelude use false, true, refl, ◌↔◌
 from std.Path use subst, sym
+
+pub checks-returns-clause-oversized {𝓁} : checks-returns-clause-oversized-goal {𝓁}
+checks-returns-clause-oversized known =
+    digit_rejection known.args.source.now known.args.tokens.now known.check.result
+      known.check.ensures.refusal known.check.ensures.digit_limit
+
+pub checks-returns-clause-conversion {𝓁} : checks-returns-clause-conversion-goal {𝓁}
+checks-returns-clause-conversion known bad =
+    let verdict = conversions.result known.args.source.now known.args.tokens.now in
+    rejects known.check.result known.check.ensures.refusal
+        (λ ok. verdict.0.0 (known.check.ensures.conversion ok) bad)
+
+pub checks-returns-clause-mixed {𝓁} : checks-returns-clause-mixed-goal {𝓁}
+checks-returns-clause-mixed known =
+    mixed_first known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-literals {𝓁} : checks-returns-clause-literals-goal {𝓁}
+checks-returns-clause-literals known =
+    literal_error known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-next_digits {𝓁} : checks-returns-clause-next_digits-goal {𝓁}
+checks-returns-clause-next_digits known =
+    digits_last known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-next_conversion {𝓁} : checks-returns-clause-next_conversion-goal {𝓁}
+checks-returns-clause-next_conversion known =
+    conversion_next known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-escape {𝓁} : checks-returns-clause-escape-goal {𝓁}
+checks-returns-clause-escape known bad =
+    let verdict = (escapes.complete known.args.source.now known.args.tokens.now).0 in
+    rejects known.check.result known.check.ensures.refusal
+        (λ ok. verdict.0.0 (known.check.ensures.escapes ok) bad)
+
+pub checks-returns-clause-next_escape {𝓁} : checks-returns-clause-next_escape-goal {𝓁}
+checks-returns-clause-next_escape known =
+    escape_third known.args.source.now known.args.tokens.now known.check.result known.check.ensures.priority
+
+pub checks-returns-clause-invalid_field {𝓁} : checks-returns-clause-invalid_field-goal {𝓁}
+checks-returns-clause-invalid_field known bad =
+    let verdict = (fields.complete known.args.source.now known.args.tokens.now).0 in
+    rejects known.check.result known.check.ensures.refusal
+        (λ ok. verdict.0.0 (known.check.ensures.fields ok) bad)
+
+pub checks-returns-clause-next_field {𝓁} : checks-returns-clause-next_field-goal {𝓁}
+checks-returns-clause-next_field known =
+    field_error known.args.source.now known.args.tokens.now known.check.result known.check.ensures.token_priority
 
 pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
 rule-returns-clause-keywords known k which ready fuel =
@@ -103,6 +173,49 @@ rule-returns-clause-augmented_ast known which ready next out =
     let build = one_token.actions xs (aug.actions next) in
     subst (λ r. one_token.Matches xs a out ↔ Answer s xs build r 0 out)
       (sym which) (aug.exact s xs next a seen out)
+
+pub rule-returns-clause-trace {𝓁} : rule-returns-clause-trace-goal {𝓁}
+rule-returns-clause-trace known k which ready =
+    let tokens = known.args.tokens.now in
+    let s = known.args.source.now in
+    let a = known.parse_rule in
+    let h = subst (λ r. trace.Public s tokens r a.result) which a.ensures.trace in
+    subst (λ r. trace.Verified s tokens r a.result) (sym which)
+      (trace.verify s tokens k a.result h ready)
+
+pub rule-returns-clause-bytes {𝓁} : rule-returns-clause-bytes-goal {𝓁}
+rule-returns-clause-bytes known k which ready z ok =
+    let s = known.args.source.now in
+    let xs = filtered known.args.tokens.now in
+    let v = rule-returns-clause-trace known k which ready in
+    subst (calls.Explains s xs known.args.which 600 v.0.1.arena) ok v.1
+
+pub rule-returns-clause-numeric_ast {𝓁} : rule-returns-clause-numeric_ast-goal {𝓁}
+rule-returns-clause-numeric_ast known k which ready =
+    let tokens = known.args.tokens.now in
+    let a = known.parse_rule in
+    let s = known.args.source.now in
+    subst (language.Observed s tokens a.result) (sym which)
+      (numeric.exact k s (filtered tokens) a.result (a.ensures.numeric k which ready))
+
+pub rule-returns-clause-parameter_ast {𝓁} : rule-returns-clause-parameter_ast-goal {𝓁}
+rule-returns-clause-parameter_ast known which ready =
+    let tokens = known.args.tokens.now in
+    let a = known.parse_rule in
+    let s = known.args.source.now in
+    subst (language.Observed s tokens a.result) (sym which)
+      (param.exact s (filtered tokens) a.result (a.ensures.parameter which ready))
+
+pub rule-returns-clause-language {𝓁} : rule-returns-clause-language-goal {𝓁}
+rule-returns-clause-language known k which ready =
+    let tokens = known.args.tokens.now in
+    let a = known.parse_rule in
+    let observed = language.Observed known.args.source.now tokens a.result in
+    subst observed (sym which)
+      (language.observe known.args.source.now tokens a.result k ready
+        (subst (λ r. route.Public tokens r a.result) which a.ensures.keywords)
+        (subst (λ r. one_token.Public tokens r a.result) which a.ensures.leaves)
+        (subst (λ r. aug.Public tokens r a.result) which a.ensures.augassign))
 
 pub tokenizers-returns-clause-agreement {𝓁} : tokenizers-returns-clause-agreement-goal {𝓁}
 tokenizers-returns-clause-agreement known =

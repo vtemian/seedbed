@@ -1,14 +1,14 @@
-from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 mod AtomicProduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Asserts
 from Rattle.seedbed_typescript.specs.AtomicProof cap use Raw
 use Rattle.seedbed_typescript.specs.TypeTemplateResult as template
 use Rattle.seedbed_typescript.specs.TypeTemplateProduction cap as templates
 from Rattle.seedbed_typescript.specs.BaseDriver cap use collect
 from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
-from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.AtomicGrammar cap use Form
 from Rattle.seedbed_typescript.specs.TypeContainerDriver cap use Object
 use Rattle.seedbed_typescript.specs.TupleResult as tuple
 use Rattle.seedbed_typescript.specs.TupleProduction cap as tuples
@@ -21,7 +21,6 @@ use Rattle.seedbed_typescript.specs.MappedDecision as select
 use Rattle.seedbed_typescript.specs.NamedProduction cap as names
 use Rattle.seedbed_typescript.specs.LiteralProduction as literal
 use Rattle.seedbed_typescript.specs.GroupedType cap as grouped
-use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
 
 abbrev pub Execution : Parser → Parser → Step → Type 0
 Execution = Raw false
@@ -44,23 +43,9 @@ object {a} shape (inr d) =
     (inr ((select.agreement {p = a} {answer = false}).1
         (λ bad. absurd (grind only (bad)), λ h. absurd (d.0 h)), d.1, d.2, d.4), d.3, shape)
 
-abbrev pub Invalid : Parser → Parser → Step → Type 0
-Invalid a b r =
-    b ≡ a ×
-        (a.token.kind ≡ 3 → r ≡ Err record { code = 1110; offset = a.end }) ×
-        (¬ (a.token.kind ≡ 3) → r ≡ Err (issue a.token 1110))
-
 abbrev pub Meaning : Parser → Parser → Step → Type 0
-Meaning a b r =
-    let k = a.token.kind in
-    Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) ×
-    names.Meaning (mark a) a b r × literal.Meaning a b r × literal.Wildcard a b r ×
-    (¬ ((k ≡ 1) ⊎ ts.Explicit k ⊎ (80 ≤ k)) → Invalid a b r) ×
-    (k ≡ 19 → Members a b r) ×
-    (k ≡ ts.tuple_open → tuple.Result cap (mark a) a b r) ×
-    (k ≡ 21 → grouped.Parentheses a b r) × (k ≡ 110 → grouped.Receiver a b r) ×
-    (ts.Question k → grouped.Prefix a b r) ×
-    (k ≡ ts.template_head → template.Result cap (mark a) a b r)
+Meaning = Form names.Meaning Members (tuple.Result cap) grouped.Parentheses
+    grouped.Receiver grouped.Prefix (template.Result cap)
 
 pub forward : {a b : Parser} {r : Step} → Execution a b r → Meaning a b r
 forward {a} (d, sub) =
@@ -74,7 +59,7 @@ forward {a} (d, sub) =
      λ k. grouped.question.0 (d.8.1 k, λ g n. sub g (inl (inr (inr (k, n))))),
      λ k. template.result k (d.10 k, λ g n. sub g (inl (inr (inl (k, n))))))
 
-assertion : {a b : Parser} {r : Step} → names.Meaning (mark a) a b r → Asserts (mark a) a b r
+pub assertion : {a b : Parser} {r : Step} → names.Meaning (mark a) a b r → Asserts (mark a) a b r
 assertion {a} d h =
     let text = (same {p = a} {k = peek a}).1 refl in
     let test = predicate {p = a} text in

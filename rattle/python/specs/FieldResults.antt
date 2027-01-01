@@ -1,0 +1,90 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PythonGrammar as py
+from Rattle.seedbed_python.types use token-Token as Token, text-TextRange as Span
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, formatted, interpolation, constant, ext
+from Rattle.seedbed_python.specs.AstSpans use extra, tokenSpan
+from Rattle.seedbed_python.specs.FieldActions use
+    actions, build, format, template, nested, code, debugEnd, start, after
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, empty, absent, present, tok, val, snoc, nil
+from Rattle.seedbed_python.specs.StringConversion use codeAt
+from RattleGenerated.Prelude use Bool, List, false, true, ℕ, refl, ◌-◌, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev capture : ℕ → Value → Tree Value → Tree Value → Tree Value → ℕ → Tree Value
+capture i v eq c f j = alt 0 (seq (snoc (snoc (snoc (snoc (snoc (snoc nil (tok i))
+    (val v)) eq) c) f) (tok j)))
+
+abbrev someNode : Node → Tree Value
+someNode n = present (val (node n))
+
+abbrev pair : ℕ → ℕ → ℕ → Node → Value
+pair i j stop part = node (ext ast.joinedStr
+    (ast.cons (constant ast.string (span j (stop - 1))) (ast.cons part ast.nil)) (span i stop))
+
+mod _ (src : List ℕ) (xs : List Token) where
+  pub plain : (next : Action Value) (p q i j : ℕ) (v : Node) →
+      let run = actions src xs next in
+      let t = capture i (node v) absent absent absent j in
+      let s = extra xs p q in
+      run py.r_fstring_replacement_field p q t ≡ node (formatted v 4294967295 ast.absent s) ×
+      run py.r_tstring_replacement_field p q t ≡ node (interpolation v 4294967295 ast.absent s) ×
+      run py.r_tstring_format_spec_replacement_field p q t ≡ node (formatted v 4294967295 ast.absent s)
+  plain _ _ _ _ _ _ = (refl, refl, refl)
+
+  pub priority : (c : Node) (f : ast.Ast ast.optional) (debug : Bool) (j : ℕ) →
+      code src (ast.present c) f debug ≡ codeAt src (start c) ×
+      debugEnd src xs j (ast.present c) f ≡ start c
+  priority _ _ _ _ = (refl, refl)
+
+  pub debug : (s : Span) (i j : ℕ) (v : Node) (mark : Tree Value) →
+      let t = capture i (node v) (present mark) absent absent j in
+      let out = pair s.start (after src s.start) (tokenSpan xs j).end in
+      build format src xs s t ≡ out (formatted v 114 ast.absent s) ×
+      build template src xs s t ≡ out (interpolation v 114 ast.absent s) ×
+      build nested src xs s t ≡ out (formatted v 114 ast.absent s)
+  debug _ _ _ _ _ = (refl, refl, refl)
+
+  pub withSpec : (s : Span) (i j : ℕ) (v f : Node) →
+      let t = capture i (node v) (present empty) absent (someNode f) j in
+      let out = pair s.start (after src s.start) (after src (start f)) in
+      build template src xs s t ≡ out (interpolation v 4294967295 (ast.present f) s) ×
+      build nested src xs s t ≡ out (formatted v 4294967295 (ast.present f) s)
+  withSpec _ _ _ _ _ = (refl, refl)
+
+  pub converted : (s : Span) (i j : ℕ) (v c f : Node) →
+      let t = capture i (node v) (present (tok 0)) (someNode c) (someNode f) j in
+      let out = pair s.start (after src s.start) (start c) in
+      let k = codeAt src (start c) in
+      build format src xs s t ≡ out (formatted v k (ast.present f) s) ×
+      build template src xs s t ≡ out (interpolation v k (ast.present f) s)
+  converted _ _ _ _ _ _ = (refl, refl)
+
+  pub malformed : (s : Span) (v : Node) →
+      build format src xs s (capture 0 ast.none absent absent absent 1) ≡ ast.none ×
+      build nested src xs s (capture 0 (node v) empty (present empty) (val (node v)) 1) ≡
+          node (formatted v 4294967295 ast.absent s) ×
+      build template src xs s (alt 0 (seq nil)) ≡ ast.none
+  malformed _ _ = (refl, refl, refl)
+
+pub ranges : (v : Node) →
+    let src = [ 116, 34, 123, 120, 61, 33, 115, 58, 52, 125, 34 ] in
+    let close : Token = record { kind = rt.token-TokenKind.Rbrace; range = span 9 10 } in
+    let c = ast.name rt.tree-ExprContext.Load (span 6 7) in
+    let f = ext ast.joinedStr ast.nil (span 7 9) in
+    let read = build template src [ close ] (span 2 10) in
+    let t = capture 1 (node v) (present (tok 2)) in
+    read (t (someNode c) (someNode f) 0) ≡ pair 2 3 6 (interpolation v 115 (ast.present f) (span 2 10)) ×
+    read (t absent (someNode f) 0) ≡ pair 2 3 8 (interpolation v 4294967295 (ast.present f) (span 2 10)) ×
+    read (t absent absent 0) ≡ pair 2 3 10 (interpolation v 114 ast.absent (span 2 10))
+ranges _ = (refl, refl, refl)
+
+pub boundaries :
+    start (constant ast.string (span 9 10)) ≡ 9 × start (ast.pass (span 9 10)) ≡ 0 ×
+    after [ 34 ] 1 ≡ 1 × after [] 7 ≡ 7 ×
+    code [] (ast.present (constant ast.string (span 9 10))) ast.absent true ≡ 4294967295
+boundaries = (refl, refl, refl, refl, refl)

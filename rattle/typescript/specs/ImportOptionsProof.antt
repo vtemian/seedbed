@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ImportOptionsProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.ImportOptionsGrammar use Key, Head, Match, opening, keyword, colon,
+    rejected, closing, calls
+from Rattle.seedbed_typescript.specs.ModuleSourceCorrespondence cap use attributes, rebuild, comma
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.SourceRules cap as local
+
+tag : (p q : Parser) →
+    (((p.token.kind ≡ 132 × Skip p q) ⊎ (¬ (p.token.kind ≡ 132) × Expect 118 p q (Ok tt))) ↔
+        (((p.token.kind ≡ 118) ⊎ (p.token.kind ≡ 132)) × q ≡ next p))
+tag p q = grind only (advance {a = p} {b = q})
+
+key : (a q : Parser) → local.OptionsKey a q ↔ Key a q
+key a q =
+    (λ d. let eq = (advance {a = a} {b = d.0}).0 d.1.1 in
+        let hit = (tag d.0 q).0 d.2 in (d.1.0, rw (← eq) hit.0, rw (← eq) hit.1),
+     λ h. (next a, (h.0, (advance {a = a} {b = next a}).1 refl), (tag (next a) q).1 (h.1, h.2)))
+
+head : (a x : Parser) → local.OptionsHead a x ↔ Head a x
+head a x =
+    (λ d. (d.0, (key a d.0).0 d.1, d.2.0, (advance {a = d.0} {b = x}).0 d.2.1),
+     λ h. (h.0, (key a h.0).1 h.1, (h.2, (advance {a = h.0} {b = x}).1 h.3)))
+
+pub extract : {a b : Parser} {r : Step} → (d : local.Options a b r) →
+    (h : Match a b r) × calls h ≡ local.OptionsCalls d
+extract {a} {b} (local.options-open {e = e} err) =
+    (opening ((expect {k = 19} {a = a} {b = b} {r = Err e}).0 err), refl)
+extract {a} {b} (local.options-key {p} {e = e} brace n err) =
+    let eq = (advance {a = a} {b = p}).0 brace.1 in
+    (keyword brace.0 (rw (← eq) n) (rw (← eq) ((expect {k = 118} {a = p} {b = b} {r = Err e}).0 err)), refl)
+extract {a} {b} (local.options-colon {q} {e = e} d err) =
+    (colon {q = q} ((key a q).0 d) ((expect {k = 59} {a = q} {b = b} {r = Err e}).0 err), refl)
+extract {a} (local.options-list {x} d list) =
+    let h = attributes list in (rejected ((head a x).0 d) h.0, h.1)
+extract {a} {b} {r} (local.options-close {x} {y} {z} {more = more} d list sep end) =
+    let h = attributes list in
+    (closing {z = z} {more = more} ((head a x).0 d) h.0 ((comma y more z).0 sep)
+        ((expect {k = 20} {a = z} {b = b} {r = r}).0 end), h.1)
+
+pub restore : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) →
+    (d : local.Options a b r) × local.OptionsCalls d ≡ calls h
+restore {a} {b} (opening {e = e} err) _ =
+    (local.options-open ((expect {k = 19} {a = a} {b = b} {r = Err e}).1 err), refl)
+restore {a} {b} (keyword {e = e} k n err) _ =
+    (local.options-key {p = next a} (k, (advance {a = a} {b = next a}).1 refl) n
+        ((expect {k = 118} {a = next a} {b = b} {r = Err e}).1 err), refl)
+restore {a} {b} (colon {q} {e = e} h err) _ =
+    (local.options-colon {q = q} ((key a q).1 h) ((expect {k = 59} {a = q} {b = b} {r = Err e}).1 err), refl)
+restore {a} (rejected {x} h list) kids =
+    let d = rebuild list kids in (local.options-list ((head a x).1 h) d.0, d.1)
+restore {a} {b} {r} (closing {x} {y} {z} {more = more} h list sep end) kids =
+    let d = rebuild list kids in
+    (local.options-close {z = z} {more = more} ((head a x).1 h) d.0 ((comma y more z).1 sep)
+        ((expect {k = 20} {a = z} {b = b} {r = r}).1 end), d.1)

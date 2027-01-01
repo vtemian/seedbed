@@ -58,6 +58,7 @@ pub(super) fn read_plain(
             src,
             entry: None,
             ahead: None,
+            javascript: None,
         },
         state,
         q,

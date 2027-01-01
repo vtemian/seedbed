@@ -1,5 +1,19 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.RuleCall as call
+use Rattle.seedbed_python.specs.CaptureRule as capture
+use Rattle.seedbed_python.specs.KeywordDispatch as route
+use Rattle.seedbed_python.specs.OneToken as one
+use Rattle.seedbed_python.specs.RuleTrace as trace
+use Rattle.seedbed_python.specs.GuardedRules as guarded
+use Rattle.seedbed_python.specs.PrefixRules as prefix
+use Rattle.seedbed_python.specs.StarRule as star
+from Rattle.seedbed_python.specs.PythonGrammar use r_double_star_pattern, r_capture_pattern, r_star_pattern
+from Rattle.seedbed_python.specs.Statements use Step
+from std.Path use ap, subst, ◌∙◌
+use Rattle.seedbed_python.specs.Language as language
+use Rattle.seedbed_python.specs.PythonActions as actions
+from Rattle.seedbed_python.specs.ParserInput use Ready, filtered, eof
 from Rattle.seedbed_python.types use
     parser-RuleValue as Raw, tree-NodeId as Id, tree-Tree as Tree, text-TextRange as Span,
     token-Token as Token, token-TokenKind as Kind, TooDeep, TooLarge, InvalidSyntax
@@ -10,10 +24,10 @@ from Rattle.seedbed_python.specs.Grammar use Action, of_fuel, unique
 from Rattle.seedbed_python.specs.Peg use sequence, choice, fatal, hit, miss
 from Rattle.seedbed_python.specs.PegRules use run, lookup, keep
 from Rattle.seedbed_python.specs.PegSyntax use eval
-from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead
+from Rattle.seedbed_python.specs.PythonGrammar use r_else_block, r_t_lookahead, r_fstring_conversion
 from Rattle.seedbed_python.specs.RuleAgreement use payload, Agrees
-from RattleGenerated.Prelude use List, Option, Some, None, Err, Ok, refl, ◌≡◌
-from std.List use [], ◌∷◌
+from RattleGenerated.Prelude use List, ℕ, Option, Some, None, Err, Ok, refl, length, true, false, ◌≡◌
+from std.List use [], ◌∷◌, filter_map
 
 abbrev a : Id
 a = record { field-0 = 0 }
@@ -100,3 +114,143 @@ limited f = (refl, of_fuel [] (tokens rt.Dot) f 1 r_else_block 0 miss grind refl
 
 pub small : ¬ Agrees [] (tokens rt.Dot) build r_else_block 0 1 arena (Err TooLarge)
 small h = absurd (grind only h)
+
+abbrev raw : List Token
+raw = [
+    record { kind = rt.Comment; range = record { start = 0; end = 1 } },
+    record { kind = rt.NonLogicalNewline; range = record { start = 1; end = 2 } },
+    record { kind = rt.Exclamation; range = record { start = 2; end = 3 } },
+    record { kind = rt.Name; range = record { start = 3; end = 6 } },
+    eof 6
+]
+
+pub shared_end : (v : Value) →
+    let xs = filtered raw in
+    Ready raw × call.bytes xs (hit v 1) ≡ hit v 3 ×
+      call.bytes xs (hit v 2) ≡ hit v 6 × call.bytes xs (hit v 3) ≡ hit v 6
+unfolding filter_map
+shared_end v = ((grind, refl), refl, refl, refl)
+
+abbrev public_hit : rt.parser-RuleMatch
+public_hit = record { tree = arena; value = rt.parser-RuleValue.Nodes [ a, b ]; end = 6 }
+
+pub projects_list :
+    call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 6) ×
+    ¬ call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 2) ×
+    ¬ call.Matches (Some public_hit) (hit (ast.nodes [ y, x ]) 6)
+unfolding meaning each
+projects_list =
+    let yes : call.Matches (Some public_hit) (hit (ast.nodes [ x, y ]) 6) = (refl, (1, refl)) in
+    (yes, λ h. absurd (grind only h.0), λ h. absurd (grind only
+      (call.determined (Some public_hit) (hit (ast.nodes [ x, y ]) 6) (hit (ast.nodes [ y, x ]) 6) yes h)))
+
+pub after_bang : (s : List ℕ) (z : Option rt.parser-RuleMatch) →
+    trace.Public s raw r_fstring_conversion (Ok z) →
+    call.Matches z (hit (ast.node (ast.name rt.tree-ExprContext.Load (record { start = 3; end = 6 }))) 6)
+unfolding filter_map
+after_bang s z h =
+    let k = guarded.conversion in
+    let xs = filtered raw in
+    let ok : guarded.Accepts k s xs 0 = (refl, refl) in
+    let checked = (trace.verify s raw (trace.guard k) (Ok z) h (shared_end ast.none).0).1 in
+    let v = ast.node (guarded.node k (guarded.span k xs 0)) in
+    let seen = of_fuel s xs (actions.action s xs) 1 r_fstring_conversion 0 (hit v 2)
+        grind ((guarded.generated s xs 0 k 0).0 ok) in
+    let eq = (language.agrees s xs r_fstring_conversion 0 (hit v 2) grind).0 seen in
+    (checked (hit v 6)).1 (grind only (eq, (shared_end v).2))
+
+abbrev followed : Kind → List Token
+followed k = [
+    record { kind = rt.Name; range = record { start = 0; end = 1 } },
+    record { kind = k; range = record { start = 1; end = 2 } }, eof 2
+]
+
+pub patterns :
+    guarded.Accepts guarded.target [ 97 ] (followed rt.Colon) 0 ×
+    ¬ guarded.Accepts guarded.target [ 97 ] (followed rt.Lpar) 0 ×
+    ¬ guarded.Accepts guarded.target [ 95 ] (followed rt.Colon) 0 ×
+    guarded.Accepts guarded.wildcard [ 95 ] (followed rt.Dot) 0 ×
+    ¬ guarded.Accepts guarded.wildcard [ 95 ] (followed rt.Equal) 0
+patterns = grind
+
+abbrev starred : List Token
+starred = [
+    record { kind = rt.DoubleStar; range = record { start = 0; end = 2 } },
+    record { kind = rt.Name; range = record { start = 2; end = 3 } }, eof 3
+]
+
+pub double_star :
+    language.parse [ 42, 42, 97 ] starred 2 r_double_star_pattern 0 ≡
+      hit (ast.node (ast.name rt.tree-ExprContext.Store (record { start = 2; end = 3 }))) 2 ×
+    language.parse [ 42, 42, 95 ] starred 2 r_double_star_pattern 0 ≡ miss
+double_star =
+    let yes = [ 42, 42, 97 ] in
+    let no = [ 42, 42, 95 ] in
+    let matched = (guarded.generated yes starred 1 guarded.target 0).0 grind in
+    let missed = (guarded.generated no starred 1 guarded.target 0).1 grind in
+    ((prefix.generated yes starred 0 prefix.doubleStar 1).0 refl ∙ ap prefix.lift matched,
+     (prefix.generated no starred 0 prefix.doubleStar 1).0 refl ∙ ap prefix.lift missed)
+
+pub star_depth : (s : List ℕ) (old new : rt.parser-Parser) (out : Step) →
+    old.tokens ≡ starred → prefix.Starred s old new 0 1 out →
+    new ≡ old × out ≡ Err (TooDeep 2)
+star_depth s old new out seen checked =
+    let sub = (checked.1 grind).1 (grind only seen) in
+    grind only (seen, sub.0 refl)
+
+abbrev captured : route.Answer
+captured =
+    let m : Span = record { start = 0; end = 1 } in
+    let name = rt.tree-NodeKind.Expr (rt.tree-Expr.Name m rt.tree-ExprContext.Store) in
+    let kind = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs None (Some m)) in
+    let tree = record one.empty { nodes = [
+        record { kind = name; range = m }, record { kind = kind; range = m }
+    ] } in
+    Ok (Some record { tree = tree; value = rt.parser-RuleValue.Node b; end = 1 })
+
+pub capture_name : (a : route.Answer) →
+    trace.Public [ 97, 58 ] (followed rt.Colon) r_capture_pattern a → a ≡ captured
+unfolding filter_map
+capture_name a public =
+    let s = [ 97, 58 ] in
+    let t = public (grind, refl) in
+    let old = t.0 in
+    let new = t.1 in
+    let out = t.2 in
+    let seen : old.tokens ≡ followed rt.Colon = t.3.1 in
+    let accepts : capture.Accepts s old.tokens 0 = grind only (seen, patterns.0) in
+    let fact : (v : Step) × (route.project out ≡ Some v) × capture.Checked s old new 0 1200 v =
+        grind only t.8.7 in
+    let write = (fact.2.1 grind).1 accepts in
+    let next = write.0 (grind only t.3.3) in
+    let added = next.0 (grind only t.3.3) in
+    let hit : out ≡ Ok (Some record { value = rt.parser-RuleValue.Node b; end = 1 }) =
+        grind only (fact.1, added.0, t.3.3) in
+    let done = subst (λ u. route.Finish new u a) hit t.9 in
+    let end = done.1.0 (grind, grind only (t.4, seen)) in
+    grind only (done.2, end, seen, t.4, t.3.3, added.1)
+
+abbrev single_star : List Token
+single_star = [
+    record { kind = rt.Star; range = record { start = 0; end = 1 } },
+    record { kind = rt.Name; range = record { start = 1; end = 2 } }, eof 2
+]
+
+pub star_names :
+    let full : Span = record { start = 0; end = 2 } in
+    let m : Span = record { start = 1; end = 2 } in
+    language.parse [ 42, 97 ] single_star 2 r_star_pattern 0 ≡
+      hit (ast.node (ast.matchStar (Some m) full)) 2 ×
+    language.parse [ 42, 95 ] single_star 2 r_star_pattern 0 ≡
+      hit (ast.node (ast.matchStar None full)) 2
+star_names =
+    let named = (star.generated [ 42, 97 ] single_star 0 0).1 refl in
+    let wild = (star.generated [ 42, 95 ] single_star 0 0).1 refl in
+    (named.0 grind, (wild.1 grind).0 grind)
+
+pub star_full : (old new : rt.parser-Parser) (out : Step) →
+    length old.arena.nodes ≡ 4294967296 →
+    (star.Write true old new 0 out → new ≡ old × out ≡ Err TooLarge) ×
+    (star.Write false old new 0 out → new ≡ record old { patterns = true } × out ≡ Err TooLarge)
+star_full old new out full =
+    (λ h. h.1 (grind only full), λ h. h.1 (grind only full))

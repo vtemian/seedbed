@@ -42,7 +42,7 @@ part s x y =
         ]
     ]
 
-equivalent : (p : Parser) (i j k : ℕ) → Equivalent p i j k ⊎ ¬ (Equivalent p i j k)
+pub equivalent : (p : Parser) (i j k : ℕ) → Equivalent p i j k ⊎ ¬ (Equivalent p i j k)
 equivalent p i j k =
     let range = i < j × j ≤ k × k ≤ length p.nodes × j - i ≡ length p.nodes - k in
     let cases : range ⊎ ¬ range = grind in

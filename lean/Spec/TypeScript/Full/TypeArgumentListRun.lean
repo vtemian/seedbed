@@ -140,8 +140,12 @@ private theorem eval_angleListReply (site : AngleSite) :
 
 theorem run_incremental_type_arguments_list (d : Nat) (on : extra .type_arguments = true) :
     Read.run (incremental extra) src (d + 1) .type_arguments ctx pos =
-      angleListReply .strict src ctx pos (Read.run (incremental extra) src d .type_argument ctx) := by
-  rw [Read.incremental_step (body := typeArguments) on rfl (by decide), Read.eval]
+      if src.language.typed then
+        angleListReply .strict src ctx pos (Read.run (incremental extra) src d .type_argument ctx)
+      else .fail .miss := by
+  rw [Read.incremental_angle (body := typeArguments) on rfl rfl]
+  split
+  case isFalse => rfl
   change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos typeArguments = _
   rw [typeArguments, Doc.eval_tag, ite_eq_left (by rfl)]
   exact eval_angleListReply (src := src) (call := Read.run (incremental extra) src d) .strict
@@ -149,8 +153,12 @@ theorem run_incremental_type_arguments_list (d : Nat) (on : extra .type_argument
 theorem run_incremental_expression_arguments_list (d : Nat)
     (on : extra .type_arguments_in_expression = true) :
     Read.run (incremental extra) src (d + 1) .type_arguments_in_expression ctx pos =
-      angleListReply .expression src ctx pos (Read.run (incremental extra) src d .type_argument ctx) := by
-  rw [Read.incremental_step (body := typeArgumentsInExpression) on rfl (by decide), Read.eval]
+      if src.language.typed then
+        angleListReply .expression src ctx pos (Read.run (incremental extra) src d .type_argument ctx)
+      else .fail .miss := by
+  rw [Read.incremental_angle (body := typeArgumentsInExpression) on rfl rfl]
+  split
+  case isFalse => rfl
   change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos typeArgumentsInExpression = _
   rw [typeArgumentsInExpression_result, expressionTypeList, Doc.eval_tag, ite_eq_left (by rfl)]
   exact eval_angleListReply (src := src) (call := Read.run (incremental extra) src d) .expression

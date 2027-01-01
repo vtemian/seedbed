@@ -6,6 +6,13 @@ Charon and Aeneas translation against that definition in `lean/Proofs/CSS`.
 Keep generated files in `lean/SeedbedCSS`. Track evidence and remaining work
 in the [coverage report](2026-12-29-css-coverage.md).
 
+The eight checkpoints below are implemented. The coverage report lists
+the proof statements, resource assumptions, reference differences and
+measurements. Use `make verify-css` for focused verification and
+`make check` for the workspace suite. The optional comparisons and
+benchmarks use pinned test dependencies installed with `make css-tools`.
+Grammar-specific validation remains separate.
+
 ## Input and scope
 
 Use the [1 October 2026 CSS Syntax Level 3 draft](https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/),
@@ -66,7 +73,46 @@ and use external implementations only as test or benchmark references.
 Translate and verify the exact candidate and review each staged diff before
 committing with the repository hook.
 
+## Tree checkpoints
+
+1. Define a forest of postorder rows and its recursive interpretation.
+   Prove uniqueness, re-encoding and equality of the token projections.
+2. Verify row ranges against preceding boundaries. Verify the backwards
+   walk over direct children and use it to check the file, with EOF and
+   the stylesheet root in two fixed trailer rows. Prove agreement with
+   the structural predicate for arbitrary tables.
+3. Match delimiters and functions. Use component boundaries for lookahead
+   when distinguishing nested rules, ordinary and custom declarations,
+   and trailing priorities.
+4. Verify row emission and a single stack of open groups, items, values
+   and priorities. Prove that marking a branch, finishing it and recovering
+   unfinished groups at EOF preserve completed forests and token order.
+5. Connect the translated tokenizer, raw parser and validator. Prove
+   whole-file acceptance, unique interpretation and reconstruction, then
+   compare ranges, subtrees, recovery and performance.
+
+## Row construction
+
+1. Define the stack of marks and the postorder rows. Establish the
+   invariants for marking, adding a token leaf and completing a branch.
+2. Select a parser action from the token, enclosing branches and
+   lookahead. Distinguish rule blocks from curly component values.
+   Include a declaration after a nested rule and an exclamation mark
+   inside a function in the parser fixtures.
+3. Compose the primitive operations for one token. Check semicolon
+   ownership, empty values, mismatched closers and trailing priority.
+   Bound each step by counting both rows and pending marks.
+4. Close remaining marks at EOF. Retain the single EOF token and the
+   stylesheet root. Relate the complete construction to the independent
+   token stream, recursive interpretation and structural checker.
+5. Prove the Rust storage and parser operations against these definitions.
+   Reuse stack slots after a close and track live depth separately from
+   allocated capacity. Confirm deep inputs never require Rust recursion.
+
 ## Later grammar checks
+
+The [Selectors Level 4 plan](2026-12-31-css-selectors.md) starts this layer
+with its own input contract and coverage report.
 
 Structural validity includes recovered files. Add separate passes over
 component lists for Selectors, at-rule preludes and allowed bodies, then

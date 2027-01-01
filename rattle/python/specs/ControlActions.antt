@@ -1,0 +1,86 @@
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    parser-dispatch-Rule as Rule, text-TextRange as Span, token-Token as Token
+from Rattle.seedbed_python.specs.Ast use Node, Value, node, nodes, children
+from Rattle.seedbed_python.specs.AstSpans use extra
+from Rattle.seedbed_python.specs.Grammar use Action
+from Rattle.seedbed_python.specs.ListActions use nodesOf
+from Rattle.seedbed_python.specs.Peg use Tree, alt, seq, many, empty, absent, present, tok, val, snoc, nil
+from RattleGenerated.Prelude use List, Option, Some, None, ℕ, ◌≡◌
+from std.List use [], ◌∷◌
+
+pub data Form : Type 0 where
+    condition : Form
+    continuation : Form
+    whileLoop : Form
+    forLoop : Form
+    managers : Form
+    item : Form
+
+abbrev pub form : Rule → Option Form
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.IfStmt) = Some condition
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ElifStmt) = Some continuation
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WhileStmt) = Some whileLoop
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.ForStmt) = Some forLoop
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithStmt) = Some managers
+form (rt.parser-dispatch-Rule.Compound rt.parser-dispatch-CompoundRule.WithItem) = Some item
+form _ = None
+
+abbrev pub optionalSuite : Tree Value → (List Node → Value) → Value
+optionalSuite absent f = f []
+optionalSuite (present (val (nodes ns))) f = f ns
+optionalSuite _ _ = ast.none
+
+abbrev branch : Span → Tree Value → Value
+branch s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node t))) (tok _)) (val (nodes b))) (val (node e))))) =
+    node (ast.ifStmt t (children b) (children [ e ]) s)
+branch s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node t))) (tok _)) (val (nodes b))) o))) =
+    optionalSuite o (λ c. node (ast.ifStmt t (children b) (children c) s))
+branch _ _ = ast.none
+
+abbrev pub build : Form → Span → Tree Value → Value
+build condition s t = branch s t
+build continuation s t = branch s t
+build whileLoop s (alt zero (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node t))) (tok _)) (val (nodes b))) o))) =
+    optionalSuite o (λ c. node (ast.whileStmt t (children b) (children c) s))
+build forLoop s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (val (node t))) (tok _)) empty) (val (node i))) (tok _)) _) (val (nodes b))) o))) =
+    optionalSuite o (λ c. node (ast.forStmt t i (children b) (children c) s))
+build forLoop s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (val (node t))) (tok _)) empty) (val (node i))) (tok _)) _) (val (nodes b))) o))) =
+    optionalSuite o (λ c. node (ast.asyncForStmt t i (children b) (children c) s))
+build managers s (alt zero (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (many ms)) _) (tok _)) (tok _)) _) (val (nodes b))))) =
+    node (ast.withStmt (children (nodesOf ms)) (children b) s)
+build managers s (alt (suc zero) (seq (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (many ms)) (tok _)) _) (val (nodes b))))) =
+    node (ast.withStmt (children (nodesOf ms)) (children b) s)
+build managers s (alt (suc (suc zero)) (seq (snoc (snoc (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (tok _)) (many ms)) _) (tok _)) (tok _)) (val (nodes b))))) =
+    node (ast.asyncWithStmt (children (nodesOf ms)) (children b) s)
+build managers s (alt (suc (suc (suc zero))) (seq (snoc (snoc (snoc (snoc (snoc (snoc nil
+    (tok _)) (tok _)) (many ms)) (tok _)) _) (val (nodes b))))) =
+    node (ast.asyncWithStmt (children (nodesOf ms)) (children b) s)
+build item s (alt zero (seq (snoc (snoc (snoc (snoc nil (val (node e))) (tok _)) (val (node t))) empty))) =
+    node (ast.withItem e (ast.present t) s)
+build item s (alt (suc zero) (seq (snoc nil (val (node e))))) = node (ast.withItem e ast.absent s)
+build _ _ _ = ast.none
+
+abbrev pub actions : List Token → Action Value → Action Value
+actions xs next r p q t = elim (form r) [
+  | Some f ↦ build f (extra xs p q) t
+  | None ↦ next r p q t
+]
+
+pub selected : (xs : List Token) (next : Action Value) (r : Rule) (f : Form) → form r ≡ Some f →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ build f (extra xs p q) t
+selected xs next r f chosen p q t = grind only chosen
+
+pub unchanged : (xs : List Token) (next : Action Value) (r : Rule) → form r ≡ None →
+    (p q : ℕ) (t : Tree Value) → actions xs next r p q t ≡ next r p q t
+unchanged xs next r other p q t = grind only other

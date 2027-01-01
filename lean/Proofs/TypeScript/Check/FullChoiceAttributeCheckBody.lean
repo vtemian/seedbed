@@ -48,7 +48,7 @@ private theorem identifier_eq (t : Tag) : identifier t = ok (t.view == .identifi
 private theorem exporting_eq (t : Tag) : exporting t = ok (t.view == .exportDeclaration) := by
   cases t <;> rfl
 
-private theorem importing_eq (t : Tag) : importing t = ok (t.view == .importDeclaration) := by
+theorem importing_eq (t : Tag) : importing t = ok (t.view == .importDeclaration) := by
   cases t <;> rfl
 
 private theorem clause_eq (t : Tag) : clause t = ok (t.view == .importClause) := by
@@ -175,7 +175,7 @@ private theorem mode_spec (all : Complete (specSource src) x)
 private theorem valid_eq (m : Mode) : valid m = ok m.view.isValid := by
   cases m <;> rfl
 
-private theorem type_only_spec (all : Complete (specSource src) x)
+theorem type_only_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n) (t : Tag) (tag : t.view = n.kind) :
     type_only x h t ⦃ r => r = n.typeOnlyModule ⦄ := by
   rw [type_only, exporting_eq, importing_eq, tag, Std.bind_ok, Std.bind_ok]

@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, Bool, inl, inr, refl
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, equal, join
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Prefix, begin, more, Separated, rejected, stalled, done,
+    Components, TypePrefixCalls, SeparatedCalls
+from Rattle.seedbed_typescript.specs.SeparatedReplay use Part
+
+abbrev pub Supply : (Goal → Type 0) → Calls → Type 0
+Supply P c = (g : Goal) → Need c g → P g
+
+abbrev pub Transfer : (Goal → Type 0) → {part out : Part} → Components part → Components out → Type 0
+Transfer P {part} {out} old new = (f : Bool) (x y : Parser) (r : Step) →
+    (d : part f x y r) → Supply P (old f x y r d) → (h : out f x y r) × Same (new f x y r h) (old f x y r d)
+
+prefix : (P : Goal → Type 0) {op : ℕ} {part out : Part} (old : Components part) (new : Components out) →
+    Transfer P old new → {a b : Parser} {active : Bool} (d : Prefix op part a active b) →
+    Supply P (TypePrefixCalls old d) →
+    (h : Prefix op out a active b) × Same (TypePrefixCalls new h) (TypePrefixCalls old d)
+prefix _ _ _ _ (begin lead) _ = (begin lead, equal refl)
+prefix P old new move (more pre item sep advance) kids =
+    let l = prefix P old new move pre (λ g n. kids g (inl n)) in
+    let h = move _ _ _ _ item (λ g n. kids g (inr n)) in
+    (more l.0 h.0 sep advance, join l.1 h.1)
+
+pub list : (P : Goal → Type 0) {op kind : ℕ} {part out : Part} (old : Components part) (new : Components out) →
+    Transfer P old new → {a b : Parser} {r : Step} (d : Separated op kind part a b r) →
+    Supply P (SeparatedCalls old d) →
+    (h : Separated op kind out a b r) × Same (SeparatedCalls new h) (SeparatedCalls old d)
+list P old new move (rejected pre item) kids =
+    let l = prefix P old new move pre (λ g n. kids g (inl n)) in
+    let h = move _ _ _ _ item (λ g n. kids g (inr n)) in
+    (rejected l.0 h.0, join l.1 h.1)
+list P old new move (stalled pre item sep stuck err) kids =
+    let l = prefix P old new move pre (λ g n. kids g (inl n)) in
+    let h = move _ _ _ _ item (λ g n. kids g (inr n)) in
+    (stalled l.0 h.0 sep stuck err, join l.1 h.1)
+list P old new move (done pre item stop end) kids =
+    let l = prefix P old new move pre (λ g n. kids g (inl n)) in
+    let h = move _ _ _ _ item (λ g n. kids g (inr n)) in
+    (done l.0 h.0 stop end, join l.1 h.1)

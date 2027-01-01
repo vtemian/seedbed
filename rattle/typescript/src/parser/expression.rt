@@ -9,14 +9,14 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.TokenEvidence as token_evidence };
 ghost { use Rattle.seedbed_typescript.specs.UnaryDecision as unary_decision };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
-ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Expressions 256 as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.ArrowTrialResult as trial_result };
 ghost { use Rattle.seedbed_typescript.specs.ArrowRecovery as recovery };
 ghost { use Rattle.seedbed_typescript.specs.SequenceFields as sequence_fields };
-ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.Atoms 256 as atoms };
 ghost { use Rattle.seedbed_typescript.specs.CallFields as call_fields };
 ghost { use Rattle.seedbed_typescript.specs.ElementAgreement as element_schema };
 ghost { use Rattle.seedbed_typescript.specs.ObjectFields as object_fields };
@@ -26,11 +26,11 @@ ghost { use Rattle.seedbed_typescript.specs.SignatureAgreement as signature_sche
 ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
 ghost { use Rattle.seedbed_typescript.specs.ChainAgreement as chain_schema };
 ghost { use Rattle.seedbed_typescript.specs.ChainFields as chain_fields };
-ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
+ghost { use Rattle.seedbed_typescript.specs.Arrows 256 as arrow };
 ghost { use Rattle.seedbed_typescript.specs.ArrowReturn as returned };
 ghost { use Rattle.seedbed_typescript.specs.ArrowFields as arrow_fields };
 ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
-ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
+ghost { use Rattle.seedbed_typescript.specs.Assignments 256 as assign };
 ghost { use Rattle.seedbed_typescript.specs.YieldAgreement as yields };
 ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -38,10 +38,10 @@ ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.HeritageResult as ancestry };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
-ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
+ghost { use Rattle.seedbed_typescript.specs.Unary 256 as unary };
 ghost { use Rattle.seedbed_typescript.specs.UnaryFields as unary_fields };
 ghost { use Rattle.seedbed_typescript.specs.UnaryAgreement as unary_schema };
-ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
+ghost { use Rattle.seedbed_typescript.specs.Binary 256 as binary };
 ghost { use Rattle.seedbed_typescript.specs.InfixTokens as infix_tokens };
 ghost { use Rattle.seedbed_typescript.specs.BinaryFields as infix_fields };
 ghost { use Rattle.seedbed_typescript.specs.BinaryAgreement as binary_schema };
@@ -85,13 +85,13 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     if p.at(IDENTIFIER) && p.token.code == 0 && p.token.end < p.source.len() {
         let j = p.token.end;
         let k = usize::from(crate::ascii::lead(p.source[j]));
         if matches!(k, CLOSE_PAREN | COMMA | SEMICOLON | CLOSE_BRACE | CLOSE_BRACKET | COLON) {
             // Reserve the same depth as parse_binary before consuming the name.
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             p.quick_name(k);
             p.leave();
             p.leave();
@@ -513,7 +513,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let m = p.mark();
     let jsx = p.tsx && p.at(LESS_THAN);
     parse_unary(p, true)?;
@@ -558,7 +558,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     let mark = p.mark();
     parse_unary(p, true)?;
     if p.at(ASTERISK_ASTERISK) {
@@ -609,7 +609,7 @@ fn parse_unary(p: &mut Parser, outer: bool) -> Step
         }
     };
     prove! { unary.Choose args.p.old kind × ¬ (kind ≡ 0) × p.old ≡ args.p.old };
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     if kind == TYPE_ASSERTION_EXPRESSION {
         p.expect(LESS_THAN)?;
         parse_type(p, true)?;
@@ -1197,7 +1197,7 @@ fn decorated_expression(p: &mut Parser) -> Step
     if !p.at(CLASS_KW) {
         return Err(Diagnostic { code: 1109, offset: p.end });
     }
-    p.enter()?;
+    p.enter(DEFAULT_DEPTH)?;
     parse_class(p, mark, true, flags.exported)?;
     p.leave();
     Ok(())
@@ -1281,7 +1281,7 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
             return Ok(());
         }
         NEW_KW => {
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             p.bump();
             parse_chain(p, true, false, decorated)?;
             p.finish(m, NEW_EXPRESSION);
@@ -1311,7 +1311,7 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         }
         AT => return decorated_expression(p),
         CLASS_KW => {
-            p.enter()?;
+            p.enter(DEFAULT_DEPTH)?;
             parse_class(p, m, true, false)?;
             p.leave();
             return Ok(());

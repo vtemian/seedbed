@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, inl, inr, refl, ◌≡◌
+mod AtomicCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, AtomicCalls
+from Rattle.seedbed_typescript.specs.AtomicGrammar cap use Match, calls
+from Rattle.seedbed_typescript.specs.AtomicProduction cap use assertion
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, read, join, guard, equal
+from Rattle.seedbed_typescript.specs.AtomDecision use dispatch
+use Rattle.seedbed_typescript.specs.LiteralProduction as literal
+use Rattle.seedbed_typescript.specs.NamedProduction cap as named
+use Rattle.seedbed_typescript.specs.NamedCorrespondence cap as names
+use Rattle.seedbed_typescript.specs.GroupedCorrespondence cap as grouped
+use Rattle.seedbed_typescript.specs.ObjectTypeCorrespondence cap as obj
+use Rattle.seedbed_typescript.specs.TupleCorrespondence cap as tuple
+
+pub extract : {a b : Parser} {r : Step} → (d : Atomic a b r) →
+    (h : Match a b r) × Same (calls h) (AtomicCalls d)
+extract {a} {b} {r} d =
+    let word = names.extract d.3 in
+    let members = λ (k : a.token.kind ≡ 19). obj.extract {m = mark a} {a = a} {b = b} {r = r} (d.4 k) in
+    ((d.0, λ ok. (((d.1 ok).0, (d.1 ok).1), (d.1 ok).2),
+      word.0, literal.forward d.7, literal.star.0 d.8.0,
+      λ n. grind only (n, d.9 (λ h. n (dispatch.0 h))),
+      λ k. (members k).0, λ k. (tuple.extract (d.5 k)).0,
+      λ k. (grouped.group (d.6.0 k)).0, λ k. (grouped.subject (d.6.1 k)).0,
+      λ k. (grouped.prefix (d.8.1 k)).0, d.10),
+     join (join word.1 (join (equal refl) (guard (λ k. equal (grouped.prefix (d.8.1 k)).1))))
+        (join (guard (λ k. equal (members k).1))
+            (join (guard (λ k. equal (tuple.extract (d.5 k)).1))
+                (join (guard (λ k. equal (grouped.group (d.6.0 k)).1))
+                    (guard (λ k. equal (grouped.subject (d.6.1 k)).1))))))
+
+pub restore : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) →
+    (d : Atomic a b r) × Same (AtomicCalls d) (calls h)
+restore {a} h kids =
+    let word = names.restore h.2 (λ g n. kids g (inl (inl n))) in
+    let claim = assertion (named.forward (word.0, λ g n. kids g (inl (inl ((read word.1 g).0 n))))) in
+    let members = λ (k : a.token.kind ≡ 19). obj.restore (h.6 k) (λ g n. kids g (inr (inl (k, n)))) in
+    ((h.0, λ ok. ((h.1 ok).0.0, (h.1 ok).0.1, (h.1 ok).1),
+      claim, word.0, λ k. (members k).0, λ k. (tuple.restore (h.7 k)).0,
+      (λ k. (grouped.ungroup (h.8 k)).0, λ k. (grouped.narrow (h.9 k)).0),
+      literal.reverse h.3, (literal.star.1 h.4, λ k. (grouped.restore (h.10 k)).0),
+      λ n. grind only (n, h.5 (λ v. n (dispatch.1 v))), h.11),
+     join (join word.1 (join (equal refl) (guard (λ k. equal (grouped.restore (h.10 k)).1))))
+        (join (guard (λ k. equal (members k).1))
+            (join (guard (λ k. equal (tuple.restore (h.7 k)).1))
+                (join (guard (λ k. equal (grouped.ungroup (h.8 k)).1))
+                    (guard (λ k. equal (grouped.narrow (h.9 k)).1))))))

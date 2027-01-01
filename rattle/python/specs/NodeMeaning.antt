@@ -1,0 +1,133 @@
+from Prim.Native.Nat use suc
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.NodeInstall as install
+from Rattle.seedbed_python.types use
+    parser-Parser as Parser, parser-Hit as Hit, tree-Tree as Tree, tree-Node as Raw, tree-NodeId as Id,
+    tree-NodeKind as Kind, text-TextRange as Span, error-ParseError as Error, TooLarge
+from Rattle.seedbed_python.specs.ArenaGrowth use Extends, push
+from Rattle.seedbed_python.specs.ArenaRead use meaning, optional, child, map
+from Rattle.seedbed_python.specs.Ast use Node
+from Rattle.seedbed_python.specs.AstMeaning use decode, Means
+from Rattle.seedbed_python.specs.NodeInstall use tracked, Finished, Added
+from Rattle.seedbed_python.specs.RuleAgreement use Projects, extend, Big, project_map, NodeAgrees, found
+from Rattle.seedbed_python.specs.Grammar use Action, Answer
+from Rattle.seedbed_python.specs.Peg use hit
+from Rattle.seedbed_python.specs.Statements use Step
+from RattleGenerated.Prelude use
+    List, true, Option, None, Some, Ok, Err, length, ℕ, refl, inl, ◌+◌, ◌++◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_elem?, get_elem?-eq-none, get_elem?-eq-get_or, get_or-append_right, length-append
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+pub read : (a b : Tree) (id : Id) (x : Raw) (n : Node) →
+    Extends a b → get_elem? b.nodes id.field-0 ≡ Some x → Projects (decode x) a n → Means b id n
+unfolding meaning
+read a b id x n grew seen known =
+    let after = extend (decode x) a b grew n known in
+    (suc after.0, grind only (seen, after.1))
+
+abbrev pub pushed : Tree → Raw → Tree
+pushed a x = record a { nodes = a.nodes ++ [ x ] }
+
+abbrev pub fresh : Tree → Id
+fresh a = record { field-0 = length a.nodes }
+
+pub last : (a : Tree) (x : Raw) → get_elem? (pushed a x).nodes (fresh a).field-0 ≡ Some x
+last a x =
+    let size = length-append a.nodes [ x ] in
+    let at = get_or-append_right a.nodes [ x ] x (length a.nodes) grind in
+    grind only (size, at, get_elem?-eq-get_or (a.nodes ++ [ x ]) x)
+
+pub appended : (a : Tree) (x : Raw) (n : Node) →
+    Projects (decode x) a n → Means (pushed a x) (fresh a) n
+appended a x n = read a (pushed a x) (fresh a) x n (push a x) (last a x)
+
+mod _ (old new : Parser) (kind : Kind) (s : Span) where
+  abbrev raw : Raw
+  raw = record { kind = kind; range = s }
+
+  abbrev stored : Parser
+  stored = record (tracked old kind) { arena = pushed old.arena raw }
+
+  pub success : (q : ℕ) (z : Hit Id) → Finished old new kind s q (Ok (Some z)) →
+      length old.arena.nodes < 4294967296 × z.value ≡ fresh old.arena × z.end ≡ q × new ≡ stored
+  success q z h =
+      let room : length old.arena.nodes < 4294967296 = grind only h.1 in
+      let ok = h.0 room in
+      (room, grind only ok.0, grind only ok.0, ok.1)
+
+  pub failure : (q : ℕ) (e : Error) → Finished old new kind s q (Err e) →
+      e ≡ TooLarge × 4294967296 ≤ length old.arena.nodes × new ≡ tracked old kind × Big new.arena
+  failure q e h =
+      let full : 4294967296 ≤ length old.arena.nodes = grind only h.0 in
+      let failed = h.1 full in
+      (grind only failed.0, full, failed.1, inl (grind only (full, failed.1)))
+
+  pub never_miss : (q : ℕ) → ¬ Finished old new kind s q (Ok None)
+  never_miss q h = absurd (grind only (h.0, h.1))
+
+  pub meaning_of : (q : ℕ) (z : Hit Id) (n : Node) → Finished old new kind s q (Ok (Some z)) →
+      Projects (decode raw) old.arena n → Means new.arena z.value n
+  meaning_of q z n h project =
+      let stored_at = success q z h in
+      let built = appended old.arena raw n project in
+      subst (λ u. Means u.arena z.value n) (sym stored_at.3)
+        (subst (λ id. Means stored.arena id n) (sym stored_at.1) built)
+
+  pub confirms : (src : List ℕ) (build : Action ast.Value) (r : rt.parser-dispatch-Rule)
+      (p q d : ℕ) (n : Node) (out : Step) → Finished old new kind s q out →
+      Projects (decode raw) old.arena n → Answer src old.tokens build r p (hit (ast.node n) q) →
+      NodeAgrees src old.tokens build r p d new.arena out
+  confirms src build r p q d n (Ok None) write _ _ = absurd (never_miss q write)
+  confirms src build r p q d n (Ok (Some z)) write projects ans =
+      let at = (success q z write).2 in
+      found src old.tokens build r p d new.arena z n
+        (subst (λ i. Answer src old.tokens build r p (hit (ast.node n) i)) (sym at) ans)
+        (meaning_of q z n write projects)
+  confirms src build r p q d n (Err TooLarge) write _ _ = (failure q TooLarge write).3
+  confirms src build r p q d n (Err e) write _ _ = absurd (grind only (failure q e write).0)
+
+  pub installed : (id : Id) (n : Node) → Added old new kind s (Ok id) →
+      Projects (decode raw) old.arena n → Means new.arena id n
+  installed id n = meaning_of 0 (record { value = id; end = 0 }) n
+
+mod _ (old new : Parser) (p : ℕ) where
+  pub name : (ctx : rt.tree-ExprContext) (id : Id) → install.Named old new ctx p (Ok id) →
+      Means new.arena id (ast.name ctx (install.range old.tokens p (p + 1)))
+  name ctx id ok =
+      let s = install.range old.tokens p (p + 1) in
+      installed old new (install.name ctx s) s id (ast.name ctx s) ok (0, refl)
+
+  pub argument : (q : ℕ) (annotation : Option Id) (v : Option Node) (z : Hit Id) →
+      install.Argument old new annotation p q (Ok (Some z)) →
+      Projects (optional child annotation) old.arena v →
+      Means new.arena z.value (ast.arg (ast.pack v) (install.range old.tokens p q))
+  argument q annotation v z ok seen =
+      let kind = install.argument (install.range old.tokens p (p + 1)) annotation in
+      let s = install.range old.tokens p q in
+      let read = optional child annotation in
+      let packed = project_map old.arena ast.pack read v seen in
+      meaning_of old new kind s q z (ast.arg (ast.pack v) s) ok
+        (project_map old.arena (λ a. ast.arg a s) (map ast.pack read) (ast.pack v) packed)
+
+  pub bare : (z : Hit Id) → install.Argument old new None p (p + 1) (Ok (Some z)) →
+      Means new.arena z.value (ast.arg ast.absent (install.range old.tokens p (p + 1)))
+  bare z ok = argument (p + 1) None None z ok (0, refl)
+
+pub single : (xs : List rt.token-Token) (p : ℕ) (t : rt.token-Token) →
+    get_elem? xs p ≡ Some t → install.range xs p (p + 1) ≡ t.range
+single xs p t h = grind only (h, get_elem?-eq-none xs {n = p})
+
+pub overflow : (old : Parser) (s : Span) (q : ℕ) (pat : rt.tree-Pattern) →
+    4294967296 ≤ length old.arena.nodes →
+    Finished old (record old { patterns = true }) (rt.tree-NodeKind.Pattern pat) s q (Err TooLarge)
+overflow old s q pat full = (λ room. absurd (grind only (room, full)), λ _. (refl, refl))
+
+pub annotated : (old new : Parser) (p q : ℕ) (id : Id) (childNode : Node) (z : Hit Id) →
+    Means old.arena id childNode →
+    install.Argument old new (Some id) p q (Ok (Some z)) →
+    Means new.arena z.value (ast.arg (ast.pack (Some childNode)) (install.range old.tokens p q))
+annotated old new p q id childNode z childSeen added =
+    argument old new p q (Some id) (Some childNode) z added
+      (project_map old.arena Some (child id) childNode childSeen)

@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ℕ, inl, inr, refl
+mod BaseCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.AtomicRules cap use Bang, Atomic, bang-depth, bang-child, BangCalls
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, atom, BasicCalls
+from Rattle.seedbed_typescript.specs.BaseGrammar cap use Match, calls, bang
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.RequestAgreement use Same, join, guard, equal
+use Rattle.seedbed_typescript.specs.AtomicGrammar cap as spec
+use Rattle.seedbed_typescript.specs.AtomicCorrespondence cap as core
+
+forward : {m : Mark} {a b : Parser} {r : Step} → (d : Bang Atomic m a b r) →
+    (h : Bang spec.Match m a b r) × Same (bang h) (BangCalls d)
+forward (bang-depth s le stop err) = (bang-depth s le stop err, equal refl)
+forward (bang-child {x = x} s lt d more end) =
+    let h = core.extract d in
+    (bang-child {x = x} s lt h.0 (λ k. (forward (more k)).0) end,
+        join h.1 (guard (λ k. (forward (more k)).1)))
+
+pub extract : {a b : Parser} {r : Step} → (d : BaseSyntax atom a b r) →
+    (h : Match a b r) × Same (calls h) (BasicCalls d)
+extract d =
+    let h = core.extract d.0 in
+    ((h.0, λ k. (forward (d.1 k)).0), join h.1 (guard (λ k. (forward (d.1 k)).1)))
+
+back : {m : Mark} {a b : Parser} {r : Step} → (h : Bang spec.Match m a b r) → Children (bang h) →
+    (d : Bang Atomic m a b r) × Same (BangCalls d) (bang h)
+back (bang-depth s le stop err) _ = (bang-depth s le stop err, equal refl)
+back (bang-child {x = x} s lt h more end) kids =
+    let d = core.restore h (λ g n. kids g (inl n)) in
+    (bang-child {x = x} s lt d.0 (λ k. (back (more k) (λ g n. kids g (inr (k, n)))).0) end,
+        join d.1 (guard (λ k. (back (more k) (λ g n. kids g (inr (k, n)))).1)))
+
+pub restore : {a b : Parser} {r : Step} → (h : Match a b r) → Children (calls h) →
+    (d : BaseSyntax atom a b r) × Same (BasicCalls d) (calls h)
+restore h kids =
+    let d = core.restore h.0 (λ g n. kids g (inl n)) in
+    ((d.0, λ k. (back (h.1 k) (λ g n. kids g (inr (k, n)))).0),
+        join d.1 (guard (λ k. (back (h.1 k) (λ g n. kids g (inr (k, n)))).1)))

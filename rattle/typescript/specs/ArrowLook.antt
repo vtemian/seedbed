@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName, Nth
 from Rattle.seedbed_typescript.specs.ArrowRules 256 use Following, Ambiguous, Excluded
 from Rattle.seedbed_typescript.specs.TerminalProof use same-line
-from Rattle.seedbed_typescript.specs.Arrows use
+from Rattle.seedbed_typescript.specs.Arrows 256 use
     Angle, Separator, Generic, Compound, Candidate, Prefix, Typed, Definite, Single
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
 use Rattle.seedbed_typescript.specs.Movement as move

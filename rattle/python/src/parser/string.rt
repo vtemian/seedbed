@@ -12,6 +12,11 @@ use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
 
+ghost { use Rattle.seedbed_python.specs.GuardedRules as guarded };
+ghost { use Rattle.seedbed_python.specs.StringContent as content };
+ghost { use Rattle.seedbed_python.specs.StringContext as context };
+ghost { use Rattle.seedbed_python.specs.StringPairs as pairs };
+
 #[derive(Clone, Copy)]
 struct Item {
     node: NodeId,
@@ -96,6 +101,7 @@ fn content_range(source: &[u8], range: TextRange) -> TextRange
 fn continuation_width(source: &[u8], index: usize, end: usize) -> usize
     requires { index < end × end ≤ length source.now }
     ensures { index + result ≤ end × result ≤ 3 }
+    ensures exact { result ≡ content.continuation source.now index end }
 {
     if source[index] != b'\\' || index + 1 >= end {
         return 0;
@@ -140,12 +146,16 @@ fn plain_is_empty(source: &[u8], range: TextRange) -> bool {
 }
 
 #[total]
-fn is_string_start(kind: TokenKind) -> bool {
+fn is_string_start(kind: TokenKind) -> bool
+    ensures exact { result ≡ context.starts kind }
+{
     PartialEq::eq(&kind, &TokenKind::FstringStart) || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
 #[total]
-fn is_string_end(kind: TokenKind) -> bool {
+fn is_string_end(kind: TokenKind) -> bool
+    ensures exact { result ≡ context.ends kind }
+{
     PartialEq::eq(&kind, &TokenKind::FstringEnd) || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 
@@ -170,7 +180,9 @@ fn has_wide_format(tokens: &[Token], pos: usize) -> bool {
 }
 
 #[total]
-fn string_openers(tokens: &[Token]) -> Vec<usize> {
+fn string_openers(tokens: &[Token]) -> Vec<usize>
+    ensures exact { result ≡ context.table tokens.now }
+{
     let mut openers = Vec::with_capacity(tokens.len());
     let mut i = 0;
     let mut top = 0;
@@ -190,6 +202,7 @@ fn string_openers(tokens: &[Token]) -> Vec<usize> {
 #[total]
 fn prepare_format(state: &mut Parser, pos: usize)
     ensures frame { specs.Preserves state.old state.new }
+    ensures cache { context.Prepared state.old state.new }
 {
     if state.openers.is_empty() && has_wide_format(&state.tokens, pos) {
         state.openers = string_openers(&state.tokens);
@@ -725,6 +738,7 @@ fn concatenate_tstrings(
 fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool)
     requires { index < end × end ≤ length source.now }
     ensures progress { index < result.0 × result.0 ≤ end }
+    ensures exact { result ≡ pairs.escape source.now index end raw named }
 {
     let next = index + 1;
     if next >= end {
@@ -758,6 +772,7 @@ struct PairScan {
 fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan
     requires { scan.index < end × end ≤ length source.now }
     ensures progress { scan.index < result.index × result.index ≤ end }
+    ensures exact { result ≡ pairs.step source.now end raw scan }
 {
     let byte = source[scan.index];
     let closes_name = byte == b'}' && scan.named;
@@ -1165,6 +1180,7 @@ pub(super) fn parse_fstring_conversion(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures guarded { guarded.Checked guarded.conversion _source.now state.old state.new pos budget result }
     ensures progress {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
