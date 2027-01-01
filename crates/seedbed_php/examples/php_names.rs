@@ -124,12 +124,13 @@ mod tests {
     #[test]
     fn lookahead_prefix_and_end() {
         let src = "60 63 112 104 112 32 89 105 69 76 100 32 102 114 111 109";
-        assert!(check_lookahead(&format!("1 11 282 16 1 {src}")).is_ok());
+        assert!(check_lookahead(&format!("1 11 282 16 0 {src}")).is_ok());
+        assert!(check_lookahead(&format!("1 11 282 16 1 {src} 32 49 59")).is_ok());
         for header in [
-            "2 11 282 16 1",
-            "1 10 282 16 1",
-            "1 11 281 16 1",
-            "1 11 282 15 1",
+            "2 11 282 16 0",
+            "1 10 282 16 0",
+            "1 11 281 16 0",
+            "1 11 282 15 0",
             "1 11 282 16 2",
         ] {
             assert!(check_lookahead(&format!("{header} {src}")).is_err());

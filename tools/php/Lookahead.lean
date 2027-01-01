@@ -44,4 +44,4 @@ def main : IO Unit := do
   unless counts = #[806, 789, 3109, 9499, 260116] ∧ parsed = #[17, 532, 572, 5659, 196208] ∧
       variants.size = 5632 do
     throw (IO.userError s!"Incomplete run {repr counts} raw, {repr parsed} parsed, {variants.size} setters")
-  IO.println s!"Rust and Lean matched {counts.sum} raw and {parsed.sum} parsed PHP lookahead cases"
+  IO.println s!"Rust and Lean matched {counts.sum} raw PHP tokens. PHP parse mode preserved {parsed.sum} token arrays."

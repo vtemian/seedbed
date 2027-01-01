@@ -96,7 +96,9 @@ word and ampersand probes below without executing any of the inputs.
 PHP 8.5.3 supplies the raw kind and exclusive end. The Rust example
 checks each row and forwards it to Lean. The driver also counts the
 successful parse calls in each group and the distinct setter spellings.
-Spark job `php-aebc56-la03` matched 274,319 raw and 202,988 parsed cases.
+In Spark job `php-aebc56-la03`, Rust and Lean matched 274,319 raw tokens.
+PHP accepted 202,988 of those inputs in parse mode and preserved their
+token arrays. Only PHP tested parser acceptance in this comparison.
 `php-aebc56-laneg` confirmed rejection of a wrong token, a shifted end,
 a truncated run and a duplicate replacing a setter capitalization.
 
