@@ -111,6 +111,9 @@ committing with the repository hook.
 
 ## Later grammar checks
 
+The [Selectors Level 4 plan](2026-12-31-css-selectors.md) starts this layer
+with its own input contract and coverage report.
+
 Structural validity includes recovered files. Add separate passes over
 component lists for Selectors, at-rule preludes and allowed bodies, then
 property and descriptor grammars including contextual Unicode ranges.

@@ -1,3 +1,7 @@
+from Prim.Native.Nat use bit_and, ◌^◌
+from native.Bits use test_bit, eq_of_test_bit-eq, zero-test_bit, test_bit-bit_and, test_bit-two-pow-sub-one
+from Rattle.core.specs.Numbers.Simd use bitmask
+from Rattle.core.specs.Lemmas.Numbers.Simd use test_bit-bitmask
 from RattleGenerated.Prelude use
     Bool, List, [], ◌∷◌, length, ℕ, true, false, cond, eqb, refl, inl, inr,
     ◌⊎◌, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌&&◌
@@ -38,6 +42,18 @@ entry (_ ∷ xs) (suc i) h lt = entry xs i h.1 (grind only (lt))
 
 pub at-slot : (i : ℕ) → i < 85 → Valid (get_or rows i [])
 at-slot i = entry rows i valid
+
+abbrev candidate : ℕ → List ℕ
+candidate slot = get_or rows slot []
+
+abbrev pub candidates : List (List ℕ)
+candidates = map candidate slots
+
+pub selection : (i : ℕ) → i < 512 →
+    get_or candidates i [] ≡ candidate (get_or slots i 0) × Valid (get_or candidates i [])
+selection i lt =
+    let same = get_or-map_of_lt slots 0 [] i candidate lt in
+    (same, grind only (same, at-slot (get_or slots i 0) (bound i)))
 
 pub small : (w : List ℕ) → ((length w < 2) ⊎ (11 < length w)) → Classify w 80
 small w bad = miss (λ k h. grind only (bad, located h))
@@ -88,4 +104,51 @@ matched s r n room lo hi good size clear =
     elim good.3 [
       | inl empty ↦ absurd (grind only (lo, size, empty))
       | inr word ↦ hit (grind only (word, same, size))
+    ]
+
+abbrev pub low : List Bool → ℕ → ℕ
+low bits n = bit_and (bitmask bits) (2 ^ n - 1)
+
+pub clear : (bits : List Bool) (n : ℕ) → low bits n ≡ 0 → any bits ≡ true → n ≤ leading_unset bits
+clear bits n empty present =
+    let i = leading_unset bits in
+    let zero : test_bit (low bits n) i ≡ false = grind only (empty, zero-test_bit i) in
+    grind only (zero, test_bit-bit_and (bitmask bits) (2 ^ n - 1) i, test_bit-two-pow-sub-one n i,
+        test_bit-bitmask bits i, first_is_set bits present)
+
+pub mismatch : (bits : List Bool) (n : ℕ) → ¬ (low bits n ≡ 0) →
+    any bits ≡ true × leading_unset bits < n
+mismatch bits n some-bit =
+    let within : ((i : ℕ) → i < n → get_or bits i false ≡ false) → low bits n ≡ 0 = λ clear.
+        eq_of_test_bit-eq (low bits n) 0 (λ i.
+            grind only (clear i, zero-test_bit i, test_bit-bit_and (bitmask bits) (2 ^ n - 1) i,
+                test_bit-two-pow-sub-one n i, test_bit-bitmask bits i)) in
+    let not-empty : ¬ (any bits ≡ false) = λ absent. some-bit (within (λ i _. none_set bits i absent)) in
+    let early : ¬ (n ≤ leading_unset bits) =
+        λ late. some-bit (within (λ i lt. earlier_are_unset bits i (grind only (lt, late)))) in
+    (grind only (not-empty), grind only (early))
+
+pub word : (s r : List ℕ) (n : ℕ) → 16 ≤ length s → 2 ≤ n → n ≤ 11 →
+    Valid r → r ≡ pick (take n s) →
+    Classify (take n s) (cond (eqb (low (mask s r) n) 0 && eqb (get_or r 14 0) n) (get_or r 15 0) 80)
+word s r n room lo hi good row =
+    let bits = mask s r in
+    let size = length-take_of_le n s (grind only (hi, room)) in
+    let length-cases : (get_or r 14 0 ≡ n) ⊎ ¬ (get_or r 14 0 ≡ n) = grind in
+    elim length-cases [
+      | inr bad ↦
+          let miss = wrong (take n s) r row (grind only (size, bad)) in
+          grind only (bad, miss)
+      | inl same ↦
+          let cases : (low bits n ≡ 0) ⊎ ¬ (low bits n ≡ 0) = grind in
+          elim cases [
+            | inl zeroes ↦
+                let hit = matched s r n room lo hi good same (clear bits n zeroes) in
+                grind only (zeroes, same, hit)
+            | inr differing ↦
+                let some-bit = mismatch bits n differing in
+                let miss = different s r n (leading_unset bits) room hi good.0 row some-bit.1
+                    (grind only (some-bit.0)) in
+                grind only (differing, miss)
+          ]
     ]
