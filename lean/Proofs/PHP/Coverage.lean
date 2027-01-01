@@ -10,7 +10,7 @@ import Proofs.PHP.Words
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
-import Spec.PHP.Full.Punctuation
+import Spec.PHP.Full.PunctuationTable
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -420,7 +420,9 @@ run_cmd do
       ``Spec.PHP.Full.Punctuation.Match.bounds, ``Spec.PHP.Full.Punctuation.atWidth_iff,
       ``Spec.PHP.Full.Punctuation.best_iff, ``Spec.PHP.Full.Punctuation.longest_iff,
       ``Spec.PHP.Full.Punctuation.miss_iff, ``Spec.PHP.Full.Punctuation.read_iff,
-      ``Spec.PHP.Full.Punctuation.progress] do
+      ``Spec.PHP.Full.Punctuation.progress, ``Spec.PHP.Full.Punctuation.pair_eq,
+      ``Spec.PHP.Full.Punctuation.triple_eq, ``Spec.PHP.Full.Punctuation.select_eq,
+      ``Spec.PHP.Full.Punctuation.compound_hit, ``Spec.PHP.Full.Punctuation.compound_miss] do
     checkProof decl
 
 end seedbed_php

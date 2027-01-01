@@ -206,6 +206,15 @@ those kinds and ends separately. The scanner must dispatch those cases
 and longer competitors such as casts and heredoc headers before falling
 back to fixed punctuation. Resolve `&` only after excluding `&&` and `&=`.
 
+The 36 longer spellings have 29 distinct two-byte prefixes. Spark job
+`php-aebc56-opstudy` found that `(first * 64 + second) % 74` places them
+in distinct slots. [The table proof](../lean/Spec/PHP/Full/PunctuationTable.lean)
+requires both directions. Every nonzero result in a slot must be in the
+vocabulary and every longer spelling must reach its designated result.
+Checking both input bytes rules out false hits on other keys. For any table
+meeting these conditions, selection agrees with trying lengths three and
+two in order. A miss leaves just the one-byte lookup.
+
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early
 return on the first dollar or ellipsis. Kind 410 means no match.
