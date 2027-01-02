@@ -20,6 +20,10 @@ example : ranges "class C{#x;m(o){for(#x in o);}}" = some [⟨20, 22⟩] := by d
 example : ranges "class C{#x;m(){return #x;}}" = some [⟨22, 24⟩] := by decide +kernel
 example : ranges "o.#x;class C{#x}o?.#x" = some [⟨2, 4⟩, ⟨19, 21⟩] := by decide +kernel
 example : ranges "<A>{o?.#x}</A>" .jsx = some [⟨7, 9⟩] := by decide +kernel
+example : ranges "class C{#Aa;m(){this.#Aa;this.#BB}}" =
+    some [⟨30, 33⟩] := by decide +kernel
+example : ranges "class C{#x;m(){this.#x}}class D{m(){this.#x}}" =
+    some [⟨41, 43⟩] := by decide +kernel
 
 example : ranges "class C{m(o){return o?.#x} #\\u0078}" .cjs = some [] := by decide +kernel
 example : ranges "class C{static{this.#x}static #x}" = some [] := by decide +kernel
@@ -33,5 +37,9 @@ example : ranges "class C{#x;m(o){return class {m(){return #x in o}}}}" =
 example : ranges "class C{#x;m(o){return class extends o.#x {}}}" =
     some [] := by decide +kernel
 example : ranges "class C{#x;m(o){return <A>{o?.#x}</A>}}" .jsx = some [] := by decide +kernel
+example : ranges "class C{#Aa;#BB;m(){this.#BB;this.#\\u0041a}}" =
+    some [] := by decide +kernel
+example : ranges "class C{#x;m(){this.#x;class D{#y;m(){this.#y;this.#x}}this.#x}}" =
+    some [] := by decide +kernel
 
 end Spec.TypeScript.JavaScript.PrivateScope

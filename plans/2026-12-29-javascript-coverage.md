@@ -328,6 +328,12 @@ a reference requiring a matching name. The [examples](../lean/Spec/TypeScript/Ja
 reject a direct `super.#x` access and a bare private identifier in `for…in`.
 They accept `super.x.#x` when `#x` is in scope.
 
+`bucket_exact` proves that selecting a bucket by decoded name and testing
+equality there gives the same answer as checking every member. This holds
+for every function from names to bucket indices, including a constant
+function. The examples distinguish `#Aa` and `#BB`, preserve escaped spellings
+and check that sibling classes at the same depth have separate scopes.
+
 The [Rust lookup](../crates/seedbed_typescript/src/check/class_private/scope.rs)
 walks the enclosing path and searches each class body until it finds a
 match. It compares decoded names without allocating a name table. The
