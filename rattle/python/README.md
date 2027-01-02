@@ -302,6 +302,14 @@ also proves that every successful checked parse passes the import scan
 on its returned tree. For each decoding of that tree, the caller derives
 that the prefix contains no unknown feature.
 
+[PatternNumber](specs/PatternNumber.antt) proves the check for a single
+complex value in a pattern. Addition and subtraction require a real number
+on the left, optionally negated once, and an imaginary number on the right.
+The suffix comes from the node's source range. A failure reports the start
+of the binary expression. The [examples](specs/PatternNumberExamples.antt)
+include conflicting node and literal ranges, both suffix cases, other
+operators and missing nodes.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
