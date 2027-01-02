@@ -8,6 +8,7 @@ import Proofs.PHP.Punctuation
 import Proofs.PHP.ReadWord
 import Proofs.PHP.Visibility
 import Proofs.PHP.Words
+import Spec.PHP.Full.Casts
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
@@ -434,6 +435,9 @@ run_cmd do
       ``Spec.PHP.Full.Visibility.bounds, ``Spec.PHP.Full.Word.read_iff,
       ``Spec.PHP.Full.Word.finish_bounds, ``Spec.PHP.Full.Word.classify_bounds,
       ``Spec.PHP.Full.Word.progress, ``word.read_word_progress,
+      ``Spec.PHP.Full.Cast.inventory, ``Spec.PHP.Full.Cast.lookup_iff,
+      ``Spec.PHP.Full.Cast.letters, ``Spec.PHP.Full.Cast.read_iff,
+      ``Spec.PHP.Full.Cast.miss_iff, ``Spec.PHP.Full.Cast.bounds,
       ``Spec.PHP.Full.Punctuation.inventory, ``Spec.PHP.Full.Punctuation.lookup_iff,
       ``Spec.PHP.Full.Punctuation.Match.bounds, ``Spec.PHP.Full.Punctuation.atWidth_iff,
       ``Spec.PHP.Full.Punctuation.best_iff, ``Spec.PHP.Full.Punctuation.longest_iff,

@@ -32,6 +32,7 @@
 | Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
 | Script punctuation | [Fixed spellings and single ampersand resolution](../lean/Spec/PHP/Full/Punctuation.lean) | [Reader](../crates/seedbed_php/src/punctuation.rs) | [Table contents, longest spelling, misses and progress](../lean/Proofs/PHP/Punctuation.lean) | 8,793 punctuation probes, 450 competitors and 63 parsed fixture spans |
+| Script casts | [13 spellings, token kind, end and diagnostic category](../lean/Spec/PHP/Full/Casts.lean) | Open | Exact match in both directions, misses, minimum width and end bound | 7,984 PHP probes and four void cast contexts |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -195,6 +196,25 @@ Spark job `php-aebc56-ctx02`, Rust and Lean matched 374,971 raw tokens
 across ten groups. PHP preserved the token arrays for the 263,367
 accepted inputs. Job `php-aebc56-ctxneg` caught a duplicate replacing
 a nullsafe property case and a one-byte error in an absolute name end.
+
+`make php-casts PHP_CLI=/path/to/php` checks all capitalizations with
+and without surrounding spaces and tabs. It also inserts every byte on
+either side of each lowercase name. Lean checks the ordered source bytes,
+first kind, exclusive end, acceptance and cast diagnostics. In Spark job
+`php-aebc56-cast02`, 1,393 of 7,984 probes began with a cast. The rest
+began with a separate opening parenthesis. PHP preserved the raw arrays
+on all 1,344 parse successes. Job `php-aebc56-castneg` caught a wrong
+kind, end, diagnostic category and warning, a duplicate, truncation and
+extra input.
+
+The parser sees nested casts even when the first token is a parenthesis.
+The probes checked the exact PHP message for 38 removed `(real)` casts
+and 792 deprecation warnings for noncanonical aliases. They checked only
+the exception class for the other 6,602 parse errors. PHP parses `(unset)`
+but rejects it later in `zend_compile_cast`. The comparison stops before
+compilation. Four separate PHP probes distinguish `(void)` in a `for`
+initializer, update or nonfinal condition from its use as the final
+condition or an echo operand. These context rules need full parser proofs.
 
 `make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
 the attribute prefix and each two-byte prefix of a three-byte operator.
