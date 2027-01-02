@@ -358,6 +358,21 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn module_header(&mut self) -> Result<bool, Diagnostic>
+        ensures { self.new.frame ≡ self.old.frame }
+        ensures unloaded { (result ≡ Ok false) ↔ cursor.Header self.old 83 }
+        ensures inline_body { (result ≡ Ok true) ↔ cursor.Header self.old 80 }
+        ensures transition { cursor.HeaderStep self.old self.new result }
+    {
+        self.eat(UNSAFE_KW);
+        self.need(MOD_KW)?;
+        self.ident()?;
+        if self.eat(SEMI) { return Ok(false); }
+        self.need(LBRACE)?;
+        Ok(true)
+    }
+
+    #[total]
     fn item(&mut self, scope: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
         ensures membership { result ≡ Ok tt → tree.Item scope (tree.last self.new.nodes).kind }
@@ -372,11 +387,7 @@ impl<'a> Parser<'a> {
             STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item()?,
             IDENT if self.word(b"union") && name(self.look(1)) => self.data_item()?,
             _ if module_start(scope, self.kind(), self.look(1)) => {
-                self.eat(UNSAFE_KW);
-                self.need(MOD_KW)?;
-                self.ident()?;
-                if !self.eat(SEMI) {
-                    self.need(LBRACE)?;
+                if self.module_header()? {
                     self.items(RBRACE, 0)?;
                     self.need(RBRACE)?;
                 }
@@ -527,6 +538,33 @@ mod tests {
         input.push(b'}');
         assert!(crate::parse_checked(&input).is_ok());
         assert!(parse(b"use ::a::{b::{c::d as e, f::*}, g};").is_ok());
+    }
+
+    #[test]
+    fn module_header_transitions() {
+        fn header(source: &[u8]) -> (Result<bool, Diagnostic>, Parser<'_>) {
+            let Ok(tokens) = significant(source) else { panic!("expected header tokens") };
+            let mut p = Parser {
+                source, tokens, pos: 0, end: 0,
+                frame: Frame { end: 0, phase: 0 }, nodes: Vec::new(),
+            };
+            (p.module_header(), p)
+        }
+        let (r, p) = header(b"mod x; mod y;");
+        assert!(matches!(r, Ok(false)));
+        assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (3, 6, MOD_KW, 3));
+        let (r, p) = header(b"unsafe mod r#match { mod child; }");
+        assert!(matches!(r, Ok(true)));
+        assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (4, 20, MOD_KW, 4));
+        let (r, p) = header(b"unsafe fn x() {}");
+        assert!(matches!(r, Err(Diagnostic { code: 7, offset: 7 })));
+        assert_eq!((p.pos, p.kind()), (1, FN_KW));
+        let (r, p) = header(b"mod match;");
+        assert!(matches!(r, Err(Diagnostic { code: 8, offset: 4 })));
+        assert_eq!((p.pos, p.kind()), (1, MATCH_KW));
+        let (r, p) = header(b"mod x ");
+        assert!(matches!(r, Err(Diagnostic { code: 7, offset: 6 })));
+        assert_eq!((p.pos, p.kind()), (2, END_OF_FILE));
     }
 
     #[test]

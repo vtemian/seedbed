@@ -180,10 +180,14 @@ that flatten from a valid grouped derivation. `reconstruct` recovers the
 body and remaining siblings at every open scope. `consume` proves that a
 derivation resumes at a valid continuation. No balance assumption is needed.
 
-The Rattle contracts on `module_start`
-and `name` check the head and identifier decisions for arbitrary continuations.
-They do not yet cover the enclosing item loop or prove the projection from
-source bytes.
+The Rattle contracts on `module_start` and `name` check the head and identifier
+decisions for arbitrary continuations. After attributes and visibility,
+`module_header` recognizes an optional `unsafe`, then `mod`, an identifier and
+either a semicolon or an opening brace. Its two success theorems characterize
+these alternatives by offsets in the original token list. `HeaderStep`
+specifies the new cursor and emitted leaves, including the prefix consumed
+before a failure. The enclosing item loop and the projection from source
+bytes remain open.
 
 `make -C rattle/rust modules` uses the same tools as `delimiters`. It checks
 acceptance on module examples, compares token and top-level item spans on
