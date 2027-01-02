@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_rust.types use parser-Node as Node
-from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-from native.List use get_elem?, get_or
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, ◌++◌, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, get_or, get_or-append, get_or-append_right, length-append
 from std.Option use some
 
 abbrev pub last : List Node → Node
@@ -71,11 +71,28 @@ Prefix nodes size stop =
         n.first ≤ i × n.start ≤ n.end × n.end ≤ size ×
         (n.kind ≡ 159 → Binary nodes i n)
 
+abbrev penultimate : List Node → Node
+penultimate nodes = get_or nodes (length nodes - 2) record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub FileEnd : List Node → Type 0
+FileEnd nodes =
+    let root = last nodes in
+    let eof = penultimate nodes in
+    2 ≤ length nodes × root.kind ≡ 128 × root.first ≡ 0 × root.start ≡ 0 ×
+    root.end ≡ eof.end × eof.kind ≡ 1 × eof.first ≡ length nodes - 2
+
+pub seal : (xs : List Node) (stop : ℕ) → 0 < length xs → (last xs).kind ≡ 1 →
+    (last xs).first ≡ length xs - 1 → (last xs).end ≡ stop →
+    FileEnd (xs ++ [ record { kind = 128; start = 0; first = 0; end = stop } ])
+seal xs stop count k f e =
+    let root : Node = record { kind = 128; start = 0; first = 0; end = stop } in
+    let d : Node = record { kind = 0; start = 0; first = 0; end = 0 } in
+    let n = length xs in
+    let a = get_or-append xs [ root ] d (n - 1) (grind only (count)) in
+    let b = get_or-append_right xs [ root ] d n (grind) in
+    grind only (count, k, f, e, a, b, length-append xs [ root ])
+
 abbrev pub File : List Node → ℕ → Type 0
 File nodes size =
-    2 ≤ length nodes × Prefix nodes size (length nodes) ×
-    ((root eof : Node) →
-        get_elem? nodes (length nodes - 1) ≡ some root →
-        get_elem? nodes (length nodes - 2) ≡ some eof →
-        root.kind ≡ 128 × root.first ≡ 0 × root.start ≡ 0 × root.end ≡ size ×
-        eof.kind ≡ 1 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
+    FileEnd nodes × Prefix nodes size (length nodes) ×
+    (penultimate nodes).start ≡ size × (penultimate nodes).end ≡ size

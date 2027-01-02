@@ -206,8 +206,16 @@ stepping a tree cursor. With aligned input, `decision` proves that its
 required suffix test agrees in both directions with the indexed `Header`
 predicate used by Rattle. Instantiate it with token 83 for a semicolon
 or 80 for an opening brace. On either success, `consumed` proves that the
-resulting cursors are still aligned. The enclosing item loop and the
-projection from source bytes remain open.
+resulting cursors are still aligned.
+
+Like `parse_mod`, Rattle's `items` consumes the terminator itself. On success
+`Closed` ties the last emitted leaf and its range to that token. At EOF
+the cursor stays on the sentinel. After a brace it points past the closer.
+The raw parser proves `FileEnd`, which places the EOF leaf immediately
+before the source root and makes their end positions agree. The checked
+entry point additionally verifies those positions against the source size.
+Correspondence for the intervening items and the projection from source
+bytes remain open.
 
 `make -C rattle/rust modules` uses the same tools as `delimiters`. It checks
 acceptance on module examples, compares token and top-level item spans on

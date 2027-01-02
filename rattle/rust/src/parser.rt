@@ -387,10 +387,7 @@ impl<'a> Parser<'a> {
             STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item()?,
             IDENT if self.word(b"union") && name(self.look(1)) => self.data_item()?,
             _ if module_start(scope, self.kind(), self.look(1)) => {
-                if self.module_header()? {
-                    self.items(RBRACE, 0)?;
-                    self.need(RBRACE)?;
-                }
+                if self.module_header()? { self.items(RBRACE, 0)?; }
                 MODULE
             }
             EXTERN_KW if self.look(1) == CRATE_KW => {
@@ -426,6 +423,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn items(&mut self, close: usize, scope: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
+        ensures closing { result ≡ Ok tt → cursor.Closed close self.new }
     {
         self.attrs(true)?;
         while self.kind() != close {
@@ -433,6 +431,7 @@ impl<'a> Parser<'a> {
             self.item(scope)?;
             self.progress(before)?;
         }
+        self.bump();
         Ok(())
     }
 }
@@ -452,12 +451,13 @@ fn significant(source: &[u8]) -> Result<Vec<Token>, Diagnostic> {
 }
 
 #[total]
-pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
+pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures { (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.FileEnd nodes }
+{
     let tokens = significant(source)?;
     let frame = Frame { end: 0, phase: 0 };
     let mut p = Parser { source, tokens, pos: 0, end: 0, frame, nodes: Vec::new() };
     p.items(END_OF_FILE, 0)?;
-    p.bump();
     p.finish(Mark { start: 0, first: 0 }, SOURCE_FILE);
     Ok(p.nodes)
 }
@@ -563,6 +563,30 @@ mod tests {
         input.push(b'}');
         assert!(crate::parse_checked(&input).is_ok());
         assert!(parse(b"use ::a::{b::{c::d as e, f::*}, g};").is_ok());
+    }
+
+    #[test]
+    fn item_list_terminators() {
+        let source = b"mod a {} } mod b;  ";
+        let Ok(tokens) = significant(source) else { assert!(false); return; };
+        let mut p = Parser {
+            source, tokens, pos: 0, end: 0,
+            frame: Frame { end: 0, phase: 0 }, nodes: Vec::new(),
+        };
+        assert!(p.items(RBRACE, 0).is_ok());
+        assert_eq!((p.kind(), p.pos, p.end), (MOD_KW, 5, 10));
+        let closer = p.nodes[p.nodes.len() - 1];
+        assert_eq!((closer.kind, closer.start, closer.end), (RBRACE, 9, 10));
+        assert_eq!(closer.first, p.nodes.len() - 1);
+        assert!(p.items(END_OF_FILE, 0).is_ok());
+        assert_eq!((p.kind(), p.pos, p.end), (END_OF_FILE, 8, source.len()));
+        let eof = p.nodes[p.nodes.len() - 1];
+        assert_eq!((eof.kind, eof.start, eof.end), (END_OF_FILE, source.len(), source.len()));
+        assert_eq!(eof.first, p.nodes.len() - 1);
+        assert!(parse(source).is_err());
+        assert!(parse(b"mod a { mod b {}").is_err());
+        assert!(crate::parse_checked(b"mod a {} mod b;  ").is_ok());
+        assert!(crate::parse_checked(b"trait T {} impl T for U {} extern {}").is_ok());
     }
 
     #[test]
