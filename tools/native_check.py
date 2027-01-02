@@ -735,21 +735,22 @@ def mark_steps(target, paths):
             known.in-Some.field-0) known.in_err-check_complex_value.is known.check_complex_value.ensures.model, refl))""",
               "": f"(inl ({grind}, refl))"})
     listed = "known.args.arena.now known.args.list known.args.marks.old"
-    loop_steps(target, "mark_list", ("loop-offset = λ now. Keeps now.args.marks.old now.marks.old;",
-                                     """loop-offset = λ now. Keeps now.args.marks.old now.marks.old ×
-      WalkMarksAt now.arena.now now.list now.args.marks.old now.offset now.marks.old;"""),
+    args = "now.arena.now now.list now.args.marks.old now.offset now.marks.old"
+    native = f"node_marks.Walk {args}"
+    loop_steps(target, "mark_list", (f"{native};", f"{native} ×\n      WalkMarksAt {args};"),
                ("from Rattle.seedbed_python.specs.MarkOps use WalkMarks as WalkMarksAt",
                 "from Rattle.seedbed_python.specs.MarkOps use begin_marks, more_marks"),
-               (("loop-offset-init", f"({grind}, begin_marks {listed})"),
-                ("loop-offset-preserved", f"""({grind}, more_marks {listed} {offset} known.offset.result
-        known.loop-offset.marks known.after-match-list_item.marks known.list_item.result known.loop-offset.invariant.1
+               ())
+    more = f"""more_marks {listed} {offset} known.offset.result
+        known.loop-offset.marks known.after-match-list_item.marks known.list_item.result known.loop-offset.invariant.2
         ({grind}) known.list_item.ensures.value (elim known.after-match-list_item.branch [
             inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (MarkedAs known.loop-offset.marks
                 way.in-Some.field-0) ({grind}) way.mark.ensures.model)
-            | inr way ↦ inl ({grind}, {grind}) ]) known.offset.is)""")))
+            | inr way ↦ inl ({grind}, {grind}) ]) known.offset.is"""
+    append_loop_steps(target, "check-mark_list-loop-offset", (("init", f"begin_marks {listed}"), ("preserved", more)))
     paths(target, "check", "mark_list", "fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)",
           "MarkOps", "Listed", "end_marks", (), ("arena.now", "list", *marks), unit=True,
-          witnesses=("loop-offset.offset", "loop-offset.marks", "loop-offset.invariant.1"), evidence=f"({grind}) ({grind})")
+          witnesses=("loop-offset.offset", "loop-offset.marks", "loop-offset.invariant.2"), evidence=f"({grind}) ({grind})")
 
 
 def branches(at, arms, depth=0):

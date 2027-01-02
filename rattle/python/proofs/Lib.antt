@@ -26,6 +26,8 @@ use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.ArenaScan as arena_scan
 use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
+use Rattle.seedbed_python.specs.NodeMarks as node_marks
+use Rattle.seedbed_python.specs.MarkChildren as mark_children
 use Rattle.seedbed_python.specs.FutureSpelling as future_spelling
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
@@ -180,6 +182,11 @@ from Rattle.seedbed_python.crate.needs use
     lexer-encoding-declared_name-loop-pos-preserved-goal,
     lexer-encoding-names_utf8-loop-pos-init-goal, lexer-encoding-names_utf8-loop-pos-preserved-goal,
     check-mark-returns-clause-keeps-goal,
+    check-mark-returns-clause-touched-goal, check-mark_optional-returns-clause-touched-goal,
+    check-mark_list-loop-offset-init-goal, check-mark_list-loop-offset-preserved-goal,
+    check-mark_list-returns-clause-touched-goal,
+    check-mark_module-returns-clause-touched-goal, check-mark_branches-returns-clause-touched-goal,
+    check-mark_case-returns-clause-touched-goal, check-mark_statement-returns-clause-touched-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
     check-scan_marked-returns-clause-grows-goal,
@@ -540,6 +547,86 @@ parser-significant_tokens-returns known =
 pub check-mark-returns-clause-keeps {𝓁} : check-mark-returns-clause-keeps-goal {𝓁}
 check-mark-returns-clause-keeps known =
     grind (mark_keeps known.args.marks.old known.widen-index.result)
+
+pub check-mark-returns-clause-touched {𝓁} : check-mark-returns-clause-touched-goal {𝓁}
+check-mark-returns-clause-touched known =
+    node_marks.one known.args.marks.old known.args.id _ (grind default_tactic) (grind default_tactic)
+
+pub check-mark_optional-returns-clause-touched {𝓁} : check-mark_optional-returns-clause-touched-goal {𝓁}
+check-mark_optional-returns-clause-touched known =
+    grind (node_marks.same known.args.marks.old)
+
+pub check-mark_list-loop-offset-init {𝓁} : check-mark_list-loop-offset-init-goal {𝓁}
+check-mark_list-loop-offset-init known =
+    (grind default_tactic, node_marks.begin known.args.arena.now known.args.list known.args.marks.old)
+
+pub check-mark_list-loop-offset-preserved {𝓁} : check-mark_list-loop-offset-preserved-goal {𝓁}
+check-mark_list-loop-offset-preserved known =
+    (grind default_tactic,
+     let a = known.args.arena.now in
+     let l = known.args.list in
+     let old = known.args.marks.old in
+     let i = known.loop-offset.offset in
+     let ys = known.loop-offset.marks in
+     let walk = known.loop-offset.invariant.1 in
+     let next = known.after-match-list_item.marks in
+     let step : node_marks.Walk a l old (i + 1) next =
+       elim known.after-match-list_item.branch [
+         | inl way ↦ node_marks.step a l old i ys walk way.in-Some.field-0
+             (grind default_tactic) next (grind default_tactic)
+         | inr way ↦ subst (node_marks.Walk a l old (i + 1)) (grind default_tactic)
+             (node_marks.skip a l old i ys walk (grind default_tactic))
+       ] in
+     subst (λ pos. node_marks.Walk a l old pos next) (sym known.offset.is) step)
+
+pub check-mark_list-returns-clause-touched {𝓁} : check-mark_list-returns-clause-touched-goal {𝓁}
+check-mark_list-returns-clause-touched known =
+    let a = known.args.arena.now in
+    let l = known.args.list in
+    let old = known.args.marks.old in
+    subst (node_marks.Listed a l old) (grind default_tactic)
+        (node_marks.done a l old known.loop-offset.offset known.loop-offset.marks
+            known.loop-offset.invariant.1 (grind default_tactic))
+
+pub check-mark_module-returns-clause-touched {𝓁} : check-mark_module-returns-clause-touched-goal {𝓁}
+check-mark_module-returns-clause-touched known =
+    grind (node_marks.same known.args.marks.old)
+
+pub check-mark_branches-returns-clause-touched {𝓁} : check-mark_branches-returns-clause-touched-goal {𝓁}
+check-mark_branches-returns-clause-touched known =
+    mark_children.both known.args.arena.now known.args.body known.args.orelse
+        known.args.marks.old known.borrow-mark_list.new known.args.marks.new
+        known.mark_list.ensures.touched (grind default_tactic)
+
+pub check-mark_statement-returns-clause-touched {𝓁} : check-mark_statement-returns-clause-touched-goal {𝓁}
+check-mark_statement-returns-clause-touched known =
+    elim known.after-match-stmt.branch [
+      | inl way ↦ grind default_tactic
+      | inr rest ↦ elim rest [
+        | inl way ↦ grind default_tactic
+        | inr branches ↦ elim branches [
+          | inl way ↦ grind default_tactic
+          | inr other ↦ elim other [
+            | inl way ↦
+                let suites = way.after-match-stmt-3 in
+                let four = mark_children.four known.args.arena.now
+                    suites.body.now suites.handlers.now suites.orelse.now suites.finalbody.now
+                    known.args.marks.old way.borrow-mark_list-3.new way.borrow-mark_list-4.new
+                    way.borrow-mark_list-5.new known.args.marks.new
+                    way.mark_list-3.ensures.touched way.mark_list-4.ensures.touched
+                    way.mark_list-5.ensures.touched (grind default_tactic) in
+                grind (four)
+            | inr way ↦ grind (node_marks.same known.args.marks.old)
+          ]
+        ]
+      ]
+    ]
+
+pub check-mark_case-returns-clause-touched {𝓁} : check-mark_case-returns-clause-touched-goal {𝓁}
+check-mark_case-returns-clause-touched known =
+    mark_children.case_body known.args.arena.now known.args.case.now
+        known.args.marks.old known.borrow-mark.new known.args.marks.new
+        known.mark.ensures.touched (grind default_tactic)
 
 pub check-count_marked-loop-index-init {𝓁} : check-count_marked-loop-index-init-goal {𝓁}
 unfolding marked

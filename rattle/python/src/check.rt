@@ -41,8 +41,10 @@ ghost { use Rattle.seedbed_python.specs.FuturePriority as future_priority };
 ghost { use Rattle.seedbed_python.specs.FutureSpelling as future_spelling };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
+ghost { use Rattle.seedbed_python.specs.MarkChildren as children };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
+ghost { use Rattle.seedbed_python.specs.NodeMarks as node_marks };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.PatternKeys as pattern_keys };
 ghost { use Rattle.seedbed_python.specs.PatternNumber as pattern_number };
@@ -1736,6 +1738,7 @@ fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(),
 #[total]
 fn mark(marks: &mut [bool], id: NodeId)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new [ id ] }
     ensures effect {
         (id.field-0 < length marks.old → marks.new ≡ set marks.old id.field-0 true) ×
         (length marks.old ≤ id.field-0 → marks.new ≡ marks.old)
@@ -1750,6 +1753,7 @@ fn mark(marks: &mut [bool], id: NodeId)
 #[total]
 fn mark_optional(marks: &mut [bool], id: Option<NodeId>)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (node_marks.optional id) }
 {
     if let Some(node) = id {
         mark(marks, node);
@@ -1759,6 +1763,7 @@ fn mark_optional(marks: &mut [bool], id: Option<NodeId>)
 #[total]
 fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Listed arena.now list marks.old marks.new }
 {
     let mut offset = 0;
     while offset < widen(list.len) {
@@ -1772,6 +1777,7 @@ fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)
 #[total]
 fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (children.module_ids arena.now module.now) }
 {
     match module {
         Mod::Module { body, .. } | Mod::Interactive { body } => mark_list(arena, marks, *body),
@@ -1782,6 +1788,7 @@ fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod)
 #[total]
 fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeList)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (children.branches arena.now body orelse) }
 {
     mark_list(arena, marks, body);
     mark_list(arena, marks, orelse);
@@ -1790,6 +1797,7 @@ fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeL
 #[total]
 fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (children.statement arena.now stmt.now) }
 {
     match stmt {
         Stmt::FunctionDef { body, .. }
@@ -1841,6 +1849,7 @@ fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt)
 #[total]
 fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (children.arm arena.now case.now) }
 {
     mark(marks, case.pattern);
     mark_list(arena, marks, case.body);
@@ -1849,6 +1858,7 @@ fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase)
 #[total]
 fn mark_handler(arena: &Tree, marks: &mut [bool], handler: &ExceptHandler)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (children.handler arena.now handler.now) }
 {
     match handler {
         ExceptHandler::ExceptHandler { body, .. } => mark_list(arena, marks, *body),

@@ -319,6 +319,17 @@ in order. It succeeds exactly when no key in that suffix has an invalid
 sum or difference. On a truncated list the checker examines the available
 entries. A dangling node ID leaves the scan free to check the next key.
 
+[NodeMarks](specs/NodeMarks.antt) specifies the exact effect of marking
+a node, an optional node or a list of nodes. Each position ends up marked
+if and only if it was already marked or its ID appears in the available
+entries. Repeated IDs have the same effect as one occurrence. IDs outside
+the mark array leave it unchanged.
+
+[MarkChildren](specs/MarkChildren.antt) identifies the child IDs marked
+by modules, statements, match cases and exception handlers. A match marks
+the cases. Each case marks its pattern and body, skipping its guard.
+Both forms of `try` mark the body, handlers, `else` and `finally` suites.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
