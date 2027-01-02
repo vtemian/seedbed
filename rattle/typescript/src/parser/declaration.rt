@@ -40,6 +40,7 @@ ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
 ghost { use Rattle.seedbed_typescript.specs.AtomStart as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Derivations 256 as runs };
+ghost { use Rattle.seedbed_typescript.specs.DispatchRules 256 as dispatch };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
@@ -61,7 +62,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let flags = scan_modifiers(p, false)?;
-    prove! { links.Modifiers args.p.old p.old flags };
+    prove! { dispatch.Modifiers args.p.old p.old flags };
     match p.kind() {
         EXPORT_KW => return parse_export(p, mark),
         IMPORT_KW => return parse_import(p, mark),

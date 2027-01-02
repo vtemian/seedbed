@@ -39,6 +39,7 @@ use Rattle.seedbed_typescript.specs.MappedAgreement 256 as mapping
 use Rattle.seedbed_typescript.specs.TupleAgreement 256 as tuples
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
+use Rattle.seedbed_typescript.specs.AtomicRules as atomic
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
@@ -830,18 +831,18 @@ parser-types-parse_jsdoc_function-returns-clause-grammar known =
 pub parser-types-parse_base-returns-in_err-enter-clause-bang :
     needs.parser-types-parse_base-returns-in_err-enter-clause-bang-goal
 parser-types-parse_base-returns-in_err-enter-clause-bang known =
-    λ bang. links.bang-depth {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+    λ bang. atomic.bang-depth {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
 
 pub parser-types-parse_base-returns-in_err-parse_base-clause-bang :
     needs.parser-types-parse_base-returns-in_err-parse_base-clause-bang-goal
 parser-types-parse_base-returns-in_err-parse_base-clause-bang known =
-    λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
+    λ bang. atomic.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
         (grind) (grind) (grind with_elements) (grind) (grind)
 
 pub parser-types-parse_base-returns-in_54-clause-bang :
     needs.parser-types-parse_base-returns-in_54-clause-bang-goal
 parser-types-parse_base-returns-in_54-clause-bang known =
-    λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
+    λ bang. atomic.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
         (grind) (grind) (grind with_elements) (grind) (grind)
 
 pub parser-types-parse_template_type-loop-p-init :
