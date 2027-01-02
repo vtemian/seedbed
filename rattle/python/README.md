@@ -275,6 +275,8 @@ explicit level. An alias gives the original name even when it is renamed.
 Following an expression statement to its child identifies a docstring
 exactly when the decoded child is a string constant.
 
+[ArenaScan](specs/ArenaScan.antt) relates a scan over stored node IDs to
+the corresponding prefix or suffix of the decoded list.
 [FutureImports](specs/FutureImports.antt) proves that `check_aliases`
 checks original names in list order and reports the start of the first
 unknown feature. A rename leaves that decision unchanged. Missing IDs
