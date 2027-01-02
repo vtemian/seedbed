@@ -707,7 +707,8 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer compact)
             exact hb3.mp hle
           step with lex_newline_spec source state hsize hi hp hl as ⟨st, s1, s2⟩
           exact ⟨s1, s2⟩
-        · exact lex_operator_spec source state hsize hi hp
+        · rw [dispatchOperator_eq source state hp (by scalar_tac)]
+          exact lex_operator_spec source state hsize hi hp
 
 theorem save_indent_spec (state : Lexer compact)
     (h : state.levels.val ≤ state.outer_indents.val.length)

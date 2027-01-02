@@ -48370,7 +48370,7 @@ def lexer.interpolated_string.scan_text
   lexer.interpolated_string.scan_text_loop source context start false
 
 /-- [seedbed_python::lexer::closes_last_open]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 386:0-392:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 401:0-407:1 -/
 def lexer.closes_last_open
   {COMPACT : Bool} (state : lexer.Lexer COMPACT) (closing : Std.U8) :
   Result Bool
@@ -48389,7 +48389,7 @@ def lexer.closes_last_open
       ok (i2 = closing)
 
 /-- [seedbed_python::lexer::close]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 395:0-407:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 410:0-422:1 -/
 def lexer.close
   {COMPACT : Bool} (state : lexer.Lexer COMPACT) (kind : token.TokenKind)
   (closing : Std.U8) :
@@ -48442,7 +48442,7 @@ def lexer.interpolated_string.close_field
 @[global_simps, irreducible] def lexer.MAX_BRACKETS : Std.Usize := 200#usize
 
 /-- [seedbed_python::lexer::open]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 367:0-384:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 382:0-399:1 -/
 def lexer.open
   {COMPACT : Bool} (state : lexer.Lexer COMPACT) (kind : token.TokenKind)
   (closing : Std.U8) :
@@ -48563,7 +48563,7 @@ def lexer.interpolated_string.lex_text
           ok (r1, state)
 
 /-- [seedbed_python::lexer::with_equal]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 305:0-311:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 320:0-326:1 -/
 def lexer.with_equal
   (next : Std.U8) (plain : token.TokenKind) (equal : token.TokenKind)
   (width : Std.Usize) :
@@ -50734,7 +50734,7 @@ def packed.PackedTokens.into_tokens
     packed.PackedTokens.into_tokens_loop self.rows self.wide tokens
 
 /-- [seedbed_python::lexer::ends_inside_a_line]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 409:0-417:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 424:0-432:1 -/
 def lexer.ends_inside_a_line (source : Slice Std.U8) : Result Bool := do
   let len := Slice.len source
   let b ← lexer.encoding.has_byte_order_mark source
@@ -50751,7 +50751,7 @@ def lexer.ends_inside_a_line (source : Slice Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::lexer::finish]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 419:0-436:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 434:0-451:1 -/
 def lexer.finish
   {COMPACT : Bool} (source : Slice Std.U8) (state : lexer.Lexer COMPACT) :
   Result (core.result.Result packed.PackedTokens error.LexError)
@@ -50790,7 +50790,7 @@ def lexer.finish
       packed.PackedTokens (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_python::lexer::greater]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 358:0-364:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 373:0-379:1 -/
 def lexer.greater
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -50804,7 +50804,7 @@ def lexer.greater
       token.TokenKind.GreaterEqual 1#usize
 
 /-- [seedbed_python::lexer::less]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 350:0-356:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 365:0-371:1 -/
 def lexer.less
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -50818,7 +50818,7 @@ def lexer.less
       1#usize
 
 /-- [seedbed_python::lexer::slash]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 337:0-348:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 352:0-363:1 -/
 def lexer.slash
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -50832,7 +50832,7 @@ def lexer.slash
       1#usize
 
 /-- [seedbed_python::lexer::star]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 329:0-335:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 344:0-350:1 -/
 def lexer.star
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -50846,7 +50846,7 @@ def lexer.star
       1#usize
 
 /-- [seedbed_python::lexer::minus]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 321:0-327:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 336:0-342:1 -/
 def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
   if second = 62#u8
   then ok (token.TokenKind.Rarrow, 2#usize)
@@ -50855,7 +50855,7 @@ def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
       1#usize
 
 /-- [seedbed_python::lexer::dot]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 313:0-319:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 328:0-334:1 -/
 def lexer.dot
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -50868,7 +50868,7 @@ def lexer.dot
   else ok (token.TokenKind.Dot, 1#usize)
 
 /-- [seedbed_python::lexer::operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 268:0-303:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 283:0-318:1 -/
 def lexer.operator
   (first : Std.U8) (second : Std.U8) (third : Std.U8) :
   Result (Option (token.TokenKind × Std.Usize))
@@ -50927,7 +50927,7 @@ def lexer.operator
   | _ => ok none
 
 /-- [seedbed_python::lexer::lex_operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 237:0-266:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 252:0-281:1 -/
 def lexer.lex_operator
   {COMPACT : Bool} (source : Slice Std.U8) (state : lexer.Lexer COMPACT) :
   Result ((core.result.Result Unit error.LexError) × (lexer.Lexer COMPACT))
@@ -50965,7 +50965,7 @@ def lexer.lex_operator
       ok (core.result.Result.Ok (), state1)
 
 /-- [seedbed_python::lexer::lex_newline]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 218:0-230:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 233:0-245:1 -/
 def lexer.lex_newline
   {COMPACT : Bool} (source : Slice Std.U8) (state : lexer.Lexer COMPACT) :
   Result (lexer.Lexer COMPACT)
@@ -50988,7 +50988,7 @@ def lexer.lex_newline
     }
 
 /-- [seedbed_python::lexer::lex_comment]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 210:0-215:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 225:0-230:1 -/
 def lexer.lex_comment
   {COMPACT : Bool} (source : Slice Std.U8) (state : lexer.Lexer COMPACT) :
   Result (lexer.Lexer COMPACT)
@@ -50999,7 +50999,7 @@ def lexer.lex_comment
   ok { state1 with pos := «end» }
 
 /-- [seedbed_python::lexer::lex_quoted]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 196:0-208:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 211:0-223:1 -/
 def lexer.lex_quoted
   {COMPACT : Bool} (source : Slice Std.U8) (state : lexer.Lexer COMPACT)
   (quote_at : Std.Usize) («prefix» : Std.U8) :
@@ -51024,7 +51024,7 @@ def lexer.lex_quoted
     lexer.interpolated_string.lex_string_start source state quote_at kind raw
 
 /-- [seedbed_python::lexer::lex_token]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 160:0-194:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 160:0-209:1 -/
 def lexer.lex_token
   {COMPACT : Bool} (source : Slice Std.U8) (state : lexer.Lexer COMPACT) :
   Result ((core.result.Result Unit error.LexError) × (lexer.Lexer COMPACT))
@@ -51095,6 +51095,30 @@ def lexer.lex_token
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                 Unit (core.convert.FromSame error.LexError) residual
             ok (r1, state)
+      | 44#uscalar =>
+        let i ← state.pos + 1#usize
+        let state1 ← lexer.emit state token.TokenKind.Comma i
+        ok (core.result.Result.Ok (), state1)
+      | 40#uscalar => lexer.open state token.TokenKind.Lpar 41#u8
+      | 91#uscalar => lexer.open state token.TokenKind.Lsqb 93#u8
+      | 41#uscalar =>
+        lexer.interpolated_string.lex_closing_bracket state
+          token.TokenKind.Rpar 41#u8
+      | 93#uscalar =>
+        lexer.interpolated_string.lex_closing_bracket state
+          token.TokenKind.Rsqb 93#u8
+      | 58#uscalar =>
+        let state1 ← lexer.interpolated_string.lex_colon source state
+        ok (core.result.Result.Ok (), state1)
+      | 61#uscalar =>
+        let i ← state.pos + 1#usize
+        let i1 ← lexer.cursor.byte_at source i
+        let (kind, width) ←
+          lexer.with_equal i1 token.TokenKind.Equal token.TokenKind.EqEqual
+            1#usize
+        let i2 ← state.pos + width
+        let state1 ← lexer.emit state kind i2
+        ok (core.result.Result.Ok (), state1)
       | 35#uscalar =>
         let state1 ← lexer.lex_comment source state
         ok (core.result.Result.Ok (), state1)
@@ -51306,6 +51330,30 @@ def lexer.lex_token
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
               Unit (core.convert.FromSame error.LexError) residual
           ok (r1, state)
+    | 44#uscalar =>
+      let i ← state.pos + 1#usize
+      let state1 ← lexer.emit state token.TokenKind.Comma i
+      ok (core.result.Result.Ok (), state1)
+    | 40#uscalar => lexer.open state token.TokenKind.Lpar 41#u8
+    | 91#uscalar => lexer.open state token.TokenKind.Lsqb 93#u8
+    | 41#uscalar =>
+      lexer.interpolated_string.lex_closing_bracket state token.TokenKind.Rpar
+        41#u8
+    | 93#uscalar =>
+      lexer.interpolated_string.lex_closing_bracket state token.TokenKind.Rsqb
+        93#u8
+    | 58#uscalar =>
+      let state1 ← lexer.interpolated_string.lex_colon source state
+      ok (core.result.Result.Ok (), state1)
+    | 61#uscalar =>
+      let i ← state.pos + 1#usize
+      let i1 ← lexer.cursor.byte_at source i
+      let (kind, width) ←
+        lexer.with_equal i1 token.TokenKind.Equal token.TokenKind.EqEqual
+          1#usize
+      let i2 ← state.pos + width
+      let state1 ← lexer.emit state kind i2
+      ok (core.result.Result.Ok (), state1)
     | 35#uscalar =>
       let state1 ← lexer.lex_comment source state
       ok (core.result.Result.Ok (), state1)

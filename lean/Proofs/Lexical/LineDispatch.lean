@@ -95,6 +95,7 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer compact) (hs : StackInv 
           rw [hle]
           cases b3
           · simp only [Bool.false_eq_true, ↓reduceIte]
+            rw [dispatchOperator_eq source state hlt (by scalar_tac)]
             apply WP.spec_mono (lex_operator_stack source state hs hcode hroom hlt hsize)
             intro r hr
             exact moves_steps state (afterLex r) _ hr hi

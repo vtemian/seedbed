@@ -171,6 +171,21 @@ fn lex_token<const COMPACT: bool>(
             let end = lex_number(source, start)?;
             emit(state, TokenKind::Number, end);
         }
+        b',' => emit(state, TokenKind::Comma, start + 1),
+        b'(' => return open(state, TokenKind::Lpar, b')'),
+        b'[' => return open(state, TokenKind::Lsqb, b']'),
+        b')' => return lex_closing_bracket(state, TokenKind::Rpar, b')'),
+        b']' => return lex_closing_bracket(state, TokenKind::Rsqb, b']'),
+        b':' => lex_colon(source, state),
+        b'=' => {
+            let (kind, width) = with_equal(
+                byte_at(source, start + 1),
+                TokenKind::Equal,
+                TokenKind::EqEqual,
+                1,
+            );
+            emit(state, kind, start + width);
+        }
         b'#' => lex_comment(source, state),
         b'\n' | b'\r' => lex_newline(source, state),
         b'"' | b'\'' => return lex_quoted(source, state, start, 0),
@@ -606,6 +621,49 @@ mod tests {
                 "( ) [ ] { } : , ; + - * / | & < > = . % == != <= >= ~ ^ << >> ** += -= *= /= %= &= |= ^= <<= >>= **= // //= @ @= -> ... :="
             ),
             "Lpar Rpar Lsqb Rsqb Lbrace Rbrace Colon Comma Semi Plus Minus Star Slash Vbar Amper Less Greater Equal Dot Percent EqEqual NotEqual LessEqual GreaterEqual Tilde Circumflex LeftShift RightShift DoubleStar PlusEqual MinEqual StarEqual SlashEqual PercentEqual AmperEqual VbarEqual CircumflexEqual LeftShiftEqual RightShiftEqual DoubleStarEqual DoubleSlash DoubleSlashEqual At AtEqual Rarrow Ellipsis ColonEqual Newline EndOfFile"
+        );
+    }
+
+    fn compare_punctuation(source: &[u8]) {
+        let mut fast = super::empty_state::<true>(source.len());
+        let mut slow = super::empty_state::<false>(source.len());
+        let a = super::lex_token(source, &mut fast);
+        let b = super::lex_operator(source, &mut slow);
+        assert_eq!(a.map_err(failure), b.map_err(failure));
+        assert_eq!(fast.pos, slow.pos);
+        assert_eq!(fast.line_has_token, slow.line_has_token);
+        assert_eq!(fast.depth, slow.depth);
+        assert_eq!(fast.brackets, slow.brackets);
+        assert_eq!(fast.tokens.len(), slow.tokens.len());
+        if let Some(expected) = slow.tokens.get(0) {
+            let actual = fast.tokens.get(0).unwrap();
+            assert!(actual.kind == expected.kind);
+            assert_eq!(actual.range.start, expected.range.start);
+            assert_eq!(actual.range.end, expected.range.end);
+        }
+    }
+
+    #[test]
+    fn common_punctuation_agrees_with_operator_dispatch() {
+        for &first in b",()[]:=" {
+            compare_punctuation(&[first]);
+            for second in 0..=u8::MAX {
+                compare_punctuation(&[first, second]);
+                compare_punctuation(&[first, second, b'=']);
+            }
+        }
+    }
+
+    #[test]
+    fn common_punctuation_preserves_field_context_and_byte_offsets() {
+        assert_eq!(
+            kinds("t'{f(x, a[b:c])==y:>{n}}'"),
+            "TstringStart Lbrace Name Lpar Name Comma Name Lsqb Name Colon Name Rsqb Rpar EqEqual Name Colon TstringMiddle Lbrace Name Rbrace Rbrace TstringEnd Newline EndOfFile"
+        );
+        assert_eq!(lex("f'{λ[1)}'"), "UnmatchedBracket 7\n");
+        assert_eq!(
+            lex("λ,==="),
+            "Name 0..2\nComma 2..3\nEqEqual 3..5\nEqual 5..6\nNewline 6..6\nEndOfFile 6..6\n"
         );
     }
 
