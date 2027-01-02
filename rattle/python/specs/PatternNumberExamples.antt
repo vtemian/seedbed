@@ -3,6 +3,8 @@ use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.PatternKeys as keys
 use Rattle.seedbed_python.specs.PatternVisit as visit
 use Rattle.seedbed_python.specs.PatternScan as pass
+use Rattle.seedbed_python.specs.PatternReach as reach
+from Rattle.seedbed_python.specs.Marks use Empty, marked, tally
 use Rattle.seedbed_python.specs.NodeMarks as marks
 use Rattle.seedbed_python.specs.ArenaScan as scan
 from Rattle.seedbed_python.specs.ArenaInversion use Paired
@@ -19,7 +21,7 @@ from Rattle.seedbed_python.specs.PatternNumber use
 from Rattle.seedbed_python.specs.Keywords use codes
 from RattleGenerated.Prelude use List, Bool, Some, None, Ok, Err, true, false, ℕ, refl, ◌≡◌, inl, inr
 from std.List use [], ◌∷◌, any, ◌++◌
-from native.List use drop, get_elem?
+from native.List use drop, get_elem?, get_elem?-eq-get_or, replicate, get_or-replicate
 from std.Path use sym
 
 abbrev key : ℕ → Id
@@ -252,3 +254,44 @@ immediate =
     let first = marks.one xs (key 5) mid (λ _. refl) (grind) in
     let second = marks.one mid (key 4) ys (λ _. refl) (grind) in
     inr (refl, inr (mid, (first, refl), inr (refl, inl (InvalidSyntax 2, (second, refl), refl))))
+
+abbrev fresh : List Bool
+fresh = replicate 7 false
+
+blank : Empty fresh
+unfolding replicate
+blank i room = grind only (room, get_elem?-eq-get_or fresh false {n = i},
+    get_or-replicate false false {i = i} 7 (grind only room))
+
+pub reached :
+    (tally at_four ≡ 1) × (tally with_six ≡ 2) ×
+    reach.Good source forward with_six 4 ×
+    reach.Failure source forward (Err (InvalidSyntax 2))
+unfolding marked replicate
+reached =
+    let seed = reach.seed forward fresh blank grind in
+    let h = reach.pass source forward at_four with_six (Ok tt) deferred.0 refl seed.0 in
+    let k = reach.pass source forward with_six with_six (Err (InvalidSyntax 2)) deferred.1 refl h.1 in
+    (refl, refl, h.2 refl 4 grind seed.1, k.3)
+
+abbrev cycle : Tree
+cycle = record forward { nodes = (sample 6).nodes ++ [ to 6, pat mapping, to 4 ] }
+
+pub closed_cycle : reach.Closed source cycle with_six ×
+    ((i : ℕ) → reach.Reach cycle i → visit.result source cycle i ≡ Ok tt)
+unfolding pass.Scan replicate
+closed_cycle =
+    let seed = reach.seed cycle fresh blank grind in
+    let added = marks.one at_four (key 6) with_six (λ _. refl) (grind) in
+    let sound = reach.extend cycle at_four with_six 4 refl seed.0 seed.1 added in
+    let root = marks.kept at_four with_six [ key 6 ] added 4 seed.1 in
+    let first = marks.one with_six (key 4) with_six (λ _. refl) (grind) in
+    let last = marks.one with_six (key 6) with_six (λ _. refl) (grind) in
+    let tail : pass.Scan source cycle 4 with_six with_six (Ok tt) =
+        inl (refl, inl (refl, inl (refl, inl (refl, (refl, refl))))) in
+    let scan : pass.Pass source cycle with_six with_six (Ok tt) =
+        inr (refl, inr (with_six, (first, refl),
+          inl (refl, inr (refl, inr (with_six, (last, refl), tail))))) in
+    let h = reach.pass source cycle with_six with_six (Ok tt) scan refl sound in
+    let done = reach.fixed source cycle with_six with_six h refl in
+    (done, λ i p. (done i (reach.covered source cycle with_six done root p.0 i p.1)).0)
