@@ -3,6 +3,8 @@ mod Sequences {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Expressions 256 as rule
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.ItemRules use GroupCalls
+use Rattle.seedbed_typescript.specs.Derivations as runs
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.SequenceProof as sequence
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
@@ -12,13 +14,13 @@ pub parser-expression-parse_sequence-loop-p-init :
     needs.parser-expression-parse_sequence-loop-p-init-goal
 parser-expression-parse_sequence-loop-p-init known =
     (grind, grind with_elements, grind with_elements,
-      links.node (rule.first (grind with_elements)) (λ g eq. rw eq (grind)))
+      runs.node (rule.first (grind with_elements)) (λ g eq. rw eq (grind)))
 
 pub parser-expression-parse_sequence-loop-p-preserved :
     needs.parser-expression-parse_sequence-loop-p-preserved-goal
 parser-expression-parse_sequence-loop-p-preserved known =
     (grind, grind with_elements, grind with_elements,
-      links.node (rule.pair {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
+      runs.node (rule.pair {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
         (links.project known.loop-p.invariant.3) (grind) (grind with_elements) (grind) (grind))
         (λ g needed. elim needed [
             | inl prefix ↦ rw prefix known.loop-p.invariant.3
@@ -28,12 +30,12 @@ parser-expression-parse_sequence-loop-p-preserved known =
 pub parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run :
     needs.parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run-goal
 parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run known =
-    links.node (rule.missing (grind with_elements)) (λ g eq. rw eq (grind))
+    runs.node (rule.missing (grind with_elements)) (λ g eq. rw eq (grind))
 
 pub parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run :
     needs.parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run-goal
 parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run known =
-    links.node
+    runs.node
         (rule.rejected {rhs = known.borrow-leaf.new} (links.project known.loop-p.invariant.3) (grind) (grind with_elements))
         (λ g needed. elim needed [
             | inl prefix ↦ rw prefix known.loop-p.invariant.3
@@ -43,7 +45,7 @@ parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run known =
 pub parser-expression-parse_sequence-returns-in_err-progress-clause-run :
     needs.parser-expression-parse_sequence-returns-in_err-progress-clause-run-goal
 parser-expression-parse_sequence-returns-in_err-progress-clause-run known =
-    links.node
+    runs.node
         (rule.stalled {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
             (links.project known.loop-p.invariant.3) (grind) (grind with_elements) (grind) (grind) (grind))
         (λ g needed. elim needed [
@@ -54,7 +56,7 @@ parser-expression-parse_sequence-returns-in_err-progress-clause-run known =
 pub parser-expression-parse_sequence-returns-clause-run :
     needs.parser-expression-parse_sequence-returns-clause-run-goal
 parser-expression-parse_sequence-returns-clause-run known =
-    rw known.end-p (links.node (rule.done (links.project known.loop-p.invariant.3) (grind))
+    rw known.end-p (runs.node (rule.done (links.project known.loop-p.invariant.3) (grind))
         (λ g eq. rw eq known.loop-p.invariant.3))
 
 pub parser-expression-parse_sequence-returns-clause-derivation :
@@ -155,7 +157,7 @@ pub parser-expression-grouped-returns-clause-fields :
     needs.parser-expression-grouped-returns-clause-fields-goal
 parser-expression-grouped-returns-clause-fields known = λ ok.
     let d = rw ok at (parser-expression-grouped-returns-clause-derivation known) in
-    group-fields.derive d.0 (links.supply (links.GroupCalls d.0) d.1)
+    group-fields.derive d.0 (links.supply (GroupCalls 256 d.0) d.1)
 
 use Rattle.seedbed_typescript.specs.PrimaryAgreement 256 as primary
 

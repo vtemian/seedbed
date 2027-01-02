@@ -34,6 +34,7 @@ const output = [
   'from native.List use length',
   'from RattleGenerated.Prelude use Ok',
   'use Rattle.seedbed_typescript.specs.Roots as expr',
+  'use Rattle.seedbed_typescript.specs.Derivations 256 as runs',
   'use Rattle.seedbed_typescript.specs.Links as links',
   'use Rattle.seedbed_typescript.specs.AtomStart as atoms',
   'use Rattle.seedbed_typescript.specs.Types 256 as ty',
@@ -74,8 +75,8 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'items') invariant += ' × links.ListPrefix now.close now.args.p.old now.p.old'
       if (fn === 'parse_chain') invariant += ' × links.ChainPrefix now.constructor now.heritage now.decorated now.args.p.old now.p.old'
       if (fn === 'parse_binary') invariant += ' × links.InfixPrefix now.min now.args.p.old now.p.old'
-      if (fn === 'parse_sequence') invariant += ' × links.Run (links.seq false now.args.p.old now.p.old (Ok tt))'
-      if (fn === 'parse_block') invariant += ' × links.Run (links.prefix now.args.p.old now.p.old)'
+      if (fn === 'parse_sequence') invariant += ' × runs.Run (links.seq false now.args.p.old now.p.old (Ok tt))'
+      if (fn === 'parse_block') invariant += ' × runs.Run (links.prefix now.args.p.old now.p.old)'
       if (fn === 'module') invariant += ' × links.ModulePrefix now.args.kind now.args.p.old now.body now.p.old'
       if (fn === 'parse_attribute_list') invariant += ' × links.AttributePrefix now.args.p.old now.more now.p.old'
       if (fn === 'enumeration') invariant += ' × links.EnumPrefix now.args.p.old now.p.old'
@@ -87,7 +88,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       }
       if (fn === 'parse_switch') {
         const rule = i === 0 ? 'cases now.block' : 'clause now.block now.clause now.kind'
-        invariant += ' × links.Run (links.' + rule + ' now.args.p.old now.p.old)'
+        invariant += ' × runs.Run (links.' + rule + ' now.args.p.old now.p.old)'
       }
       if (fn === 'parse_variables') invariant += ' × links.VariablePrefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × links.Binding sigs.items now.args.p.old now.p.old (Ok tt)'

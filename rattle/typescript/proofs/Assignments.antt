@@ -7,6 +7,7 @@ from Rattle.seedbed_typescript.specs.YieldAgreement use decide
 use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
 use Rattle.seedbed_typescript.specs.OperandAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.FastName as quick
+use Rattle.seedbed_typescript.specs.Derivations as runs
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, Ok, Err, true, false
@@ -40,7 +41,7 @@ parser-expression-needs_arrow_block-returns-clause-lookahead known = grind
 pub parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run :
     needs.parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run-goal
 parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-run known =
-    links.node (rule.forbidden (grind) (grind))
+    runs.node (rule.forbidden (grind) (grind))
         (λ _ impossible. elim impossible [ ])
 
 pub parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-derivation :
@@ -51,7 +52,7 @@ parser-expression-parse_arrow-returns-then-needs_arrow_block-clause-derivation k
 pub parser-expression-parse_arrow-returns-in_err-parse_block-clause-run :
     needs.parser-expression-parse_arrow-returns-in_err-parse_block-clause-run-goal
 parser-expression-parse_arrow-returns-in_err-parse_block-clause-run known =
-    links.node (rule.block {x = known.borrow-parse_block.new} (grind) (grind) (grind))
+    runs.node (rule.block {x = known.borrow-parse_block.new} (grind) (grind) (grind))
         (λ g eq. rw eq (grind))
 
 pub parser-expression-parse_arrow-returns-in_err-parse_block-clause-derivation :
@@ -62,7 +63,7 @@ parser-expression-parse_arrow-returns-in_err-parse_block-clause-derivation known
 pub parser-expression-parse_arrow-returns-in_err-parse_expr-clause-run :
     needs.parser-expression-parse_arrow-returns-in_err-parse_expr-clause-run-goal
 parser-expression-parse_arrow-returns-in_err-parse_expr-clause-run known =
-    links.node (rule.expression {x = known.borrow-parse_expr.new} (grind) (grind) (grind) (grind))
+    runs.node (rule.expression {x = known.borrow-parse_expr.new} (grind) (grind) (grind) (grind))
         (λ g eq. rw eq (grind))
 
 pub parser-expression-parse_arrow-returns-in_err-parse_expr-clause-derivation :
@@ -74,9 +75,9 @@ pub parser-expression-parse_arrow-returns-clause-run :
     needs.parser-expression-parse_arrow-returns-clause-run-goal
 parser-expression-parse_arrow-returns-clause-run known =
     elim known.if-at.branch [
-      | inl braced ↦ links.node (rule.block {x = braced.borrow-parse_block.new} (grind) (grind) (grind))
+      | inl braced ↦ runs.node (rule.block {x = braced.borrow-parse_block.new} (grind) (grind) (grind))
           (λ g eq. rw eq (grind))
-      | inr short ↦ links.node (rule.expression {x = short.borrow-parse_expr.new} (grind) (grind) (grind) (grind))
+      | inr short ↦ runs.node (rule.expression {x = short.borrow-parse_expr.new} (grind) (grind) (grind) (grind))
           (λ g eq. rw eq (grind))
     ]
 

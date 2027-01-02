@@ -598,13 +598,13 @@ pub parser-types-infer_bound-returns-then-at-clause-compiler {𝓁} :
     parser-types-infer_bound-returns-then-at-clause-compiler-goal {𝓁}
 parser-types-infer_bound-returns-then-at-clause-compiler known =
     let d = parser-types-infer_bound-returns-then-at-clause-derivation known in
-    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-test.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-then-at-clause-choice {𝓁} :
     parser-types-infer_bound-returns-then-at-clause-choice-goal {𝓁}
 parser-types-infer_bound-returns-then-at-clause-choice known =
     let d = parser-types-infer_bound-returns-then-at-clause-derivation known in
-    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-bound.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-then-at-clause-grammar {𝓁} :
     parser-types-infer_bound-returns-then-at-clause-grammar-goal {𝓁}

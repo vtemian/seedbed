@@ -851,28 +851,28 @@ pub parser-expression-constraint_value-returns-in_err-enter-clause-grammar :
 parser-expression-constraint_value-returns-in_err-enter-clause-grammar known =
     let d = parser-expression-constraint_value-returns-in_err-enter-clause-derivation known in
     constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-expression-constraint_value-returns-in_err-parse_unary-clause-grammar :
     needs.parser-expression-constraint_value-returns-in_err-parse_unary-clause-grammar-goal
 parser-expression-constraint_value-returns-in_err-parse_unary-clause-grammar known =
     let d = parser-expression-constraint_value-returns-in_err-parse_unary-clause-derivation known in
     constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-expression-constraint_value-returns-in_err-parse_binary-clause-grammar :
     needs.parser-expression-constraint_value-returns-in_err-parse_binary-clause-grammar-goal
 parser-expression-constraint_value-returns-in_err-parse_binary-clause-grammar known =
     let d = parser-expression-constraint_value-returns-in_err-parse_binary-clause-derivation known in
     constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-expression-constraint_value-returns-clause-grammar :
     needs.parser-expression-constraint_value-returns-clause-grammar-goal
 parser-expression-constraint_value-returns-clause-grammar known =
     let d = parser-expression-constraint_value-returns-clause-derivation known in
     constraint-result.checked {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ConstraintValueCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-in_err-parsed-clause-derivation :
     needs.parser-types-expression_constraint-returns-in_err-parsed-clause-derivation-goal
@@ -895,7 +895,7 @@ parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivati
     let value : links.Scratch known.args.p.old known.borrow-constraint_value.new (Ok tt) =
         links.scratch-result {a = known.args.p.old} known.constraint_value-parsed.ensures.derivation (grind) (grind) in
     let back = driver.valid {a = known.args.p.old} value.0
-        (links.supply (links.ConstraintValueCalls value.0) value.1) in
+        (links.supply _ value.1) in
     let eq : known.deref.result.now ≡ known.borrow-constraint_value.new.nodes = grind with_elements in
     let ok = known.append_nodes.ensures.agreement.2 (rw eq back) in
     absurd (grind (ok))
@@ -915,28 +915,28 @@ pub parser-types-expression_constraint-returns-in_err-parsed-clause-grammar :
 parser-types-expression_constraint-returns-in_err-parsed-clause-grammar known =
     let d = parser-types-expression_constraint-returns-in_err-parsed-clause-derivation known in
     tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-in_err-parse_type-clause-grammar :
     needs.parser-types-expression_constraint-returns-in_err-parse_type-clause-grammar-goal
 parser-types-expression_constraint-returns-in_err-parse_type-clause-grammar known =
     let d = parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation known in
     tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-then-not-append_nodes-clause-grammar :
     needs.parser-types-expression_constraint-returns-then-not-append_nodes-clause-grammar-goal
 parser-types-expression_constraint-returns-then-not-append_nodes-clause-grammar known =
     let d = parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation known in
     tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-clause-grammar :
     needs.parser-types-expression_constraint-returns-clause-grammar-goal
 parser-types-expression_constraint-returns-clause-grammar known =
     let d = parser-types-expression_constraint-returns-clause-derivation known in
     tail-result.fallback known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation :
     needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation-goal
@@ -949,28 +949,28 @@ pub parser-types-type_parameter_tail-returns-in_err-parse_type-clause-grammar :
 parser-types-type_parameter_tail-returns-in_err-parse_type-clause-grammar known =
     let d = parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation known in
     tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-grammar :
     needs.parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-grammar-goal
 parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-grammar known =
     let d = parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation known in
     tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-clause-grammar :
     needs.parser-types-type_parameter_tail-returns-clause-grammar-goal
 parser-types-type_parameter_tail-returns-clause-grammar known =
     let d = parser-types-type_parameter_tail-returns-clause-derivation known in
     tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-grammar :
     needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-grammar-goal
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-grammar known =
     let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
     tail-result.checked known.args.conditional {cap = 256} {a = known.args.p.old} {b = known.args.p.new}
-        (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+        (d.0, links.supply _ d.1)
 
 pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation-goal
@@ -1327,7 +1327,7 @@ pub parser-types-parse_type_body-returns-clause-compiler :
     needs.parser-types-parse_type_body-returns-clause-compiler-goal
 parser-types-parse_type_body-returns-clause-compiler known = λ ok.
     let d = links.type-body-result (parser-types-parse_type_body-returns-clause-derivation known) ok in
-    schema.literal d.0 (links.supply (links.TypeBodyCalls d.0) d.1)
+    schema.literal d.0 (links.supply _ d.1)
 
 pub parser-types-parse_base-returns-in_19-clause-choice :
     needs.parser-types-parse_base-returns-in_19-clause-choice-goal
@@ -1468,7 +1468,7 @@ pub parser-types-parse_mapped-returns-clause-compiler :
     needs.parser-types-parse_mapped-returns-clause-compiler-goal
 parser-types-parse_mapped-returns-clause-compiler known = λ start _.
     let d = parser-types-parse_mapped-returns-clause-derivation known in
-    mapped.derive d.0 (links.supply (links.MappedCalls d.0) d.1) start
+    mapped.derive d.0 (links.supply _ d.1) start
 
 pub parser-declaration-type_declaration-returns-then-at-clause-derivation :
     needs.parser-declaration-type_declaration-returns-then-at-clause-derivation-goal
@@ -1901,7 +1901,7 @@ pub parser-types-parse_index_signature-returns-clause-fields :
     needs.parser-types-parse_index_signature-returns-clause-fields-goal
 parser-types-parse_index_signature-returns-clause-fields known =
     let d = parser-types-parse_index_signature-returns-clause-derivation known in
-    properties.index d.0 (links.supply (links.IndexSignatureCalls d.0) d.1)
+    properties.index d.0 (links.supply _ d.1)
 
 pub parser-expression-parse_property-returns-then-eat-clause-fields :
     needs.parser-expression-parse_property-returns-then-eat-clause-fields-goal
@@ -1982,25 +1982,25 @@ pub parser-expression-constraint_value-returns-clause-compiler :
     needs.parser-expression-constraint_value-returns-clause-compiler-goal
 parser-expression-constraint_value-returns-clause-compiler known = λ _.
     let d = parser-expression-constraint_value-returns-clause-derivation known in
-    constraint-fields.derive d.0 (links.supply (links.ConstraintValueCalls d.0) d.1)
+    constraint-fields.derive d.0 (links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-clause-compiler :
     needs.parser-types-expression_constraint-returns-clause-compiler-goal
 parser-types-expression_constraint-returns-clause-compiler known = λ _.
     let d = parser-types-expression_constraint-returns-clause-derivation known in
-    tail-fields.expression d.0 (links.supply (links.ExpressionConstraintCalls d.0) d.1)
+    tail-fields.expression d.0 (links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-clause-compiler :
     needs.parser-types-type_parameter_tail-returns-clause-compiler-goal
 parser-types-type_parameter_tail-returns-clause-compiler known =
     let d = parser-types-type_parameter_tail-returns-clause-derivation known in
-    tail-fields.success d.0 (links.supply (links.GenericTailCalls d.0) d.1)
+    tail-fields.success d.0 (links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler :
     needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler-goal
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler known =
     let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
-    tail-fields.success d.0 (links.supply (links.GenericTailCalls d.0) d.1)
+    tail-fields.success d.0 (links.supply _ d.1)
 
 pub parser-types-type_parameter_head-returns-clause-compiler :
     needs.parser-types-type_parameter_head-returns-clause-compiler-goal
@@ -2036,13 +2036,13 @@ pub parser-types-parse_signature-returns-then-at-2-clause-compiler :
     needs.parser-types-parse_signature-returns-then-at-2-clause-compiler-goal
 parser-types-parse_signature-returns-then-at-2-clause-compiler known =
     let d = parser-types-parse_signature-returns-then-at-2-clause-derivation known in
-    checked-signature.derive d.0 (links.supply (links.SignatureCalls d.0) d.1)
+    checked-signature.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_signature-returns-clause-compiler :
     needs.parser-types-parse_signature-returns-clause-compiler-goal
 parser-types-parse_signature-returns-clause-compiler known =
     let d = parser-types-parse_signature-returns-clause-derivation known in
-    checked-signature.derive d.0 (links.supply (links.SignatureCalls d.0) d.1)
+    checked-signature.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_index_signature-returns-clause-compiler :
     needs.parser-types-parse_index_signature-returns-clause-compiler-goal
@@ -2054,37 +2054,37 @@ pub parser-types-parse_member-returns-then-starts_signature-clause-compiler :
     needs.parser-types-parse_member-returns-then-starts_signature-clause-compiler-goal
 parser-types-parse_member-returns-then-starts_signature-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-then-starts_signature-clause-derivation known) ok in
-    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+    typed-members.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_member-returns-then-starts_signature-2-clause-compiler :
     needs.parser-types-parse_member-returns-then-starts_signature-2-clause-compiler-goal
 parser-types-parse_member-returns-then-starts_signature-2-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-then-starts_signature-2-clause-derivation known) ok in
-    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+    typed-members.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_member-returns-then-is_index_signature-clause-compiler :
     needs.parser-types-parse_member-returns-then-is_index_signature-clause-compiler-goal
 parser-types-parse_member-returns-then-is_index_signature-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-then-is_index_signature-clause-derivation known) ok in
-    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+    typed-members.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_member-returns-then-kind-ne174-clause-compiler :
     needs.parser-types-parse_member-returns-then-kind-ne174-clause-compiler-goal
 parser-types-parse_member-returns-then-kind-ne174-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-then-kind-ne174-clause-derivation known) ok in
-    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+    typed-members.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_member-returns-then-starts_signature-3-clause-compiler :
     needs.parser-types-parse_member-returns-then-starts_signature-3-clause-compiler-goal
 parser-types-parse_member-returns-then-starts_signature-3-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-then-starts_signature-3-clause-derivation known) ok in
-    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+    typed-members.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_member-returns-clause-compiler :
     needs.parser-types-parse_member-returns-clause-compiler-goal
 parser-types-parse_member-returns-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-clause-derivation known) ok in
-    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+    typed-members.derive d.0 (links.supply _ d.1)
 
 pub parser-expression-parse_property-returns-then-eat-clause-compiler :
     needs.parser-expression-parse_property-returns-then-eat-clause-compiler-goal
@@ -2150,49 +2150,49 @@ pub parser-types-expression_constraint-returns-in_err-parsed-clause-choice :
     needs.parser-types-expression_constraint-returns-in_err-parsed-clause-choice-goal
 parser-types-expression_constraint-returns-in_err-parsed-clause-choice known =
     let d = parser-types-expression_constraint-returns-in_err-parsed-clause-derivation known in
-    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+    generic-fallback.forward (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-in_err-parse_type-clause-choice :
     needs.parser-types-expression_constraint-returns-in_err-parse_type-clause-choice-goal
 parser-types-expression_constraint-returns-in_err-parse_type-clause-choice known =
     let d = parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation known in
-    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+    generic-fallback.forward (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-then-not-append_nodes-clause-choice :
     needs.parser-types-expression_constraint-returns-then-not-append_nodes-clause-choice-goal
 parser-types-expression_constraint-returns-then-not-append_nodes-clause-choice known =
     let d = parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation known in
-    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+    generic-fallback.forward (d.0, links.supply _ d.1)
 
 pub parser-types-expression_constraint-returns-clause-choice :
     needs.parser-types-expression_constraint-returns-clause-choice-goal
 parser-types-expression_constraint-returns-clause-choice known =
     let d = parser-types-expression_constraint-returns-clause-derivation known in
-    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+    generic-fallback.forward (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-in_err-parse_type-clause-choice :
     needs.parser-types-type_parameter_tail-returns-in_err-parse_type-clause-choice-goal
 parser-types-type_parameter_tail-returns-in_err-parse_type-clause-choice known =
     let d = parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation known in
-    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+    generic-parameter.forward (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-choice :
     needs.parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-choice-goal
 parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-choice known =
     let d = parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation known in
-    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+    generic-parameter.forward (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-clause-choice :
     needs.parser-types-type_parameter_tail-returns-clause-choice-goal
 parser-types-type_parameter_tail-returns-clause-choice known =
     let d = parser-types-type_parameter_tail-returns-clause-derivation known in
-    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+    generic-parameter.forward (d.0, links.supply _ d.1)
 
 pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice :
     needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice-goal
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice known =
     let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
-    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+    generic-parameter.forward (d.0, links.supply _ d.1)
 
 pub parser-types-parse_type_parameters-returns-then-not-eat-clause-choice :
     needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-choice-goal

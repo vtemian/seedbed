@@ -39,6 +39,7 @@ use Rattle.seedbed_typescript.specs.MappedAgreement 256 as mapping
 use Rattle.seedbed_typescript.specs.TupleAgreement 256 as tuples
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
+use Rattle.seedbed_typescript.specs.AtomicRules as atomic
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
@@ -216,19 +217,19 @@ pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-comp
     needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-compiler-goal
 parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-compiler known = λ ok.
     let d = links.return-result (parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation known) ok in
-    schema.returned d.0 (links.supply (links.ReturnCalls d.0) d.1)
+    schema.returned d.0 (links.supply _ d.1)
 
 pub parser-types-parse_return_type-returns-clause-compiler :
     needs.parser-types-parse_return_type-returns-clause-compiler-goal
 parser-types-parse_return_type-returns-clause-compiler known = λ ok.
     let d = links.return-result (parser-types-parse_return_type-returns-clause-derivation known) ok in
-    schema.returned d.0 (links.supply (links.ReturnCalls d.0) d.1)
+    schema.returned d.0 (links.supply _ d.1)
 
 pub parser-types-parse_assertion-returns-clause-compiler :
     needs.parser-types-parse_assertion-returns-clause-compiler-goal
 parser-types-parse_assertion-returns-clause-compiler known = λ start _.
     let d = parser-types-parse_assertion-returns-clause-derivation known in
-    schema.assertion d.0 (links.supply (links.AssertionCalls d.0) d.1) start
+    schema.assertion d.0 (links.supply _ d.1) start
 
 pub parser-types-mapped_parameter-returns-in_err-identifier_name-clause-derivation :
     needs.parser-types-mapped_parameter-returns-in_err-identifier_name-clause-derivation-goal
@@ -256,7 +257,7 @@ pub parser-types-mapped_parameter-returns-clause-compiler :
     needs.parser-types-mapped_parameter-returns-clause-compiler-goal
 parser-types-mapped_parameter-returns-clause-compiler known = λ _.
     let d = parser-types-mapped_parameter-returns-clause-derivation known in
-    mapping.parameter d.0 (links.supply (links.MappedParameterCalls d.0) d.1)
+    mapping.parameter d.0 (links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation-goal
@@ -282,13 +283,13 @@ pub parser-types-parse_tuple_type-returns-then-eat-clause-compiler :
     needs.parser-types-parse_tuple_type-returns-then-eat-clause-compiler-goal
 parser-types-parse_tuple_type-returns-then-eat-clause-compiler known = λ _.
     let d = parser-types-parse_tuple_type-returns-then-eat-clause-derivation known in
-    tuples.value d.0 (links.supply (links.TupleValueCalls d.0) d.1)
+    tuples.value d.0 (links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-clause-compiler :
     needs.parser-types-parse_tuple_type-returns-clause-compiler-goal
 parser-types-parse_tuple_type-returns-clause-compiler known = λ _.
     let d = parser-types-parse_tuple_type-returns-clause-derivation known in
-    tuples.value d.0 (links.supply (links.TupleValueCalls d.0) d.1)
+    tuples.value d.0 (links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-derivation :
     needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-derivation-goal
@@ -372,13 +373,13 @@ pub parser-types-parse_tuple_member-returns-clause-compiler :
     needs.parser-types-parse_tuple_member-returns-clause-compiler-goal
 parser-types-parse_tuple_member-returns-clause-compiler known = λ _.
     let d = parser-types-parse_tuple_member-returns-clause-derivation known in
-    tuples.member d.0 (links.supply (links.TupleMemberCalls d.0) d.1)
+    tuples.member d.0 (links.supply _ d.1)
 
 pub parser-types-parse_tuple-returns-clause-compiler :
     needs.parser-types-parse_tuple-returns-clause-compiler-goal
 parser-types-parse_tuple-returns-clause-compiler known = λ start _.
     let d = parser-types-parse_tuple-returns-clause-derivation known in
-    tuples.derive d.0 (links.supply (links.TupleCalls d.0) d.1) start
+    tuples.derive d.0 (links.supply _ d.1) start
 
 pub parser-types-type_suffix-returns-clause-prediction :
     needs.parser-types-type_suffix-returns-clause-prediction-goal
@@ -442,13 +443,13 @@ pub parser-types-parse_index_type-returns-then-type_start-clause-compiler :
     needs.parser-types-parse_index_type-returns-then-type_start-clause-compiler-goal
 parser-types-parse_index_type-returns-then-type_start-clause-compiler known = λ _.
     let d = parser-types-parse_index_type-returns-then-type_start-clause-derivation known in
-    schema.bracket d.0 (links.supply (links.IndexCalls d.0) d.1)
+    schema.bracket d.0 (links.supply _ d.1)
 
 pub parser-types-parse_index_type-returns-clause-compiler :
     needs.parser-types-parse_index_type-returns-clause-compiler-goal
 parser-types-parse_index_type-returns-clause-compiler known = λ _.
     let d = parser-types-parse_index_type-returns-clause-derivation known in
-    schema.bracket d.0 (links.supply (links.IndexCalls d.0) d.1)
+    schema.bracket d.0 (links.supply _ d.1)
 
 pub base-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
     (p : MutValue Parser) (m : Mark) (r : gram.Step) →
@@ -530,19 +531,19 @@ pub parser-types-parse_base-returns-in_21-clause-origin :
     needs.parser-types-parse_base-returns-in_21-clause-origin-goal
 parser-types-parse_base-returns-in_21-clause-origin known = λ start _.
     (λ h. let d = (parser-types-parse_base-returns-in_21-clause-transition known).0 h in
-        schema.group d.0 (links.supply (links.ParenCalls d.0) d.1) start, grind)
+        schema.group d.0 (links.supply _ d.1) start, grind)
 
 pub parser-types-parse_base-returns-in_110-clause-origin :
     needs.parser-types-parse_base-returns-in_110-clause-origin-goal
 parser-types-parse_base-returns-in_110-clause-origin known = λ start _.
     (grind, λ h. let d = (parser-types-parse_base-returns-in_110-clause-transition known).1 h in
-        schema.self d.0 (links.supply (links.ThisCalls d.0) d.1) start)
+        schema.self d.0 (links.supply _ d.1) start)
 
 pub parser-types-parse_base-returns-then-eat-clause-origin :
     needs.parser-types-parse_base-returns-then-eat-clause-origin-goal
 parser-types-parse_base-returns-then-eat-clause-origin known = λ start _.
     (grind, λ h. let d = (parser-types-parse_base-returns-then-eat-clause-transition known).1 h in
-        schema.self d.0 (links.supply (links.ThisCalls d.0) d.1) start)
+        schema.self d.0 (links.supply _ d.1) start)
 
 pub parser-types-parse_base-returns-then-not-matches-clause-run :
     needs.parser-types-parse_base-returns-then-not-matches-clause-run-goal
@@ -830,18 +831,18 @@ parser-types-parse_jsdoc_function-returns-clause-grammar known =
 pub parser-types-parse_base-returns-in_err-enter-clause-bang :
     needs.parser-types-parse_base-returns-in_err-enter-clause-bang-goal
 parser-types-parse_base-returns-in_err-enter-clause-bang known =
-    λ bang. links.bang-depth {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+    λ bang. atomic.bang-depth {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
 
 pub parser-types-parse_base-returns-in_err-parse_base-clause-bang :
     needs.parser-types-parse_base-returns-in_err-parse_base-clause-bang-goal
 parser-types-parse_base-returns-in_err-parse_base-clause-bang known =
-    λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
+    λ bang. atomic.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
         (grind) (grind) (grind with_elements) (grind) (grind)
 
 pub parser-types-parse_base-returns-in_54-clause-bang :
     needs.parser-types-parse_base-returns-in_54-clause-bang-goal
 parser-types-parse_base-returns-in_54-clause-bang known =
-    λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
+    λ bang. atomic.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
         (grind) (grind) (grind with_elements) (grind) (grind)
 
 pub parser-types-parse_template_type-loop-p-init :
@@ -881,7 +882,7 @@ pub parser-types-parse_template_type-returns-then-last-clause-compiler :
     needs.parser-types-parse_template_type-returns-then-last-clause-compiler-goal
 parser-types-parse_template_type-returns-then-last-clause-compiler known = λ start _.
     let d = parser-types-parse_template_type-returns-then-last-clause-derivation known in
-    templates.derive d.0 (links.supply (links.TypeTemplateCalls d.0) d.1) start
+    templates.derive d.0 (links.supply _ d.1) start
 
 pub parser-types-parse_template_type-returns-in_err-progress-clause-derivation :
     needs.parser-types-parse_template_type-returns-in_err-progress-clause-derivation-goal
@@ -1004,7 +1005,7 @@ pub parser-types-parse_jsdoc_function-returns-clause-compiler :
     needs.parser-types-parse_jsdoc_function-returns-clause-compiler-goal
 parser-types-parse_jsdoc_function-returns-clause-compiler known = λ _.
     let d = parser-types-parse_jsdoc_function-returns-clause-derivation known in
-    doc-functions.derive d.0 (links.supply (links.DocFunctionCalls d.0) d.1)
+    doc-functions.derive d.0 (links.supply _ d.1)
 
 pub parser-types-parse_annotation-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_annotation-returns-in_err-parse_type-clause-choice-goal
@@ -1060,31 +1061,31 @@ pub parser-types-parse_index_type-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_index_type-returns-in_err-parse_type-clause-choice-goal
 parser-types-parse_index_type-returns-in_err-parse_type-clause-choice known =
     let d = parser-types-parse_index_type-returns-in_err-parse_type-clause-derivation known in
-    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+    index-test.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_index_type-returns-in_err-expect-clause-choice :
     needs.parser-types-parse_index_type-returns-in_err-expect-clause-choice-goal
 parser-types-parse_index_type-returns-in_err-expect-clause-choice known =
     let d = parser-types-parse_index_type-returns-in_err-expect-clause-derivation known in
-    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+    index-test.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_index_type-returns-then-type_start-clause-choice :
     needs.parser-types-parse_index_type-returns-then-type_start-clause-choice-goal
 parser-types-parse_index_type-returns-then-type_start-clause-choice known =
     let d = parser-types-parse_index_type-returns-then-type_start-clause-derivation known in
-    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+    index-test.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_index_type-returns-in_err-expect-2-clause-choice :
     needs.parser-types-parse_index_type-returns-in_err-expect-2-clause-choice-goal
 parser-types-parse_index_type-returns-in_err-expect-2-clause-choice known =
     let d = parser-types-parse_index_type-returns-in_err-expect-2-clause-derivation known in
-    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+    index-test.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_index_type-returns-clause-choice :
     needs.parser-types-parse_index_type-returns-clause-choice-goal
 parser-types-parse_index_type-returns-clause-choice known =
     let d = parser-types-parse_index_type-returns-clause-derivation known in
-    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+    index-test.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar :
     needs.parser-types-parse_index_type-returns-in_err-parse_type-clause-grammar-goal
@@ -1115,43 +1116,43 @@ pub parser-types-parse_assertion-returns-then-not-matches-clause-choice :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-choice-goal
 parser-types-parse_assertion-returns-then-not-matches-clause-choice known =
     let d = parser-types-parse_assertion-returns-then-not-matches-clause-derivation known in
-    assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
+    assertion-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_assertion-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_assertion-returns-in_err-parse_type-clause-choice-goal
 parser-types-parse_assertion-returns-in_err-parse_type-clause-choice known =
     let d = parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation known in
-    assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
+    assertion-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_assertion-returns-clause-choice :
     needs.parser-types-parse_assertion-returns-clause-choice-goal
 parser-types-parse_assertion-returns-clause-choice known =
     let d = parser-types-parse_assertion-returns-clause-derivation known in
-    assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
+    assertion-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice-goal
 parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice known =
     let d = parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation known in
-    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+    tuple-element.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-then-eat-clause-choice :
     needs.parser-types-parse_tuple_type-returns-then-eat-clause-choice-goal
 parser-types-parse_tuple_type-returns-then-eat-clause-choice known =
     let d = parser-types-parse_tuple_type-returns-then-eat-clause-derivation known in
-    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+    tuple-element.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice :
     needs.parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice-goal
 parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice known =
     let d = parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-derivation known in
-    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+    tuple-element.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-clause-choice :
     needs.parser-types-parse_tuple_type-returns-clause-choice-goal
 parser-types-parse_tuple_type-returns-clause-choice known =
     let d = parser-types-parse_tuple_type-returns-clause-derivation known in
-    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+    tuple-element.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar :
     needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-grammar-goal
@@ -1177,37 +1178,37 @@ pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choi
     needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice-goal
 parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-derivation known in
-    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+    tuple-member.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice :
     needs.parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice-goal
 parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-derivation known in
-    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+    tuple-member.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice :
     needs.parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice-goal
 parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-derivation known in
-    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+    tuple-member.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-in_err-expect-clause-choice :
     needs.parser-types-parse_tuple_member-returns-in_err-expect-clause-choice-goal
 parser-types-parse_tuple_member-returns-in_err-expect-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-in_err-expect-clause-derivation known in
-    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+    tuple-member.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice :
     needs.parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice-goal
 parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-derivation known in
-    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+    tuple-member.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-clause-choice :
     needs.parser-types-parse_tuple_member-returns-clause-choice-goal
 parser-types-parse_tuple_member-returns-clause-choice known =
     let d = parser-types-parse_tuple_member-returns-clause-derivation known in
-    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+    tuple-member.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar :
     needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-grammar-goal
@@ -1243,25 +1244,25 @@ pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice :
     needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice-goal
 parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice known =
     let d = parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-derivation known in
-    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+    tuple-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple-returns-in_err-progress-clause-choice :
     needs.parser-types-parse_tuple-returns-in_err-progress-clause-choice-goal
 parser-types-parse_tuple-returns-in_err-progress-clause-choice known =
     let d = parser-types-parse_tuple-returns-in_err-progress-clause-derivation known in
-    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+    tuple-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple-returns-in_err-expect-clause-choice :
     needs.parser-types-parse_tuple-returns-in_err-expect-clause-choice-goal
 parser-types-parse_tuple-returns-in_err-expect-clause-choice known =
     let d = parser-types-parse_tuple-returns-in_err-expect-clause-derivation known in
-    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+    tuple-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple-returns-clause-choice :
     needs.parser-types-parse_tuple-returns-clause-choice-goal
 parser-types-parse_tuple-returns-clause-choice known =
     let d = parser-types-parse_tuple-returns-clause-derivation known in
-    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+    tuple-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar :
     needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-grammar-goal
@@ -1287,22 +1288,22 @@ pub parser-types-parse_template_type-returns-in_err-parse_type-clause-choice :
     needs.parser-types-parse_template_type-returns-in_err-parse_type-clause-choice-goal
 parser-types-parse_template_type-returns-in_err-parse_type-clause-choice known =
     let d = parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation known in
-    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+    template-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_template_type-returns-then-not-at-clause-choice :
     needs.parser-types-parse_template_type-returns-then-not-at-clause-choice-goal
 parser-types-parse_template_type-returns-then-not-at-clause-choice known =
     let d = parser-types-parse_template_type-returns-then-not-at-clause-derivation known in
-    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+    template-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_template_type-returns-then-last-clause-choice :
     needs.parser-types-parse_template_type-returns-then-last-clause-choice-goal
 parser-types-parse_template_type-returns-then-last-clause-choice known =
     let d = parser-types-parse_template_type-returns-then-last-clause-derivation known in
-    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+    template-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_template_type-returns-in_err-progress-clause-choice :
     needs.parser-types-parse_template_type-returns-in_err-progress-clause-choice-goal
 parser-types-parse_template_type-returns-in_err-progress-clause-choice known =
     let d = parser-types-parse_template_type-returns-in_err-progress-clause-derivation known in
-    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+    template-result.result (grind) (d.0, links.supply _ d.1)

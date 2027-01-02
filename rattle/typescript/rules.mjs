@@ -414,7 +414,7 @@ export function evidenceInventory(graph, evidence, load = read) {
     const args = [...(flag ? [flag] : []), 'p.old p.new result'].join(' ')
     const call = [goal, ...(flag ? [flag] : []), ...fixed, 'p.old p.new result'].join(' ')
     const entries = descriptor.entries ?? [{ production, source, requires, clauses: {
-      run: 'Links.Run (Links.' + call + ')',
+      run: 'Derivations.Run (Links.' + call + ')',
       choice: contract + ' 256 ' + args
     } }]
     if (row?.status !== 'mapped' || !entries.length) throw Error('Unmapped evidence ' + name)

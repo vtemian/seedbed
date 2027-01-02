@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.FastChain as quick
 from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
+from Rattle.seedbed_typescript.specs.ItemRules use ListCalls
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.HeritageResult as ancestry
@@ -598,37 +599,37 @@ pub parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar :
     needs.parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar-goal
 parser-expression-parse_heritage-returns-in_err-parse_chain-clause-grammar known =
     let d = parser-expression-parse_heritage-returns-in_err-parse_chain-clause-derivation known in
-    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+    ancestry.applied (d.0, links.supply _ d.1)
 
 pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar :
     needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar-goal
 parser-expression-parse_heritage-returns-then-kind-eq234-clause-grammar known =
     let d = parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation known in
-    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+    ancestry.applied (d.0, links.supply _ d.1)
 
 pub parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar :
     needs.parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar-goal
 parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-grammar known =
     let d = parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-derivation known in
-    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+    ancestry.applied (d.0, links.supply _ d.1)
 
 pub parser-expression-parse_heritage-returns-clause-grammar :
     needs.parser-expression-parse_heritage-returns-clause-grammar-goal
 parser-expression-parse_heritage-returns-clause-grammar known =
     let d = parser-expression-parse_heritage-returns-clause-derivation known in
-    ancestry.applied (d.0, links.supply (links.BaseCalls d.0) d.1)
+    ancestry.applied (d.0, links.supply _ d.1)
 
 pub parser-expression-parse_heritage-returns-clause-fields :
     needs.parser-expression-parse_heritage-returns-clause-fields-goal
 parser-expression-parse_heritage-returns-clause-fields known =
     let d = parser-expression-parse_heritage-returns-clause-derivation known in
-    λ _. bases.base d.0 (links.supply (links.BaseCalls d.0) d.1)
+    λ _. bases.base d.0 (links.supply _ d.1)
 
 pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields :
     needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields-goal
 parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields known =
     let d = parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation known in
-    λ _. bases.base d.0 (links.supply (links.BaseCalls d.0) d.1)
+    λ _. bases.base d.0 (links.supply _ d.1)
 
 pub parser-declaration-heritage-loop-p-init :
     needs.parser-declaration-heritage-loop-p-init-goal
@@ -687,37 +688,37 @@ pub parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar :
     needs.parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar-goal
 parser-declaration-heritage-returns-in_err-parse_heritage-clause-grammar known =
     let d = parser-declaration-heritage-returns-in_err-parse_heritage-clause-derivation known in
-    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+    ancestry.clauses (d.0, links.supply _ d.1)
 
 pub parser-declaration-heritage-returns-in_err-progress-clause-grammar :
     needs.parser-declaration-heritage-returns-in_err-progress-clause-grammar-goal
 parser-declaration-heritage-returns-in_err-progress-clause-grammar known =
     let d = parser-declaration-heritage-returns-in_err-progress-clause-derivation known in
-    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+    ancestry.clauses (d.0, links.supply _ d.1)
 
 pub parser-declaration-heritage-returns-then-not-base_end-clause-grammar :
     needs.parser-declaration-heritage-returns-then-not-base_end-clause-grammar-goal
 parser-declaration-heritage-returns-then-not-base_end-clause-grammar known =
     let d = parser-declaration-heritage-returns-then-not-base_end-clause-derivation known in
-    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+    ancestry.clauses (d.0, links.supply _ d.1)
 
 pub parser-declaration-heritage-returns-in_err-progress-2-clause-grammar :
     needs.parser-declaration-heritage-returns-in_err-progress-2-clause-grammar-goal
 parser-declaration-heritage-returns-in_err-progress-2-clause-grammar known =
     let d = parser-declaration-heritage-returns-in_err-progress-2-clause-derivation known in
-    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+    ancestry.clauses (d.0, links.supply _ d.1)
 
 pub parser-declaration-heritage-returns-clause-grammar :
     needs.parser-declaration-heritage-returns-clause-grammar-goal
 parser-declaration-heritage-returns-clause-grammar known =
     let d = parser-declaration-heritage-returns-clause-derivation known in
-    ancestry.clauses (d.0, links.supply (links.HeritageCalls d.0) d.1)
+    ancestry.clauses (d.0, links.supply _ d.1)
 
 pub parser-declaration-heritage-returns-clause-fields :
     needs.parser-declaration-heritage-returns-clause-fields-goal
 parser-declaration-heritage-returns-clause-fields known =
     let d = parser-declaration-heritage-returns-clause-derivation known in
-    λ _. bases.complete-list d.0 (links.supply (links.HeritageCalls d.0) d.1)
+    λ _. bases.complete-list d.0 (links.supply _ d.1)
 
 pub parser-context-template_value-returns-clause-derivation :
     needs.parser-context-template_value-returns-clause-derivation-goal
@@ -855,7 +856,7 @@ pub parser-expression-items-returns-clause-fields :
     needs.parser-expression-items-returns-clause-fields-goal
 parser-expression-items-returns-clause-fields known = λ ok.
     let d = rw ok at (parser-expression-items-returns-clause-derivation known) in
-    call-fields.derive d.0 (links.supply (links.ListCalls d.0) d.1)
+    call-fields.derive d.0 (links.supply (ListCalls 256 d.0) d.1)
 
 pub parser-impl-Parser-a-rescan_template-returns-clause-kind :
     needs.parser-impl-Parser-a-rescan_template-returns-clause-kind-goal
