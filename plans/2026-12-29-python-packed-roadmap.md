@@ -73,6 +73,10 @@ the cost of decoding on the path consumers use.
    spaces, bracket handling, numbers and string bodies. Prove exact exits
    into the ordinary scanner at a separator, Unicode, interpolation,
    ambiguity or a short tail. Check NUL, BOM, CRLF and truncated UTF-8.
+   [093241fb](https://github.com/vtemian/seedbed/commit/093241fbf7ab0e8612d066a71c1b54b033cb66c9)
+   verifies direct dispatch for seven common punctuation bytes in both
+   lexer modes. The first ASCII name block trials left the original
+   scanner in place. Measure longer runs in comments and spaces next.
 8. Compare cached primary suffix dispatch, binary precedence descent,
    generator and slice probes, positional and keyword gathers, statement
    dispatch and assignment lookahead. Check budgets including zero,

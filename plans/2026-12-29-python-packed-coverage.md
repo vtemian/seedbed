@@ -36,7 +36,7 @@ table is a requirement until the proof column identifies its witness.
 | Token storage | Twelve bytes per common token, exact filter and wide spans | `PackedTokens` retains all tokens and falls back on either wide endpoint. `into_significant` filters both stores | `narrow_spec`, `push_value`, `from_tokens_spec`, `all_narrow`, `get_spec`, `round_trip`, `restore_spec`, `into_significant_spec` | Boundary tests and 47,649,545 token comparisons. Conversion and parser trials below |
 | Tree storage | Thirty-two bytes per common node, stable IDs and side tables | Open | Open | Open |
 | Reuse | Same outcome from fresh or previously used storage | Open | Open | Open |
-| Scanner | Exact token sequence, offsets and first error | `tokenize_packed` writes rows directly. Block scanning remains open | `scan_correct`, `tokenize_packed_count`, `tokenize_packed_correct`, `tokenize_packed_eq` | Both modes on lexer tests, differential inputs and six corpora |
+| Scanner | Exact token sequence, offsets and first error | `tokenize_packed` writes rows directly. Both modes dispatch common punctuation in `lex_token` | `dispatchOperator_eq`, `lex_token_step`, `scan_correct`, `tokenize_packed_count`, `tokenize_packed_correct`, `tokenize_packed_eq` | Both modes on lexer tests, differential inputs and six corpora. Block scanning trials below |
 | Expressions and calls | Same precedence, probes, state and depth behavior | Open | Open | Open |
 | Statements and assignments | Same alternatives and resource failures | Open | Open | Open |
 | Check filtering | Same first failure, including offset | Reuse the parser's significant tokens for the seven checks | `check_tokens_filtered`, `check_parsed_filtered`, `filtered_calls`, `parse_significant_correct` | Trivia between tokens and after EOF, competing failures, wide spans |
@@ -1081,3 +1081,75 @@ and the checks fell 2.21%. DHAT measured 11,389,304 versus 12,562,052
 allocated bytes (−9.34%), 9,352 blocks for each and 5.34% more
 instructions. The timing ranges overlapped. This leaves an ordinary
 API performance risk to check on the next integration candidate.
+
+## Common punctuation
+
+At [093241fb](https://github.com/vtemian/seedbed/commit/093241fbf7ab0e8612d066a71c1b54b033cb66c9),
+`lex_token` handles commas, parentheses, square brackets, colons and
+equals signs directly. A comma needs no lookahead. An equals sign needs
+one more byte. The bracket and colon cases reuse the existing routines
+for nesting and interpolation.
+
+In [Dispatch.lean](../lean/Proofs/Dispatch.lean), `lex_token_step` relates
+the translated function to the dispatch used in the lexical proofs.
+`dispatchOperator_eq` proves that omitting the extra reads preserves the
+entire result and lexer state, including errors, in both storage modes.
+It uses the original bounds on the current byte and room for two bytes
+of lookahead arithmetic. The byte reads themselves can pass EOF.
+
+The new tests compare the two dispatch paths on 3,591 inputs covering
+each initial byte alone, followed by any byte, and with a further `=`.
+They also check nested template fields, a mismatched closer after a
+multibyte name and the byte ranges of `λ,===`. On Spark all 284 library
+tests passed with a 1 MiB test-thread stack. The raw comparison against
+`c55d3e27` again matched on 2,961 fixtures, 6,460 supplied-span cases,
+368 adversarial cases and 26,734 files across the six corpora.
+
+The translation in `py-aebc56-puncprep2` took 61.21 s in Aeneas and
+compiling `SeedbedPython.Funs` took 320 s. The final dispatch proof
+built in 7.4 s in `py-aebc56-puncproof9`. The full pre-commit hook in
+`py-aebc56-punccommit` passed in 1 h 12 min 13 s with 10,209 Lake jobs.
+
+### Choosing the lexer change
+
+Spark jobs `py-aebc56-lexfocus` and `py-aebc56-lexfocustime` compared
+19 private variants with `2eb11ca4` and upstream `ce34f095`. They used
+the ordinary API, the same 91 training files and CPython 3.14.10 list
+as above. The upstream Python library still matched `c55d3e27`. Both
+profiles ran on CPU 19 with one warmup, seven timed rounds, one
+repetition per process and a rotation of three positions per round.
+One-minute load was 10.87 at admission to the exclusive Seedbed queue.
+
+Times are median ms through destruction. Changes are the median and
+range of paired percentages in each profile.
+
+| Profile | Upstream | `2eb11ca4` | Direct punctuation | Change vs upstream | Change vs `2eb11ca4` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Trained | 212.34 | 213.75 | 209.75 | −1.82% (−8.89% to +10.44%) | −3.92% (−8.51% to +2.09%) |
+| Untrained | 275.23 | 278.27 | 276.61 | +0.45% (−6.85% to +6.72%) | −1.21% (−3.44% to +10.24%) |
+
+Compared with `2eb11ca4`, the lexer alone changed by −5.73% trained
+(−9.51% to +1.46%) and −4.44% untrained (−13.65% to −0.52%).
+The ranges for total time crossed zero in every comparison. The
+trained four-file DHAT sample still allocated 11,389,304 bytes in
+9,352 blocks. Instructions fell from 23,420,553 to 22,794,269 and
+executable size rose from 1,066,808 to 1,066,880 bytes. The untrained
+binary built from the reviewed change matched the trial byte for byte
+at SHA-256 `8d71c72d246d3f18bad67be7d917f317352d36d05596cd3de787ed3dbcfd0f57`.
+
+The name scanner trials did not show a consistent benefit. A table
+that counted the initial run of ASCII continuation bytes in a group
+of four or eight raised trained median paired lexer time by 6.55%
+and 4.07% respectively against `2eb11ca4`. Testing all characters in
+groups of two or four added 0.36% and 3.78%. Classifying eight bytes
+in a single word added 1.49% trained and saved 0.27% untrained.
+These trials only checked aggregate workload counts. They remain
+outside the library. Other opportunities include comments and spaces.
+
+The [x86-64 comparison at 093241fb](https://github.com/vtemian/seedbed/actions/runs/53256173455/job/164924466427)
+against `5905ee0f` failed. All 14 end-to-end times were slower than
+the slowest baseline time. The median rose from 246.19 to 249.15 ms
+(+1.20%). Tokenization rose 1.71%, parsing rose 0.81% and checks fell
+1.67%. Both builds accepted 1,866 files, 37,049,947 bytes and 6,501,521
+tokens. DHAT recorded 9.34% fewer allocated bytes, equal allocation
+counts and 2.27% more instructions. The ordinary API still needs work.
