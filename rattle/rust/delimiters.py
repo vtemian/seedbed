@@ -1,4 +1,4 @@
-"""Compare rustc token trees with both Rust Rattle drivers and the AnTT forest grammar."""
+"""Compare rustc delimiter acceptance with the Rattle tree driver and AnTT on Rattle tokens."""
 
 import argparse
 from pathlib import Path
