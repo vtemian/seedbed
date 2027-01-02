@@ -1,7 +1,7 @@
 from Rattle.seedbed_rust.types use
     parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic, literal-Token as Token
 from RattleGenerated.Prelude use
-    ℕ, Bool, true, false, ⊤, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌||◌
+    ℕ, Bool, true, false, ⊤, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌||◌, ◌⊎◌
 from Prim.Native.Nat use ◌+◌
 from native.List use get_or
 
@@ -40,4 +40,27 @@ Required hit code p q result =
     elim result [
       | Ok _ ↦ hit ≡ true × q ≡ advance p
       | Err e ↦ hit ≡ false × q ≡ p × e ≡ issue p code
+    ]
+
+abbrev module-at : Parser → ℕ → ℕ → Type 0
+module-at p i last =
+    (peek p i).kind ≡ 44 × identifier (peek p (i + 1)).kind ≡ true ×
+    (peek p (i + 2)).kind ≡ last
+
+abbrev pub Header : Parser → ℕ → Type 0
+Header p last = module-at p 0 last ⊎ ((peek p 0).kind ≡ 58 × module-at p 1 last)
+
+abbrev pub HeaderStep : Parser → Parser → Result Bool Diagnostic → Type 0
+HeaderStep p q result =
+    let kw = cond (eqb (peek p 0).kind 58) (advance p) p in
+    let idPos = advance kw in
+    let suffix = advance idPos in
+    elim result [
+      | Ok body ↦ q ≡ advance suffix × Header p (cond body 80 83)
+      | Err e ↦
+          (¬ ((peek kw 0).kind ≡ 44) × q ≡ kw × e ≡ issue kw 7) ⊎
+          ((peek kw 0).kind ≡ 44 ×
+            ((identifier (peek idPos 0).kind ≡ false × q ≡ idPos × e ≡ issue idPos 8) ⊎
+             (identifier (peek idPos 0).kind ≡ true × ¬ ((peek suffix 0).kind ≡ 83) ×
+              ¬ ((peek suffix 0).kind ≡ 80) × q ≡ suffix × e ≡ issue suffix 7)))
     ]
