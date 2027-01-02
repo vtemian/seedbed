@@ -27,6 +27,7 @@ use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.ArenaScan as arena_scan
 use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
 use Rattle.seedbed_python.specs.PatternScan as pattern_scan
+use Rattle.seedbed_python.specs.PatternGrow as pattern_grow
 use Rattle.seedbed_python.specs.PatternVisit as pattern_visit
 use Rattle.seedbed_python.specs.NodeMarks as node_marks
 use Rattle.seedbed_python.specs.MarkChildren as mark_children
@@ -196,6 +197,8 @@ from Rattle.seedbed_python.crate.needs use
     check-scan_marked-loop-index-init-goal, check-scan_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-scanned-goal, check-scan_marked-returns-clause-scanned-goal,
     check-scan_marked-returns-clause-grows-goal,
+    check-grow_marks-loop-changed-init-goal, check-grow_marks-loop-changed-preserved-goal,
+    check-grow_marks-returns-in_err-scan_marked-clause-passes-goal, check-grow_marks-returns-clause-passes-goal,
     parser-memo_put-returns-goal, parser-memo_put-returns-clause-frame-goal,
     parser-parse_tracked-returns-clause-span-goal,
     parser-last_solid_end-loop-index-preserved-goal, parser-last_solid_end-returns-goal,
@@ -725,6 +728,43 @@ check-scan_marked-returns-in_err-visit_marked-clause-grows known =
 pub check-scan_marked-returns-clause-grows {𝓁} : check-scan_marked-returns-clause-grows-goal {𝓁}
 check-scan_marked-returns-clause-grows known =
     grows_marks known.args.marks.old known.args.marks.new (grind)
+
+pub check-grow_marks-loop-changed-init {𝓁} : check-grow_marks-loop-changed-init-goal {𝓁}
+check-grow_marks-loop-changed-init known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     pattern_grow.begin known.args.source.now known.args.arena.now known.args.marks.old)
+
+pub check-grow_marks-loop-changed-preserved {𝓁} : check-grow_marks-loop-changed-preserved-goal {𝓁}
+check-grow_marks-loop-changed-preserved known =
+    (grind default_tactic, grind default_tactic, grind default_tactic,
+     let s = known.args.source.now in
+     let a = known.args.arena.now in
+     let xs = known.loop-changed.marks in
+     let mid = known.borrow-scan_marked.new in
+     pattern_grow.more s a known.args.marks.old xs known.loop-changed.changed
+        known.loop-changed.invariant.3 known.loop-changed-test.is mid
+        (subst (pattern_scan.Pass s a xs mid) known.in_ok-scan_marked.is known.scan_marked.ensures.scanned)
+        _ (grind default_tactic))
+
+pub check-grow_marks-returns-in_err-scan_marked-clause-passes {𝓁} :
+    check-grow_marks-returns-in_err-scan_marked-clause-passes-goal {𝓁}
+check-grow_marks-returns-in_err-scan_marked-clause-passes known =
+    let s = known.args.source.now in
+    let a = known.args.arena.now in
+    let xs = known.loop-changed.marks in
+    let e = known.in_err-scan_marked.field-0 in
+    pattern_grow.failed s a known.args.marks.old xs known.loop-changed.changed
+        known.loop-changed.invariant.3 known.loop-changed-test.is known.args.marks.new e
+        (subst (λ ys. pattern_scan.Pass s a xs ys (Err e)) (grind default_tactic)
+          (subst (pattern_scan.Pass s a xs known.borrow-scan_marked.new)
+             known.in_err-scan_marked.is known.scan_marked.ensures.scanned))
+
+pub check-grow_marks-returns-clause-passes {𝓁} : check-grow_marks-returns-clause-passes-goal {𝓁}
+check-grow_marks-returns-clause-passes known =
+    let s = known.args.source.now in
+    let a = known.args.arena.now in
+    subst (λ ys. pattern_grow.Run s a known.args.marks.old ys (Ok tt)) (grind default_tactic)
+        (known.loop-changed.invariant.3.1 (grind default_tactic))
 
 pub check-int_digits_step-returns-then-sub-le4300 {𝓁} :
     check-int_digits_step-returns-then-sub-le4300-goal {𝓁}

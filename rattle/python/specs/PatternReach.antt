@@ -1,0 +1,148 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use tree-Tree as Tree, error-ParseError as Error
+from Rattle.seedbed_python.specs.NodeMarks use Adds, origin, present, kept, contains
+from Rattle.seedbed_python.specs.PatternVisit use kids, result
+from Rattle.seedbed_python.specs.PatternScan use Scan, Pass
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.Marks use marked, tally, Empty
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, Some, true, false, ℕ, refl, length, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌, inl, inr
+from native.List use get_or, get_elem?, get_elem?-eq-none, get_elem?-eq-get_or, set, get_or-set-ne, get_or-set_same, length-set
+from std.Path use subst, sym, ◌∙◌
+
+abbrev pub On : List Bool → ℕ → Type 0
+On xs i = get_elem? xs i ≡ Some true
+
+abbrev pub Mono : List Bool → List Bool → Type 0
+Mono xs ys = (length ys ≡ length xs) × ((i : ℕ) → On xs i → On ys i)
+
+pub trans : (xs ys zs : List Bool) → Mono xs ys → Mono ys zs → Mono xs zs
+trans xs ys zs h k = (k.0 ∙ h.0, λ i on. k.1 i (h.1 i on))
+
+pub bound : (xs : List Bool) (i : ℕ) → On xs i → i < length xs
+bound xs i on = grind only (on, get_elem?-eq-none xs {n = i})
+
+mod _ (a : Tree) where
+  abbrev pub Edge : ℕ → ℕ → Type 0
+  Edge i j = j < length a.nodes × (contains (kids a i) j ≡ true)
+
+  unfoldable pub Path : ℕ → ℕ → Type 0
+  Path zero j = j ≡ a.root.field-0
+  Path (suc n) j = (i : ℕ) × Path n i × Edge i j
+
+  abbrev pub Reach : ℕ → Type 0
+  Reach i = (n : ℕ) × Path n i
+
+  pub root : Reach a.root.field-0
+  unfolding Path
+  root = (0, refl)
+
+  pub step : (i j : ℕ) → Reach i → Edge i j → Reach j
+  unfolding Path
+  step i j (n, p) edge = (suc n, (i, p, edge))
+
+  abbrev pub Sound : List Bool → Type 0
+  Sound xs = (i : ℕ) → On xs i → Reach i
+
+  pub seed : (xs : List Bool) → Empty xs → a.root.field-0 < length xs →
+      let ys = set xs a.root.field-0 true in
+      Sound ys × On ys a.root.field-0
+  seed xs blank room =
+      let r = a.root.field-0 in
+      let ys = set xs r true in
+      let size = length-set xs r true in
+      ((λ j on.
+         let inside : j < length xs = grind only (size, bound ys j on) in
+         let same : r ≡ j = grind only (room, inside, size, on, blank j inside,
+             get_elem?-eq-get_or xs false {n = j}, get_elem?-eq-get_or ys false {n = j},
+             get_or-set-ne xs r j true false) in
+         subst Reach same root),
+       grind only (size, room, get_elem?-eq-get_or ys false {n = r}, get_or-set_same xs r true false room))
+
+  pub extend : (xs ys : List Bool) (i : ℕ) → length xs ≡ length a.nodes →
+      Sound xs → On xs i → Adds xs ys (kids a i) → Sound ys
+  extend xs ys i size prev on h j marked =
+      elim (origin xs ys (kids a i) h j marked) [
+        | inl old ↦ prev j old
+        | inr child ↦ step i j (prev i on) (grind only (size, h.0, bound ys j marked), child)
+      ]
+
+mod _ (s : List ℕ) (a : Tree) where
+  abbrev pub Good : List Bool → ℕ → Type 0
+  Good ys i = (result s a i ≡ Ok tt) × ((j : ℕ) → Edge a i j → On ys j)
+
+  abbrev pub Failure : Out → Type 0
+  Failure out = (e : Error) → out ≡ Err e → (i : ℕ) × Reach a i × (result s a i ≡ Err e)
+
+  abbrev pub Report : ℕ → List Bool → List Bool → Out → Type 0
+  Report n xs ys out = Mono xs ys × Sound a ys ×
+      (out ≡ Ok tt → (i : ℕ) → i < n → On xs i → Good ys i) × Failure out
+
+  pub report : (n : ℕ) (xs ys : List Bool) (out : Out) → Scan s a n xs ys out →
+      length xs ≡ length a.nodes → Sound a xs → Report n xs ys out
+  unfolding Scan
+  report zero xs ys out (same, ok) _ prev =
+      (subst (Mono xs) (sym same) (refl, λ _ on. on),
+       subst (Sound a) (sym same) prev,
+       λ _ _ lt _. absurd (grind only lt), λ _ err. absurd (grind only (ok, err)))
+  report (suc i) xs ys out (inl (off, tail)) size prev =
+      let h = report i xs ys out tail size prev in
+      (h.0, h.1, (λ ok j lt on. h.2 ok j (grind only (lt, on, off)) on), h.3)
+  report (suc i) xs ys out (inr (on, inl (e, bad, err))) size prev =
+      ((bad.0.0, kept xs ys (kids a i) bad.0), extend a xs ys i size prev on bad.0,
+       (λ ok. absurd (grind only (ok, err))),
+       λ _ eq. (i, prev i on, sym bad.1 ∙ sym err ∙ eq))
+  report (suc i) xs ys out (inr (on, inr (next, good, tail))) size prev =
+      let mono : Mono xs next = (good.0.0, kept xs next (kids a i) good.0) in
+      let h = report i next ys out tail (mono.0 ∙ size) (extend a xs next i size prev on good.0) in
+      let here : Good ys i = (sym good.1,
+          λ j edge. h.0.1 j (present xs next (kids a i) good.0 j (grind only (size, edge.0)) edge.1)) in
+      (trans xs next ys mono h.0, h.1,
+       (λ ok j lt marked.
+          let split : (j ≡ i) ⊎ (j < i) = grind only lt in
+          elim split [
+            | inl same ↦ subst (Good ys) (sym same) here
+            | inr lower ↦ h.2 ok j lower (mono.1 j marked)
+          ]), h.3)
+
+  pub pass : (xs ys : List Bool) (out : Out) → Pass s a xs ys out →
+      length xs ≡ length a.nodes → Sound a xs → Report (length xs) xs ys out
+  pass xs = report (length xs) xs
+
+mod _ (xs ys : List Bool) (mono : Mono xs ys) where
+  prefix : (n : ℕ) → n ≤ length xs →
+      marked xs n ≤ marked ys n ×
+      (marked xs n ≡ marked ys n → (j : ℕ) → j < n → On ys j → On xs j)
+  unfolding marked
+  prefix zero _ = (grind, λ _ _ lt _. absurd (grind only lt))
+  prefix (suc i) size =
+      let h = prefix i (grind only size) in
+      let x = get_elem?-eq-get_or xs false {n = i} (grind only size) in
+      let y = get_elem?-eq-get_or ys false {n = i} (grind only (size, mono.0)) in
+      let keeps : get_or xs i false ≡ true → get_or ys i false ≡ true =
+          λ on. grind only (mono.1 i (grind only (x, on)), y) in
+      (grind only (h.0, keeps),
+       λ same j lt on.
+         let split : (j ≡ i) ⊎ (j < i) = grind only lt in
+         elim split [
+           | inl here ↦ grind only (here, on, x, y, h.0, same)
+           | inr lower ↦ h.1 (grind only (same, keeps, h.0)) j lower on
+         ])
+
+  pub stable : tally xs ≡ tally ys → (j : ℕ) → On ys j → On xs j
+  stable same j on = (prefix (length xs) grind).1 (grind only (mono.0, same)) j
+      (grind only (mono.0, bound ys j on)) on
+
+mod _ (s : List ℕ) (a : Tree) where
+  abbrev pub Closed : List Bool → Type 0
+  Closed ys = (i : ℕ) → On ys i → Good s a ys i
+
+  pub fixed : (xs ys : List Bool) → Report s a (length xs) xs ys (Ok tt) →
+      tally xs ≡ tally ys → Closed ys
+  fixed xs ys h same i on = h.2 refl i (grind only (bound ys i on, h.0.0)) (stable xs ys h.0 same i on)
+
+  pub covered : (ys : List Bool) → Closed ys → On ys a.root.field-0 →
+      (n i : ℕ) → Path a n i → On ys i
+  unfolding Path
+  covered ys done start zero i same = subst (On ys) (sym same) start
+  covered ys done start (suc n) i (j, p, edge) = (done j (covered ys done start n j p)).1 i edge

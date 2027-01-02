@@ -939,19 +939,21 @@ def mark_loops(target, paths):
             (subst (VisitedAt {visiting} known.borrow-visit_marked.new) known.in_err-visit_marked.is
                 known.visit_marked.ensures.model), refl))""",
               "": f"(inl ({grind}, {grind}, refl))"})
-    loop_steps(target, "grow_marks", ("× now.before ≤ length now.marks.old;", """× now.before ≤ length now.marks.old ×
-      WalkGrowAt now.source.now now.arena.now now.args.marks.old now.marks.old now.before now.changed;"""),
+    args = "now.source.now now.arena.now now.args.marks.old now.marks.old"
+    native = f"pattern_grow.Walk {args} now.changed"
+    linked = f"WalkGrowAt {args} now.before now.changed"
+    loop_steps(target, "grow_marks", (f"{native};", f"{native} ×\n      {linked};"),
                (f"from {scans} use WalkGrow as WalkGrowAt", f"from {scans} use begin_grow, more_grow"),
-               (("loop-changed-init", f"""({grind}, {grind}, {grind},
-        begin_grow {inputs} {old} known.count_marked-before.result known.count_marked-before.ensures.model)"""),
-                ("loop-changed-preserved", f"""({grind}, {grind}, {grind},
-        more_grow {inputs} {old} known.loop-changed.marks {scanned} known.loop-changed.before
-            known.count_marked-after.result known.loop-changed.changed _ known.loop-changed.invariant.3
+               ())
+    begin = f"begin_grow {inputs} {old} known.count_marked-before.result known.count_marked-before.ensures.model"
+    more = f"""more_grow {inputs} {old} known.loop-changed.marks {scanned} known.loop-changed.before
+            known.count_marked-after.result known.loop-changed.changed _ known.loop-changed.invariant.4
             known.loop-changed-test.is (subst (ScannedMarks {scanning} {scanned}) known.in_ok-scan_marked.is
-                known.scan_marked.ensures.model) known.count_marked-after.ensures.model ({grind}))""")))
+                known.scan_marked.ensures.model) known.count_marked-after.ensures.model ({grind})"""
+    append_loop_steps(target, "check-grow_marks-loop-changed", (("init", begin), ("preserved", more)))
     paths(target, "check", "grow_marks", f"fn grow_marks({seen}, marks: &mut [bool]) -> {refused}",
           "MarkScan", "GrowAt", "end_grow", ("-in_err-scan_marked",), changes,
-          witnesses=("loop-changed.marks", "loop-changed.before", "loop-changed.changed", "loop-changed.invariant.3"),
+          witnesses=("loop-changed.marks", "loop-changed.before", "loop-changed.changed", "loop-changed.invariant.4"),
           evidence={
               "-in_err-scan_marked": f"""(inr (known.loop-changed-test.is, known.in_err-scan_marked.field-0,
         subst (λ new. ScannedMarks {scanning} new (Err known.in_err-scan_marked.field-0)) ({grind})

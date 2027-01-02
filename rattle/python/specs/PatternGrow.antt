@@ -1,0 +1,71 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use tree-Tree as Tree, error-ParseError as Error
+from Rattle.seedbed_python.specs.PatternScan use Pass
+from Rattle.seedbed_python.specs.PatternReach use
+    Mono, Sound, Closed, Failure, trans, pass, fixed, covered, On, Reach
+from Rattle.seedbed_python.specs.PatternVisit use result
+from Rattle.seedbed_python.specs.Marks use tally
+from Rattle.seedbed_python.specs.CheckResult use Out
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, true, false, ℕ, refl, length, ◌≡◌, ◌↔◌, ◌⊎◌, inl, inr
+from std.Path use sym, ◌∙◌
+
+mod _ (s : List ℕ) (a : Tree) where
+  unfoldable pub Trace : ℕ → List Bool → List Bool → Out → Type 0
+  Trace zero xs ys out =
+      (Pass s a xs ys (Ok tt) × (tally xs ≡ tally ys) × (out ≡ Ok tt)) ⊎
+      ((e : Error) × Pass s a xs ys (Err e) × (out ≡ Err e))
+  Trace (suc n) xs ys out = (mid : List Bool) × Pass s a xs mid (Ok tt) ×
+      (¬ (tally xs ≡ tally mid)) × Trace n mid ys out
+
+  abbrev pub Run : List Bool → List Bool → Out → Type 0
+  Run xs ys out = (n : ℕ) × Trace n xs ys out
+
+  mod _ (start : List Bool) where
+    abbrev pub Walk : List Bool → Bool → Type 0
+    Walk xs active = (active ≡ true → (ys : List Bool) (out : Out) → Run xs ys out → Run start ys out) ×
+        (active ≡ false → Run start xs (Ok tt))
+
+    pub begin : Walk start true
+    begin = ((λ _ _ _ run. run), λ stop. absurd (grind only stop))
+
+    mod _ (xs : List Bool) (active : Bool) (walk : Walk xs active) (go : active ≡ true) where
+      pub more : (mid : List Bool) → Pass s a xs mid (Ok tt) → (changed : Bool) →
+          (changed ≡ true ↔ ¬ (tally mid ≡ tally xs)) → Walk mid changed
+      unfolding Trace
+      more mid ok changed flip =
+          ((λ again ys out tail. walk.0 go ys out
+             (suc tail.0, (mid, ok, (λ same. flip.0 again (sym same)), tail.1))),
+           λ stop. walk.0 go mid (Ok tt) (0, inl (ok, grind only (stop, flip), refl)))
+
+      pub failed : (ys : List Bool) (e : Error) → Pass s a xs ys (Err e) → Run start ys (Err e)
+      unfolding Trace
+      failed ys e bad = walk.0 go ys (Err e) (0, inr (e, bad, refl))
+
+  abbrev pub Report : List Bool → List Bool → Out → Type 0
+  Report xs ys out = Mono xs ys × Sound a ys × (out ≡ Ok tt → Closed s a ys) × Failure s a out
+
+  report : (n : ℕ) (xs ys : List Bool) (out : Out) → Trace n xs ys out →
+      length xs ≡ length a.nodes → Sound a xs → Report xs ys out
+  unfolding Trace
+  report zero xs ys out (inl (ok, stable, eq)) size sound =
+      let h = pass s a xs ys (Ok tt) ok size sound in
+      (h.0, h.1, (λ _. fixed s a xs ys h stable), λ _ err. absurd (grind only (eq, err)))
+  report zero xs ys out (inr (e, bad, eq)) size sound =
+      let h = pass s a xs ys (Err e) bad size sound in
+      (h.0, h.1, (λ ok. absurd (grind only (eq, ok))), λ f err. h.3 f (sym eq ∙ err))
+  report (suc n) xs ys out (mid, ok, _, tail) size sound =
+      let h = pass s a xs mid (Ok tt) ok size sound in
+      let k = report n mid ys out tail (h.0.0 ∙ size) h.1 in
+      (trans xs mid ys h.0 k.0, k.1, k.2, k.3)
+
+  pub complete : (xs ys : List Bool) (out : Out) → Run xs ys out →
+      length xs ≡ length a.nodes → Sound a xs → Report xs ys out
+  complete xs ys out (n, h) = report n xs ys out h
+
+  pub checked : (xs ys : List Bool) (out : Out) → Report xs ys out → On xs a.root.field-0 →
+      out ≡ Ok tt → (i : ℕ) → Reach a i → result s a i ≡ Ok tt
+  checked xs ys out h root ok i p =
+      let done = h.2 ok in
+      let start = h.0.1 a.root.field-0 root in
+      (done i (covered s a ys done start p.0 i p.1)).0

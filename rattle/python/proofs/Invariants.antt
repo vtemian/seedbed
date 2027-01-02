@@ -30,6 +30,7 @@ use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
 use Rattle.seedbed_python.specs.PatternScan as pattern_scan
+use Rattle.seedbed_python.specs.PatternGrow as pattern_grow
 use Rattle.seedbed_python.specs.NodeMarks as node_marks
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
@@ -287,7 +288,8 @@ check-scan_marked = record {
 abbrev pub check-grow_marks {𝓁} : parser_frames.check-grow_marks-given {𝓁, _}
 check-grow_marks = record {
   loop-changed = λ now. Keeps now.args.marks.old now.marks.old ×
-      (now.before ≡ tally now.marks.old) × now.before ≤ length now.marks.old;
+      (now.before ≡ tally now.marks.old) × now.before ≤ length now.marks.old ×
+      pattern_grow.Walk now.source.now now.arena.now now.args.marks.old now.marks.old now.changed;
   loop-changed-measure = λ now. cond now.changed (length now.marks + 1 - now.before) 0;
 }
 
