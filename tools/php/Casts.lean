@@ -12,7 +12,7 @@ def check (input : IO.FS.Stream) (inner : Source) : IO Nat := do
   let text := 40 :: (inner ++ Keyword.bytes ")$x;")
   let src := Keyword.bytes "<?php " ++ text
   let row ← input.getLine
-  let some (kind :: stop :: error :: warning :: source) :=
+  let some (actual :: kind :: stop :: error :: warning :: source) :=
     (row.trimAscii.toString.splitOn " ").mapM String.toNat?
     | throw (IO.userError s!"Missing or invalid PHP cast probe {row}")
   let hit := Cast.read text 6
@@ -26,8 +26,8 @@ def check (input : IO.FS.Stream) (inner : Source) : IO Nat := do
   let deprecated := match observed with
     | some ((id, .deprecated), _) => id
     | _ => 0
-  let expected := (token, endPos, issue, deprecated)
-  unless src = source ∧ expected = (kind, stop, error, warning) do
+  let expected := (status, token, endPos, issue, deprecated)
+  unless src = source ∧ expected = (actual, kind, stop, error, warning) do
     throw (IO.userError s!"Expected {expected} for {src}, got {row}")
   return status
 

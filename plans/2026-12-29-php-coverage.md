@@ -228,6 +228,14 @@ caller must handle the diagnostic category at the appropriate stage.
 Spark job `php-aebc56-castprep` checked both offsets for all 7,984 probes
 in release Rust, including the category for all 1,393 hits.
 
+The permanent comparison runs `read_cast` on the original input and
+the suffix after the opening tag. Rust checks the raw token at both
+offsets, including fallback to a single parenthesis. It forwards the
+category to Lean. Job `php-aebc56-castd01` matched all 7,984 rows. Job
+`php-aebc56-castdneg` caught all seven earlier mutations and a changed
+category for `(unset)` with its raw token and span preserved. Only PHP
+parses these programs. Lean predicts the outcome for the probe format.
+
 `make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
 the attribute prefix and each two-byte prefix of a three-byte operator.
 Each stem ends at EOF or precedes each of the 256 bytes. Two-byte stems
@@ -245,9 +253,9 @@ headers from `<<`. The comparison executable uses the source bytes to
 choose the longer token. Lean checks the raw PHP result and parse flag
 alongside the shorter token returned by the fixed vocabulary. The cases
 include a newline inside a cast, a longer name, three forms of quoting,
-an invalid label, a truncated header and mismatched quotes. These
-competition checks live in the driver. Production heredoc scanning and
-the full dispatch proof remain open.
+an invalid label, a truncated header and mismatched quotes. The driver
+uses the production cast reader. Production heredoc scanning and the
+full dispatch proof remain open.
 
 The [fixture](../crates/seedbed_php/resources/punctuation.php) parses
 with identical raw and `TOKEN_PARSE` arrays. PHP emits the first span of
@@ -584,6 +592,24 @@ warmup. In forward order the median was 2.121 ms at `425e91be` and 1.263 ms
 at `a4099acc`. In reverse order it was 1.325 ms at `a4099acc` and 1.204 ms
 at `425e91be`. Peak process RSS ranged from 12,504 to 12,516 KiB. The
 timings do not show a consistent change.
+
+## Cast measurement
+
+Spark jobs `php-aebc56-castprep` and `php-aebc56-castbench` used the Rust
+sources in `8b9cd5b3`, rustc 1.96.0, optimization level 3, fat LTO and a
+single codegen unit. Timing ran single-threaded in the exclusive lane on
+shared Linux ARM64 without CPU affinity. After a warmup, the median of
+nine samples was 11.83 ns per call on all 7,984 probes repeated 128 times
+per sample. For the 1,393 hits repeated 512 times it was 8.18 ns per call.
+The process peaked at 2,628 KiB including the input sets. Calls use a
+known starting offset. These numbers exclude finding cast positions.
+
+The initial scanner still uses its own rules. With the same 1,040,000-byte
+mixed input and method as the punctuation comparison, both builds returned
+640,001 tokens. The median was 2.130 ms at `8ce82356` then 2.097 ms at
+`8b9cd5b3`. Reversing the order gave 0.971 ms then 2.133 ms. Peak process
+RSS ranged from 12,500 to 12,516 KiB. The two runs of the new binary
+varied too much to attribute a speed change to this work.
 
 ## Reference inputs
 

@@ -119,6 +119,7 @@ php-casts: tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Casts
 	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
 		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/casts.php | \
+		cargo run --quiet --locked -p seedbed_php --example php_punct -- --casts | \
 		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Casts.lean)' _ "$(PHP_CLI)"
 
 php-generate:
