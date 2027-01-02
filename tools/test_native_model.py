@@ -1044,6 +1044,10 @@ class ImplementationLinks(unittest.TestCase):
         for contract in ("model { complexvalue.ComplexAt source.now arena.now id result }",
                          "keys { result ≡ pattern_keys.result source.now arena.now keys }",
                          "model { visitops.Keys source.now arena.now keys result }",
+                         "touched { node_marks.Adds marks.old marks.new [ id ] }",
+                         "touched { node_marks.Adds marks.old marks.new (node_marks.optional id) }",
+                         "touched { node_marks.Listed arena.now list marks.old marks.new }",
+                         "model { markops.Listed arena.now list marks.old marks.new }",
                          "model { visitops.Statement arena.now stmt.now marks.old marks.new }",
                          "model { visitops.PatternAt source.now arena.now pattern.now marks.old marks.new result }",
                          "model { markscan.GrowAt source.now arena.now marks.old marks.new result }",
@@ -1054,27 +1058,38 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(2, invariants.count(walk))
         args = "now.source.now now.arena.now now.keys now.offset"
         self.assertIn(f"pattern_keys.Keys {args} ×\n      WalkKeysAt {args};", invariants)
+        args = "now.arena.now now.list now.args.marks.old now.offset now.marks.old"
+        self.assertIn(f"node_marks.Walk {args} ×\n      WalkMarksAt {args};", invariants)
         proof = self.lib.read_text()
-        for role, step in (("init", "begin"), ("preserved", "more")):
-            head = f"\ncheck-check_complex_keys-loop-offset-{role} known ="
+
+        def goal_body(name):
+            head = f"\ncheck-{name} known ="
             self.assertEqual(1, proof.count(head))
-            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
-            native, linked = body.split(f"{step}_keys known.args.source.now")
-            if role == "init":
-                self.assertIn("arena_scan.begin", native)
-            else:
-                self.assertIn("known.loop-offset.invariant.0", native)
-                self.assertIn("arena_scan.advance", native)
-                self.assertIn("arena_scan.skip", native)
-                self.assertIn("known.loop-offset.invariant.1", linked)
-                self.assertIn("way.check_complex_value.ensures.model", linked)
+            return proof.split(head, 1)[1].split("\n\n", 1)[0]
+
+        for function, walk, module, advance, call, slot in (
+            ("check_complex_keys", "keys", "arena_scan", "advance", "check_complex_value", 0),
+            ("mark_list", "marks", "node_marks", "step", "mark", 1),
+        ):
+            first = "source" if walk == "keys" else "arena"
+            init = goal_body(f"{function}-loop-offset-init")
+            native, linked = init.split(f"begin_{walk} known.args.{first}.now")
+            self.assertIn(f"{module}.begin", native)
+            more = goal_body(f"{function}-loop-offset-preserved")
+            native, linked = more.split(f"more_{walk} known.args.{first}.now")
+            self.assertIn(f"known.loop-offset.invariant.{slot}", native)
+            self.assertIn(f"{module}.{advance}", native)
+            self.assertIn(f"{module}.skip", native)
+            self.assertIn(f"known.loop-offset.invariant.{slot + 1}", linked)
+            self.assertIn(f"way.{call}.ensures.model", linked)
         for branch in ("-in_err-check_complex_value", ""):
             for label, slot in (("keys", 0), ("model", 1)):
-                head = f"\ncheck-check_complex_keys-returns{branch}-clause-{label} known ="
-                self.assertEqual(1, proof.count(head))
-                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                body = goal_body(f"check_complex_keys-returns{branch}-clause-{label}")
                 self.assertIn(f"known.loop-offset.invariant.{slot}", body)
         self.assertIn("way.check_complex_keys.ensures.model", proof)
+        for label, slot in (("touched", 1), ("model", 2)):
+            body = goal_body(f"mark_list-returns-clause-{label}")
+            self.assertIn(f"known.loop-offset.invariant.{slot}", body)
         for goal in ("mark_statement-returns-clause-model", "visit_kind-returns-in-Pattern-clause-model",
                      "scan_marked-returns-in_err-visit_marked-clause-model", "grow_marks-loop-changed-preserved",
                      "has_pattern-returns-in-Pattern-clause-model",

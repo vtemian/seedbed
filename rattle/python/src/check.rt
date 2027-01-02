@@ -43,6 +43,7 @@ ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
+ghost { use Rattle.seedbed_python.specs.NodeMarks as node_marks };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.PatternKeys as pattern_keys };
 ghost { use Rattle.seedbed_python.specs.PatternNumber as pattern_number };
@@ -1736,6 +1737,7 @@ fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(),
 #[total]
 fn mark(marks: &mut [bool], id: NodeId)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new [ id ] }
     ensures effect {
         (id.field-0 < length marks.old → marks.new ≡ set marks.old id.field-0 true) ×
         (length marks.old ≤ id.field-0 → marks.new ≡ marks.old)
@@ -1750,6 +1752,7 @@ fn mark(marks: &mut [bool], id: NodeId)
 #[total]
 fn mark_optional(marks: &mut [bool], id: Option<NodeId>)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Adds marks.old marks.new (node_marks.optional id) }
 {
     if let Some(node) = id {
         mark(marks, node);
@@ -1759,6 +1762,7 @@ fn mark_optional(marks: &mut [bool], id: Option<NodeId>)
 #[total]
 fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)
     ensures keeps { reach.Keeps marks.old marks.new }
+    ensures touched { node_marks.Listed arena.now list marks.old marks.new }
 {
     let mut offset = 0;
     while offset < widen(list.len) {

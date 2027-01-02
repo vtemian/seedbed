@@ -29,6 +29,7 @@ use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
+use Rattle.seedbed_python.specs.NodeMarks as node_marks
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -257,7 +258,8 @@ check-check_complex_keys = record {
 
 abbrev pub check-mark_list {𝓁} : parser_frames.check-mark_list-given {𝓁, _}
 check-mark_list = record {
-  loop-offset = λ now. Keeps now.args.marks.old now.marks.old;
+  loop-offset = λ now. Keeps now.args.marks.old now.marks.old ×
+      node_marks.Walk now.arena.now now.list now.args.marks.old now.offset now.marks.old;
   loop-offset-measure = λ now. now.args.list.len - now.offset;
 }
 

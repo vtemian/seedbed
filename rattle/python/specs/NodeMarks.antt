@@ -1,0 +1,146 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.seedbed_python.types use tree-Tree as Tree, tree-NodeId as Id, tree-NodeList as Ids
+from Rattle.seedbed_python.specs.ArenaRead use available
+from Rattle.seedbed_python.specs.ArenaScan use lookup
+from Rattle.seedbed_python.specs.TreeViews use item_at
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, true, false, eqb, ℕ, refl, length, ◌≡◌, ◌≤◌, ◌<◌, ◌+◌, ◌||◌
+from native.List use
+    get_or, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, set, length-set, get_or-set_same, get_or-set-ne,
+    drop, drop_of_length-le, lengths
+from std.List use [], ◌∷◌, ◌++◌, any
+from RattleGenerated.Prelude use ◌⊎◌, inl, inr
+from std.Path use subst, sym, ◌∙◌
+
+abbrev pub contains : List Id → ℕ → Bool
+contains ids i = any ids (λ x. eqb x.field-0 i)
+
+abbrev pub Adds : List Bool → List Bool → List Id → Type 0
+Adds xs ys ids = (length ys ≡ length xs) ×
+    ((i : ℕ) → i < length xs → get_or ys i false ≡ (get_or xs i false || contains ids i))
+
+abbrev pub update : Option Bool → Bool → Option Bool
+update None _ = None
+update (Some b) hit = Some (b || hit)
+
+pub read : (xs ys : List Bool) (ids : List Id) → Adds xs ys ids → (i : ℕ) →
+    get_elem? ys i ≡ update (get_elem? xs i) (contains ids i)
+read xs ys ids h i = grind only (h.0, h.1 i,
+    get_elem?-eq-get_or xs false {n = i}, get_elem?-eq-get_or ys false {n = i},
+    get_elem?-eq-none xs {n = i}, get_elem?-eq-none ys {n = i})
+
+pub kept : (xs ys : List Bool) (ids : List Id) → Adds xs ys ids → (i : ℕ) →
+    get_elem? xs i ≡ Some true → get_elem? ys i ≡ Some true
+kept xs ys ids h i hit = grind only (read xs ys ids h i, hit)
+
+pub origin : (xs ys : List Bool) (ids : List Id) → Adds xs ys ids → (i : ℕ) →
+    get_elem? ys i ≡ Some true → (get_elem? xs i ≡ Some true) ⊎ (contains ids i ≡ true)
+origin xs ys ids h i hit = split (get_elem? xs i) (sym (read xs ys ids h i) ∙ hit)
+  where
+    split : (old : Option Bool) → update old (contains ids i) ≡ Some true →
+        (old ≡ Some true) ⊎ (contains ids i ≡ true)
+    split None bad = absurd (grind only bad)
+    split (Some true) _ = inl refl
+    split (Some false) added = inr (grind only added)
+
+pub reindex : (xs ys : List Bool) (p q : List Id) → Adds xs ys p →
+    ((i : ℕ) → contains p i ≡ contains q i) → Adds xs ys q
+reindex xs ys p q h eq = (h.0, λ i room. grind only (h.1 i room, eq i))
+
+pub found : (ids : List Id) (k : ℕ) (x : Id) → get_elem? ids k ≡ Some x → contains ids x.field-0 ≡ true
+unfolding any
+found [] _ _ miss = absurd (grind only miss)
+found (_ ∷ _) zero x hit = grind only hit
+found (_ ∷ ids) (suc k) x hit = grind only (found ids k x hit)
+
+pub present : (xs ys : List Bool) (ids : List Id) → Adds xs ys ids → (i : ℕ) →
+    i < length xs → contains ids i ≡ true → get_elem? ys i ≡ Some true
+present xs ys ids h i room hit = grind only (h.0, h.1 i room, hit, room, get_elem?-eq-get_or ys false {n = i})
+
+pub same : (xs : List Bool) → Adds xs xs []
+unfolding any
+same xs = (refl, λ i _. grind)
+
+pub one : (xs : List Bool) (x : Id) (ys : List Bool) →
+    (x.field-0 < length xs → ys ≡ set xs x.field-0 true) →
+    (length xs ≤ x.field-0 → ys ≡ xs) → Adds xs ys [ x ]
+unfolding any
+one xs x ys inside outside =
+    (grind only (inside, outside, length-set xs x.field-0 true),
+     λ i room. grind only (inside, outside, room, get_or-set_same xs x.field-0 true false,
+         get_or-set-ne xs x.field-0 i true false))
+
+abbrev pub optional : Option Id → List Id
+optional None = []
+optional (Some x) = [ x ]
+
+joined : (p q : List Id) (i : ℕ) → contains (p ++ q) i ≡ (contains p i || contains q i)
+unfolding any
+joined [] q i = refl
+joined (x ∷ p) q i = grind only (joined p q i)
+
+pub combine : (xs ys zs : List Bool) (p q : List Id) →
+    Adds xs ys p → Adds ys zs q → Adds xs zs (p ++ q)
+combine xs ys zs p q h k =
+    (k.0 ∙ h.0, λ i room. grind only (h.0, room, h.1 i room, k.1 i, joined p q i))
+
+abbrev pub Listed : Tree → Ids → List Bool → List Bool → Type 0
+Listed a l xs ys = Adds xs ys (available a l)
+
+mod _ (a : Tree) (l : Ids) (xs : List Bool) where
+  abbrev ids : List Id
+  ids = available a l
+
+  abbrev pub Walk : ℕ → List Bool → Type 0
+  Walk i ys = (zs : List Bool) → Adds ys zs (drop i ids) → Listed a l xs zs
+
+  pub begin : Walk 0 xs
+  begin zs h = h
+
+  mod _ (i : ℕ) (ys : List Bool) (h : Walk i ys) where
+    pub done : l.len ≤ i → Listed a l xs ys
+    done stop = h ys (subst (Adds ys ys) (sym (drop_of_length-le ids (grind only (stop, lengths)))) (same ys))
+
+    pub skip : item_at a l i ≡ None → Walk (i + 1) ys
+    skip miss =
+        let past : length ids ≤ i = grind only (miss, lookup a l i, get_elem?-eq-get_or ids a.root {n = i}) in
+        let eq : drop i ids ≡ drop (i + 1) ids =
+            drop_of_length-le ids past ∙ sym (drop_of_length-le ids (grind only past)) in
+        subst (λ rest. (zs : List Bool) → Adds ys zs rest → Listed a l xs zs) eq h
+
+    pub step : (x : Id) → item_at a l i ≡ Some x → (next : List Bool) →
+        Adds ys next [ x ] → Walk (i + 1) next
+    step x seen next add zs tail =
+        let eq = drop_next ids i (lookup a l i ∙ seen) in
+        h zs (subst (Adds ys zs) (sym eq)
+            (combine ys next zs [ x ] (drop (i + 1) ids) add tail))
+
+abbrev id : ℕ → Id
+id i = record { field-0 = i }
+
+abbrev before : List Bool
+before = [ true, false, false, false ]
+
+abbrev after : List Bool
+after = [ true, false, true, false ]
+
+abbrev repeated : List Id
+repeated = [ id 2, id 8, id 2 ]
+
+pub writes : Adds before after repeated
+writes =
+    let first = one before (id 2) after (λ _. refl) (grind) in
+    let past = one after (id 8) after (grind) (λ _. refl) in
+    let again = one after (id 2) after (λ _. refl) (grind) in
+    combine before after after [ id 2 ] [ id 8, id 2 ] first
+        (combine after after after [ id 8 ] [ id 2 ] past again)
+
+pub positions :
+    get_elem? after 0 ≡ Some true × get_elem? after 1 ≡ Some false ×
+    get_elem? after 2 ≡ Some true × get_elem? after 8 ≡ None
+unfolding any
+positions =
+    let at = read before after repeated writes in
+    (kept before after repeated writes 0 refl, at 1,
+      present before after repeated writes 2 (grind) (found repeated 2 (id 2) refl), at 8)
