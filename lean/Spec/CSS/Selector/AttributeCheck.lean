@@ -4,7 +4,7 @@ import Spec.CSS.Selector.Namespace
 namespace Spec.CSS.Selector
 
 inductive Issue where
-  | invalidAttribute | unknownNamespace | invalidSelector
+  | invalidAttribute | unknownNamespace | invalidSelector | invalidPseudo
   deriving DecidableEq, Repr
 
 structure Diagnostic where

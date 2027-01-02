@@ -19,6 +19,7 @@ import Proofs.CSS.Selector.AttributeCheck
 import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Position
 import Proofs.CSS.Selector.Pseudo
+import Proofs.CSS.Selector.Read
 import Proofs.CSS.Selector.Subject
 import Proofs.CSS.Selector.TypeCheck
 import Proofs.CSS.Storage
@@ -135,6 +136,12 @@ theorem coverage.pseudo_step : ∀ (s : selectors.subject.CssSubject) (role : se
         Spec.CSS.Selector.pseudoStep (selectors.subject.specSubject s) (selectors.specPseudo role)
           double functional realOnly ⦄ :=
   @selectors.subject.pseudo_step_spec
+
+theorem coverage.read_pseudo : ∀ (src : Slice U8) (t : token.Token) (double : Bool)
+    (c : selectors.read.CssPseudoContext),
+    selectors.read.read_pseudo src t double c ⦃ r => selectors.check.specResult selectors.read.specUse r =
+      Spec.CSS.Selector.readPseudo (specSource src) (specToken t) double (selectors.read.specContext c) ⦄ :=
+  @selectors.read.read_pseudo_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -262,6 +269,8 @@ run_cmd do
         `Spec.CSS.Selector.TypeCheck, `Proofs.CSS.Selector.TypeCheck, ``coverage.advance_selector),
       (``selectors.subject.pseudo_step, ``Spec.CSS.Selector.pseudoStep,
         `Spec.CSS.Selector.Subject, `Proofs.CSS.Selector.Subject, ``coverage.pseudo_step),
+      (``selectors.read.read_pseudo, ``Spec.CSS.Selector.readPseudo,
+        `Spec.CSS.Selector.Read, `Proofs.CSS.Selector.Read, ``coverage.read_pseudo),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -317,6 +326,7 @@ run_cmd do
       ``Spec.CSS.Selector.shift_comment,
       ``Spec.CSS.Selector.advanceSelector_origin, ``Spec.CSS.Selector.advanceSelector_unknown,
       ``Spec.CSS.Selector.pseudoStep_realOnly,
+      ``Spec.CSS.Selector.readPseudo_nested, ``Spec.CSS.Selector.readPseudo_error,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,

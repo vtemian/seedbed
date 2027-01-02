@@ -50,9 +50,9 @@ pub use crate::row::{CssBranch, CssNodeKind, Row, valid_body_row};
 pub use crate::run::{CssRun, run_end};
 pub use crate::scan::scan;
 pub use crate::selectors::{
-    CssAttribute, CssAttributeCursor, CssPosition, CssPseudo, CssSelectorCursor,
+    CssAttribute, CssAttributeCursor, CssPosition, CssPseudo, CssPseudoContext, CssSelectorCursor,
     CssSelectorDiagnostic, CssSelectorIssue, CssSubject, advance_attribute, advance_selector,
-    attribute_complete, attribute_step, namespace_bound, pseudo_role, pseudo_step,
+    attribute_complete, attribute_step, namespace_bound, pseudo_role, pseudo_step, read_pseudo,
     selector_complete, selector_step,
 };
 pub use crate::spelling::{name_matches, name_prefix_end};

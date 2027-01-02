@@ -3,6 +3,7 @@ mod check;
 mod namespace;
 mod position;
 mod pseudos;
+mod read;
 mod subject;
 
 use crate::CssRun;
@@ -17,6 +18,7 @@ pub use namespace::namespace_bound;
 pub use position::{CssPosition, selector_complete, selector_step};
 pub use pseudos::CssPseudo;
 use pseudos::PSEUDOS;
+pub use read::{CssPseudoContext, read_pseudo};
 pub use subject::{CssSubject, pseudo_step};
 
 fn extend(key: u128, c: u32) -> u128 {

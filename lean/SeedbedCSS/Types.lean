@@ -180,23 +180,24 @@ inductive selectors.attribute.Symbol where
 | Other : selectors.attribute.Symbol
 
 /-- [seedbed_css::selectors::check::CssSelectorIssue]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 5:0-9:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 5:0-10:1
     Visibility: public -/
 @[discriminant isize]
 inductive selectors.check.CssSelectorIssue where
 | InvalidAttribute : selectors.check.CssSelectorIssue
 | UnknownNamespace : selectors.check.CssSelectorIssue
 | InvalidSelector : selectors.check.CssSelectorIssue
+| InvalidPseudo : selectors.check.CssSelectorIssue
 
 /-- [seedbed_css::selectors::check::CssSelectorDiagnostic]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 12:0-15:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 13:0-16:1
     Visibility: public -/
 structure selectors.check.CssSelectorDiagnostic where
   issue : selectors.check.CssSelectorIssue
   token : token.Token
 
 /-- [seedbed_css::selectors::check::CssAttributeCursor]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 18:0-21:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 19:0-22:1
     Visibility: public -/
 structure selectors.check.CssAttributeCursor where
   phase : selectors.attribute.CssAttribute
@@ -223,7 +224,7 @@ inductive selectors.position.CssPosition where
 | Invalid : selectors.position.CssPosition
 
 /-- [seedbed_css::selectors::check::CssSelectorCursor]
-    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 54:0-57:1
+    Source: 'crates/seedbed_css/src/selectors/check.rs', lines 55:0-58:1
     Visibility: public -/
 structure selectors.check.CssSelectorCursor where
   phase : selectors.position.CssPosition
@@ -283,5 +284,13 @@ inductive selectors.subject.CssSubject where
 | Search : selectors.subject.CssSubject
 | Backed : selectors.subject.CssSubject
 | Leaf : selectors.subject.CssSubject
+
+/-- [seedbed_css::selectors::read::CssPseudoContext]
+    Source: 'crates/seedbed_css/src/selectors/read.rs', lines 7:0-11:1
+    Visibility: public -/
+structure selectors.read.CssPseudoContext where
+  subject : selectors.subject.CssSubject
+  real_only : Bool
+  inside_has : Bool
 
 end seedbed_css

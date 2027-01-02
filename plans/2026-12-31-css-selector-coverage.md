@@ -14,12 +14,12 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Selector positions | `atom`, `Position.shift`, `selectorStep`, `selectorComplete` | `selector_step`, `selector_complete` | `shift_comment`, `selector_step_spec`, `selector_complete_spec` | Type, universal, ID and class selectors, adjacency, incomplete names, relative and column combinators |
 | Type selector binding and errors | `advanceSelector` | `advance_selector` | `advance_selector_spec`, `advanceSelector_origin`, `advanceSelector_unknown` | Escaped and unbound prefixes, multi-byte ranges, comment gaps, wildcard names and adjacent bars |
 | Fixed pseudo forms and subjects | `pseudoForm`, `follow`, `pseudoStep` | `pseudo_step` | `pseudo_step_spec`, `pseudoStep_realOnly` | Legacy names, functional forms, real-only arguments, user actions, logical combinations and sub-pseudo-elements |
+| Pseudo token and context | `tokenRole`, `readPseudo` | `read_pseudo` | `read_pseudo_spec`, `readPseudo_nested`, `readPseudo_error` | Escaped names, WebKit compatibility, long suffixes, colon counts, nested `:has()` and diagnostic ranges |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
 alone does not establish that its argument, position or colon count
-is valid. The open-ended WebKit pseudo-element prefix needs a separate
-test outside the fixed table.
+is valid. The WebKit prefix rule is separate from the fixed table.
 
 The key starts at one, then appends five bits for each lowercase ASCII
 letter or hyphen. The leading one distinguishes leading hyphens from
@@ -90,10 +90,19 @@ when a logical combination inherits restrictions from a pseudo-element.
 Checking a function's form leaves validation of its arguments to the
 enclosing grammar.
 
+Pass `read_pseudo` the identifier or function token following the colons.
+The WebKit compatibility rule accepts a double-colon identifier beginning
+with decoded `-webkit-`, irrespective of the length of the suffix. It
+does not extend to functions. A single-colon `:-webkit-autofill` uses
+the fixed alias. Function names exclude the opening parenthesis during
+lookup. Every error keeps the original token including that parenthesis.
+The caller supplies the subject and the real-only and inside-`:has()`
+flags. The latter rejects another `:has()` even through nested functions
+when the caller propagates the flag.
+
 ## Open
 
 Enclosing selector productions remain open. These include compound,
 pseudo-compound, complex and relative selectors and their lists.
-The enclosing validator still needs pseudo token and context handling,
-nesting restrictions, functional arguments, list recovery and whole-input
-validation.
+The enclosing validator still needs context propagation, nesting
+restrictions, functional arguments, list recovery and whole-input validation.
