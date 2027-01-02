@@ -60,6 +60,18 @@ fn segment(k: usize) -> bool {
 }
 
 #[total]
+fn expected_close(k: usize) -> usize
+    ensures { result ≡ stream.expected (stream.symbol k) }
+{
+    match k {
+        LPAREN => RPAREN,
+        LBRACKET => RBRACKET,
+        LBRACE => RBRACE,
+        _ => 0,
+    }
+}
+
+#[total]
 fn module_start(scope: usize, first: usize, next: usize) -> bool
     ensures { (result ≡ true) ↔ stream.ModuleStart scope first next }
 {
@@ -203,12 +215,8 @@ impl<'a> Parser<'a> {
         let outer = self.frame;
         self.enter(false)?;
         let m = self.mark();
-        let close = match self.kind() {
-            LPAREN => RPAREN,
-            LBRACE => RBRACE,
-            LBRACKET => RBRACKET,
-            _ => return Err(self.error(9)),
-        };
+        let close = expected_close(self.kind());
+        if close == 0 { return Err(self.error(9)); }
         self.bump();
         while !self.eat(close) {
             let before = self.end;
@@ -418,6 +426,16 @@ pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn token_tree_delimiters() {
+        assert!(parse(b"m!{([]) {x} [a, (b)]}").is_ok());
+        assert!(parse(b"m!{\"]\" /* ) */ ['}']}").is_ok());
+        assert!(parse(b"m!{([)]}").is_err());
+        assert!(parse(b"m!{[x}").is_err());
+        assert!(parse(b"m!{()}]").is_err());
+        assert!(parse(b"m!{[]").is_err());
+    }
 
     #[test]
     fn cursor_boundary() {

@@ -1,0 +1,88 @@
+from std.Bool use Bool, false, true, false≢true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌↔◌
+from std.Path use refl, subst, ◌≡◌, ◌∙◌
+
+pub data Delimiter : Type 0 where
+    round square brace : Delimiter
+
+pub data Symbol : Type 0 where
+    leaf : Symbol
+    opening closing : Delimiter → Symbol
+
+pub data Forest : List Symbol → List Symbol → Type 0 where
+    empty : {xs : List Symbol} → Forest xs xs
+    token : {xs ys : List Symbol} → Forest xs ys → Forest (leaf ∷ xs) ys
+    group : {d : Delimiter} {xs ys zs : List Symbol} →
+        Forest xs (closing d ∷ ys) → Forest ys zs → Forest (opening d ∷ xs) zs
+
+pub append : {xs ys zs : List Symbol} → Forest xs ys → Forest ys zs → Forest xs zs
+append empty tail = tail
+append (token next) tail = token (append next tail)
+append (group body next) tail = group body (append next tail)
+
+abbrev pub resume : Delimiter → Delimiter → Bool → Bool
+resume round round b = b
+resume square square b = b
+resume brace brace b = b
+resume _ _ _ = false
+
+abbrev pub run : List Symbol → List Delimiter → Bool
+run [] [] = true
+run [] (_ ∷ _) = false
+run (leaf ∷ xs) stack = run xs stack
+run (opening d ∷ xs) stack = run xs (d ∷ stack)
+run (closing _ ∷ _) [] = false
+run (closing d ∷ xs) (e ∷ stack) = resume d e (run xs stack)
+
+abbrev pub Suffix : List Delimiter → List Symbol → Type 0
+Suffix [] xs = Forest xs []
+Suffix (d ∷ stack) xs = (ys : List Symbol) × Forest xs (closing d ∷ ys) × Suffix stack ys
+
+cancel : (d : Delimiter) (b : Bool) → resume d d b ≡ b
+cancel round _ = refl
+cancel square _ = refl
+cancel brace _ = refl
+
+matched : (d e : Delimiter) (b : Bool) → resume d e b ≡ true → d ≡ e × b ≡ true
+matched round round _ ok = (refl, ok)
+matched round square _ ok = absurd (false≢true ok)
+matched round brace _ ok = absurd (false≢true ok)
+matched square round _ ok = absurd (false≢true ok)
+matched square square _ ok = (refl, ok)
+matched square brace _ ok = absurd (false≢true ok)
+matched brace round _ ok = absurd (false≢true ok)
+matched brace square _ ok = absurd (false≢true ok)
+matched brace brace _ ok = (refl, ok)
+
+pub consume : {xs ys : List Symbol} → Forest xs ys → (stack : List Delimiter) →
+    run xs stack ≡ run ys stack
+consume empty _ = refl
+consume (token next) stack = consume next stack
+consume (group {d} {ys = ys} body next) stack =
+    consume body (d ∷ stack) ∙ cancel d (run ys stack) ∙ consume next stack
+
+pub complete : (stack : List Delimiter) (xs : List Symbol) → Suffix stack xs → run xs stack ≡ true
+complete [] _ forest = consume forest []
+complete (d ∷ stack) _ (ys, body, rest) =
+    consume body (d ∷ stack) ∙ cancel d (run ys stack) ∙ complete stack ys rest
+
+prepend : {xs ys : List Symbol} (stack : List Delimiter) →
+    Forest xs ys → Suffix stack ys → Suffix stack xs
+prepend [] prefix rest = append prefix rest
+prepend (_ ∷ _) prefix (zs, body, rest) = (zs, append prefix body, rest)
+
+pub sound : (xs : List Symbol) (stack : List Delimiter) → run xs stack ≡ true → Suffix stack xs
+sound [] [] _ = empty
+sound [] (_ ∷ _) ok = absurd (false≢true ok)
+sound (leaf ∷ xs) stack ok = prepend stack (token empty) (sound xs stack ok)
+sound (opening d ∷ xs) stack ok =
+    let tail = sound xs (d ∷ stack) ok in
+    prepend stack (group tail.1 empty) tail.2
+sound (closing _ ∷ _) [] ok = absurd (false≢true ok)
+sound (closing d ∷ xs) (e ∷ stack) ok =
+    let pair = matched d e (run xs stack) ok in
+    subst (λ c. Suffix (c ∷ stack) (closing d ∷ xs)) pair.0 (xs, empty, sound xs stack pair.1)
+
+pub exact : (xs : List Symbol) → (run xs [] ≡ true) ↔ Forest xs []
+exact xs = (sound xs [], complete [] xs)

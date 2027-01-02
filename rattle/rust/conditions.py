@@ -106,23 +106,27 @@ def witnesses(driver, path):
         yield f"case{i} = postorder {term} {allow}"
 
 
+def check_witnesses(std, module, theorem, generate, *drivers):
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        project = {"name": "specs", "mounts": {"std": str(std.resolve())}}
+        (root / "antt-project.json").write_text(json.dumps(project))
+        (root / "src").mkdir()
+        shutil.copyfile(ROOT / f"specs/{module}.antt", root / f"src/{module}.antt")
+        lines = generate(*drivers, root / "case.rs")
+        (root / "src/Lib.antt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        env = dict(os.environ, ANTT_CACHE_DIR=str(root / "cache"))
+        subprocess.run(["antt", "check", "-j", "1", "src"], cwd=root, env=env, check=True)
+        subprocess.run(["antt-core", "--kernel", "both", "-j", "1", "--show",
+                        f"specs.{module}.{theorem}", "cache"], cwd=root, env=env, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tree")
     parser.add_argument("std", type=Path, help="path to the pinned antt/lib")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        project = {"name": "specs", "mounts": {"std": str(args.std.resolve())}}
-        (root / "antt-project.json").write_text(json.dumps(project))
-        (root / "src").mkdir()
-        shutil.copyfile(ROOT / "specs/Conditions.antt", root / "src/Conditions.antt")
-        lines = witnesses(args.tree, root / "case.rs")
-        (root / "src/Lib.antt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        env = dict(os.environ, ANTT_CACHE_DIR=str(root / "cache"))
-        subprocess.run(["antt", "check", "-j", "1", "src"], cwd=root, env=env, check=True)
-        subprocess.run(["antt-core", "--kernel", "both", "-j", "1", "--show",
-                        "specs.Conditions.postorder", "cache"], cwd=root, env=env, check=True)
+    check_witnesses(args.std, "Conditions", "postorder", witnesses, args.tree)
 
 
 if __name__ == "__main__":
