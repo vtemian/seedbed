@@ -1,0 +1,176 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, tree-NodeKind as Kind,
+    check-ExprView as View, text-TextRange as Span, InvalidSyntax
+from Rattle.seedbed_python.specs.TreeViews use
+    node_at, range_seen, expr_seen, numeric, negates, sums
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.TokenScan use Verdict
+from Rattle.seedbed_python.specs.Ast use Node
+from Rattle.seedbed_python.specs.AstMeaning use Means, decode, literal
+from Rattle.seedbed_python.specs.ArenaRead use child, map
+from Rattle.seedbed_python.specs.ArenaInversion use node, bound, mapped
+from Rattle.seedbed_python.specs.RuleAgreement use Projects
+from RattleGenerated.Prelude use
+    List, Option, Some, None, Bool, true, false, cond, ℕ, length, eqb, ltb, leb, Ok, Err, refl, ⊤,
+    ◌≡◌, ◌↔◌, ◌-◌, ◌&&◌, ◌||◌
+from native.List use get_or
+from std.Path use subst, sym
+
+abbrev pub imaginary : List ℕ → Span → Bool
+imaginary s r =
+    let b = get_or s (r.end - 1) 0 in
+    ltb r.start r.end && leb r.end (length s) && (eqb b 106 || eqb b 74)
+
+abbrev same : Bool → Bool → Bool
+same true b = b
+same false b = cond b false true
+
+mod _ (s : List ℕ) (a : Tree) where
+  abbrev read : View → Span → Bool → Bool
+  read (rt.check-ExprView.Constant c) r flag = numeric c.kind && same (imaginary s r) flag
+  read _ _ _ = false
+
+  abbrev pub number : Id → Bool → Bool
+  number x = read (expr_seen (node_at a x)) (range_seen (node_at a x))
+
+  abbrev left : View → Id → Bool
+  left (rt.check-ExprView.Negated y) _ = number y false
+  left _ x = number x false
+
+  abbrev pub real : Id → Bool
+  real x = left (expr_seen (node_at a x)) x
+
+  abbrev check : View → Out
+  check (rt.check-ExprView.Sum x y i) =
+      cond (real x && number y true) (Ok tt) (Err (InvalidSyntax i))
+  check _ = Ok tt
+
+  abbrev pub result : Id → Out
+  result x = check (expr_seen (node_at a x))
+
+abbrev numeric_kind : ast.Constant → Bool
+numeric_kind ast.number = true
+numeric_kind _ = false
+
+kind_number : (k : rt.tree-LiteralKind) → numeric k ≡ numeric_kind (literal k)
+kind_number rt.tree-LiteralKind.Int = refl
+kind_number rt.tree-LiteralKind.Float = refl
+kind_number rt.tree-LiteralKind.Complex = refl
+kind_number rt.tree-LiteralKind.Str = refl
+kind_number rt.tree-LiteralKind.Bytes = refl
+kind_number rt.tree-LiteralKind.True = refl
+kind_number rt.tree-LiteralKind.False = refl
+kind_number rt.tree-LiteralKind.None = refl
+kind_number rt.tree-LiteralKind.Ellipsis = refl
+
+abbrev raw : Span → Kind → Raw
+raw r k = record { kind = k; range = r }
+
+mod _ (a : Tree) where
+  abbrev pub Matches : View → Span → Node → Type 0
+  Matches (rt.check-ExprView.Constant c) r (ast.constant k p) =
+      (numeric c.kind ≡ numeric_kind k) × (r ≡ p)
+  Matches (rt.check-ExprView.Negated x) _ (ast.unaryOp op v _) = (negates op ≡ true) × Means a x v
+  Matches (rt.check-ExprView.Sum x y i) _ (ast.binOp u op v r) =
+      (sums op ≡ true) × Means a x u × Means a y v × (i ≡ r.start)
+  Matches rt.check-ExprView.Other _ (ast.constant _ _) = ⊥
+  Matches rt.check-ExprView.Other _ (ast.unaryOp op _ _) = negates op ≡ false
+  Matches rt.check-ExprView.Other _ (ast.binOp _ op _ _) = sums op ≡ false
+  Matches rt.check-ExprView.Other _ _ = ⊤
+  Matches _ _ _ = ⊥
+
+  abbrev pub ViewOf : Option Raw → Node → Type 0
+  ViewOf n = Matches (expr_seen n) (range_seen n)
+
+  decoded : (r : Span) (k : Kind) (v : Node) → Projects (decode (raw r k)) a v →
+      ViewOf (Some (raw r k)) v
+  decoded r (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant c tag)) v h =
+      let k = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant c tag) in
+      let eq : v ≡ ast.constant (literal c.kind) r = grind only h.1 in
+      subst (ViewOf (Some (raw r k))) (sym eq) (kind_number c.kind, refl)
+  decoded r (rt.tree-NodeKind.Expr (rt.tree-Expr.UnaryOp op x)) v h =
+      let k = rt.tree-NodeKind.Expr (rt.tree-Expr.UnaryOp op x) in
+      let p = mapped a (child x) (λ u. ast.unaryOp op u r) v h in
+      subst (ViewOf (Some (raw r k))) (sym p.2) (grind only p.1)
+  decoded r (rt.tree-NodeKind.Expr (rt.tree-Expr.BinOp x op y)) v h =
+      let k = rt.tree-NodeKind.Expr (rt.tree-Expr.BinOp x op y) in
+      let f : Node → Node → Node = λ u w. ast.binOp u op w r in
+      let p = bound a (child x) (λ u. map (f u) (child y)) v h in
+      let q = mapped a (child y) (f p.0) v p.2 in
+      subst (ViewOf (Some (raw r k))) (sym q.2) (grind only (p.1, q.1))
+  decoded _ _ _ h = grind only h.1
+
+  pub view : (x : Id) (v : Node) → Means a x v → ViewOf (node_at a x) v
+  view x v h =
+      let p = node a x v h in
+      subst (λ n. ViewOf n v) (sym p.1) (decoded p.0.range p.0.kind v p.2)
+
+mod _ (s : List ℕ) where
+  abbrev pub is_number : Node → Bool → Bool
+  is_number (ast.constant k p) flag = numeric_kind k && same (imaginary s p) flag
+  is_number _ _ = false
+
+  abbrev pub real_part : Node → Bool
+  real_part (ast.unaryOp op v _) = cond (negates op) (is_number v false) false
+  real_part v = is_number v false
+
+  abbrev pub expected : Node → Out
+  expected (ast.binOp u op v r) =
+      cond (sums op)
+        (cond (real_part u && is_number v true) (Ok tt) (Err (InvalidSyntax r.start))) (Ok tt)
+  expected _ = Ok tt
+
+  abbrev pub sum_bad : Node → Bool
+  sum_bad (ast.binOp u op v _) =
+      sums op && cond (real_part u && is_number v true) false true
+  sum_bad _ = false
+
+  pub issue : (v : Node) → (expected v ≡ Ok tt) ↔ ¬ (sum_bad v ≡ true)
+  issue (ast.binOp _ _ _ _) = grind
+  issue _ = grind
+
+  pub verdict : (v : Node) → Verdict (sum_bad v ≡ true) (expected v)
+  verdict (ast.binOp u op v r) =
+      ((issue (ast.binOp u op v r), grind), λ e err. grind only err)
+  verdict v = ((issue v, tt), λ e err. absurd (grind only err))
+
+  mod _ (a : Tree) where
+    reading : (e : View) (r : Span) (v : Node) → Matches a e r v → (flag : Bool) →
+        read s a e r flag ≡ is_number v flag
+    reading (rt.check-ExprView.Constant _) _ (ast.constant _ _) h _ = grind only (h.0, h.1)
+    reading _ _ (ast.constant _ _) h _ = absurd h
+    reading (rt.check-ExprView.Constant _) _ _ h _ = absurd h
+    reading _ _ _ _ _ = refl
+
+    pub number_eq : (x : Id) (v : Node) → Means a x v → (flag : Bool) →
+        number s a x flag ≡ is_number v flag
+    number_eq x v h = reading (expr_seen (node_at a x)) (range_seen (node_at a x)) v (view a x v h)
+
+    operand : (e : View) (r : Span) (x : Id) (v : Node) → Matches a e r v →
+        number s a x false ≡ is_number v false → left s a e x ≡ real_part v
+    operand (rt.check-ExprView.Negated y) _ _ (ast.unaryOp _ v _) h _ =
+        grind only (h.0, number_eq y v h.1 false)
+    operand (rt.check-ExprView.Negated _) _ _ _ h _ = absurd h
+    operand rt.check-ExprView.Other _ _ (ast.unaryOp _ _ _) h eq = grind only (h, eq)
+    operand _ _ _ (ast.unaryOp _ _ _) h _ = absurd h
+    operand _ _ _ _ _ eq = eq
+
+    pub real_eq : (x : Id) (v : Node) → Means a x v → real s a x ≡ real_part v
+    real_eq x v h = operand (expr_seen (node_at a x)) (range_seen (node_at a x)) x v
+        (view a x v h) (number_eq x v h false)
+
+    value : (e : View) (r : Span) (v : Node) → Matches a e r v → check s a e ≡ expected v
+    value (rt.check-ExprView.Sum x y _) _ (ast.binOp u _ v _) h =
+        grind only (h.0, real_eq x u h.1, number_eq y v h.2 true, h.3)
+    value (rt.check-ExprView.Sum _ _ _) _ _ h = absurd h
+    value rt.check-ExprView.Other _ (ast.binOp _ _ _ _) h = grind only h
+    value _ _ (ast.binOp _ _ _ _) h = absurd h
+    value _ _ _ _ = refl
+
+    pub correct : (x : Id) (v : Node) → Means a x v → result s a x ≡ expected v
+    correct x v h = value (expr_seen (node_at a x)) (range_seen (node_at a x)) v (view a x v h)
+
+    pub complete : (x : Id) (v : Node) → Means a x v → Verdict (sum_bad v ≡ true) (result s a x)
+    complete x v h = subst (Verdict (sum_bad v ≡ true)) (sym (correct x v h)) (verdict v)

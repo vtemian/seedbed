@@ -44,6 +44,7 @@ ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.PatternNumber as pattern_number };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.TreeViews as tree_views };
 ghost { use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges };
@@ -1164,6 +1165,7 @@ fn range_at(arena: &Tree, id: NodeId) -> TextRange
           | None ↦ result ≡ record { start = 0; end = 0 }
         ]
     }
+    ensures view { result ≡ tree_views.range_seen (tree_views.node_at arena.now id) }
 {
     let index = widen(id.0);
     if index < arena.nodes.len() {
@@ -1668,6 +1670,7 @@ fn is_imaginary(source: &[u8], range: TextRange) -> bool
             ((get_elem? source.now (range.end - 1) ≡ Some 106) ⊎
              (get_elem? source.now (range.end - 1) ≡ Some 74)))
     }
+    ensures marker { result ≡ pattern_number.imaginary source.now range }
 {
     range.end > range.start
         && range.end <= source.len()
@@ -1675,7 +1678,9 @@ fn is_imaginary(source: &[u8], range: TextRange) -> bool
 }
 
 #[total]
-fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> bool {
+fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> bool
+    ensures number { result ≡ pattern_number.number source.now arena.now id imaginary }
+{
     match expr_view(arena, id) {
         ExprView::Constant(literal) => {
             is_number_kind(literal.kind) && is_imaginary(source, range_at(arena, id)) == imaginary
@@ -1685,7 +1690,9 @@ fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> b
 }
 
 #[total]
-fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
+fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool
+    ensures real { result ≡ pattern_number.real source.now arena.now id }
+{
     match expr_view(arena, id) {
         ExprView::Negated(operand) => is_number_with(source, arena, operand, false),
         ExprView::Constant(..) => is_number_with(source, arena, id, false),
@@ -1696,6 +1703,7 @@ fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
 #[total]
 fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures value_check { result ≡ pattern_number.result source.now arena.now id }
 {
     match expr_view(arena, id) {
         ExprView::Sum { left, right, start } => {

@@ -1,0 +1,75 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span,
+    tree-Operator as Operator, tree-UnaryOperator as Unary, tree-LiteralKind as Kind, InvalidSyntax
+from Rattle.seedbed_python.specs.ArenaRead use meaning as descend
+from Rattle.seedbed_python.specs.AstMeaning use Means
+from Rattle.seedbed_python.specs.PatternNumber use
+    imaginary, number, real, result, correct, complete, sum_bad
+from Rattle.seedbed_python.specs.Keywords use codes
+from RattleGenerated.Prelude use List, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌
+
+abbrev key : ℕ → Id
+key i = record { field-0 = i }
+
+abbrev span : ℕ → ℕ → Span
+span i j = record { start = i; end = j }
+
+abbrev expr : rt.tree-Expr → Span → Raw
+expr e r = record { kind = rt.tree-NodeKind.Expr e; range = r }
+
+abbrev literal : Kind → Span → Span → Raw
+literal k r p = expr (rt.tree-Expr.Constant (record { kind = k; range = p }) None) r
+
+abbrev file : Unary → Operator → ℕ → Tree
+file sign op end = record {
+    nodes = [
+        literal rt.tree-LiteralKind.Complex (span 3 4) (span 5 7),
+        expr (rt.tree-Expr.UnaryOp sign (key 0)) (span 2 4),
+        literal rt.tree-LiteralKind.Int (span 5 end) (span 3 4),
+        expr (rt.tree-Expr.BinOp (key 1) op (key 2)) (span 2 end)
+    ];
+    lists = []; identifiers = []; optional_lists = []; cmp_operators = []; root = key 3
+}
+
+abbrev source : List ℕ
+source = codes "  -1+2J"
+
+abbrev sample : ℕ → Tree
+sample = file rt.tree-UnaryOperator.USub rt.tree-Operator.Add
+
+abbrev tree : ℕ → ast.Node
+tree end = ast.binOp (ast.unaryOp rt.tree-UnaryOperator.USub (ast.constant ast.number (span 3 4)) (span 2 4))
+    rt.tree-Operator.Add (ast.constant ast.number (span 5 end)) (span 2 end)
+
+pub decoded : (end : ℕ) → Means (sample end) (key 3) (tree end)
+unfolding descend
+decoded end = (3, refl)
+
+pub spans :
+    imaginary source (span 5 7) ≡ true × imaginary (codes "2j") (span 0 2) ≡ true ×
+    imaginary source (span 7 7) ≡ false × imaginary source (span 8 7) ≡ false ×
+    imaginary source (span 5 8) ≡ false × imaginary [] (span 0 0) ≡ false
+spans = (refl, refl, refl, refl, refl, refl)
+
+pub node_ranges :
+    number source (sample 7) (key 0) false ≡ true × number source (sample 7) (key 2) true ≡ true ×
+    real source (sample 7) (key 1) ≡ true × number source (sample 7) (key 9) false ≡ false
+node_ranges = (refl, refl, refl, refl)
+
+pub values :
+    result source (sample 7) (key 3) ≡ Ok tt ×
+    result source (sample 6) (key 3) ≡ Err (InvalidSyntax 2) ×
+    sum_bad source (tree 6) ≡ true
+values = (correct source (sample 7) (key 3) (tree 7) (decoded 7),
+    correct source (sample 6) (key 3) (tree 6) (decoded 6),
+    (complete source (sample 6) (key 3) (tree 6) (decoded 6)).1 (InvalidSyntax 2) refl)
+
+pub operators :
+    result (codes "  -1-2j") (file rt.tree-UnaryOperator.USub rt.tree-Operator.Sub 7) (key 3) ≡ Ok tt ×
+    result (codes "  +1+2j") (file rt.tree-UnaryOperator.UAdd rt.tree-Operator.Add 7) (key 3) ≡
+      Err (InvalidSyntax 2) ×
+    result (codes "  -1*2") (file rt.tree-UnaryOperator.USub rt.tree-Operator.Mult 6) (key 3) ≡ Ok tt
+operators = (refl, refl, refl)
