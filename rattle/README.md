@@ -4,10 +4,11 @@
 
 <p align="center">
   <strong>Rattle</strong><br />
-  Six parsers written in Rattle, with contracts checked in AnTT.
+  Seedbed is a toolchain for setting and enforcing guardrails for AI coding agents.
 </p>
 
 <p align="center">
+  <a href="#performance">Performance</a> &middot;
   <a href="#getting-started">Getting Started</a> &middot;
   <a href="#language-coverage">Language Coverage</a> &middot;
   <a href="../README.md">Lean + Rust</a>
@@ -15,15 +16,39 @@
 
 ---
 
-> **Rattle** (this page) &nbsp; Each parser lives alongside its specifications and proofs.
-> The six packages share a [Bazel workspace](MODULE.bazel).
->
-> **[Lean + Rust](../README.md)** &nbsp; The repository root covers the Rust parsers,
-> their translations into Lean and the Python command-line tool.
+> Seedbed’s Rattle parser took **34.9% less time than Ruff’s Python parser** on
+> [24,868 files across five projects][results].
+
+The [Python CLI](../README.md#what-it-looks-like) checks an agent’s edits against rules
+like “keep database imports out of the API.” Guardrails for **TypeScript, JavaScript,
+CSS, PHP and Rust** are in progress.
+
+The CLI uses Rust. In this directory we’re building a second implementation of the
+tokenizers, parsers and syntax checks in **Rattle**, with proofs in **AnTT**.
+
+## Performance
+
+The [benchmark][bench] measures how long it takes to tokenize, parse, check syntax and
+discard the trees for Django, pandas, SymPy, PyTorch and Home Assistant. It excludes
+file reads, lint rules and type checking.
+
+| Python parser | Parsing time | Peak memory |
+| --- | ---: | ---: |
+| **Seedbed (Rattle, original storage)** | **1.664 s** | 30.05 MiB |
+| Ruff (`ruff_python_parser` 0.0.15) | 2.557 s | 12.96 MiB |
+
+Both builds used the same 68 training files for profile-guided optimization.
+The [20-round benchmark][results] ran each project in a fresh process on a Ryzen 5 3600,
+largest files first. The table sums the five median times and reports the highest
+per-project median for peak memory (RSS).
+
+Comparisons with other toolchains are in progress.
 
 ## What it looks like
 
-Can a tokenizer process several bytes at once without changing a single token?
+An optimization that skips a token could hide a violation from a rule. Can the Python
+tokenizer process several bytes at once and still give every rule the same input?
+
 The [Python package](python/README.md) exposes both `tokenize` and `tokenize_batched`.
 A [separate caller][caller] runs both on the same input and states the guarantee in one line.
 
@@ -90,6 +115,10 @@ with the translated reference. The repository's top-level `make check` runs neit
 
 ## Architecture
 
+The [Bazel workspace](MODULE.bazel) contains six language packages. Each package has its
+own build instructions and proofs. The [Lean + Rust toolchain](../README.md) lives at
+the repository root.
+
 ```text
 rattle/
 ├── MODULE.bazel      Shared workspace and local Rattle toolchain
@@ -121,14 +150,14 @@ compilers test language compatibility separately. The TypeScript package records
 
 ### Language Coverage
 
-| Package | What the proofs cover | Setup |
-| --- | --- | --- |
-| [Python][py] | Exact token streams, parser invariants and syntax checks | [Build][py-build] |
-| [TypeScript and TSX][ts] | Tree or first error with a depth limit of 256 | [Build][ts-build] |
-| [JavaScript and JSX][js] | Grammar derivations for successful parses | [Build][js-build] |
-| [CSS][css] | Lossless trees even for malformed CSS and invalid UTF-8 | [Build][css-build] |
-| [PHP][php] | Tree rows or the first error for mixed PHP and HTML | [Build][php-build] |
-| [Rust 2024][rs] | Termination, token spans and unexpanded tree structure | [Build][rs-build] |
+| Package | Guardrails | What the parser proofs cover | Setup |
+| --- | --- | --- | --- |
+| [Python][py] | [Rust CLI][cli] | Tokens, tree invariants and syntax checks | [Build][py-b] |
+| [TypeScript and TSX][ts] | In progress | Tree or first error, depth limit 256 | [Build][ts-b] |
+| [JavaScript and JSX][js] | In progress | Derivations for successful parses | [Build][js-b] |
+| [CSS][css] | In progress | Lossless trees even for invalid UTF-8 | [Build][css-b] |
+| [PHP][php] | In progress | Tree or first error for mixed PHP and HTML | [Build][php-b] |
+| [Rust 2024][rs] | In progress | Termination, token spans and tree structure | [Build][rs-b] |
 
 ## Tech Stack
 
@@ -143,6 +172,7 @@ compilers test language compatibility separately. The TypeScript package records
 The upstream [Rattle toolchain][license] uses Apache 2.0. The PHP package includes the
 [Zend license](php/ZEND-LICENSE) for its grammar tables.
 
+[cli]: ../README.md#getting-started
 [caller]: python/obligations/src/lib.rt
 [agreement]: python/obligations/proofs/Lib.antt
 [tokens]: python/specs/TokenStream.antt
@@ -150,17 +180,19 @@ The upstream [Rattle toolchain][license] uses Apache 2.0. The PHP package includ
 [trust]: https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md
 [bootstrap]: https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source
 [py]: python/README.md
-[py-build]: python/README.md#build
+[py-b]: python/README.md#build
 [ts]: typescript/README.md
-[ts-build]: typescript/README.md#reproduce
+[ts-b]: typescript/README.md#reproduce
 [js]: javascript/README.md
-[js-build]: javascript/README.md#build
+[js-b]: javascript/README.md#build
 [css]: css/README.md
-[css-build]: css/README.md#build
+[css-b]: css/README.md#build
 [php]: php/README.md
-[php-build]: php/README.md#build
+[php-b]: php/README.md#build
 [rs]: rust/README.md
-[rs-build]: rust/README.md#build-and-test
+[rs-b]: rust/README.md#build-and-test
 [rattle]: https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle
 [antt]: https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt
 [license]: https://github.com/anthropics/rattle/blob/main/LICENSE
+[bench]: python/README.md#five-python-projects
+[results]: https://github.com/vtemian/seedbed/pull/14

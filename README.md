@@ -4,10 +4,11 @@
 
 <p align="center">
   <strong>Lean + Rust</strong><br />
-  Write the grammar in Lean. Run the parser in Rust. Prove they agree.
+  Seedbed is a toolchain for setting and enforcing guardrails for AI coding agents.
 </p>
 
 <p align="center">
+  <a href="#performance">Performance</a> &middot;
   <a href="#getting-started">Getting Started</a> &middot;
   <a href="#language-coverage">Language Coverage</a> &middot;
   <a href="rattle/README.md">Seedbed in Rattle</a>
@@ -15,50 +16,85 @@
 
 ---
 
-> **Lean + Rust** (this page) &nbsp; Seedbed checks Python projects with a single Rust binary.
-> Its parser is one of six [language projects](#language-coverage) with proofs in Lean.
->
-> **[Rattle](rattle/README.md)** &nbsp; The same six languages have separate parser
-> implementations with Rattle contracts and AnTT proofs.
+> Seedbed’s Rust parser took **31.1% less time than Ruff’s Python parser** on
+> [24,868 files across five projects][results].
+
+Give an agent a rule like “keep database imports out of the API.” Seedbed checks the
+agent’s edits locally and in CI, then points to the code that broke the rule.
+
+The **Python** CLI includes [517 rules][rules]. Guardrails for **TypeScript, JavaScript,
+CSS, PHP and Rust** are in progress. For each language, we’re building a tokenizer,
+a parser and syntax checks in Rust, with proofs in Lean. The [Rattle](rattle/README.md)
+directory contains a second implementation.
+
+## Performance
+
+The [benchmark][bench] measures how long it takes to tokenize, parse, check syntax and
+discard the trees for Django, pandas, SymPy, PyTorch and Home Assistant. It excludes
+file reads, lint rules and type checking.
+
+| Python parser | Parsing time | Peak memory |
+| --- | ---: | ---: |
+| **Seedbed (Rust)** | **1.762 s** | 35.76 MiB |
+| Ruff (`ruff_python_parser` 0.0.15) | 2.557 s | 12.96 MiB |
+
+Both builds used the same 68 training files for profile-guided optimization.
+The [20-round benchmark][results] ran each project in a fresh process on a Ryzen 5 3600,
+largest files first. The table sums the five median times and reports the highest
+per-project median for peak memory (RSS).
+
+Comparisons with other toolchains are in progress.
 
 ## What it looks like
 
-Where does the comma belong in a Python `assert`? It can introduce a message or
-separate the elements of a tuple.
+An agent adds `import pkg.store` to an API endpoint. The store imports SQLAlchemy.
+This rule in `pyproject.toml` catches the dependency even though the endpoint never
+imports SQLAlchemy directly.
 
-| Source | Test | Message |
-| --- | --- | --- |
-| [`assert x, "m"`][message] | Name `x` | String `"m"` |
-| [`assert (x, y)`][tuple] | Tuple `(x, y)` | None |
+```toml
+[tool.seedbed]
+source = ["src"]
 
-The [Lean grammar][grammar] makes the comma and the expression that follows it optional
-as a pair.
-
-```lean
-def assert_stmt : Peg Rule := rule
-  [[tok .KwAssert, ref .expression, opt (seq [tok .Comma, ref .expression])]]
+[[tool.seedbed.imports.contracts]]
+name = "Api"
+type = "forbidden"
+source_modules = ["pkg.api"]
+forbidden_modules = ["sqlalchemy"]
 ```
 
-The [Rust parser][parser] reads the test first. In the second example it consumes the
-comma inside the tuple, leaving no message. The [proof for this rule][step] covers both cases.
-[`parse_assert_stmt_spec`][theorem] connects it to the rest of the grammar.
+`seedbed check` exits with code 1 and reports the [import chain][imports] starting at
+`src/pkg/api/query.py:1:1`.
+
+```text
+pkg.api.query -> pkg.store -> sqlalchemy
+```
 
 ## Getting Started
 
-With [rustup](https://rustup.rs/) installed, run these commands from the repository root.
-The first prints the tree for `assert x, "m"` with byte offsets. The second explains a lint rule.
+With [rustup](https://rustup.rs/) installed, build the CLI from the repository root.
+The [example project][demo] contains two intentional import violations. Expect exit code 1.
 
 ```sh
-cargo run --quiet --locked -p seedbed_python --example tree -- \
-  crates/seedbed_python/resources/ast/simple/assert_stmt__2.py
-cargo run --quiet --locked -p seedbed_cli --bin seedbed -- explain no-comments
+cargo build --locked -p seedbed_cli --bin seedbed
+export PATH="$PWD/target/debug:$PATH"
+(cd crates/seedbed_rules/resources/structure/import-contracts/bad__4 && seedbed check)
 ```
+
+### Use it with an agent
+
+In your Python project, set [`tool.seedbed.source`][config] to your source directories.
+Run `seedbed survey` to review existing findings. To allow those findings while preventing
+new ones, run `seedbed baseline` once and commit `seedbed/baseline.json`.
+
+Have the agent run `seedbed check --format json` after edits. It prints one object per
+finding. Run `seedbed check` in CI without file arguments so project rules can follow
+imports across files. Use `seedbed explain import-contracts` for advice on the example above.
 
 ### Compare with CPython
 
 With CPython 3.14.10 available as `python3.14`, run the six accepted and five rejected
-examples for this rule. The comparison checks the trees of accepted files and requires
-both parsers to reject the others.
+examples for Python’s [`assert` statement](#from-grammar-to-proof). Both parsers must produce
+matching trees for the accepted files and reject the others.
 
 ```sh
 make ast ONLY=simple/assert_stmt
@@ -79,6 +115,10 @@ run `(cd lean && lake build --wfail Proofs.CheckedFileTokenize)` after `make too
 
 ## Architecture
 
+The tokenizer turns source bytes into tokens. The parser builds a syntax tree. For
+Python, Seedbed resolves names, builds a project-wide import graph and runs the rules.
+That graph connects the endpoint to SQLAlchemy in the example above.
+
 ```text
 seedbed/
 ├── crates/           Rust parsers, Python project analysis, lint rules and CLI
@@ -89,6 +129,28 @@ seedbed/
 ├── tools/            Generators and comparisons with reference implementations
 └── rattle/           Rattle packages and AnTT proofs
 ```
+
+### From grammar to proof
+
+Where does the comma belong in a Python `assert`? It can introduce a message or
+separate the elements of a tuple.
+
+| Source | Test | Message |
+| --- | --- | --- |
+| [`assert x, "m"`][message] | Name `x` | String `"m"` |
+| [`assert (x, y)`][tuple] | Tuple `(x, y)` | None |
+
+The [Lean grammar][grammar] makes the comma and the expression that follows it optional
+as a pair.
+
+```lean
+def assert_stmt : Peg Rule := rule
+  [[tok .KwAssert, ref .expression, opt (seq [tok .Comma, ref .expression])]]
+```
+
+The [Rust parser][parser] reads the test first. In the second example it consumes the
+comma inside the tuple, leaving no message. The [proof for this rule][step] covers both cases.
+[`parse_assert_stmt_spec`][theorem] connects it to the rest of the grammar.
 
 ### Verification
 
@@ -114,14 +176,14 @@ test compatibility with those compilers. The [Python lint rules][rules] have the
 
 ### Language Coverage
 
-| Language | What the proofs cover |
-| --- | --- |
-| [Python][file] | Tokenization, parsing and syntax checks for a complete module |
-| [TypeScript and TSX][ts] | Source files, syntax checks and which diagnostic wins |
-| [JavaScript and JSX][js] | JavaScript mode in the TypeScript parser and selected early errors |
-| [CSS][css] | Stylesheet parsing and reconstruction of the original bytes from the tree |
-| [PHP][php] | An initial grammar for mixed HTML and `echo` statements, plus scanner operations |
-| [Rust 2024][rs] | Lexical rules and an initial grammar for `fn main() {}` |
+| Language | Guardrails | What the parser proofs cover |
+| --- | --- | --- |
+| [Python][file] | [CLI](#getting-started) | Tokenization, parsing and module syntax checks |
+| [TypeScript and TSX][ts] | In progress | Source files, syntax checks and diagnostic priority |
+| [JavaScript and JSX][js] | In progress | JavaScript parsing and selected early errors |
+| [CSS][css] | In progress | Stylesheet parsing and reconstruction of the original bytes |
+| [PHP][php] | In progress | An initial grammar for HTML and `echo`, plus scanner operations |
+| [Rust 2024][rs] | In progress | Lexical rules and an initial grammar for `fn main() {}` |
 
 ## Tech Stack
 
@@ -138,6 +200,9 @@ test compatibility with those compilers. The [Python lint rules][rules] have the
 The [Rust workspace](Cargo.toml) declares MIT. The [Python grammar][psf],
 [Ruff fixtures][ruff] and [Unicode data][unicode] carry their own notices.
 
+[demo]: crates/seedbed_rules/resources/structure/import-contracts/bad__4/
+[imports]: crates/seedbed_rules/resources/structure/import-contracts/bad__4.txt
+[config]: AGENTS.md#config
 [message]: crates/seedbed_python/resources/ast/simple/assert_stmt__2.py
 [tuple]: crates/seedbed_python/resources/ast/simple/assert_stmt__3.py
 [grammar]: lean/Spec/Grammar.lean#L304-L305
@@ -155,3 +220,5 @@ The [Rust workspace](Cargo.toml) declares MIT. The [Python grammar][psf],
 [psf]: crates/seedbed_python/grammar/LICENSE
 [ruff]: crates/seedbed_rules/resources/ruff/LICENSE
 [unicode]: tools/unicode/LICENSE
+[bench]: rattle/python/README.md#five-python-projects
+[results]: https://github.com/vtemian/seedbed/pull/14
