@@ -14,5 +14,9 @@ verified = true
 name = "php_names"
 test = true
 
+[[example]]
+name = "php_punct"
+test = true
+
 [lints]
 workspace = true

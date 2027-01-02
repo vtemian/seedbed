@@ -31,6 +31,7 @@
 | Lookahead trivia | [Sequences of whitespace and terminated comments](../lean/Spec/PHP/Full/Gap.lean) | `lookahead::advance` | Positive piece length, exact transitions, recognition in both directions and exclusion after all states fail | 260,116 raw ampersand probes and 196,208 successful parse comparisons |
 | Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
+| Script punctuation | [Fixed spellings and single ampersand resolution](../lean/Spec/PHP/Full/Punctuation.lean) | [Reader](../crates/seedbed_php/src/punctuation.rs) | [Table contents, longest spelling, misses and progress](../lean/Proofs/PHP/Punctuation.lean) | 8,793 punctuation probes, 450 competitors and 63 parsed fixture spans |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -194,6 +195,51 @@ Spark job `php-aebc56-ctx02`, Rust and Lean matched 374,971 raw tokens
 across ten groups. PHP preserved the token arrays for the 263,367
 accepted inputs. Job `php-aebc56-ctxneg` caught a duplicate replacing
 a nullsafe property case and a one-byte error in an absolute name end.
+
+`make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
+the attribute prefix and each two-byte prefix of a three-byte operator.
+Each stem ends at EOF or precedes each of the 256 bytes. Two-byte stems
+already occur as a one-byte stem with a following byte. Counting each
+input once, Spark job `php-aebc56-pdneg` matched 8,793 raw punctuation
+tokens in Rust and Lean. Eight short punctuation fragments parsed.
+Another 450 inputs start with a comment, close tag, variable or floating
+literal. The drivers check those kinds and ends separately. The ten
+dot-digit cases use a test-only pattern. Number scanning remains open.
+The scanner must dispatch those cases before falling back to fixed
+punctuation. Resolve `&` only after excluding `&&` and `&=`.
+
+Ten longer probes distinguish `(int)` from `(` and heredoc and nowdoc
+headers from `<<`. The comparison executable uses the source bytes to
+choose the longer token. Lean checks the raw PHP result and parse flag
+alongside the shorter token returned by the fixed vocabulary. The cases
+include a newline inside a cast, a longer name, three forms of quoting,
+an invalid label, a truncated header and mismatched quotes. These
+competition checks live in the driver. Production cast and heredoc
+scanning and the full dispatch proof remain open.
+
+The [fixture](../crates/seedbed_php/resources/punctuation.php) parses
+with identical raw and `TOKEN_PARSE` arrays. PHP emits the first span of
+each spelling and kind, including both `&` classifications and both
+spellings of kind 371. Rust checks absolute and relative ends. Lean checks
+the original bytes, span order and all 63 combinations exactly once.
+The same Spark job detected switched parse flags, repeated short and
+fixture cases, a moved start, a wrong kind, truncation and extra input.
+
+The 36 longer spellings have 29 distinct two-byte prefixes. Spark job
+`php-aebc56-opstudy` found that `(first * 64 + second) % 74` places them
+in distinct slots. [The table proof](../lean/Spec/PHP/Full/PunctuationTable.lean)
+requires both directions. Every nonzero result in a slot must be in the
+vocabulary and every longer spelling must reach its designated result.
+Checking both input bytes rules out false hits on other keys. For any table
+meeting these conditions, selection agrees with trying lengths three and
+two in order. A miss leaves just the one-byte lookup.
+
+`make php-generate` derives the tables from the pinned grammar symbols,
+adding the `<>` alias and a temporary byte code for `&`. Lean verifies
+the actual translated arrays against the independent vocabulary and proves
+the Rust result for every input and offset. Rust tests visit every byte,
+every two-byte key, all 256 extensions of each three-byte operator prefix
+and collisions with both bytes of the `?->` prefix.
 
 Rust takes the byte offset immediately after a single `&`. Every eligible
 suffix gives kind 409 with the same token end. This permits an early
@@ -487,6 +533,25 @@ The unchanged scan binary varied from 1113.2 to 466.5 MiB/s on mixed input
 between sessions. Runs were single-threaded without CPU affinity on the shared
 ARM64 host. These observations cannot isolate the cost of tree construction.
 Project throughput and retained memory on real files remain unmeasured.
+
+## Punctuation measurement
+
+Spark jobs `php-aebc56-pdprep` and `php-aebc56-pdbench` used rustc 1.96.0
+on shared Linux ARM64 with optimization level 3, fat LTO and one codegen
+unit. The single-threaded timing ran in the exclusive lane without CPU
+affinity. After checking all 63 answers and warming up, `read_punctuation`
+at `a4099acc` took 5.70 ns per call on the 449-byte fixture. This is the
+median of nine samples, each traversing the 63 known offsets 32,768 times.
+Peak process RSS was 1,496 KiB. The reader borrows the input. This measures
+repeated lookup on a small file and excludes locating token starts.
+
+The existing initial scanner still uses its own rules. On 40,000 copies of
+`A<?php echo 1 + 2 * 3; ?>B` it returned 640,001 tokens from 1,040,000 bytes.
+Each run measured nine samples of four scans including destruction after
+warmup. In forward order the median was 2.121 ms at `425e91be` and 1.263 ms
+at `a4099acc`. In reverse order it was 1.325 ms at `a4099acc` and 1.204 ms
+at `425e91be`. Peak process RSS ranged from 12,504 to 12,516 KiB. The
+timings do not show a consistent change.
 
 ## Reference inputs
 
