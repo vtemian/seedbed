@@ -1070,7 +1070,7 @@ pub parser-declaration-enumeration-returns-clause-compiler :
     needs.parser-declaration-enumeration-returns-clause-compiler-goal
 parser-declaration-enumeration-returns-clause-compiler known =
     let d = parser-declaration-enumeration-returns-clause-derivation known in
-    λ _. enum-fields.derive d.0 (links.supply (links.EnumCalls d.0) d.1)
+    λ _. enum-fields.derive d.0 (links.supply _ d.1)
 
 pub parser-declaration-class_member-returns-then-eat-clause-compiler :
     needs.parser-declaration-class_member-returns-then-eat-clause-compiler-goal

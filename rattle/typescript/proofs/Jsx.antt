@@ -64,13 +64,13 @@ pub parser-context-jsx_expression-returns-then-at-clause-compiler :
     needs.parser-context-jsx_expression-returns-then-at-clause-compiler-goal
 parser-context-jsx_expression-returns-then-at-clause-compiler known = λ _.
     let d = parser-context-jsx_expression-returns-then-at-clause-derivation known in
-    containers.derive d.0 (links.supply (links.ContainerCalls d.0) d.1)
+    containers.derive d.0 (links.supply _ d.1)
 
 pub parser-context-jsx_expression-returns-clause-compiler :
     needs.parser-context-jsx_expression-returns-clause-compiler-goal
 parser-context-jsx_expression-returns-clause-compiler known = λ _.
     let d = parser-context-jsx_expression-returns-clause-derivation known in
-    containers.derive d.0 (links.supply (links.ContainerCalls d.0) d.1)
+    containers.derive d.0 (links.supply _ d.1)
 
 pub parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation :
     needs.parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation-goal
@@ -587,14 +587,14 @@ pub parser-context-attributes-returns-clause-compiler :
     needs.parser-context-attributes-returns-clause-compiler-goal
 parser-context-attributes-returns-clause-compiler known = λ _.
     let d = parser-context-attributes-returns-clause-derivation known in
-    let next = links.supply (links.JsxListCalls d.0) d.1 in
+    let next = links.supply _ d.1 in
     lists.attributes d.0 next (λ x y h. elements.derive (next (links.jsx-element x y (Ok tt)) h))
 
 pub parser-context-children-returns-then-byte_at-eq47-clause-compiler :
     needs.parser-context-children-returns-then-byte_at-eq47-clause-compiler-goal
 parser-context-children-returns-then-byte_at-eq47-clause-compiler known = λ _.
     let d = parser-context-children-returns-then-byte_at-eq47-clause-derivation known in
-    let next = links.supply (links.ChildrenCalls d.0) d.1 in
+    let next = links.supply _ d.1 in
     lists.children d.0 next (λ x y h. elements.derive (next (links.jsx-element x y (Ok tt)) h))
 
 pub parser-context-parse_jsx-returns-then-eat-clause-compiler :

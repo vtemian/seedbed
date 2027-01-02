@@ -151,7 +151,7 @@ pub parser-types-parse_attributes-returns-clause-compiler :
     needs.parser-types-parse_attributes-returns-clause-compiler-goal
 parser-types-parse_attributes-returns-clause-compiler known =
     let d = parser-types-parse_attributes-returns-clause-derivation known in
-    sources.import-options d.0 (links.supply (links.OptionsCalls d.0) d.1)
+    sources.import-options d.0 (links.supply _ d.1)
 
 pub parser-types-entity_name-returns-in_err-entity_head-clause-derivation :
     needs.parser-types-entity_name-returns-in_err-entity_head-clause-derivation-goal
@@ -386,7 +386,7 @@ pub parser-types-parse_infer-returns-clause-compiler :
     needs.parser-types-parse_infer-returns-clause-compiler-goal
 parser-types-parse_infer-returns-clause-compiler known = λ _.
     let d = parser-types-parse_infer-returns-clause-derivation known in
-    schema.infer d.0 (links.supply (links.InferCalls d.0) d.1)
+    schema.infer d.0 (links.supply _ d.1)
 
 pub parser-types-parse_operand-returns-in_err-enter-clause-derivation :
     needs.parser-types-parse_operand-returns-in_err-enter-clause-derivation-goal
@@ -743,13 +743,13 @@ pub parser-statement-parse_module_source-returns-then-not-matches-clause-fields 
     needs.parser-statement-parse_module_source-returns-then-not-matches-clause-fields-goal
 parser-statement-parse_module_source-returns-then-not-matches-clause-fields known =
     let d = parser-statement-parse_module_source-returns-then-not-matches-clause-derivation known in
-    sources.success d.0 (links.supply (links.SourceCalls d.0) d.1)
+    sources.success d.0 (links.supply _ d.1)
 
 pub parser-statement-parse_module_source-returns-clause-fields :
     needs.parser-statement-parse_module_source-returns-clause-fields-goal
 parser-statement-parse_module_source-returns-clause-fields known =
     let d = parser-statement-parse_module_source-returns-clause-derivation known in
-    sources.success d.0 (links.supply (links.SourceCalls d.0) d.1)
+    sources.success d.0 (links.supply _ d.1)
 
 pub parser-statement-parse_alias-prove :
     needs.parser-statement-parse_alias-prove-goal
@@ -1233,19 +1233,19 @@ pub parser-types-infer_bound-returns-then-not-eat-clause-compiler :
     needs.parser-types-infer_bound-returns-then-not-eat-clause-compiler-goal
 parser-types-infer_bound-returns-then-not-eat-clause-compiler known =
     let d = parser-types-infer_bound-returns-then-not-eat-clause-derivation known in
-    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-test.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-in_err-type_expression-clause-compiler :
     needs.parser-types-infer_bound-returns-in_err-type_expression-clause-compiler-goal
 parser-types-infer_bound-returns-in_err-type_expression-clause-compiler known =
     let d = parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known in
-    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-test.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-clause-compiler :
     needs.parser-types-infer_bound-returns-clause-compiler-goal
 parser-types-infer_bound-returns-clause-compiler known =
     let d = parser-types-infer_bound-returns-clause-derivation known in
-    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-test.result (d.0, links.supply _ d.1)
 
 pub parser-types-parse_union-returns-in_err-parse_intersection-clause-choice :
     needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-choice-goal
@@ -1436,19 +1436,19 @@ pub parser-types-parse_infer-returns-in_err-entity_head-clause-choice :
     needs.parser-types-parse_infer-returns-in_err-entity_head-clause-choice-goal
 parser-types-parse_infer-returns-in_err-entity_head-clause-choice known =
     let d = parser-types-parse_infer-returns-in_err-entity_head-clause-derivation known in
-    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+    infer-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_infer-returns-in_err-infer_bound-clause-choice :
     needs.parser-types-parse_infer-returns-in_err-infer_bound-clause-choice-goal
 parser-types-parse_infer-returns-in_err-infer_bound-clause-choice known =
     let d = parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation known in
-    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+    infer-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_infer-returns-clause-choice :
     needs.parser-types-parse_infer-returns-clause-choice-goal
 parser-types-parse_infer-returns-clause-choice known =
     let d = parser-types-parse_infer-returns-clause-derivation known in
-    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+    infer-result.result (grind) (d.0, links.supply _ d.1)
 
 pub parser-types-parse_infer-returns-in_err-entity_head-clause-grammar :
     needs.parser-types-parse_infer-returns-in_err-entity_head-clause-grammar-goal
@@ -1469,19 +1469,19 @@ pub parser-types-infer_bound-returns-then-not-eat-clause-choice :
     needs.parser-types-infer_bound-returns-then-not-eat-clause-choice-goal
 parser-types-infer_bound-returns-then-not-eat-clause-choice known =
     let d = parser-types-infer_bound-returns-then-not-eat-clause-derivation known in
-    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-bound.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-in_err-type_expression-clause-choice :
     needs.parser-types-infer_bound-returns-in_err-type_expression-clause-choice-goal
 parser-types-infer_bound-returns-in_err-type_expression-clause-choice known =
     let d = parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known in
-    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-bound.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-clause-choice :
     needs.parser-types-infer_bound-returns-clause-choice-goal
 parser-types-infer_bound-returns-clause-choice known =
     let d = parser-types-infer_bound-returns-clause-derivation known in
-    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+    infer-bound.result (d.0, links.supply _ d.1)
 
 pub parser-types-infer_bound-returns-then-not-eat-clause-grammar :
     needs.parser-types-infer_bound-returns-then-not-eat-clause-grammar-goal

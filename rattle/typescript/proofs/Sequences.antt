@@ -3,6 +3,7 @@ mod Sequences {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Expressions 256 as rule
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.ItemRules use GroupCalls
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.SequenceProof as sequence
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
@@ -155,7 +156,7 @@ pub parser-expression-grouped-returns-clause-fields :
     needs.parser-expression-grouped-returns-clause-fields-goal
 parser-expression-grouped-returns-clause-fields known = λ ok.
     let d = rw ok at (parser-expression-grouped-returns-clause-derivation known) in
-    group-fields.derive d.0 (links.supply (links.GroupCalls d.0) d.1)
+    group-fields.derive d.0 (links.supply (GroupCalls 256 d.0) d.1)
 
 use Rattle.seedbed_typescript.specs.PrimaryAgreement 256 as primary
 
