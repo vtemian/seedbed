@@ -1114,6 +1114,25 @@ class ImplementationLinks(unittest.TestCase):
         for label, slot in (("touched", 1), ("model", 2)):
             body = goal_body(f"mark_list-returns-clause-{label}")
             self.assertIn(f"known.loop-offset.invariant.{slot}", body)
+        args = "now.source.now now.arena.now now.args.marks.old now.index now.marks.old"
+        self.assertIn(f"pattern_scan.Walk {args} ×\n      WalkScanAt {args};", invariants)
+        self.assertIn("ensures scanned { pattern_scan.Pass source.now arena.now marks.old marks.new result }", source)
+        init = goal_body("scan_marked-loop-index-init")
+        self.assertIn("pattern_scan.begin", init)
+        self.assertIn("begin_scan_marks", init)
+        more = goal_body("scan_marked-loop-index-preserved")
+        native, linked = more.split("more_scan_marks known.args.source.now")
+        self.assertIn("pattern_scan.more", native)
+        self.assertIn("pattern_scan.skip", native)
+        self.assertIn("known.loop-index.invariant.2", native)
+        self.assertIn("way.visit_marked.ensures.visited", native)
+        self.assertIn("skip_scan_marks", linked)
+        self.assertEqual(2, linked.count("known.loop-index.invariant.3"))
+        self.assertIn("way.visit_marked.ensures.model", linked)
+        for branch in ("-in_err-visit_marked", ""):
+            for label, slot in (("scanned", 2), ("model", 3)):
+                body = goal_body(f"scan_marked-returns{branch}-clause-{label}")
+                self.assertIn(f"known.loop-index.invariant.{slot}", body)
         for goal in ("mark_statement-returns-clause-model", "visit_kind-returns-in-Pattern-clause-model",
                      "scan_marked-returns-in_err-visit_marked-clause-model", "grow_marks-loop-changed-preserved",
                      "has_pattern-returns-in-Pattern-clause-model",

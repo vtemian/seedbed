@@ -29,6 +29,7 @@ use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
+use Rattle.seedbed_python.specs.PatternScan as pattern_scan
 use Rattle.seedbed_python.specs.NodeMarks as node_marks
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
@@ -278,7 +279,8 @@ check-count_marked = record {
 
 abbrev pub check-scan_marked {𝓁} : parser_frames.check-scan_marked-given {𝓁, _}
 check-scan_marked = record {
-  loop-index = λ now. now.index ≤ length now.marks.old × Keeps now.args.marks.old now.marks.old;
+  loop-index = λ now. now.index ≤ length now.marks.old × Keeps now.args.marks.old now.marks.old ×
+      pattern_scan.Walk now.source.now now.arena.now now.args.marks.old now.index now.marks.old;
   loop-index-measure = λ now. now.index;
 }
 

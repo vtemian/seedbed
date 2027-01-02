@@ -26,6 +26,8 @@ use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
 use Rattle.seedbed_python.specs.ArenaScan as arena_scan
 use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
+use Rattle.seedbed_python.specs.PatternScan as pattern_scan
+use Rattle.seedbed_python.specs.PatternVisit as pattern_visit
 use Rattle.seedbed_python.specs.NodeMarks as node_marks
 use Rattle.seedbed_python.specs.MarkChildren as mark_children
 use Rattle.seedbed_python.specs.FutureSpelling as future_spelling
@@ -191,6 +193,8 @@ from Rattle.seedbed_python.crate.needs use
     check-visit_marked-returns-clause-visited-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
+    check-scan_marked-loop-index-init-goal, check-scan_marked-loop-index-preserved-goal,
+    check-scan_marked-returns-in_err-visit_marked-clause-scanned-goal, check-scan_marked-returns-clause-scanned-goal,
     check-scan_marked-returns-clause-grows-goal,
     parser-memo_put-returns-goal, parser-memo_put-returns-clause-frame-goal,
     parser-parse_tracked-returns-clause-span-goal,
@@ -663,6 +667,55 @@ check-count_marked-loop-index-init known = grind
 pub check-count_marked-loop-index-preserved {𝓁} : check-count_marked-loop-index-preserved-goal {𝓁}
 unfolding marked
 check-count_marked-loop-index-preserved known = grind with_elements
+
+pub check-scan_marked-loop-index-init {𝓁} : check-scan_marked-loop-index-init-goal {𝓁}
+check-scan_marked-loop-index-init known =
+    (grind default_tactic, grind default_tactic,
+     pattern_scan.begin known.args.source.now known.args.arena.now known.args.marks.old
+        known.len-index.result (grind default_tactic))
+
+pub check-scan_marked-loop-index-preserved {𝓁} : check-scan_marked-loop-index-preserved-goal {𝓁}
+check-scan_marked-loop-index-preserved known =
+    (grind default_tactic, grind default_tactic,
+     let s = known.args.source.now in
+     let a = known.args.arena.now in
+     let start = known.args.marks.old in
+     let n = known.loop-index.index in
+     let xs = known.loop-index.marks in
+     let walk = known.loop-index.invariant.2 in
+     let i = known.index.result in
+     elim known.if-marks.branch [
+       | inl way ↦ pattern_scan.more s a start n xs walk i (grind default_tactic)
+           (grind default_tactic) known.if-marks.marks
+           (subst (λ ys. pattern_visit.Visited s a i xs ys (Ok tt)) (grind default_tactic)
+             (subst (pattern_visit.Visited s a i xs way.borrow-visit_marked.new)
+                way.in_ok-visit_marked.is way.visit_marked.ensures.visited))
+       | inr way ↦ subst (pattern_scan.Walk s a start i) (grind default_tactic)
+           (pattern_scan.skip s a start n xs walk i (grind default_tactic) (grind default_tactic))
+     ])
+
+pub check-scan_marked-returns-in_err-visit_marked-clause-scanned {𝓁} :
+    check-scan_marked-returns-in_err-visit_marked-clause-scanned-goal {𝓁}
+check-scan_marked-returns-in_err-visit_marked-clause-scanned known =
+    let s = known.args.source.now in
+    let a = known.args.arena.now in
+    let xs = known.loop-index.marks in
+    let i = known.index.result in
+    let e = known.in_err-visit_marked.field-0 in
+    pattern_scan.failed s a known.args.marks.old known.loop-index.index xs known.loop-index.invariant.2
+        i (grind default_tactic) (grind default_tactic) known.args.marks.new e
+        (subst (λ ys. pattern_visit.Visited s a i xs ys (Err e)) (grind default_tactic)
+          (subst (pattern_visit.Visited s a i xs known.borrow-visit_marked.new)
+             known.in_err-visit_marked.is known.visit_marked.ensures.visited))
+
+pub check-scan_marked-returns-clause-scanned {𝓁} : check-scan_marked-returns-clause-scanned-goal {𝓁}
+check-scan_marked-returns-clause-scanned known =
+    let s = known.args.source.now in
+    let a = known.args.arena.now in
+    let start = known.args.marks.old in
+    subst (λ ys. pattern_scan.Pass s a start ys (Ok tt)) (grind default_tactic)
+        (pattern_scan.done s a start known.loop-index.index known.loop-index.marks
+            known.loop-index.invariant.2 (grind default_tactic))
 
 pub check-scan_marked-returns-in_err-visit_marked-clause-grows {𝓁} :
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal {𝓁}

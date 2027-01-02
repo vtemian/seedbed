@@ -48,6 +48,7 @@ ghost { use Rattle.seedbed_python.specs.NodeMarks as node_marks };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.PatternKeys as pattern_keys };
 ghost { use Rattle.seedbed_python.specs.PatternNumber as pattern_number };
+ghost { use Rattle.seedbed_python.specs.PatternScan as pattern_scan };
 ghost { use Rattle.seedbed_python.specs.PatternVisit as visit };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.TreeViews as tree_views };
@@ -1992,6 +1993,7 @@ fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Pa
     ensures keeps { reach.Keeps marks.old marks.new }
     ensures grows { reach.tally marks.old ≤ reach.tally marks.new }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures scanned { pattern_scan.Pass source.now arena.now marks.old marks.new result }
 {
     let mut index = marks.len();
     while index > 0 {

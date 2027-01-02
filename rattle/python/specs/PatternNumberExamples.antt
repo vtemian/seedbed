@@ -2,6 +2,7 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.PatternKeys as keys
 use Rattle.seedbed_python.specs.PatternVisit as visit
+use Rattle.seedbed_python.specs.PatternScan as pass
 use Rattle.seedbed_python.specs.NodeMarks as marks
 use Rattle.seedbed_python.specs.ArenaScan as scan
 from Rattle.seedbed_python.specs.ArenaInversion use Paired
@@ -16,7 +17,7 @@ from Rattle.seedbed_python.specs.AstMeaning use Means
 from Rattle.seedbed_python.specs.PatternNumber use
     imaginary, number, real, result, correct, complete, sum_bad
 from Rattle.seedbed_python.specs.Keywords use codes
-from RattleGenerated.Prelude use List, Some, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
+from RattleGenerated.Prelude use List, Bool, Some, None, Ok, Err, true, false, ℕ, refl, ◌≡◌, inl, inr
 from std.List use [], ◌∷◌, any, ◌++◌
 from native.List use drop, get_elem?
 from std.Path use sym
@@ -206,3 +207,48 @@ pub subpatterns :
     visit.patterns cases (rt.tree-Pattern.MatchOr children) ≡ [ key 4 ] ×
     visit.patterns cases (rt.tree-Pattern.MatchSequence children) ≡ [ key 4 ]
 subpatterns = (refl, refl, refl, refl, refl)
+
+abbrev to : ℕ → Raw
+to i = pat (rt.tree-Pattern.MatchAs (Some (key i)) None)
+
+abbrev forward : Tree
+forward = record cases {
+    nodes = (sample 6).nodes ++ [ to 6, pat mapping, pat (rt.tree-Pattern.MatchValue (key 3)) ];
+    root = key 4
+}
+
+abbrev at_four : List Bool
+at_four = [ false, false, false, false, true, false, false ]
+
+abbrev with_six : List Bool
+with_six = [ false, false, false, false, true, false, true ]
+
+pub deferred :
+    pass.Pass source forward at_four with_six (Ok tt) ×
+    pass.Pass source forward with_six with_six (Err (InvalidSyntax 2))
+unfolding pass.Scan
+deferred =
+    let added = marks.one at_four (key 6) with_six (λ _. refl) (grind) in
+    let tail : pass.Scan source forward 4 with_six with_six (Ok tt) =
+        inl (refl, inl (refl, inl (refl, inl (refl, (refl, refl))))) in
+    (inl (refl, inl (refl, inr (refl, inr (with_six, (added, refl), tail)))),
+     inr (refl, inl (InvalidSyntax 2, (marks.same with_six, refl), refl)))
+
+abbrev backward : Tree
+backward = record cases {
+    nodes = (sample 6).nodes ++ [ pat (rt.tree-Pattern.MatchStar None), pat mapping, to 5 ];
+    root = key 6
+}
+
+pub immediate :
+    let xs = [ false, false, false, false, false, false, true ] in
+    let ys = [ false, false, false, false, true, true, true ] in
+    pass.Pass source backward xs ys (Err (InvalidSyntax 2))
+unfolding pass.Scan scan.scan
+immediate =
+    let xs = [ false, false, false, false, false, false, true ] in
+    let mid = [ false, false, false, false, false, true, true ] in
+    let ys = [ false, false, false, false, true, true, true ] in
+    let first = marks.one xs (key 5) mid (λ _. refl) (grind) in
+    let second = marks.one mid (key 4) ys (λ _. refl) (grind) in
+    inr (refl, inr (mid, (first, refl), inr (refl, inl (InvalidSyntax 2, (second, refl), refl))))
