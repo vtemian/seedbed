@@ -27,6 +27,7 @@ TypeScript coverage alone does not close it.
 | Strict bindings, direct writes and `with` | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Both source types, all four suffixes, TS/TSX and test262 |
 | Identifier and private field deletion | `Checks.delete_grouping`, `Full.OperatorCheck.deletePrivate` | `strict_names::strict_delete`, `operator::deletion` | `strict_delete_spec`, `deletion_spec`, `javascript_read_spec` | Lean and Rust for grouping, UTF-8, JSX, final and intermediate accesses, test262 |
 | Private identifier placement | `Checks.private_exact` | `checked::private_names` | `private_names_spec`, `javascript_read_spec` | Eighteen Lean examples, Rust tests for all four suffixes, TS and TSX preservation, test262 |
+| Private name visibility | `PrivateScope.valid_iff`, `declared_iff`, `clean` | Open | Open | Lean examples for forward references, nested classes, JSX, escapes and invalid positions |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -309,8 +310,24 @@ The [examples](../lean/Spec/TypeScript/JavaScript/PrivateExamples.lean)
 distinguish an object literal key from a computed key containing `#x in o`.
 In `({#constructor:1})` the two candidate ranges start at the same byte,
 so priority 39 wins over 63. In `o.#x;class C{#constructor;}` the earlier
-access wins at priority 40. Binding lookup across nested classes, duplicate
-declarations, `super.#x` and bare private identifiers in `for…in` remain open.
+access wins at priority 40.
+
+## Private name visibility
+
+[PrivateScope.lean](../lean/Spec/TypeScript/JavaScript/PrivateScope.lean)
+specifies [private name visibility](https://tc39.es/ecma262/2026/#sec-static-semantics-allprivateidentifiersvalid)
+on the raw file tree. Each enclosing class body contributes the decoded names
+of all its private fields, methods and accessors, including later members.
+Entering a nested function preserves those names. A class's `extends`
+expression can see names from an outer class. Its own body contributes
+names only on paths through the class's member list.
+
+`declared_iff` relates the search over ancestors and members to membership
+in the combined list of names. `valid_iff` distinguishes a declaration from
+a reference requiring a matching name. The [examples](../lean/Spec/TypeScript/JavaScript/ScopeExamples.lean)
+include a direct `super.#x` access, an access through `super.x.#x` and a bare
+private identifier in `for…in`. The scope check is independent of the
+checked entry for now. Rust integration and duplicate declarations remain open.
 
 ## Control flow and diagnostic order
 
