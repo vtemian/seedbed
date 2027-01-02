@@ -33,4 +33,6 @@ pub use token::{LexError, LexIssue, Token, TokenKind, pack_token, token_span};
 pub use trivia::{scan_trivia, trivia_end};
 pub use unicode::{xid_continue, xid_start};
 pub use whitespace::whitespace_end;
-pub use word::{ascii_word_end, identifier_or_keyword_end, raw_identifier};
+pub use word::{
+    LifetimeError, ascii_word_end, identifier_or_keyword_end, raw_identifier, raw_lifetime,
+};

@@ -2234,4 +2234,38 @@ def word.raw_identifier
           then ok (core.result.Result.Err stop)
           else ok (core.result.Result.Ok (some stop))
 
+/-- [seedbed_rust::word::raw_lifetime]:
+    Source: 'crates/seedbed_rust/src/word.rs', lines 99:0-117:1
+    Visibility: public -/
+def word.raw_lifetime
+  (src : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) word.LifetimeError)
+  := do
+  let o ← block.after_pair src pos 39#u8 114#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some hash =>
+    let o1 ← line.after_byte src hash 35#u8
+    match o1 with
+    | none => ok (core.result.Result.Ok none)
+    | some start =>
+      let stop ← word.identifier_or_keyword_end src start
+      if stop = start
+      then ok (core.result.Result.Err (word.LifetimeError.UnknownPrefix hash))
+      else
+        let o2 ← line.after_byte src stop 39#u8
+        match o2 with
+        | none =>
+          let s ←
+            core.slice.index.Slice.index
+              (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) src
+              { start, «end» := stop }
+          let b ← word.reserved_raw_name s
+          if b
+          then
+            ok (core.result.Result.Err (word.LifetimeError.ReservedRaw stop))
+          else ok (core.result.Result.Ok (some stop))
+        | some «end» =>
+          ok (core.result.Result.Err (word.LifetimeError.QuotedRaw «end»))
+
 end seedbed_rust
