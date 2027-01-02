@@ -15,6 +15,10 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Type selector binding and errors | `advanceSelector` | `advance_selector` | `advance_selector_spec`, `advanceSelector_origin`, `advanceSelector_unknown` | Escaped and unbound prefixes, multi-byte ranges, comment gaps, wildcard names and adjacent bars |
 | Fixed pseudo forms and subjects | `pseudoForm`, `follow`, `pseudoStep` | `pseudo_step` | `pseudo_step_spec`, `pseudoStep_realOnly` | Legacy names, functional forms, real-only arguments, user actions, logical combinations and sub-pseudo-elements |
 | Pseudo token and context | `tokenRole`, `readPseudo` | `read_pseudo` | `read_pseudo_spec`, `readPseudo_nested`, `readPseudo_error` | Escaped names, WebKit compatibility, long suffixes, colon counts, nested `:has()` and diagnostic ranges |
+| Direction, language and highlight arguments | `reservedName`, `argumentStep`, `argumentComplete` | `argument_step`, `argument_complete` | `reservedName_iff`, `invalid_absorbs`, `argument_step_spec`, `argument_complete_spec` | Empty lists, commas, wildcards, strings, escaped identifiers and reserved names |
+| An+B name and unit | `nTerm`, `digitTail` | `n_term`, `digit_tail` | `digitTail_step`, `nTerm_eq`, `digit_tail_loop_spec`, `n_term_spec` | Escaped letters, hyphens and digits, 4,096 digits, non-ASCII digits, malformed bytes and truncated spans |
+| An+B tokens | `anbName`, `anbNumber`, `anbToken` | `anb_token` | `anb_token_spec` | Signs, integer flags, exponents, coefficients, escapes, parity, filter keywords and trivia |
+| An+B formulas | `Anb.shift`, `anbStep`, `anbComplete` | `anb_step`, `anb_complete` | `anb_filter_iff`, `anb_step_spec`, `anb_complete_spec` | Optional signs, attached and separate offsets, whitespace, comments, incomplete formulas and filter permission |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -103,9 +107,48 @@ The caller supplies the subject and two independent flags. Inside
 `inside_has` to reject another `:has()`. Propagate both flags through
 nested functions.
 
+Fold `argument_step` over the tokens inside the parentheses, then call
+`argument_complete`. Start in `Direction` for `:dir()`, `Language` for
+`:lang()` or `Highlight` for `::highlight()`. Whitespace and comments
+preserve the current state. An invalid step stays invalid.
+
+The [language rules](https://www.w3.org/TR/2026/WD-selectors-4-20260122/#linguistic-pseudos)
+allow any single identifier for direction and require one or more
+comma-separated identifiers or strings for language. A bare `*` fails
+where `"*"` or `\*` succeeds. A highlight takes one
+[custom identifier](https://www.w3.org/TR/css-values-4/#custom-idents).
+Exclude `default` and the [Cascade Level 5 keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords)
+`initial`, `inherit`, `unset`, `revert` and `revert-layer` after escape
+decoding and ASCII case folding.
+
+Pass `n_term` the byte span of an identifier starting at the `n` or the
+unit of a dimension. Exclude the coefficient and any leading sign.
+The three results distinguish `n`, `n-` and `n-` followed by one or more
+digits. Every other spelling returns `None`. Lean decodes the suffix to
+a list. Rust checks one decoded point at a time without allocating or
+converting the digits to a machine integer. Only ASCII digits count.
+
+`anb_token` classifies one token from the source. It reads a raw sign
+and digits to distinguish integer tokens from decimals and exponents.
+`Bare` covers the three identifier forms above. `Scaled` covers a leading
+minus in the identifier or an integer coefficient in a dimension.
+The distinction matters after a separate leading plus. A comment can
+intervene before a bare term. Whitespace there is an error.
+
+Start `anb_step` in `CssAnb::Start` and supply the original tokens
+inside the parentheses. Check completion before the closing boundary.
+Set `allow_filter` for `:nth-child()` and `:nth-last-child()`. Clear it
+for `:nth-of-type()` and `:nth-last-of-type()`. Both `AfterN` and `Done`
+pass `anb_complete`. Only `AfterN` allows an optional offset. For example,
+`2n - 3` and `2n- 3` both require a signless integer at the end.
+Stop at `Invalid` or `Filter`. The latter consumes the identifier `of`
+and requires a separate nonempty selector list that excludes
+pseudo-elements. The formula checker leaves that list to its caller.
+
 ## Open
 
 Enclosing selector productions remain open. These include compound,
 pseudo-compound, complex and relative selectors and their lists.
 The enclosing validator still needs context propagation, nesting
-restrictions, functional arguments, list recovery and whole-input validation.
+restrictions, selector-list arguments including `of` filters, list
+recovery and whole-input validation.

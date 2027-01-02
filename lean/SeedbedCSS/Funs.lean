@@ -2715,6 +2715,890 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::selectors::anb::{impl core::clone::Clone for seedbed_css::selectors::anb::CssAnb}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:9-4:14
+    Visibility: public -/
+def selectors.anb.CssAnb.Insts.CoreCloneClone.clone
+  (self : selectors.anb.CssAnb) : Result selectors.anb.CssAnb := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::clone::Clone for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:9-4:14 -/
+@[reducible]
+def selectors.anb.CssAnb.Insts.CoreCloneClone : core.clone.Clone
+  selectors.anb.CssAnb := {
+  clone := selectors.anb.CssAnb.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::marker::Copy for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:16-4:20 -/
+@[reducible]
+def selectors.anb.CssAnb.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.anb.CssAnb := {
+  cloneInst := selectors.anb.CssAnb.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::anb::{impl core::cmp::PartialEq<seedbed_css::selectors::anb::CssAnb> for seedbed_css::selectors::anb::CssAnb}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb.eq
+  (self : selectors.anb.CssAnb) (other : selectors.anb.CssAnb) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::cmp::PartialEq<seedbed_css::selectors::anb::CssAnb> for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:22-4:31 -/
+@[reducible]
+impl_def selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb : core.cmp.PartialEq
+  selectors.anb.CssAnb selectors.anb.CssAnb := {
+  eq := selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.anb.CssAnb.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.anb.CssAnb := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::cmp::Eq for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.anb.CssAnb.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.anb.CssAnb := {
+  partialEqInst := selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.anb.CssAnb.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::anb::anb_complete]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 16:0-18:1
+    Visibility: public -/
+def selectors.anb.anb_complete
+  (state : selectors.anb.CssAnb) : Result Bool := do
+  match state with
+  | selectors.anb.CssAnb.Start => ok false
+  | selectors.anb.CssAnb.Plus => ok false
+  | selectors.anb.CssAnb.AfterN => ok true
+  | selectors.anb.CssAnb.Offset => ok false
+  | selectors.anb.CssAnb.Done => ok true
+  | selectors.anb.CssAnb.Filter => ok false
+  | selectors.anb.CssAnb.Invalid => ok false
+
+/-- [seedbed_css::selectors::anb::after_term]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 20:0-26:1 -/
+def selectors.anb.after_term
+  (term : selectors.n_term.CssNTerm) : Result selectors.anb.CssAnb := do
+  match term with
+  | selectors.n_term.CssNTerm.Plain => ok selectors.anb.CssAnb.AfterN
+  | selectors.n_term.CssNTerm.Dash => ok selectors.anb.CssAnb.Offset
+  | selectors.n_term.CssNTerm.DashDigits => ok selectors.anb.CssAnb.Done
+
+/-- [seedbed_css::selectors::anb::require]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 28:0-30:1 -/
+def selectors.anb.require
+  (condition : Bool) (next : selectors.anb.CssAnb) :
+  Result selectors.anb.CssAnb
+  := do
+  if condition
+  then ok next
+  else ok selectors.anb.CssAnb.Invalid
+
+/-- [seedbed_css::selectors::anb::shift]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 32:0-49:1 -/
+def selectors.anb.shift
+  (state : selectors.anb.CssAnb) (token : selectors.anb_token.CssAnbToken)
+  (allow_filter : Bool) :
+  Result selectors.anb.CssAnb
+  := do
+  let b ←
+    match state with
+    | selectors.anb.CssAnb.Start => ok false
+    | selectors.anb.CssAnb.Plus => ok false
+    | selectors.anb.CssAnb.AfterN => ok false
+    | selectors.anb.CssAnb.Offset => ok false
+    | selectors.anb.CssAnb.Done => ok false
+    | selectors.anb.CssAnb.Filter => ok true
+    | selectors.anb.CssAnb.Invalid => ok false
+  if b
+  then ok selectors.anb.CssAnb.Invalid
+  else
+    match token with
+    | selectors.anb_token.CssAnbToken.Skip => ok state
+    | selectors.anb_token.CssAnbToken.Space =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok false
+        | selectors.anb.CssAnb.Plus => ok true
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require (¬ b1) state
+    | selectors.anb_token.CssAnbToken.Plus =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      if b1
+      then ok selectors.anb.CssAnb.Plus
+      else
+        let b2 ←
+          match state with
+          | selectors.anb.CssAnb.Start => ok false
+          | selectors.anb.CssAnb.Plus => ok false
+          | selectors.anb.CssAnb.AfterN => ok true
+          | selectors.anb.CssAnb.Offset => ok false
+          | selectors.anb.CssAnb.Done => ok false
+          | selectors.anb.CssAnb.Filter => ok false
+          | selectors.anb.CssAnb.Invalid => ok false
+        selectors.anb.require b2 selectors.anb.CssAnb.Offset
+    | selectors.anb_token.CssAnbToken.Minus =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok false
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok true
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Offset
+    | selectors.anb_token.CssAnbToken.Unsigned =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok true
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Done
+    | selectors.anb_token.CssAnbToken.Signed =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok true
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Done
+    | selectors.anb_token.CssAnbToken.Parity =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Done
+    | selectors.anb_token.CssAnbToken.Filter =>
+      let b1 ←
+        if allow_filter
+        then selectors.anb.anb_complete state
+        else ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Filter
+    | selectors.anb_token.CssAnbToken.Bare n =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok true
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      let ca ← selectors.anb.after_term n
+      selectors.anb.require b1 ca
+    | selectors.anb_token.CssAnbToken.Scaled n =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      let ca ← selectors.anb.after_term n
+      selectors.anb.require b1 ca
+    | selectors.anb_token.CssAnbToken.Other => ok selectors.anb.CssAnb.Invalid
+
+/-- [seedbed_css::selectors::n_term::digit_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 12:4-19:1 -/
+@[rust_loop]
+def selectors.n_term.digit_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  if pos < stop
+  then
+    let o ← run.run_point source pos run.CssRun.Name
+    match o with
+    | none => ok false
+    | some s =>
+      let b ← run.digit s.value
+      if b
+      then selectors.n_term.digit_tail_loop source s.next stop
+      else ok false
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::selectors::n_term::digit_tail]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 11:0-19:1 -/
+@[reducible]
+def selectors.n_term.digit_tail
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  selectors.n_term.digit_tail_loop source pos stop
+
+/-- [seedbed_css::selectors::n_term::n_term]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 22:0-31:1
+    Visibility: public -/
+def selectors.n_term.n_term
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result (Option selectors.n_term.CssNTerm)
+  := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 110#u8 ]))
+  let b ← spelling.name_matches source start stop s
+  if b
+  then ok (some selectors.n_term.CssNTerm.Plain)
+  else
+    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 110#u8, 45#u8 ]))
+    let o ← spelling.name_prefix_end source start stop s1
+    match o with
+    | none => ok none
+    | some i =>
+      if i = stop
+      then ok (some selectors.n_term.CssNTerm.Dash)
+      else
+        let b1 ← selectors.n_term.digit_tail source i stop
+        if b1
+        then ok (some selectors.n_term.CssNTerm.DashDigits)
+        else ok none
+
+/-- [seedbed_css::selectors::anb_token::term]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 23:0-29:1 -/
+def selectors.anb_token.term
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) (bare : Bool)
+  :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let o ← selectors.n_term.n_term source start stop
+  match o with
+  | none => ok selectors.anb_token.CssAnbToken.Other
+  | some n =>
+    if bare
+    then ok (selectors.anb_token.CssAnbToken.Bare n)
+    else ok (selectors.anb_token.CssAnbToken.Scaled n)
+
+/-- [seedbed_css::selectors::anb_token::number]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 44:0-61:1 -/
+def selectors.anb_token.number
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (dimension : Bool) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let digits ← number.after_sign source start
+  let «end» ← run.run_end source digits run.CssRun.Digits
+  if «end» <= digits
+  then ok selectors.anb_token.CssAnbToken.Other
+  else
+    if dimension
+    then selectors.anb_token.term source «end» stop false
+    else
+      if «end» != stop
+      then ok selectors.anb_token.CssAnbToken.Other
+      else
+        if digits = start
+        then ok selectors.anb_token.CssAnbToken.Unsigned
+        else ok selectors.anb_token.CssAnbToken.Signed
+
+/-- [seedbed_css::selectors::anb_token::name]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 31:0-42:1 -/
+def selectors.anb_token.name
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 111#u8, 100#u8, 100#u8 ]))
+  let b ← spelling.name_matches source start stop s
+  if b
+  then ok selectors.anb_token.CssAnbToken.Parity
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 101#u8, 118#u8, 101#u8, 110#u8 ]))
+    let b1 ← spelling.name_matches source start stop s1
+    if b1
+    then ok selectors.anb_token.CssAnbToken.Parity
+    else
+      let s2 ← lift (Array.to_slice (Array.make 2#usize [ 111#u8, 102#u8 ]))
+      let b2 ← spelling.name_matches source start stop s2
+      if b2
+      then ok selectors.anb_token.CssAnbToken.Filter
+      else
+        let s3 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+        let o ← spelling.name_prefix_end source start stop s3
+        match o with
+        | none => selectors.anb_token.term source start stop true
+        | some i => selectors.anb_token.term source i stop false
+
+/-- [seedbed_css::selectors::anb_token::anb_token]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 64:0-85:1
+    Visibility: public -/
+def selectors.anb_token.anb_token
+  (source : Slice Std.U8) (t : token.Token) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let (ck, b) ←
+    match t.kind with
+    | token.CssKind.Bom => ok (token.CssKind.Bom, true)
+    | token.CssKind.Whitespace => ok (token.CssKind.Whitespace, false)
+    | token.CssKind.Comment => ok (token.CssKind.Comment, true)
+    | token.CssKind.Ident => ok (token.CssKind.Ident, false)
+    | token.CssKind.Function => ok (token.CssKind.Function, false)
+    | token.CssKind.AtKeyword => ok (token.CssKind.AtKeyword, false)
+    | token.CssKind.Hash => ok (token.CssKind.Hash, false)
+    | token.CssKind.IdHash => ok (token.CssKind.IdHash, false)
+    | token.CssKind.String => ok (token.CssKind.String, false)
+    | token.CssKind.BadString => ok (token.CssKind.BadString, false)
+    | token.CssKind.Url => ok (token.CssKind.Url, false)
+    | token.CssKind.BadUrl => ok (token.CssKind.BadUrl, false)
+    | token.CssKind.Delim => ok (token.CssKind.Delim, false)
+    | token.CssKind.Number => ok (token.CssKind.Number, false)
+    | token.CssKind.Percentage => ok (token.CssKind.Percentage, false)
+    | token.CssKind.Dimension => ok (token.CssKind.Dimension, false)
+    | token.CssKind.Cdo => ok (token.CssKind.Cdo, false)
+    | token.CssKind.Cdc => ok (token.CssKind.Cdc, false)
+    | token.CssKind.Colon => ok (token.CssKind.Colon, false)
+    | token.CssKind.Semicolon => ok (token.CssKind.Semicolon, false)
+    | token.CssKind.Comma => ok (token.CssKind.Comma, false)
+    | token.CssKind.OpenParen => ok (token.CssKind.OpenParen, false)
+    | token.CssKind.CloseParen => ok (token.CssKind.CloseParen, false)
+    | token.CssKind.OpenBracket => ok (token.CssKind.OpenBracket, false)
+    | token.CssKind.CloseBracket => ok (token.CssKind.CloseBracket, false)
+    | token.CssKind.OpenBrace => ok (token.CssKind.OpenBrace, false)
+    | token.CssKind.CloseBrace => ok (token.CssKind.CloseBrace, false)
+    | token.CssKind.Eof => ok (token.CssKind.Eof, false)
+  if b
+  then ok selectors.anb_token.CssAnbToken.Skip
+  else
+    let b1 ←
+      match ck with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok true
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok false
+    if b1
+    then ok selectors.anb_token.CssAnbToken.Space
+    else
+      let b2 ←
+        match ck with
+        | token.CssKind.Bom => ok false
+        | token.CssKind.Whitespace => ok false
+        | token.CssKind.Comment => ok false
+        | token.CssKind.Ident => ok true
+        | token.CssKind.Function => ok false
+        | token.CssKind.AtKeyword => ok false
+        | token.CssKind.Hash => ok false
+        | token.CssKind.IdHash => ok false
+        | token.CssKind.String => ok false
+        | token.CssKind.BadString => ok false
+        | token.CssKind.Url => ok false
+        | token.CssKind.BadUrl => ok false
+        | token.CssKind.Delim => ok false
+        | token.CssKind.Number => ok false
+        | token.CssKind.Percentage => ok false
+        | token.CssKind.Dimension => ok false
+        | token.CssKind.Cdo => ok false
+        | token.CssKind.Cdc => ok false
+        | token.CssKind.Colon => ok false
+        | token.CssKind.Semicolon => ok false
+        | token.CssKind.Comma => ok false
+        | token.CssKind.OpenParen => ok false
+        | token.CssKind.CloseParen => ok false
+        | token.CssKind.OpenBracket => ok false
+        | token.CssKind.CloseBracket => ok false
+        | token.CssKind.OpenBrace => ok false
+        | token.CssKind.CloseBrace => ok false
+        | token.CssKind.Eof => ok false
+      if b2
+      then selectors.anb_token.name source t.start t.stop
+      else
+        let b3 ←
+          match ck with
+          | token.CssKind.Bom => ok false
+          | token.CssKind.Whitespace => ok false
+          | token.CssKind.Comment => ok false
+          | token.CssKind.Ident => ok false
+          | token.CssKind.Function => ok false
+          | token.CssKind.AtKeyword => ok false
+          | token.CssKind.Hash => ok false
+          | token.CssKind.IdHash => ok false
+          | token.CssKind.String => ok false
+          | token.CssKind.BadString => ok false
+          | token.CssKind.Url => ok false
+          | token.CssKind.BadUrl => ok false
+          | token.CssKind.Delim => ok false
+          | token.CssKind.Number => ok true
+          | token.CssKind.Percentage => ok false
+          | token.CssKind.Dimension => ok true
+          | token.CssKind.Cdo => ok false
+          | token.CssKind.Cdc => ok false
+          | token.CssKind.Colon => ok false
+          | token.CssKind.Semicolon => ok false
+          | token.CssKind.Comma => ok false
+          | token.CssKind.OpenParen => ok false
+          | token.CssKind.CloseParen => ok false
+          | token.CssKind.OpenBracket => ok false
+          | token.CssKind.CloseBracket => ok false
+          | token.CssKind.OpenBrace => ok false
+          | token.CssKind.CloseBrace => ok false
+          | token.CssKind.Eof => ok false
+        if b3
+        then
+          let b4 ←
+            match ck with
+            | token.CssKind.Bom => ok false
+            | token.CssKind.Whitespace => ok false
+            | token.CssKind.Comment => ok false
+            | token.CssKind.Ident => ok false
+            | token.CssKind.Function => ok false
+            | token.CssKind.AtKeyword => ok false
+            | token.CssKind.Hash => ok false
+            | token.CssKind.IdHash => ok false
+            | token.CssKind.String => ok false
+            | token.CssKind.BadString => ok false
+            | token.CssKind.Url => ok false
+            | token.CssKind.BadUrl => ok false
+            | token.CssKind.Delim => ok false
+            | token.CssKind.Number => ok false
+            | token.CssKind.Percentage => ok false
+            | token.CssKind.Dimension => ok true
+            | token.CssKind.Cdo => ok false
+            | token.CssKind.Cdc => ok false
+            | token.CssKind.Colon => ok false
+            | token.CssKind.Semicolon => ok false
+            | token.CssKind.Comma => ok false
+            | token.CssKind.OpenParen => ok false
+            | token.CssKind.CloseParen => ok false
+            | token.CssKind.OpenBracket => ok false
+            | token.CssKind.CloseBracket => ok false
+            | token.CssKind.OpenBrace => ok false
+            | token.CssKind.CloseBrace => ok false
+            | token.CssKind.Eof => ok false
+          selectors.anb_token.number source t.start t.stop b4
+        else
+          let b4 ←
+            match ck with
+            | token.CssKind.Bom => ok false
+            | token.CssKind.Whitespace => ok false
+            | token.CssKind.Comment => ok false
+            | token.CssKind.Ident => ok false
+            | token.CssKind.Function => ok false
+            | token.CssKind.AtKeyword => ok false
+            | token.CssKind.Hash => ok false
+            | token.CssKind.IdHash => ok false
+            | token.CssKind.String => ok false
+            | token.CssKind.BadString => ok false
+            | token.CssKind.Url => ok false
+            | token.CssKind.BadUrl => ok false
+            | token.CssKind.Delim => ok true
+            | token.CssKind.Number => ok false
+            | token.CssKind.Percentage => ok false
+            | token.CssKind.Dimension => ok false
+            | token.CssKind.Cdo => ok false
+            | token.CssKind.Cdc => ok false
+            | token.CssKind.Colon => ok false
+            | token.CssKind.Semicolon => ok false
+            | token.CssKind.Comma => ok false
+            | token.CssKind.OpenParen => ok false
+            | token.CssKind.CloseParen => ok false
+            | token.CssKind.OpenBracket => ok false
+            | token.CssKind.CloseBracket => ok false
+            | token.CssKind.OpenBrace => ok false
+            | token.CssKind.CloseBrace => ok false
+            | token.CssKind.Eof => ok false
+          if b4
+          then
+            let s ← identifier.peek source t.start
+            match s.value with
+            | 43#uscalar => ok selectors.anb_token.CssAnbToken.Plus
+            | 45#uscalar => ok selectors.anb_token.CssAnbToken.Minus
+            | _ => ok selectors.anb_token.CssAnbToken.Other
+          else ok selectors.anb_token.CssAnbToken.Other
+
+/-- [seedbed_css::selectors::anb::anb_step]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 52:0-54:1
+    Visibility: public -/
+def selectors.anb.anb_step
+  (source : Slice Std.U8) (state : selectors.anb.CssAnb) (t : token.Token)
+  (allow_filter : Bool) :
+  Result selectors.anb.CssAnb
+  := do
+  let cat ← selectors.anb_token.anb_token source t
+  selectors.anb.shift state cat allow_filter
+
+/-- [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14
+    Visibility: public -/
+def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+  (self : selectors.anb_token.CssAnbToken) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14 -/
+@[reducible]
+def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone : core.clone.Clone
+  selectors.anb_token.CssAnbToken := {
+  clone := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::marker::Copy for seedbed_css::selectors::anb_token::CssAnbToken}]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:16-8:20 -/
+@[reducible]
+def selectors.anb_token.CssAnbToken.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.anb_token.CssAnbToken := {
+  cloneInst := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::argument::{impl core::clone::Clone for seedbed_css::selectors::argument::CssArgument}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:9-5:14
+    Visibility: public -/
+def selectors.argument.CssArgument.Insts.CoreCloneClone.clone
+  (self : selectors.argument.CssArgument) :
+  Result selectors.argument.CssArgument
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::argument::{impl core::clone::Clone for seedbed_css::selectors::argument::CssArgument}]
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:9-5:14 -/
+@[reducible]
+def selectors.argument.CssArgument.Insts.CoreCloneClone : core.clone.Clone
+  selectors.argument.CssArgument := {
+  clone := selectors.argument.CssArgument.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::argument::{impl core::marker::Copy for seedbed_css::selectors::argument::CssArgument}]
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:16-5:20 -/
+@[reducible]
+def selectors.argument.CssArgument.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.argument.CssArgument := {
+  cloneInst := selectors.argument.CssArgument.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::argument::{impl core::cmp::PartialEq<seedbed_css::selectors::argument::CssArgument> for seedbed_css::selectors::argument::CssArgument}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:22-5:31
+    Visibility: public -/
+def selectors.argument.CssArgument.Insts.CoreCmpPartialEqCssArgument.eq
+  (self : selectors.argument.CssArgument)
+  (other : selectors.argument.CssArgument) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::argument::{impl core::cmp::PartialEq<seedbed_css::selectors::argument::CssArgument> for seedbed_css::selectors::argument::CssArgument}]
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:22-5:31 -/
+@[reducible]
+impl_def selectors.argument.CssArgument.Insts.CoreCmpPartialEqCssArgument :
+  core.cmp.PartialEq selectors.argument.CssArgument
+  selectors.argument.CssArgument := {
+  eq := selectors.argument.CssArgument.Insts.CoreCmpPartialEqCssArgument.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    selectors.argument.CssArgument.Insts.CoreCmpPartialEqCssArgument
+}
+
+/-- Trait implementation: [seedbed_css::selectors::argument::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::argument::CssArgument}]
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:22-5:31 -/
+@[reducible]
+def selectors.argument.CssArgument.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.argument.CssArgument := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::argument::{impl core::cmp::Eq for seedbed_css::selectors::argument::CssArgument}]
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:33-5:35 -/
+@[reducible]
+impl_def selectors.argument.CssArgument.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.argument.CssArgument := {
+  partialEqInst :=
+    selectors.argument.CssArgument.Insts.CoreCmpPartialEqCssArgument
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.argument.CssArgument.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::argument::reserved_name]:
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 15:0-22:1 -/
+def selectors.argument.reserved_name
+  (source : Slice Std.U8) (t : token.Token) : Result Bool := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        100#u8, 101#u8, 102#u8, 97#u8, 117#u8, 108#u8, 116#u8
+        ]))
+  let b ← spelling.name_matches source t.start t.stop s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          105#u8, 110#u8, 105#u8, 116#u8, 105#u8, 97#u8, 108#u8
+          ]))
+    let b1 ← spelling.name_matches source t.start t.stop s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 7#usize [
+            105#u8, 110#u8, 104#u8, 101#u8, 114#u8, 105#u8, 116#u8
+            ]))
+      let b2 ← spelling.name_matches source t.start t.stop s2
+      if b2
+      then ok true
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 5#usize [ 117#u8, 110#u8, 115#u8, 101#u8, 116#u8 ]))
+        let b3 ← spelling.name_matches source t.start t.stop s3
+        if b3
+        then ok true
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 6#usize [
+                114#u8, 101#u8, 118#u8, 101#u8, 114#u8, 116#u8
+                ]))
+          let b4 ← spelling.name_matches source t.start t.stop s4
+          if b4
+          then ok true
+          else
+            let s5 ←
+              lift (Array.to_slice
+                (Array.make 12#usize [
+                  114#u8, 101#u8, 118#u8, 101#u8, 114#u8, 116#u8, 45#u8,
+                  108#u8, 97#u8, 121#u8, 101#u8, 114#u8
+                  ]))
+            spelling.name_matches source t.start t.stop s5
+
+/-- [seedbed_css::selectors::argument::argument_step]:
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 25:0-38:1
+    Visibility: public -/
+def selectors.argument.argument_step
+  (source : Slice Std.U8) (state : selectors.argument.CssArgument)
+  (t : token.Token) :
+  Result selectors.argument.CssArgument
+  := do
+  let b ← priority.trivia t.kind
+  if b
+  then ok state
+  else
+    match state with
+    | selectors.argument.CssArgument.Direction =>
+      let b1 ←
+        match t.kind with
+        | token.CssKind.Bom => ok false
+        | token.CssKind.Whitespace => ok false
+        | token.CssKind.Comment => ok false
+        | token.CssKind.Ident => ok true
+        | token.CssKind.Function => ok false
+        | token.CssKind.AtKeyword => ok false
+        | token.CssKind.Hash => ok false
+        | token.CssKind.IdHash => ok false
+        | token.CssKind.String => ok false
+        | token.CssKind.BadString => ok false
+        | token.CssKind.Url => ok false
+        | token.CssKind.BadUrl => ok false
+        | token.CssKind.Delim => ok false
+        | token.CssKind.Number => ok false
+        | token.CssKind.Percentage => ok false
+        | token.CssKind.Dimension => ok false
+        | token.CssKind.Cdo => ok false
+        | token.CssKind.Cdc => ok false
+        | token.CssKind.Colon => ok false
+        | token.CssKind.Semicolon => ok false
+        | token.CssKind.Comma => ok false
+        | token.CssKind.OpenParen => ok false
+        | token.CssKind.CloseParen => ok false
+        | token.CssKind.OpenBracket => ok false
+        | token.CssKind.CloseBracket => ok false
+        | token.CssKind.OpenBrace => ok false
+        | token.CssKind.CloseBrace => ok false
+        | token.CssKind.Eof => ok false
+      if b1
+      then ok selectors.argument.CssArgument.Done
+      else ok selectors.argument.CssArgument.Invalid
+    | selectors.argument.CssArgument.Language =>
+      let b1 ←
+        match t.kind with
+        | token.CssKind.Bom => ok false
+        | token.CssKind.Whitespace => ok false
+        | token.CssKind.Comment => ok false
+        | token.CssKind.Ident => ok true
+        | token.CssKind.Function => ok false
+        | token.CssKind.AtKeyword => ok false
+        | token.CssKind.Hash => ok false
+        | token.CssKind.IdHash => ok false
+        | token.CssKind.String => ok true
+        | token.CssKind.BadString => ok false
+        | token.CssKind.Url => ok false
+        | token.CssKind.BadUrl => ok false
+        | token.CssKind.Delim => ok false
+        | token.CssKind.Number => ok false
+        | token.CssKind.Percentage => ok false
+        | token.CssKind.Dimension => ok false
+        | token.CssKind.Cdo => ok false
+        | token.CssKind.Cdc => ok false
+        | token.CssKind.Colon => ok false
+        | token.CssKind.Semicolon => ok false
+        | token.CssKind.Comma => ok false
+        | token.CssKind.OpenParen => ok false
+        | token.CssKind.CloseParen => ok false
+        | token.CssKind.OpenBracket => ok false
+        | token.CssKind.CloseBracket => ok false
+        | token.CssKind.OpenBrace => ok false
+        | token.CssKind.CloseBrace => ok false
+        | token.CssKind.Eof => ok false
+      if b1
+      then ok selectors.argument.CssArgument.AfterLanguage
+      else ok selectors.argument.CssArgument.Invalid
+    | selectors.argument.CssArgument.AfterLanguage =>
+      let b1 ←
+        match t.kind with
+        | token.CssKind.Bom => ok false
+        | token.CssKind.Whitespace => ok false
+        | token.CssKind.Comment => ok false
+        | token.CssKind.Ident => ok false
+        | token.CssKind.Function => ok false
+        | token.CssKind.AtKeyword => ok false
+        | token.CssKind.Hash => ok false
+        | token.CssKind.IdHash => ok false
+        | token.CssKind.String => ok false
+        | token.CssKind.BadString => ok false
+        | token.CssKind.Url => ok false
+        | token.CssKind.BadUrl => ok false
+        | token.CssKind.Delim => ok false
+        | token.CssKind.Number => ok false
+        | token.CssKind.Percentage => ok false
+        | token.CssKind.Dimension => ok false
+        | token.CssKind.Cdo => ok false
+        | token.CssKind.Cdc => ok false
+        | token.CssKind.Colon => ok false
+        | token.CssKind.Semicolon => ok false
+        | token.CssKind.Comma => ok true
+        | token.CssKind.OpenParen => ok false
+        | token.CssKind.CloseParen => ok false
+        | token.CssKind.OpenBracket => ok false
+        | token.CssKind.CloseBracket => ok false
+        | token.CssKind.OpenBrace => ok false
+        | token.CssKind.CloseBrace => ok false
+        | token.CssKind.Eof => ok false
+      if b1
+      then ok selectors.argument.CssArgument.Language
+      else ok selectors.argument.CssArgument.Invalid
+    | selectors.argument.CssArgument.Highlight =>
+      let (ck, b1) ←
+        match t.kind with
+        | token.CssKind.Bom => ok (token.CssKind.Bom, false)
+        | token.CssKind.Whitespace => ok (token.CssKind.Whitespace, false)
+        | token.CssKind.Comment => ok (token.CssKind.Comment, false)
+        | token.CssKind.Ident => ok (token.CssKind.Ident, true)
+        | token.CssKind.Function => ok (token.CssKind.Function, false)
+        | token.CssKind.AtKeyword => ok (token.CssKind.AtKeyword, false)
+        | token.CssKind.Hash => ok (token.CssKind.Hash, false)
+        | token.CssKind.IdHash => ok (token.CssKind.IdHash, false)
+        | token.CssKind.String => ok (token.CssKind.String, false)
+        | token.CssKind.BadString => ok (token.CssKind.BadString, false)
+        | token.CssKind.Url => ok (token.CssKind.Url, false)
+        | token.CssKind.BadUrl => ok (token.CssKind.BadUrl, false)
+        | token.CssKind.Delim => ok (token.CssKind.Delim, false)
+        | token.CssKind.Number => ok (token.CssKind.Number, false)
+        | token.CssKind.Percentage => ok (token.CssKind.Percentage, false)
+        | token.CssKind.Dimension => ok (token.CssKind.Dimension, false)
+        | token.CssKind.Cdo => ok (token.CssKind.Cdo, false)
+        | token.CssKind.Cdc => ok (token.CssKind.Cdc, false)
+        | token.CssKind.Colon => ok (token.CssKind.Colon, false)
+        | token.CssKind.Semicolon => ok (token.CssKind.Semicolon, false)
+        | token.CssKind.Comma => ok (token.CssKind.Comma, false)
+        | token.CssKind.OpenParen => ok (token.CssKind.OpenParen, false)
+        | token.CssKind.CloseParen => ok (token.CssKind.CloseParen, false)
+        | token.CssKind.OpenBracket => ok (token.CssKind.OpenBracket, false)
+        | token.CssKind.CloseBracket => ok (token.CssKind.CloseBracket, false)
+        | token.CssKind.OpenBrace => ok (token.CssKind.OpenBrace, false)
+        | token.CssKind.CloseBrace => ok (token.CssKind.CloseBrace, false)
+        | token.CssKind.Eof => ok (token.CssKind.Eof, false)
+      if b1
+      then
+        let b2 ←
+          selectors.argument.reserved_name source { t with kind := ck }
+        if b2
+        then ok selectors.argument.CssArgument.Invalid
+        else ok selectors.argument.CssArgument.Done
+      else ok selectors.argument.CssArgument.Invalid
+    | selectors.argument.CssArgument.Done =>
+      ok selectors.argument.CssArgument.Invalid
+    | selectors.argument.CssArgument.Invalid =>
+      ok selectors.argument.CssArgument.Invalid
+
+/-- [seedbed_css::selectors::argument::argument_complete]:
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 41:0-43:1
+    Visibility: public -/
+def selectors.argument.argument_complete
+  (state : selectors.argument.CssArgument) : Result Bool := do
+  match state with
+  | selectors.argument.CssArgument.Direction => ok false
+  | selectors.argument.CssArgument.Language => ok false
+  | selectors.argument.CssArgument.AfterLanguage => ok true
+  | selectors.argument.CssArgument.Highlight => ok false
+  | selectors.argument.CssArgument.Done => ok true
+  | selectors.argument.CssArgument.Invalid => ok false
+
 /-- [seedbed_css::selectors::attribute::{impl core::clone::Clone for seedbed_css::selectors::attribute::CssAttribute}::clone]:
     Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 5:9-5:14
     Visibility: public -/
@@ -3947,6 +4831,67 @@ def selectors.check.advance_selector
       then ok (core.result.Result.Ok { phase := next, saved := t })
       else ok (core.result.Result.Ok { cursor with phase := next })
 
+/-- [seedbed_css::selectors::n_term::{impl core::clone::Clone for seedbed_css::selectors::n_term::CssNTerm}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:9-4:14
+    Visibility: public -/
+def selectors.n_term.CssNTerm.Insts.CoreCloneClone.clone
+  (self : selectors.n_term.CssNTerm) : Result selectors.n_term.CssNTerm := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::clone::Clone for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:9-4:14 -/
+@[reducible]
+def selectors.n_term.CssNTerm.Insts.CoreCloneClone : core.clone.Clone
+  selectors.n_term.CssNTerm := {
+  clone := selectors.n_term.CssNTerm.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::marker::Copy for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:16-4:20 -/
+@[reducible]
+def selectors.n_term.CssNTerm.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.n_term.CssNTerm := {
+  cloneInst := selectors.n_term.CssNTerm.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::n_term::{impl core::cmp::PartialEq<seedbed_css::selectors::n_term::CssNTerm> for seedbed_css::selectors::n_term::CssNTerm}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm.eq
+  (self : selectors.n_term.CssNTerm) (other : selectors.n_term.CssNTerm) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::cmp::PartialEq<seedbed_css::selectors::n_term::CssNTerm> for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:22-4:31 -/
+@[reducible]
+impl_def selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm :
+  core.cmp.PartialEq selectors.n_term.CssNTerm selectors.n_term.CssNTerm := {
+  eq := selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm
+}
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.n_term.CssNTerm.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.n_term.CssNTerm := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::cmp::Eq for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.n_term.CssNTerm.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.n_term.CssNTerm := {
+  partialEqInst := selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.n_term.CssNTerm.Insts.CoreCmpEq
+}
+
 /-- [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::CssPosition}::clone]:
     Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:9-6:14
     Visibility: public -/
@@ -4188,7 +5133,7 @@ def selectors.read.CssPseudoContext.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 53:4-66:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 61:4-74:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -4214,7 +5159,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 50:0-66:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 58:0-74:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -4223,7 +5168,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 24:0-33:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 32:0-41:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -4247,7 +5192,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 37:4-48:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 45:4-56:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -4271,7 +5216,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 35:0-48:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 43:0-56:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -4280,7 +5225,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 69:0-71:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 77:0-79:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :

@@ -1,5 +1,9 @@
+mod anb;
+mod anb_token;
+mod argument;
 mod attribute;
 mod check;
+mod n_term;
 mod namespace;
 mod position;
 mod pseudos;
@@ -9,11 +13,15 @@ mod subject;
 use crate::CssRun;
 use crate::run::run_point;
 use crate::spelling::ascii_lower;
+pub use anb::{CssAnb, anb_complete, anb_step};
+pub use anb_token::{CssAnbToken, anb_token};
+pub use argument::{CssArgument, argument_complete, argument_step};
 pub use attribute::{CssAttribute, attribute_complete, attribute_step};
 pub use check::{
     CssAttributeCursor, CssSelectorCursor, CssSelectorDiagnostic, CssSelectorIssue,
     advance_attribute, advance_selector,
 };
+pub use n_term::{CssNTerm, n_term};
 pub use namespace::namespace_bound;
 pub use position::{CssPosition, selector_complete, selector_step};
 pub use pseudos::CssPseudo;
