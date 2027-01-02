@@ -272,4 +272,16 @@ inductive selectors.pseudos.CssPseudo where
 | Highlight : selectors.pseudos.CssPseudo
 | Backed : selectors.pseudos.CssPseudo
 
+/-- [seedbed_css::selectors::subject::CssSubject]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 5:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.subject.CssSubject where
+| Real : selectors.subject.CssSubject
+| Generated : selectors.subject.CssSubject
+| Letter : selectors.subject.CssSubject
+| Search : selectors.subject.CssSubject
+| Backed : selectors.subject.CssSubject
+| Leaf : selectors.subject.CssSubject
+
 end seedbed_css

@@ -4147,8 +4147,333 @@ def selectors.pseudos.PSEUDOS
     (1516946842898148462407076958702#u128, selectors.pseudos.CssPseudo.Backed)
     ]
 
+/-- [seedbed_css::selectors::subject::{impl core::clone::Clone for seedbed_css::selectors::subject::CssSubject}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:9-4:14
+    Visibility: public -/
+def selectors.subject.CssSubject.Insts.CoreCloneClone.clone
+  (self : selectors.subject.CssSubject) :
+  Result selectors.subject.CssSubject
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::subject::{impl core::clone::Clone for seedbed_css::selectors::subject::CssSubject}]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:9-4:14 -/
+@[reducible]
+def selectors.subject.CssSubject.Insts.CoreCloneClone : core.clone.Clone
+  selectors.subject.CssSubject := {
+  clone := selectors.subject.CssSubject.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::subject::{impl core::marker::Copy for seedbed_css::selectors::subject::CssSubject}]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:16-4:20 -/
+@[reducible]
+def selectors.subject.CssSubject.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.subject.CssSubject := {
+  cloneInst := selectors.subject.CssSubject.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::subject::{impl core::cmp::PartialEq<seedbed_css::selectors::subject::CssSubject> for seedbed_css::selectors::subject::CssSubject}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.subject.CssSubject.Insts.CoreCmpPartialEqCssSubject.eq
+  (self : selectors.subject.CssSubject) (other : selectors.subject.CssSubject)
+  :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::subject::{impl core::cmp::PartialEq<seedbed_css::selectors::subject::CssSubject> for seedbed_css::selectors::subject::CssSubject}]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:22-4:31 -/
+@[reducible]
+impl_def selectors.subject.CssSubject.Insts.CoreCmpPartialEqCssSubject :
+  core.cmp.PartialEq selectors.subject.CssSubject selectors.subject.CssSubject
+  := {
+  eq := selectors.subject.CssSubject.Insts.CoreCmpPartialEqCssSubject.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    selectors.subject.CssSubject.Insts.CoreCmpPartialEqCssSubject
+}
+
+/-- Trait implementation: [seedbed_css::selectors::subject::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::subject::CssSubject}]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.subject.CssSubject.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.subject.CssSubject := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::subject::{impl core::cmp::Eq for seedbed_css::selectors::subject::CssSubject}]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.subject.CssSubject.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.subject.CssSubject := {
+  partialEqInst :=
+    selectors.subject.CssSubject.Insts.CoreCmpPartialEqCssSubject
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.subject.CssSubject.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::subject::form]:
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 14:0-30:1 -/
+def selectors.subject.form
+  (role : selectors.pseudos.CssPseudo) (double : Bool) (functional : Bool)
+  (real_only : Bool) :
+  Result Bool
+  := do
+  match role with
+  | selectors.pseudos.CssPseudo.Ordinary =>
+    if functional
+    then ok false
+    else ok (¬ double)
+  | selectors.pseudos.CssPseudo.Action =>
+    if functional
+    then ok false
+    else ok (¬ double)
+  | selectors.pseudos.CssPseudo.Forgiving =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.Negation =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.Relational =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.Direction =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.Language =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.NthChild =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.NthType =>
+    if functional
+    then ok (¬ double)
+    else ok false
+  | selectors.pseudos.CssPseudo.Generated =>
+    if functional
+    then ok false
+    else ok (¬ real_only)
+  | selectors.pseudos.CssPseudo.FirstLine =>
+    if functional
+    then ok false
+    else ok (¬ real_only)
+  | selectors.pseudos.CssPseudo.FirstLetter =>
+    if functional
+    then ok false
+    else ok (¬ real_only)
+  | selectors.pseudos.CssPseudo.Punctuation =>
+    if double
+    then if functional
+         then ok false
+         else ok (¬ real_only)
+    else ok false
+  | selectors.pseudos.CssPseudo.Marker =>
+    if double
+    then if functional
+         then ok false
+         else ok (¬ real_only)
+    else ok false
+  | selectors.pseudos.CssPseudo.Element =>
+    if double
+    then if functional
+         then ok false
+         else ok (¬ real_only)
+    else ok false
+  | selectors.pseudos.CssPseudo.SearchText =>
+    if double
+    then if functional
+         then ok false
+         else ok (¬ real_only)
+    else ok false
+  | selectors.pseudos.CssPseudo.Current =>
+    if functional
+    then ok false
+    else ok (¬ double)
+  | selectors.pseudos.CssPseudo.Highlight =>
+    if double
+    then if functional
+         then ok (¬ real_only)
+         else ok false
+    else ok false
+  | selectors.pseudos.CssPseudo.Backed =>
+    if double
+    then if functional
+         then ok false
+         else ok (¬ real_only)
+    else ok false
+
+/-- [seedbed_css::selectors::subject::on_element]:
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 32:0-50:1 -/
+def selectors.subject.on_element
+  (subject : selectors.subject.CssSubject) (role : selectors.pseudos.CssPseudo)
+  :
+  Result (Option selectors.subject.CssSubject)
+  := do
+  match role with
+  | selectors.pseudos.CssPseudo.Ordinary => ok (some subject)
+  | selectors.pseudos.CssPseudo.Action => ok (some subject)
+  | selectors.pseudos.CssPseudo.Forgiving => ok (some subject)
+  | selectors.pseudos.CssPseudo.Negation => ok (some subject)
+  | selectors.pseudos.CssPseudo.Relational => ok (some subject)
+  | selectors.pseudos.CssPseudo.Direction => ok (some subject)
+  | selectors.pseudos.CssPseudo.Language => ok (some subject)
+  | selectors.pseudos.CssPseudo.NthChild => ok (some subject)
+  | selectors.pseudos.CssPseudo.NthType => ok (some subject)
+  | selectors.pseudos.CssPseudo.Generated =>
+    ok (some selectors.subject.CssSubject.Generated)
+  | selectors.pseudos.CssPseudo.FirstLine =>
+    ok (some selectors.subject.CssSubject.Leaf)
+  | selectors.pseudos.CssPseudo.FirstLetter =>
+    ok (some selectors.subject.CssSubject.Letter)
+  | selectors.pseudos.CssPseudo.Punctuation => ok none
+  | selectors.pseudos.CssPseudo.Marker =>
+    ok (some selectors.subject.CssSubject.Leaf)
+  | selectors.pseudos.CssPseudo.Element =>
+    ok (some selectors.subject.CssSubject.Leaf)
+  | selectors.pseudos.CssPseudo.SearchText =>
+    ok (some selectors.subject.CssSubject.Search)
+  | selectors.pseudos.CssPseudo.Current => ok none
+  | selectors.pseudos.CssPseudo.Highlight =>
+    ok (some selectors.subject.CssSubject.Leaf)
+  | selectors.pseudos.CssPseudo.Backed =>
+    ok (some selectors.subject.CssSubject.Backed)
+
+/-- [seedbed_css::selectors::subject::follow]:
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 52:0-63:1 -/
+def selectors.subject.follow
+  (subject : selectors.subject.CssSubject) (role : selectors.pseudos.CssPseudo)
+  :
+  Result (Option selectors.subject.CssSubject)
+  := do
+  let b ←
+    match role with
+    | selectors.pseudos.CssPseudo.Ordinary => ok false
+    | selectors.pseudos.CssPseudo.Action => ok true
+    | selectors.pseudos.CssPseudo.Forgiving => ok true
+    | selectors.pseudos.CssPseudo.Negation => ok true
+    | selectors.pseudos.CssPseudo.Relational => ok false
+    | selectors.pseudos.CssPseudo.Direction => ok false
+    | selectors.pseudos.CssPseudo.Language => ok false
+    | selectors.pseudos.CssPseudo.NthChild => ok false
+    | selectors.pseudos.CssPseudo.NthType => ok false
+    | selectors.pseudos.CssPseudo.Generated => ok false
+    | selectors.pseudos.CssPseudo.FirstLine => ok false
+    | selectors.pseudos.CssPseudo.FirstLetter => ok false
+    | selectors.pseudos.CssPseudo.Punctuation => ok false
+    | selectors.pseudos.CssPseudo.Marker => ok false
+    | selectors.pseudos.CssPseudo.Element => ok false
+    | selectors.pseudos.CssPseudo.SearchText => ok false
+    | selectors.pseudos.CssPseudo.Current => ok false
+    | selectors.pseudos.CssPseudo.Highlight => ok false
+    | selectors.pseudos.CssPseudo.Backed => ok false
+  if b
+  then ok (some subject)
+  else
+    match subject with
+    | selectors.subject.CssSubject.Real =>
+      selectors.subject.on_element selectors.subject.CssSubject.Real role
+    | selectors.subject.CssSubject.Generated =>
+      let b1 ←
+        match role with
+        | selectors.pseudos.CssPseudo.Ordinary => ok false
+        | selectors.pseudos.CssPseudo.Action => ok false
+        | selectors.pseudos.CssPseudo.Forgiving => ok false
+        | selectors.pseudos.CssPseudo.Negation => ok false
+        | selectors.pseudos.CssPseudo.Relational => ok false
+        | selectors.pseudos.CssPseudo.Direction => ok false
+        | selectors.pseudos.CssPseudo.Language => ok false
+        | selectors.pseudos.CssPseudo.NthChild => ok false
+        | selectors.pseudos.CssPseudo.NthType => ok false
+        | selectors.pseudos.CssPseudo.Generated => ok false
+        | selectors.pseudos.CssPseudo.FirstLine => ok false
+        | selectors.pseudos.CssPseudo.FirstLetter => ok false
+        | selectors.pseudos.CssPseudo.Punctuation => ok false
+        | selectors.pseudos.CssPseudo.Marker => ok true
+        | selectors.pseudos.CssPseudo.Element => ok false
+        | selectors.pseudos.CssPseudo.SearchText => ok false
+        | selectors.pseudos.CssPseudo.Current => ok false
+        | selectors.pseudos.CssPseudo.Highlight => ok false
+        | selectors.pseudos.CssPseudo.Backed => ok false
+      if b1
+      then ok (some selectors.subject.CssSubject.Leaf)
+      else ok none
+    | selectors.subject.CssSubject.Letter =>
+      let b1 ←
+        match role with
+        | selectors.pseudos.CssPseudo.Ordinary => ok false
+        | selectors.pseudos.CssPseudo.Action => ok false
+        | selectors.pseudos.CssPseudo.Forgiving => ok false
+        | selectors.pseudos.CssPseudo.Negation => ok false
+        | selectors.pseudos.CssPseudo.Relational => ok false
+        | selectors.pseudos.CssPseudo.Direction => ok false
+        | selectors.pseudos.CssPseudo.Language => ok false
+        | selectors.pseudos.CssPseudo.NthChild => ok false
+        | selectors.pseudos.CssPseudo.NthType => ok false
+        | selectors.pseudos.CssPseudo.Generated => ok false
+        | selectors.pseudos.CssPseudo.FirstLine => ok false
+        | selectors.pseudos.CssPseudo.FirstLetter => ok false
+        | selectors.pseudos.CssPseudo.Punctuation => ok true
+        | selectors.pseudos.CssPseudo.Marker => ok false
+        | selectors.pseudos.CssPseudo.Element => ok false
+        | selectors.pseudos.CssPseudo.SearchText => ok false
+        | selectors.pseudos.CssPseudo.Current => ok false
+        | selectors.pseudos.CssPseudo.Highlight => ok false
+        | selectors.pseudos.CssPseudo.Backed => ok false
+      if b1
+      then ok (some selectors.subject.CssSubject.Leaf)
+      else ok none
+    | selectors.subject.CssSubject.Search =>
+      let b1 ←
+        match role with
+        | selectors.pseudos.CssPseudo.Ordinary => ok false
+        | selectors.pseudos.CssPseudo.Action => ok false
+        | selectors.pseudos.CssPseudo.Forgiving => ok false
+        | selectors.pseudos.CssPseudo.Negation => ok false
+        | selectors.pseudos.CssPseudo.Relational => ok false
+        | selectors.pseudos.CssPseudo.Direction => ok false
+        | selectors.pseudos.CssPseudo.Language => ok false
+        | selectors.pseudos.CssPseudo.NthChild => ok false
+        | selectors.pseudos.CssPseudo.NthType => ok false
+        | selectors.pseudos.CssPseudo.Generated => ok false
+        | selectors.pseudos.CssPseudo.FirstLine => ok false
+        | selectors.pseudos.CssPseudo.FirstLetter => ok false
+        | selectors.pseudos.CssPseudo.Punctuation => ok false
+        | selectors.pseudos.CssPseudo.Marker => ok false
+        | selectors.pseudos.CssPseudo.Element => ok false
+        | selectors.pseudos.CssPseudo.SearchText => ok false
+        | selectors.pseudos.CssPseudo.Current => ok true
+        | selectors.pseudos.CssPseudo.Highlight => ok false
+        | selectors.pseudos.CssPseudo.Backed => ok false
+      if b1
+      then ok (some selectors.subject.CssSubject.Search)
+      else ok none
+    | selectors.subject.CssSubject.Backed =>
+      selectors.subject.on_element selectors.subject.CssSubject.Backed role
+    | selectors.subject.CssSubject.Leaf => ok none
+
+/-- [seedbed_css::selectors::subject::pseudo_step]:
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 66:0-78:1
+    Visibility: public -/
+def selectors.subject.pseudo_step
+  (subject : selectors.subject.CssSubject) (role : selectors.pseudos.CssPseudo)
+  (double : Bool) (functional : Bool) (real_only : Bool) :
+  Result (Option selectors.subject.CssSubject)
+  := do
+  let b ← selectors.subject.form role double functional real_only
+  if b
+  then selectors.subject.follow subject role
+  else ok none
+
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 20:0-29:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 22:0-31:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -4172,7 +4497,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 33:4-44:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 35:4-46:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -4196,7 +4521,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 31:0-44:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 33:0-46:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -4205,7 +4530,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 49:4-62:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 51:4-64:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -4231,7 +4556,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 46:0-62:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 48:0-64:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -4240,7 +4565,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 65:0-67:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 67:0-69:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :

@@ -51,9 +51,9 @@ pub use crate::run::{CssRun, run_end};
 pub use crate::scan::scan;
 pub use crate::selectors::{
     CssAttribute, CssAttributeCursor, CssPosition, CssPseudo, CssSelectorCursor,
-    CssSelectorDiagnostic, CssSelectorIssue, advance_attribute, advance_selector,
-    attribute_complete, attribute_step, namespace_bound, pseudo_role, selector_complete,
-    selector_step,
+    CssSelectorDiagnostic, CssSelectorIssue, CssSubject, advance_attribute, advance_selector,
+    attribute_complete, attribute_step, namespace_bound, pseudo_role, pseudo_step,
+    selector_complete, selector_step,
 };
 pub use crate::spelling::name_matches;
 pub use crate::stylesheet::parse_checked;
