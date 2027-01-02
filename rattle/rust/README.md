@@ -147,6 +147,28 @@ rustc and AnTT proofs of acceptance or rejection on the projected tokens.
 The theorem starts after lexing. The connection to the compiler source
 and to Rattle's recursive group loop is tested on examples.
 
+## Module declarations
+
+[Modules.antt](specs/Modules.antt) models the clean module-only paths through
+[`parse_crate_mod`, `parse_mod` and `parse_item_mod`](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/item.rs#L30-L115).
+Input consists of significant tokens with braces already grouped and
+attributes and visibility classified. The end of the outer input denotes
+EOF. The end of a nested body denotes its closing brace. Each body starts
+with its own inner attributes. A completed declaration resumes between
+items, where an inner attribute or a stray semicolon is an error.
+
+`sound` and `complete` relate the executable reader to derivations at every
+phase, including inside nested bodies. The Rattle contracts on `module_start`
+and `name` check the head and identifier decisions for arbitrary continuations.
+They do not yet cover the enclosing item loop or prove the projection from
+source bytes.
+
+`make -C rattle/rust modules` uses the same tools as `delimiters`. It checks
+acceptance on module examples, compares token and top-level item spans on
+success and checks a derivation or refutation for each projected input.
+The examples use doc comments and plain `pub` for attributes and visibility.
+Agreement with rustc on these examples is a test of the model.
+
 ## Let expressions in conditions
 
 [Conditions.antt](specs/Conditions.antt) models the Rust 2024 placement of
