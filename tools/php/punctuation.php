@@ -40,6 +40,14 @@ foreach ([...$starts, '<<', '>>', '??', '==', '!=', '<=', '?-', '..', '**'] as $
     }
 }
 
+foreach ([
+    '(int)$x;', "( \tInT )1;", '(int2);', "(int\n);",
+    "<<<DOC\ntext\nDOC;\n", "<<<'ID'\r\ntext\r\nID;\r\n", "<<< \t\"ID\"\ntext\nID;\n",
+    "<<<9\n", "<<<DOC", "<<<'ID\"\n",
+] as $text) {
+    probe($text);
+}
+
 $src = file_get_contents(__DIR__ . '/../../crates/seedbed_php/resources/punctuation.php');
 $raw = token_get_all($src);
 if (token_get_all($src, TOKEN_PARSE) !== $raw) {

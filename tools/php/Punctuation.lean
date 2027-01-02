@@ -23,6 +23,22 @@ def next (input : IO.FS.Stream) : IO (Nat × Nat × Nat × Nat × List Nat) := d
     | throw (IO.userError s!"Missing or invalid PHP probe {row}")
   return (start, kind, stop, parse, src)
 
+def boundaries : List (String × String × Nat × Nat) :=
+  [("(int)", "$x;", 381, 1), ("( \tInT )", "1;", 381, 1),
+   ("(", "int2);", 40, 1), ("(", "int\n);", 40, 1),
+   ("<<<DOC\n", "text\nDOC;\n", 398, 1), ("<<<'ID'\r\n", "text\r\nID;\r\n", 398, 1),
+   ("<<< \t\"ID\"\n", "text\nID;\n", 398, 1), ("<<", "<9\n", 377, 0),
+   ("<<", "<DOC", 377, 0), ("<<", "<'ID\"\n", 377, 0)]
+
+def priorities (input : IO.FS.Stream) : IO Unit := do
+  for (token, rest, expected, accepted) in boundaries do
+    let (start, kind, stop, parse, src) ← next input
+    let shorter := if token.startsWith "(" then (40, 7) else (377, 8)
+    unless src = Keyword.bytes ("<?php " ++ token ++ rest) ∧ start = 6 ∧ kind = expected ∧
+        stop = 6 + token.utf8ByteSize ∧ parse = accepted ∧
+        Punctuation.read (src.drop start) start = some shorter do
+      throw (IO.userError s!"Wrong priority for {token} in {src} at {start}..{stop}, kind {kind}, parse {parse}")
+
 def contexts (input : IO.FS.Stream) : IO Unit := do
   let file ← IO.FS.readBinFile "../crates/seedbed_php/resources/punctuation.php"
   let source := file.data.toList.map UInt8.toNat
@@ -65,8 +81,9 @@ def main : IO Unit := do
           throw (IO.userError s!"Lean gave {repr actual} instead of {(kind, stop)} for {src}")
         matched := matched + 1
         parsed := parsed + parse
+  priorities input
   contexts input
   unless (← input.getLine).isEmpty do throw (IO.userError "Unexpected extra punctuation probe")
   unless matched = 8793 ∧ parsed = 8 ∧ excluded = 450 do
     throw (IO.userError s!"Unexpected totals {matched} punctuation, {parsed} parsed, {excluded} competing")
-  IO.println s!"Matched {matched} raw punctuation probes, {parsed} parsed, {excluded} competitors and 63 parsed fixture spans."
+  IO.println s!"Matched {matched} raw punctuation probes, {parsed} parsed, {excluded} competitors, {boundaries.length} priority cases and 63 parsed fixture spans."

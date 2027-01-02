@@ -205,9 +205,17 @@ tokens in Rust and Lean. Eight short punctuation fragments parsed.
 Another 450 inputs start with a comment, close tag, variable or floating
 literal. The drivers check those kinds and ends separately. The ten
 dot-digit cases use a test-only pattern. Number scanning remains open.
-The scanner must dispatch those cases
-and longer competitors such as casts and heredoc headers before falling
-back to fixed punctuation. Resolve `&` only after excluding `&&` and `&=`.
+The scanner must dispatch those cases before falling back to fixed
+punctuation. Resolve `&` only after excluding `&&` and `&=`.
+
+Ten longer probes distinguish `(int)` from `(` and heredoc and nowdoc
+headers from `<<`. The comparison executable uses the source bytes to
+choose the longer token. Lean checks the raw PHP result and parse flag
+alongside the shorter token returned by the fixed vocabulary. The cases
+include a newline inside a cast, a longer name, three forms of quoting,
+an invalid label, a truncated header and mismatched quotes. These
+competition checks live in the driver. Production cast and heredoc
+scanning and the full dispatch proof remain open.
 
 The [fixture](../crates/seedbed_php/resources/punctuation.php) parses
 with identical raw and `TOKEN_PARSE` arrays. PHP emits the first span of
