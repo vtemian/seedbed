@@ -1,0 +1,91 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.types use tree-Tree as Tree, tree-NodeId as Id, tree-NodeList as Ids
+from Rattle.seedbed_python.specs.ArenaRead use available
+from Rattle.seedbed_python.specs.NodeMarks use Adds, Listed, combine
+from RattleGenerated.Prelude use Bool, List, ℕ, refl, Some, None, ◌≡◌
+from std.List use [], ◌∷◌, ◌++◌
+
+mod _ (a : Tree) where
+  abbrev pub module_ids : rt.tree-Mod → List Id
+  module_ids (rt.tree-Mod.Module body _) = available a body
+  module_ids (rt.tree-Mod.Interactive body) = available a body
+  module_ids _ = []
+
+  abbrev pub branches : Ids → Ids → List Id
+  branches body rest = available a body ++ available a rest
+
+  abbrev pub suites : Ids → Ids → Ids → Ids → List Id
+  suites body handlers rest final = available a body ++ (available a handlers ++ branches rest final)
+
+  abbrev pub statement : rt.tree-Stmt → List Id
+  statement (rt.tree-Stmt.FunctionDef _ _ body _ _ _ _) = available a body
+  statement (rt.tree-Stmt.AsyncFunctionDef _ _ body _ _ _ _) = available a body
+  statement (rt.tree-Stmt.ClassDef _ _ _ body _ _) = available a body
+  statement (rt.tree-Stmt.For _ _ body rest _) = branches body rest
+  statement (rt.tree-Stmt.AsyncFor _ _ body rest _) = branches body rest
+  statement (rt.tree-Stmt.While _ body rest) = branches body rest
+  statement (rt.tree-Stmt.If _ body rest) = branches body rest
+  statement (rt.tree-Stmt.With _ body _) = available a body
+  statement (rt.tree-Stmt.AsyncWith _ body _) = available a body
+  statement (rt.tree-Stmt.Match _ cases) = available a cases
+  statement (rt.tree-Stmt.Try body handlers rest final) = suites body handlers rest final
+  statement (rt.tree-Stmt.TryStar body handlers rest final) = suites body handlers rest final
+  statement _ = []
+
+  abbrev pub arm : rt.tree-MatchCase → List Id
+  arm c = c.pattern ∷ available a c.body
+
+  abbrev pub handler : rt.tree-ExceptHandler → List Id
+  handler (rt.tree-ExceptHandler.ExceptHandler _ _ body) = available a body
+
+  pub both : (body rest : Ids) (xs ys zs : List Bool) →
+      Listed a body xs ys → Listed a rest ys zs → Adds xs zs (branches body rest)
+  both body rest xs ys zs = combine xs ys zs (available a body) (available a rest)
+
+  pub four : (body handlers rest final : Ids) (m n p q r : List Bool) →
+      Listed a body m n → Listed a handlers n p → Listed a rest p q → Listed a final q r →
+      Adds m r (suites body handlers rest final)
+  four body handlers rest final m n p q r first second third last =
+      combine m n r (available a body) (available a handlers ++ branches rest final) first
+        (combine n p r (available a handlers) (branches rest final) second
+          (both rest final p q r third last))
+
+  pub case_body : (c : rt.tree-MatchCase) (xs ys zs : List Bool) →
+      Adds xs ys [ c.pattern ] → Listed a c.body ys zs → Adds xs zs (arm c)
+  case_body c xs ys zs = combine xs ys zs [ c.pattern ] (available a c.body)
+
+abbrev id : ℕ → Id
+id i = record { field-0 = i }
+
+abbrev part : ℕ → ℕ → Ids
+part start len = record { start = start; len = len }
+
+abbrev tree : Tree
+tree = record {
+    nodes = []; lists = [ id 8, id 6, id 4, id 2, id 3, id 7 ];
+    identifiers = []; optional_lists = []; cmp_operators = []; root = id 0
+}
+
+pub bodies :
+    module_ids tree (rt.tree-Mod.Module (part 1 2) (part 3 2)) ≡ [ id 6, id 4 ] ×
+    module_ids tree (rt.tree-Mod.Interactive (part 4 1)) ≡ [ id 3 ] ×
+    module_ids tree (rt.tree-Mod.Expression (id 8)) ≡ [] ×
+    statement tree (rt.tree-Stmt.AsyncWith (part 2 2) (part 0 1) None) ≡ [ id 8 ] ×
+    statement tree (rt.tree-Stmt.AsyncFor (id 1) (id 5) (part 4 2) (part 1 1) None) ≡
+        [ id 3, id 7, id 6 ] ×
+    statement tree (rt.tree-Stmt.Return (Some (id 4))) ≡ []
+bodies = (refl, refl, refl, refl, refl, refl)
+
+pub arms :
+    statement tree (rt.tree-Stmt.Match (id 9) (part 1 2)) ≡ [ id 6, id 4 ] ×
+    arm tree (record { pattern = id 1; guard = Some (id 3); body = part 2 2 }) ≡
+        [ id 1, id 4, id 2 ] ×
+    handler tree (rt.tree-ExceptHandler.ExceptHandler (Some (id 5)) None (part 3 1)) ≡ [ id 2 ]
+arms = (refl, refl, refl)
+
+pub exceptions :
+    statement tree (rt.tree-Stmt.Try (part 4 2) (part 1 1) (part 0 1) (part 2 2)) ≡
+        [ id 3, id 7, id 6, id 8, id 4, id 2 ] ×
+    statement tree (rt.tree-Stmt.TryStar (part 4 3) (part 1 1) (part 0 1) (part 2 2)) ≡
+        [ id 3, id 7, id 6, id 8, id 4, id 2 ]
+exceptions = (refl, refl)

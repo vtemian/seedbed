@@ -129,6 +129,7 @@ pub mod LiteralActions
 pub mod LiteralEscapes
 pub mod LiteralResults
 pub mod LiteralShapes
+pub mod MarkChildren
 pub mod Marks
 pub mod MatchActions
 pub mod MatchResults

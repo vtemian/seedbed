@@ -1036,6 +1036,7 @@ class ImplementationLinks(unittest.TestCase):
         for path in ("src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
+        original_proof = self.lib.read_text()
         check = native_model.native_check
         for step in (check.complex_values, check.mark_steps, check.visit_steps, check.mark_loops):
             step(self.root, native_model.paths)
@@ -1047,6 +1048,11 @@ class ImplementationLinks(unittest.TestCase):
                          "touched { node_marks.Adds marks.old marks.new [ id ] }",
                          "touched { node_marks.Adds marks.old marks.new (node_marks.optional id) }",
                          "touched { node_marks.Listed arena.now list marks.old marks.new }",
+                         "touched { node_marks.Adds marks.old marks.new (children.module_ids arena.now module.now) }",
+                         "touched { node_marks.Adds marks.old marks.new (children.branches arena.now body orelse) }",
+                         "touched { node_marks.Adds marks.old marks.new (children.statement arena.now stmt.now) }",
+                         "touched { node_marks.Adds marks.old marks.new (children.arm arena.now case.now) }",
+                         "touched { node_marks.Adds marks.old marks.new (children.handler arena.now handler.now) }",
                          "model { markops.Listed arena.now list marks.old marks.new }",
                          "model { visitops.Statement arena.now stmt.now marks.old marks.new }",
                          "model { visitops.PatternAt source.now arena.now pattern.now marks.old marks.new result }",
@@ -1062,10 +1068,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn(f"node_marks.Walk {args} ×\n      WalkMarksAt {args};", invariants)
         proof = self.lib.read_text()
 
-        def goal_body(name):
+        def goal_body(name, text=proof):
             head = f"\ncheck-{name} known ="
-            self.assertEqual(1, proof.count(head))
-            return proof.split(head, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(1, text.count(head), name)
+            return text.split(head, 1)[1].split("\n\n", 1)[0]
+
+        for function, lemma in (
+            ("mark", "node_marks.one"), ("mark_optional", "node_marks.same"),
+            ("mark_module", "node_marks.same"), ("mark_branches", "mark_children.both"),
+            ("mark_statement", "mark_children.four"), ("mark_case", "mark_children.case_body"),
+        ):
+            name = f"{function}-returns-clause-touched"
+            body = goal_body(name)
+            self.assertIn(lemma, body)
+            self.assertEqual(goal_body(name, original_proof), body)
+            self.assertTrue(goal_body(f"{function}-returns-clause-model").strip())
 
         for function, walk, module, advance, call, slot in (
             ("check_complex_keys", "keys", "arena_scan", "advance", "check_complex_value", 0),
@@ -1097,7 +1114,7 @@ class ImplementationLinks(unittest.TestCase):
                      "check_complex_parts-returns-clause-exact"):
             self.assertEqual(1, proof.count(f"\ncheck-{goal} known ="))
         for variant in ("Try", "TryStar", "FunctionDef", "AsyncFor", "Match", "Continue"):
-            self.assertEqual(1, proof.count(f".in-{variant}.is"))
+            self.assertEqual(1, goal_body("mark_statement-returns-clause-model").count(f".in-{variant}.is"))
 
     def test_whole_check_covers_every_refusal_in_order(self):
         path = "src/check.rt"
