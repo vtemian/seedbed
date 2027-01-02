@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.FileRules use Prefix, Completed, empty, sno
 from Rattle.seedbed_typescript.specs.Derivations use node
 from Rattle.seedbed_typescript.specs.RunReplay use run
 from Rattle.seedbed_typescript.specs.Grammar use last
-from Rattle.seedbed_typescript.specs.Statements use Statement, Lead
+from Rattle.seedbed_typescript.specs.StatementForms use Statement, Lead
 from Rattle.seedbed_typescript.specs.Forest use Layout, View, Means, nil, add, empty as none, snoc as extend
 from Rattle.seedbed_typescript.specs.TreeMeaning use Body, none as vacant, statement
 from Prim.Native.Nat use suc, ◌-◌

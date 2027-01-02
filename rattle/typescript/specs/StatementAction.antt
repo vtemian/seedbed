@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
 from Rattle.seedbed_typescript.specs.Derivations use node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.FileRules use Completed, Prefix, empty, snoc
-from Rattle.seedbed_typescript.specs.Statements use Statement, Lead
+from Rattle.seedbed_typescript.specs.StatementForms use Statement, Lead
 use Rattle.seedbed_typescript.specs.RunReplay as replay
 
 pub data Series (cap : ℕ) (initial : Parser) : Parser → View → Type 0 where

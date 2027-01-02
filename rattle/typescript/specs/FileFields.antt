@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.Cursor use initial, Observed, ordinary, end
 from Rattle.seedbed_typescript.specs.Slots use Starts, next
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, resolve
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.StatementAction use Series, start, step
 from Rattle.seedbed_typescript.specs.Goals use statement
 from Rattle.seedbed_typescript.specs.Derivations use Run

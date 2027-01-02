@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use Direct, earlier, final-row, single, direct-split, join
 from Rattle.seedbed_typescript.specs.SwitchLabels cap use Clauses, extend, empty, Boundary, Head, matched, fallback
 from Rattle.seedbed_typescript.specs.SwitchFields cap use Shape, selection-fields
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.FileFields use Body
 
 pub unpack : {s : List ℕ} {stop start end : ℕ} {cond items : View} →
