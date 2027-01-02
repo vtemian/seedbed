@@ -19,6 +19,8 @@ import Proofs.CSS.Selector.AttributeCheck
 import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Position
 import Proofs.CSS.Selector.Pseudo
+import Proofs.CSS.Selector.Read
+import Proofs.CSS.Selector.Subject
 import Proofs.CSS.Selector.TypeCheck
 import Proofs.CSS.Storage
 import Proofs.CSS.Tokenize
@@ -75,6 +77,11 @@ theorem coverage.name_matches : ∀ (src : Slice U8) (p stop : Usize) (word : Sl
       Spec.CSS.nameMatches (specSource src) p.val stop.val (specSource word) ⦄ :=
   @spelling.name_matches_spec
 
+theorem coverage.name_prefix_end : ∀ (src : Slice U8) (p stop : Usize) (word : Slice U8),
+    spelling.name_prefix_end src p stop word ⦃ r => r.map (·.val) =
+      Spec.CSS.namePrefixEnd (specSource src) p.val stop.val (specSource word) ⦄ :=
+  @spelling.name_prefix_end_spec
+
 theorem coverage.pseudo_role : ∀ (src : Slice U8) (p stop : Usize),
     selectors.pseudo_role src p stop ⦃ r => r.map selectors.specPseudo =
       Spec.CSS.Selector.pseudoRole (specSource src) p.val stop.val ⦄ :=
@@ -121,6 +128,20 @@ theorem coverage.advance_selector : ∀ (src : Slice U8) (names : Slice (alloc.v
         Spec.CSS.Selector.advanceSelector (specSource src) (names.val.map selectors.namespace.specName)
           (selectors.check.specSelectorCursor c) (specToken t) ⦄ :=
   @selectors.check.advance_selector_spec
+
+theorem coverage.pseudo_step : ∀ (s : selectors.subject.CssSubject) (role : selectors.pseudos.CssPseudo)
+    (double functional realOnly : Bool),
+    selectors.subject.pseudo_step s role double functional realOnly ⦃ r =>
+      r.map selectors.subject.specSubject =
+        Spec.CSS.Selector.pseudoStep (selectors.subject.specSubject s) (selectors.specPseudo role)
+          double functional realOnly ⦄ :=
+  @selectors.subject.pseudo_step_spec
+
+theorem coverage.read_pseudo : ∀ (src : Slice U8) (t : token.Token) (double : Bool)
+    (c : selectors.read.CssPseudoContext),
+    selectors.read.read_pseudo src t double c ⦃ r => selectors.check.specResult selectors.read.specUse r =
+      Spec.CSS.Selector.readPseudo (specSource src) (specToken t) double (selectors.read.specContext c) ⦄ :=
+  @selectors.read.read_pseudo_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
@@ -228,6 +249,8 @@ run_cmd do
         `Proofs.CSS.Prefixed, ``coverage.prefixed_token),
       (``spelling.name_matches, ``Spec.CSS.nameMatches, `Spec.CSS.Spelling,
         `Proofs.CSS.Spelling, ``coverage.name_matches),
+      (``spelling.name_prefix_end, ``Spec.CSS.namePrefixEnd, `Spec.CSS.Spelling,
+        `Proofs.CSS.Spelling, ``coverage.name_prefix_end),
       (``selectors.pseudo_role, ``Spec.CSS.Selector.pseudoRole, `Spec.CSS.Selector.Name,
         `Proofs.CSS.Selector.Pseudo, ``coverage.pseudo_role),
       (``selectors.namespace.namespace_bound, ``Spec.CSS.Selector.namespaceBound,
@@ -244,6 +267,10 @@ run_cmd do
         `Spec.CSS.Selector.Position, `Proofs.CSS.Selector.Position, ``coverage.selector_complete),
       (``selectors.check.advance_selector, ``Spec.CSS.Selector.advanceSelector,
         `Spec.CSS.Selector.TypeCheck, `Proofs.CSS.Selector.TypeCheck, ``coverage.advance_selector),
+      (``selectors.subject.pseudo_step, ``Spec.CSS.Selector.pseudoStep,
+        `Spec.CSS.Selector.Subject, `Proofs.CSS.Selector.Subject, ``coverage.pseudo_step),
+      (``selectors.read.read_pseudo, ``Spec.CSS.Selector.readPseudo,
+        `Spec.CSS.Selector.Read, `Proofs.CSS.Selector.Read, ``coverage.read_pseudo),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -291,12 +318,15 @@ run_cmd do
       ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
       ``Spec.CSS.prefixedToken_advances, ``Spec.CSS.prefixedToken_name,
       ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
+      ``Spec.CSS.namePrefixEnd_exact, ``Spec.CSS.namePrefixEnd_full,
       ``Spec.CSS.Selector.folded_iff, ``Spec.CSS.Selector.pseudoRole_iff,
       ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
       ``Spec.CSS.Selector.namespaceBound_iff, ``selectors.namespace.same_name_spec,
       ``Spec.CSS.Selector.advanceAttribute_origin, ``Spec.CSS.Selector.advanceAttribute_unknown,
       ``Spec.CSS.Selector.shift_comment,
       ``Spec.CSS.Selector.advanceSelector_origin, ``Spec.CSS.Selector.advanceSelector_unknown,
+      ``Spec.CSS.Selector.pseudoStep_realOnly,
+      ``Spec.CSS.Selector.readPseudo_nested, ``Spec.CSS.Selector.readPseudo_error,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,

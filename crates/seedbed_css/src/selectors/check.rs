@@ -6,6 +6,7 @@ pub enum CssSelectorIssue {
     InvalidAttribute,
     UnknownNamespace,
     InvalidSelector,
+    InvalidPseudo,
 }
 
 #[derive(Clone, Copy)]

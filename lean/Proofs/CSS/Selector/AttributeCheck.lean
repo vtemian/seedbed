@@ -27,6 +27,7 @@ def specIssue : CssSelectorIssue → Issue
   | .InvalidAttribute => .invalidAttribute
   | .UnknownNamespace => .unknownNamespace
   | .InvalidSelector => .invalidSelector
+  | .InvalidPseudo => .invalidPseudo
 
 def specDiagnostic (d : CssSelectorDiagnostic) : Diagnostic :=
   ⟨specIssue d.issue, specToken d.token⟩
