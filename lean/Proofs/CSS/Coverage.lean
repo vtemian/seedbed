@@ -76,6 +76,11 @@ theorem coverage.name_matches : ∀ (src : Slice U8) (p stop : Usize) (word : Sl
       Spec.CSS.nameMatches (specSource src) p.val stop.val (specSource word) ⦄ :=
   @spelling.name_matches_spec
 
+theorem coverage.name_prefix_end : ∀ (src : Slice U8) (p stop : Usize) (word : Slice U8),
+    spelling.name_prefix_end src p stop word ⦃ r => r.map (·.val) =
+      Spec.CSS.namePrefixEnd (specSource src) p.val stop.val (specSource word) ⦄ :=
+  @spelling.name_prefix_end_spec
+
 theorem coverage.pseudo_role : ∀ (src : Slice U8) (p stop : Usize),
     selectors.pseudo_role src p stop ⦃ r => r.map selectors.specPseudo =
       Spec.CSS.Selector.pseudoRole (specSource src) p.val stop.val ⦄ :=
@@ -237,6 +242,8 @@ run_cmd do
         `Proofs.CSS.Prefixed, ``coverage.prefixed_token),
       (``spelling.name_matches, ``Spec.CSS.nameMatches, `Spec.CSS.Spelling,
         `Proofs.CSS.Spelling, ``coverage.name_matches),
+      (``spelling.name_prefix_end, ``Spec.CSS.namePrefixEnd, `Spec.CSS.Spelling,
+        `Proofs.CSS.Spelling, ``coverage.name_prefix_end),
       (``selectors.pseudo_role, ``Spec.CSS.Selector.pseudoRole, `Spec.CSS.Selector.Name,
         `Proofs.CSS.Selector.Pseudo, ``coverage.pseudo_role),
       (``selectors.namespace.namespace_bound, ``Spec.CSS.Selector.namespaceBound,
@@ -302,6 +309,7 @@ run_cmd do
       ``Spec.CSS.numberEnd_progress, ``Spec.CSS.identifierRun_progress, ``Spec.CSS.numericToken_advances,
       ``Spec.CSS.prefixedToken_advances, ``Spec.CSS.prefixedToken_name,
       ``Spec.CSS.Spelling.length_le, ``Spec.CSS.nameMatches_exact,
+      ``Spec.CSS.namePrefixEnd_exact, ``Spec.CSS.namePrefixEnd_full,
       ``Spec.CSS.Selector.folded_iff, ``Spec.CSS.Selector.pseudoRole_iff,
       ``selectors.table_valid, ``selectors.name_key_spec, ``selectors.pseudo_role_exact,
       ``Spec.CSS.Selector.namespaceBound_iff, ``selectors.namespace.same_name_spec,

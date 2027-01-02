@@ -813,46 +813,61 @@ def run.run_point
     then ok (some s)
     else ok none
 
-/-- [seedbed_css::spelling::name_matches]: loop 0:
-    Source: 'crates/seedbed_css/src/spelling.rs', lines 11:4-25:1
+/-- [seedbed_css::spelling::name_prefix_end]: loop 0:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 16:4-27:1
     Visibility: public -/
 @[rust_loop]
-def spelling.name_matches_loop
+def spelling.name_prefix_end_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
   (lowercase : Slice Std.U8) (i : Std.Usize) :
-  Result Bool
+  Result (Option Std.Usize)
   := do
   let i1 := Slice.len lowercase
   if i < i1
   then
     if pos >= stop
-    then ok false
+    then ok none
     else
       let o ← run.run_point source pos run.CssRun.Name
       match o with
-      | none => ok false
+      | none => ok none
       | some s =>
         let i2 ← spelling.ascii_lower s.value
         let i3 ← Slice.index_usize lowercase i
         let i4 ← lift (core.convert.num.FromU32U8.from i3)
-        if i2 != i4
-        then ok false
-        else
+        if i2 = i4
+        then
           let i5 ← i + 1#usize
-          spelling.name_matches_loop source s.next stop lowercase i5
-  else ok (pos = stop)
+          spelling.name_prefix_end_loop source s.next stop lowercase i5
+        else ok none
+  else if pos <= stop
+       then ok (some pos)
+       else ok none
 partial_fixpoint
 
-/-- [seedbed_css::spelling::name_matches]:
-    Source: 'crates/seedbed_css/src/spelling.rs', lines 9:0-25:1
+/-- [seedbed_css::spelling::name_prefix_end]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 9:0-27:1
     Visibility: public -/
 @[reducible]
+def spelling.name_prefix_end
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (lowercase : Slice Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  spelling.name_prefix_end_loop source pos stop lowercase 0#usize
+
+/-- [seedbed_css::spelling::name_matches]:
+    Source: 'crates/seedbed_css/src/spelling.rs', lines 30:0-35:1
+    Visibility: public -/
 def spelling.name_matches
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
   (lowercase : Slice Std.U8) :
   Result Bool
   := do
-  spelling.name_matches_loop source pos stop lowercase 0#usize
+  let o ← spelling.name_prefix_end source pos stop lowercase
+  match o with
+  | none => ok false
+  | some «end» => ok («end» = stop)
 
 /-- [seedbed_css::priority::priority_word]:
     Source: 'crates/seedbed_css/src/priority.rs', lines 27:0-29:1 -/

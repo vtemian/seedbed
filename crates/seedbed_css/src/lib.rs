@@ -55,7 +55,7 @@ pub use crate::selectors::{
     attribute_complete, attribute_step, namespace_bound, pseudo_role, pseudo_step,
     selector_complete, selector_step,
 };
-pub use crate::spelling::name_matches;
+pub use crate::spelling::{name_matches, name_prefix_end};
 pub use crate::stylesheet::parse_checked;
 pub use crate::token::{CssKind, Token, fallback_token};
 pub use crate::tokenize::tokenize;

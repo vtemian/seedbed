@@ -7,6 +7,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Fixed pseudo names | `Selector.entries`, `lookup`, `Names` | Generated `CssPseudo` and `PSEUDOS` | `inventory`, `lookup_iff`, `table_valid` | Kernel examples and independent Rust role checks |
 | Packed lookup | `extend`, `pack`, `byKey` | `extend`, binary search in `lookup` | `extend_bound`, `entry_nonzero`, `pack_exact`, `byKey_eq`, `byKey_iff`, `extend_spec`, `lookup_spec` | Key limits, table order, gaps and leading hyphens |
 | Name spans | `decode`, `folded`, `nameKey`, `pseudoRole` | `name_key`, `pseudo_role` | `folded_iff`, `name_key_spec`, `pseudo_role_spec`, `pseudo_role_exact` | All 77 names in lowercase, uppercase and escaped forms, added suffixes, truncated escapes, reversed spans and malformed UTF-8 |
+| Decoded name prefixes | `namePrefixEnd` | `name_prefix_end` | `name_prefix_end_spec`, `namePrefixEnd_exact`, `namePrefixEnd_full` | Escaped spelling, cut inside an escape, trailing digits, empty and reversed spans |
 | Named namespaces | `sameName`, `namespaceBound` | `namespace_bound` | `namespaceBound_iff`, `same_name_spec`, `namespace_bound_spec` | Case, escapes, Unicode normalization, empty bindings, partial spans and malformed bytes |
 | Attribute contents | `attrSymbol`, `Attribute.shift`, `attributeStep`, `attributeComplete` | `attribute_step`, `attribute_complete` | `attribute_step_spec`, `attribute_complete_spec` | All six matchers, namespace bars, modifiers, comments, whitespace, invalid values and incomplete input |
 | Attribute binding and errors | `advanceAttribute` | `advance_attribute` | `advance_attribute_spec`, `advanceAttribute_origin`, `advanceAttribute_unknown` | Original byte ranges, escaped prefix, case mismatch, unbound prefix and matcher ambiguity |
@@ -32,6 +33,12 @@ reads the entire range. Rust accumulates the key while reading and
 stops on an invalid character or overflow. Both use CSS escape decoding
 and ASCII case folding. Run `make css-generate` to refresh the constants.
 `make generated` and `make verify-css` check them against the index.
+
+`name_prefix_end` returns the byte offset immediately after the requested
+lowercase spelling. The offset includes whitespace consumed as an escape
+terminator and cannot exceed the supplied limit. The remaining bytes
+need no decoding. An endpoint equal to the limit is equivalent to an
+exact `name_matches` result.
 
 `namespace_bound` tests a nonempty prefix span against the caller's
 decoded code point sequences. The comparison is case-sensitive, without
