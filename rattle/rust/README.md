@@ -138,8 +138,21 @@ token, including the emitted leaf and its byte range. EOF emits a leaf
 without moving the index. An optional mismatch leaves the state unchanged.
 For a required token or identifier, the contracts characterize success
 in both directions and give the diagnostic and unchanged state on failure.
-These operations start with Rattle's token list. Flattening rustc's tree
-cursor and its recovery machinery remain outside this correspondence.
+
+[CompilerCursor.antt](specs/CompilerCursor.antt) models the visible token
+sequence from [rustc's tree cursor](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_ast/src/tokenstream.rs#L908-L970).
+A visible group emits its opening token and saves its closer and siblings.
+A skipped delimiter emits neither boundary and still visits its children.
+The model represents a cursor by its remaining trees and enclosing frames,
+and normalizes EOF to the sentinel at the end of the source.
+
+`compiler-start` relates the initial cursors when Rattle's token list is the
+flattening of the supplied trees followed by that sentinel. `compiler-peek`
+proves equality at every distance. `compiler-bump` preserves the relation
+on each non-EOF token, and `compiler-eof` preserves it at EOF. These are
+the operations used by Rattle's `look` and `bump` contracts. The proofs
+assume a common token representation. Agreement of the two lexers, token
+splitting, spans adjusted by rustc and recovery remain open.
 
 ## Token trees
 

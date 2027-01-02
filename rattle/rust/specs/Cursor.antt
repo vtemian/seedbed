@@ -3,13 +3,18 @@ from Rattle.seedbed_rust.types use
 from RattleGenerated.Prelude use
     ℕ, Bool, true, false, ⊤, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌||◌, ◌⊎◌
 from Prim.Native.Nat use ◌+◌
-from native.List use get_or
+from native.List use drop, drop-drop, get_or
+from std.Path use ap, sym, ◌∙◌
+from Rattle.seedbed_rust.specs.CompilerCursor use
+    View, Trees, Stack, root, eof, current, flatten, remaining, look, next, next-ok, at-index
+
+abbrev pub sentinel : Parser → Token
+sentinel p =
+    let size = length p.source.now in
+    record { kind = 1; start = size; end = size; code = 0; offset = 0 }
 
 abbrev pub peek : Parser → ℕ → Token
-peek p distance =
-    let size = length p.source.now in
-    get_or p.tokens (p.pos + distance)
-        record { kind = 1; start = size; end = size; code = 0; offset = 0 }
+peek p distance = get_or p.tokens (p.pos + distance) (sentinel p)
 
 abbrev pub mark : Parser → Mark
 mark p = record { start = (peek p 0).start; first = length p.nodes }
@@ -22,8 +27,34 @@ finish m kind p =
 abbrev pub advance : Parser → Parser
 advance p =
     let t = peek p 0 in
-    let next = cond (eqb t.kind 1) p.pos (p.pos + 1) in
-    finish (mark p) t.kind (record p { pos = next; end = t.end })
+    let index = cond (eqb t.kind 1) p.pos (p.pos + 1) in
+    finish (mark p) t.kind (record p { pos = index; end = t.end })
+
+abbrev pub Aligned : Parser → View Token → Type 0
+Aligned p v = remaining v (sentinel p) ≡ drop p.pos p.tokens
+
+pub compiler-start : (p : Parser) (ts : Trees Token) →
+    p.pos ≡ 0 → p.tokens ≡ flatten ts [ sentinel p ] → Aligned p (next ts root)
+compiler-start p ts zeroPos tokens =
+    next-ok ts root (sentinel p) ∙ sym tokens ∙ ap (λ i. drop i p.tokens) (sym zeroPos)
+
+pub compiler-peek : (p : Parser) (v : View Token) (n : ℕ) → Aligned p v →
+    look n v (sentinel p) ≡ peek p n
+compiler-peek p v n h = at-index v p.tokens p.pos n (sentinel p) h
+
+pub compiler-bump : (p : Parser) (x : Token) (ts : Trees Token) (s : Stack Token) →
+    ¬ (x.kind ≡ 1) → Aligned p (current x ts s) → Aligned (advance p) (next ts s)
+compiler-bump p x ts s live h =
+    let token : x ≡ peek p 0 = compiler-peek p (current x ts s) 0 h in
+    let index : p.pos + 1 ≡ (advance p).pos = grind only (token, live) in
+    next-ok ts s (sentinel p) ∙ ap (λ ys. drop 1 ys) h ∙
+        drop-drop 1 p.pos p.tokens ∙ ap (λ i. drop i p.tokens) index
+
+pub compiler-eof : (p : Parser) → Aligned p eof → Aligned (advance p) eof
+compiler-eof p h =
+    let token : sentinel p ≡ peek p 0 = compiler-peek p eof 0 h in
+    let index : p.pos ≡ (advance p).pos = grind only (token) in
+    h ∙ ap (λ i. drop i p.tokens) index
 
 abbrev pub issue : Parser → ℕ → Diagnostic
 issue p code = record { code = code; offset = (peek p 0).start }
