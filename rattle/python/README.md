@@ -330,6 +330,13 @@ by modules, statements, match cases and exception handlers. A match marks
 the cases. Each case marks its pattern and body, skipping its guard.
 Both forms of `try` mark the body, handlers, `else` and `finally` suites.
 
+[PatternVisit](specs/PatternVisit.antt) connects a visit at any index to
+the child marks and the result of the check at that node. In a mapping
+pattern, the child patterns are marked even when a key fails. A missing
+node leaves every mark unchanged. For a decoded node the result matches
+the first invalid complex value or mapping key, including its byte offset.
+A visit checks only the current node. Its children are checked separately.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

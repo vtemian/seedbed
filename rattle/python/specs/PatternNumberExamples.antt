@@ -1,6 +1,8 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.PatternKeys as keys
+use Rattle.seedbed_python.specs.PatternVisit as visit
+use Rattle.seedbed_python.specs.NodeMarks as marks
 use Rattle.seedbed_python.specs.ArenaScan as scan
 from Rattle.seedbed_python.specs.ArenaInversion use Paired
 from Rattle.seedbed_python.specs.Ast use elements, cons, nil
@@ -9,14 +11,15 @@ from Rattle.seedbed_python.specs.CheckResult use Out
 from Rattle.seedbed_python.types use
     tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span,
     tree-Operator as Operator, tree-UnaryOperator as Unary, tree-LiteralKind as Kind, InvalidSyntax
-from Rattle.seedbed_python.specs.ArenaRead use meaning as descend
+from Rattle.seedbed_python.specs.ArenaRead use meaning as descend, each
 from Rattle.seedbed_python.specs.AstMeaning use Means
 from Rattle.seedbed_python.specs.PatternNumber use
     imaginary, number, real, result, correct, complete, sum_bad
 from Rattle.seedbed_python.specs.Keywords use codes
-from RattleGenerated.Prelude use List, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
-from std.List use [], ◌∷◌, any
-from native.List use drop
+from RattleGenerated.Prelude use List, Some, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
+from std.List use [], ◌∷◌, any, ◌++◌
+from native.List use drop, get_elem?
+from std.Path use sym
 
 abbrev key : ℕ → Id
 key i = record { field-0 = i }
@@ -145,3 +148,61 @@ pub incomplete :
     keys.result text (arena [ key 2, key 20 ]) slice ≡ Ok tt
 unfolding scan.scan
 incomplete = (refl, refl, refl)
+
+abbrev pat : rt.tree-Pattern → Raw
+pat p = record { kind = rt.tree-NodeKind.Pattern p; range = span 0 7 }
+
+abbrev children : rt.tree-NodeList
+children = record { start = 1; len = 1 }
+
+abbrev mapping : rt.tree-Pattern
+mapping = rt.tree-Pattern.MatchMapping (record { start = 0; len = 1 }) children None
+
+abbrev cases : Tree
+cases = record {
+    nodes = (sample 6).nodes ++ [
+      pat (rt.tree-Pattern.MatchStar None), pat mapping, pat (rt.tree-Pattern.MatchValue (key 3))
+    ];
+    lists = [ key 3, key 4 ]; root = key 5; identifiers = []; optional_lists = []; cmp_operators = []
+}
+
+abbrev mapped : ast.Node
+mapped = ast.matchMapping (cons (tree 6) nil) (cons (ast.matchStar None (span 0 7)) nil) None (span 0 7)
+
+pub mapping_error :
+    visit.kids cases 5 ≡ [ key 4 ] × visit.result source cases 5 ≡ Err (InvalidSyntax 2) ×
+    visit.bad source mapped ≡ true
+unfolding descend each ast.children scan.scan elements
+mapping_error =
+    let h = visit.correct source cases (key 5) mapped (4, refl) in
+    (refl, h.0, h.1.1 (InvalidSyntax 2) refl)
+
+pub marked_on_error :
+    let xs = [ false, false, false, false, false, true, false ] in
+    let ys = [ false, false, false, false, true, true, false ] in
+    visit.Visited source cases 5 xs ys (Err (InvalidSyntax 2)) ×
+      get_elem? ys 4 ≡ Some true × get_elem? ys 3 ≡ Some false
+unfolding any
+marked_on_error =
+    let xs = [ false, false, false, false, false, true, false ] in
+    let ys = [ false, false, false, false, true, true, false ] in
+    let add = marks.one xs (key 4) ys (λ _. refl) (grind) in
+    let at = marks.read xs ys [ key 4 ] add in
+    ((add, sym mapping_error.1), at 4, at 3)
+
+pub value_error :
+    visit.kids cases 6 ≡ [] × visit.result source cases 6 ≡ Err (InvalidSyntax 2) ×
+    visit.result source cases 3 ≡ Ok tt × visit.kids cases 9 ≡ [] × visit.result source cases 9 ≡ Ok tt
+unfolding descend
+value_error =
+    let v = ast.matchValue (tree 6) (span 0 7) in
+    (refl, (visit.correct source cases (key 6) v (4, refl)).0, refl, refl, refl)
+
+pub subpatterns :
+    visit.patterns cases (rt.tree-Pattern.MatchClass (key 3) children
+      (record { start = 0; len = 0 }) (record { start = 0; len = 1 })) ≡ [ key 4, key 3 ] ×
+    visit.patterns cases (rt.tree-Pattern.MatchAs (Some (key 6)) None) ≡ [ key 6 ] ×
+    visit.patterns cases (rt.tree-Pattern.MatchAs None None) ≡ [] ×
+    visit.patterns cases (rt.tree-Pattern.MatchOr children) ≡ [ key 4 ] ×
+    visit.patterns cases (rt.tree-Pattern.MatchSequence children) ≡ [ key 4 ]
+subpatterns = (refl, refl, refl, refl, refl)
