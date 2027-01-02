@@ -89,6 +89,7 @@ pub mod FutureBuffer
 pub mod FutureFeature
 pub mod FutureFeatureExamples
 pub mod FutureImports
+pub mod FuturePriority
 pub mod FutureSpelling
 pub mod FutureText
 pub mod FutureTextExamples

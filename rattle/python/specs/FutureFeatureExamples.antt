@@ -1,6 +1,9 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
 use Rattle.seedbed_python.specs.FutureImports as imports
+use Rattle.seedbed_python.specs.FuturePriority as priority
+use Rattle.seedbed_python.specs.TokenScan as tokens
+from Rattle.seedbed_python.specs.CheckResult use Out
 from Rattle.seedbed_python.types use
     tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span, InvalidSyntax
 from Rattle.seedbed_python.specs.ArenaRead use meaning as descend, each
@@ -10,7 +13,7 @@ from Rattle.seedbed_python.specs.DecodedViews use Sequence
 from Rattle.seedbed_python.specs.FutureFeature use bad, Invalid, complete, names_at, take_while, alias_bad
 from Rattle.seedbed_python.specs.Keywords use codes
 from RattleGenerated.Prelude use List, Some, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
-from std.List use [], ◌∷◌, any, all
+from std.List use [], ◌∷◌, any, all, ◌++◌, filter_map
 from native.List use drop
 
 abbrev key : ℕ → Id
@@ -85,3 +88,17 @@ suffixes =
 pub decisions : bad text (tree ast.string) ≡ true × bad binary (tree ast.bytes) ≡ false
 unfolding elements take_while any all
 decisions = (refl, refl)
+
+abbrev conflict : List ℕ
+conflict = text ++ [ 33 ]
+
+abbrev bang : rt.token-Token
+bang = record { kind = rt.Exclamation; range = span 56 57 }
+
+pub error_order : (both single : Out) →
+    priority.Priority conflict (file rt.tree-LiteralKind.Str) [ bang ] both →
+    priority.Priority conflict (file rt.tree-LiteralKind.Str) [] single →
+    (both ≡ Err (InvalidSyntax 57)) × (single ≡ Err (InvalidSyntax 28))
+unfolding tokens.scan filter_map imports.scan all
+error_order both single with_token without_token =
+    (with_token (InvalidSyntax 57) refl, without_token (InvalidSyntax 28) refl)

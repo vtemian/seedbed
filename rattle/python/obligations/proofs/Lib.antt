@@ -9,6 +9,8 @@ from Rattle.python_obligations.crate.needs use
     checks-returns-clause-escape-goal, checks-returns-clause-next_escape-goal,
     checks-returns-clause-literals-goal, checks-returns-clause-next_digits-goal,
     checks-returns-clause-invalid_field-goal, checks-returns-clause-next_field-goal,
+    checks-returns-clause-invalid_future-goal, checks-returns-clause-next_future-goal,
+    checked_file-returns-clause-future-goal, checked_owned-returns-clause-future-goal,
     rule-returns-clause-keywords-goal,
     rule-returns-clause-generated-goal,
     rule-returns-clause-eventual-goal,
@@ -42,6 +44,7 @@ use Rattle.seedbed_python.specs.ConversionCheck as conversions
 use Rattle.seedbed_python.specs.EscapeCheck as escapes
 use Rattle.seedbed_python.specs.FieldCheck as fields
 from Rattle.seedbed_python.specs.FieldStream use field_error
+use Rattle.seedbed_python.specs.FuturePriority as future
 from Rattle.seedbed_python.specs.Grammar use parse, of_fuel, unique, Answer
 from Rattle.seedbed_python.specs.KeywordDispatch use selects, generated, Public, Matches, matches_unique
 from Rattle.seedbed_python.specs.KeywordGrammar use action_for
@@ -108,6 +111,24 @@ checks-returns-clause-invalid_field known bad =
 pub checks-returns-clause-next_field {𝓁} : checks-returns-clause-next_field-goal {𝓁}
 checks-returns-clause-next_field known =
     field_error known.args.source.now known.args.tokens.now known.check.result known.check.ensures.token_priority
+
+pub checks-returns-clause-invalid_future {𝓁} : checks-returns-clause-invalid_future-goal {𝓁}
+checks-returns-clause-invalid_future known =
+    future.rejection known.args.source.now known.args.tree.now known.check.result
+      known.check.ensures.refusal known.check.ensures.future_ok
+
+pub checks-returns-clause-next_future {𝓁} : checks-returns-clause-next_future-goal {𝓁}
+checks-returns-clause-next_future known =
+    future.next known.args.source.now known.args.tree.now known.args.tokens.now
+      known.check.result known.check.ensures.imports
+
+pub checked_file-returns-clause-future {𝓁} : checked_file-returns-clause-future-goal {𝓁}
+checked_file-returns-clause-future known t ok =
+    future.clear known.args.source.now t (known.parse_checked.ensures.future_ok t ok)
+
+pub checked_owned-returns-clause-future {𝓁} : checked_owned-returns-clause-future-goal {𝓁}
+checked_owned-returns-clause-future known t ok =
+    future.clear known.args.source.now t (grind default_tactic)
 
 pub rule-returns-clause-keywords {𝓁} : rule-returns-clause-keywords-goal {𝓁}
 rule-returns-clause-keywords known k which ready fuel =

@@ -8,6 +8,7 @@ use seedbed_python::{
 ghost { from Prim.Native.Nat use suc };
 ghost { use Rattle.seedbed_python.types as python };
 ghost { use Rattle.seedbed_python.specs.Ast as ast };
+ghost { use Rattle.seedbed_python.specs.AstMeaning as decoded };
 ghost { use Rattle.seedbed_python.specs.AugmentedAssignment as aug };
 ghost { use Rattle.seedbed_python.specs.CheckResult as check_result };
 ghost { use Rattle.seedbed_python.specs.CheckWalk as walk };
@@ -17,6 +18,9 @@ ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.EscapeCheck as escapes };
 ghost { use Rattle.seedbed_python.specs.FieldCheck as fields };
 ghost { use Rattle.seedbed_python.specs.FieldStream as token_checks };
+ghost { use Rattle.seedbed_python.specs.FutureFeature as future };
+ghost { use Rattle.seedbed_python.specs.FutureImports as imports };
+ghost { use Rattle.seedbed_python.specs.FuturePriority as future_priority };
 ghost { use Rattle.seedbed_python.specs.Grammar as full };
 ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
@@ -240,6 +244,16 @@ pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseE
     }
     ensures priority { walk.Priority source.now tokens.now result }
     ensures token_priority { token_checks.Priority source.now tokens.now result }
+    ensures imports_ok { result ≡ Ok tt → imports.result source.now tree.now ≡ Ok tt }
+    ensures invalid_future {
+        (v : ast.Node) → decoded.Means tree.now tree.now.root v →
+            future.Invalid source.now v → check_result.Rejected result
+    }
+    ensures next_future {
+        ¬ future_priority.TokenError source.now tokens.now →
+            (v : ast.Node) → decoded.Means tree.now tree.now.root v → future.Invalid source.now v →
+            (result ≡ imports.result source.now tree.now) × check_result.Rejected result
+    }
     ensures invalid_field {
         fields.Invalid source.now tokens.now → check_result.Rejected result
     }
@@ -280,6 +294,12 @@ pub fn checks(source: &[u8], tokens: &[Token], tree: &Tree) -> Result<(), ParseE
 #[total]
 pub fn checked_file(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
     ensures entry { input.Entry tokens.now result }
+    ensures imports_ok {
+        (t : python.tree-Tree) → result ≡ Ok t → imports.result source.now t ≡ Ok tt
+    }
+    ensures future {
+        (t : python.tree-Tree) → result ≡ Ok t → future_priority.Clear source.now t
+    }
     ensures tree {
         (t : python.tree-Tree) → result ≡ Ok t →
             statements.ModuleRoot t t.root × statements.FileSpan tokens.now t ×
@@ -299,6 +319,12 @@ pub fn checked_owned(
     reuse: bool,
 ) -> Result<Tree, ParseError>
     ensures entry { input.Entry tokens result }
+    ensures imports_ok {
+        (t : python.tree-Tree) → result ≡ Ok t → imports.result source.now t ≡ Ok tt
+    }
+    ensures future {
+        (t : python.tree-Tree) → result ≡ Ok t → future_priority.Clear source.now t
+    }
     ensures tree {
         (t : python.tree-Tree) → result ≡ Ok t →
             statements.ModuleRoot t t.root × statements.FileSpan tokens t ×

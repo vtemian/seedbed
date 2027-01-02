@@ -37,6 +37,7 @@ ghost { use Rattle.seedbed_python.specs.StringConversion as conversion_text };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.FutureBuffer as future_buffer };
 ghost { use Rattle.seedbed_python.specs.FutureImports as future_imports };
+ghost { use Rattle.seedbed_python.specs.FuturePriority as future_priority };
 ghost { use Rattle.seedbed_python.specs.FutureSpelling as future_spelling };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
@@ -146,6 +147,9 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
         (arena : types.tree-Tree) → result ≡ Ok arena →
             mixed_check.run source.now tokens.now ≡ Ok tt
     }
+    ensures future_ok {
+        (arena : types.tree-Tree) → result ≡ Ok arena → future_imports.result source.now arena ≡ Ok tt
+    }
     ensures fields {
         (arena : types.tree-Tree) → result ≡ Ok arena →
             field_check.run source.now tokens.now ≡ Ok tt
@@ -164,6 +168,8 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
     ensures fields { result ≡ Ok tt → field_check.run source.now tokens.now ≡ Ok tt }
     ensures token_priority { field_stream.Priority source.now tokens.now result }
+    ensures future_ok { result ≡ Ok tt → future_imports.result source.now arena.now ≡ Ok tt }
+    ensures imports { future_priority.Priority source.now arena.now tokens.now result }
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
     ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
@@ -183,6 +189,8 @@ fn check_parsed(
 ) -> Result<(), ParseError>
     ensures fields { result ≡ Ok tt → field_check.run source.now tokens.now ≡ Ok tt }
     ensures token_priority { field_stream.Priority source.now tokens.now result }
+    ensures future_ok { result ≡ Ok tt → future_imports.result source.now arena.now ≡ Ok tt }
+    ensures imports { future_priority.Priority source.now arena.now tokens.now result }
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
     ensures refusal { check_result.SyntaxOnly result }
     ensures conversion { result ≡ Ok tt → conversion_check.run source.now tokens.now ≡ Ok tt }
@@ -2030,6 +2038,9 @@ pub fn parse_checked_owned(source: &[u8], tokens: Vec<Token>) -> Result<Tree, Pa
         (arena : types.tree-Tree) → result ≡ Ok arena →
             mixed_check.run source.now tokens ≡ Ok tt
     }
+    ensures future_ok {
+        (arena : types.tree-Tree) → result ≡ Ok arena → future_imports.result source.now arena ≡ Ok tt
+    }
     ensures fields {
         (arena : types.tree-Tree) → result ≡ Ok arena →
             field_check.run source.now tokens ≡ Ok tt
@@ -2067,6 +2078,9 @@ pub fn parse_checked_reusing(
     ensures mixed {
         (arena : types.tree-Tree) → result ≡ Ok arena →
             mixed_check.run source.now tokens ≡ Ok tt
+    }
+    ensures future_ok {
+        (arena : types.tree-Tree) → result ≡ Ok arena → future_imports.result source.now arena ≡ Ok tt
     }
     ensures fields {
         (arena : types.tree-Tree) → result ≡ Ok arena →
