@@ -1,4 +1,4 @@
-"""Check projected module declarations against rustc, both Rattle drivers and AnTT."""
+"""Compare rustc and Rattle decisions with the flat AnTT module reader."""
 
 import argparse
 from pathlib import Path
@@ -6,10 +6,11 @@ from pathlib import Path
 from conditions import KINDS, check_witnesses
 from oracle import compare, reference, require
 
-WORDS = {
-    "INNER_DOC": "inner", "OUTER_DOC": "outer", "PUB_KW": "visible",
-    "UNSAFE_KW": "unsafeKey", "MOD_KW": "modKey", "IDENT": "name",
-    "RAW_IDENT": "name", "SEMI": "semi", "UNDERSCORE": "other", "MATCH_KW": "other",
+MARKS = {
+    "INNER_DOC": "innerDoc", "OUTER_DOC": "outerDoc", "PUB_KW": "publicWord",
+    "UNSAFE_KW": "unsafeWord", "MOD_KW": "modWord", "IDENT": "ident",
+    "RAW_IDENT": "ident", "SEMI": "terminator", "UNDERSCORE": "unknown", "MATCH_KW": "unknown",
+    "LBRACE": "leftBrace", "RBRACE": "rightBrace",
 }
 
 
@@ -30,34 +31,24 @@ def examples():
         "pub", "pub pub mod m;", "pub /// doc\nmod m;", "unsafe", "unsafe pub mod m;",
         "unsafe unsafe mod m;", "mod a { /// doc\n }", "mod a { mod b } mod c;",
         "mod a { mod b; //! late\n }", "mod a {} mod b", "mod a { mod b; } ;",
+        "}", "{", "mod x {", "mod x }", "mod x; }", "mod x { mod y;",
+        "mod x { mod y { }", "mod x { mod y; }}", "mod x {} } mod y {",
+        "mod x { pub }", "mod x { unsafe }", "mod x { mod }",
     ):
         yield source, False
 
 
 def project(tokens):
-    term = "end"
-    tails = []
-    for kind, _, _ in reversed(tokens[:-1]):
-        if 2 <= kind <= 6:
-            continue
-        word = KINDS[kind]
-        if word == "RBRACE":
-            tails.append(term)
-            term = "end"
-        elif word == "LBRACE":
-            require(tails, "unclosed module body")
-            term = f"(braces {term} {tails.pop()})"
-        else:
-            term = f"({WORDS[word]} {term})"
-    require(not tails, "unexpected closing brace")
-    return term
+    marks = [MARKS[KINDS[k]] for k, _, _ in tokens[:-1] if not 2 <= k <= 6]
+    return "(" + " ∷ ".join([*marks, "[]"]) + ")"
 
 
 def witnesses(tokens, tree, path):
     yield "pub mod Modules"
-    yield "from specs.Modules use inner, outer, visible, unsafeKey, modKey, name, semi, other"
-    yield "from specs.Modules use end, braces, initial, Parse, exact"
+    yield "from specs.Modules use innerDoc, outerDoc, publicWord, unsafeWord, modWord, ident"
+    yield "from specs.Modules use terminator, leftBrace, rightBrace, unknown, Declarations, flat-exact"
     yield "from std.Bool use false≢true"
+    yield "from std.List use [], ◌∷◌"
     yield "from std.Path use refl"
     seen = set()
     for i, (source, expected) in enumerate(examples()):
@@ -67,11 +58,11 @@ def witnesses(tokens, tree, path):
         answer = reference(source, expected)
         term = project(compare(path, (tokens, tree), source, answer))
         if answer is not None:
-            yield f"pub case{i} : Parse initial {term}"
-            yield f"case{i} = (exact {term}).0 refl"
+            yield f"pub case{i} : Declarations {term}"
+            yield f"case{i} = (flat-exact {term}).0 refl"
         else:
-            yield f"pub case{i} : ¬ (Parse initial {term})"
-            yield f"case{i} = λ d. false≢true ((exact {term}).1 d)"
+            yield f"pub case{i} : ¬ (Declarations {term})"
+            yield f"case{i} = λ d. false≢true ((flat-exact {term}).1 d)"
 
 
 if __name__ == "__main__":
@@ -80,4 +71,4 @@ if __name__ == "__main__":
     parser.add_argument("tree")
     parser.add_argument("std", type=Path)
     args = parser.parse_args()
-    check_witnesses(args.std, "Modules", "exact", witnesses, args.tokens, args.tree)
+    check_witnesses(args.std, "Modules", "flat-exact", witnesses, args.tokens, args.tree)

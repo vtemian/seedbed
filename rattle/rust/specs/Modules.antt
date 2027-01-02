@@ -1,6 +1,7 @@
 from std.Bool use Bool, false, true, false≢true, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌
 from std.Logic use ◌↔◌
-from std.Path use refl, ◌≡◌
+from std.Path use refl, ap, sym, ◌≡◌, ◌∙◌
 
 pub data Input : Type 0 where
     end : Input
@@ -130,3 +131,155 @@ sound _ _ ok = absurd (false≢true ok)
 
 pub exact : (xs : Input) → (read xs initial ≡ true) ↔ Parse initial xs
 exact xs = (sound xs initial, complete)
+
+pub data Mark : Type 0 where
+    innerDoc outerDoc publicWord unsafeWord modWord ident terminator leftBrace rightBrace unknown : Mark
+
+pub data Scope : Type 0 where
+    root : Scope
+    nested : Scope → Scope
+
+abbrev pub flatten : Input → List Mark → List Mark
+flatten end tail = tail
+flatten (inner xs) tail = innerDoc ∷ flatten xs tail
+flatten (outer xs) tail = outerDoc ∷ flatten xs tail
+flatten (visible xs) tail = publicWord ∷ flatten xs tail
+flatten (unsafeKey xs) tail = unsafeWord ∷ flatten xs tail
+flatten (modKey xs) tail = modWord ∷ flatten xs tail
+flatten (name xs) tail = ident ∷ flatten xs tail
+flatten (semi xs) tail = terminator ∷ flatten xs tail
+flatten (other xs) tail = unknown ∷ flatten xs tail
+flatten (braces body xs) tail = leftBrace ∷ flatten body (rightBrace ∷ flatten xs tail)
+
+abbrev pub scan : List Mark → Phase → Scope → Bool
+scan [] p root = boundary p
+scan (rightBrace ∷ ts) p (nested c) = boundary p && scan ts between c
+scan (leftBrace ∷ ts) named c = scan ts initial (nested c)
+scan (innerDoc ∷ ts) initial c = scan ts initial c
+scan (outerDoc ∷ ts) p c = start p && scan ts attributed c
+scan (publicWord ∷ ts) p c = start p && scan ts published c
+scan (unsafeWord ∷ ts) p c = beforeSafety p && scan ts marked c
+scan (modWord ∷ ts) p c = beforeMod p && scan ts introduced c
+scan (ident ∷ ts) introduced c = scan ts named c
+scan (terminator ∷ ts) named c = scan ts between c
+scan _ _ _ = false
+
+abbrev Resume : List Mark → Scope → Type 0
+Resume ts c = (p : Phase) → Boundary p → scan ts p c ≡ true
+
+eof : Resume [] root
+eof _ b = boundary-ok b
+
+closing : {ts : List Mark} {c : Scope} → scan ts between c ≡ true →
+    Resume (rightBrace ∷ ts) (nested c)
+closing ok _ b = both (boundary-ok b) ok
+
+pub consume : {xs : Input} {p : Phase} {ts : List Mark} {c : Scope} →
+    Parse p xs → Resume ts c → scan (flatten xs ts) p c ≡ true
+consume (stop b) done = done _ b
+consume (inside r) done = consume r done
+consume (outside s r) done = both (start-ok s) (consume r done)
+consume (visibility s r) done = both (start-ok s) (consume r done)
+consume (safety s r) done = both (safety-ok s) (consume r done)
+consume (keyword s r) done = both (module-ok s) (consume r done)
+consume (identifier r) done = consume r done
+consume (unloaded r) done = consume r done
+consume {ts = ts} {c = c} (inlineBody {xs = xs} body r) done =
+    consume body (closing {ts = flatten xs ts} {c = c} (consume r done))
+
+abbrev pub Rest : Scope → List Mark → Type 0
+Rest root ts = ts ≡ []
+Rest (nested c) ts =
+    (xs : Input) × (tail : List Mark) × Parse between xs × Rest c tail ×
+    ts ≡ rightBrace ∷ flatten xs tail
+
+abbrev pub Pieces : List Mark → Phase → Scope → Type 0
+Pieces ts p c =
+    (xs : Input) × (tail : List Mark) × Parse p xs × Rest c tail × ts ≡ flatten xs tail
+
+push : {ts : List Mark} {p q : Phase} {c : Scope} (t : Mark) (f : Input → Input) →
+    ((xs : Input) (tail : List Mark) → flatten (f xs) tail ≡ t ∷ flatten xs tail) →
+    ((xs : Input) → Parse q xs → Parse p (f xs)) → Pieces ts q c → Pieces (t ∷ ts) p c
+push t f rule build (xs, tail, r, h, eq) =
+    (f xs, tail, build xs r, h, ap (λ us. t ∷ us) eq ∙ sym (rule xs tail))
+
+finish : {ts : List Mark} {c : Scope} → Pieces ts between c → Rest (nested c) (rightBrace ∷ ts)
+finish (xs, tail, r, h, eq) = (xs, tail, r, h, ap (λ us. rightBrace ∷ us) eq)
+
+enclose : {ts : List Mark} {c : Scope} → Pieces ts initial (nested c) → Pieces (leftBrace ∷ ts) named c
+enclose (body, bs, b, (xs, tail, r, h, closeEq), eq) =
+    (braces body xs, tail, inlineBody b r, h, ap (λ us. leftBrace ∷ us) (eq ∙ ap (flatten body) closeEq))
+
+pub reconstruct : (ts : List Mark) (p : Phase) (c : Scope) → scan ts p c ≡ true → Pieces ts p c
+reconstruct [] initial root _ = (end, [], stop first, refl, refl)
+reconstruct [] between root _ = (end, [], stop following, refl, refl)
+reconstruct (rightBrace ∷ ts) initial (nested c) ok =
+    (end, rightBrace ∷ ts, stop first, finish (reconstruct ts between c ok), refl)
+reconstruct (rightBrace ∷ ts) between (nested c) ok =
+    (end, rightBrace ∷ ts, stop following, finish (reconstruct ts between c ok), refl)
+reconstruct (leftBrace ∷ ts) named c ok = enclose (reconstruct ts initial (nested c) ok)
+reconstruct (innerDoc ∷ ts) initial c ok =
+    push innerDoc inner (λ _ _. refl) (λ _ r. inside r) (reconstruct ts initial c ok)
+reconstruct (outerDoc ∷ ts) initial c ok =
+    push outerDoc outer (λ _ _. refl) (λ _ r. outside (bare first) r)
+        (reconstruct ts attributed c ok)
+reconstruct (outerDoc ∷ ts) between c ok =
+    push outerDoc outer (λ _ _. refl) (λ _ r. outside (bare following) r)
+        (reconstruct ts attributed c ok)
+reconstruct (outerDoc ∷ ts) attributed c ok =
+    push outerDoc outer (λ _ _. refl) (λ _ r. outside decorated r)
+        (reconstruct ts attributed c ok)
+reconstruct (publicWord ∷ ts) initial c ok =
+    push publicWord visible (λ _ _. refl) (λ _ r. visibility (bare first) r)
+        (reconstruct ts published c ok)
+reconstruct (publicWord ∷ ts) between c ok =
+    push publicWord visible (λ _ _. refl) (λ _ r. visibility (bare following) r)
+        (reconstruct ts published c ok)
+reconstruct (publicWord ∷ ts) attributed c ok =
+    push publicWord visible (λ _ _. refl) (λ _ r. visibility decorated r)
+        (reconstruct ts published c ok)
+reconstruct (unsafeWord ∷ ts) initial c ok =
+    push unsafeWord unsafeKey (λ _ _. refl) (λ _ r. safety (privateHead (bare first)) r)
+        (reconstruct ts marked c ok)
+reconstruct (unsafeWord ∷ ts) between c ok =
+    push unsafeWord unsafeKey (λ _ _. refl) (λ _ r. safety (privateHead (bare following)) r)
+        (reconstruct ts marked c ok)
+reconstruct (unsafeWord ∷ ts) attributed c ok =
+    push unsafeWord unsafeKey (λ _ _. refl) (λ _ r. safety (privateHead decorated) r)
+        (reconstruct ts marked c ok)
+reconstruct (unsafeWord ∷ ts) published c ok =
+    push unsafeWord unsafeKey (λ _ _. refl) (λ _ r. safety publicHead r)
+        (reconstruct ts marked c ok)
+reconstruct (modWord ∷ ts) initial c ok =
+    push modWord modKey (λ _ _. refl) (λ _ r. keyword (normal (privateHead (bare first))) r)
+        (reconstruct ts introduced c ok)
+reconstruct (modWord ∷ ts) between c ok =
+    push modWord modKey (λ _ _. refl) (λ _ r. keyword (normal (privateHead (bare following))) r)
+        (reconstruct ts introduced c ok)
+reconstruct (modWord ∷ ts) attributed c ok =
+    push modWord modKey (λ _ _. refl) (λ _ r. keyword (normal (privateHead decorated)) r)
+        (reconstruct ts introduced c ok)
+reconstruct (modWord ∷ ts) published c ok =
+    push modWord modKey (λ _ _. refl) (λ _ r. keyword (normal publicHead) r)
+        (reconstruct ts introduced c ok)
+reconstruct (modWord ∷ ts) marked c ok =
+    push modWord modKey (λ _ _. refl) (λ _ r. keyword unsafeHead r)
+        (reconstruct ts introduced c ok)
+reconstruct (ident ∷ ts) introduced c ok =
+    push ident name (λ _ _. refl) (λ _ r. identifier r) (reconstruct ts named c ok)
+reconstruct (terminator ∷ ts) named c ok =
+    push terminator semi (λ _ _. refl) (λ _ r. unloaded r) (reconstruct ts between c ok)
+reconstruct _ _ root ok = absurd (false≢true ok)
+reconstruct _ _ (nested _) ok = absurd (false≢true ok)
+
+abbrev pub Declarations : List Mark → Type 0
+Declarations ts = (xs : Input) × Parse initial xs × ts ≡ flatten xs []
+
+whole : {ts : List Mark} → Pieces ts initial root → Declarations ts
+whole (xs, tail, r, h, eq) = (xs, r, eq ∙ ap (flatten xs) h)
+
+pub flat-complete : {ts : List Mark} → Declarations ts → scan ts initial root ≡ true
+flat-complete (xs, r, eq) = ap (λ us. scan us initial root) eq ∙ consume {ts = []} {c = root} r eof
+
+pub flat-exact : (ts : List Mark) → (scan ts initial root ≡ true) ↔ Declarations ts
+flat-exact ts = (λ ok. whole (reconstruct ts initial root ok), flat-complete)
