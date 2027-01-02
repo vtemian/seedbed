@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.OptionalToken use Match, unique
 from Rattle.seedbed_typescript.specs.LoopSlots use Children
 from Rattle.seedbed_typescript.specs.ItemActions use Initializer
 from Rattle.seedbed_typescript.specs.Roots use Expression
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 
 abbrev pub Form : ℕ → ℕ → View → Type 0
 Form k separator modifier =

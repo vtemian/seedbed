@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last
 from Rattle.seedbed_typescript.specs.Goals use Goal, iteration, statement, expression
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.ChoiceRules use Branch, Call
-from Rattle.seedbed_typescript.specs.Statements use Lead
+from Rattle.seedbed_typescript.specs.StatementForms use Lead
 from Rattle.seedbed_typescript.specs.StatementRules use labeled, standalone-declare, bare
 from Rattle.seedbed_typescript.specs.Fields use closed, agree, kind
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil

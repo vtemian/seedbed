@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point, Observed, ordinary
 from Rattle.seedbed_typescript.specs.Slots use Token, Starts, Optional, end-agrees, unique, body, prior, read, token
 from Rattle.seedbed_typescript.specs.Roots use Expression
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.ItemActions use Initializer, initializer, sequence
 from Rattle.seedbed_typescript.specs.Tracking use Transition
 from Rattle.seedbed_typescript.specs.Transitions true use skip

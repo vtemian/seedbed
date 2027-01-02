@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.Fields use agree, closed, field, merge, bef
 from Rattle.seedbed_typescript.specs.Slots use next
 from Rattle.seedbed_typescript.specs.LoopSlots use Children, Classic, decode, Ready, advance, pass, begin, middle, final
 from Rattle.seedbed_typescript.specs.ItemActions use nested
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 use Rattle.seedbed_typescript.specs.EachAction as each
 
 abbrev pub Fields : Parser → Parser → View → View → View → View → Type 0
