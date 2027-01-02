@@ -1,0 +1,46 @@
+use Rattle.seedbed_python.specs.FieldStream as tokens
+use Rattle.seedbed_python.specs.FutureImports as imports
+use Rattle.seedbed_python.specs.FutureFeature as future
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, token-Token as Token, error-ParseError as Error, InvalidSyntax
+from Rattle.seedbed_python.specs.Ast use Node
+from Rattle.seedbed_python.specs.AstMeaning use Means
+from Rattle.seedbed_python.specs.CheckResult use Out, SyntaxOnly, Rejected, follow, reject_if, rejects
+from Rattle.seedbed_python.specs.CheckWalk use LiteralBad
+from Rattle.seedbed_python.specs.FieldCheck use Invalid
+from Rattle.seedbed_python.specs.TokenScan use Verdict, chain
+from RattleGenerated.Prelude use List, Ok, Err, ℕ, ◌≡◌, ◌⊎◌
+
+abbrev pub TokenError : List ℕ → List Token → Type 0
+TokenError s ts = LiteralBad s ts ⊎ Invalid s ts
+
+mod _ (s : List ℕ) (a : Tree) where
+  abbrev pub Clear : Type 0
+  Clear = (v : Node) → Means a a.root v → ¬ future.Invalid s v
+
+  pub clear : imports.result s a ≡ Ok tt → Clear
+  clear ok v h = (future.complete s a v h).0.0.0 ok
+
+  pub rejection : (out : Out) → SyntaxOnly out → (out ≡ Ok tt → imports.result s a ≡ Ok tt) →
+      (v : Node) → Means a a.root v → future.Invalid s v → Rejected out
+  rejection out syntax ok v h bad = rejects out syntax (λ pass. clear (ok pass) v h bad)
+
+  mod _ (ts : List Token) where
+    abbrev pub result : Out
+    result = follow (tokens.result s ts) (imports.result s a)
+
+    abbrev pub Priority : Out → Type 0
+    Priority out = (e : Error) → result ≡ Err e → out ≡ Err e
+
+    pub verdict : (v : Node) → Means a a.root v →
+        Verdict (TokenError s ts ⊎ future.Invalid s v) result
+    verdict v h = chain (tokens.verdict s ts) (future.complete s a v h)
+
+    pub next : (out : Out) → Priority out → ¬ TokenError s ts →
+        (v : Node) → Means a a.root v → future.Invalid s v →
+        (out ≡ imports.result s a) × Rejected out
+    next out priority clean v h bad =
+        let pass = (tokens.verdict s ts).0.0.1 clean in
+        let issue = reject_if (future.Invalid s v) (imports.result s a) (future.complete s a v h).0 bad in
+        let err = priority (InvalidSyntax issue.0) (grind only (pass, issue.1)) in
+        (grind only (err, issue.1), (issue.0, err))

@@ -294,6 +294,14 @@ imports names an unknown feature. The proof covers every starting position
 in the module body and in each import list. The [examples](specs/FutureFeatureExamples.antt)
 trace two renamed features after a text literal and after a bytes literal.
 
+[FuturePriority](specs/FuturePriority.antt) connects this proof to the
+public API. Token errors take priority in `check`. If the tokens pass and
+the decoded tree has an unknown future feature in the prefix, `check`
+returns the exact error from the import scan. A [separate caller](obligations/src/lib.rt)
+also proves that every successful checked parse passes the import scan
+on its returned tree. For each decoding of that tree, the caller derives
+that the prefix contains no unknown feature.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,
