@@ -14,6 +14,7 @@ import Proofs.CSS.Parser
 import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Selector.Anb
 import Proofs.CSS.Selector.AnbToken
 import Proofs.CSS.Selector.Argument
 import Proofs.CSS.Selector.Attribute
@@ -165,6 +166,15 @@ theorem coverage.anb_token : ∀ (src : Slice U8) (t : token.Token),
     selectors.anb_token.anb_token src t ⦃ r => selectors.anb_token.specAnbToken r =
       Spec.CSS.Selector.anbToken (specSource src) (specToken t) ⦄ :=
   @selectors.anb_token.anb_token_spec
+
+theorem coverage.anb_step : ∀ (src : Slice U8) (a : selectors.anb.CssAnb) (t : token.Token) (allow : Bool),
+    selectors.anb.anb_step src a t allow ⦃ r => selectors.anb.specAnb r =
+      Spec.CSS.Selector.anbStep (specSource src) (selectors.anb.specAnb a) (specToken t) allow ⦄ :=
+  @selectors.anb.anb_step_spec
+
+theorem coverage.anb_complete : ∀ (a : selectors.anb.CssAnb),
+    selectors.anb.anb_complete a ⦃ r => r = Spec.CSS.Selector.anbComplete (selectors.anb.specAnb a) ⦄ :=
+  @selectors.anb.anb_complete_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =

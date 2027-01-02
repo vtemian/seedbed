@@ -2715,30 +2715,230 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
-/-- [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}::clone]:
-    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14
+/-- [seedbed_css::selectors::anb::{impl core::clone::Clone for seedbed_css::selectors::anb::CssAnb}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:9-4:14
     Visibility: public -/
-def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
-  (self : selectors.anb_token.CssAnbToken) :
-  Result selectors.anb_token.CssAnbToken
-  := do
+def selectors.anb.CssAnb.Insts.CoreCloneClone.clone
+  (self : selectors.anb.CssAnb) : Result selectors.anb.CssAnb := do
   ok self
 
-/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}]
-    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14 -/
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::clone::Clone for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:9-4:14 -/
 @[reducible]
-def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone : core.clone.Clone
-  selectors.anb_token.CssAnbToken := {
-  clone := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+def selectors.anb.CssAnb.Insts.CoreCloneClone : core.clone.Clone
+  selectors.anb.CssAnb := {
+  clone := selectors.anb.CssAnb.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::marker::Copy for seedbed_css::selectors::anb_token::CssAnbToken}]
-    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:16-8:20 -/
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::marker::Copy for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:16-4:20 -/
 @[reducible]
-def selectors.anb_token.CssAnbToken.Insts.CoreMarkerCopy : core.marker.Copy
-  selectors.anb_token.CssAnbToken := {
-  cloneInst := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone
+def selectors.anb.CssAnb.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.anb.CssAnb := {
+  cloneInst := selectors.anb.CssAnb.Insts.CoreCloneClone
 }
+
+/-- [seedbed_css::selectors::anb::{impl core::cmp::PartialEq<seedbed_css::selectors::anb::CssAnb> for seedbed_css::selectors::anb::CssAnb}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb.eq
+  (self : selectors.anb.CssAnb) (other : selectors.anb.CssAnb) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::cmp::PartialEq<seedbed_css::selectors::anb::CssAnb> for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:22-4:31 -/
+@[reducible]
+impl_def selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb : core.cmp.PartialEq
+  selectors.anb.CssAnb selectors.anb.CssAnb := {
+  eq := selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.anb.CssAnb.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.anb.CssAnb := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb::{impl core::cmp::Eq for seedbed_css::selectors::anb::CssAnb}]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.anb.CssAnb.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.anb.CssAnb := {
+  partialEqInst := selectors.anb.CssAnb.Insts.CoreCmpPartialEqCssAnb
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.anb.CssAnb.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::anb::anb_complete]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 16:0-18:1
+    Visibility: public -/
+def selectors.anb.anb_complete
+  (state : selectors.anb.CssAnb) : Result Bool := do
+  match state with
+  | selectors.anb.CssAnb.Start => ok false
+  | selectors.anb.CssAnb.Plus => ok false
+  | selectors.anb.CssAnb.AfterN => ok true
+  | selectors.anb.CssAnb.Offset => ok false
+  | selectors.anb.CssAnb.Done => ok true
+  | selectors.anb.CssAnb.Filter => ok false
+  | selectors.anb.CssAnb.Invalid => ok false
+
+/-- [seedbed_css::selectors::anb::after_term]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 20:0-26:1 -/
+def selectors.anb.after_term
+  (term : selectors.n_term.CssNTerm) : Result selectors.anb.CssAnb := do
+  match term with
+  | selectors.n_term.CssNTerm.Plain => ok selectors.anb.CssAnb.AfterN
+  | selectors.n_term.CssNTerm.Dash => ok selectors.anb.CssAnb.Offset
+  | selectors.n_term.CssNTerm.DashDigits => ok selectors.anb.CssAnb.Done
+
+/-- [seedbed_css::selectors::anb::require]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 28:0-30:1 -/
+def selectors.anb.require
+  (condition : Bool) (next : selectors.anb.CssAnb) :
+  Result selectors.anb.CssAnb
+  := do
+  if condition
+  then ok next
+  else ok selectors.anb.CssAnb.Invalid
+
+/-- [seedbed_css::selectors::anb::shift]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 32:0-49:1 -/
+def selectors.anb.shift
+  (state : selectors.anb.CssAnb) (token : selectors.anb_token.CssAnbToken)
+  (allow_filter : Bool) :
+  Result selectors.anb.CssAnb
+  := do
+  let b ←
+    match state with
+    | selectors.anb.CssAnb.Start => ok false
+    | selectors.anb.CssAnb.Plus => ok false
+    | selectors.anb.CssAnb.AfterN => ok false
+    | selectors.anb.CssAnb.Offset => ok false
+    | selectors.anb.CssAnb.Done => ok false
+    | selectors.anb.CssAnb.Filter => ok true
+    | selectors.anb.CssAnb.Invalid => ok false
+  if b
+  then ok selectors.anb.CssAnb.Invalid
+  else
+    match token with
+    | selectors.anb_token.CssAnbToken.Skip => ok state
+    | selectors.anb_token.CssAnbToken.Space =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok false
+        | selectors.anb.CssAnb.Plus => ok true
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require (¬ b1) state
+    | selectors.anb_token.CssAnbToken.Plus =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      if b1
+      then ok selectors.anb.CssAnb.Plus
+      else
+        let b2 ←
+          match state with
+          | selectors.anb.CssAnb.Start => ok false
+          | selectors.anb.CssAnb.Plus => ok false
+          | selectors.anb.CssAnb.AfterN => ok true
+          | selectors.anb.CssAnb.Offset => ok false
+          | selectors.anb.CssAnb.Done => ok false
+          | selectors.anb.CssAnb.Filter => ok false
+          | selectors.anb.CssAnb.Invalid => ok false
+        selectors.anb.require b2 selectors.anb.CssAnb.Offset
+    | selectors.anb_token.CssAnbToken.Minus =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok false
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok true
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Offset
+    | selectors.anb_token.CssAnbToken.Unsigned =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok true
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Done
+    | selectors.anb_token.CssAnbToken.Signed =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok true
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Done
+    | selectors.anb_token.CssAnbToken.Parity =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Done
+    | selectors.anb_token.CssAnbToken.Filter =>
+      let b1 ←
+        if allow_filter
+        then selectors.anb.anb_complete state
+        else ok false
+      selectors.anb.require b1 selectors.anb.CssAnb.Filter
+    | selectors.anb_token.CssAnbToken.Bare n =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok true
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      let ca ← selectors.anb.after_term n
+      selectors.anb.require b1 ca
+    | selectors.anb_token.CssAnbToken.Scaled n =>
+      let b1 ←
+        match state with
+        | selectors.anb.CssAnb.Start => ok true
+        | selectors.anb.CssAnb.Plus => ok false
+        | selectors.anb.CssAnb.AfterN => ok false
+        | selectors.anb.CssAnb.Offset => ok false
+        | selectors.anb.CssAnb.Done => ok false
+        | selectors.anb.CssAnb.Filter => ok false
+        | selectors.anb.CssAnb.Invalid => ok false
+      let ca ← selectors.anb.after_term n
+      selectors.anb.require b1 ca
+    | selectors.anb_token.CssAnbToken.Other => ok selectors.anb.CssAnb.Invalid
 
 /-- [seedbed_css::selectors::n_term::digit_tail]: loop 0:
     Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 12:4-19:1 -/
@@ -2809,6 +3009,28 @@ def selectors.anb_token.term
     then ok (selectors.anb_token.CssAnbToken.Bare n)
     else ok (selectors.anb_token.CssAnbToken.Scaled n)
 
+/-- [seedbed_css::selectors::anb_token::number]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 44:0-61:1 -/
+def selectors.anb_token.number
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (dimension : Bool) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let digits ← number.after_sign source start
+  let «end» ← run.run_end source digits run.CssRun.Digits
+  if «end» <= digits
+  then ok selectors.anb_token.CssAnbToken.Other
+  else
+    if dimension
+    then selectors.anb_token.term source «end» stop false
+    else
+      if «end» != stop
+      then ok selectors.anb_token.CssAnbToken.Other
+      else
+        if digits = start
+        then ok selectors.anb_token.CssAnbToken.Unsigned
+        else ok selectors.anb_token.CssAnbToken.Signed
+
 /-- [seedbed_css::selectors::anb_token::name]:
     Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 31:0-42:1 -/
 def selectors.anb_token.name
@@ -2838,28 +3060,6 @@ def selectors.anb_token.name
         match o with
         | none => selectors.anb_token.term source start stop true
         | some i => selectors.anb_token.term source i stop false
-
-/-- [seedbed_css::selectors::anb_token::number]:
-    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 44:0-61:1 -/
-def selectors.anb_token.number
-  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
-  (dimension : Bool) :
-  Result selectors.anb_token.CssAnbToken
-  := do
-  let digits ← number.after_sign source start
-  let «end» ← run.run_end source digits run.CssRun.Digits
-  if «end» <= digits
-  then ok selectors.anb_token.CssAnbToken.Other
-  else
-    if dimension
-    then selectors.anb_token.term source «end» stop false
-    else
-      if «end» != stop
-      then ok selectors.anb_token.CssAnbToken.Other
-      else
-        if digits = start
-        then ok selectors.anb_token.CssAnbToken.Unsigned
-        else ok selectors.anb_token.CssAnbToken.Signed
 
 /-- [seedbed_css::selectors::anb_token::anb_token]:
     Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 64:0-85:1
@@ -3069,6 +3269,42 @@ def selectors.anb_token.anb_token
             | 45#uscalar => ok selectors.anb_token.CssAnbToken.Minus
             | _ => ok selectors.anb_token.CssAnbToken.Other
           else ok selectors.anb_token.CssAnbToken.Other
+
+/-- [seedbed_css::selectors::anb::anb_step]:
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 52:0-54:1
+    Visibility: public -/
+def selectors.anb.anb_step
+  (source : Slice Std.U8) (state : selectors.anb.CssAnb) (t : token.Token)
+  (allow_filter : Bool) :
+  Result selectors.anb.CssAnb
+  := do
+  let cat ← selectors.anb_token.anb_token source t
+  selectors.anb.shift state cat allow_filter
+
+/-- [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14
+    Visibility: public -/
+def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+  (self : selectors.anb_token.CssAnbToken) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14 -/
+@[reducible]
+def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone : core.clone.Clone
+  selectors.anb_token.CssAnbToken := {
+  clone := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::marker::Copy for seedbed_css::selectors::anb_token::CssAnbToken}]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:16-8:20 -/
+@[reducible]
+def selectors.anb_token.CssAnbToken.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.anb_token.CssAnbToken := {
+  cloneInst := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone
+}
 
 /-- [seedbed_css::selectors::argument::{impl core::clone::Clone for seedbed_css::selectors::argument::CssArgument}::clone]:
     Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:9-5:14
@@ -4897,7 +5133,7 @@ def selectors.read.CssPseudoContext.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 59:4-72:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 61:4-74:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -4923,7 +5159,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 56:0-72:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 58:0-74:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -4932,7 +5168,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 30:0-39:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 32:0-41:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -4956,7 +5192,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 43:4-54:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 45:4-56:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -4980,7 +5216,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:0-54:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 43:0-56:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -4989,7 +5225,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 75:0-77:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 77:0-79:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :

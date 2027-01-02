@@ -18,6 +18,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Direction, language and highlight arguments | `reservedName`, `argumentStep`, `argumentComplete` | `argument_step`, `argument_complete` | `reservedName_iff`, `invalid_absorbs`, `argument_step_spec`, `argument_complete_spec` | Empty lists, commas, wildcards, strings, escaped identifiers and reserved names |
 | An+B name and unit | `nTerm`, `digitTail` | `n_term`, `digit_tail` | `digitTail_step`, `nTerm_eq`, `digit_tail_loop_spec`, `n_term_spec` | Escaped letters, hyphens and digits, 4,096 digits, non-ASCII digits, malformed bytes and truncated spans |
 | An+B tokens | `anbName`, `anbNumber`, `anbToken` | `anb_token` | `anb_token_spec` | Signs, integer flags, exponents, coefficients, escapes, parity, filter keywords and trivia |
+| An+B formulas | `Anb.shift`, `anbStep`, `anbComplete` | `anb_step`, `anb_complete` | `anb_filter_iff`, `anb_step_spec`, `anb_complete_spec` | Optional signs, attached and separate offsets, whitespace, comments, incomplete formulas and filter permission |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -134,10 +135,20 @@ minus in the identifier or an integer coefficient in a dimension.
 The distinction matters after a separate leading plus. A comment can
 intervene before a bare term. Whitespace there is an error.
 
+Start `anb_step` in `CssAnb::Start` and supply the original tokens
+inside the parentheses. Check completion before the closing boundary.
+Set `allow_filter` for `:nth-child()` and `:nth-last-child()`. Clear it
+for `:nth-of-type()` and `:nth-last-of-type()`. Both `AfterN` and `Done`
+pass `anb_complete`. Only `AfterN` allows an optional offset. For example,
+`2n - 3` and `2n- 3` both require a signless integer at the end.
+Stop at `Invalid` or `Filter`. The latter consumes the identifier `of`
+and requires a separate nonempty selector list that excludes
+pseudo-elements. The formula checker leaves that list to its caller.
+
 ## Open
 
 Enclosing selector productions remain open. These include compound,
 pseudo-compound, complex and relative selectors and their lists.
 The enclosing validator still needs context propagation, nesting
-restrictions, An+B and selector-list arguments, list recovery and
-whole-input validation.
+restrictions, selector-list arguments including `of` filters, list
+recovery and whole-input validation.

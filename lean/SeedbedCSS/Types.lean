@@ -147,6 +147,19 @@ structure parser.CssBuild where
   depth : Std.Usize
   rows : alloc.vec.Vec row.Row
 
+/-- [seedbed_css::selectors::anb::CssAnb]
+    Source: 'crates/seedbed_css/src/selectors/anb.rs', lines 5:0-13:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.anb.CssAnb where
+| Start : selectors.anb.CssAnb
+| Plus : selectors.anb.CssAnb
+| AfterN : selectors.anb.CssAnb
+| Offset : selectors.anb.CssAnb
+| Done : selectors.anb.CssAnb
+| Filter : selectors.anb.CssAnb
+| Invalid : selectors.anb.CssAnb
+
 /-- [seedbed_css::selectors::n_term::CssNTerm]
     Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 5:0-9:1
     Visibility: public -/
