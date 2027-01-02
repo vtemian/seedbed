@@ -432,7 +432,7 @@ rust-limits: toolchain tools
 
 rust-words: toolchain tools
 	cargo build --locked --quiet -p seedbed_rust --example rust_words
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Raw
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.Rust.Lifetime
 	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE $(PYTHON) tools/rust/words.py
 
 rust-inventory:
