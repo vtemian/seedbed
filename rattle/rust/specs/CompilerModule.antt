@@ -1,0 +1,76 @@
+from Rattle.seedbed_rust.types use parser-Parser as Parser, literal-Token as Token
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, ◌↔◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use suc
+from std.Path use ap, refl, subst, sym, ◌∙◌
+from Rattle.seedbed_rust.specs.CompilerCursor use View, eof, current, look, next
+from Rattle.seedbed_rust.specs.Cursor use
+    Aligned, Header, HeaderStep, advance, peek, sentinel, compiler-peek, compiler-bump
+
+abbrev kind : View Token → ℕ
+kind eof = 1
+kind (current x _ _) = x.kind
+
+abbrev bump : View Token → View Token
+bump eof = eof
+bump (current _ ts s) = next ts s
+
+abbrev keyword : View Token → View Token
+keyword v = cond (eqb (kind v) 58) (bump v) v
+
+abbrev pub Accept : View Token → ℕ → Type 0
+Accept v last =
+    let kw = keyword v in
+    let name = kind (bump kw) in
+    kind kw ≡ 44 × ((name ≡ 9) ⊎ (name ≡ 10)) × kind (bump (bump kw)) ≡ last
+
+abbrev pub after : View Token → View Token
+after v = bump (bump (bump (keyword v)))
+
+here : (v : View Token) (p : Parser) → kind v ≡ (look 0 v (sentinel p)).kind
+here eof _ = refl
+here (current _ _ _) _ = refl
+
+shift : (v : View Token) (n : ℕ) (d : Token) → look n (bump v) d ≡ look (suc n) v d
+shift eof _ _ = refl
+shift (current _ _ _) _ _ = refl
+
+pub decision : (p : Parser) (v : View Token) (last : ℕ) → Aligned p v →
+    Header p last ↔ Accept v last
+decision p v last h =
+    let d = sentinel p in
+    let a = here v p ∙ ap (λ t. t.kind) (compiler-peek p v 0 h) in
+    let b = here (bump v) p ∙ ap (λ t. t.kind) (shift v 0 d ∙ compiler-peek p v 1 h) in
+    let c = here (bump (bump v)) p ∙ ap (λ t. t.kind)
+        (shift (bump v) 0 d ∙ shift v 1 d ∙ compiler-peek p v 2 h) in
+    let e = here (bump (bump (bump v))) p ∙ ap (λ t. t.kind)
+        (shift (bump (bump v)) 0 d ∙ shift (bump v) 1 d ∙ shift v 2 d ∙ compiler-peek p v 3 h) in
+    grind only (a, b, c, e)
+
+step : (p : Parser) (v : View Token) → Aligned p v → ¬ (kind v ≡ 1) →
+    Aligned (advance p) (bump v)
+step _ eof _ live = absurd (live refl)
+step p (current x ts s) h live = compiler-bump p x ts s live h
+
+optional : (p : Parser) (v : View Token) (take : Bool) → Aligned p v → take ≡ eqb (kind v) 58 →
+    Aligned (cond take (advance p) p) (cond take (bump v) v)
+optional _ _ false h _ = h
+optional p v true h eq = step p v h (grind only (eq))
+
+abbrev start : Parser → Parser
+start p = cond (eqb (peek p 0).kind 58) (advance p) p
+
+safety : (p : Parser) (v : View Token) → Aligned p v → Aligned (start p) (keyword v)
+safety p v h =
+    let k = here v p ∙ ap (λ t. t.kind) (compiler-peek p v 0 h) in
+    subst (λ flag. Aligned (cond flag (advance p) p) (keyword v)) (ap (λ i. eqb i 58) k)
+        (optional p v (eqb (kind v) 58) h refl)
+
+pub consumed : (p q : Parser) (v : View Token) (body : Bool) → Aligned p v →
+    HeaderStep p q (Ok body) → Aligned q (after v)
+consumed p q v body h parsed =
+    let a = (decision p v (cond body 80 83) h).0 parsed.1 in
+    let kw = keyword v in
+    let name = step (start p) kw (safety p v h) (grind only (a.0)) in
+    let suffix = step (advance (start p)) (bump kw) name (grind only (a.1)) in
+    let done = step (advance (advance (start p))) (bump (bump kw)) suffix (grind only (a.2)) in
+    subst (λ r. Aligned r (after v)) (sym parsed.0) done
