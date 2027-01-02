@@ -13,6 +13,7 @@ import Spec.PHP.Full.Casts
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
+import Spec.PHP.Full.Whole
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
@@ -457,6 +458,16 @@ run_cmd do
       ``Spec.PHP.Full.Cast.letters, ``Spec.PHP.Full.Cast.read_iff,
       ``Spec.PHP.Full.Cast.miss_iff, ``Spec.PHP.Full.Cast.bounds,
       ``cast.table_valid, ``cast.read_cast_progress,
+      ``Spec.PHP.Full.Number.digit_bound, ``Spec.PHP.Full.Number.separator,
+      ``Spec.PHP.Full.Number.decimal, ``Spec.PHP.Full.Number.hexadecimal,
+      ``Spec.PHP.Full.Number.binary, ``Spec.PHP.Full.Number.octal,
+      ``Spec.PHP.Full.Number.tail_sound, ``Spec.PHP.Full.Number.Tail.extend,
+      ``Spec.PHP.Full.Number.Digits.le, ``Spec.PHP.Full.Number.width_sound,
+      ``Spec.PHP.Full.Number.longest_iff, ``Spec.PHP.Full.Number.miss_iff,
+      ``Spec.PHP.Full.Number.Longest.take_eq, ``Spec.PHP.Full.Number.width_bound,
+      ``Spec.PHP.Full.Number.Whole.pos, ``Spec.PHP.Full.Number.Whole.le,
+      ``Spec.PHP.Full.Number.whole_sound, ``Spec.PHP.Full.Number.whole_iff,
+      ``Spec.PHP.Full.Number.whole_miss, ``Spec.PHP.Full.Number.whole_bound,
       ``Spec.PHP.Full.Punctuation.inventory, ``Spec.PHP.Full.Punctuation.lookup_iff,
       ``Spec.PHP.Full.Punctuation.Match.bounds, ``Spec.PHP.Full.Punctuation.atWidth_iff,
       ``Spec.PHP.Full.Punctuation.best_iff, ``Spec.PHP.Full.Punctuation.longest_iff,

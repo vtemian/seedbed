@@ -34,6 +34,7 @@
 | Script punctuation | [Fixed spellings and single ampersand resolution](../lean/Spec/PHP/Full/Punctuation.lean) | [Reader](../crates/seedbed_php/src/punctuation.rs) | [Table contents, longest spelling, misses and progress](../lean/Proofs/PHP/Punctuation.lean) | 8,793 punctuation probes, 450 competitors and 63 parsed fixture spans |
 | Spaces and tabs | Longest run excluding line breaks | `blanks_end` | [Exact end at every offset, termination, longest prefix and bound](../lean/Proofs/PHP/Whitespace.lean) | All 65,536 pairs, EOF and maximum offset |
 | Script casts | [13 spellings, token kind, end and diagnostic category](../lean/Spec/PHP/Full/Casts.lean) | `read_cast` | [Exact table and result at every offset](../lean/Proofs/PHP/Casts.lean), match in both directions, misses, minimum width and end bound | 7,984 PHP probes and four void cast contexts |
+| Numeric offsets | [Digit runs and separators](../lean/Spec/PHP/Full/Digits.lean), [decimal and prefixed runs](../lean/Spec/PHP/Full/Whole.lean) | Open | Longest prefix in both directions, misses, progress and byte bounds | 67,869 raw offset probes |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -235,6 +236,15 @@ category to Lean. Job `php-aebc56-castd01` matched all 7,984 rows. Job
 `php-aebc56-castdneg` caught all seven earlier mutations and a changed
 category for `(unset)` with its raw token and span preserved. Only PHP
 parses these programs. Lean predicts the outcome for the probe format.
+
+Spark job `php-aebc56-whole03` compared Lean with PHP's `T_NUM_STRING`
+at the start of an interpolated variable offset. All 67,869 widths agreed,
+including 67,622 hits. Inputs included every byte pair after `0` and every
+byte between nine stems and `1`. PHP preserved the raw token arrays on
+all 729 parse successes, including all 281 complete numeric offsets.
+The comparison excludes the value of the offset and parse diagnostics.
+Offsets accept `08` and stop before the dot in `08.0`. Script number
+classification and the implicit octal error remain open.
 
 `make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
 the attribute prefix and each two-byte prefix of a three-byte operator.
