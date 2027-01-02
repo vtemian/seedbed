@@ -65,4 +65,35 @@ theorem whitespace_end_progress (src : Slice U8) (pos : Usize)
   exact ⟨Spec.PHP.whitespaceEnd_progress h hit,
     by simpa [specSource] using Spec.PHP.whitespaceEnd_bound h.le⟩
 
+theorem blanks_end_loop_spec (src : Slice U8) (pos : Usize) :
+    blanks_end_loop src pos ⦃ r => r.val = Spec.PHP.blanksEnd (specSource src) pos.val ⦄ := by
+  unfold blanks_end_loop
+  dsimp only
+  have len : (specSource src).length = src.length := by simp [specSource]
+  split
+  · have hp : pos.val < (specSource src).length := by scalar_tac
+    step as ⟨b, hb⟩
+    have byte : (specSource src)[pos.val] = b.val := by simp [specSource, hb]
+    rw [Spec.PHP.blanksEnd_step hp, byte]
+    split
+    case' isTrue =>
+      split
+      · have no : Spec.PHP.blank b.val = false := by simp [Spec.PHP.blank]; scalar_tac
+        simp [no]
+    all_goals
+      have yes : Spec.PHP.blank b.val = true := by simp [Spec.PHP.blank]; scalar_tac
+      rw [ite_eq_left yes]
+      step as ⟨next, hn⟩
+      rw [← show next.val = pos.val + 1 by scalar_tac]
+      exact blanks_end_loop_spec src next
+  · have hp : (specSource src).length ≤ pos.val := by scalar_tac
+    simp [Spec.PHP.blanksEnd, List.drop_eq_nil_of_le hp]
+termination_by (specSource src).length - pos.val
+decreasing_by all_goals scalar_decr_tac
+
+@[step]
+theorem blanks_end_spec (src : Slice U8) (pos : Usize) :
+    blanks_end src pos ⦃ r => r.val = Spec.PHP.blanksEnd (specSource src) pos.val ⦄ :=
+  blanks_end_loop_spec src pos
+
 end seedbed_php.whitespace

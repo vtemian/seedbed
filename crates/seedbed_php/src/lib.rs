@@ -23,7 +23,7 @@ pub use crate::lookahead::{after_ampersand, after_enum, after_yield};
 pub use crate::name::{Name, NameShape, read_name};
 pub use crate::punctuation::read_punctuation;
 pub use crate::tags::{Opening, closing_width, html_end, opening};
-pub use crate::whitespace::whitespace_end;
+pub use crate::whitespace::{blanks_end, whitespace_end};
 pub use crate::word::read_word;
 
 #[must_use]

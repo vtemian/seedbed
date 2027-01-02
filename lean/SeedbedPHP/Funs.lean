@@ -1724,6 +1724,35 @@ def punctuation.read_punctuation
           ok (some (i3, «end»))
     | some _ => ok o
 
+/-- [seedbed_php::whitespace::blanks_end]: loop 0:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 18:4-24:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.blanks_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← Slice.index_usize source pos
+    if b != 32#u8
+    then
+      if b != 9#u8
+      then ok pos
+      else let pos1 ← pos + 1#usize
+           whitespace.blanks_end_loop source pos1
+    else let pos1 ← pos + 1#usize
+         whitespace.blanks_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::whitespace::blanks_end]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 17:0-26:1
+    Visibility: public -/
+@[reducible]
+def whitespace.blanks_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.blanks_end_loop source pos
+
 /-- [seedbed_php::word::finish]:
     Source: 'crates/seedbed_php/src/word.rs', lines 6:0-12:1 -/
 def word.finish

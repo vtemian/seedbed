@@ -13,9 +13,40 @@ pub fn whitespace_end(source: &[u8], mut pos: usize) -> usize {
     pos
 }
 
+#[must_use]
+pub fn blanks_end(source: &[u8], mut pos: usize) -> usize {
+    while pos < source.len() {
+        let b = source[pos];
+        if b != b' ' && b != b'\t' {
+            break;
+        }
+        pos += 1;
+    }
+    pos
+}
+
 #[cfg(test)]
 mod tests {
-    use super::whitespace_end;
+    use super::{blanks_end, whitespace_end};
+
+    #[test]
+    fn spaces_and_tabs_only() {
+        for pair in u16::MIN..=u16::MAX {
+            let [a, b] = pair.to_be_bytes();
+            let source = [0, a, b, b'\t', b'\r'];
+            let expected = if !b" \t".contains(&a) {
+                1
+            } else if b" \t".contains(&b) {
+                4
+            } else {
+                2
+            };
+            assert_eq!(blanks_end(&source, 1), expected);
+        }
+        assert_eq!(blanks_end(b" \t ", 0), 3);
+        assert_eq!(blanks_end(b" \t ", 3), 3);
+        assert_eq!(blanks_end(b" ", usize::MAX), usize::MAX);
+    }
 
     #[test]
     fn consumes_only_php_whitespace() {

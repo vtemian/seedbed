@@ -217,6 +217,10 @@ theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
     whitespace.whitespace_end src pos ⦃ r => r.val = Spec.PHP.whitespaceEnd (specSource src) pos.val ⦄ :=
   @whitespace.whitespace_end_spec
 
+theorem coverage.blanks_end : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.blanks_end src pos ⦃ r => r.val = Spec.PHP.blanksEnd (specSource src) pos.val ⦄ :=
+  @whitespace.blanks_end_spec
+
 theorem coverage.boundary : ∀ (src : Slice U8) (pos : Usize),
     initial.boundary src pos ⦃ r => r = Spec.PHP.Initial.boundary ((specSource src).drop pos.val) ⦄ :=
   @initial.boundary_spec
@@ -367,6 +371,7 @@ run_cmd do
       (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html),
       (``whitespace.space, ``coverage.space, `Proofs.PHP.Whitespace),
       (``whitespace.whitespace_end, ``coverage.whitespace_end, `Proofs.PHP.Whitespace),
+      (``whitespace.blanks_end, ``coverage.blanks_end, `Proofs.PHP.Whitespace),
       (``initial.boundary, ``coverage.boundary, `Proofs.PHP.Echo),
       (``initial.letter, ``coverage.letter, `Proofs.PHP.Echo),
       (``initial.echo_word, ``coverage.echo_word, `Proofs.PHP.Echo),
@@ -399,6 +404,7 @@ run_cmd do
       ``label.variable_end_progress, ``comment.read_comment_progress,
       ``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
+      ``Spec.PHP.blanksEnd_longest, ``Spec.PHP.blanksEnd_bound,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
       ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds, ``Spec.PHP.Initial.parse_iff,
       ``Spec.PHP.Initial.error_excludes, ``Spec.PHP.Initial.derives_unique, ``Spec.PHP.Initial.decode_iff,

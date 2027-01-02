@@ -1,4 +1,5 @@
 import Spec.PHP.Full.Keywords
+import Spec.PHP.Whitespace
 
 namespace Spec.PHP.Full.Cast
 
@@ -23,7 +24,7 @@ def entries : List (Source × Form) :=
    (bytes "boolean", 386, .deprecated), (bytes "unset", 387, .unsupported),
    (bytes "void", 388, .ordinary)]
 
-def gap (b : Nat) : Bool := b == 9 || b == 32
+abbrev gap := blank
 
 def lookup (word : Source) : Option Form := entries.lookup (word.map lower)
 
@@ -77,7 +78,7 @@ theorem letters (h : (word.map lower, form) ∈ entries) :
   have range : 97 ≤ lower b ∧ lower b ≤ 122 :=
     of_decide_eq_true (List.all_eq_true.mp chars _ (List.mem_map_of_mem (f := lower) mem))
   unfold lower at range
-  simp [Label.part, Label.start, gap]
+  simp [Label.part, Label.start, gap, blank]
   split at range <;> grind
 
 private theorem prefix_split {xs ys : Source} (h : xs <+: ys) :
@@ -124,7 +125,7 @@ private theorem gap_end {right rest : Source} (all : right.all gap) :
   | nil => simp [Label.part, Label.start]
   | cons c cs =>
     have h := List.all_eq_true.mp all c List.mem_cons_self
-    simp [gap] at h
+    simp [gap, blank] at h
     rcases h with rfl | rfl <;> simp [Label.part, Label.start]
 
 theorem complete (h : Match s pos hit) : read s pos = some hit := by
@@ -135,7 +136,7 @@ theorem complete (h : Match s pos hit) : read s pos = some hit := by
     | nil => simp at lo
     | cons c cs => simp [(all c List.mem_cons_self).2]
   have chars := List.all_eq_true.mpr (fun b hb => (all b hb).1)
-  have last : ∀ b ∈ (41 :: rest).head?, gap b = false := by simp [gap]
+  have last : ∀ b ∈ (41 :: rest).head?, gap b = false := by simp [gap, blank]
   simp only [read, inside, take_exact l before, List.drop_left, name,
     take_exact chars (gap_end (rest := rest) r), lookup_iff.mpr mem, Option.bind_some, finish,
     take_exact r last, List.head?_cons, ite_true]

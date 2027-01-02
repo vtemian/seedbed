@@ -1,24 +1,19 @@
 use std::io::{self, BufWriter, Write};
 
-use seedbed_php::{closing_width, label_end, read_comment, read_punctuation, variable_end};
-
-fn skip_blanks(source: &[u8], mut pos: usize) -> usize {
-    while matches!(source.get(pos), Some(b' ' | b'\t')) {
-        pos += 1;
-    }
-    pos
-}
+use seedbed_php::{
+    blanks_end, closing_width, label_end, read_comment, read_punctuation, variable_end,
+};
 
 fn int_cast(source: &[u8], start: usize) -> Option<usize> {
     if source.get(start) != Some(&b'(') {
         return None;
     }
-    let word = skip_blanks(source, start + 1);
+    let word = blanks_end(source, start + 1);
     let end = label_end(source, word)?;
     if !source[word..end].eq_ignore_ascii_case(b"int") {
         return None;
     }
-    let close = skip_blanks(source, end);
+    let close = blanks_end(source, end);
     (source.get(close) == Some(&b')')).then_some(close + 1)
 }
 
@@ -26,7 +21,7 @@ fn heredoc_header(source: &[u8], start: usize) -> Option<usize> {
     if !source.get(start..)?.starts_with(b"<<<") {
         return None;
     }
-    let pos = skip_blanks(source, start + 3);
+    let pos = blanks_end(source, start + 3);
     let end = match source.get(pos)? {
         quote @ (b'\'' | b'"') => {
             let close = label_end(source, pos + 1)?;
