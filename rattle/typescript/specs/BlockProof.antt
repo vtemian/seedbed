@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.BlockGrammar use Byte, node, Forest, empty,
 from Rattle.seedbed_typescript.specs.Depth use no-trivia, brace-look
 use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.LookProof as view-token
-use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Statements 256 as forms
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.File as file
 use Rattle.seedbed_typescript.specs.BlockGrammar as spec

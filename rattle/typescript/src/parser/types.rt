@@ -66,7 +66,7 @@ ghost { use Rattle.seedbed_typescript.specs.GenericTailAgreement as tail_schema 
 ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.DocAnchor as anchors };
-ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Statements 256 as forms };
 ghost { use Rattle.seedbed_typescript.specs.Roots as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Types 256 as ty };

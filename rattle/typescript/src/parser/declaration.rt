@@ -20,7 +20,7 @@ ghost { use Rattle.seedbed_typescript.specs.ParameterAgreement as param_schema }
 ghost { use Rattle.seedbed_typescript.specs.ParameterGuard as param_guard };
 ghost { use Rattle.seedbed_typescript.specs.FormalListGrammar as formal_list };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
-ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Statements 256 as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures 256 as sigs };

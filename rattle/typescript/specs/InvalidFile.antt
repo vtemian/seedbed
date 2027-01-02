@@ -13,7 +13,7 @@ use Rattle.seedbed_typescript.specs.StatementGrammar as spec
 use Rattle.seedbed_typescript.specs.LookProof as look
 use Rattle.seedbed_typescript.specs.File as file
 use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Statements 256 as forms
 
 abbrev pub diagnostic : Token → Diagnostic
 diagnostic t = issue t (cond (eqb t.kind 90) 1005 (cond (eqb t.kind 85) 1005 (cond (eqb t.kind 98) 1005 1128)))

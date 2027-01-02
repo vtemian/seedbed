@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, Following, s
 from Rattle.seedbed_typescript.specs.File use Initial
 use Rattle.seedbed_typescript.specs.File as file
 use Rattle.seedbed_typescript.specs.Lexeme as scan
-use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Statements 256 as forms
 use Rattle.seedbed_typescript.specs.Links as links
 from native.List use get_or
 from Prim.Native.Nat use zero, suc

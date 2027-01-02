@@ -44,7 +44,7 @@ ghost { use Rattle.seedbed_typescript.specs.TypeGap as missing };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
 ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
-ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Statements 256 as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
 ghost { use Rattle.seedbed_typescript.specs.FileChoice as selection };

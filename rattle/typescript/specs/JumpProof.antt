@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.BlockGrammar use node
 from Rattle.seedbed_typescript.specs.BlockProof use Cursor, Attempt, Verified, standard
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 use Rattle.seedbed_typescript.specs.LookProof as look
-use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Statements 256 as forms
 from Rattle.seedbed_typescript.specs.JumpRules 256 use allow-in
 from Prim.Native.Nat use suc
 from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr

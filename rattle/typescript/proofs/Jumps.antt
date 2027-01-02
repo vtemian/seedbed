@@ -4,7 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Functional as functional
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
-use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.Statements 256 as rules
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_jump-returns-in-Err-clause-run :
