@@ -14,6 +14,28 @@ theorem line_end_of (b : U8) (a : Nat) (hb : b.val = a) :
   rw [line_end_eq, u8_eq_iff, u8_eq_iff, hb]
   simp
 
+private theorem comment_span_eq (source : Slice U8) (start stop : Nat)
+    (hle : start ≤ stop) (hstop : stop ≤ source.length)
+    (hs : cursor.CommentSpan source start stop) :
+    start + (((specSrc source).drop start).takeWhile fun b => !line_end b).length =
+      stop + (((specSrc source).drop stop).takeWhile fun b => !line_end b).length := by
+  rcases Nat.eq_or_lt_of_le hle with he | hlt
+  · rw [he]
+  have hi : start < source.val.length := by scalar_tac
+  have hb := hs start hi (Nat.le_refl _) hlt
+  rw [lexer.string.byte_getD source start hi] at hb
+  have hp : start < (specSrc source).length := by rw [specSrc_length]; exact hi
+  have hl : line_end ((specSrc source).getD start 0) = false := by
+    generalize (specSrc source).getD start 0 = byte at hb ⊢
+    simp [line_end_eq, hb.1, hb.2]
+  rw [drop_cons_getD _ _ hp, List.takeWhile_cons_of_pos (by simp only [hl, Bool.not_false]),
+    List.length_cons]
+  rw [← comment_span_eq source (start + 1) stop hlt hstop
+    (fun i hi hlow hhigh => hs i hi (by scalar_tac) hhigh)]
+  scalar_tac
+termination_by stop - start
+decreasing_by scalar_decr_tac
+
 theorem scan_comment_loop_eq (source : Slice U8) (pos : Usize) :
     cursor.scan_comment_loop source pos ⦃ r =>
       r.val = pos.val + (((specSrc source).drop pos.val).takeWhile fun b => !line_end b).length ⦄ := by
@@ -68,10 +90,11 @@ theorem lex_comment_eq (source : Slice U8) (state : Lexer compact) (hs : StackIn
   have hstop := comments_at (specSrc source) state.pos.val hc
   unfold lex_comment push cursor.scan_comment
   step as ⟨i, hi1⟩
-  step with scan_comment_loop_eq source i as ⟨e, he⟩
+  step with cursor.comment_prefix_spec source i (by scalar_tac) as ⟨pos, hl, hb, span⟩
+  step with scan_comment_loop_eq source pos as ⟨e, he⟩
   step as ⟨v, hv⟩
   have hi1' : i.val = state.pos.val + 1 := by scalar_tac
-  rw [hi1'] at he
+  rw [← comment_span_eq source i.val pos.val hl hb span, hi1'] at he
   simp only [Steps]
   refine ⟨?_, hs, hi⟩
   simp only [abs, comment, hstop, Option.getD_some, State.mk.injEq]

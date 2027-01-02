@@ -46553,8 +46553,66 @@ def lexer.cursor.scan_blanks
   := do
   lexer.cursor.scan_blanks_loop source start
 
+/-- [seedbed_python::lexer::cursor::COMMENT_BLOCK]
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 74:0-74:32 -/
+@[global_simps, irreducible]
+def lexer.cursor.COMMENT_BLOCK : Std.Usize := 16#usize
+
+/-- [seedbed_python::lexer::cursor::comment_block]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 85:4-89:5 -/
+@[rust_loop]
+def lexer.cursor.comment_block_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (i : Std.Usize) (plain : Bool) :
+  Result Bool
+  := do
+  if i < lexer.cursor.COMMENT_BLOCK
+  then
+    let i1 ← pos + i
+    let byte ← Slice.index_usize source i1
+    let i2 ← i + 1#usize
+    lexer.cursor.comment_block_loop source pos i2 (plain && ((byte != 13#u8) &&
+      (byte != 10#u8)))
+  else ok plain
+partial_fixpoint
+
+/-- [seedbed_python::lexer::cursor::comment_block]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 82:0-91:1 -/
+@[reducible]
+def lexer.cursor.comment_block
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  lexer.cursor.comment_block_loop source pos 0#usize true
+
+/-- [seedbed_python::lexer::cursor::comment_prefix]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 96:4-101:5 -/
+@[rust_loop]
+def lexer.cursor.comment_prefix_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 >= lexer.cursor.COMMENT_BLOCK
+    then
+      let b ← lexer.cursor.comment_block source pos
+      if b
+      then
+        let pos1 ← pos + lexer.cursor.COMMENT_BLOCK
+        lexer.cursor.comment_prefix_loop source pos1
+      else ok pos
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_python::lexer::cursor::comment_prefix]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 94:0-103:1 -/
+@[reducible]
+def lexer.cursor.comment_prefix
+  (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  lexer.cursor.comment_prefix_loop source start
+
 /-- [seedbed_python::lexer::cursor::scan_comment]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 76:4-78:5 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 107:4-109:5 -/
 @[rust_loop]
 def lexer.cursor.scan_comment_loop
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
@@ -46571,11 +46629,11 @@ def lexer.cursor.scan_comment_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::cursor::scan_comment]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 74:0-80:1 -/
-@[reducible]
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 105:0-111:1 -/
 def lexer.cursor.scan_comment
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
-  lexer.cursor.scan_comment_loop source start
+  let pos ← lexer.cursor.comment_prefix source start
+  lexer.cursor.scan_comment_loop source pos
 
 /-- [seedbed_python::lexer::encoding::BYTE_ORDER_MARK_WIDTH]
     Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 5:0-5:50 -/

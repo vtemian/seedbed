@@ -41,6 +41,77 @@ theorem is_line_end_spec (byte : U8) :
 theorem getElem!_of_lt (l : List U8) (i : Nat) (h : i < l.length) : l[i]! = l[i] := by
   simp [h]
 
+def CommentSpan (source : Slice U8) (start stop : Nat) : Prop :=
+  ∀ i (hi : i < source.val.length), start ≤ i → i < stop →
+    source.val[i].val ≠ 13 ∧ source.val[i].val ≠ 10
+
+private theorem comment_block_loop_spec (source : Slice U8) (pos i : Usize) (plain : Bool)
+    (h : pos.val + 16 ≤ source.length) :
+    comment_block_loop source pos i plain ⦃ r => r = true → plain = true ∧
+      CommentSpan source (pos.val + i.val) (pos.val + 16) ⦄ := by
+  unfold comment_block_loop
+  split
+  next inside =>
+    simp only [COMMENT_BLOCK] at inside
+    step as ⟨j, hj⟩
+    step as ⟨byte, hb⟩
+    step as ⟨k, hk⟩
+    refine WP.spec_mono (comment_block_loop_spec source pos k _ h) ?_
+    intro r hr yes
+    obtain ⟨both, tail⟩ := hr yes
+    simp only [Bool.and_eq_true, bne_iff_ne] at both
+    refine ⟨both.1, fun p hp hle hlt => ?_⟩
+    by_cases he : p = j.val
+    · subst p
+      rw [← hb]
+      exact ⟨fun h => both.2.1 (UScalar.eq_of_val_eq h),
+        fun h => both.2.2 (UScalar.eq_of_val_eq h)⟩
+    · exact tail p hp (by scalar_tac) hlt
+  next outside =>
+    simp only [COMMENT_BLOCK] at outside
+    rw [WP.spec_ok]
+    exact fun yes => ⟨yes, fun p hp hle hlt => by scalar_tac⟩
+termination_by COMMENT_BLOCK.val - i.val
+decreasing_by scalar_decr_tac
+
+private theorem comment_block_spec (source : Slice U8) (pos : Usize)
+    (h : pos.val + 16 ≤ source.length) :
+    comment_block source pos ⦃ r => r = true → CommentSpan source pos.val (pos.val + 16) ⦄ := by
+  unfold comment_block
+  refine WP.spec_mono (comment_block_loop_spec source pos 0#usize true h) ?_
+  exact fun _ hr yes => (hr yes).2
+
+private theorem comment_prefix_loop_spec (source : Slice U8) (start pos : Usize)
+    (hs : start.val ≤ pos.val) (hb : pos.val ≤ source.length)
+    (hp : CommentSpan source start.val pos.val) :
+    comment_prefix_loop source pos ⦃ e =>
+      start.val ≤ e.val ∧ e.val ≤ source.length ∧ CommentSpan source start.val e.val ⦄ := by
+  unfold comment_prefix_loop
+  dsimp only
+  split
+  · step as ⟨remaining, hr⟩
+    simp only [COMMENT_BLOCK]
+    split
+    · step with comment_block_spec source pos (by scalar_tac) as ⟨b, hg⟩
+      split
+      · step as ⟨next, hn⟩
+        apply comment_prefix_loop_spec source start next (by scalar_tac) (by scalar_tac)
+        intro j hj hj1 hj2
+        rcases Nat.lt_or_ge j pos.val with h | h
+        · exact hp j hj hj1 h
+        · exact hg ‹b = true› j hj h (by scalar_tac)
+      · exact (WP.spec_ok pos).mpr ⟨hs, hb, hp⟩
+    · exact (WP.spec_ok pos).mpr ⟨hs, hb, hp⟩
+  · exact (WP.spec_ok pos).mpr ⟨hs, hb, hp⟩
+termination_by source.length - pos.val
+decreasing_by scalar_decr_tac
+
+theorem comment_prefix_spec (source : Slice U8) (start : Usize) (h : start.val ≤ source.length) :
+    comment_prefix source start ⦃ e =>
+      start.val ≤ e.val ∧ e.val ≤ source.length ∧ CommentSpan source start.val e.val ⦄ :=
+  comment_prefix_loop_spec source start start (Nat.le_refl _) h
+    (fun j hj hj1 hj2 => by scalar_tac)
+
 @[step]
 theorem scan_comment_loop_spec (source : Slice U8) (pos : Usize) (h : pos.val ≤ source.length) :
   scan_comment_loop source pos ⦃ r => pos.val ≤ r.val ∧ r.val ≤ source.length ⦄ := by
@@ -66,8 +137,11 @@ decreasing_by scalar_decr_tac
 
 @[step]
 theorem scan_comment_spec (source : Slice U8) (start : Usize) (h : start.val ≤ source.length) :
-  scan_comment source start ⦃ r => start.val ≤ r.val ∧ r.val ≤ source.length ⦄ :=
-  scan_comment_loop_spec source start h
+  scan_comment source start ⦃ r => start.val ≤ r.val ∧ r.val ≤ source.length ⦄ := by
+  unfold scan_comment
+  step with comment_prefix_spec source start h as ⟨pos, hs, hb, _⟩
+  refine WP.spec_mono (scan_comment_loop_spec source pos hb) ?_
+  exact fun _ hr => ⟨hs.trans hr.1, hr.2⟩
 
 theorem byte_at_val_spec (source : Slice U8) (pos : Usize) :
   byte_at source pos ⦃ b =>
