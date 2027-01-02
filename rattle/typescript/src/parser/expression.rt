@@ -33,6 +33,7 @@ ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
 ghost { use Rattle.seedbed_typescript.specs.Assignments 256 as assign };
 ghost { use Rattle.seedbed_typescript.specs.YieldAgreement as yields };
 ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
+ghost { use Rattle.seedbed_typescript.specs.Derivations 256 as runs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.HeritageResult as ancestry };
@@ -52,7 +53,7 @@ ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 pub(super) fn parse_sequence(p: &mut Parser) -> Step
     ensures derivation { expr.Sequence true p.old p.new result }
     ensures agreement { sequence.Agreement p.old p.new result }
-    ensures run { links.Run (links.seq true p.old p.new result) }
+    ensures run { runs.Run (links.seq true p.old p.new result) }
     ensures grammar { phrases.Commas 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → sequence_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → operand_schema.Meaning 256 p.old p.new }
@@ -76,7 +77,7 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures derivation { assign.Derive (assign.assignment-in allow_return_type) p.old p.new result }
-    ensures run { links.Run (links.operand-in allow_return_type p.old p.new result) }
+    ensures run { runs.Run (links.operand-in allow_return_type p.old p.new result) }
     ensures grammar { checked_phrase.Assignment 256 allow_return_type p.old p.new result }
     ensures fields { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → operand_schema.Meaning 256 p.old p.new }
@@ -455,7 +456,7 @@ fn needs_arrow_block(p: &Parser) -> bool
 #[total]
 fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: bool) -> Step
     ensures derivation { assign.Derive (assign.arrow m asynchronous allow_return_type) p.old p.new result }
-    ensures run { links.Run (links.arrow m asynchronous allow_return_type p.old p.new result) }
+    ensures run { runs.Run (links.arrow m asynchronous allow_return_type p.old p.new result) }
     ensures grammar { checked_phrase.ArrowBody 256 m asynchronous allow_return_type p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root m 220 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -683,7 +684,7 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 #[total]
 fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
     ensures derivation { ty.Speculate heritage p.old p.new result }
-    ensures run { links.Run (links.probe heritage p.old p.new result) }
+    ensures run { runs.Run (links.probe heritage p.old p.new result) }
     ensures grammar { checked_phrase.Instantiation 256 heritage p.old p.new result }
     ensures fields { result ≡ Ok true → argument_fields.Meaning 256 p.old p.new }
     ensures rollback { result ≡ Ok false → p.new ≡ p.old }

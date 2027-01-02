@@ -77,6 +77,7 @@ ghost { use Rattle.seedbed_typescript.specs.Signatures 256 as sigs };
 ghost { use Rattle.seedbed_typescript.specs.SignatureAgreement as signatures };
 ghost { use Rattle.seedbed_typescript.specs.TypeAgreement as type_fields };
 ghost { use Rattle.seedbed_typescript.specs.TypeOperandAgreement as operand_fields };
+ghost { use Rattle.seedbed_typescript.specs.Derivations 256 as runs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
@@ -100,7 +101,7 @@ pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
     ensures choice { typed_annotation.Result 256 conditional p.old p.new result }
     ensures grammar { checked_phrase.Annotation 256 conditional p.old p.new result }
     ensures fields { result ≡ Ok tt → initial.TypeField 256 p.old p.new }
-    ensures run { links.Run (links.annotation conditional false p.old p.new result) }
+    ensures run { runs.Run (links.annotation conditional false p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -115,7 +116,7 @@ pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
 pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
     ensures derivation { ty.Annotation true p.old p.new result }
     ensures grammar { checked_phrase.ReturnAnnotation 256 p.old p.new result }
-    ensures run { links.Run (links.annotation true true p.old p.new result) }
+    ensures run { runs.Run (links.annotation true true p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -339,7 +340,7 @@ pub(super) fn parse_type_parameters(p: &mut Parser, conditional: bool) -> Step
 pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
     ensures derivation { ty.Arguments p.old p.new result }
     ensures choice { argument_result.Result 256 p.old p.new result }
-    ensures run { links.Run (links.type-arguments p.old p.new result) }
+    ensures run { runs.Run (links.type-arguments p.old p.new result) }
     ensures grammar { checked_phrase.TypeArguments 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → argument_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -480,7 +481,7 @@ pub(super) fn alias_type(p: &mut Parser) -> Step
 pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.EntryMode conditional p.old p.new result }
     ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
-    ensures run { links.Run (links.typed conditional p.old p.new result) }
+    ensures run { runs.Run (links.typed conditional p.old p.new result) }
     ensures choice { type_production.Verified 256 conditional p.old p.new result }
     ensures nested { callable_result.Result 256 conditional p.old p.new result }
     ensures transition { checked_phrase.TypeEntry 256 conditional p.old p.new result }

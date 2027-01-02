@@ -39,6 +39,7 @@ ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberChoice as member_choice };
 ghost { use Rattle.seedbed_typescript.specs.AtomStart as atoms };
+ghost { use Rattle.seedbed_typescript.specs.Derivations 256 as runs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
@@ -490,7 +491,7 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step
 #[total]
 pub(super) fn initializer(p: &mut Parser) -> Step
     ensures derivation { links.Initializer p.old p.new result }
-    ensures run { links.Run (links.initialize p.old p.new result) }
+    ensures run { runs.Run (links.initialize p.old p.new result) }
     ensures choice { assigned_value.Result 256 p.old p.new result }
     ensures grammar { phrases.InitializerResult 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → initial.ValueField 256 p.old p.new }
