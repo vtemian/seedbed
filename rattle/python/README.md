@@ -312,6 +312,13 @@ of the binary expression. The [examples](specs/PatternNumberExamples.antt)
 include conflicting node and literal ranges, both suffix cases, other
 operators and missing nodes.
 
+[PatternKeys](specs/PatternKeys.antt) proves that `check_complex_keys`
+returns the first error in list order. For every suffix of a decoded
+key list, the scan gives the exact same result as checking the expressions
+in order. It succeeds exactly when no key in that suffix has an invalid
+sum or difference. On a truncated list the checker examines the available
+entries. A dangling node ID leaves the scan free to check the next key.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

@@ -1,5 +1,11 @@
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.PatternKeys as keys
+use Rattle.seedbed_python.specs.ArenaScan as scan
+from Rattle.seedbed_python.specs.ArenaInversion use Paired
+from Rattle.seedbed_python.specs.Ast use elements, cons, nil
+from Rattle.seedbed_python.specs.DecodedViews use Sequence
+from Rattle.seedbed_python.specs.CheckResult use Out
 from Rattle.seedbed_python.types use
     tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, text-TextRange as Span,
     tree-Operator as Operator, tree-UnaryOperator as Unary, tree-LiteralKind as Kind, InvalidSyntax
@@ -9,7 +15,8 @@ from Rattle.seedbed_python.specs.PatternNumber use
     imaginary, number, real, result, correct, complete, sum_bad
 from Rattle.seedbed_python.specs.Keywords use codes
 from RattleGenerated.Prelude use List, None, Ok, Err, true, false, ℕ, refl, ◌≡◌
-from std.List use [], ◌∷◌
+from std.List use [], ◌∷◌, any
+from native.List use drop
 
 abbrev key : ℕ → Id
 key i = record { field-0 = i }
@@ -73,3 +80,68 @@ pub operators :
       Err (InvalidSyntax 2) ×
     result (codes "  -1*2") (file rt.tree-UnaryOperator.USub rt.tree-Operator.Mult 6) (key 3) ≡ Ok tt
 operators = (refl, refl, refl)
+
+abbrev text : List ℕ
+text = codes "1+2 1+2  1+2"
+
+abbrev integer : Span → Raw
+integer r = literal rt.tree-LiteralKind.Int r r
+
+abbrev sum : ℕ → ℕ → Span → Raw
+sum i j r = expr (rt.tree-Expr.BinOp (key i) rt.tree-Operator.Add (key j)) r
+
+abbrev arena : List Id → Tree
+arena ids = record {
+    nodes = [
+        integer (span 0 1), integer (span 2 3), sum 0 1 (span 0 3),
+        integer (span 4 5), integer (span 6 7), sum 3 4 (span 4 7),
+        integer (span 9 10), integer (span 11 12), sum 6 7 (span 9 12)
+    ];
+    lists = ids; identifiers = []; optional_lists = []; cmp_operators = []; root = key 2
+}
+
+abbrev ordered : Tree
+ordered = arena [ key 2, key 0, key 8, key 5, key 1, key 2 ]
+
+abbrev slice : rt.tree-NodeList
+slice = record { start = 1; len = 4 }
+
+abbrev plus : Span → Span → Span → ast.Node
+plus x y r = ast.binOp (ast.constant ast.number x) rt.tree-Operator.Add (ast.constant ast.number y) r
+
+abbrev values_in_order : ast.Ast ast.many
+values_in_order = cons (ast.constant ast.number (span 0 1))
+    (cons (plus (span 9 10) (span 11 12) (span 9 12))
+    (cons (plus (span 4 5) (span 6 7) (span 4 7)) (cons (ast.constant ast.number (span 2 3)) nil)))
+
+paired : Sequence ordered slice values_in_order
+unfolding Paired elements descend
+paired = (refl, ((1, refl), ((2, refl), ((2, refl), ((1, refl), tt)))))
+
+abbrev read : ℕ → Out
+read = scan.run ordered slice (keys.test text ordered)
+
+pub first_error : keys.result text ordered slice ≡ Err (InvalidSyntax 9) ×
+    read 1 ≡ Err (InvalidSyntax 9) × read 2 ≡ Err (InvalidSyntax 4) ×
+    read 3 ≡ Ok tt × read 4 ≡ Ok tt × read 5 ≡ Ok tt
+unfolding scan.scan elements
+first_error =
+    let exact = keys.exact_at text ordered slice values_in_order paired in
+    (exact 0, exact 1, exact 2, exact 3, exact 4, exact 5)
+
+pub suffixes :
+    any (elements values_in_order) (sum_bad text) ≡ true ×
+    any (drop 2 (elements values_in_order)) (sum_bad text) ≡ true ×
+    any (drop 3 (elements values_in_order)) (sum_bad text) ≡ false
+unfolding scan.scan
+suffixes =
+    let verdict = keys.complete text ordered slice values_in_order paired in
+    let at = keys.keys_at text ordered slice values_in_order paired in
+    (verdict.1 (InvalidSyntax 9) first_error.0, at 2, at 3)
+
+pub incomplete :
+    keys.result text (arena [ key 2, key 20, key 8 ]) slice ≡ Err (InvalidSyntax 9) ×
+    keys.result text (arena [ key 2, key 5 ]) slice ≡ Err (InvalidSyntax 4) ×
+    keys.result text (arena [ key 2, key 20 ]) slice ≡ Ok tt
+unfolding scan.scan
+incomplete = (refl, refl, refl)
