@@ -17,6 +17,7 @@ import Proofs.CSS.Row
 import Proofs.CSS.Selector.Argument
 import Proofs.CSS.Selector.Attribute
 import Proofs.CSS.Selector.AttributeCheck
+import Proofs.CSS.Selector.NTerm
 import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Position
 import Proofs.CSS.Selector.Pseudo
@@ -153,6 +154,11 @@ theorem coverage.argument_complete : ∀ (a : selectors.argument.CssArgument),
     selectors.argument.argument_complete a ⦃ r => r =
       Spec.CSS.Selector.argumentComplete (selectors.argument.specArgument a) ⦄ :=
   @selectors.argument.argument_complete_spec
+
+theorem coverage.n_term : ∀ (src : Slice U8) (p stop : Usize),
+    selectors.n_term.n_term src p stop ⦃ r => r.map selectors.n_term.specNTerm =
+      Spec.CSS.Selector.nTerm (specSource src) p.val stop.val ⦄ :=
+  @selectors.n_term.n_term_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =

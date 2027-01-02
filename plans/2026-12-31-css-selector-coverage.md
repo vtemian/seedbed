@@ -16,6 +16,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Fixed pseudo forms and subjects | `pseudoForm`, `follow`, `pseudoStep` | `pseudo_step` | `pseudo_step_spec`, `pseudoStep_realOnly` | Legacy names, functional forms, real-only arguments, user actions, logical combinations and sub-pseudo-elements |
 | Pseudo token and context | `tokenRole`, `readPseudo` | `read_pseudo` | `read_pseudo_spec`, `readPseudo_nested`, `readPseudo_error` | Escaped names, WebKit compatibility, long suffixes, colon counts, nested `:has()` and diagnostic ranges |
 | Direction, language and highlight arguments | `reservedName`, `argumentStep`, `argumentComplete` | `argument_step`, `argument_complete` | `reservedName_iff`, `invalid_absorbs`, `argument_step_spec`, `argument_complete_spec` | Empty lists, commas, wildcards, strings, escaped identifiers and reserved names |
+| An+B name and unit | `nTerm`, `digitTail` | `n_term`, `digit_tail` | `digitTail_step`, `nTerm_eq`, `digit_tail_loop_spec`, `n_term_spec` | Escaped letters, hyphens and digits, 4,096 digits, non-ASCII digits, malformed bytes and truncated spans |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -117,6 +118,13 @@ where `"*"` or `\*` succeeds. A highlight takes one
 Exclude `default` and the [Cascade Level 5 keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords)
 `initial`, `inherit`, `unset`, `revert` and `revert-layer` after escape
 decoding and ASCII case folding.
+
+Pass `n_term` the byte span of an identifier starting at the `n` or the
+unit of a dimension. Exclude the coefficient and any leading sign.
+The three results distinguish `n`, `n-` and `n-` followed by one or more
+digits. Every other spelling returns `None`. Lean decodes the suffix to
+a list. Rust checks one decoded point at a time without allocating or
+converting the digits to a machine integer. Only ASCII digits count.
 
 ## Open
 

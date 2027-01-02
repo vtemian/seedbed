@@ -1,6 +1,7 @@
 mod argument;
 mod attribute;
 mod check;
+mod n_term;
 mod namespace;
 mod position;
 mod pseudos;
@@ -16,6 +17,7 @@ pub use check::{
     CssAttributeCursor, CssSelectorCursor, CssSelectorDiagnostic, CssSelectorIssue,
     advance_attribute, advance_selector,
 };
+pub use n_term::{CssNTerm, n_term};
 pub use namespace::namespace_bound;
 pub use position::{CssPosition, selector_complete, selector_step};
 pub use pseudos::CssPseudo;

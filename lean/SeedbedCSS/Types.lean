@@ -260,6 +260,15 @@ inductive selectors.position.Atom where
 | Combinator : selectors.position.Atom
 | Other : selectors.position.Atom
 
+/-- [seedbed_css::selectors::n_term::CssNTerm]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 5:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.n_term.CssNTerm where
+| Plain : selectors.n_term.CssNTerm
+| Dash : selectors.n_term.CssNTerm
+| DashDigits : selectors.n_term.CssNTerm
+
 /-- [seedbed_css::selectors::pseudos::CssPseudo]
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1
     Visibility: public -/

@@ -4240,6 +4240,121 @@ def selectors.check.advance_selector
       then ok (core.result.Result.Ok { phase := next, saved := t })
       else ok (core.result.Result.Ok { cursor with phase := next })
 
+/-- [seedbed_css::selectors::n_term::{impl core::clone::Clone for seedbed_css::selectors::n_term::CssNTerm}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:9-4:14
+    Visibility: public -/
+def selectors.n_term.CssNTerm.Insts.CoreCloneClone.clone
+  (self : selectors.n_term.CssNTerm) : Result selectors.n_term.CssNTerm := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::clone::Clone for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:9-4:14 -/
+@[reducible]
+def selectors.n_term.CssNTerm.Insts.CoreCloneClone : core.clone.Clone
+  selectors.n_term.CssNTerm := {
+  clone := selectors.n_term.CssNTerm.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::marker::Copy for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:16-4:20 -/
+@[reducible]
+def selectors.n_term.CssNTerm.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.n_term.CssNTerm := {
+  cloneInst := selectors.n_term.CssNTerm.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::n_term::{impl core::cmp::PartialEq<seedbed_css::selectors::n_term::CssNTerm> for seedbed_css::selectors::n_term::CssNTerm}::eq]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:22-4:31
+    Visibility: public -/
+def selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm.eq
+  (self : selectors.n_term.CssNTerm) (other : selectors.n_term.CssNTerm) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::cmp::PartialEq<seedbed_css::selectors::n_term::CssNTerm> for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:22-4:31 -/
+@[reducible]
+impl_def selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm :
+  core.cmp.PartialEq selectors.n_term.CssNTerm selectors.n_term.CssNTerm := {
+  eq := selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm
+}
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::marker::StructuralPartialEq for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:22-4:31 -/
+@[reducible]
+def selectors.n_term.CssNTerm.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq selectors.n_term.CssNTerm := {
+}
+
+/-- Trait implementation: [seedbed_css::selectors::n_term::{impl core::cmp::Eq for seedbed_css::selectors::n_term::CssNTerm}]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 4:33-4:35 -/
+@[reducible]
+impl_def selectors.n_term.CssNTerm.Insts.CoreCmpEq : core.cmp.Eq
+  selectors.n_term.CssNTerm := {
+  partialEqInst := selectors.n_term.CssNTerm.Insts.CoreCmpPartialEqCssNTerm
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    selectors.n_term.CssNTerm.Insts.CoreCmpEq
+}
+
+/-- [seedbed_css::selectors::n_term::digit_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 12:4-19:1 -/
+@[rust_loop]
+def selectors.n_term.digit_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  if pos < stop
+  then
+    let o ← run.run_point source pos run.CssRun.Name
+    match o with
+    | none => ok false
+    | some s =>
+      let b ← run.digit s.value
+      if b
+      then selectors.n_term.digit_tail_loop source s.next stop
+      else ok false
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::selectors::n_term::digit_tail]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 11:0-19:1 -/
+@[reducible]
+def selectors.n_term.digit_tail
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  selectors.n_term.digit_tail_loop source pos stop
+
+/-- [seedbed_css::selectors::n_term::n_term]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 22:0-31:1
+    Visibility: public -/
+def selectors.n_term.n_term
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result (Option selectors.n_term.CssNTerm)
+  := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 110#u8 ]))
+  let b ← spelling.name_matches source start stop s
+  if b
+  then ok (some selectors.n_term.CssNTerm.Plain)
+  else
+    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 110#u8, 45#u8 ]))
+    let o ← spelling.name_prefix_end source start stop s1
+    match o with
+    | none => ok none
+    | some i =>
+      if i = stop
+      then ok (some selectors.n_term.CssNTerm.Dash)
+      else
+        let b1 ← selectors.n_term.digit_tail source i stop
+        if b1
+        then ok (some selectors.n_term.CssNTerm.DashDigits)
+        else ok none
+
 /-- [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::CssPosition}::clone]:
     Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:9-6:14
     Visibility: public -/
@@ -4481,7 +4596,7 @@ def selectors.read.CssPseudoContext.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 55:4-68:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 57:4-70:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -4507,7 +4622,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 52:0-68:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 54:0-70:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -4516,7 +4631,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 26:0-35:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 28:0-37:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -4540,7 +4655,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 39:4-50:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:4-52:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -4564,7 +4679,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 37:0-50:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 39:0-52:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -4573,7 +4688,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 71:0-73:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 73:0-75:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
