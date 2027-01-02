@@ -21,6 +21,185 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::cast::{impl core::clone::Clone for seedbed_php::cast::CastStatus}::clone]:
+    Source: 'crates/seedbed_php/src/cast.rs', lines 6:9-6:14
+    Visibility: public -/
+def cast.CastStatus.Insts.CoreCloneClone.clone
+  (self : cast.CastStatus) : Result cast.CastStatus := do
+  ok self
+
+/-- Trait implementation: [seedbed_php::cast::{impl core::clone::Clone for seedbed_php::cast::CastStatus}]
+    Source: 'crates/seedbed_php/src/cast.rs', lines 6:9-6:14 -/
+@[reducible]
+def cast.CastStatus.Insts.CoreCloneClone : core.clone.Clone cast.CastStatus
+  := {
+  clone := cast.CastStatus.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_php::cast::{impl core::marker::Copy for seedbed_php::cast::CastStatus}]
+    Source: 'crates/seedbed_php/src/cast.rs', lines 6:16-6:20 -/
+@[reducible]
+def cast.CastStatus.Insts.CoreMarkerCopy : core.marker.Copy cast.CastStatus
+  := {
+  cloneInst := cast.CastStatus.Insts.CoreCloneClone
+}
+
+/-- [seedbed_php::cast::FORMS]
+    Source: 'crates/seedbed_php/src/cast.rs', lines 22:0-55:2 -/
+@[global_simps, irreducible]
+def cast.FORMS
+  :
+  Array (Option ((Array Std.U8 7#usize) × Std.U8 × Std.U16 ×
+    cast.CastStatus)) 32#usize
+  :=
+  Array.make 32#usize [
+    some
+    (Array.make 7#usize [ 98#u8, 105#u8, 110#u8, 97#u8, 114#u8, 121#u8, 32#u8 ],
+    6#u8, 383#u16, cast.CastStatus.Deprecated), none, some
+    (Array.make 7#usize [
+       100#u8, 111#u8, 117#u8, 98#u8, 108#u8, 101#u8, 32#u8
+       ], 6#u8, 382#u16, cast.CastStatus.Deprecated), none, none, some
+    (Array.make 7#usize [
+       98#u8, 111#u8, 111#u8, 108#u8, 101#u8, 97#u8, 110#u8
+       ], 7#u8, 386#u16, cast.CastStatus.Deprecated), some
+    (Array.make 7#usize [ 114#u8, 101#u8, 97#u8, 108#u8, 32#u8, 32#u8, 32#u8 ],
+    4#u8, 382#u16, cast.CastStatus.Removed), none, none, none, some
+    (Array.make 7#usize [ 118#u8, 111#u8, 105#u8, 100#u8, 32#u8, 32#u8, 32#u8 ],
+    4#u8, 388#u16, cast.CastStatus.Ordinary), none, some
+    (Array.make 7#usize [
+       105#u8, 110#u8, 116#u8, 101#u8, 103#u8, 101#u8, 114#u8
+       ], 7#u8, 381#u16, cast.CastStatus.Deprecated), some
+    (Array.make 7#usize [ 111#u8, 98#u8, 106#u8, 101#u8, 99#u8, 116#u8, 32#u8 ],
+    6#u8, 385#u16, cast.CastStatus.Ordinary), some
+    (Array.make 7#usize [
+       117#u8, 110#u8, 115#u8, 101#u8, 116#u8, 32#u8, 32#u8
+       ], 5#u8, 387#u16, cast.CastStatus.Unsupported), none, none, some
+    (Array.make 7#usize [
+       115#u8, 116#u8, 114#u8, 105#u8, 110#u8, 103#u8, 32#u8
+       ], 6#u8, 383#u16, cast.CastStatus.Ordinary), none, none, none, none,
+    some
+    (Array.make 7#usize [ 98#u8, 111#u8, 111#u8, 108#u8, 32#u8, 32#u8, 32#u8 ],
+    4#u8, 386#u16, cast.CastStatus.Ordinary), none, some
+    (Array.make 7#usize [ 105#u8, 110#u8, 116#u8, 32#u8, 32#u8, 32#u8, 32#u8 ],
+    3#u8, 381#u16, cast.CastStatus.Ordinary), none, some
+    (Array.make 7#usize [ 97#u8, 114#u8, 114#u8, 97#u8, 121#u8, 32#u8, 32#u8 ],
+    5#u8, 384#u16, cast.CastStatus.Ordinary), none, none, none, none, some
+    (Array.make 7#usize [ 102#u8, 108#u8, 111#u8, 97#u8, 116#u8, 32#u8, 32#u8 ],
+    5#u8, 382#u16, cast.CastStatus.Ordinary)
+    ]
+
+/-- [seedbed_php::keyword::lower]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 3:0-8:1 -/
+def keyword.lower (b : Std.U8) : Result Std.U8 := do
+  if 65#u8 <= b
+  then if b <= 90#u8
+       then b + 32#u8
+       else ok b
+  else ok b
+
+/-- [seedbed_php::keyword::starts_word]: loop 0:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 12:4-20:1 -/
+@[rust_loop]
+def keyword.starts_word_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len word
+  if i < i1
+  then
+    let i2 := Slice.len source
+    if pos >= i2
+    then ok false
+    else
+      let i3 ← Slice.index_usize source pos
+      let i4 ← keyword.lower i3
+      let i5 ← Slice.index_usize word i
+      if i4 != i5
+      then ok false
+      else
+        let pos1 ← pos + 1#usize
+        let i6 ← i + 1#usize
+        keyword.starts_word_loop source pos1 word i6
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_php::keyword::starts_word]:
+    Source: 'crates/seedbed_php/src/keyword.rs', lines 10:0-20:1 -/
+@[reducible]
+def keyword.starts_word
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
+  Result Bool
+  := do
+  keyword.starts_word_loop source pos word 0#usize
+
+/-- [seedbed_php::cast::form]:
+    Source: 'crates/seedbed_php/src/cast.rs', lines 57:0-75:1 -/
+def cast.form
+  (text : Slice Std.U8) : Result (Option (Std.U16 × cast.CastStatus)) := do
+  let n := Slice.len text
+  let b ←
+    if 3#usize <= n
+    then if n <= 7#usize
+         then ok true
+         else ok false
+    else ok false
+  if b
+  then
+    let i ← Slice.index_usize text 0#usize
+    let i1 ← lift (core.convert.num.FromUsizeU8.from i)
+    let i2 ← 5#usize * n
+    let i3 ← i1 + i2
+    let slot ← i3 % 32#usize
+    let entry ← Array.index_usize cast.FORMS slot
+    match entry with
+    | none => ok none
+    | some t =>
+      let (bytes, width, kind, status) := t
+      let word ← lift (Array.to_slice bytes)
+      let i4 ← lift (core.convert.num.FromUsizeU8.from width)
+      if n = i4
+      then
+        let s ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) word
+            { start := 0#usize, «end» := n }
+        let b1 ← keyword.starts_word text 0#usize s
+        if b1
+        then ok (some (kind, status))
+        else ok none
+      else ok none
+  else ok none
+
+/-- [seedbed_php::whitespace::blanks_end]: loop 0:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 18:4-24:5
+    Visibility: public -/
+@[rust_loop]
+def whitespace.blanks_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let b ← Slice.index_usize source pos
+    if b != 32#u8
+    then
+      if b != 9#u8
+      then ok pos
+      else let pos1 ← pos + 1#usize
+           whitespace.blanks_end_loop source pos1
+    else let pos1 ← pos + 1#usize
+         whitespace.blanks_end_loop source pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::whitespace::blanks_end]:
+    Source: 'crates/seedbed_php/src/whitespace.rs', lines 17:0-26:1
+    Visibility: public -/
+@[reducible]
+def whitespace.blanks_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  whitespace.blanks_end_loop source pos
+
 /-- [seedbed_php::tags::byte_is]:
     Source: 'crates/seedbed_php/src/tags.rs', lines 1:0-6:1 -/
 def tags.byte_is
@@ -40,6 +219,155 @@ def tags.byte_is
       let i3 ← pos + offset
       let i4 ← Slice.index_usize source i3
       ok (i4 = byte)
+
+/-- [seedbed_php::label::label_byte]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 3:0-9:1 -/
+def label.label_byte (b : Std.U8) (digits : Bool) : Result Bool := do
+  if 65#u8 <= b
+  then
+    if b <= 90#u8
+    then ok true
+    else
+      if 97#u8 <= b
+      then
+        if b <= 122#u8
+        then ok true
+        else
+          match b with
+          | 95#uscalar => ok true
+          | _ =>
+            if 128#u8 <= b
+            then
+              if b <= 255#u8
+              then ok true
+              else
+                if 48#u8 <= b
+                then if b <= 57#u8
+                     then ok digits
+                     else ok false
+                else ok false
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+      else
+        match b with
+        | 95#uscalar => ok true
+        | _ =>
+          if 128#u8 <= b
+          then
+            if b <= 255#u8
+            then ok true
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+  else
+    if 97#u8 <= b
+    then
+      if b <= 122#u8
+      then ok true
+      else
+        match b with
+        | 95#uscalar => ok true
+        | _ =>
+          if 128#u8 <= b
+          then
+            if b <= 255#u8
+            then ok true
+            else
+              if 48#u8 <= b
+              then if b <= 57#u8
+                   then ok digits
+                   else ok false
+              else ok false
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+    else
+      match b with
+      | 95#uscalar => ok true
+      | _ =>
+        if 128#u8 <= b
+        then
+          if b <= 255#u8
+          then ok true
+          else
+            if 48#u8 <= b
+            then if b <= 57#u8
+                 then ok digits
+                 else ok false
+            else ok false
+        else
+          if 48#u8 <= b
+          then if b <= 57#u8
+               then ok digits
+               else ok false
+          else ok false
+
+/-- [seedbed_php::label::tail_end]: loop 0:
+    Source: 'crates/seedbed_php/src/label.rs', lines 12:4-17:5 -/
+@[rust_loop]
+def label.tail_end_loop
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← label.label_byte i1 true
+    if b
+    then let pos1 ← pos + 1#usize
+         label.tail_end_loop source pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_php::label::tail_end]:
+    Source: 'crates/seedbed_php/src/label.rs', lines 11:0-19:1 -/
+@[reducible]
+def label.tail_end
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  label.tail_end_loop source pos
+
+/-- [seedbed_php::cast::read_cast]:
+    Source: 'crates/seedbed_php/src/cast.rs', lines 78:0-95:1
+    Visibility: public -/
+def cast.read_cast
+  (source : Slice Std.U8) (pos : Std.Usize) : Result (Option cast.Cast) := do
+  let b ← tags.byte_is source pos 0#usize 40#u8
+  if b
+  then
+    let i ← pos + 1#usize
+    let start ← whitespace.blanks_end source i
+    let «end» ← label.tail_end source start
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) source { start, «end» }
+    let o ← cast.form s
+    match o with
+    | none => ok none
+    | some p =>
+      let (kind, status) := p
+      let close ← whitespace.blanks_end source «end»
+      let b1 ← tags.byte_is source close 0#usize 41#u8
+      if b1
+      then let i1 ← close + 1#usize
+           ok (some { kind, status, stop := i1 })
+      else ok none
+  else ok none
 
 /-- [seedbed_php::comment::marker]:
     Source: 'crates/seedbed_php/src/comment.rs', lines 9:0-17:1 -/
@@ -477,7 +805,7 @@ def initial.digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_php::read_byte]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 43:0-49:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 45:0-51:1
     Visibility: public -/
 def read_byte
   (source : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.U8) := do
@@ -804,51 +1132,6 @@ def initial.parser.parse
     | core.result.Result.Err e =>
       ok (core.result.Result.Err (initial.parser.Error.Unexpected e))
 
-/-- [seedbed_php::keyword::lower]:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 3:0-8:1 -/
-def keyword.lower (b : Std.U8) : Result Std.U8 := do
-  if 65#u8 <= b
-  then if b <= 90#u8
-       then b + 32#u8
-       else ok b
-  else ok b
-
-/-- [seedbed_php::keyword::starts_word]: loop 0:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 12:4-20:1 -/
-@[rust_loop]
-def keyword.starts_word_loop
-  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8)
-  (i : Std.Usize) :
-  Result Bool
-  := do
-  let i1 := Slice.len word
-  if i < i1
-  then
-    let i2 := Slice.len source
-    if pos >= i2
-    then ok false
-    else
-      let i3 ← Slice.index_usize source pos
-      let i4 ← keyword.lower i3
-      let i5 ← Slice.index_usize word i
-      if i4 != i5
-      then ok false
-      else
-        let pos1 ← pos + 1#usize
-        let i6 ← i + 1#usize
-        keyword.starts_word_loop source pos1 word i6
-  else ok true
-partial_fixpoint
-
-/-- [seedbed_php::keyword::starts_word]:
-    Source: 'crates/seedbed_php/src/keyword.rs', lines 10:0-20:1 -/
-@[reducible]
-def keyword.starts_word
-  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
-  Result Bool
-  := do
-  keyword.starts_word_loop source pos word 0#usize
-
 /-- [seedbed_php::keyword::after_visibility]:
     Source: 'crates/seedbed_php/src/keyword.rs', lines 23:0-29:1
     Visibility: public -/
@@ -999,128 +1282,6 @@ def keyword.keyword_candidate (text : Slice Std.U8) : Result Std.U16 := do
       let i2 ← keyword.pack text
       keyword.lookup s i2
 
-/-- [seedbed_php::label::label_byte]:
-    Source: 'crates/seedbed_php/src/label.rs', lines 3:0-9:1 -/
-def label.label_byte (b : Std.U8) (digits : Bool) : Result Bool := do
-  if 65#u8 <= b
-  then
-    if b <= 90#u8
-    then ok true
-    else
-      if 97#u8 <= b
-      then
-        if b <= 122#u8
-        then ok true
-        else
-          match b with
-          | 95#uscalar => ok true
-          | _ =>
-            if 128#u8 <= b
-            then
-              if b <= 255#u8
-              then ok true
-              else
-                if 48#u8 <= b
-                then if b <= 57#u8
-                     then ok digits
-                     else ok false
-                else ok false
-            else
-              if 48#u8 <= b
-              then if b <= 57#u8
-                   then ok digits
-                   else ok false
-              else ok false
-      else
-        match b with
-        | 95#uscalar => ok true
-        | _ =>
-          if 128#u8 <= b
-          then
-            if b <= 255#u8
-            then ok true
-            else
-              if 48#u8 <= b
-              then if b <= 57#u8
-                   then ok digits
-                   else ok false
-              else ok false
-          else
-            if 48#u8 <= b
-            then if b <= 57#u8
-                 then ok digits
-                 else ok false
-            else ok false
-  else
-    if 97#u8 <= b
-    then
-      if b <= 122#u8
-      then ok true
-      else
-        match b with
-        | 95#uscalar => ok true
-        | _ =>
-          if 128#u8 <= b
-          then
-            if b <= 255#u8
-            then ok true
-            else
-              if 48#u8 <= b
-              then if b <= 57#u8
-                   then ok digits
-                   else ok false
-              else ok false
-          else
-            if 48#u8 <= b
-            then if b <= 57#u8
-                 then ok digits
-                 else ok false
-            else ok false
-    else
-      match b with
-      | 95#uscalar => ok true
-      | _ =>
-        if 128#u8 <= b
-        then
-          if b <= 255#u8
-          then ok true
-          else
-            if 48#u8 <= b
-            then if b <= 57#u8
-                 then ok digits
-                 else ok false
-            else ok false
-        else
-          if 48#u8 <= b
-          then if b <= 57#u8
-               then ok digits
-               else ok false
-          else ok false
-
-/-- [seedbed_php::label::tail_end]: loop 0:
-    Source: 'crates/seedbed_php/src/label.rs', lines 12:4-17:5 -/
-@[rust_loop]
-def label.tail_end_loop
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  let i := Slice.len source
-  if pos < i
-  then
-    let i1 ← Slice.index_usize source pos
-    let b ← label.label_byte i1 true
-    if b
-    then let pos1 ← pos + 1#usize
-         label.tail_end_loop source pos1
-    else ok pos
-  else ok pos
-partial_fixpoint
-
-/-- [seedbed_php::label::tail_end]:
-    Source: 'crates/seedbed_php/src/label.rs', lines 11:0-19:1 -/
-@[reducible]
-def label.tail_end
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  label.tail_end_loop source pos
-
 /-- [seedbed_php::label::label_end]:
     Source: 'crates/seedbed_php/src/label.rs', lines 22:0-27:1
     Visibility: public -/
@@ -1196,7 +1357,7 @@ def projection.PROJECTED : Array Std.U8 413#usize :=
     ]
 
 /-- [seedbed_php::project_kind]:
-    Source: 'crates/seedbed_php/src/lib.rs', lines 30:0-40:1
+    Source: 'crates/seedbed_php/src/lib.rs', lines 32:0-42:1
     Visibility: public -/
 def project_kind (kind : Std.U16) : Result (Option Std.U8) := do
   if kind >= 413#u16
@@ -1723,35 +1884,6 @@ def punctuation.read_punctuation
           let i3 ← lift (core.convert.num.FromU16U8.from kind)
           ok (some (i3, «end»))
     | some _ => ok o
-
-/-- [seedbed_php::whitespace::blanks_end]: loop 0:
-    Source: 'crates/seedbed_php/src/whitespace.rs', lines 18:4-24:5
-    Visibility: public -/
-@[rust_loop]
-def whitespace.blanks_end_loop
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  let i := Slice.len source
-  if pos < i
-  then
-    let b ← Slice.index_usize source pos
-    if b != 32#u8
-    then
-      if b != 9#u8
-      then ok pos
-      else let pos1 ← pos + 1#usize
-           whitespace.blanks_end_loop source pos1
-    else let pos1 ← pos + 1#usize
-         whitespace.blanks_end_loop source pos1
-  else ok pos
-partial_fixpoint
-
-/-- [seedbed_php::whitespace::blanks_end]:
-    Source: 'crates/seedbed_php/src/whitespace.rs', lines 17:0-26:1
-    Visibility: public -/
-@[reducible]
-def whitespace.blanks_end
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  whitespace.blanks_end_loop source pos
 
 /-- [seedbed_php::word::finish]:
     Source: 'crates/seedbed_php/src/word.rs', lines 6:0-12:1 -/

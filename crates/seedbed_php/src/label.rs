@@ -8,7 +8,7 @@ pub(crate) fn label_byte(b: u8, digits: bool) -> bool {
     }
 }
 
-fn tail_end(source: &[u8], mut pos: usize) -> usize {
+pub(crate) fn tail_end(source: &[u8], mut pos: usize) -> usize {
     while pos < source.len() {
         if !label_byte(source[pos], true) {
             break;

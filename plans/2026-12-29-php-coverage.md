@@ -32,7 +32,8 @@
 | Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
 | Script punctuation | [Fixed spellings and single ampersand resolution](../lean/Spec/PHP/Full/Punctuation.lean) | [Reader](../crates/seedbed_php/src/punctuation.rs) | [Table contents, longest spelling, misses and progress](../lean/Proofs/PHP/Punctuation.lean) | 8,793 punctuation probes, 450 competitors and 63 parsed fixture spans |
-| Script casts | [13 spellings, token kind, end and diagnostic category](../lean/Spec/PHP/Full/Casts.lean) | Open | Exact match in both directions, misses, minimum width and end bound | 7,984 PHP probes and four void cast contexts |
+| Spaces and tabs | Longest run excluding line breaks | `blanks_end` | [Exact end at every offset, termination, longest prefix and bound](../lean/Proofs/PHP/Whitespace.lean) | All 65,536 pairs, EOF and maximum offset |
+| Script casts | [13 spellings, token kind, end and diagnostic category](../lean/Spec/PHP/Full/Casts.lean) | `read_cast` | [Exact table and result at every offset](../lean/Proofs/PHP/Casts.lean), match in both directions, misses, minimum width and end bound | 7,984 PHP probes and four void cast contexts |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -216,6 +217,17 @@ compilation. Four separate PHP probes distinguish `(void)` in a `for`
 initializer, update or nonfinal condition from its use as the final
 condition or an echo operand. These context rules need full parser proofs.
 
+Rust reads only spaces and tabs around the cast name. It selects a slot
+by adding the first byte to five times the length, modulo 32. ASCII case
+folding leaves the slot unchanged. Each occupied slot holds a seven-byte
+array and an explicit width. The proof checks that all widths fit, that
+every entry belongs to the specification and that every specified form
+occupies its slot. Comparing the complete spelling rejects collisions.
+The reader reports the raw token even for `(real)` and `(unset)`. The
+caller must handle the diagnostic category at the appropriate stage.
+Spark job `php-aebc56-castprep` checked both offsets for all 7,984 probes
+in release Rust, including the category for all 1,393 hits.
+
 `make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
 the attribute prefix and each two-byte prefix of a three-byte operator.
 Each stem ends at EOF or precedes each of the 256 bytes. Two-byte stems
@@ -234,8 +246,8 @@ choose the longer token. Lean checks the raw PHP result and parse flag
 alongside the shorter token returned by the fixed vocabulary. The cases
 include a newline inside a cast, a longer name, three forms of quoting,
 an invalid label, a truncated header and mismatched quotes. These
-competition checks live in the driver. Production cast and heredoc
-scanning and the full dispatch proof remain open.
+competition checks live in the driver. Production heredoc scanning and
+the full dispatch proof remain open.
 
 The [fixture](../crates/seedbed_php/resources/punctuation.php) parses
 with identical raw and `TOKEN_PARSE` arrays. PHP emits the first span of

@@ -1,3 +1,4 @@
+import Proofs.PHP.Casts
 import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
 import Proofs.PHP.Keyword
@@ -15,6 +16,15 @@ import Spec.PHP.Full.Longest
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.form : ∀ text : Slice U8,
+    cast.form text ⦃ r => r.map cast.specForm = Spec.PHP.Full.Cast.lookup (specSource text) ⦄ :=
+  @cast.form_spec
+
+theorem coverage.read_cast : ∀ (src : Slice U8) (pos : Usize),
+    cast.read_cast src pos ⦃ r =>
+      r.map cast.specCast = Spec.PHP.Full.Cast.read ((specSource src).drop pos.val) pos.val ⦄ :=
+  @cast.read_cast_spec
 
 theorem coverage.initial : lookahead.initial ⦃ r => lookahead.specStates r = Spec.PHP.Full.Gap.initial ⦄ :=
   @lookahead.initial_spec
@@ -327,6 +337,8 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``cast.form, ``coverage.form, `Proofs.PHP.Casts),
+      (``cast.read_cast, ``coverage.read_cast, `Proofs.PHP.Casts),
       (``lookahead.initial, ``coverage.initial, `Proofs.PHP.Lookahead),
       (``lookahead.live, ``coverage.live, `Proofs.PHP.Lookahead),
       (``lookahead.advance, ``coverage.advance, `Proofs.PHP.Lookahead),
@@ -444,6 +456,7 @@ run_cmd do
       ``Spec.PHP.Full.Cast.inventory, ``Spec.PHP.Full.Cast.lookup_iff,
       ``Spec.PHP.Full.Cast.letters, ``Spec.PHP.Full.Cast.read_iff,
       ``Spec.PHP.Full.Cast.miss_iff, ``Spec.PHP.Full.Cast.bounds,
+      ``cast.table_valid, ``cast.read_cast_progress,
       ``Spec.PHP.Full.Punctuation.inventory, ``Spec.PHP.Full.Punctuation.lookup_iff,
       ``Spec.PHP.Full.Punctuation.Match.bounds, ``Spec.PHP.Full.Punctuation.atWidth_iff,
       ``Spec.PHP.Full.Punctuation.best_iff, ``Spec.PHP.Full.Punctuation.longest_iff,

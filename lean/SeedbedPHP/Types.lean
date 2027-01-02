@@ -20,6 +20,24 @@ set_option maxRecDepth 2048
 
 namespace seedbed_php
 
+/-- [seedbed_php::cast::CastStatus]
+    Source: 'crates/seedbed_php/src/cast.rs', lines 7:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive cast.CastStatus where
+| Ordinary : cast.CastStatus
+| Deprecated : cast.CastStatus
+| Removed : cast.CastStatus
+| Unsupported : cast.CastStatus
+
+/-- [seedbed_php::cast::Cast]
+    Source: 'crates/seedbed_php/src/cast.rs', lines 14:0-18:1
+    Visibility: public -/
+structure cast.Cast where
+  kind : Std.U16
+  status : cast.CastStatus
+  stop : Std.Usize
+
 /-- [seedbed_php::comment::Comment]
     Source: 'crates/seedbed_php/src/comment.rs', lines 3:0-7:1
     Visibility: public -/

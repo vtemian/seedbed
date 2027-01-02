@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod cast;
 mod comment;
 pub mod initial;
 mod keyword;
@@ -16,6 +17,7 @@ mod tags;
 mod whitespace;
 mod word;
 
+pub use crate::cast::{Cast, CastStatus, read_cast};
 pub use crate::comment::{Comment, read_comment};
 pub use crate::keyword::{after_visibility, keyword_candidate};
 pub use crate::label::{label_end, variable_end};
