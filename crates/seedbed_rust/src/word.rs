@@ -60,9 +60,42 @@ pub fn identifier_or_keyword_end(src: &[u8], mut pos: usize) -> usize {
     pos
 }
 
+fn reserved_raw_name(name: &[u8]) -> bool {
+    let wildcard: &[u8] = b"_";
+    let root: &[u8] = b"crate";
+    let value: &[u8] = b"self";
+    let ty: &[u8] = b"Self";
+    let parent: &[u8] = b"super";
+    name == wildcard || name == root || name == value || name == ty || name == parent
+}
+
+#[inline]
+pub fn raw_identifier(src: &[u8], pos: usize) -> Result<Option<usize>, usize> {
+    if pos > src.len() || src.len() - pos < 2 {
+        return Ok(None);
+    }
+    let start = pos + 2;
+    let prefix: &[u8] = b"r#";
+    if &src[pos..start] != prefix {
+        return Ok(None);
+    }
+    let stop = identifier_or_keyword_end(src, start);
+    let name = &src[start..stop];
+    if stop == start {
+        return Ok(None);
+    }
+    if reserved_raw_name(name) {
+        return Err(stop);
+    }
+    Ok(Some(stop))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ascii_word_byte, ascii_word_end, identifier_or_keyword_end, identifier_step};
+    use super::{
+        ascii_word_byte, ascii_word_end, identifier_or_keyword_end, identifier_step,
+        raw_identifier, reserved_raw_name,
+    };
     use crate::{xid_continue, xid_start};
 
     #[test]
@@ -135,5 +168,58 @@ mod tests {
         assert_eq!(identifier_or_keyword_end("λ9".as_bytes(), 1), 1);
         assert_eq!(identifier_or_keyword_end(b"", usize::MAX), usize::MAX);
         assert_eq!(identifier_or_keyword_end(&[b'a'; 8192], 0), 8192);
+    }
+
+    #[test]
+    fn reserved_only_at_word_end() {
+        for name in ["_", "crate", "self", "Self", "super"] {
+            assert!(reserved_raw_name(name.as_bytes()));
+            let src = alloc::format!("/r#{name}");
+            for tail in ["", "!", "#", "😀"] {
+                let text = alloc::format!("{src}{tail}");
+                assert_eq!(raw_identifier(text.as_bytes(), 1), Err(src.len()));
+            }
+            for part in ["_", "0", "π", "\u{301}", "\u{200c}", "𐐀"] {
+                let text = alloc::format!("{src}{part} ");
+                assert_eq!(raw_identifier(text.as_bytes(), 1), Ok(Some(text.len() - 1)));
+            }
+        }
+    }
+
+    #[test]
+    fn raw_prefix_pairs_at_offset() {
+        for pair in u16::MIN..=u16::MAX {
+            let [a, b] = pair.to_be_bytes();
+            let found = raw_identifier(&[0, a, b, b'x'], 1);
+            assert_eq!(found, Ok(([a, b] == *b"r#").then_some(4)));
+        }
+        let src = b"/r#";
+        for pos in 1..=src.len() + 1 {
+            assert_eq!(raw_identifier(src, pos), Ok(None));
+        }
+    }
+
+    #[test]
+    fn raw_identifier_boundaries() {
+        for name in [
+            "fn",
+            "gen",
+            "union",
+            "true",
+            "SELF",
+            "λ9",
+            "𐐀a",
+            "cafe\u{301}",
+        ] {
+            assert!(!reserved_raw_name(name.as_bytes()));
+            let src = alloc::format!("λr#{name}#");
+            assert_eq!(raw_identifier(src.as_bytes(), 2), Ok(Some(src.len() - 1)));
+        }
+        for src in ["", "r", "R#name", "r#", "r#9", "r##foo", "r#\"x\"#", "r#😀"] {
+            assert_eq!(raw_identifier(src.as_bytes(), 0), Ok(None));
+        }
+        assert_eq!(raw_identifier(b"r#\xff", 0), Ok(None));
+        assert_eq!(raw_identifier(b"r#x\xc2", 0), Ok(Some(3)));
+        assert_eq!(raw_identifier(b"r#_9", usize::MAX), Ok(None));
     }
 }

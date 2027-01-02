@@ -9,6 +9,7 @@ import Proofs.Rust.Input
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Parser
+import Proofs.Rust.Raw
 import Proofs.Rust.Shebang
 import Proofs.Rust.Source
 import Proofs.Rust.Spelling
@@ -341,6 +342,14 @@ theorem coverage.identifier_or_keyword_end : ∀ (src : Slice U8) (pos : Usize),
       r.val = Spec.Rust.identifierOrKeywordEnd (specSource src) pos.val ⦄ :=
   @word.identifier_or_keyword_end_spec
 
+theorem coverage.reserved_raw_name : ∀ (src : Slice U8),
+    word.reserved_raw_name src ⦃ r => r = Spec.Rust.reservedRawName (specSource src) ⦄ :=
+  @word.reserved_raw_name_spec
+
+theorem coverage.raw_identifier : ∀ (src : Slice U8) (pos : Usize),
+    word.raw_identifier src pos ⦃ r => word.specRaw r = Spec.Rust.rawIdentifier (specSource src) pos.val ⦄ :=
+  @word.raw_identifier_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -357,6 +366,16 @@ def identifierWords : List Evidence :=
     fun key => ⟨key, ``Spec.Rust.identifierOrKeywordEnd,
       some ⟨``word.identifier_or_keyword_end, `Proofs.Rust.Identifier, ``coverage.identifier_or_keyword_end⟩,
       ["word::tests::maximal_identifier_or_keyword"]⟩
+
+def rawWords : List Evidence :=
+  (["RAW_IDENTIFIER.1", "RESERVED_RAW_IDENTIFIER.1"].map fun key =>
+    ⟨key, ``Spec.Rust.rawIdentifier,
+     some ⟨``word.raw_identifier, `Proofs.Rust.Raw, ``coverage.raw_identifier⟩,
+     ["word::tests::reserved_only_at_word_end", "word::tests::raw_identifier_boundaries"]⟩) ++
+  (List.range 5).map fun i =>
+    ⟨s!"RESERVED_RAW_IDENTIFIER.g1.{i + 1}", ``Spec.Rust.reservedRawName,
+     some ⟨``word.reserved_raw_name, `Proofs.Rust.Raw, ``coverage.reserved_raw_name⟩,
+     ["word::tests::reserved_only_at_word_end"]⟩
 
 def delimiters : List Evidence :=
   ["PUNCTUATION.31", "PUNCTUATION.32", "PUNCTUATION.46", "PUNCTUATION.47",
@@ -586,7 +605,7 @@ def evidence : List Evidence := [
   ⟨"helper.identifier_or_keyword_end_loop", ``Spec.Rust.identifierEnd,
     some ⟨``word.identifier_or_keyword_end_loop, `Proofs.Rust.Identifier,
       ``coverage.identifier_or_keyword_end_loop⟩, ["word::tests::maximal_identifier_or_keyword"]⟩
-] ++ identifierWords ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
+] ++ identifierWords ++ rawWords ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,

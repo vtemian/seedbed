@@ -66,21 +66,54 @@ def local_probes():
     yield b"x", 2 * sys.maxsize + 1, 2 * sys.maxsize + 1
 
 
+def raw_probes():
+    prefix = "\ufeff//λ\r\nfn "
+    start = len(prefix.encode())
+    pairs = [("_", "1"), ("crate", "X"), ("self", "\u200d"), ("Self", "\u0301"), ("super", "π")]
+    for name, _ in pairs:
+        src = prefix + "r#" + name + "(){}"
+        stop = start + 2 + len(name.encode())
+        expected = Diagnostic(f"`{name}` cannot be a raw identifier", None, ((start, stop),))
+        actual = diagnostic(src)
+        if actual != expected:
+            raise ValueError(f"rustc gave {actual!r} for {src!r}, expected {expected!r}")
+        yield src.encode(), start, f"reserved {stop}"
+    names = [name + part for name, part in pairs]
+    for name in [*names, "fn", "gen", "true", "union", "λ9", "cafe\u0301", "𐐀"]:
+        src = prefix + "r#" + name + "(){}"
+        stop = start + 2 + len(name.encode())
+        if diagnostic(src) is not None or tokens(src)[1] != ("raw_word", start, stop):
+            raise ValueError(f"unexpected rustc name or parse error in {src!r}")
+        yield src.encode(), start, f"raw_word {stop}"
+    for src in [b"", b"r", b"x#fn", b"r#", b"r#9", b"r##foo", b'r#"x"#', b"r#\xff", b"r#\xc2"]:
+        yield src, 0, "miss"
+    yield b"r#_", 3, "miss"
+    yield b"r#_", 2 * sys.maxsize + 1, "miss"
+    yield b"r#crate\xff", 0, "reserved 7"
+    yield b"r#fn#", 0, "raw_word 4"
+
+
 def main():
     cases = [*word_probes(), *name_probes(), *local_probes()]
     if (len(WORDS), len(GAPS), len(cases)) != (20, 4, 311):
         raise ValueError("incomplete Rust identifier coverage")
+    raw = list(raw_probes())
+    if len(raw) != 30:
+        raise ValueError("incomplete Rust raw identifier coverage")
     requests = "".join(" ".join(map(str, (pos, *src))) + "\n" for src, pos, _ in cases)
+    requests += "".join("raw " + " ".join(map(str, (pos, *src))) + "\n" for src, pos, _ in raw)
     rust = subprocess.check_output([DRIVER], input=requests, text=True, timeout=30)
     lean = subprocess.check_output(
         ["lake", "env", "lean", "-DwarningAsError=true", "--run", "../tools/rust/Words.lean"],
         cwd=ROOT / "lean", input=requests, text=True, timeout=120,
     )
-    for (src, pos, end), r, l in zip(cases, rust.splitlines(), lean.splitlines(), strict=True):
+    for (src, pos, end), r, l in zip(cases + raw, rust.splitlines(), lean.splitlines(), strict=True):
         if r != str(end) or l != str(end):
             raise ValueError(f"at {pos} in {src!r}, Rust gave {r}, Lean gave {l}, expected {end}")
     print(f"Rust and Lean agreed on {len(cases)} word probes, including "
           f"{len(GAPS) * len(WORDS)} rustc spans and three pairs of function names")
+    print(f"Rust and Lean agreed on {len(raw)} raw probes, including "
+          "12 rustc spans and five reserved name diagnostics")
 
 
 if __name__ == "__main__":

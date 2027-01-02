@@ -73,6 +73,13 @@ class OracleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tokens("///x\r")
 
+    def test_rawness_and_original_spelling(self):
+        self.assertEqual(tokens("fn r#fn r#café r#cafe\u0301"), [
+            ("word", 0, 2), ("raw_word", 3, 7), ("raw_word", 8, 15), ("raw_word", 16, 24),
+        ])
+        with self.assertRaises(ValueError):
+            tokens("r#self")
+
     def test_unknown_tokens_and_unexpected_tree_shapes_fail(self):
         for src in ["x + y", "} fn a() {"]:
             with self.subTest(src=src), self.assertRaises(ValueError):
