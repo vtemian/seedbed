@@ -1,0 +1,85 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from native.List use drop, get_or, get_or-drop
+from std.List use List, [], ◌∷◌
+from std.Path use ap, refl, ◌≡◌, ◌∙◌
+
+pub data Trees (A : Type 0) : Type 0 where
+    empty : Trees A
+    leaf : A → Trees A → Trees A
+    delimited : A → A → Trees A → Trees A → Trees A
+    skipped : Trees A → Trees A → Trees A
+
+pub data Stack (A : Type 0) : Type 0 where
+    root : Stack A
+    close : A → Trees A → Stack A → Stack A
+    resume : Trees A → Stack A → Stack A
+
+pub data View (A : Type 0) : Type 0 where
+    eof : View A
+    current : A → Trees A → Stack A → View A
+
+mod _ {A : Type 0} where
+    abbrev pub flatten : Trees A → List A → List A
+    flatten empty tail = tail
+    flatten (leaf x rest) tail = x ∷ flatten rest tail
+    flatten (delimited l r body rest) tail = l ∷ flatten body (r ∷ flatten rest tail)
+    flatten (skipped body rest) tail = flatten body (flatten rest tail)
+
+    abbrev pub unwind : Stack A → A → List A
+    unwind root d = [ d ]
+    unwind (close r rest s) d = r ∷ flatten rest (unwind s d)
+    unwind (resume rest s) d = flatten rest (unwind s d)
+
+    abbrev pub remaining : View A → A → List A
+    remaining eof d = [ d ]
+    remaining (current x rest s) d = x ∷ flatten rest (unwind s d)
+
+    abbrev enter : Trees A → Stack A → View A → View A
+    enter empty _ fallback = fallback
+    enter (leaf x rest) s _ = current x rest s
+    enter (delimited l r body rest) s _ = current l body (close r rest s)
+    enter (skipped body rest) s fallback =
+        enter body (resume rest s) (enter rest s fallback)
+
+    abbrev pop : Stack A → View A
+    pop root = eof
+    pop (close r rest s) = current r rest s
+    pop (resume rest s) = enter rest s (pop s)
+
+    abbrev pub next : Trees A → Stack A → View A
+    next ts s = enter ts s (pop s)
+
+    abbrev pub look : ℕ → View A → A → A
+    look _ eof d = d
+    look zero (current x _ _) _ = x
+    look (suc n) (current _ ts s) d = look n (next ts s) d
+
+    enter-ok : (ts : Trees A) (s : Stack A) (fallback : View A) (d : A) →
+        remaining fallback d ≡ unwind s d →
+        remaining (enter ts s fallback) d ≡ flatten ts (unwind s d)
+    enter-ok empty _ _ _ h = h
+    enter-ok (leaf x rest) _ _ _ _ = refl
+    enter-ok (delimited l r body rest) _ _ _ _ = refl
+    enter-ok (skipped body rest) s fallback d h =
+        enter-ok body (resume rest s) (enter rest s fallback) d (enter-ok rest s fallback d h)
+
+    pop-ok : (s : Stack A) (d : A) → remaining (pop s) d ≡ unwind s d
+    pop-ok root _ = refl
+    pop-ok (close r rest s) _ = refl
+    pop-ok (resume rest s) d = enter-ok rest s (pop s) d (pop-ok s d)
+
+    pub next-ok : (ts : Trees A) (s : Stack A) (d : A) →
+        remaining (next ts s) d ≡ flatten ts (unwind s d)
+    next-ok ts s d = enter-ok ts s (pop s) d (pop-ok s d)
+
+    pub look-ok : (n : ℕ) (v : View A) (d : A) → look n v d ≡ get_or (remaining v d) n d
+    look-ok zero eof _ = refl
+    look-ok (suc n) eof _ = refl
+    look-ok zero (current x ts s) _ = refl
+    look-ok (suc n) (current x ts s) d =
+        look-ok n (next ts s) d ∙ ap (λ xs. get_or xs n d) (next-ok ts s d)
+
+    pub at-index : (v : View A) (xs : List A) (pos n : ℕ) (d : A) →
+        remaining v d ≡ drop pos xs → look n v d ≡ get_or xs (pos + n) d
+    at-index v xs pos n d h =
+        look-ok n v d ∙ ap (λ ts. get_or ts n d) h ∙ get_or-drop pos xs n d

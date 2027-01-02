@@ -477,6 +477,31 @@ mod tests {
     }
 
     #[test]
+    fn look_across_token_trees() {
+        let source = b"([x] {}) y";
+        let Ok(tokens) = significant(source) else { assert!(false); return; };
+        let mut p = Parser {
+            source, tokens, pos: 0, end: 0,
+            frame: Frame { end: 0, phase: 0 }, nodes: Vec::new(),
+        };
+        let kinds = [LPAREN, LBRACKET, IDENT, RBRACKET, LBRACE, RBRACE, RPAREN, IDENT];
+        let mut i = 0;
+        while i < kinds.len() {
+            let mut j = i;
+            while j < kinds.len() {
+                assert_eq!(p.look(j - i), kinds[j]);
+                j += 1;
+            }
+            assert_eq!(p.look(j - i), END_OF_FILE);
+            assert_eq!(p.look(usize::MAX), END_OF_FILE);
+            p.bump();
+            i += 1;
+        }
+        p.bump();
+        assert_eq!((p.kind(), p.look(1)), (END_OF_FILE, END_OF_FILE));
+    }
+
+    #[test]
     fn terminal_transitions() {
         let source = b" r#mod /* gap */ ;";
         let Ok(tokens) = significant(source) else { assert!(false); return; };
