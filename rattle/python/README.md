@@ -337,6 +337,13 @@ node leaves every mark unchanged. For a decoded node the result matches
 the first invalid complex value or mapping key, including its byte offset.
 A visit checks only the current node. Its children are checked separately.
 
+[PatternScan](specs/PatternScan.antt) specifies one descending pass by
+`scan_marked`. Each step reads the current marks. The scan visits newly
+marked children at lower indices in the same pass unless an error stops
+it first. Higher indices have already been examined and may need a second
+pass. An error preserves the marks made by the failing visit. The
+[examples](specs/PatternNumberExamples.antt) cover both index orders.
+
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after
 excluding invalid rules. [Grammar.parse](specs/Grammar.antt) takes a source,

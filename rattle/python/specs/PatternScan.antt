@@ -1,0 +1,50 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use tree-Tree as Tree, error-ParseError as Error
+from Rattle.seedbed_python.specs.PatternVisit use Visited
+from Rattle.seedbed_python.specs.CheckResult use Out
+from RattleGenerated.Prelude use
+    Bool, List, Ok, Err, Some, true, false, ℕ, refl, length, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use subst, sym
+
+mod _ (s : List ℕ) (a : Tree) where
+  unfoldable pub Scan : ℕ → List Bool → List Bool → Out → Type 0
+  Scan zero xs ys out = (ys ≡ xs) × (out ≡ Ok tt)
+  Scan (suc i) xs ys out =
+      ((get_elem? xs i ≡ Some false) × Scan i xs ys out) ⊎
+      ((get_elem? xs i ≡ Some true) ×
+        (((e : Error) × Visited s a i xs ys (Err e) × (out ≡ Err e)) ⊎
+         ((next : List Bool) × Visited s a i xs next (Ok tt) × Scan i next ys out)))
+
+  mod _ (start : List Bool) where
+    abbrev pub Pass : List Bool → Out → Type 0
+    Pass = Scan (length start) start
+
+    abbrev pub Walk : ℕ → List Bool → Type 0
+    Walk i xs = (ys : List Bool) (out : Out) → Scan i xs ys out → Pass ys out
+
+    pub begin : (i : ℕ) → i ≡ length start → Walk i start
+    begin i size = subst (λ n. Walk n start) (sym size) (λ ys out h. h)
+
+    mod _ (n : ℕ) (xs : List Bool) (walk : Walk n xs) where
+      pub done : n ≡ 0 → Pass xs (Ok tt)
+      unfolding Scan
+      done end = walk xs (Ok tt) (subst (λ i. Scan i xs xs (Ok tt)) (sym end) (refl, refl))
+
+      mod _ (i : ℕ) (index : n ≡ suc i) where
+        head : Walk (suc i) xs
+        head = subst (λ j. Walk j xs) index walk
+
+        pub skip : get_elem? xs i ≡ Some false → Walk i xs
+        unfolding Scan
+        skip off ys out tail = head ys out (inl (off, tail))
+
+        pub more : get_elem? xs i ≡ Some true → (next : List Bool) →
+            Visited s a i xs next (Ok tt) → Walk i next
+        unfolding Scan
+        more on next ok ys out tail = head ys out (inr (on, inr (next, ok, tail)))
+
+        pub failed : get_elem? xs i ≡ Some true → (ys : List Bool) (e : Error) →
+            Visited s a i xs ys (Err e) → Pass ys (Err e)
+        unfolding Scan
+        failed on ys e bad = head ys (Err e) (inr (on, inl (e, bad, refl)))

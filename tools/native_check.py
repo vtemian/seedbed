@@ -914,24 +914,26 @@ def mark_loops(target, paths):
     visiting = f"{inputs} known.loop-index.marks known.index.result"
     scanning = f"{inputs} known.loop-changed.marks"
     scanned = "known.borrow-scan_marked.new"
-    loop_steps(target, "scan_marked", ("× Keeps now.args.marks.old now.marks.old;", """× Keeps now.args.marks.old now.marks.old ×
-      WalkScanAt now.source.now now.arena.now now.args.marks.old now.index now.marks.old;"""),
+    args = "now.source.now now.arena.now now.args.marks.old now.index now.marks.old"
+    native = f"pattern_scan.Walk {args}"
+    loop_steps(target, "scan_marked", (f"{native};", f"{native} ×\n      WalkScanAt {args};"),
                (f"from {scans} use WalkScan as WalkScanAt", f"from {scans} use begin_scan_marks, skip_scan_marks, more_scan_marks,\n    ScanAt as ScannedMarks, WalkScan as WalkScanAt",
                 "from Rattle.seedbed_python.specs.VisitOps use VisitAt as VisitedAt"),
-               (("loop-index-init", f"""({grind}, {grind},
-        begin_scan_marks {inputs} {old} known.len-index.result ({grind}))"""),
-                ("loop-index-preserved", f"""({grind}, {grind}, elim known.if-marks.branch [
+               ())
+    begin = f"begin_scan_marks {inputs} {old} known.len-index.result ({grind})"
+    more = f"""elim known.if-marks.branch [
         inl way ↦ more_scan_marks {inputs} {old} known.loop-index.index known.index.result known.loop-index.marks
-            known.if-marks.marks known.loop-index.invariant.2 {spot}
+            known.if-marks.marks known.loop-index.invariant.3 {spot}
             (subst (λ new. VisitedAt {visiting} new (Ok tt)) ({grind})
                 (subst (VisitedAt {visiting} way.borrow-visit_marked.new) way.in_ok-visit_marked.is
                     way.visit_marked.ensures.model))
         | inr way ↦ subst (WalkScanAt {inputs} {old} known.index.result) ({grind})
             (skip_scan_marks {inputs} {old} known.loop-index.index known.index.result known.loop-index.marks
-                known.loop-index.invariant.2 {spot}) ])""")))
+                known.loop-index.invariant.3 {spot}) ]"""
+    append_loop_steps(target, "check-scan_marked-loop-index", (("init", begin), ("preserved", more)))
     paths(target, "check", "scan_marked", f"fn scan_marked({seen}, marks: &mut [bool]) -> {refused}",
           "MarkScan", "ScanAt", "end_scan_marks", ("-in_err-visit_marked",), changes,
-          witnesses=("loop-index.index", "loop-index.marks", "loop-index.invariant.2"), evidence={
+          witnesses=("loop-index.index", "loop-index.marks", "loop-index.invariant.3"), evidence={
               "-in_err-visit_marked": f"""(inr (known.index.result, {spot}, known.in_err-visit_marked.field-0,
         subst (λ new. VisitedAt {visiting} new (Err known.in_err-visit_marked.field-0)) ({grind})
             (subst (VisitedAt {visiting} known.borrow-visit_marked.new) known.in_err-visit_marked.is
