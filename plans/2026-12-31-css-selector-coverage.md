@@ -15,6 +15,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Type selector binding and errors | `advanceSelector` | `advance_selector` | `advance_selector_spec`, `advanceSelector_origin`, `advanceSelector_unknown` | Escaped and unbound prefixes, multi-byte ranges, comment gaps, wildcard names and adjacent bars |
 | Fixed pseudo forms and subjects | `pseudoForm`, `follow`, `pseudoStep` | `pseudo_step` | `pseudo_step_spec`, `pseudoStep_realOnly` | Legacy names, functional forms, real-only arguments, user actions, logical combinations and sub-pseudo-elements |
 | Pseudo token and context | `tokenRole`, `readPseudo` | `read_pseudo` | `read_pseudo_spec`, `readPseudo_nested`, `readPseudo_error` | Escaped names, WebKit compatibility, long suffixes, colon counts, nested `:has()` and diagnostic ranges |
+| Direction, language and highlight arguments | `reservedName`, `argumentStep`, `argumentComplete` | `argument_step`, `argument_complete` | `reservedName_iff`, `invalid_absorbs`, `argument_step_spec`, `argument_complete_spec` | Empty lists, commas, wildcards, strings, escaped identifiers and reserved names |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -103,9 +104,24 @@ The caller supplies the subject and two independent flags. Inside
 `inside_has` to reject another `:has()`. Propagate both flags through
 nested functions.
 
+Fold `argument_step` over the tokens inside the parentheses, then call
+`argument_complete`. Start in `Direction` for `:dir()`, `Language` for
+`:lang()` or `Highlight` for `::highlight()`. Whitespace and comments
+preserve the current state. An invalid step stays invalid.
+
+The [language rules](https://www.w3.org/TR/2026/WD-selectors-4-20260122/#linguistic-pseudos)
+allow any single identifier for direction and require one or more
+comma-separated identifiers or strings for language. A bare `*` fails
+where `"*"` or `\*` succeeds. A highlight takes one
+[custom identifier](https://www.w3.org/TR/css-values-4/#custom-idents).
+Exclude `default` and the [Cascade Level 5 keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords)
+`initial`, `inherit`, `unset`, `revert` and `revert-layer` after escape
+decoding and ASCII case folding.
+
 ## Open
 
 Enclosing selector productions remain open. These include compound,
 pseudo-compound, complex and relative selectors and their lists.
 The enclosing validator still needs context propagation, nesting
-restrictions, functional arguments, list recovery and whole-input validation.
+restrictions, An+B and selector-list arguments, list recovery and
+whole-input validation.

@@ -147,6 +147,18 @@ structure parser.CssBuild where
   depth : Std.Usize
   rows : alloc.vec.Vec row.Row
 
+/-- [seedbed_css::selectors::argument::CssArgument]
+    Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 6:0-13:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.argument.CssArgument where
+| Direction : selectors.argument.CssArgument
+| Language : selectors.argument.CssArgument
+| AfterLanguage : selectors.argument.CssArgument
+| Highlight : selectors.argument.CssArgument
+| Done : selectors.argument.CssArgument
+| Invalid : selectors.argument.CssArgument
+
 /-- [seedbed_css::selectors::attribute::CssAttribute]
     Source: 'crates/seedbed_css/src/selectors/attribute.rs', lines 6:0-18:1
     Visibility: public -/

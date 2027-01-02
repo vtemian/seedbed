@@ -14,6 +14,7 @@ import Proofs.CSS.Parser
 import Proofs.CSS.Perform
 import Proofs.CSS.Priority
 import Proofs.CSS.Row
+import Proofs.CSS.Selector.Argument
 import Proofs.CSS.Selector.Attribute
 import Proofs.CSS.Selector.AttributeCheck
 import Proofs.CSS.Selector.Namespace
@@ -142,6 +143,16 @@ theorem coverage.read_pseudo : ∀ (src : Slice U8) (t : token.Token) (double : 
     selectors.read.read_pseudo src t double c ⦃ r => selectors.check.specResult selectors.read.specUse r =
       Spec.CSS.Selector.readPseudo (specSource src) (specToken t) double (selectors.read.specContext c) ⦄ :=
   @selectors.read.read_pseudo_spec
+
+theorem coverage.argument_step : ∀ (src : Slice U8) (a : selectors.argument.CssArgument) (t : token.Token),
+    selectors.argument.argument_step src a t ⦃ r => selectors.argument.specArgument r =
+      Spec.CSS.Selector.argumentStep (specSource src) (selectors.argument.specArgument a) (specToken t) ⦄ :=
+  @selectors.argument.argument_step_spec
+
+theorem coverage.argument_complete : ∀ (a : selectors.argument.CssArgument),
+    selectors.argument.argument_complete a ⦃ r => r =
+      Spec.CSS.Selector.argumentComplete (selectors.argument.specArgument a) ⦄ :=
+  @selectors.argument.argument_complete_spec
 
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
