@@ -164,6 +164,7 @@ pub mod ParserInput
 pub mod PatternKeys
 pub mod PatternNumber
 pub mod PatternNumberExamples
+pub mod PatternGrow
 pub mod PatternReach
 pub mod PatternScan
 pub mod PatternVisit

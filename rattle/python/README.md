@@ -350,8 +350,15 @@ reachable nodes marked at entry, a failing pass identifies a reachable
 node with the exact error. A successful pass checks every node marked
 at entry and marks its children. Marks can only accumulate, so an
 unchanged count implies that every final mark was already present at
-entry. If the root was marked, that pass checked every reachable node.
-The proof also covers cycles and shared children.
+entry. A successful pass with a marked root and an unchanged count
+therefore checks every reachable node, even with cycles and shared children.
+
+[PatternGrow](specs/PatternGrow.antt) connects this result to `grow_marks`.
+The loop starts with a scan and repeats after each successful pass that
+changes the count. Its trace ends at the first failing pass or the first
+stable one. From a marked root with all marks reachable, success rules
+out a local error at any reachable node. Failure identifies a reachable
+node that produced exactly the returned error.
 
 The [native grammar](specs/PythonGrammar.antt) covers all 199 reachable
 rules and 410 ordered alternatives of the pinned CPython grammar after

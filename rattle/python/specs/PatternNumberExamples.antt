@@ -4,6 +4,7 @@ use Rattle.seedbed_python.specs.PatternKeys as keys
 use Rattle.seedbed_python.specs.PatternVisit as visit
 use Rattle.seedbed_python.specs.PatternScan as pass
 use Rattle.seedbed_python.specs.PatternReach as reach
+use Rattle.seedbed_python.specs.PatternGrow as grow
 from Rattle.seedbed_python.specs.Marks use Empty, marked, tally
 use Rattle.seedbed_python.specs.NodeMarks as marks
 use Rattle.seedbed_python.specs.ArenaScan as scan
@@ -274,17 +275,24 @@ reached =
     let k = reach.pass source forward with_six with_six (Err (InvalidSyntax 2)) deferred.1 refl h.1 in
     (refl, refl, h.2 refl 4 grind seed.1, k.3)
 
+pub two_pass_error : grow.Report source forward at_four with_six (Err (InvalidSyntax 2))
+unfolding grow.Trace replicate
+two_pass_error =
+    let bad = Err (InvalidSyntax 2) in
+    let trace : grow.Trace source forward 1 at_four with_six bad =
+        (with_six, deferred.0, grind only (reached.0, reached.1),
+         inr (InvalidSyntax 2, deferred.1, refl)) in
+    grow.complete source forward at_four with_six bad (1, trace) refl (reach.seed forward fresh blank grind).0
+
 abbrev cycle : Tree
 cycle = record forward { nodes = (sample 6).nodes ++ [ to 6, pat mapping, to 4 ] }
 
 pub closed_cycle : reach.Closed source cycle with_six ×
     ((i : ℕ) → reach.Reach cycle i → visit.result source cycle i ≡ Ok tt)
-unfolding pass.Scan replicate
+unfolding pass.Scan grow.Trace replicate
 closed_cycle =
     let seed = reach.seed cycle fresh blank grind in
     let added = marks.one at_four (key 6) with_six (λ _. refl) (grind) in
-    let sound = reach.extend cycle at_four with_six 4 refl seed.0 seed.1 added in
-    let root = marks.kept at_four with_six [ key 6 ] added 4 seed.1 in
     let first = marks.one with_six (key 4) with_six (λ _. refl) (grind) in
     let last = marks.one with_six (key 6) with_six (λ _. refl) (grind) in
     let tail : pass.Scan source cycle 4 with_six with_six (Ok tt) =
@@ -292,6 +300,9 @@ closed_cycle =
     let scan : pass.Pass source cycle with_six with_six (Ok tt) =
         inr (refl, inr (with_six, (first, refl),
           inl (refl, inr (refl, inr (with_six, (last, refl), tail))))) in
-    let h = reach.pass source cycle with_six with_six (Ok tt) scan refl sound in
-    let done = reach.fixed source cycle with_six with_six h refl in
-    (done, λ i p. (done i (reach.covered source cycle with_six done root p.0 i p.1)).0)
+    let initial : pass.Pass source cycle at_four with_six (Ok tt) =
+        inl (refl, inl (refl, inr (refl, inr (with_six, (added, refl), tail)))) in
+    let trace : grow.Trace source cycle 1 at_four with_six (Ok tt) =
+        (with_six, initial, grind only (reached.0, reached.1), inl (scan, refl, refl)) in
+    let h = grow.complete source cycle at_four with_six (Ok tt) (1, trace) refl seed.0 in
+    (h.2 refl, grow.checked source cycle at_four with_six (Ok tt) h seed.1 refl)
