@@ -5,10 +5,12 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles seedbed_python.parser Proofs.Lexical.Strings
 
-theorem code_all (state : Lexer) (hs : StackInv state) (hcode : text_mode (stack state) = none) :
+theorem code_all (state : Lexer compact) (hs : StackInv state) (hcode : text_mode (stack state) = none) :
     ∀ d ∈ live state, d.part = .Field := by
   intro d hd
   cases hL : live state with
@@ -20,7 +22,7 @@ theorem code_all (state : Lexer) (hs : StackInv state) (hcode : text_mode (stack
       exact code_top state hs hcode d (by rw [hL]; rfl)
     · exact (top_ctx state hs c cs hL).2.2.1 d h
 
-theorem start_tail (state : Lexer) (c : Context) (e : Usize) (hs : StackInv state)
+theorem start_tail (state : Lexer compact) (c : Context) (e : Usize) (hs : StackInv state)
     (hcode : text_mode (stack state) = none) (hroom : state.tokens.val.length < Usize.max)
     (hl : state.context_levels.val < 149) (hc : c.depth = state.depth) (hf : c.fields.val = 0)
     (hp : c.part = .Text) (hq : c.quote.val = 39 ∨ c.quote.val = 34) :
@@ -28,7 +30,7 @@ theorem start_tail (state : Lexer) (c : Context) (e : Usize) (hs : StackInv stat
       let state1 ← save_context state c
       let tk ← interpolated_string.start_kind c.interpolation
       let l ← emit state1 tk e
-      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r =>
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer compact)) ⦃ r =>
       Moves state (afterLex r) (.ok (⟨Spec.Lexical.start_kind (interpolatedOf c), state.pos.val, e.val⟩,
         .string (interpolatedOf c) :: stack state)) ⦄ := by
   have hlen := bs_len state hs.1
@@ -71,7 +73,7 @@ theorem start_tail (state : Lexer) (c : Context) (e : Usize) (hs : StackInv stat
       cases hc'
       rw [hc, g1]
 
-theorem start_moves (state : Lexer) (c : Context) (e : Usize) (I : Interpolated) (n : Nat)
+theorem start_moves (state : Lexer compact) (c : Context) (e : Usize) (I : Interpolated) (n : Nat)
     (hs : StackInv state) (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hl : state.context_levels.val < 149)
     (hc : c.depth = state.depth) (hf : c.fields.val = 0) (hp : c.part = .Text)
@@ -81,14 +83,14 @@ theorem start_moves (state : Lexer) (c : Context) (e : Usize) (I : Interpolated)
       let state1 ← save_context state c
       let tk ← interpolated_string.start_kind c.interpolation
       let l ← emit state1 tk e
-      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r =>
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer compact)) ⦃ r =>
       Moves state (afterLex r) (.ok (⟨Spec.Lexical.start_kind I, state.pos.val, state.pos.val + n⟩,
         .string I :: stack state)) ⦄ := by
   have key := start_tail state c e hs hcode hroom hl hc hf hp hq
   rw [hI, hn] at key
   exact key
 
-theorem lex_string_start_stack (source : Slice U8) (state : Lexer) (quote_at : Usize)
+theorem lex_string_start_stack (source : Slice U8) (state : Lexer compact) (quote_at : Usize)
     (kind : Interpolation) (raw : Bool) (hs : StackInv state)
     (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hsize : source.length + 3 ≤ Usize.max)

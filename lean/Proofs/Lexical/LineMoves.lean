@@ -7,6 +7,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical Proofs.Lexical.Strings
 open seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv Moves Emitted emit_moves)
@@ -18,7 +20,7 @@ theorem ok_of_spec {α : Type} {m : Result α} {p : α → Prop} (h : m ⦃ p �
   | vis i k => exact ((WP.spec_vis i k).mp h).elim
   | div => exact (WP.spec_div.mp h).elim
 
-theorem moves_steps (state : Lexer) (r : core.result.Result Lexer error.LexError)
+theorem moves_steps (state : Lexer compact) (r : core.result.Result (Lexer compact) error.LexError)
     (x : Except LexError (Spec.Tok × Stack)) (h : Moves state r x) (hi : IndentInv state) :
     Steps r (x.map (abs state).emit) := by
   rcases r with st | e <;> rcases x with e' | ⟨t, sk⟩
@@ -29,7 +31,7 @@ theorem moves_steps (state : Lexer) (r : core.result.Result Lexer error.LexError
     refine ⟨?_, hsi, ?_⟩
     · simp only [abs, State.emit, State.mk.injEq]
       refine ⟨h2.symm, hind, hstack, h4, h5, ?_⟩
-      simp only [specToks, h3, List.map_append, List.map_cons, List.map_nil, specTok]
+      simp only [specPacked, h3, List.map_append, List.map_cons, List.map_nil, specTok]
       rw [← h1, ← h2]
     · rw [IndentInv, hind, h7, h8]
       exact hi
@@ -163,7 +165,7 @@ theorem numbers_ok (s : List Nat) (i : Nat) (t : Spec.Tok) (h : numbers s i = .o
       subst h
       rfl
 
-theorem name_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem name_moves (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length) :
     (do
       let r ← name.lex_name source state.pos
@@ -205,7 +207,7 @@ theorem name_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
       simp only [hid, specEnd, Except.map, Except.error.injEq] at hr
       exact hr
 
-theorem number_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem number_moves (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hn : number.starts_number source state.pos = ok true) :
     (do

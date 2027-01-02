@@ -27,30 +27,19 @@ theorem cached_descend (s : Parser) (pos b : Usize) (hb : 0 < b.val) :
 theorem at_rpar_other (s : Parser) (pos : Usize) (k : token.TokenKind)
     (h : parser.«at» s pos .Rpar = ok true) (hk : k ≠ .Rpar) :
     parser.«at» s pos k = ok false := by
-  have ht := at_kind_spec s pos .Rpar
-    (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+  have ht := at_discriminant_spec s pos .Rpar
   rw [h, WP.spec_ok] at ht
-  obtain ⟨hlt, he⟩ := ht.mp rfl
-  have hf : parser.«at» s pos k ⦃ r => r = false ⦄ := by
-    unfold parser.«at»
-    simp only [show pos < s.tokens.len by scalar_tac, ↓reduceIte]
-    step*
-    subst_vars
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, he, WP.spec_ok]
-    cases k <;> simp [token.TokenKind.read_discriminant] at hk ⊢
-  obtain ⟨_, hr, rfl⟩ := result_witness hf
-  exact hr
+  obtain ⟨_, he⟩ := ht.mp rfl
+  obtain ⟨v, hv, hvk⟩ := result_witness (at_discriminant_spec s pos k)
+  cases v
+  · exact hv
+  · obtain ⟨_, he'⟩ := hvk.mp rfl
+    have hd := he'.symm.trans he
+    cases k <;> simp [token.TokenKind.read_discriminant] at hk hd
 
 private theorem probe_at (s : Parser) (pos : Usize) (k : token.TokenKind) :
     ∃ v, parser.«at» s pos k = ok v := by
-  have ht : parser.«at» s pos k ⦃ _ => True ⦄ := by
-    unfold parser.«at»
-    dsimp only
-    split
-    · step*
-      simp [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq]
-    · simp
-  obtain ⟨v, hv, _⟩ := result_witness ht
+  obtain ⟨v, hv, _⟩ := result_witness (at_discriminant_spec s pos k)
   exact ⟨v, hv⟩
 
 theorem cached_probe (s : Parser) (pos b : Usize) :

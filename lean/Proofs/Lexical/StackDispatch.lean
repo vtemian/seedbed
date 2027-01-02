@@ -3,6 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles seedbed_python.parser
 
@@ -16,7 +18,7 @@ theorem symbol_at (source : Slice U8) (st : Stack) (i x : Nat) (hx : (specSrc so
   rw [code_map st _ i (by rw [hx]; exact hne), hx]
   exact hw _ _
 
-theorem closing_bracket_stack (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
+theorem closing_bracket_stack (state : Lexer compact) (kind : Spec.TokenKind) (closing : U8)
     (hs : StackInv state) (hcode : text_mode (stack state) = none)
     (hk : (kind = .Rpar ∧ closing.val = 41) ∨ (kind = .Rsqb ∧ closing.val = 93))
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
@@ -39,7 +41,7 @@ theorem closing_bracket_stack (state : Lexer) (kind : Spec.TokenKind) (closing :
     simp only [WP.spec_ok]
     rfl
 
-theorem closing_brace_stack (state : Lexer) (hs : StackInv state)
+theorem closing_brace_stack (state : Lexer compact) (hs : StackInv state)
     (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
     lex_closing_brace state ⦃ r => Moves state (afterLex r)
@@ -58,7 +60,7 @@ theorem closing_brace_stack (state : Lexer) (hs : StackInv state)
     rw [hcl]
     exact close_field_eq state c hs ht (by rw [hpF]; intro h; cases h) hd hroom hpos
 
-theorem colon_field_moves (state st1 : Lexer) (c c' : Context) (v : alloc.vec.Vec Context)
+theorem colon_field_moves (state st1 : Lexer compact) (c c' : Context) (v : alloc.vec.Vec Context)
     (hs : StackInv state) (ht : (live state).head? = some c) (hpF : c.part = .Field)
     (hd : c.depth = state.depth)
     (hc' : c' = { c with depth := c.depth, fields := c.fields, part := .Spec })
@@ -73,7 +75,7 @@ theorem colon_field_moves (state st1 : Lexer) (c c' : Context) (v : alloc.vec.Ve
   obtain ⟨cs, hL⟩ := live_cons state c ht
   obtain ⟨hct, _, _, _, _, _⟩ := top_ctx state hs c cs hL
   have hlive1 : live st1 = live state := by unfold live; rw [g3, g4]
-  have hliveX : live { st1 with contexts := v } =
+  have hliveX : @live compact { st1 with contexts := v } =
       { c with depth := c.depth, fields := c.fields, part := .Spec } :: cs := by
     unfold live
     dsimp only

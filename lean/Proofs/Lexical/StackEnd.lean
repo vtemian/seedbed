@@ -6,10 +6,12 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles
 
-theorem end_tail (state : Lexer) (c : Context) (cs : List Context) (hs : StackInv state)
+theorem end_tail (state : Lexer compact) (c : Context) (cs : List Context) (hs : StackInv state)
     (hL : live state = c :: cs) (hp : c.part = .Text) (w : Usize)
     (hw : w.val = (f_quote (interpolatedOf c)).length)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val + 3 ≤ Usize.max) :
@@ -18,7 +20,7 @@ theorem end_tail (state : Lexer) (c : Context) (cs : List Context) (hs : StackIn
       let tk ← interpolated_string.end_kind c.interpolation
       let state1 ← emit state tk e
       let l ← drop_context state1
-      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r =>
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer compact)) ⦃ r =>
       Moves state (afterLex r) (.ok (⟨Spec.Lexical.end_kind (interpolatedOf c), state.pos.val,
         state.pos.val + (f_quote (interpolatedOf c)).length⟩, (stack state).drop 1)) ⦄ := by
   obtain ⟨hct, hle, hcsF, hbr, hch, htop⟩ := top_ctx state hs c cs hL
@@ -44,7 +46,7 @@ theorem end_tail (state : Lexer) (c : Context) (cs : List Context) (hs : StackIn
     as ⟨st2, l, hst2, hl2, hl3⟩
   subst hst2
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := hE
-  have hlive : live { st1 with context_levels := l } = cs := by
+  have hlive : @live compact { st1 with context_levels := l } = cs := by
     unfold live
     dsimp only
     have hl1 : live st1 = live state := by
@@ -80,7 +82,7 @@ theorem end_tail (state : Lexer) (c : Context) (cs : List Context) (hs : StackIn
       rw [hlive] at hc'
       exact absurd (hcsF c' (List.mem_of_mem_head? hc')) hp'
 
-theorem lex_string_end_eq (state : Lexer) (c : Context) (m : Middle) (hs : StackInv state)
+theorem lex_string_end_eq (state : Lexer compact) (c : Context) (m : Middle) (hs : StackInv state)
     (ht : (live state).head? = some c) (hm : middleOf c = some m)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val + 3 ≤ Usize.max) :
     lex_string_end state c ⦃ r => Moves state (afterLex r)
@@ -116,7 +118,7 @@ theorem lex_string_end_eq (state : Lexer) (c : Context) (m : Middle) (hs : Stack
       exact end_tail state c cs hs hL hp 3#usize
         (by simp [f_quote, Quote.text, interpolatedOf, hT]) hroom hpos
 
-theorem stack_inv_empty (st : Lexer) (h0 : st.depth.val = 0) (hl : st.context_levels.val = 0) :
+theorem stack_inv_empty (st : Lexer compact) (h0 : st.depth.val = 0) (hl : st.context_levels.val = 0) :
     StackInv st ∧ stack st = [] := by
   have hlive : live st = [] := by simp [live, hl]
   refine ⟨⟨by rw [h0]; simp, by rw [h0]; simp, by rw [hl]; simp, by rw [hl]; simp, ?_, ?_, ?_⟩, ?_⟩
@@ -131,11 +133,13 @@ theorem stack_inv_empty (st : Lexer) (h0 : st.depth.val = 0) (hl : st.context_le
   · rw [stack, hlive, h0]
     simp [build, bracketsOf]
 
-theorem start_state_stack (source : Slice U8) :
-    start_state source ⦃ r => ∀ st, r = .Ok st → StackInv st ∧ stack st = [] ⦄ := by
-  unfold start_state alloc.vec.Vec.with_capacity
+theorem start_state_stack (compact : Bool) (source : Slice U8) :
+    start_state compact source ⦃ r => ∀ st, r = .Ok st → StackInv st ∧ stack st = [] ⦄ := by
+  unfold start_state empty_state
+  simp only [Std.bind_assoc, Std.bind_ok]
   step
   step with token_capacity_spec
+  simp only [packed.empty_eq, Std.bind_ok]
   step with encoding.has_byte_order_mark_spec as ⟨b, hb⟩
   have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
   split
@@ -147,7 +151,7 @@ theorem start_state_stack (source : Slice U8) :
     | Continue x =>
       simp only []
       unfold push
-      step as ⟨v, hv⟩
+      step with packed.push_value packed.emptyTokens _ compact packed.empty_room as ⟨v, hv⟩
       intro st hst
       simp only [core.result.Result.Ok.injEq] at hst
       subst hst

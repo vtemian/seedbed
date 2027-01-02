@@ -71,8 +71,39 @@ pub(crate) fn scan_blanks(source: &[u8], start: usize) -> Result<usize, LexError
     Ok(pos)
 }
 
-pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize {
+const COMMENT_BLOCK: usize = 16;
+
+#[expect(
+    clippy::assign_op_pattern,
+    clippy::needless_bitwise_bool,
+    reason = "reduce the comparisons over a full block without a branch per byte"
+)]
+#[inline]
+fn comment_block(source: &[u8], pos: usize) -> bool {
+    let mut i = 0;
+    let mut plain = true;
+    while i < COMMENT_BLOCK {
+        let byte = source[pos + i];
+        plain = plain & ((byte != b'\r') & (byte != b'\n'));
+        i += 1;
+    }
+    plain
+}
+
+#[inline]
+fn comment_prefix(source: &[u8], start: usize) -> usize {
     let mut pos = start;
+    while pos < source.len() && source.len() - pos >= COMMENT_BLOCK {
+        if !comment_block(source, pos) {
+            break;
+        }
+        pos += COMMENT_BLOCK;
+    }
+    pos
+}
+
+pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize {
+    let mut pos = comment_prefix(source, start);
     while pos < source.len() && !is_line_end(source[pos]) {
         pos += 1;
     }
@@ -81,7 +112,7 @@ pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_at, scan_blanks, scan_comment};
+    use super::{byte_at, comment_prefix, scan_blanks, scan_comment};
 
     #[test]
     fn byte_at_is_zero_past_the_end() {
@@ -101,5 +132,40 @@ mod tests {
         assert!(matches!(scan_blanks(b"  ", 0), Ok(2)));
         assert!(scan_blanks(b" \\\n", 0).is_err());
         assert_eq!(scan_comment(b"# hi", 0), 4);
+    }
+
+    fn check_comment_byte(offset: usize, byte: u8) {
+        let mut src = [b'x'; 51];
+        src[0] = b'#';
+        src[offset] = byte;
+        src[50] = b'\n';
+        let end = if matches!(byte, b'\n' | b'\r') {
+            offset
+        } else {
+            50
+        };
+        assert_eq!(comment_prefix(&src, 1), 1 + (end - 1) / 16 * 16);
+        assert_eq!(scan_comment(&src, 1), end);
+    }
+
+    #[test]
+    fn comment_blocks_leave_the_first_line_end_for_the_scalar_loop() {
+        for offset in 1..=49 {
+            for byte in 0..=u8::MAX {
+                check_comment_byte(offset, byte);
+            }
+        }
+    }
+
+    #[test]
+    fn comment_blocks_handle_short_tails_and_crlf() {
+        let mut src = [b'x'; 51];
+        src[49] = b'\r';
+        src[50] = b'\n';
+        for end in 1..=49 {
+            assert_eq!(scan_comment(&src[..end], 1), end);
+        }
+        assert_eq!(scan_comment(&src, 1), 49);
+        assert_eq!(scan_comment(&src, usize::MAX), usize::MAX);
     }
 }

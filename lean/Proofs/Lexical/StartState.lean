@@ -4,6 +4,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv stack_inv_empty)
 
@@ -30,11 +32,11 @@ theorem text_start_none (s : List Nat) (h : byte_order_mark.isPrefixOf s = false
     text_start s = 0 := by
   simp [text_start, h]
 
-theorem start_steps (st : Lexer) (s : List Nat) (hpos : st.pos.val = text_start s)
+theorem start_steps (st : Lexer compact) (s : List Nat) (hpos : st.pos.val = text_start s)
     (hd : st.depth.val = 0) (hcl : st.context_levels.val = 0) (hl : st.levels.val = 0)
     (hi : colOf st.indent = Column.zero) (hals : st.at_line_start = true)
     (hlt : st.line_has_token = false)
-    (htok : specToks st.tokens =
+    (htok : specPacked st.tokens =
       if 0 < text_start s then [⟨.ByteOrderMark, 0, text_start s⟩] else []) :
     Steps (.Ok st) (.ok (start s)) := by
   have hst := stack_inv_empty st hd hcl
@@ -51,15 +53,16 @@ theorem start_steps (st : Lexer) (s : List Nat) (hpos : st.pos.val = text_start 
     intro c hc
     cases hc
 
-theorem start_state_eq (source : Slice U8) :
-    start_state source ⦃ r => Steps r (match encodings (specSrc source) with
+theorem start_state_eq (compact : Bool) (source : Slice U8) :
+    start_state compact source ⦃ r => Steps r (match encodings (specSrc source) with
       | some e => .error e
       | none => .ok (start (specSrc source))) ⦄ := by
   have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
   have hc : colOf { tab_to_eight := 0#usize, tab_as_one := 0#usize } = Column.zero := rfl
-  unfold start_state indentation.zero_column alloc.vec.Vec.with_capacity
-  simp only [Std.bind_ok]
+  unfold start_state empty_state indentation.zero_column
+  simp only [Std.bind_assoc, Std.bind_ok]
   step with token_capacity_spec
+  simp only [packed.empty_eq, Std.bind_ok]
   step with has_bom_eq as ⟨b, hb⟩
   split
   next hbt =>
@@ -74,9 +77,9 @@ theorem start_state_eq (source : Slice U8) :
       simp only [specCheck] at hr
       rw [← hr]
       unfold push
-      step as ⟨v, hv⟩
+      step with packed.push_value packed.emptyTokens _ compact packed.empty_room as ⟨v, hv⟩
       apply start_steps _ _ (by rw [hts, hw]) rfl rfl rfl hc rfl rfl
-      simp [specToks, hv, hts, hw, specTok]
+      simp [specPacked, hv, hts, hw, specTok]
     | Break e =>
       cases e with
       | Ok x => exact nomatch x
@@ -101,7 +104,7 @@ theorem start_state_eq (source : Slice U8) :
       rw [← hr]
       simp only [WP.spec_ok]
       apply start_steps _ _ (by rw [hts]; rfl) rfl rfl rfl hc rfl rfl
-      simp [specToks, hts]
+      simp [specPacked, hts]
     | Break e =>
       cases e with
       | Ok x => exact nomatch x

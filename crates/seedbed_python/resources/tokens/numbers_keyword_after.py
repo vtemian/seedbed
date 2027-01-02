@@ -10,3 +10,7 @@ i = 0b1if 1 else 2
 j = 1.5if x else 2.j
 k = 1jif x else 0
 l = 1if 1else 2
+m = 1e3if 0.5else 2j
+n = 0.5ifx
+o = 0.5in_2
+p = 0.5isπ

@@ -13,7 +13,7 @@ TRAIN_REPETITIONS ?= 0
 COUNTER_BIN ?= $(COUNTER_TREE)/build/marks/rattle
 PORT = JOBS="$(JOBS)" $(PYTHON) ../../tools/port_proofs.py --rattle "$(RATTLE)"
 
-.PHONY: check generated build test fixtures corpus whole train calls bench verify verify-native
+.PHONY: check generated build test fixtures corpus whole train calls bench verify verify-native verify-standard
 
 check: generated verify-native fixtures
 
@@ -22,6 +22,15 @@ verify-native: test
 
 verify:
 	mkdir "$(PROOFS)"
+	$(PYTHON) ../../tools/port_reference.py prepare "$(PROOFS)/standard"
+	$(PORT) dump "$(PROOFS)/packed"
+	$(PORT) check "$(PROOFS)/packed" "$(PROOFS)/packed-result"
+	$(MAKE) -C "$(PROOFS)/standard" ts-tools
+	$(MAKE) -C "$(PROOFS)/standard/rattle/python" verify-standard \
+		RATTLE="$(abspath $(RATTLE))" PROOFS="$(abspath $(PROOFS))"
+	$(PYTHON) ../../tools/port_reference.py compare "$(PROOFS)"
+
+verify-standard:
 	$(PORT) dump "$(PROOFS)/reference"
 	$(PORT) check "$(PROOFS)/reference" "$(PROOFS)/reference-result"
 	$(PORT) dump "$(PROOFS)/implementation" --implementation

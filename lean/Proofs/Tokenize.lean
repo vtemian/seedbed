@@ -1,3 +1,4 @@
+import Proofs.PackedTokens
 import Proofs.LexerResult
 import Proofs.Spec
 import Proofs.Cursor
@@ -17,6 +18,8 @@ open seedbed_python.lexer.cursor (Blank blank_trans blank_empty)
 
 namespace seedbed_python.lexer
 
+variable {compact : Bool}
+
 def lastEnd (tokens : List token.Token) : Nat :=
   match tokens.getLast? with
   | none => 0
@@ -26,12 +29,12 @@ def Prefix (source : Slice U8) (tokens : List token.Token) (pos : Nat) : Prop :=
   InBounds source tokens ∧ Ordered tokens ∧ GapsAreSpaces source tokens ∧
   lastEnd tokens ≤ pos ∧ Blank source (lastEnd tokens) pos
 
-def Book (state : Lexer) : Prop :=
+def Book (state : Lexer compact) : Prop :=
   state.levels.val ≤ state.outer_indents.val.length ∧
   (state.levels.val = 0 → state.indent.tab_to_eight.val = 0) ∧
   (0 < state.levels.val → ∀ c, state.outer_indents.val[0]? = some c → c.tab_to_eight.val = 0)
 
-def Inv (source : Slice U8) (state : Lexer) : Prop :=
+def Inv (source : Slice U8) (state : Lexer compact) : Prop :=
   Book state ∧ state.pos.val ≤ source.length ∧ state.depth.val ≤ state.pos.val ∧
   state.tokens.val.length + state.levels.val ≤ 2 * state.pos.val ∧
   Prefix source state.tokens.val state.pos.val ∧ Quoted state
@@ -108,18 +111,18 @@ theorem prefix_skip (source : Slice U8) (tokens : List token.Token) (pos next : 
 
 
 @[step]
-theorem push_spec (state : Lexer) (kind : token.TokenKind) (start e : Usize)
+theorem push_spec (state : Lexer compact) (kind : token.TokenKind) (start e : Usize)
     (h : state.tokens.val.length < Usize.max) :
-    push state kind start e ⦃ st => ∃ v : alloc.vec.Vec token.Token,
+    push state kind start e ⦃ st => ∃ v : packed.PackedTokens,
       v.val = state.tokens.val ++ [⟨kind, ⟨start, e⟩⟩] ∧ st = { state with tokens := v } ⦄ := by
   unfold push
   step as ⟨v, hv⟩
   exact ⟨v, hv, rfl⟩
 
 @[step]
-theorem emit_spec (state : Lexer) (kind : token.TokenKind) (e : Usize)
+theorem emit_spec (state : Lexer compact) (kind : token.TokenKind) (e : Usize)
     (h : state.tokens.val.length < Usize.max) :
-    emit state kind e ⦃ st => ∃ v : alloc.vec.Vec token.Token,
+    emit state kind e ⦃ st => ∃ v : packed.PackedTokens,
       v.val = state.tokens.val ++ [⟨kind, ⟨state.pos, e⟩⟩] ∧
       st = { state with tokens := v, pos := e, line_has_token := true } ⦄ := by
   unfold emit
@@ -127,7 +130,7 @@ theorem emit_spec (state : Lexer) (kind : token.TokenKind) (e : Usize)
   subst hst1
   exact ⟨v, hv, rfl⟩
 
-theorem inv_token (source : Slice U8) (state st : Lexer) (kind : token.TokenKind)
+theorem inv_token (source : Slice U8) (state st : Lexer compact) (kind : token.TokenKind)
     (hi : Inv source state) (hlt : state.pos.val < st.pos.val) (hle : st.pos.val ≤ source.length)
     (hd : st.depth.val ≤ state.depth.val + 1)
     (hv : st.tokens.val = state.tokens.val ++ [⟨kind, ⟨state.pos, st.pos⟩⟩])
@@ -150,7 +153,7 @@ theorem inv_token (source : Slice U8) (state st : Lexer) (kind : token.TokenKind
     rw [hcx] at hm
     exact hq c hm
 
-theorem emit_inv (source : Slice U8) (base state : Lexer) (kind : token.TokenKind) (e : Usize)
+theorem emit_inv (source : Slice U8) (base state : Lexer compact) (kind : token.TokenKind) (e : Usize)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source base)
     (hpos : state.pos = base.pos) (htok : state.tokens = base.tokens)
     (hl : state.levels = base.levels) (hin : state.indent = base.indent)
@@ -166,7 +169,7 @@ theorem emit_inv (source : Slice U8) (base state : Lexer) (kind : token.TokenKin
   rintro st ⟨v, hv, rfl⟩
   exact ⟨inv_token source base _ kind hi hlt hle hd (by rw [hv, htok, hpos]) hl hin ho hcx, hlt⟩
 
-theorem open_spec (source : Slice U8) (state : Lexer) (kind : token.TokenKind) (closing : U8)
+theorem open_spec (source : Slice U8) (state : Lexer compact) (kind : token.TokenKind) (closing : U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     «open» state kind closing ⦃ r => match afterLex r with
@@ -196,7 +199,7 @@ theorem open_spec (source : Slice U8) (state : Lexer) (kind : token.TokenKind) (
         rfl rfl rfl rfl rfl (by scalar_tac) (by scalar_tac) (by scalar_tac) as ⟨st, h1, h2⟩
       exact ⟨h1, h2⟩
 
-theorem closes_last_open_spec (state : Lexer) (closing : U8) :
+theorem closes_last_open_spec (state : Lexer compact) (closing : U8) :
     closes_last_open state closing ⦃ b => b = true → 0 < state.depth.val ⦄ := by
   unfold closes_last_open
   dsimp only
@@ -209,7 +212,7 @@ theorem closes_last_open_spec (state : Lexer) (closing : U8) :
       intro _
       scalar_tac
 
-theorem close_spec (source : Slice U8) (state : Lexer) (kind : token.TokenKind) (closing : U8)
+theorem close_spec (source : Slice U8) (state : Lexer compact) (kind : token.TokenKind) (closing : U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     close state kind closing ⦃ r => match afterLex r with
@@ -229,7 +232,7 @@ theorem close_spec (source : Slice U8) (state : Lexer) (kind : token.TokenKind) 
     exact ⟨hst1, hst2⟩
   · simp
 
-theorem lex_comment_spec (source : Slice U8) (state : Lexer)
+theorem lex_comment_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     lex_comment source state ⦃ st => Inv source st ∧ state.pos.val < st.pos.val ⦄ := by
@@ -243,7 +246,7 @@ theorem lex_comment_spec (source : Slice U8) (state : Lexer)
   exact ⟨inv_token source state _ token.TokenKind.Comment hi (show state.pos.val < e.val by scalar_tac)
     he2 (Nat.le_succ _) hv rfl rfl rfl, show state.pos.val < e.val by scalar_tac⟩
 
-theorem lex_newline_spec (source : Slice U8) (state : Lexer)
+theorem lex_newline_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length)
     (hl : source.val[state.pos.val]! = 10#u8 ∨ source.val[state.pos.val]! = 13#u8) :
@@ -291,7 +294,7 @@ theorem fits_end (source : Slice U8) (pos e1 e2 : Usize) (second third : U8) (wi
         · exact absurd (ht g) (f4 hw3)
       scalar_tac
 
-theorem inv_contexts (source : Slice U8) (state st : Lexer) (hi : Inv source state)
+theorem inv_contexts (source : Slice U8) (state st : Lexer compact) (hi : Inv source state)
     (hp : st.pos = state.pos) (hd : st.depth = state.depth) (ht : st.tokens = state.tokens)
     (hl : st.levels = state.levels) (hin : st.indent = state.indent)
     (ho : st.outer_indents = state.outer_indents) (hq : Quoted st) :
@@ -306,10 +309,10 @@ theorem inv_contexts (source : Slice U8) (state st : Lexer) (hi : Inv source sta
   · rw [ht, hl, hp]; exact hc
   · rw [ht, hp]; exact hpre
 
-theorem inv_quoted (source : Slice U8) (state : Lexer) (hi : Inv source state) : Quoted state :=
+theorem inv_quoted (source : Slice U8) (state : Lexer compact) (hi : Inv source state) : Quoted state :=
   hi.2.2.2.2.2
 
-theorem open_field_spec (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
+theorem open_field_spec (source : Slice U8) (state : Lexer compact) (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) (hc : context.quote ≠ 0#u8) :
     interpolated_string.open_field state context ⦃ r => match afterLex r with
@@ -333,7 +336,7 @@ theorem open_field_spec (source : Slice U8) (state : Lexer) (context : interpola
     · subst hcf
       simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem close_field_spec (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
+theorem close_field_spec (source : Slice U8) (state : Lexer compact) (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) (hc : context.quote ≠ 0#u8) :
     interpolated_string.close_field state context ⦃ r => match afterLex r with
@@ -361,7 +364,7 @@ theorem close_field_spec (source : Slice U8) (state : Lexer) (context : interpol
   · subst hcf
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem lex_string_end_spec (source : Slice U8) (state : Lexer)
+theorem lex_string_end_spec (source : Slice U8) (state : Lexer compact)
     (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length)
@@ -377,7 +380,7 @@ theorem lex_string_end_spec (source : Slice U8) (state : Lexer)
         let tk ← interpolated_string.end_kind context.interpolation
         let state1 ← emit state tk e
         let l ← interpolated_string.drop_context state1
-        ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r => match afterLex r with
+        ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer compact)) ⦃ r => match afterLex r with
           | .Ok st => Inv source st ∧ state.pos.val < st.pos.val
           | .Err _ => True ⦄ := by
     intro w hw1 hw2
@@ -398,7 +401,7 @@ theorem lex_string_end_spec (source : Slice U8) (state : Lexer)
   · simp
   · simp
 
-theorem lex_text_spec (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
+theorem lex_text_spec (source : Slice U8) (state : Lexer compact) (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) (hc : context.quote ≠ 0#u8) :
     interpolated_string.lex_text source state context ⦃ r => match afterLex r with
@@ -431,7 +434,7 @@ theorem lex_text_spec (source : Slice U8) (state : Lexer) (context : interpolate
         · subst hcf
           simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem start_tail (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
+theorem start_tail (source : Slice U8) (state : Lexer compact) (context : interpolated_string.Context)
     (kind : interpolated_string.Interpolation) (e : Usize)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hl : state.context_levels.val < 149) (hc : context.quote ≠ 0#u8)
@@ -440,7 +443,7 @@ theorem start_tail (source : Slice U8) (state : Lexer) (context : interpolated_s
       let state1 ← interpolated_string.save_context state context
       let tk ← interpolated_string.start_kind kind
       let l ← emit state1 tk e
-      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r => match afterLex r with
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer compact)) ⦃ r => match afterLex r with
         | .Ok st => Inv source st ∧ state.pos.val < st.pos.val
         | .Err _ => True ⦄ := by
   step with interpolated_string.save_context_spec state context (inv_quoted source state hi) hc hl
@@ -453,7 +456,7 @@ theorem start_tail (source : Slice U8) (state : Lexer) (context : interpolated_s
     as ⟨st, s1, s2⟩
   exact ⟨s1, s2⟩
 
-theorem lex_string_start_spec (source : Slice U8) (state : Lexer) (quote_at : Usize)
+theorem lex_string_start_spec (source : Slice U8) (state : Lexer compact) (quote_at : Usize)
     (kind : interpolated_string.Interpolation) (raw : Bool)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hl : state.pos.val ≤ quote_at.val) (hqa : quote_at.val < source.length)
@@ -493,7 +496,7 @@ theorem lex_string_start_spec (source : Slice U8) (state : Lexer) (quote_at : Us
       refine start_tail source state _ kind i hsize hi hlev' ?_ (by scalar_tac) (by scalar_tac)
       exact hq'
 
-theorem lex_colon_spec (source : Slice U8) (state : Lexer)
+theorem lex_colon_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     interpolated_string.lex_colon source state ⦃ st =>
@@ -530,7 +533,7 @@ theorem lex_colon_spec (source : Slice U8) (state : Lexer)
     subst hst2
     exact ⟨inv_contexts source st1 _ s1 rfl rfl rfl rfl rfl rfl hv, s2⟩
 
-theorem lex_exclamation_spec (source : Slice U8) (state : Lexer)
+theorem lex_exclamation_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     interpolated_string.lex_exclamation source state ⦃ r => match afterLex r with
@@ -552,7 +555,7 @@ theorem lex_exclamation_spec (source : Slice U8) (state : Lexer)
       exact ⟨s1, s2⟩
     · simp
 
-theorem lex_closing_brace_spec (source : Slice U8) (state : Lexer)
+theorem lex_closing_brace_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     interpolated_string.lex_closing_brace state ⦃ r => match afterLex r with
@@ -564,7 +567,7 @@ theorem lex_closing_brace_spec (source : Slice U8) (state : Lexer)
   · exact close_spec source state _ _ hsize hi hp
   · next context => exact close_field_spec source state context hsize hi hp (ho context rfl)
 
-theorem lex_closing_bracket_spec (source : Slice U8) (state : Lexer) (kind : token.TokenKind)
+theorem lex_closing_bracket_spec (source : Slice U8) (state : Lexer compact) (kind : token.TokenKind)
     (closing : U8) (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     interpolated_string.lex_closing_bracket state kind closing ⦃ r => match afterLex r with
@@ -576,7 +579,7 @@ theorem lex_closing_bracket_spec (source : Slice U8) (state : Lexer) (kind : tok
   · exact close_spec source state _ _ hsize hi hp
   · simp
 
-theorem lex_operator_spec (source : Slice U8) (state : Lexer)
+theorem lex_operator_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     lex_operator source state ⦃ r => match afterLex r with
@@ -609,7 +612,7 @@ theorem lex_operator_spec (source : Slice U8) (state : Lexer)
       (by scalar_tac) (by scalar_tac) as ⟨st, h1, h2⟩
     exact ⟨h1, h2⟩
 
-theorem lex_quoted_spec (source : Slice U8) (state : Lexer) (quote_at : Usize) (pf : U8)
+theorem lex_quoted_spec (source : Slice U8) (state : Lexer compact) (quote_at : Usize) (pf : U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hl : state.pos.val ≤ quote_at.val) (hqa : quote_at.val < source.length)
     (hq : source.val[quote_at.val]! ≠ 0#u8) :
@@ -635,7 +638,7 @@ theorem lex_quoted_spec (source : Slice U8) (state : Lexer) (quote_at : Usize) (
     obtain ⟨kind, raw⟩ := p
     exact lex_string_start_spec source state quote_at kind raw hsize hi hl hqa hq
 
-theorem lex_token_spec (source : Slice U8) (state : Lexer)
+theorem lex_token_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     lex_token source state ⦃ r => match afterLex r with
@@ -704,9 +707,10 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer)
             exact hb3.mp hle
           step with lex_newline_spec source state hsize hi hp hl as ⟨st, s1, s2⟩
           exact ⟨s1, s2⟩
-        · exact lex_operator_spec source state hsize hi hp
+        · rw [dispatchOperator_eq source state hp (by scalar_tac)]
+          exact lex_operator_spec source state hsize hi hp
 
-theorem save_indent_spec (state : Lexer)
+theorem save_indent_spec (state : Lexer compact)
     (h : state.levels.val ≤ state.outer_indents.val.length)
     (hm : state.levels.val + 1 < Usize.max) :
     indentation.save_indent state ⦃ st => ∃ (v : alloc.vec.Vec indentation.Column) (l : Usize),
@@ -744,7 +748,7 @@ theorem save_indent_spec (state : Lexer)
         simp only [h0, ite_false]
         rw [List.getElem?_append_left hpos]
 
-theorem restore_indent_spec (state : Lexer) (h0 : 0 < state.levels.val)
+theorem restore_indent_spec (state : Lexer compact) (h0 : 0 < state.levels.val)
     (h : state.levels.val ≤ state.outer_indents.val.length) :
     indentation.restore_indent state ⦃ st => ∃ (l : Usize) (c : indentation.Column),
       l.val + 1 = state.levels.val ∧ state.outer_indents.val[l.val]? = some c ∧
@@ -759,13 +763,13 @@ theorem restore_indent_spec (state : Lexer) (h0 : 0 < state.levels.val)
     have hl' : l.val < state.outer_indents.val.length := by scalar_tac
     simp [hx, List.getElem?_eq_getElem hl']
 
-theorem lex_dedents_loop_spec (source : Slice U8) (c : Nat) (state : Lexer)
+theorem lex_dedents_loop_spec (source : Slice U8) (c : Nat) (state : Lexer compact)
     (column : indentation.Column) (here : Usize)
     (hc : c < Usize.max) (hb : Book state) (hp : state.pos.val ≤ source.length)
     (hd : state.depth.val ≤ state.pos.val)
     (hn : state.tokens.val.length + state.levels.val ≤ c)
     (hpre : Prefix source state.tokens.val state.pos.val) (hat : here.val = state.pos.val) :
-    indentation.lex_dedents_loop state column here ⦃ r => ∃ st : Lexer,
+    indentation.lex_dedents_loop state column here ⦃ r => ∃ st : Lexer compact,
       r = (st.pos, st.depth, st.at_line_start, st.line_has_token, st.indent.tab_to_eight,
         st.indent.tab_as_one, st.outer_indents, st.levels, st.brackets, st.contexts,
         st.context_levels, st.tokens, column.tab_to_eight, column.tab_as_one) ∧
@@ -808,7 +812,7 @@ decreasing_by
   simp only [hpos, ↓reduceIte]
   split <;> scalar_tac
 
-theorem lex_dedents_spec (source : Slice U8) (c : Nat) (state : Lexer)
+theorem lex_dedents_spec (source : Slice U8) (c : Nat) (state : Lexer compact)
     (column : indentation.Column) (here : Usize)
     (hc : c < Usize.max) (hb : Book state) (hp : state.pos.val ≤ source.length)
     (hd : state.depth.val ≤ state.pos.val)
@@ -831,7 +835,7 @@ theorem lex_dedents_spec (source : Slice U8) (c : Nat) (state : Lexer)
     · simp only [WP.spec_ok]
       exact ⟨h1, h2, h3, h4, h5, h6⟩
 
-theorem inv_skip (source : Slice U8) (state st : Lexer) (hi : Inv source state)
+theorem inv_skip (source : Slice U8) (state st : Lexer compact) (hi : Inv source state)
     (hle : state.pos.val ≤ st.pos.val) (hl2 : st.pos.val ≤ source.length)
     (hsp : Blank source state.pos.val st.pos.val)
     (hd : st.depth = state.depth) (ht : st.tokens = state.tokens) (hl : st.levels = state.levels)
@@ -850,7 +854,7 @@ theorem inv_skip (source : Slice U8) (state st : Lexer) (hi : Inv source state)
     rw [hcx] at hm
     exact hq c hm
 
-theorem lex_indent_spec (source : Slice U8) (state : Lexer) (column : indentation.Column)
+theorem lex_indent_spec (source : Slice U8) (state : Lexer compact) (column : indentation.Column)
     (start e : Usize)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hs1 : state.pos.val ≤ start.val) (hs2 : start.val ≤ e.val) (hs3 : state.pos.val < e.val)
@@ -898,7 +902,7 @@ theorem lex_indent_spec (source : Slice U8) (state : Lexer) (column : indentatio
       · show state.pos.val ≤ e.val
         scalar_tac
 
-theorem lex_line_start_spec (source : Slice U8) (state : Lexer)
+theorem lex_line_start_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state) :
     indentation.lex_line_start source state ⦃ r => match afterLex r with
       | .Ok st => Inv source st ∧ state.pos.val ≤ st.pos.val
@@ -912,8 +916,8 @@ theorem lex_line_start_spec (source : Slice U8) (state : Lexer)
   · subst hcf
     obtain ⟨s1, s2, s3, s4, s5, s6⟩ := hr
     simp only []
-    have skip : Inv source { state with pos := scan.«end» } ∧
-        state.pos.val ≤ ({ state with pos := scan.«end» } : Lexer).pos.val :=
+    have skip : @Inv compact source { state with pos := scan.«end» } ∧
+        state.pos.val ≤ ({ state with pos := scan.«end» } : Lexer compact).pos.val :=
       ⟨inv_skip source state _ hi (by scalar_tac) s3 s5 rfl rfl rfl rfl rfl, by scalar_tac⟩
     step
     split
@@ -955,7 +959,7 @@ theorem lex_line_start_spec (source : Slice U8) (state : Lexer)
   · subst hcf
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem token_or_end (source : Slice U8) (st : Lexer) (base : Nat)
+theorem token_or_end (source : Slice U8) (st : Lexer compact) (base : Nat)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source st)
     (hb : base ≤ st.pos.val) (hlt : base < source.length) :
     (if st.pos < Slice.len source then lex_token source st else ok (core.result.Result.Ok (), st))
@@ -973,7 +977,7 @@ theorem token_or_end (source : Slice U8) (st : Lexer) (base : Nat)
     simp only [WP.spec_ok]
     exact ⟨hi, by scalar_tac⟩
 
-theorem lex_code_spec (source : Slice U8) (state : Lexer)
+theorem lex_code_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     lex_code source state ⦃ r => match afterLex r with
@@ -1023,7 +1027,7 @@ theorem lex_code_spec (source : Slice U8) (state : Lexer)
     · subst hcf1
       simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem lex_step_spec (source : Slice U8) (state : Lexer)
+theorem lex_step_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
     lex_step source state ⦃ r => match afterLex r with
@@ -1053,7 +1057,7 @@ theorem ends_inside_a_line_spec (source : Slice U8) :
     · step*
     · simp
 
-theorem finish_spec (source : Slice U8) (state : Lexer)
+theorem finish_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hend : state.pos.val = source.length) :
     finish source state ⦃ r => match r with
@@ -1089,7 +1093,7 @@ theorem finish_spec (source : Slice U8) (state : Lexer)
   simp only []
   split
   · simp only [WP.spec_ok]
-  · refine WP.spec_bind (Pₘ := fun st1 : Lexer => Book st1 ∧ st1.pos = state.pos ∧
+  · refine WP.spec_bind (Pₘ := fun st1 : Lexer compact => Book st1 ∧ st1.pos = state.pos ∧
       st1.depth = state.depth ∧ st1.tokens.val.length + st1.levels.val ≤ 2 * source.length + 1 ∧
       Prefix source st1.tokens.val source.length) ?_ ?_
     · split
@@ -1119,14 +1123,14 @@ theorem finish_spec (source : Slice U8) (state : Lexer)
         subst hcf
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem tokenize_loop_spec (source : Slice U8) (state : Lexer)
+theorem tokenize_loop_spec (source : Slice U8) (state : Lexer compact)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state) :
-    tokenize_loop source state ⦃ r => match r with
+    scan_loop source state ⦃ r => match r with
       | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
       | .Err _ => True ⦄ := by
   have hi' := hi
   obtain ⟨_, _, _, _, _⟩ := hi'
-  unfold tokenize_loop
+  unfold scan_loop
   dsimp only
   split
   next hlt =>
@@ -1144,13 +1148,15 @@ theorem tokenize_loop_spec (source : Slice U8) (state : Lexer)
 termination_by source.length - state.pos.val
 decreasing_by scalar_decr_tac
 
-theorem start_state_spec (source : Slice U8) :
-    start_state source ⦃ r => match r with
+theorem start_state_spec (compact : Bool) (source : Slice U8) :
+    start_state compact source ⦃ r => match r with
       | .Ok st => Inv source st
       | .Err _ => True ⦄ := by
-  unfold start_state alloc.vec.Vec.with_capacity
+  unfold start_state empty_state
+  simp only [Std.bind_assoc, Std.bind_ok]
   step as ⟨c, hc1, hc2⟩
   step with token_capacity_spec
+  simp only [packed.empty_eq, Std.bind_ok]
   step with encoding.has_byte_order_mark_spec as ⟨ b, hb ⟩
   have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
   split
@@ -1161,8 +1167,8 @@ theorem start_state_spec (source : Slice U8) :
     rcases r with _ | err
     · step as ⟨ cf, hcf ⟩
       subst hcf
-      step as ⟨ st, v, hv, hst ⟩
-      subst hst
+      unfold push
+      step with packed.push_value packed.emptyTokens _ compact packed.empty_room as ⟨v, hv⟩
       have hl : lastEnd v.val = 3 := by simp [lastEnd, hv, hw]
       refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ⟨?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩, ?_⟩
       all_goals first
@@ -1185,6 +1191,34 @@ theorem start_state_spec (source : Slice U8) :
       subst hcf
       simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
+theorem scan_count (compact : Bool) (source : Slice U8)
+    (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    scan compact source ⦃ r => match r with
+      | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
+      | .Err _ => True ⦄ := by
+  unfold scan
+  step with start_state_spec compact source as ⟨r, hr⟩
+  step as ⟨cf, hcf⟩
+  rcases r with st | err
+  · subst hcf
+    exact tokenize_loop_spec source st hsize hr
+  · subst hcf
+    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+
+theorem tokenize_packed_count (source : Slice U8)
+    (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    tokenize_packed source ⦃ r => match r with
+      | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
+      | .Err _ => True ⦄ := by
+  unfold tokenize_packed
+  step as ⟨r⟩
+  step as ⟨cf, hcf⟩
+  rcases r with _ | err
+  · subst hcf
+    exact scan_count true source hsize
+  · subst hcf
+    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+
 theorem tokenize_count (source : Slice U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
     tokenize source ⦃ r =>
@@ -1192,20 +1226,22 @@ theorem tokenize_count (source : Slice U8)
       | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
       | .Err _ => True ⦄ := by
   unfold tokenize
-  step as ⟨ r ⟩
+  step as ⟨r⟩
+  step as ⟨cf, hcf⟩
   rcases r with _ | err
-  · step as ⟨ cf, hcf ⟩
-    subst hcf
-    step with start_state_spec source as ⟨ r1, hr1 ⟩
-    rcases r1 with st | err
-    · step as ⟨ cf, hcf ⟩
-      subst hcf
-      exact tokenize_loop_spec source st hsize hr1
-    · step as ⟨ cf, hcf ⟩
-      subst hcf
+  · subst hcf
+    step with scan_count false source hsize as ⟨r1, hr1⟩
+    step as ⟨cf1, hcf1⟩
+    rcases r1 with p | err
+    · subst hcf1
+      obtain ⟨hw, hl⟩ := hr1
+      step with packed.into_tokens_spec p (Nat.le_trans hl hsize) as ⟨v, hv⟩
+      show WellFormed source v.val ∧ v.val.length ≤ 2 * source.length + 2
+      rw [hv]
+      exact ⟨hw, hl⟩
+    · subst hcf1
       simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-  · step as ⟨ cf, hcf ⟩
-    subst hcf
+  · subst hcf
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
 theorem tokenize_well_formed (source : Slice U8)

@@ -85,9 +85,10 @@ theorem doubled_step (source : Slice U8) (pos : Usize) (c : Context) (m : Spec.L
     (named : Bool) (hdb : doubles_braces c = ok true) (hp : pos.val < source.length)
     (hnz : (specSrc source).getD pos.val 0 ≠ 0)
     (hok : (specSrc source).getD (pos.val + 1) 0 = (specSrc source).getD pos.val 0 →
-      scan m (specSrc source) pos.val named = scan m (specSrc source) (pos.val + 2) false)
+      Proofs.Lexical.Middles.scan m (specSrc source) pos.val named =
+        Proofs.Lexical.Middles.scan m (specSrc source) (pos.val + 2) false)
     (herr : (specSrc source).getD (pos.val + 1) 0 ≠ (specSrc source).getD pos.val 0 →
-      scan m (specSrc source) pos.val named = .error (.UnexpectedByte pos.val)) :
+      Proofs.Lexical.Middles.scan m (specSrc source) pos.val named = .error (.UnexpectedByte pos.val)) :
     (do
       let r ← skip_doubled_brace source pos c
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r

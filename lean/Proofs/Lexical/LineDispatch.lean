@@ -4,6 +4,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical Proofs.Lexical.Strings
 open seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv Moves lex_quoted_stack lex_operator_stack)
@@ -40,7 +42,7 @@ theorem empty_prefix (source : Slice U8) (pos : Usize) (byte : U8)
   rw [hpre, he, hp, starts_quoted_eq, hempty, hb]
   exact ⟨rfl, rfl⟩
 
-theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_token_eq (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hi : IndentInv state) (hcode : text_mode (stack state) = none)
     (hlt : state.pos.val < source.length) (hroom : state.tokens.val.length < Usize.max)
     (hsize : source.length + 3 ≤ Usize.max) :
@@ -93,6 +95,7 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
           rw [hle]
           cases b3
           · simp only [Bool.false_eq_true, ↓reduceIte]
+            rw [dispatchOperator_eq source state hlt (by scalar_tac)]
             apply WP.spec_mono (lex_operator_stack source state hs hcode hroom hlt hsize)
             intro r hr
             exact moves_steps state (afterLex r) _ hr hi

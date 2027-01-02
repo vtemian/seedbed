@@ -21,7 +21,7 @@ def attrTail2 (ctx : tree.ExprContext) : Hit tree.NodeId → RuleFn := fun value
           let r2 ← no_match tree.NodeId
           ok (r2, state2)
         else
-          let t ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token) state2.tokens i
+          let t ← token_at state2 i
           action.finish state2 (tree.NodeKind.Expr (tree.Expr.Attribute value.value t.range ctx)) pos i1
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←

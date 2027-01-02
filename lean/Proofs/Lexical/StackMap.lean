@@ -3,6 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles
 
@@ -27,10 +29,10 @@ def build (bs : List U8) : List Context → Stack
   | c :: cs => bracketsOf (bs.drop c.depth.val) ++ fieldsOf c ++
       .string (interpolatedOf c) :: build (bs.take (c.depth.val - c.fields.val)) cs
 
-def live (state : Lexer) : List Context :=
+def live (state : Lexer compact) : List Context :=
   (state.contexts.val.take state.context_levels.val).reverse
 
-def stack (state : Lexer) : Stack := build (state.brackets.val.take state.depth.val) (live state)
+def stack (state : Lexer compact) : Stack := build (state.brackets.val.take state.depth.val) (live state)
 
 def Ctx (c : Context) : Prop :=
   (c.quote.val = 39 ∨ c.quote.val = 34) ∧ c.fields.val ≤ 3 ∧ c.fields.val ≤ c.depth.val ∧
@@ -44,21 +46,21 @@ def Chain (bs : List U8) : List Context → Prop
 
 def Closers (bs : List U8) : Prop := ∀ b ∈ bs, b.val = 41 ∨ b.val = 93 ∨ b.val = 125
 
-def StackInv (state : Lexer) : Prop :=
+def StackInv (state : Lexer compact) : Prop :=
   state.depth.val ≤ state.brackets.val.length ∧ state.depth.val ≤ 200 ∧
   state.context_levels.val ≤ state.contexts.val.length ∧ state.context_levels.val ≤ 149 ∧
   Closers (state.brackets.val.take state.depth.val) ∧
   Chain (state.brackets.val.take state.depth.val) (live state) ∧
   ∀ c ∈ (live state).head?, c.part ≠ .Field → c.depth = state.depth
 
-def Emitted (state st : Lexer) (t : Spec.Tok) : Prop :=
+def Emitted (state st : Lexer compact) (t : Spec.Tok) : Prop :=
   t.start = state.pos.val ∧ t.stop = st.pos.val ∧
   st.tokens.val = state.tokens.val ++ [⟨t.kind, ⟨state.pos, st.pos⟩⟩] ∧
   st.at_line_start = state.at_line_start ∧ st.line_has_token = true ∧
   st.indent = state.indent ∧ st.outer_indents = state.outer_indents ∧ st.levels = state.levels
 
-def Moves (state : Lexer) :
-    core.result.Result Lexer error.LexError → Except Spec.Lexical.LexError (Spec.Tok × Stack) → Prop
+def Moves (state : Lexer compact) :
+    core.result.Result (Lexer compact) error.LexError → Except Spec.Lexical.LexError (Spec.Tok × Stack) → Prop
   | .Ok st, .ok (t, s) => Emitted state st t ∧ stack st = s ∧ StackInv st
   | .Err e, .error e' => specErr e = e'
   | _, _ => False

@@ -1,3 +1,4 @@
+import Proofs.PackedTokens
 import Proofs.Parser.Bridge
 import Spec.Lexical.Basic
 open Aeneas Aeneas.Std Result
@@ -29,6 +30,35 @@ def specResult :
       Except Spec.Lexical.LexError (List Spec.Tok)
   | .Ok ts => .ok (specToks ts)
   | .Err x => .error (specErr x)
+
+def specPacked (tokens : packed.PackedTokens) : List Spec.Tok :=
+  tokens.val.map specTok
+
+def specPackedResult :
+    core.result.Result packed.PackedTokens error.LexError →
+      Except Spec.Lexical.LexError (List Spec.Tok)
+  | .Ok ts => .ok (specPacked ts)
+  | .Err x => .error (specErr x)
+
+def expandTokens (r : core.result.Result packed.PackedTokens error.LexError) :
+    Result (core.result.Result (alloc.vec.Vec token.Token) error.LexError) := do
+  match r with
+  | .Ok ts =>
+    let tokens ← packed.PackedTokens.into_tokens ts
+    ok (.Ok tokens)
+  | .Err e => ok (.Err e)
+
+theorem expandTokens_spec (r : core.result.Result packed.PackedTokens error.LexError)
+    (hl : match r with
+      | .Ok ts => ts.val.length ≤ Usize.max
+      | .Err _ => True) :
+    expandTokens r ⦃ v => specResult v = specPackedResult r ⦄ := by
+  cases r with
+  | Ok ts =>
+    unfold expandTokens
+    step with packed.into_tokens_spec ts hl as ⟨v, hv⟩
+    simp only [specResult, specToks, hv, specPackedResult, specPacked]
+  | Err _ => exact (WP.spec_ok _).mpr rfl
 
 theorem specErr_injective (a b : error.LexError) (h : specErr a = specErr b) : a = b := by
   cases a <;> cases b <;> simp only [specErr, reduceCtorEq] at h <;>

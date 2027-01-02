@@ -4,26 +4,28 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv)
 
 def colOf (c : indentation.Column) : Column := ⟨c.tab_to_eight.val, c.tab_as_one.val⟩
 
-def indentsOf (st : Lexer) : List Column :=
+def indentsOf (st : Lexer compact) : List Column :=
   colOf st.indent :: (st.outer_indents.val.take st.levels.val).reverse.map colOf
 
-def abs (st : Lexer) : State :=
-  ⟨st.pos.val, indentsOf st, stack st, st.at_line_start, st.line_has_token, specToks st.tokens⟩
+def abs (st : Lexer compact) : State :=
+  ⟨st.pos.val, indentsOf st, stack st, st.at_line_start, st.line_has_token, specPacked st.tokens⟩
 
 def leadOf (sc : indentation.Scan) : Leading :=
   ⟨sc.«end».val, sc.line.val, colOf sc.column, sc.joined.val⟩
 
-def IndentInv (st : Lexer) : Prop :=
+def IndentInv (st : Lexer compact) : Prop :=
   st.levels.val ≤ st.outer_indents.val.length ∧
   (indentsOf st).getLast? = some Column.zero ∧
   ∀ c ∈ (indentsOf st).dropLast, 0 < c.tab_to_eight
 
-def Steps : core.result.Result Lexer error.LexError → Except LexError State → Prop
+def Steps : core.result.Result (Lexer compact) error.LexError → Except LexError State → Prop
   | .Ok st, .ok sp => abs st = sp ∧ StackInv st ∧ IndentInv st
   | .Err e, .error e' => specErr e = e'
   | _, _ => False

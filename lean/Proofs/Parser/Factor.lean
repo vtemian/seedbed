@@ -175,18 +175,7 @@ theorem at_unary_spec (s : Parser) (pos : Usize) (k : token.TokenKind)
     (hk : k = .Plus ∨ k = .Minus ∨ k = .Tilde) :
     parser.«at» s pos k ⦃ b => b = true ↔
       ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k ⦄ := by
-  unfold parser.«at»
-  dsimp only
-  split
-  · rename_i hlt
-    step*
-    subst_vars
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok, decide_eq_true_eq,
-      kind_iff _ _ hk]
-    exact ⟨fun h => ⟨by scalar_tac, h⟩, fun ⟨_, h⟩ => h⟩
-  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_exists]
-    intro h
-    scalar_tac
+  exact at_kind_spec s pos k (fun k' => kind_iff k' k hk)
 
 theorem end_offset_range (s : Parser) (pos e : Usize) (hlt : pos.val < e.val)
     (he : e.val ≤ s.tokens.val.length) :

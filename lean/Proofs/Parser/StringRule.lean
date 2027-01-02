@@ -137,7 +137,7 @@ def stringBody : RuleFn := fun source s pos _ => do
   let b ← parser.«at» s pos token.TokenKind.String
   if b
   then
-    let t ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token) s.tokens pos
+    let t ← token_at s pos
     let kind ← string.string_kind source t.range
     let o ← string.unicode_marker source t.range
     let (r1, state1) ← parser.action.add_literal s { range := t.range, kind } o

@@ -6,6 +6,8 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer.interpolated_string
 
+variable {compact : Bool}
+
 def Ahead (source : Slice U8) (pos : Nat)
     (r : core.result.Result (Usize × Bool) error.LexError) : Prop :=
   ∀ e, r = .Ok e → pos < e.1.val ∧ e.1.val ≤ source.length
@@ -296,10 +298,10 @@ theorem with_part_spec (context : Context) (depth fields : Usize) (part : Part) 
   unfold with_part
   simp
 
-def Quoted (state : Lexer) : Prop :=
+def Quoted (state : Lexer compact) : Prop :=
   ∀ c ∈ state.contexts.val, c.quote ≠ 0#u8
 
-theorem top_spec (state : Lexer) (hq : Quoted state) :
+theorem top_spec (state : Lexer compact) (hq : Quoted state) :
     top state ⦃ o => ∀ c, o = some c → c.quote ≠ 0#u8 ⦄ := by
   unfold top
   dsimp only
@@ -314,7 +316,7 @@ theorem top_spec (state : Lexer) (hq : Quoted state) :
       rw [hc]
       exact hq _ (List.getElem_mem _)
 
-theorem text_context_spec (state : Lexer) (hq : Quoted state) :
+theorem text_context_spec (state : Lexer compact) (hq : Quoted state) :
     text_context state ⦃ o => ∀ c, o = some c → c.quote ≠ 0#u8 ⦄ := by
   unfold text_context
   step with top_spec state hq as ⟨o, ho⟩
@@ -330,7 +332,7 @@ theorem text_context_spec (state : Lexer) (hq : Quoted state) :
       cases h
       exact ho c rfl
 
-theorem field_context_spec (state : Lexer) (hq : Quoted state) :
+theorem field_context_spec (state : Lexer compact) (hq : Quoted state) :
     field_context state ⦃ o => ∀ c, o = some c → c.quote ≠ 0#u8 ⦄ := by
   unfold field_context
   step with top_spec state hq as ⟨o, ho⟩
@@ -349,7 +351,7 @@ theorem field_context_spec (state : Lexer) (hq : Quoted state) :
     · simp
 
 @[step]
-theorem strings_closed_spec (state : Lexer) : strings_closed state ⦃ _ => True ⦄ := by
+theorem strings_closed_spec (state : Lexer compact) : strings_closed state ⦃ _ => True ⦄ := by
   unfold strings_closed
   unfold top
   repeat (first | split | step | simp)
@@ -364,10 +366,10 @@ theorem quoted_set (v : alloc.vec.Vec Context) (i : Usize) (context : Context)
   · rw [h]
     exact hc
 
-theorem replace_top_spec (state : Lexer) (context : Context) (hq : Quoted state)
+theorem replace_top_spec (state : Lexer compact) (context : Context) (hq : Quoted state)
     (hc : context.quote ≠ 0#u8) :
     replace_top state context ⦃ st => ∃ v : alloc.vec.Vec Context,
-      Quoted { state with contexts := v } ∧ st = { state with contexts := v } ⦄ := by
+      @Quoted compact { state with contexts := v } ∧ st = { state with contexts := v } ⦄ := by
   unfold replace_top
   dsimp only
   split
@@ -381,10 +383,10 @@ theorem replace_top_spec (state : Lexer) (context : Context) (hq : Quoted state)
   · simp only [WP.spec_ok]
     exact ⟨state.contexts, hq, rfl⟩
 
-theorem save_context_spec (state : Lexer) (context : Context) (hq : Quoted state)
+theorem save_context_spec (state : Lexer compact) (context : Context) (hq : Quoted state)
     (hc : context.quote ≠ 0#u8) (hl : state.context_levels.val < 149) :
     save_context state context ⦃ st => ∃ (v : alloc.vec.Vec Context) (l : Usize),
-      Quoted { state with contexts := v, context_levels := l } ∧
+      @Quoted compact { state with contexts := v, context_levels := l } ∧
       st = { state with contexts := v, context_levels := l } ⦄ := by
   unfold save_context
   dsimp only
@@ -407,7 +409,7 @@ theorem save_context_spec (state : Lexer) (context : Context) (hq : Quoted state
     · rw [List.mem_singleton.mp h]
       exact hc
 
-theorem drop_context_spec (state : Lexer) :
+theorem drop_context_spec (state : Lexer compact) :
     drop_context state ⦃ st => ∃ l : Usize, st = { state with context_levels := l } ⦄ := by
   unfold drop_context
   split

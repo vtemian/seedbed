@@ -123,7 +123,10 @@ fn final_column(scan: Scan) -> Column {
     }
 }
 
-pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+pub(crate) fn lex_line_start<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     let scan = scan_indentation(source, state.pos)?;
     let next = byte_at(source, scan.end);
     if scan.end >= source.len() || is_line_end(next) || next == b'#' {
@@ -138,7 +141,12 @@ pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), Lex
     lex_dedents(state, column, scan.end)
 }
 
-fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError> {
+fn lex_indent<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    column: Column,
+    start: usize,
+    end: usize,
+) -> Result<(), LexError> {
     if state.levels >= MAX_LEVELS {
         return Err(LexError::TooManyIndentLevels { offset: end });
     }
@@ -152,7 +160,11 @@ fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Re
     Ok(())
 }
 
-pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Result<(), LexError> {
+pub(crate) fn lex_dedents<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    column: Column,
+    at: usize,
+) -> Result<(), LexError> {
     while state.indent.tab_to_eight > column.tab_to_eight {
         restore_indent(state);
         push(state, TokenKind::Dedent, at, at);
@@ -166,7 +178,7 @@ pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Resul
     Ok(())
 }
 
-fn save_indent(state: &mut Lexer) {
+fn save_indent<const COMPACT: bool>(state: &mut Lexer<COMPACT>) {
     if state.levels < state.outer_indents.len() {
         state.outer_indents[state.levels] = state.indent;
     } else {
@@ -175,7 +187,7 @@ fn save_indent(state: &mut Lexer) {
     state.levels += 1;
 }
 
-fn restore_indent(state: &mut Lexer) {
+fn restore_indent<const COMPACT: bool>(state: &mut Lexer<COMPACT>) {
     if state.levels == 0 {
         state.indent = zero_column();
         return;

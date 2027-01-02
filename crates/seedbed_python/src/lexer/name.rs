@@ -30,6 +30,11 @@ fn continuation_class(byte: u8) -> u8 {
     CONTINUATION_CLASS[usize::from(byte)]
 }
 
+#[expect(
+    clippy::inline_always,
+    reason = "keep the ASCII continuation loop in both lexer specializations"
+)]
+#[inline(always)]
 pub(crate) fn scan_name(source: &[u8], start: usize) -> usize {
     let mut pos = start;
     while pos < source.len() {

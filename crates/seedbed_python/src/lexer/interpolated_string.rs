@@ -96,7 +96,7 @@ fn unterminated(context: Context) -> LexError {
     }
 }
 
-pub(crate) fn top(state: &Lexer) -> Option<Context> {
+pub(crate) fn top<const COMPACT: bool>(state: &Lexer<COMPACT>) -> Option<Context> {
     let level = state.context_levels;
     if level == 0 || level > state.contexts.len() {
         return None;
@@ -104,14 +104,14 @@ pub(crate) fn top(state: &Lexer) -> Option<Context> {
     Some(state.contexts[level - 1])
 }
 
-fn replace_top(state: &mut Lexer, context: Context) {
+fn replace_top<const COMPACT: bool>(state: &mut Lexer<COMPACT>, context: Context) {
     let level = state.context_levels;
     if level > 0 && level <= state.contexts.len() {
         state.contexts[level - 1] = context;
     }
 }
 
-fn save_context(state: &mut Lexer, context: Context) {
+fn save_context<const COMPACT: bool>(state: &mut Lexer<COMPACT>, context: Context) {
     if state.context_levels < state.contexts.len() {
         state.contexts[state.context_levels] = context;
     } else {
@@ -120,13 +120,13 @@ fn save_context(state: &mut Lexer, context: Context) {
     state.context_levels += 1;
 }
 
-fn drop_context(state: &mut Lexer) {
+fn drop_context<const COMPACT: bool>(state: &mut Lexer<COMPACT>) {
     if state.context_levels > 0 {
         state.context_levels -= 1;
     }
 }
 
-pub(crate) fn text_context(state: &Lexer) -> Option<Context> {
+pub(crate) fn text_context<const COMPACT: bool>(state: &Lexer<COMPACT>) -> Option<Context> {
     match top(state) {
         Some(context) => outside_field(context),
         None => None,
@@ -141,7 +141,7 @@ fn outside_field(context: Context) -> Option<Context> {
     }
 }
 
-fn field_context(state: &Lexer) -> Option<Context> {
+fn field_context<const COMPACT: bool>(state: &Lexer<COMPACT>) -> Option<Context> {
     match top(state) {
         Some(context) => at_field_level(context, state.depth),
         None => None,
@@ -156,16 +156,16 @@ fn at_field_level(context: Context, depth: usize) -> Option<Context> {
     }
 }
 
-pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError> {
+pub(crate) fn strings_closed<const COMPACT: bool>(state: &Lexer<COMPACT>) -> Result<(), LexError> {
     match top(state) {
         Some(context) => Err(unterminated(context)),
         None => Ok(()),
     }
 }
 
-pub(crate) fn lex_string_start(
+pub(crate) fn lex_string_start<const COMPACT: bool>(
     source: &[u8],
-    state: &mut Lexer,
+    state: &mut Lexer<COMPACT>,
     quote_at: usize,
     interpolation: Interpolation,
     raw: bool,
@@ -191,7 +191,11 @@ pub(crate) fn lex_string_start(
     Ok(())
 }
 
-pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Result<(), LexError> {
+pub(crate) fn lex_text<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+    context: Context,
+) -> Result<(), LexError> {
     let pos = state.pos;
     if closes(source, pos, context) {
         return lex_string_end(state, context);
@@ -225,7 +229,10 @@ fn closes_spec(source: &[u8], pos: usize, context: Context) -> bool {
     byte_at(source, pos) == b'}' && is_spec(context)
 }
 
-fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError> {
+fn lex_string_end<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    context: Context,
+) -> Result<(), LexError> {
     match context.part {
         Part::Text => {
             let width = if context.triple { 3 } else { 1 };
@@ -240,7 +247,10 @@ fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError> {
     }
 }
 
-fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
+fn open_field<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    context: Context,
+) -> Result<(), LexError> {
     if context.fields >= MAX_NESTED_FIELDS {
         return Err(LexError::TooManyNestedFields { offset: state.pos });
     }
@@ -251,7 +261,10 @@ fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
     Ok(())
 }
 
-fn close_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
+fn close_field<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+    context: Context,
+) -> Result<(), LexError> {
     close(state, TokenKind::Rbrace, b'}')?;
     let depth = state.depth;
     if context.fields <= 1 {
@@ -343,7 +356,7 @@ fn skip_escape(
 }
 
 #[inline]
-pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer) {
+pub(crate) fn lex_colon<const COMPACT: bool>(source: &[u8], state: &mut Lexer<COMPACT>) {
     let start = state.pos;
     let Some(context) = field_context(state) else {
         let (kind, width) = with_equal(
@@ -362,7 +375,10 @@ pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer) {
     );
 }
 
-pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+pub(crate) fn lex_exclamation<const COMPACT: bool>(
+    source: &[u8],
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     let start = state.pos;
     if byte_at(source, start + 1) == b'=' {
         emit(state, TokenKind::NotEqual, start + 2);
@@ -376,7 +392,9 @@ pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), Le
 }
 
 #[inline]
-pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError> {
+pub(crate) fn lex_closing_brace<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
+) -> Result<(), LexError> {
     match field_context(state) {
         Some(context) => close_field(state, context),
         None => close(state, TokenKind::Rbrace, b'}'),
@@ -384,8 +402,8 @@ pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-pub(crate) fn lex_closing_bracket(
-    state: &mut Lexer,
+pub(crate) fn lex_closing_bracket<const COMPACT: bool>(
+    state: &mut Lexer<COMPACT>,
     kind: TokenKind,
     closing: u8,
 ) -> Result<(), LexError> {

@@ -39,18 +39,7 @@ theorem PrefixKind.ne_eof {k : token.TokenKind} (hk : PrefixKind k) : k ≠ .End
 theorem at_prefix_spec (s : Parser) (pos : Usize) (k : token.TokenKind) (hk : PrefixKind k) :
     parser.«at» s pos k ⦃ b => b = true ↔
       ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k ⦄ := by
-  unfold parser.«at»
-  dsimp only
-  split
-  · rename_i hlt
-    step*
-    subst_vars
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok, decide_eq_true_eq,
-      kind_iff_prefix _ _ hk]
-    exact ⟨fun h => ⟨by scalar_tac, h⟩, fun ⟨_, h⟩ => h⟩
-  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_exists]
-    intro h
-    scalar_tac
+  exact at_kind_spec s pos k (fun k' => kind_iff_prefix k' k hk)
 
 def ExtraKind (k : token.TokenKind) : Prop := k = .DoubleStar ∨ k = .KwIf ∨ k = .KwElse
 
@@ -64,18 +53,7 @@ theorem ExtraKind.ne_eof {k : token.TokenKind} (hk : ExtraKind k) : k ≠ .EndOf
 theorem at_extra_spec (s : Parser) (pos : Usize) (k : token.TokenKind) (hk : ExtraKind k) :
     parser.«at» s pos k ⦃ b => b = true ↔
       ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k ⦄ := by
-  unfold parser.«at»
-  dsimp only
-  split
-  · rename_i hlt
-    step*
-    subst_vars
-    simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok, decide_eq_true_eq,
-      kind_iff_extra _ _ hk]
-    exact ⟨fun h => ⟨by scalar_tac, h⟩, fun ⟨_, h⟩ => h⟩
-  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_exists]
-    intro h
-    scalar_tac
+  exact at_kind_spec s pos k (fun k' => kind_iff_extra k' k hk)
 
 theorem prefix_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R N : Spec.Rule) (i : Nat) (fN : RuleFn) (k : token.TokenKind) (mk : tree.NodeId → tree.NodeKind)

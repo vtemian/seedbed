@@ -27,7 +27,7 @@ def TstrQ (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
 
 def tstringTail (source : Slice U8) (state1 : Parser) (pos : Usize) (val1 : Sequence) :
     Result ((core.result.Result (Option (Hit tree.NodeId)) error.ParseError) × Parser) := do
-  let t ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token) state1.tokens pos
+  let t ← token_at state1 pos
   let raw ← string.prefix_has source t.range 114#u8 82#u8
   let s := alloc.vec.Vec.deref val1.items
   let (r2, state2) ← string.joined_values source state1 s raw

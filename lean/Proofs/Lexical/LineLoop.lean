@@ -5,6 +5,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical
 open seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv depth_stack strings_closed_eq)
@@ -70,7 +72,7 @@ theorem endmarker_ok (s : List Nat) (st : State) (h1 : open_string_at_end st.sta
   unfold endmarker_token
   simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
 
-theorem dedents_length (st : Lexer) (hi : IndentInv st) (n : Nat) :
+theorem dedents_length (st : Lexer compact) (hi : IndentInv st) (n : Nat) :
     (dedents_at_end (indentsOf st) n).length = st.levels.val := by
   have hsplit : indentsOf st = (indentsOf st).dropLast ++ [Column.zero] :=
     (List.dropLast_append_getLast? Column.zero hi.2.1).symm
@@ -83,9 +85,9 @@ theorem dedents_length (st : Lexer) (hi : IndentInv st) (n : Nat) :
   rw [hsplit, List.length_append, List.length_singleton] at hlen
   scalar_tac
 
-theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
+theorem finish_eq (source : Slice U8) (state : Lexer compact) (hinv : Inv source state)
     (hs : StackInv state) (hi : IndentInv state) (hsize : 2 * source.length + 2 ≤ Usize.max) :
-    finish source state ⦃ r => specResult r = endmarker_token (specSrc source) (abs state) ⦄ := by
+    finish source state ⦃ r => specPackedResult r = endmarker_token (specSrc source) (abs state) ⦄ := by
   obtain ⟨_, hp0, _, hc0, _⟩ := hinv
   have hL : (Slice.len source).val = (specSrc source).length := by
     rw [specSrc_length]
@@ -104,13 +106,13 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
       have g : 0 < state.depth.val := by scalar_tac
       unfold endmarker_token
       rw [show (abs state).stack = stack state from rfl, ← hr0]
-      simp only [hj, g, decide_true, ↓reduceIte, WP.spec_ok, specResult, specErr, hL]
+      simp only [hj, g, decide_true, ↓reduceIte, WP.spec_ok, specPackedResult, specErr, hL]
     next hd =>
       have g : state.depth.val = 0 := by scalar_tac
       rw [endmarker_ok _ _ hr0.symm (by rw [show (abs state).stack = stack state from rfl, hj, g]; rfl)]
-      refine WP.spec_bind (Pₘ := fun st1 : Lexer => ∃ v : alloc.vec.Vec token.Token,
+      refine WP.spec_bind (Pₘ := fun st1 : Lexer compact => ∃ v : packed.PackedTokens,
         st1 = { state with tokens := v } ∧ v.val.length ≤ state.tokens.val.length + 1 ∧
-        specToks v = specToks state.tokens ++
+        specPacked v = specPacked state.tokens ++
           (if state.line_has_token ||
             implicit_terminator ((specSrc source).drop (text_start (specSrc source))) then
             [⟨logical_lines (stack state) state.line_has_token, (specSrc source).length,
@@ -123,7 +125,7 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
           refine ⟨v, hst1, by simp [hv], ?_⟩
           rw [hl] at hk
           simp only [g, and_self, ↓reduceIte] at hk
-          simp only [hl, Bool.true_or, ↓reduceIte, hk, specToks, hv, List.map_append,
+          simp only [hl, Bool.true_or, ↓reduceIte, hk, specPacked, hv, List.map_append,
             List.map_cons, List.map_nil, specTok, hL]
         next hl =>
           have hl' : state.line_has_token = false := by simpa using hl
@@ -136,7 +138,7 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
               (Slice.len source) (by scalar_tac) as ⟨st1, v, hv, hst1⟩
             refine ⟨v, hst1, by simp [hv], ?_⟩
             rw [← hb, hb1]
-            simp only [hl', Bool.or_true, ↓reduceIte, hk, specToks, hv, List.map_append,
+            simp only [hl', Bool.or_true, ↓reduceIte, hk, specPacked, hv, List.map_append,
               List.map_cons, List.map_nil, specTok, hL]
           next hb1 =>
             have hb2 : b = false := by simpa using hb1
@@ -155,13 +157,13 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
           step as ⟨cf1, hcf1⟩
           rw [cf_of_ok _ cf1 hcf1]
           dsimp only
-          have hvt : specToks val.tokens =
-              specToks v ++ dedents_at_end (indentsOf state) (Slice.len source).val :=
+          have hvt : specPacked val.tokens =
+              specPacked v ++ dedents_at_end (indentsOf state) (Slice.len source).val :=
             congrArg State.toks hab
           have hroom2 : val.tokens.val.length < Usize.max := by
             have h1 : val.tokens.val.length = v.val.length + state.levels.val := by
               have h2 := congrArg List.length hvt
-              unfold specToks at h2
+              unfold specPacked at h2
               rw [List.length_map, List.length_append, List.length_map,
                 dedents_length state hi] at h2
               exact h2
@@ -170,10 +172,10 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
             hroom2 as ⟨st2, w, hw, hst2⟩
           subst hst2
           rw [hL] at hvt
-          have hwt : specToks w = specToks val.tokens ++
+          have hwt : specPacked w = specPacked val.tokens ++
               [⟨.EndOfFile, (specSrc source).length, (specSrc source).length⟩] := by
-            simp only [specToks, hw, List.map_append, List.map_cons, List.map_nil, specTok, hL]
-          simp only [specResult]
+            simp only [specPacked, hw, List.map_append, List.map_cons, List.map_nil, specTok, hL]
+          simp only [specPackedResult]
           rw [hwt, hvt, hv]
           rfl
         · exact hr1.elim
@@ -182,15 +184,15 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
     unfold endmarker_token
     rw [show (abs state).stack = stack state from rfl, ← hr0]
     simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specResult]
+      core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specPackedResult]
 
-theorem tokenize_loop_eq (source : Slice U8) (state : Lexer) (fuel : Nat)
+theorem tokenize_loop_eq (source : Slice U8) (state : Lexer compact) (fuel : Nat)
     (hinv : Inv source state) (hs : StackInv state) (hi : IndentInv state)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hf : source.length - state.pos.val ≤ fuel) :
-    tokenize_loop source state ⦃ r =>
-      specResult r = Spec.Lexical.run (specSrc source) fuel (abs state) ⦄ := by
+    scan_loop source state ⦃ r =>
+      specPackedResult r = Spec.Lexical.run (specSrc source) fuel (abs state) ⦄ := by
   have hp0 := hinv.2.1
-  unfold tokenize_loop
+  unfold scan_loop
   dsimp only
   split
   next hlt =>
@@ -217,7 +219,7 @@ theorem tokenize_loop_eq (source : Slice U8) (state : Lexer) (fuel : Nat)
     · rw [cf_of_err _ cf hcf]
       rcases x with e' | sp
       · simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-          core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specResult, Except.bind]
+          core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specPackedResult, Except.bind]
         rw [hr2]
       · exact hr2.elim
   next hge =>
@@ -236,6 +238,47 @@ theorem tokenize_loop_eq (source : Slice U8) (state : Lexer) (fuel : Nat)
 termination_by source.length - state.pos.val
 decreasing_by scalar_decr_tac
 
+theorem scan_correct (compact : Bool) (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    scan compact source ⦃ r => specPackedResult r = (match encodings (specSrc source) with
+      | some e => .error e
+      | none => Spec.Lexical.run (specSrc source) (specSrc source).length (start (specSrc source))) ⦄ := by
+  unfold scan
+  step with WP.spec_and (start_state_spec compact source) (start_state_eq compact source)
+    as ⟨r, h1, h2⟩
+  step as ⟨cf, hcf⟩
+  generalize hx : encodings (specSrc source) = x at h2 ⊢
+  rcases r with st | e
+  · rw [cf_of_ok _ cf hcf]
+    rcases x with _ | e'
+    · obtain ⟨hab, hs, hi⟩ := h2
+      dsimp only
+      rw [← hab]
+      exact tokenize_loop_eq source st _ h1 hs hi hsize
+        (by rw [specSrc_length]; exact Nat.sub_le _ _)
+    · exact h2.elim
+  · rw [cf_of_err _ cf hcf]
+    rcases x with _ | e'
+    · exact h2.elim
+    · simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specPackedResult]
+      rw [h2]
+
+theorem tokenize_packed_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    tokenize_packed source ⦃ r => specPackedResult r = Spec.Lexical.tokens (specSrc source) ⦄ := by
+  unfold tokenize_packed Spec.Lexical.tokens
+  step with check_text_eq source as ⟨r, hr⟩
+  step as ⟨cf, hcf⟩
+  rcases r with u | e
+  · rw [cf_of_ok _ cf hcf]
+    simp only [specCheck] at hr
+    rw [← hr]
+    exact scan_correct true source hsize
+  · rw [cf_of_err _ cf hcf]
+    simp only [specCheck] at hr
+    rw [← hr]
+    simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specPackedResult]
+
 theorem tokenize_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
     tokenize source ⦃ r => specResult r = Spec.Lexical.tokens (specSrc source) ⦄ := by
   unfold tokenize Spec.Lexical.tokens
@@ -246,28 +289,42 @@ theorem tokenize_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ 
     simp only [specCheck] at hr
     rw [← hr]
     dsimp only
-    step with WP.spec_and (start_state_spec source) (start_state_eq source) as ⟨r1, h1, h2⟩
+    step with WP.spec_and (scan_correct false source hsize) (scan_count false source hsize)
+      as ⟨r1, h1, h2⟩
     step as ⟨cf1, hcf1⟩
-    generalize hx : encodings (specSrc source) = x at h2 ⊢
-    rcases r1 with st | e
+    rcases r1 with p | e
     · rw [cf_of_ok _ cf1 hcf1]
-      rcases x with _ | e'
-      · obtain ⟨hab, hs, hi⟩ := h2
-        dsimp only
-        rw [← hab]
-        exact tokenize_loop_eq source st _ h1 hs hi hsize
-          (by rw [specSrc_length]; exact Nat.sub_le _ _)
-      · exact h2.elim
+      step with packed.into_tokens_spec p (Nat.le_trans h2.2 hsize) as ⟨v, hv⟩
+      simp only [specResult, specToks, hv]
+      exact h1
     · rw [cf_of_err _ cf1 hcf1]
-      rcases x with _ | e'
-      · exact h2.elim
-      · simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-          core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specResult]
-        rw [h2]
+      simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specResult]
+      exact h1
   · rw [cf_of_err _ cf hcf]
     simp only [specCheck] at hr
     rw [← hr]
     simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
       core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, specResult]
+
+theorem tokenize_packed_expanded (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    (do
+      let r ← tokenize_packed source
+      expandTokens r) ⦃ v => specResult v = Spec.Lexical.tokens (specSrc source) ⦄ := by
+  step with WP.spec_and (tokenize_packed_correct source hsize) (tokenize_packed_count source hsize)
+    as ⟨r, hr, hc⟩
+  rw [← hr]
+  apply expandTokens_spec
+  cases r with
+  | Ok _ => exact Nat.le_trans hc.2 hsize
+  | Err _ => trivial
+
+theorem tokenize_packed_eq (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    (do
+      let r ← tokenize_packed source
+      expandTokens r) = tokenize source := by
+  obtain ⟨r, hr, h⟩ := ok_of_spec (tokenize_packed_expanded source hsize)
+  obtain ⟨v, hv, h'⟩ := ok_of_spec (tokenize_correct source hsize)
+  rw [hr, hv, specResult_injective r v (h.trans h'.symm)]
 
 end Proofs.Lexical.Lines

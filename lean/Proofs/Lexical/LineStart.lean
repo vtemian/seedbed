@@ -4,6 +4,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
 
+variable {compact : Bool}
+
 open Spec.Lexical Spec.Lexical.Re Proofs.Lexical.Re Proofs.Lexical.Strings
 open seedbed_python seedbed_python.lexer seedbed_python.parser
 open Proofs.Lexical.Stacks (stack StackInv)
@@ -11,13 +13,13 @@ open Proofs.Lexical.Stacks (stack StackInv)
 def dedentState (sp : State) (d : List Spec.Tok × List Column) : State :=
   { sp with indents := d.2, toks := sp.toks ++ d.1 }
 
-theorem indents_length (st : Lexer) (hi : IndentInv st) :
+theorem indents_length (st : Lexer compact) (hi : IndentInv st) :
     (indentsOf st).length = st.levels.val + 1 := by
   simp only [indentsOf, List.length_cons, List.length_map, List.length_reverse, List.length_take]
   have := hi.1
   scalar_tac
 
-theorem levels_pos (st : Lexer) (hi : IndentInv st) (h : 0 < st.indent.tab_to_eight.val) :
+theorem levels_pos (st : Lexer compact) (hi : IndentInv st) (h : 0 < st.indent.tab_to_eight.val) :
     0 < st.levels.val := by
   rcases Nat.eq_zero_or_pos st.levels.val with h0 | h0
   · have g := hi.2.1
@@ -28,9 +30,9 @@ theorem levels_pos (st : Lexer) (hi : IndentInv st) (h : 0 < st.indent.tab_to_ei
     scalar_tac
   · exact h0
 
-theorem indents_restore (st : Lexer) (l : Usize) (c : indentation.Column)
+theorem indents_restore (st : Lexer compact) (l : Usize) (c : indentation.Column)
     (hl : l.val + 1 = st.levels.val) (hc : st.outer_indents.val[l.val]? = some c) :
-    indentsOf { st with indent := c, levels := l } = (indentsOf st).tail := by
+    @indentsOf compact { st with indent := c, levels := l } = (indentsOf st).tail := by
   simp only [indentsOf, List.tail_cons]
   rw [← hl, List.take_add_one, hc]
   simp
@@ -48,9 +50,9 @@ theorem inv_tail (a : Column) (t : List Column) (ht : t ≠ [])
   · rw [List.dropLast_cons_cons]
     exact List.mem_cons_of_mem a hc
 
-theorem restore_inv (st : Lexer) (l : Usize) (c : indentation.Column) (hi : IndentInv st)
+theorem restore_inv (st : Lexer compact) (l : Usize) (c : indentation.Column) (hi : IndentInv st)
     (hl : l.val + 1 = st.levels.val) (hc : st.outer_indents.val[l.val]? = some c) :
-    IndentInv { st with indent := c, levels := l } := by
+    @IndentInv compact { st with indent := c, levels := l } := by
   have hlen := indents_length st hi
   have heq := indents_restore st l c hl hc
   obtain ⟨h0, h1, h2⟩ := hi
@@ -68,18 +70,18 @@ theorem restore_inv (st : Lexer) (l : Usize) (c : indentation.Column) (hi : Inde
       scalar_tac
     exact inv_tail a t ht h1 h2
 
-theorem lex_dedents_loop_eq (state : Lexer) (column : indentation.Column) (here : Usize)
+theorem lex_dedents_loop_eq (state : Lexer compact) (column : indentation.Column) (here : Usize)
     (hi : IndentInv state) (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
     indentation.lex_dedents_loop state column here ⦃ r =>
       ∃ (c : indentation.Column) (o : alloc.vec.Vec indentation.Column) (l : Usize)
-        (t : alloc.vec.Vec token.Token),
+        (t : packed.PackedTokens),
       r = (state.pos, state.depth, state.at_line_start, state.line_has_token, c.tab_to_eight,
         c.tab_as_one, o, l, state.brackets, state.contexts, state.context_levels, t,
         column.tab_to_eight, column.tab_as_one) ∧
-      IndentInv { state with indent := c, outer_indents := o, levels := l, tokens := t } ∧
-      indentsOf { state with indent := c, outer_indents := o, levels := l, tokens := t } =
+      @IndentInv compact { state with indent := c, outer_indents := o, levels := l, tokens := t } ∧
+      @indentsOf compact { state with indent := c, outer_indents := o, levels := l, tokens := t } =
         (indentsOf state).dropWhile (larger (colOf column)) ∧
-      specToks t = specToks state.tokens ++
+      specPacked t = specPacked state.tokens ++
         ((indentsOf state).takeWhile (larger (colOf column))).map
           fun _ => ⟨.Dedent, here.val, here.val⟩ ⦄ := by
   unfold indentation.lex_dedents_loop
@@ -94,9 +96,9 @@ theorem lex_dedents_loop_eq (state : Lexer) (column : indentation.Column) (here 
     subst hst1
     step as ⟨st2, v, hv, hst2⟩
     subst hst2
-    have hinv : IndentInv { state with indent := c, levels := l, tokens := v } :=
+    have hinv : @IndentInv compact { state with indent := c, levels := l, tokens := v } :=
       restore_inv state l c hi hl hc
-    have hind : indentsOf { state with indent := c, levels := l, tokens := v } =
+    have hind : @indentsOf compact { state with indent := c, levels := l, tokens := v } =
         (indentsOf state).tail := indents_restore state l c hl hc
     apply WP.spec_mono (lex_dedents_loop_eq { state with indent := c, levels := l, tokens := v }
       column here hinv (by simp only [hv, List.length_append, List.length_singleton]; scalar_tac))
@@ -111,7 +113,7 @@ theorem lex_dedents_loop_eq (state : Lexer) (column : indentation.Column) (here 
       have hcons : indentsOf state = colOf state.indent :: (indentsOf state).tail := rfl
       conv => rhs; rw [hcons]
       rw [List.takeWhile_cons_of_pos hp]
-      simp only [specToks, hv, List.map_append, List.map_cons, List.map_nil, specTok,
+      simp only [specPacked, hv, List.map_append, List.map_cons, List.map_nil, specTok,
         List.append_assoc, List.singleton_append]
   next hle =>
     have hp : larger (colOf column) (colOf state.indent) = false := by
@@ -137,7 +139,7 @@ theorem usize_bne (a b : Usize) : (a != b) = (a.val != b.val) := by
     simp
   · rw [bne_iff_ne.mpr (fun g => h (by rw [g])), bne_iff_ne.mpr h]
 
-theorem lex_dedents_eq (state : Lexer) (column : indentation.Column) (here : Usize)
+theorem lex_dedents_eq (state : Lexer compact) (column : indentation.Column) (here : Usize)
     (hs : StackInv state) (hi : IndentInv state)
     (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
     indentation.lex_dedents state column here ⦃ r =>
@@ -183,7 +185,7 @@ theorem zero_split (l : List Column) (h : ∀ c ∈ l, 0 < c.tab_to_eight) :
     · rw [List.cons_append, List.dropWhile_cons_of_pos ha, i2]
     · simp only [List.cons_append, List.filter_cons, h0, decide_true, ↓reduceIte, i3]
 
-theorem dedent_zero (st : Lexer) (hi : IndentInv st) (n : Nat) :
+theorem dedent_zero (st : Lexer compact) (hi : IndentInv st) (n : Nat) :
     dedent (indentsOf st) Column.zero n = .ok (dedents_at_end (indentsOf st) n, [Column.zero]) := by
   obtain ⟨_, h1, h2⟩ := hi
   have hsplit : indentsOf st = (indentsOf st).dropLast ++ [Column.zero] :=
@@ -195,7 +197,7 @@ theorem dedent_zero (st : Lexer) (hi : IndentInv st) (n : Nat) :
   rw [i1, i2, i3]
   rfl
 
-theorem lex_dedents_zero (state : Lexer) (column : indentation.Column) (here : Usize)
+theorem lex_dedents_zero (state : Lexer compact) (column : indentation.Column) (here : Usize)
     (hz : colOf column = Column.zero) (hs : StackInv state) (hi : IndentInv state)
     (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
     indentation.lex_dedents state column here ⦃ r => Steps (afterLex r)
@@ -206,7 +208,7 @@ theorem lex_dedents_zero (state : Lexer) (column : indentation.Column) (here : U
   rw [hz, dedent_zero state hi] at hr
   exact hr
 
-theorem save_indent_eq (state : Lexer) (h : state.levels.val ≤ state.outer_indents.val.length)
+theorem save_indent_eq (state : Lexer compact) (h : state.levels.val ≤ state.outer_indents.val.length)
     (hm : state.levels.val < 99) :
     indentation.save_indent state ⦃ st => ∃ (v : alloc.vec.Vec indentation.Column) (l : Usize),
       l.val = state.levels.val + 1 ∧ l.val ≤ v.val.length ∧
@@ -238,7 +240,7 @@ theorem save_indent_eq (state : Lexer) (h : state.levels.val ≤ state.outer_ind
       rw [hv, hl, he]
       simp
 
-theorem lex_indent_eq (state : Lexer) (column : indentation.Column) (start e : Usize)
+theorem lex_indent_eq (state : Lexer compact) (column : indentation.Column) (start e : Usize)
     (hs : StackInv state) (hi : IndentInv state) (hroom : state.tokens.val.length < Usize.max)
     (hc : 0 < column.tab_to_eight.val) :
     indentation.lex_indent state column start e ⦃ r => Steps (afterLex r)
@@ -280,13 +282,13 @@ theorem lex_indent_eq (state : Lexer) (column : indentation.Column) (start e : U
       step as ⟨st2, tv, htv, hst2⟩
       subst hst2
       simp only [afterLex, Steps]
-      have hind : indentsOf { state with outer_indents := v, levels := l, pos := e,
-                                         indent := column, tokens := tv } =
+      have hind : @indentsOf compact
+          { state with outer_indents := v, levels := l, pos := e, indent := column, tokens := tv } =
           colOf column :: indentsOf state := by
         simp only [indentsOf, htake, List.reverse_append, List.reverse_singleton,
           List.singleton_append, List.map_cons]
       refine ⟨?_, hs, ⟨hlv, ?_, ?_⟩⟩
-      · simp only [abs, hind, specToks, htv, List.map_append, List.map_cons, List.map_nil, specTok]
+      · simp only [abs, hind, specPacked, htv, List.map_append, List.map_cons, List.map_nil, specTok]
         rfl
       · rw [hind]
         rw [List.getLast?_cons, hi.2.1]
@@ -321,7 +323,7 @@ theorem line_start_err (s : List Nat) (st : State) (x : LexError)
   rw [h]
   rfl
 
-theorem indentation_of (state : Lexer) (l : Leading) :
+theorem indentation_of (state : Lexer compact) (l : Leading) :
     indentation (indentsOf state) l =
       if larger (colOf state.indent) (indentation_level l) then
         (if MAXINDENT ≤ (indentsOf state).length then .error (.TooManyIndentLevels l.stop)
@@ -330,7 +332,7 @@ theorem indentation_of (state : Lexer) (l : Leading) :
          else .ok ([⟨.Indent, l.line, l.stop⟩], indentation_level l :: indentsOf state))
       else dedent (indentsOf state) (indentation_level l) l.stop := rfl
 
-theorem lex_line_start_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
+theorem lex_line_start_eq (source : Slice U8) (state : Lexer compact) (hs : StackInv state)
     (hi : IndentInv state) (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
     indentation.lex_line_start source state ⦃ r =>
       Steps (afterLex r) (line_start (specSrc source) (abs state)) ⦄ := by

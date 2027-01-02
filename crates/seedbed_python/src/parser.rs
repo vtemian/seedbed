@@ -94,6 +94,10 @@ struct MemoSlot {
 }
 
 const END_LIMIT: u32 = u32::MAX - 1;
+const SPILL: u32 = 2_147_483_648;
+const TAG: u32 = 1_073_741_824;
+const RADIX: u32 = 1024;
+const NODE_LIMIT: u32 = (SPILL - 2) / RADIX;
 const EMPTY_SLOT: MemoSlot = MemoSlot {
     node: NodeId(0),
     end: 0,
@@ -101,12 +105,12 @@ const EMPTY_SLOT: MemoSlot = MemoSlot {
 
 #[derive(Clone, Copy)]
 struct MemoRow {
-    slots: [MemoSlot; 2],
-    extra: u32,
+    primary: u32,
+    saved: u32,
 }
 
 struct ExtraRow {
-    slots: [MemoSlot; 12],
+    slots: [MemoSlot; 14],
 }
 
 struct MemoTable {
@@ -151,7 +155,10 @@ pub struct RuleMatch {
 }
 
 fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
-    let significant = significant_tokens(tokens);
+    start_significant(significant_tokens(tokens))
+}
+
+fn start_significant(significant: Vec<Token>) -> Result<Parser, ParseError> {
     if significant.len() > MAX_TOKENS {
         return Err(ParseError::TooLarge);
     }
@@ -182,13 +189,21 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
 }
 
 pub(crate) fn parse_tracked(source: &[u8], tokens: &[Token]) -> Result<(Tree, bool), ParseError> {
-    let mut state = start_parser(tokens)?;
+    let (tree, scan, _) = parse_significant(source, significant_tokens(tokens))?;
+    Ok((tree, scan))
+}
+
+pub(crate) fn parse_significant(
+    source: &[u8],
+    significant: Vec<Token>,
+) -> Result<(Tree, bool, Vec<Token>), ParseError> {
+    let mut state = start_significant(significant)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
             let mut arena = state.arena;
             arena.root = hit.value;
-            Ok((arena, state.patterns))
+            Ok((arena, state.patterns, state.tokens))
         }
         None => Err(refusal(source, &mut state)?),
     }
@@ -302,7 +317,7 @@ fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     }
 }
 
-fn is_significant(kind: TokenKind) -> bool {
+pub(crate) fn is_significant(kind: TokenKind) -> bool {
     kind != TokenKind::Comment
         && kind != TokenKind::NonLogicalNewline
         && kind != TokenKind::ByteOrderMark
@@ -314,7 +329,10 @@ fn ends_with_end_of_file(tokens: &[Token]) -> bool {
 }
 
 fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
-    let mut kept = Vec::with_capacity(tokens.len());
+    append_significant(tokens, Vec::with_capacity(tokens.len()))
+}
+
+pub(crate) fn append_significant(tokens: &[Token], mut kept: Vec<Token>) -> Vec<Token> {
     let mut index = 0;
     while index < tokens.len() {
         if is_significant(tokens[index].kind) {
@@ -327,15 +345,15 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
 
 fn empty_row() -> MemoRow {
     MemoRow {
-        slots: [EMPTY_SLOT; 2],
-        extra: 0,
+        primary: 0,
+        saved: 0,
     }
 }
 
 fn empty_memo(count: usize) -> MemoTable {
     MemoTable {
         rows: alloc::vec![empty_row(); count],
-        extra: Vec::with_capacity(count / 4),
+        extra: Vec::with_capacity(count / 8),
     }
 }
 
@@ -371,6 +389,11 @@ fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool {
     pos < state.tokens.len() && state.tokens[pos].kind == kind
 }
 
+#[inline]
+fn token_at(state: &Parser, pos: usize) -> Token {
+    state.tokens[pos]
+}
+
 fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
     if at(state, pos, kind) { pos + 1 } else { pos }
 }
@@ -391,12 +414,12 @@ fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
 }
 
 fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool {
-    at(state, pos, TokenKind::Name) && same_text(source, state.tokens[pos].range, word)
+    at(state, pos, TokenKind::Name) && same_text(source, token_at(state, pos).range, word)
 }
 
 fn start_offset(state: &Parser, pos: usize) -> usize {
     if pos < state.tokens.len() {
-        state.tokens[pos].range.start
+        token_at(state, pos).range.start
     } else {
         0
     }
@@ -404,7 +427,7 @@ fn start_offset(state: &Parser, pos: usize) -> usize {
 
 fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
     if start < end && end <= state.tokens.len() {
-        state.tokens[end - 1].range.end
+        token_at(state, end - 1).range.end
     } else {
         last_solid_end(state, end, start)
     }
@@ -429,7 +452,7 @@ fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
     if index == 0 {
         start_offset(state, start)
     } else {
-        state.tokens[index - 1].range.end
+        token_at(state, index - 1).range.end
     }
 }
 
@@ -517,52 +540,153 @@ fn decode_memo(slot: MemoSlot) -> Memo {
 }
 
 #[inline]
+fn direct_code(pos: usize, entry: Memo) -> u32 {
+    match entry {
+        Memo::Unknown => 0,
+        Memo::NoMatch => 1,
+        Memo::Matched { node, end } => {
+            if pos > MAX_TOKENS || node.0 >= NODE_LIMIT || end < pos {
+                return SPILL;
+            }
+            match u32::try_from(end - pos) {
+                Ok(length) if length < RADIX => node.0 * RADIX + length + 2,
+                Ok(_) | Err(_) => SPILL,
+            }
+        }
+    }
+}
+
+#[inline]
+fn decode_direct(pos: usize, code: u32) -> Memo {
+    if code >= 2 && pos <= MAX_TOKENS {
+        let pair = code - 2;
+        Memo::Matched {
+            node: NodeId(pair / RADIX),
+            end: pos + action::widen(pair % RADIX),
+        }
+    } else if code == 1 {
+        Memo::NoMatch
+    } else {
+        Memo::Unknown
+    }
+}
+
+#[inline]
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     let memo = &state.memo;
     if pos >= memo.rows.len() {
         return Memo::Unknown;
     }
-    let row = &memo.rows[pos];
+    let row = memo.rows[pos];
     let index = memo_index(rule);
-    if index < 2 {
-        return decode_memo(row.slots[index]);
+    if row.primary < SPILL {
+        return match index {
+            0 => decode_direct(pos, row.primary),
+            1 if row.saved < SPILL => decode_direct(pos, row.saved % TAG),
+            3 if row.saved >= TAG => decode_direct(pos, row.saved % TAG),
+            _ => Memo::Unknown,
+        };
     }
-    let extra = action::widen(row.extra);
-    if extra == 0 || extra > memo.extra.len() {
+    let extra = action::widen(row.saved);
+    if extra >= memo.extra.len() {
         return Memo::Unknown;
     }
-    decode_memo(memo.extra[extra - 1].slots[index - 2])
+    decode_memo(memo.extra[extra].slots[index])
+}
+
+#[inline]
+fn write_direct(pos: usize, row: MemoRow, index: usize, entry: Memo) -> Option<MemoRow> {
+    if row.primary >= SPILL {
+        return None;
+    }
+    if index == 3 && row.saved == 0 {
+        let code = direct_code(pos, entry);
+        if code < TAG {
+            return Some(MemoRow {
+                saved: SPILL + code,
+                ..row
+            });
+        }
+        return None;
+    }
+    if index >= 2 {
+        return None;
+    }
+    let code = direct_code(pos, entry);
+    if code >= SPILL {
+        return None;
+    }
+    if index == 0 {
+        Some(MemoRow {
+            primary: code,
+            ..row
+        })
+    } else if code >= TAG {
+        None
+    } else if row.saved < TAG {
+        Some(MemoRow { saved: code, ..row })
+    } else if row.saved == SPILL + code {
+        Some(MemoRow {
+            saved: TAG + code,
+            ..row
+        })
+    } else {
+        None
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn promote(pos: usize, row: MemoRow) -> ExtraRow {
+    let mut wide = ExtraRow {
+        slots: [EMPTY_SLOT; 14],
+    };
+    wide.slots[0] = encode_memo(decode_direct(pos, row.primary));
+    let saved = encode_memo(decode_direct(pos, row.saved % TAG));
+    if row.saved < SPILL {
+        wide.slots[1] = saved;
+    }
+    if row.saved >= TAG {
+        wide.slots[3] = saved;
+    }
+    wide
 }
 
 #[inline]
 fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
-    let extra = memo.rows[pos].extra;
-    if extra != 0 {
-        return Some(action::widen(extra) - 1);
+    let row = memo.rows[pos];
+    if row.primary >= SPILL {
+        return Some(action::widen(row.saved));
     }
     let index = memo.extra.len();
-    let Ok(next) = u32::try_from(index + 1) else {
+    let Ok(pointer) = u32::try_from(index) else {
         return None;
     };
-    memo.extra.push(ExtraRow {
-        slots: [EMPTY_SLOT; 12],
-    });
-    memo.rows[pos].extra = next;
+    let wide = promote(pos, row);
+    memo.extra.push(wide);
+    memo.rows[pos] = MemoRow {
+        primary: SPILL,
+        saved: pointer,
+    };
     Some(index)
 }
 
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "specialize each memo write to the caller's rule"
+)]
+#[inline(always)]
 fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
     let memo = &mut state.memo;
     if pos >= memo.rows.len() {
         return;
     }
     let index = memo_index(rule);
-    let slot = encode_memo(entry);
-    if index < 2 {
-        memo.rows[pos].slots[index] = slot;
+    let row = memo.rows[pos];
+    if let Some(next) = write_direct(pos, row, index, entry) {
+        memo.rows[pos] = next;
     } else if let Some(extra) = extra_index(memo, pos) {
-        memo.extra[extra].slots[index - 2] = slot;
+        memo.extra[extra].slots[index] = encode_memo(entry);
     }
 }
 
@@ -628,6 +752,7 @@ fn left_recursive(
     }
 }
 
+#[inline]
 fn grow(
     source: &[u8],
     state: &mut Parser,
@@ -836,18 +961,63 @@ mod tests {
     };
 
     #[test]
+    fn file_returns_its_significant_tokens_in_place() {
+        let plain = b"\xef\xbb\xbf# heading\nx = (\n f'{item=}'\n)\n";
+        let pattern = b"match x:\n    case [first, *rest]: pass\n";
+        for (source, patterns) in [(plain.as_slice(), false), (pattern.as_slice(), true)] {
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let kept = super::significant_tokens(&tokens);
+            let address = kept.as_ptr();
+            let expected = kept.clone();
+            let Ok((_, scan, returned)) = super::parse_significant(source, kept) else {
+                panic!("parse error");
+            };
+            assert_eq!(scan, patterns);
+            assert_eq!(returned.as_ptr(), address);
+            assert_eq!(returned.len(), expected.len());
+            for (token, original) in returned.iter().zip(expected) {
+                assert!(token.kind == original.kind);
+                assert_eq!(token.range.start, original.range.start);
+                assert_eq!(token.range.end, original.range.end);
+            }
+        }
+    }
+
+    #[test]
+    fn caller_spans_survive_filtering_and_rule_matches() {
+        let Ok(mut tokens) = tokenize(b"# ignored\nx") else {
+            panic!("lex error");
+        };
+        let Some(name) = tokens.iter().position(|t| t.kind == super::TokenKind::Name) else {
+            panic!("missing name");
+        };
+        let top = super::action::widen(u32::MAX);
+        for (start, end) in [(0, top), (usize::MAX, 1), (2, usize::MAX), (top, top)] {
+            tokens[name].range = super::TextRange { start, end };
+            let rule = Rule::Expression2(ExpressionRule2::Atom);
+            let Ok(Some(hit)) = parse_rule(b"", &tokens, rule) else {
+                panic!("expected an atom");
+            };
+            assert_eq!(hit.end, end);
+            let [node] = hit.tree.nodes.as_slice() else {
+                panic!("expected one node");
+            };
+            assert_eq!((node.range.start, node.range.end), (start, end));
+            let NodeKind::Expr(Expr::Name { id, .. }) = &node.kind else {
+                panic!("expected a name");
+            };
+            assert_eq!((id.start, id.end), (start, end));
+        }
+    }
+
+    #[test]
     fn zeroed_memo_rows_preserve_both_end_boundaries() {
         let row = super::empty_row();
-        assert_eq!(row.extra, 0);
-        for slot in row.slots {
-            assert!(matches!(
-                slot,
-                MemoSlot {
-                    node: NodeId(0),
-                    end: 0
-                }
-            ));
-            assert!(matches!(super::decode_memo(slot), Memo::Unknown));
+        for code in [row.primary, row.saved] {
+            assert_eq!(code, 0);
+            assert!(matches!(super::decode_direct(0, code), Memo::Unknown));
         }
         let limit = super::action::widen(super::END_LIMIT);
         for end in [0, limit - 1, limit, limit + 1, usize::MAX] {
@@ -869,10 +1039,153 @@ mod tests {
     }
 
     #[test]
-    fn memo_rows_keep_independent_eight_byte_slots() {
+    fn relative_memo_codes_check_the_position_before_adding_or_subtracting() {
+        let last = NodeId(super::NODE_LIMIT - 1);
+        for pos in [0, 7, MAX_TOKENS] {
+            for end in [pos, pos + 1, pos + 1023] {
+                let code = super::direct_code(pos, Memo::Matched { node: last, end });
+                assert!(code < super::SPILL);
+                assert!(matches!(
+                    super::decode_direct(pos, code),
+                    Memo::Matched { node, end: e } if node.0 == last.0 && e == end
+                ));
+            }
+        }
+        for (pos, end) in [(7, 6), (7, 1031), (7, usize::MAX), (usize::MAX, usize::MAX)] {
+            let code = super::direct_code(pos, Memo::Matched { node: last, end });
+            assert_eq!(code, super::SPILL);
+        }
+        assert!(matches!(
+            super::decode_direct(usize::MAX, u32::MAX),
+            Memo::Unknown
+        ));
+    }
+
+    fn check_promotion(first: Memoized, second: Memoized) {
+        let Ok(tokens) = tokenize(b"x") else {
+            panic!("lex error");
+        };
+        let small = Memo::Matched {
+            node: NodeId(3),
+            end: 1024,
+        };
+        for (id, end) in [(super::NODE_LIMIT, 1), (0, 1025), (0, 0), (u32::MAX, 1)] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            memo_put(&mut state, 1, first, small);
+            memo_put(&mut state, 1, second, Memo::NoMatch);
+            assert!(state.memo.extra.is_empty());
+            let entry = Memo::Matched {
+                node: NodeId(id),
+                end,
+            };
+            memo_put(&mut state, 1, second, entry);
+            assert_eq!(state.memo.extra.len(), 1);
+            assert!(matches!(
+                memo_get(&state, 1, second),
+                Memo::Matched { node, end: e } if node.0 == id && e == end
+            ));
+            memo_put(&mut state, 1, second, Memo::NoMatch);
+            assert_eq!(state.memo.extra.len(), 1);
+            assert!(matches!(memo_get(&state, 1, second), Memo::NoMatch));
+            assert!(matches!(
+                memo_get(&state, 1, first),
+                Memo::Matched {
+                    node: NodeId(3),
+                    end: 1024
+                }
+            ));
+        }
+    }
+
+    #[test]
+    fn wide_primary_and_expression_preserve_the_other_entry() {
+        check_promotion(Memoized::Primary, Memoized::Expression);
+        check_promotion(Memoized::Expression, Memoized::Primary);
+    }
+
+    #[test]
+    fn share_only_identical_bitwise_or_and_expression_answers() {
+        let Ok(tokens) = tokenize(b"x") else {
+            panic!("lex error");
+        };
+        let last = NodeId(1_048_575);
+        for (node, end) in [(last, 1021), (NodeId(1), 1021), (last, 1020), (last, 1022)] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let pending = Memo::Matched {
+                node: last,
+                end: 1021,
+            };
+            assert_eq!(super::direct_code(0, pending), super::TAG - 1);
+            memo_put(&mut state, 0, Memoized::BitwiseOr, pending);
+            assert!(state.memo.extra.is_empty());
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::Expression),
+                Memo::Unknown
+            ));
+            memo_put(&mut state, 0, Memoized::Primary, Memo::NoMatch);
+            memo_put(
+                &mut state,
+                0,
+                Memoized::Expression,
+                Memo::Matched { node, end },
+            );
+            assert_eq!(state.memo.extra.is_empty(), node.0 == last.0 && end == 1021);
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::Expression),
+                Memo::Matched { node: id, end: e } if id.0 == node.0 && e == end
+            ));
+            memo_put(&mut state, 0, Memoized::Expression, Memo::NoMatch);
+            assert_eq!(state.memo.extra.len(), 1);
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::Expression),
+                Memo::NoMatch
+            ));
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::Primary),
+                Memo::NoMatch
+            ));
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::BitwiseOr),
+                Memo::Matched {
+                    node: NodeId(1_048_575),
+                    end: 1021
+                }
+            ));
+        }
+    }
+
+    #[test]
+    fn overwriting_a_shared_miss_preserves_the_expression() {
+        let Ok(tokens) = tokenize(b"x") else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        memo_put(&mut state, 0, Memoized::BitwiseOr, Memo::NoMatch);
+        memo_put(&mut state, 0, Memoized::Expression, Memo::NoMatch);
+        assert!(state.memo.extra.is_empty());
+        memo_put(&mut state, 0, Memoized::BitwiseOr, Memo::Unknown);
+        assert_eq!(state.memo.extra.len(), 1);
+        assert!(matches!(
+            memo_get(&state, 0, Memoized::BitwiseOr),
+            Memo::Unknown
+        ));
+        assert!(matches!(
+            memo_get(&state, 0, Memoized::Expression),
+            Memo::NoMatch
+        ));
+    }
+
+    #[test]
+    fn memo_rows_use_eight_bytes_and_promote_all_fourteen_slots() {
         assert_eq!(size_of::<MemoSlot>(), 8);
-        assert_eq!(size_of::<MemoRow>(), 20);
-        assert_eq!(size_of::<ExtraRow>(), 12 * size_of::<MemoSlot>());
+        assert_eq!(size_of::<MemoRow>(), 8);
+        assert_eq!(size_of::<ExtraRow>(), 14 * size_of::<MemoSlot>());
         let Ok(tokens) = tokenize(b"a + b") else {
             panic!("lex error");
         };
@@ -1925,7 +2238,13 @@ mod tests {
 
     #[test]
     fn primary_growth_stops_without_rebuilding_the_atom() {
-        for (text, end, nodes) in [("x,", 1, 1), ("x.y + z", 3, 2), ("x.y().z", 7, 4)] {
+        let long = format!("x{}", ".y".repeat(513));
+        for (text, end, nodes) in [
+            ("x,", 1, 1),
+            ("x.y + z", 3, 2),
+            ("x.y().z", 7, 4),
+            (long.as_str(), 1027, 514),
+        ] {
             let source = text.as_bytes();
             let Ok(tokens) = tokenize(source) else {
                 panic!("lex error");
@@ -1938,6 +2257,7 @@ mod tests {
             };
             assert_eq!(hit.end, end, "{text}");
             assert_eq!(state.arena.nodes.len(), nodes, "{text}");
+            assert_eq!(state.memo.rows[0].primary == super::SPILL, end >= 1024);
             let cached = memo_get(&state, 0, Memoized::Primary);
             assert!(
                 matches!(cached, Memo::Matched { node, end: q } if node.0 == hit.value.0 && q == end)

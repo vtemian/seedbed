@@ -22,18 +22,19 @@ theorem push_if_eq (b : Bool) (kept : alloc.vec.Vec token.Token) (t : token.Toke
   · step*
   · simp_all
 
-theorem significant_loop_eq (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
-    (index : Usize) (hi : index.val ≤ tokens.length) (hk : kept.val.length ≤ index.val) :
-    significant_tokens_loop tokens kept index ⦃ v =>
+theorem append_significant_loop_eq (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
+    (index : Usize) (hi : index.val ≤ tokens.length)
+    (hk : kept.val.length + (tokens.length - index.val) ≤ Usize.max) :
+    append_significant_loop tokens kept index ⦃ v =>
       v.val = kept.val ++ (tokens.val.drop index.val).filter Significant ⦄ := by
-  unfold significant_tokens_loop
+  unfold append_significant_loop
   dsimp only
   split
   · step as ⟨t, ht⟩
     step with is_significant_eq as ⟨b, hb⟩
     step with push_if_eq b kept t (by scalar_tac) as ⟨kept1, hk1⟩
     step as ⟨index1, hi1⟩
-    step with significant_loop_eq tokens kept1 index1 (by scalar_tac)
+    step with append_significant_loop_eq tokens kept1 index1 (by scalar_tac)
       (by rw [hk1]; split <;> (try simp only [List.length_append, List.length_singleton]) <;> scalar_tac) as ⟨v, hv⟩
     rw [hv, hk1, hi1]
     have hlt : index.val < tokens.val.length := by scalar_tac
@@ -49,9 +50,22 @@ theorem significant_loop_eq (tokens : Slice token.Token) (kept : alloc.vec.Vec t
 termination_by tokens.length - index.val
 decreasing_by scalar_decr_tac
 
+theorem significant_loop_eq (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
+    (index : Usize) (hi : index.val ≤ tokens.length) (hk : kept.val.length ≤ index.val) :
+    append_significant_loop tokens kept index ⦃ v =>
+      v.val = kept.val ++ (tokens.val.drop index.val).filter Significant ⦄ :=
+  append_significant_loop_eq tokens kept index hi (by scalar_tac)
+
+theorem append_significant_eq (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
+    (h : kept.val.length + tokens.length ≤ Usize.max) :
+    append_significant tokens kept ⦃ v => v.val = kept.val ++ tokens.val.filter Significant ⦄ := by
+  unfold append_significant
+  step with append_significant_loop_eq tokens kept 0#usize (by simp) (by simpa using h) as ⟨v, hv⟩
+  simpa using hv
+
 theorem significant_tokens_eq (tokens : Slice token.Token) :
     significant_tokens tokens ⦃ v => v.val = tokens.val.filter Significant ⦄ := by
-  unfold significant_tokens alloc.vec.Vec.with_capacity
+  unfold significant_tokens append_significant alloc.vec.Vec.with_capacity
   step with significant_loop_eq tokens (alloc.vec.Vec.new token.Token) 0#usize (by simp)
     (by simp) as ⟨v, hv⟩
   simpa using hv
@@ -79,6 +93,15 @@ theorem ends_with_eq (tokens : Slice token.Token) :
   · have : tokens.val.length = 0 := by scalar_tac
     simp [WP.spec_ok, Spec.endsWithEndOfFile, List.length_eq_zero_iff.mp this]
 
+theorem significant_tokens_exact (tokens : Slice token.Token) (sig : alloc.vec.Vec token.Token)
+    (hs : sig.val = tokens.val.filter Significant) : significant_tokens tokens = ok sig := by
+  obtain ⟨v, hv, h⟩ := result_witness (significant_tokens_eq tokens)
+  rw [hv, alloc.vec.Vec.ext v sig (h.trans hs.symm)]
+
+theorem start_significant_eq (tokens : Slice token.Token) (sig : alloc.vec.Vec token.Token)
+    (hs : sig.val = tokens.val.filter Significant) : start_parser tokens = start_significant sig := by
+  rw [start_parser, significant_tokens_exact tokens sig hs, bind_ok]
+
 theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
     (hlen : tokens.length + 2 ≤ Usize.max) :
     start_parser tokens ⦃ r => match r with
@@ -88,7 +111,7 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
           p.memo.val.length = p.tokens.val.length
       | .Err e => e = .TooLarge ∨ ((∃ o, e = .InvalidSyntax o) ∧
           Spec.endsWithEndOfFile ((tokens.val.map specTok).filter Spec.isSignificant) = false) ⦄ := by
-  unfold start_parser alloc.vec.Vec.with_capacity
+  unfold start_parser start_significant alloc.vec.Vec.with_capacity
   step with significant_tokens_eq as ⟨sig, hsig⟩
   split
   · simp
