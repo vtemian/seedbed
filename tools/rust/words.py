@@ -93,6 +93,48 @@ def raw_probes():
     yield b"r#fn#", 0, "raw_word 4"
 
 
+def lifetime_errors():
+    for name, extension in [("_", "1"), ("self", "\u200d"), ("Self", "\u0301"),
+                            ("super", "π"), ("crate", "X")]:
+        message = f"`{name}` cannot be a raw lifetime"
+        yield name, "reserved", message, 3 + len(name.encode()), name + extension
+    for name in ["x'", "self'a", "λ'a"]:
+        stop = 4 + len(name.partition("'")[0].encode())
+        yield name, "quoted", "character literal may only contain one codepoint", stop, name.replace("'", "")
+    for body, valid in [("", "r"), ("9", "_9"), ("#foo", "foo"), ('"x"#', "text")]:
+        yield body, "unknown", "prefix `'r` is unknown", 2, valid
+
+
+def lifetime_probes():
+    prefix = "\ufeff//λ\r\nfn f<"
+    start = len(prefix.encode())
+    names = ["fn", "gen", "static", "𐐀", "cafe\u0301"]
+    for body, kind, message, width, valid in lifetime_errors():
+        src = prefix + "'r#" + body + ">(){}"
+        stop = start + width
+        expected = Diagnostic(message, None, ((start, stop),))
+        actual = diagnostic(src)
+        if actual != expected:
+            raise ValueError(f"rustc gave {actual!r} for {src!r}, expected {expected!r}")
+        yield src.encode(), start, f"{kind} {stop}"
+        names.append(valid)
+    if len(set(names)) != 17:
+        raise ValueError("incomplete raw lifetime pairs")
+    for name in names:
+        src = prefix + "'r#" + name + ">(){}"
+        stop = start + 3 + len(name.encode())
+        expected = [("lt", start - 1, start), ("raw_lifetime", start, stop), ("gt", stop, stop + 1)]
+        if diagnostic(src) is not None or tokens(src)[2:5] != expected:
+            raise ValueError(f"unexpected rustc lifetime or parse error in {src!r}")
+        yield src.encode(), start, f"raw_lifetime {stop}"
+    for src in [b"'", b"'r", b"'r'", b"'a", b"r#x"]:
+        yield src, 0, "miss"
+    yield b"'r#x", 2 * sys.maxsize + 1, "miss"
+    yield b"'r#\xff", 0, "unknown 2"
+    for tail in [b"", b"#", b"\xc2"]:
+        yield b"'r#x" + tail, 0, "raw_lifetime 4"
+
+
 def main():
     cases = [*word_probes(), *name_probes(), *local_probes()]
     if (len(WORDS), len(GAPS), len(cases)) != (20, 4, 311):
@@ -100,20 +142,29 @@ def main():
     raw = list(raw_probes())
     if len(raw) != 30:
         raise ValueError("incomplete Rust raw identifier coverage")
-    requests = "".join(" ".join(map(str, (pos, *src))) + "\n" for src, pos, _ in cases)
-    requests += "".join("raw " + " ".join(map(str, (pos, *src))) + "\n" for src, pos, _ in raw)
+    lifetimes = list(lifetime_probes())
+    if len(lifetimes) != 39:
+        raise ValueError("incomplete Rust raw lifetime coverage")
+    requests = "".join(
+        kind + " ".join(map(str, (pos, *src))) + "\n"
+        for kind, group in [("", cases), ("raw ", raw), ("life ", lifetimes)]
+        for src, pos, _ in group
+    )
     rust = subprocess.check_output([DRIVER], input=requests, text=True, timeout=30)
     lean = subprocess.check_output(
         ["lake", "env", "lean", "-DwarningAsError=true", "--run", "../tools/rust/Words.lean"],
         cwd=ROOT / "lean", input=requests, text=True, timeout=120,
     )
-    for (src, pos, end), r, l in zip(cases + raw, rust.splitlines(), lean.splitlines(), strict=True):
+    probes = cases + raw + lifetimes
+    for (src, pos, end), r, l in zip(probes, rust.splitlines(), lean.splitlines(), strict=True):
         if r != str(end) or l != str(end):
             raise ValueError(f"at {pos} in {src!r}, Rust gave {r}, Lean gave {l}, expected {end}")
     print(f"Rust and Lean agreed on {len(cases)} word probes, including "
           f"{len(GAPS) * len(WORDS)} rustc spans and three pairs of function names")
     print(f"Rust and Lean agreed on {len(raw)} raw probes, including "
           "12 rustc spans and five reserved name diagnostics")
+    print(f"Rust and Lean agreed on {len(lifetimes)} raw lifetime probes, including "
+          "17 rustc spans and 12 diagnostics with passing near misses")
 
 
 if __name__ == "__main__":

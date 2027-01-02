@@ -139,4 +139,13 @@ inductive terminal.InitialError where
   terminal.InitialError
 | InvalidStream : terminal.InitialError
 
+/-- [seedbed_rust::word::LifetimeError]
+    Source: 'crates/seedbed_rust/src/word.rs', lines 93:0-97:1
+    Visibility: public -/
+@[discriminant isize]
+inductive word.LifetimeError where
+| UnknownPrefix : Std.Usize → word.LifetimeError
+| ReservedRaw : Std.Usize → word.LifetimeError
+| QuotedRaw : Std.Usize → word.LifetimeError
+
 end seedbed_rust

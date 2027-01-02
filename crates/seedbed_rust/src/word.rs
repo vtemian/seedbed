@@ -1,4 +1,4 @@
-use crate::{decode_at, xid_continue, xid_start};
+use crate::{block::after_pair, decode_at, line::after_byte, xid_continue, xid_start};
 
 fn ascii_word_byte(byte: u8, first: bool) -> bool {
     match byte {
@@ -90,11 +90,38 @@ pub fn raw_identifier(src: &[u8], pos: usize) -> Result<Option<usize>, usize> {
     Ok(Some(stop))
 }
 
+pub enum LifetimeError {
+    UnknownPrefix(usize),
+    ReservedRaw(usize),
+    QuotedRaw(usize),
+}
+
+pub fn raw_lifetime(src: &[u8], pos: usize) -> Result<Option<usize>, LifetimeError> {
+    let Some(hash) = after_pair(src, pos, b'\'', b'r') else {
+        return Ok(None);
+    };
+    let Some(start) = after_byte(src, hash, b'#') else {
+        return Ok(None);
+    };
+    let stop = identifier_or_keyword_end(src, start);
+    if stop == start {
+        return Err(LifetimeError::UnknownPrefix(hash));
+    }
+    if let Some(end) = after_byte(src, stop, b'\'') {
+        return Err(LifetimeError::QuotedRaw(end));
+    }
+    if reserved_raw_name(&src[start..stop]) {
+        return Err(LifetimeError::ReservedRaw(stop));
+    }
+    Ok(Some(stop))
+}
+
 #[cfg(test)]
 mod tests {
+    use super::LifetimeError::{QuotedRaw, ReservedRaw, UnknownPrefix};
     use super::{
         ascii_word_byte, ascii_word_end, identifier_or_keyword_end, identifier_step,
-        raw_identifier, reserved_raw_name,
+        raw_identifier, raw_lifetime, reserved_raw_name,
     };
     use crate::{xid_continue, xid_start};
 
@@ -221,5 +248,58 @@ mod tests {
         assert_eq!(raw_identifier(b"r#\xff", 0), Ok(None));
         assert_eq!(raw_identifier(b"r#x\xc2", 0), Ok(Some(3)));
         assert_eq!(raw_identifier(b"r#_9", usize::MAX), Ok(None));
+    }
+
+    #[test]
+    fn raw_lifetime_cut_and_quotes() {
+        for src in ["", "'", "'r", "'r'", "'R#x", "r#x", "'a", "'a'"] {
+            assert!(matches!(raw_lifetime(src.as_bytes(), 0), Ok(None)));
+        }
+        assert!(matches!(raw_lifetime(b"'r#x", usize::MAX), Ok(None)));
+        for tail in ["", "9", " ", "'", "#x", "\"x\"#", "\u{301}", "😀"] {
+            let src = alloc::format!("λ'r#{tail}");
+            assert!(matches!(
+                raw_lifetime(src.as_bytes(), 2),
+                Err(UnknownPrefix(4))
+            ));
+        }
+        assert!(matches!(raw_lifetime(b"'r#\xff", 0), Err(UnknownPrefix(2))));
+        for name in ["_", "self", "Self", "crate", "super", "x", "π", "fn"] {
+            let src = alloc::format!("λ'r#{name}'a");
+            let result = raw_lifetime(src.as_bytes(), 2);
+            assert!(matches!(result, Err(QuotedRaw(end)) if end == src.len() - 1));
+        }
+    }
+
+    #[test]
+    fn raw_lifetime_names() {
+        assert!(matches!(raw_lifetime(b"'r#fn", 0), Ok(Some(5))));
+        assert!(matches!(raw_lifetime(b"'r#self:", 0), Err(ReservedRaw(7))));
+        for name in ["_", "self", "Self", "crate", "super"] {
+            let src = alloc::format!("'r#{name}");
+            assert!(
+                matches!(raw_lifetime(src.as_bytes(), 0), Err(ReservedRaw(n)) if n == src.len())
+            );
+            for part in ["0", "_", "\u{301}", "π", "\u{200d}", "𐐀"] {
+                let text = alloc::format!("{src}{part}:");
+                assert!(
+                    matches!(raw_lifetime(text.as_bytes(), 0), Ok(Some(n)) if n == text.len() - 1)
+                );
+            }
+        }
+        for name in [
+            "fn",
+            "true",
+            "gen",
+            "union",
+            "static",
+            "λ9",
+            "cafe\u{301}",
+            "𐐀",
+        ] {
+            let src = alloc::format!("λ'r#{name}#");
+            assert!(matches!(raw_lifetime(src.as_bytes(), 2), Ok(Some(n)) if n == src.len() - 1));
+        }
+        assert!(matches!(raw_lifetime(b"'r#z\xc2", 0), Ok(Some(4))));
     }
 }

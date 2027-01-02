@@ -6,6 +6,7 @@ import Proofs.Rust.Function
 import Proofs.Rust.Identifier
 import Proofs.Rust.Initial
 import Proofs.Rust.Input
+import Proofs.Rust.Lifetime
 import Proofs.Rust.Line
 import Proofs.Rust.Nesting
 import Proofs.Rust.Parser
@@ -350,6 +351,11 @@ theorem coverage.raw_identifier : ∀ (src : Slice U8) (pos : Usize),
     word.raw_identifier src pos ⦃ r => word.specRaw r = Spec.Rust.rawIdentifier (specSource src) pos.val ⦄ :=
   @word.raw_identifier_spec
 
+theorem coverage.raw_lifetime : ∀ (src : Slice U8) (pos : Usize),
+    word.raw_lifetime src pos ⦃ r =>
+      word.specRawLifetime r = Spec.Rust.rawLifetime (specSource src) pos.val ⦄ :=
+  @word.raw_lifetime_spec
+
 structure Correspondence where
   function : Lean.Name
   proofModule : Lean.Name
@@ -376,6 +382,14 @@ def rawWords : List Evidence :=
     ⟨s!"RESERVED_RAW_IDENTIFIER.g1.{i + 1}", ``Spec.Rust.reservedRawName,
      some ⟨``word.reserved_raw_name, `Proofs.Rust.Raw, ``coverage.reserved_raw_name⟩,
      ["word::tests::reserved_only_at_word_end"]⟩
+
+def rawLifetimes : List Evidence :=
+  (["RAW_LIFETIME.1", "RESERVED_RAW_LIFETIME.1", "RESERVED_RAW_LIFETIME.g2.1",
+    "RESERVED_RAW_LIFETIME.g2.2"] ++
+    (List.range 5).map (fun i => s!"RESERVED_RAW_LIFETIME.g1.{i + 1}")).map fun key =>
+    ⟨key, ``Spec.Rust.rawLifetime,
+     some ⟨``word.raw_lifetime, `Proofs.Rust.Lifetime, ``coverage.raw_lifetime⟩,
+     ["word::tests::raw_lifetime_names", "word::tests::raw_lifetime_cut_and_quotes"]⟩
 
 def delimiters : List Evidence :=
   ["PUNCTUATION.31", "PUNCTUATION.32", "PUNCTUATION.46", "PUNCTUATION.47",
@@ -605,7 +619,8 @@ def evidence : List Evidence := [
   ⟨"helper.identifier_or_keyword_end_loop", ``Spec.Rust.identifierEnd,
     some ⟨``word.identifier_or_keyword_end_loop, `Proofs.Rust.Identifier,
       ``coverage.identifier_or_keyword_end_loop⟩, ["word::tests::maximal_identifier_or_keyword"]⟩
-] ++ identifierWords ++ rawWords ++ delimiters ++ lineComments ++ blockComments ++ nestedBlocks ++ shebangRules ++
+] ++ identifierWords ++ rawWords ++ rawLifetimes ++ delimiters ++ lineComments ++ blockComments ++
+  nestedBlocks ++ shebangRules ++
   (List.range 11).map fun i =>
   ⟨s!"WHITESPACE.{i + 1}", ``Spec.Rust.whitespace,
     some ⟨``whitespace.whitespace, `Proofs.Rust.Whitespace, ``coverage.whitespace⟩,

@@ -11,9 +11,9 @@ Token = tuple[str, int, int]
 LOCATION = r"<anon>:(\d+):(\d+): (\d+):(\d+) \(#0\)"
 QUOTED = r'"(?:[^"\\]|\\.)*"'
 LEAF = re.compile(
-    r"(?m)^[ ]*Token \{\s+kind: (?:Ident\(\s*" + QUOTED + r",\s+(No|Yes),"
-    r"|DocComment\(\s+(Line|Block),\s+(Inner|Outer),\s+" + QUOTED + r",)"
-    r"\s+\),\s+span: " + LOCATION + r",\s+\},"
+    r"(?m)^[ ]*Token \{\s+kind: (?:(Ident|Lifetime)\(\s*" + QUOTED + r",\s+(No|Yes),\s+\)"
+    r"|DocComment\(\s+(Line|Block),\s+(Inner|Outer),\s+" + QUOTED + r",\s+\)"
+    r"|(Lt|Gt)),\s+span: " + LOCATION + r",\s+\},"
 )
 GROUP = re.compile(
     r"(?m)^[ ]*DelimSpan \{\s+open: " + LOCATION + r",\s+close: " + LOCATION +
@@ -117,8 +117,15 @@ def tokens(source: str, *, shebang: bool = False) -> list[Token]:
     if loc.span(closing) != (last, last + 1):
         raise ValueError("input escaped the rustc token wrapper")
     visible = []
-    for raw, form, style, *coords in LEAF.findall(stream):
-        kind = (form + "_" + style).lower() if form else ("raw_word" if raw == "Yes" else "word")
+    for leaf, raw, form, style, angle, *coords in LEAF.findall(stream):
+        if leaf:
+            kind = "word" if leaf == "Ident" else "lifetime"
+            if raw == "Yes":
+                kind = "raw_" + kind
+        elif angle:
+            kind = angle.lower()
+        else:
+            kind = (form + "_" + style).lower()
         visible.append((kind, *loc.span(coords)))
     for match in GROUP.findall(stream):
         name = "paren" if match[-1] == "Parenthesis" else match[-1].lower()

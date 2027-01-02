@@ -80,6 +80,18 @@ class OracleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tokens("r#self")
 
+    def test_lifetime_spans_and_keyword_context(self):
+        self.assertEqual(tokens("<'fn 'r#fn 'r#λ>"), [
+            ("lt", 0, 1), ("lifetime", 1, 4), ("raw_lifetime", 5, 10),
+            ("raw_lifetime", 11, 16), ("gt", 16, 17),
+        ])
+        self.assertIsNone(diagnostic("t!{'fn}"))
+        self.assertEqual(diagnostic("fn f<'fn>(){}"),
+                         Diagnostic("lifetimes cannot use keyword names", None, ((5, 8),)))
+        self.assertIsNone(diagnostic("fn f<'r#fn>(){}"))
+        with self.assertRaises(ValueError):
+            tokens("'r#Self")
+
     def test_unknown_tokens_and_unexpected_tree_shapes_fail(self):
         for src in ["x + y", "} fn a() {"]:
             with self.subTest(src=src), self.assertRaises(ValueError):
