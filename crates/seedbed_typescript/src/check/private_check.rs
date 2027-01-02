@@ -18,7 +18,7 @@ enum Place {
     Misplaced,
 }
 
-enum Site {
+pub(super) enum Site {
     Access,
     Loop,
     Operator,
@@ -37,7 +37,7 @@ fn in_keyword(tag: Tag) -> bool {
     matches!(tag, Tag::InKeyword)
 }
 
-fn site_of(tag: Tag) -> Site {
+pub(super) fn site_of(tag: Tag) -> Site {
     if matches!(tag, Tag::PropertyAccessExpression) {
         return Site::Access;
     }
@@ -64,7 +64,7 @@ pub(super) fn inside_class(file: &SourceFile, path: &Stack) -> bool {
     false
 }
 
-fn membership(file: &SourceFile, node: Handle, left: bool) -> bool {
+pub(super) fn membership(file: &SourceFile, node: Handle, left: bool) -> bool {
     if left && let Some(op) = roles::read(file, node, 101) {
         return in_keyword(op.tag);
     }

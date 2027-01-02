@@ -1968,7 +1968,7 @@ structure check.number_key.big.Division where
   rest : check.number_key.big.Big
 
 /-- [seedbed_typescript::check::class_private::Sort]
-    Source: 'crates/seedbed_typescript/src/check/class_private.rs', lines 12:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/check/class_private.rs', lines 13:0-18:1 -/
 @[discriminant isize]
 inductive check.class_private.Sort where
 | Method : check.class_private.Sort
@@ -1977,7 +1977,7 @@ inductive check.class_private.Sort where
 | Field : check.class_private.Sort
 
 /-- [seedbed_typescript::check::class_private::Entry]
-    Source: 'crates/seedbed_typescript/src/check/class_private.rs', lines 44:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/check/class_private.rs', lines 45:0-50:1 -/
 structure check.class_private.Entry where
   key : parser.full.check_keys.Key
   span : text.Span
@@ -1985,10 +1985,19 @@ structure check.class_private.Entry where
   sort : check.class_private.Sort
 
 /-- [seedbed_typescript::check::class_private::Members]
-    Source: 'crates/seedbed_typescript/src/check/class_private.rs', lines 82:0-85:1 -/
+    Source: 'crates/seedbed_typescript/src/check/class_private.rs', lines 83:0-86:1 -/
 structure check.class_private.Members where
   owner : parser.full.check_stack.Handle
   slot : Std.Usize
+
+/-- [seedbed_typescript::check::private_check::Site]
+    Source: 'crates/seedbed_typescript/src/check/private_check.rs', lines 21:0-26:1 -/
+@[discriminant isize]
+inductive check.private_check.Site where
+| Access : check.private_check.Site
+| Loop : check.private_check.Site
+| Operator : check.private_check.Site
+| Other : check.private_check.Site
 
 /-- [seedbed_typescript::check::decorator_check::Prefix]
     Source: 'crates/seedbed_typescript/src/check/decorator_check.rs', lines 37:0-41:1 -/
@@ -2552,15 +2561,6 @@ inductive check.private_check.Place where
 | Allowed : check.private_check.Place
 | Outside : check.private_check.Place
 | Misplaced : check.private_check.Place
-
-/-- [seedbed_typescript::check::private_check::Site]
-    Source: 'crates/seedbed_typescript/src/check/private_check.rs', lines 21:0-26:1 -/
-@[discriminant isize]
-inductive check.private_check.Site where
-| Access : check.private_check.Site
-| Loop : check.private_check.Site
-| Operator : check.private_check.Site
-| Other : check.private_check.Site
 
 /-- [seedbed_typescript::check::regex::context::Mode]
     Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 5:0-9:1 -/
@@ -6350,7 +6350,7 @@ inductive parser.full.file.Next where
 | End : text.Span → parser.full.file.Next
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 16:0-20:1
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 19:0-23:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.javascript.checked.Error where
@@ -6379,7 +6379,7 @@ structure parser.full.javascript.source.SourceFile where
   storage : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::parser::full::javascript::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 81:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/javascript/checked.rs', lines 84:0-87:1 -/
 structure parser.full.javascript.checked.Suite where
   src : Slice Std.U8
   file : parser.full.javascript.source.SourceFile

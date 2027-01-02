@@ -27,6 +27,7 @@ TypeScript coverage alone does not close it.
 | Strict bindings, direct writes and `with` | `Checks.strict_exact`, `Full.Visit.strict` | `checked::strict_names` | `check_strict_names_in_spec`, `javascript_read_spec` | Both source types, all four suffixes, TS/TSX and test262 |
 | Identifier and private field deletion | `Checks.delete_grouping`, `Full.OperatorCheck.deletePrivate` | `strict_names::strict_delete`, `operator::deletion` | `strict_delete_spec`, `deletion_spec`, `javascript_read_spec` | Lean and Rust for grouping, UTF-8, JSX, final and intermediate accesses, test262 |
 | Private identifier placement | `Checks.private_exact` | `checked::private_names` | `private_names_spec`, `javascript_read_spec` | Eighteen Lean examples, Rust tests for all four suffixes, TS and TSX preservation, test262 |
+| Private name visibility | `PrivateScope.valid_iff`, `declared_iff`, `clean` | `class_private::scope::violation` | `violation_spec`, `javascript_read_spec` | Lean and Rust for forward references, nested classes, JSX, escapes and invalid positions, TS/TSX preservation, test262 |
 | Other early errors | Open | Open | Open | Open |
 | Resource limits and whole-file preservation | Open | Open | Open | Open |
 
@@ -309,8 +310,38 @@ The [examples](../lean/Spec/TypeScript/JavaScript/PrivateExamples.lean)
 distinguish an object literal key from a computed key containing `#x in o`.
 In `({#constructor:1})` the two candidate ranges start at the same byte,
 so priority 39 wins over 63. In `o.#x;class C{#constructor;}` the earlier
-access wins at priority 40. Binding lookup across nested classes, duplicate
-declarations, `super.#x` and bare private identifiers in `for…in` remain open.
+access wins at priority 40.
+
+## Private name visibility
+
+[PrivateScope.lean](../lean/Spec/TypeScript/JavaScript/PrivateScope.lean)
+specifies [private name visibility](https://tc39.es/ecma262/2026/#sec-static-semantics-allprivateidentifiersvalid)
+on the raw file tree. Each enclosing class body contributes the decoded names
+of all its private fields, methods and accessors, including later members.
+Entering a nested function preserves those names. A class's `extends`
+expression can see names from an outer class. Its own body contributes
+names only on paths through the class's member list.
+
+`declared_iff` relates the search over ancestors and members to membership
+in the combined list of names. `valid_iff` distinguishes a declaration from
+a reference requiring a matching name. The [examples](../lean/Spec/TypeScript/JavaScript/ScopeExamples.lean)
+reject a direct `super.#x` access and a bare private identifier in `for…in`.
+They accept `super.x.#x` when `#x` is in scope.
+
+`bucket_exact` proves that selecting a bucket by decoded name and testing
+equality there gives the same answer as checking every member. This holds
+for every function from names to bucket indices, including a constant
+function. The examples distinguish `#Aa` and `#BB`, preserve escaped spellings
+and check that sibling classes at the same depth have separate scopes.
+
+The [Rust lookup](../crates/seedbed_typescript/src/check/class_private/scope.rs)
+walks the enclosing path and searches each class body until it finds a
+match. It compares decoded names without allocating a name table. The
+[proof](../lean/Proofs/TypeScript/JavaScript/PrivateScope.lean) connects
+both loops to the specification. Priority 360 marks a private identifier
+with no valid declaration or reference. At the same byte, a more specific
+placement check still wins. The shared TS and TSX checked entries continue
+to accept `class C{m(){return this.#x}}`. Duplicate declarations remain open.
 
 ## Control flow and diagnostic order
 
@@ -486,6 +517,9 @@ previously failed to parse. Every other result stayed the same.
 
 Private identifier placement corrected 105 standard variants. Of these,
 24 report priority 39, 51 report 40, six report 41 and 24 report 63.
+Every other result stayed the same.
+
+The scope check corrected 156 more standard variants at priority 360.
 Every other result stayed the same. The standard group now has 89,450
-expected acceptances, 3,199 expected rejections, 5,175 unexpected
+expected acceptances, 3,355 expected rejections, 5,019 unexpected
 acceptances and 129 unexpected rejections.

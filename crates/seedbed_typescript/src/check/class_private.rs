@@ -7,6 +7,7 @@ use crate::parser::full::roles::{locate, read};
 use crate::text::Span;
 
 pub(super) mod marks;
+pub(crate) mod scope;
 
 #[derive(Clone, Copy)]
 enum Sort {

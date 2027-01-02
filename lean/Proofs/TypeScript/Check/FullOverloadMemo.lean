@@ -182,9 +182,10 @@ theorem covers_spec (e : Siblings) (owner : Handle) (slot : Usize) :
     | true =>
       exact (WP.spec_ok _).mpr fun yes => ⟨congrArg some (same.mp rfl), of_decide_eq_true yes⟩
 
-private theorem padded_spec (level : Usize) (room : level.val < Usize.max)
-    (memo : alloc.vec.Vec Siblings) (known : Known src x memo) :
-    padded_loop level memo ⦃ r => Known src x r ∧ level.val < r.val.length ⦄ := by
+theorem padded_for_spec (valid : Siblings → Prop) (empty : ∀ e : Siblings, e.owner = none → valid e)
+    (level : Usize) (room : level.val < Usize.max) (memo : alloc.vec.Vec Siblings)
+    (known : ∀ e ∈ memo.val, valid e) :
+    padded_loop level memo ⦃ r => (∀ e ∈ r.val, valid e) ∧ level.val < r.val.length ⦄ := by
   rw [padded_loop]
   by_cases short : alloc.vec.Vec.len memo ≤ level
   · have less : memo.val.length ≤ level.val := by
@@ -193,12 +194,12 @@ private theorem padded_spec (level : Usize) (room : level.val < Usize.max)
     rw [ite_eq_left short]
     apply WP.spec_bind (push_spec memo _ (Nat.lt_of_le_of_lt less room))
     intro memo1 grown
-    refine padded_spec level room memo1 ?_
+    refine padded_for_spec valid empty level room memo1 ?_
     intro e mem
     rw [grown, List.mem_append, List.mem_singleton] at mem
     rcases mem with old | rfl
     · exact known e old
-    · exact fun _ no => absurd no (by simp)
+    · exact empty _ rfl
   · rw [ite_eq_right short]
     refine (WP.spec_ok _).mpr ⟨known, ?_⟩
     clear known
@@ -207,6 +208,12 @@ termination_by level.val + 1 - memo.val.length
 decreasing_by
   rw [grown, List.length_append, List.length_singleton]
   exact Nat.sub_lt_sub_left (Nat.lt_succ_of_le less) (Nat.lt_succ_self _)
+
+private theorem padded_spec (level : Usize) (room : level.val < Usize.max)
+    (memo : alloc.vec.Vec Siblings) (known : Known src x memo) :
+    padded_loop level memo ⦃ r => Known src x r ∧ level.val < r.val.length ⦄ :=
+  padded_for_spec (Siblings.Valid src x) (fun _ missing _ hit => nomatch missing.symm.trans hit)
+    level room memo known
 
 theorem listed_spec {f : Frame} {role : String} (code : RoleRel f.role role) :
     listed f ⦃ r => match r with
@@ -229,19 +236,25 @@ theorem listed_spec {f : Frame} {role : String} (code : RoleRel f.role role) :
       rfl
     | false => exact (WP.spec_ok _).mpr rfl
 
+theorem replace_for_spec (valid : Siblings → Prop) {level : Usize} {memo : alloc.vec.Vec Siblings}
+    (known : ∀ e ∈ memo.val, valid e) (room : level.val < memo.val.length) :
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Siblings) memo level
+      ⦃ r => ∀ e, valid e → ∀ other ∈ (r.2 e).val, valid other ⦄ := by
+  step as ⟨r, _, eq, e, fresh, other, mem⟩
+  rw [eq, alloc.vec.Vec.set_val_eq] at mem
+  rcases List.mem_or_eq_of_mem_set mem with old | rfl
+  · exact known other old
+  · exact fresh
+
 private theorem placed_spec {level : Usize} {memo : alloc.vec.Vec Siblings}
     (known : Known src x memo) (room : level.val < memo.val.length) {e : Siblings}
     (fresh : e.Valid src x) : (do
       let (_, back) ← alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Siblings)
         memo level
       ok (back e)) ⦃ r => Known src x r ⦄ := by
-  step as ⟨_, back, _, eq⟩
-  subst eq
-  intro other mem
-  rw [alloc.vec.Vec.set_val_eq] at mem
-  rcases List.mem_or_eq_of_mem_set mem with old | rfl
-  · exact known other old
-  · exact fresh
+  apply WP.spec_bind (replace_for_spec (Siblings.Valid src x) known room)
+  intro r done
+  exact (WP.spec_ok _).mpr (done e fresh)
 
 private theorem level_spec (path : (projection (specSource src) x).Path s fs)
     (inside : 0 < (Full.CheckCursor.path fs).length) {α : Type} {rest : Usize → Result α}

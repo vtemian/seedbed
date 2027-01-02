@@ -5,6 +5,7 @@ import Spec.TypeScript.Full.CheckObjectRank
 import Spec.TypeScript.Full.CheckOperatorRun
 import Spec.TypeScript.Full.CheckStrictRun
 import Spec.TypeScript.JavaScript.ModuleSyntax
+import Spec.TypeScript.JavaScript.PrivateScope
 
 namespace Spec.TypeScript.JavaScript
 
@@ -124,12 +125,22 @@ theorem private_exact : Full.rankedChecks privateMask = privateNames := by
     Full.ContextCheck.outside_index, Full.ContextCheck.misplaced_index, Full.Objects.private_index,
     Option.map_some, List.filterMap_nil]
 
+def privateScope (src : Source) (v : Full.Visit) : Full.Best :=
+  (PrivateScope.violation src v).map fun span => ⟨.private_name, ⟨"hash", by decide⟩, span, 360⟩
+
+theorem private_key : checkAlternatives[360]? = some (.private_name, "hash") := by
+  have size : Full.checkAlternatives.length = 352 := by
+    rw [Full.checkAlternatives, List.length_map, Full.checkAlternatives_size]
+  rw [checkAlternatives, List.getElem?_append_right (by rw [size]; decide), size]
+  rfl
+
 def atVisit (e : Full.CheckEnv) (v : Full.Visit) : List Full.SyntaxIssue :=
   flow.filterMap (Full.SyntaxCheck.issue e v) ++
     (Full.SyntaxCheck.issue e (labelVisit v) (Full.JumpCheck.duplicate, 11)).toList ++
     (Full.SyntaxCheck.issue e v (strictParameter, 0)).toList ++
     strictIssues e v ++
     privateNames.filterMap (Full.SyntaxCheck.issue e v) ++
+    (privateScope e.src v).toList ++
     (ModuleSyntax.atVisit v).toList
 
 def candidates (e : Full.CheckEnv) (root : Full.Node) : List Full.SyntaxIssue :=

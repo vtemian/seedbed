@@ -1,4 +1,5 @@
 use super::{FileKind, SourceFile, SourceType, module_syntax, parse_source_file};
+use crate::check::class_private::scope;
 use crate::check::directives::strict_parameter;
 use crate::check::flow::{check_control_flow, check_switch, check_throw};
 use crate::check::jump::duplicate_in_scope;
@@ -12,6 +13,8 @@ use crate::parser::full::check_stack::{
 use crate::parser::full::check_view::{Header, header, next};
 use crate::parser::full::checked::{self as shared, record};
 use crate::parser::full::{StageError, source_file};
+
+pub const PRIVATE_SCOPE: usize = 360;
 
 pub enum Error {
     File(StageError),
@@ -102,6 +105,8 @@ impl View for Suite<'_> {
         let syntax = earlier(syntax, names);
         let private = private_names(self.src, file, node, &info, path);
         let syntax = earlier(syntax, private);
+        let binding = scope::violation(self.src, file, &info, path);
+        let syntax = record(syntax, PRIVATE_SCOPE, binding);
         let declaration = module_syntax::issue(file, node, &info);
         Progress {
             best: earlier(progress.best, earlier(syntax, declaration)),
@@ -307,6 +312,49 @@ mod tests {
             };
             assert_eq!(hit.priority, 40);
             assert_eq!((hit.span.start, hit.span.stop), (2, 4));
+        }
+    }
+
+    #[test]
+    fn private_access_requires_a_visible_declaration_and_a_valid_base() {
+        for (src, start, stop) in [
+            ("class C{m(){return this.#π}}", 24, 27),
+            ("class C{m(o){return #x in o}}", 20, 22),
+            ("class C{#x;m(){return this?.#y}}", 28, 30),
+            ("class C extends o.#x {#x}", 18, 20),
+            ("class C{m(){class D{#x}return this.#x}}", 35, 37),
+            ("class C{#x;m(){return super.#x}}", 28, 30),
+            ("class C{#x;m(o){for(#x in o);}}", 20, 22),
+            ("class C{m(){return this.#x}}break;", 24, 26),
+        ] {
+            for kind in [Js, Jsx, Cjs, Mjs] {
+                assert_eq!(violation(src, kind), (360, start, stop), "{src}");
+            }
+        }
+        let src = b"class C{m(){return this.#x}}";
+        for kind in [full::FileKind::Ts, full::FileKind::Tsx] {
+            assert!(full::checked::read(src, kind, 128, 128).is_ok());
+        }
+    }
+
+    #[test]
+    fn private_names_in_scope_include_later_members_and_enclosing_classes() {
+        for src in [
+            "class C{static{this.#x}static #x}",
+            "class C{[o.#x](){} #x}",
+            "class C{m(){return this.#\\u0078} #x(){}}",
+            "class C{get #x(){}m(){return super.x.#x}}",
+            "class C{set #x(v){}m(o){return #x in o}}",
+            "class C{#x;m(o){return function(){return o.#x}}}",
+            "class C{#x;m(o){return class {m(){return #x in o}}}}",
+            "class C{#x;m(o){return class extends o.#x {}}}",
+        ] {
+            for kind in [Js, Jsx, Cjs, Mjs] {
+                assert!(
+                    read(src.as_bytes(), kind, Script, 128, 128).is_ok(),
+                    "{src}"
+                );
+            }
         }
     }
 
