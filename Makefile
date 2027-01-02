@@ -38,7 +38,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 .PHONY: rust-evidence rust-coverage rust-initial rust-limits rust-words rust-generate
 .PHONY: css-generate translate-css verify-css verify-css-translation css-tools css-tokens css-trees css-bench-build css-bench
 .PHONY: php-inventory php-reference php-comments php-names php-keywords php-generate php-grammar
-.PHONY: php-lookahead php-punct
+.PHONY: php-lookahead php-punct php-casts
 .PHONY: translate-php verify-php verify-php-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-file-kinds ts-tree-probes ts-ast ts-checks ts-limits tokens ast rules verify
@@ -114,6 +114,13 @@ php-punct: tools
 		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/punctuation.php | \
 		cargo run --quiet --locked -p seedbed_php --example php_punct | \
 		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Punctuation.lean)' _ "$(PHP_CLI)"
+
+php-casts: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.PHP.Full.Casts
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -o pipefail -c \
+		'"$$1" -n -dshort_open_tag=0 -ddisplay_errors=stderr tools/php/casts.php | \
+		cargo run --quiet --locked -p seedbed_php --example php_punct -- --casts | \
+		(cd lean && lake env lean -DwarningAsError=true --run ../tools/php/Casts.lean)' _ "$(PHP_CLI)"
 
 php-generate:
 	$(PYTHON) tools/php/grammar.py --write

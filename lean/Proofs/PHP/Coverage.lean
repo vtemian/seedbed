@@ -1,3 +1,4 @@
+import Proofs.PHP.Casts
 import Proofs.PHP.Comments
 import Proofs.PHP.Embedding
 import Proofs.PHP.Keyword
@@ -8,12 +9,22 @@ import Proofs.PHP.Punctuation
 import Proofs.PHP.ReadWord
 import Proofs.PHP.Visibility
 import Proofs.PHP.Words
+import Spec.PHP.Full.Casts
 import Spec.PHP.Full.Examples
 import Spec.PHP.Full.Gap
 import Spec.PHP.Full.Longest
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_php
+
+theorem coverage.form : ∀ text : Slice U8,
+    cast.form text ⦃ r => r.map cast.specForm = Spec.PHP.Full.Cast.lookup (specSource text) ⦄ :=
+  @cast.form_spec
+
+theorem coverage.read_cast : ∀ (src : Slice U8) (pos : Usize),
+    cast.read_cast src pos ⦃ r =>
+      r.map cast.specCast = Spec.PHP.Full.Cast.read ((specSource src).drop pos.val) pos.val ⦄ :=
+  @cast.read_cast_spec
 
 theorem coverage.initial : lookahead.initial ⦃ r => lookahead.specStates r = Spec.PHP.Full.Gap.initial ⦄ :=
   @lookahead.initial_spec
@@ -216,6 +227,10 @@ theorem coverage.whitespace_end : ∀ (src : Slice U8) (pos : Usize),
     whitespace.whitespace_end src pos ⦃ r => r.val = Spec.PHP.whitespaceEnd (specSource src) pos.val ⦄ :=
   @whitespace.whitespace_end_spec
 
+theorem coverage.blanks_end : ∀ (src : Slice U8) (pos : Usize),
+    whitespace.blanks_end src pos ⦃ r => r.val = Spec.PHP.blanksEnd (specSource src) pos.val ⦄ :=
+  @whitespace.blanks_end_spec
+
 theorem coverage.boundary : ∀ (src : Slice U8) (pos : Usize),
     initial.boundary src pos ⦃ r => r = Spec.PHP.Initial.boundary ((specSource src).drop pos.val) ⦄ :=
   @initial.boundary_spec
@@ -322,6 +337,8 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
   for (fn, witness, origin) in [
+      (``cast.form, ``coverage.form, `Proofs.PHP.Casts),
+      (``cast.read_cast, ``coverage.read_cast, `Proofs.PHP.Casts),
       (``lookahead.initial, ``coverage.initial, `Proofs.PHP.Lookahead),
       (``lookahead.live, ``coverage.live, `Proofs.PHP.Lookahead),
       (``lookahead.advance, ``coverage.advance, `Proofs.PHP.Lookahead),
@@ -366,6 +383,7 @@ run_cmd do
       (``tags.html_end, ``coverage.html_end, `Proofs.PHP.Html),
       (``whitespace.space, ``coverage.space, `Proofs.PHP.Whitespace),
       (``whitespace.whitespace_end, ``coverage.whitespace_end, `Proofs.PHP.Whitespace),
+      (``whitespace.blanks_end, ``coverage.blanks_end, `Proofs.PHP.Whitespace),
       (``initial.boundary, ``coverage.boundary, `Proofs.PHP.Echo),
       (``initial.letter, ``coverage.letter, `Proofs.PHP.Echo),
       (``initial.echo_word, ``coverage.echo_word, `Proofs.PHP.Echo),
@@ -398,6 +416,7 @@ run_cmd do
       ``label.variable_end_progress, ``comment.read_comment_progress,
       ``tags.closing_width_progress, ``tags.opening_progress, ``tags.html_end_progress,
       ``tags.html_end_span, ``Spec.PHP.HtmlSpan.unique, ``whitespace.whitespace_end_longest,
+      ``Spec.PHP.blanksEnd_longest, ``Spec.PHP.blanksEnd_bound,
       ``whitespace.whitespace_end_progress, ``initial.echo_keyword_span, ``initial.next_outside_progress,
       ``initial.next_outside_eof, ``Spec.PHP.Initial.inside_bounds, ``Spec.PHP.Initial.parse_iff,
       ``Spec.PHP.Initial.error_excludes, ``Spec.PHP.Initial.derives_unique, ``Spec.PHP.Initial.decode_iff,
@@ -434,6 +453,10 @@ run_cmd do
       ``Spec.PHP.Full.Visibility.bounds, ``Spec.PHP.Full.Word.read_iff,
       ``Spec.PHP.Full.Word.finish_bounds, ``Spec.PHP.Full.Word.classify_bounds,
       ``Spec.PHP.Full.Word.progress, ``word.read_word_progress,
+      ``Spec.PHP.Full.Cast.inventory, ``Spec.PHP.Full.Cast.lookup_iff,
+      ``Spec.PHP.Full.Cast.letters, ``Spec.PHP.Full.Cast.read_iff,
+      ``Spec.PHP.Full.Cast.miss_iff, ``Spec.PHP.Full.Cast.bounds,
+      ``cast.table_valid, ``cast.read_cast_progress,
       ``Spec.PHP.Full.Punctuation.inventory, ``Spec.PHP.Full.Punctuation.lookup_iff,
       ``Spec.PHP.Full.Punctuation.Match.bounds, ``Spec.PHP.Full.Punctuation.atWidth_iff,
       ``Spec.PHP.Full.Punctuation.best_iff, ``Spec.PHP.Full.Punctuation.longest_iff,

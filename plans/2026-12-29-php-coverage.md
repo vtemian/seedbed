@@ -32,6 +32,8 @@
 | Contextual lookahead | [Suffixes of `yield`, `enum` and single ampersands](../lean/Spec/PHP/Full/Lookahead.lean) | `after_yield`, `after_enum`, `after_ampersand` | Rightmost qualifying start, misses, early exit, termination, token end bounds and [unique longest match](../lean/Spec/PHP/Full/Longest.lean) | 4,704 raw and 1,121 successful parse probes |
 | Words and property names | [Maximal name or first property label](../lean/Spec/PHP/Full/Words.lean) | `read_word` | [Kind, end, misses and progress for both modes at every offset](../lean/Proofs/PHP/ReadWord.lean) | Contextual endings, qualified keywords, incomplete segments and all keyword capitalizations after both property operators |
 | Script punctuation | [Fixed spellings and single ampersand resolution](../lean/Spec/PHP/Full/Punctuation.lean) | [Reader](../crates/seedbed_php/src/punctuation.rs) | [Table contents, longest spelling, misses and progress](../lean/Proofs/PHP/Punctuation.lean) | 8,793 punctuation probes, 450 competitors and 63 parsed fixture spans |
+| Spaces and tabs | Longest run excluding line breaks | `blanks_end` | [Exact end at every offset, termination, longest prefix and bound](../lean/Proofs/PHP/Whitespace.lean) | All 65,536 pairs, EOF and maximum offset |
+| Script casts | [13 spellings, token kind, end and diagnostic category](../lean/Spec/PHP/Full/Casts.lean) | `read_cast` | [Exact table and result at every offset](../lean/Proofs/PHP/Casts.lean), match in both directions, misses, minimum width and end bound | 7,984 PHP probes and four void cast contexts |
 | Full scanner, disambiguation, parser and checks | Open | Open | Open | Open |
 
 The [Zend inventory](../crates/seedbed_php/grammar/README.md) records all 635
@@ -196,6 +198,44 @@ across ten groups. PHP preserved the token arrays for the 263,367
 accepted inputs. Job `php-aebc56-ctxneg` caught a duplicate replacing
 a nullsafe property case and a one-byte error in an absolute name end.
 
+`make php-casts PHP_CLI=/path/to/php` checks all capitalizations with
+and without surrounding spaces and tabs. It also inserts every byte on
+either side of each lowercase name. Lean checks the ordered source bytes,
+first kind, exclusive end, acceptance and cast diagnostics. In Spark job
+`php-aebc56-cast02`, 1,393 of 7,984 probes began with a cast. The rest
+began with a separate opening parenthesis. PHP preserved the raw arrays
+on all 1,344 parse successes. Job `php-aebc56-castneg` caught a wrong
+kind, end, diagnostic category and warning, a duplicate, truncation and
+extra input.
+
+The parser sees nested casts even when the first token is a parenthesis.
+The probes checked the exact PHP message for 38 removed `(real)` casts
+and 792 deprecation warnings for noncanonical aliases. They checked only
+the exception class for the other 6,602 parse errors. PHP parses `(unset)`
+but rejects it later in `zend_compile_cast`. The comparison stops before
+compilation. Four separate PHP probes distinguish `(void)` in a `for`
+initializer, update or nonfinal condition from its use as the final
+condition or an echo operand. These context rules need full parser proofs.
+
+Rust reads only spaces and tabs around the cast name. It selects a slot
+by adding the first byte to five times the length, modulo 32. ASCII case
+folding leaves the slot unchanged. Each occupied slot holds a seven-byte
+array and an explicit width. The proof checks that all widths fit, that
+every entry belongs to the specification and that every specified form
+occupies its slot. Comparing the complete spelling rejects collisions.
+The reader reports the raw token even for `(real)` and `(unset)`. The
+caller must handle the diagnostic category at the appropriate stage.
+Spark job `php-aebc56-castprep` checked both offsets for all 7,984 probes
+in release Rust, including the category for all 1,393 hits.
+
+The permanent comparison runs `read_cast` on the original input and
+the suffix after the opening tag. Rust checks the raw token at both
+offsets, including fallback to a single parenthesis. It forwards the
+category to Lean. Job `php-aebc56-castd01` matched all 7,984 rows. Job
+`php-aebc56-castdneg` caught all seven earlier mutations and a changed
+category for `(unset)` with its raw token and span preserved. Only PHP
+parses these programs. Lean predicts the outcome for the probe format.
+
 `make php-punct PHP_CLI=/path/to/php` probes the 26 one-byte spellings,
 the attribute prefix and each two-byte prefix of a three-byte operator.
 Each stem ends at EOF or precedes each of the 256 bytes. Two-byte stems
@@ -213,9 +253,9 @@ headers from `<<`. The comparison executable uses the source bytes to
 choose the longer token. Lean checks the raw PHP result and parse flag
 alongside the shorter token returned by the fixed vocabulary. The cases
 include a newline inside a cast, a longer name, three forms of quoting,
-an invalid label, a truncated header and mismatched quotes. These
-competition checks live in the driver. Production cast and heredoc
-scanning and the full dispatch proof remain open.
+an invalid label, a truncated header and mismatched quotes. The driver
+uses the production cast reader. Production heredoc scanning and the
+full dispatch proof remain open.
 
 The [fixture](../crates/seedbed_php/resources/punctuation.php) parses
 with identical raw and `TOKEN_PARSE` arrays. PHP emits the first span of
@@ -552,6 +592,24 @@ warmup. In forward order the median was 2.121 ms at `425e91be` and 1.263 ms
 at `a4099acc`. In reverse order it was 1.325 ms at `a4099acc` and 1.204 ms
 at `425e91be`. Peak process RSS ranged from 12,504 to 12,516 KiB. The
 timings do not show a consistent change.
+
+## Cast measurement
+
+Spark jobs `php-aebc56-castprep` and `php-aebc56-castbench` used the Rust
+sources in `8b9cd5b3`, rustc 1.96.0, optimization level 3, fat LTO and a
+single codegen unit. Timing ran single-threaded in the exclusive lane on
+shared Linux ARM64 without CPU affinity. After a warmup, the median of
+nine samples was 11.83 ns per call on all 7,984 probes repeated 128 times
+per sample. For the 1,393 hits repeated 512 times it was 8.18 ns per call.
+The process peaked at 2,628 KiB including the input sets. Calls use a
+known starting offset. These numbers exclude finding cast positions.
+
+The initial scanner still uses its own rules. With the same 1,040,000-byte
+mixed input and method as the punctuation comparison, both builds returned
+640,001 tokens. The median was 2.130 ms at `8ce82356` then 2.097 ms at
+`8b9cd5b3`. Reversing the order gave 0.971 ms then 2.133 ms. Peak process
+RSS ranged from 12,500 to 12,516 KiB. The two runs of the new binary
+varied too much to attribute a speed change to this work.
 
 ## Reference inputs
 
