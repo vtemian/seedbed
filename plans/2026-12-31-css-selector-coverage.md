@@ -91,14 +91,17 @@ Checking a function's form leaves validation of its arguments to the
 enclosing grammar.
 
 Pass `read_pseudo` the identifier or function token following the colons.
+Set `double` to `false` for one colon and `true` for two. For example,
+`:before` and `::before` use the same identifier with different flags.
 The WebKit compatibility rule accepts a double-colon identifier beginning
 with decoded `-webkit-`, irrespective of the length of the suffix. It
 does not extend to functions. A single-colon `:-webkit-autofill` uses
 the fixed alias. Function names exclude the opening parenthesis during
 lookup. Every error keeps the original token including that parenthesis.
-The caller supplies the subject and the real-only and inside-`:has()`
-flags. The latter rejects another `:has()` even through nested functions
-when the caller propagates the flag.
+The caller supplies the subject and two independent flags. Inside
+`:has()`, set both `real_only` to exclude pseudo-elements and
+`inside_has` to reject another `:has()`. Propagate both flags through
+nested functions.
 
 ## Open
 
