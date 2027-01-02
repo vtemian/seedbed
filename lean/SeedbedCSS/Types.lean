@@ -147,6 +147,32 @@ structure parser.CssBuild where
   depth : Std.Usize
   rows : alloc.vec.Vec row.Row
 
+/-- [seedbed_css::selectors::n_term::CssNTerm]
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 5:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.n_term.CssNTerm where
+| Plain : selectors.n_term.CssNTerm
+| Dash : selectors.n_term.CssNTerm
+| DashDigits : selectors.n_term.CssNTerm
+
+/-- [seedbed_css::selectors::anb_token::CssAnbToken]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 9:0-21:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.anb_token.CssAnbToken where
+| Skip : selectors.anb_token.CssAnbToken
+| Space : selectors.anb_token.CssAnbToken
+| Plus : selectors.anb_token.CssAnbToken
+| Minus : selectors.anb_token.CssAnbToken
+| Unsigned : selectors.anb_token.CssAnbToken
+| Signed : selectors.anb_token.CssAnbToken
+| Parity : selectors.anb_token.CssAnbToken
+| Filter : selectors.anb_token.CssAnbToken
+| Bare : selectors.n_term.CssNTerm → selectors.anb_token.CssAnbToken
+| Scaled : selectors.n_term.CssNTerm → selectors.anb_token.CssAnbToken
+| Other : selectors.anb_token.CssAnbToken
+
 /-- [seedbed_css::selectors::argument::CssArgument]
     Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 6:0-13:1
     Visibility: public -/
@@ -259,15 +285,6 @@ inductive selectors.position.Atom where
 | Function : selectors.position.Atom
 | Combinator : selectors.position.Atom
 | Other : selectors.position.Atom
-
-/-- [seedbed_css::selectors::n_term::CssNTerm]
-    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 5:0-9:1
-    Visibility: public -/
-@[discriminant isize]
-inductive selectors.n_term.CssNTerm where
-| Plain : selectors.n_term.CssNTerm
-| Dash : selectors.n_term.CssNTerm
-| DashDigits : selectors.n_term.CssNTerm
 
 /-- [seedbed_css::selectors::pseudos::CssPseudo]
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1

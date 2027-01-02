@@ -2715,6 +2715,361 @@ def run.CssRun.Insts.CoreMarkerCopy : core.marker.Copy run.CssRun := {
   cloneInst := run.CssRun.Insts.CoreCloneClone
 }
 
+/-- [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}::clone]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14
+    Visibility: public -/
+def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+  (self : selectors.anb_token.CssAnbToken) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::clone::Clone for seedbed_css::selectors::anb_token::CssAnbToken}]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:9-8:14 -/
+@[reducible]
+def selectors.anb_token.CssAnbToken.Insts.CoreCloneClone : core.clone.Clone
+  selectors.anb_token.CssAnbToken := {
+  clone := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_css::selectors::anb_token::{impl core::marker::Copy for seedbed_css::selectors::anb_token::CssAnbToken}]
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 8:16-8:20 -/
+@[reducible]
+def selectors.anb_token.CssAnbToken.Insts.CoreMarkerCopy : core.marker.Copy
+  selectors.anb_token.CssAnbToken := {
+  cloneInst := selectors.anb_token.CssAnbToken.Insts.CoreCloneClone
+}
+
+/-- [seedbed_css::selectors::n_term::digit_tail]: loop 0:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 12:4-19:1 -/
+@[rust_loop]
+def selectors.n_term.digit_tail_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  if pos < stop
+  then
+    let o ← run.run_point source pos run.CssRun.Name
+    match o with
+    | none => ok false
+    | some s =>
+      let b ← run.digit s.value
+      if b
+      then selectors.n_term.digit_tail_loop source s.next stop
+      else ok false
+  else ok (pos = stop)
+partial_fixpoint
+
+/-- [seedbed_css::selectors::n_term::digit_tail]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 11:0-19:1 -/
+@[reducible]
+def selectors.n_term.digit_tail
+  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  selectors.n_term.digit_tail_loop source pos stop
+
+/-- [seedbed_css::selectors::n_term::n_term]:
+    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 22:0-31:1
+    Visibility: public -/
+def selectors.n_term.n_term
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result (Option selectors.n_term.CssNTerm)
+  := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 110#u8 ]))
+  let b ← spelling.name_matches source start stop s
+  if b
+  then ok (some selectors.n_term.CssNTerm.Plain)
+  else
+    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 110#u8, 45#u8 ]))
+    let o ← spelling.name_prefix_end source start stop s1
+    match o with
+    | none => ok none
+    | some i =>
+      if i = stop
+      then ok (some selectors.n_term.CssNTerm.Dash)
+      else
+        let b1 ← selectors.n_term.digit_tail source i stop
+        if b1
+        then ok (some selectors.n_term.CssNTerm.DashDigits)
+        else ok none
+
+/-- [seedbed_css::selectors::anb_token::term]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 23:0-29:1 -/
+def selectors.anb_token.term
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) (bare : Bool)
+  :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let o ← selectors.n_term.n_term source start stop
+  match o with
+  | none => ok selectors.anb_token.CssAnbToken.Other
+  | some n =>
+    if bare
+    then ok (selectors.anb_token.CssAnbToken.Bare n)
+    else ok (selectors.anb_token.CssAnbToken.Scaled n)
+
+/-- [seedbed_css::selectors::anb_token::name]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 31:0-42:1 -/
+def selectors.anb_token.name
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 111#u8, 100#u8, 100#u8 ]))
+  let b ← spelling.name_matches source start stop s
+  if b
+  then ok selectors.anb_token.CssAnbToken.Parity
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 101#u8, 118#u8, 101#u8, 110#u8 ]))
+    let b1 ← spelling.name_matches source start stop s1
+    if b1
+    then ok selectors.anb_token.CssAnbToken.Parity
+    else
+      let s2 ← lift (Array.to_slice (Array.make 2#usize [ 111#u8, 102#u8 ]))
+      let b2 ← spelling.name_matches source start stop s2
+      if b2
+      then ok selectors.anb_token.CssAnbToken.Filter
+      else
+        let s3 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+        let o ← spelling.name_prefix_end source start stop s3
+        match o with
+        | none => selectors.anb_token.term source start stop true
+        | some i => selectors.anb_token.term source i stop false
+
+/-- [seedbed_css::selectors::anb_token::number]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 44:0-61:1 -/
+def selectors.anb_token.number
+  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (dimension : Bool) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let digits ← number.after_sign source start
+  let «end» ← run.run_end source digits run.CssRun.Digits
+  if «end» <= digits
+  then ok selectors.anb_token.CssAnbToken.Other
+  else
+    if dimension
+    then selectors.anb_token.term source «end» stop false
+    else
+      if «end» != stop
+      then ok selectors.anb_token.CssAnbToken.Other
+      else
+        if digits = start
+        then ok selectors.anb_token.CssAnbToken.Unsigned
+        else ok selectors.anb_token.CssAnbToken.Signed
+
+/-- [seedbed_css::selectors::anb_token::anb_token]:
+    Source: 'crates/seedbed_css/src/selectors/anb_token.rs', lines 64:0-85:1
+    Visibility: public -/
+def selectors.anb_token.anb_token
+  (source : Slice Std.U8) (t : token.Token) :
+  Result selectors.anb_token.CssAnbToken
+  := do
+  let (ck, b) ←
+    match t.kind with
+    | token.CssKind.Bom => ok (token.CssKind.Bom, true)
+    | token.CssKind.Whitespace => ok (token.CssKind.Whitespace, false)
+    | token.CssKind.Comment => ok (token.CssKind.Comment, true)
+    | token.CssKind.Ident => ok (token.CssKind.Ident, false)
+    | token.CssKind.Function => ok (token.CssKind.Function, false)
+    | token.CssKind.AtKeyword => ok (token.CssKind.AtKeyword, false)
+    | token.CssKind.Hash => ok (token.CssKind.Hash, false)
+    | token.CssKind.IdHash => ok (token.CssKind.IdHash, false)
+    | token.CssKind.String => ok (token.CssKind.String, false)
+    | token.CssKind.BadString => ok (token.CssKind.BadString, false)
+    | token.CssKind.Url => ok (token.CssKind.Url, false)
+    | token.CssKind.BadUrl => ok (token.CssKind.BadUrl, false)
+    | token.CssKind.Delim => ok (token.CssKind.Delim, false)
+    | token.CssKind.Number => ok (token.CssKind.Number, false)
+    | token.CssKind.Percentage => ok (token.CssKind.Percentage, false)
+    | token.CssKind.Dimension => ok (token.CssKind.Dimension, false)
+    | token.CssKind.Cdo => ok (token.CssKind.Cdo, false)
+    | token.CssKind.Cdc => ok (token.CssKind.Cdc, false)
+    | token.CssKind.Colon => ok (token.CssKind.Colon, false)
+    | token.CssKind.Semicolon => ok (token.CssKind.Semicolon, false)
+    | token.CssKind.Comma => ok (token.CssKind.Comma, false)
+    | token.CssKind.OpenParen => ok (token.CssKind.OpenParen, false)
+    | token.CssKind.CloseParen => ok (token.CssKind.CloseParen, false)
+    | token.CssKind.OpenBracket => ok (token.CssKind.OpenBracket, false)
+    | token.CssKind.CloseBracket => ok (token.CssKind.CloseBracket, false)
+    | token.CssKind.OpenBrace => ok (token.CssKind.OpenBrace, false)
+    | token.CssKind.CloseBrace => ok (token.CssKind.CloseBrace, false)
+    | token.CssKind.Eof => ok (token.CssKind.Eof, false)
+  if b
+  then ok selectors.anb_token.CssAnbToken.Skip
+  else
+    let b1 ←
+      match ck with
+      | token.CssKind.Bom => ok false
+      | token.CssKind.Whitespace => ok true
+      | token.CssKind.Comment => ok false
+      | token.CssKind.Ident => ok false
+      | token.CssKind.Function => ok false
+      | token.CssKind.AtKeyword => ok false
+      | token.CssKind.Hash => ok false
+      | token.CssKind.IdHash => ok false
+      | token.CssKind.String => ok false
+      | token.CssKind.BadString => ok false
+      | token.CssKind.Url => ok false
+      | token.CssKind.BadUrl => ok false
+      | token.CssKind.Delim => ok false
+      | token.CssKind.Number => ok false
+      | token.CssKind.Percentage => ok false
+      | token.CssKind.Dimension => ok false
+      | token.CssKind.Cdo => ok false
+      | token.CssKind.Cdc => ok false
+      | token.CssKind.Colon => ok false
+      | token.CssKind.Semicolon => ok false
+      | token.CssKind.Comma => ok false
+      | token.CssKind.OpenParen => ok false
+      | token.CssKind.CloseParen => ok false
+      | token.CssKind.OpenBracket => ok false
+      | token.CssKind.CloseBracket => ok false
+      | token.CssKind.OpenBrace => ok false
+      | token.CssKind.CloseBrace => ok false
+      | token.CssKind.Eof => ok false
+    if b1
+    then ok selectors.anb_token.CssAnbToken.Space
+    else
+      let b2 ←
+        match ck with
+        | token.CssKind.Bom => ok false
+        | token.CssKind.Whitespace => ok false
+        | token.CssKind.Comment => ok false
+        | token.CssKind.Ident => ok true
+        | token.CssKind.Function => ok false
+        | token.CssKind.AtKeyword => ok false
+        | token.CssKind.Hash => ok false
+        | token.CssKind.IdHash => ok false
+        | token.CssKind.String => ok false
+        | token.CssKind.BadString => ok false
+        | token.CssKind.Url => ok false
+        | token.CssKind.BadUrl => ok false
+        | token.CssKind.Delim => ok false
+        | token.CssKind.Number => ok false
+        | token.CssKind.Percentage => ok false
+        | token.CssKind.Dimension => ok false
+        | token.CssKind.Cdo => ok false
+        | token.CssKind.Cdc => ok false
+        | token.CssKind.Colon => ok false
+        | token.CssKind.Semicolon => ok false
+        | token.CssKind.Comma => ok false
+        | token.CssKind.OpenParen => ok false
+        | token.CssKind.CloseParen => ok false
+        | token.CssKind.OpenBracket => ok false
+        | token.CssKind.CloseBracket => ok false
+        | token.CssKind.OpenBrace => ok false
+        | token.CssKind.CloseBrace => ok false
+        | token.CssKind.Eof => ok false
+      if b2
+      then selectors.anb_token.name source t.start t.stop
+      else
+        let b3 ←
+          match ck with
+          | token.CssKind.Bom => ok false
+          | token.CssKind.Whitespace => ok false
+          | token.CssKind.Comment => ok false
+          | token.CssKind.Ident => ok false
+          | token.CssKind.Function => ok false
+          | token.CssKind.AtKeyword => ok false
+          | token.CssKind.Hash => ok false
+          | token.CssKind.IdHash => ok false
+          | token.CssKind.String => ok false
+          | token.CssKind.BadString => ok false
+          | token.CssKind.Url => ok false
+          | token.CssKind.BadUrl => ok false
+          | token.CssKind.Delim => ok false
+          | token.CssKind.Number => ok true
+          | token.CssKind.Percentage => ok false
+          | token.CssKind.Dimension => ok true
+          | token.CssKind.Cdo => ok false
+          | token.CssKind.Cdc => ok false
+          | token.CssKind.Colon => ok false
+          | token.CssKind.Semicolon => ok false
+          | token.CssKind.Comma => ok false
+          | token.CssKind.OpenParen => ok false
+          | token.CssKind.CloseParen => ok false
+          | token.CssKind.OpenBracket => ok false
+          | token.CssKind.CloseBracket => ok false
+          | token.CssKind.OpenBrace => ok false
+          | token.CssKind.CloseBrace => ok false
+          | token.CssKind.Eof => ok false
+        if b3
+        then
+          let b4 ←
+            match ck with
+            | token.CssKind.Bom => ok false
+            | token.CssKind.Whitespace => ok false
+            | token.CssKind.Comment => ok false
+            | token.CssKind.Ident => ok false
+            | token.CssKind.Function => ok false
+            | token.CssKind.AtKeyword => ok false
+            | token.CssKind.Hash => ok false
+            | token.CssKind.IdHash => ok false
+            | token.CssKind.String => ok false
+            | token.CssKind.BadString => ok false
+            | token.CssKind.Url => ok false
+            | token.CssKind.BadUrl => ok false
+            | token.CssKind.Delim => ok false
+            | token.CssKind.Number => ok false
+            | token.CssKind.Percentage => ok false
+            | token.CssKind.Dimension => ok true
+            | token.CssKind.Cdo => ok false
+            | token.CssKind.Cdc => ok false
+            | token.CssKind.Colon => ok false
+            | token.CssKind.Semicolon => ok false
+            | token.CssKind.Comma => ok false
+            | token.CssKind.OpenParen => ok false
+            | token.CssKind.CloseParen => ok false
+            | token.CssKind.OpenBracket => ok false
+            | token.CssKind.CloseBracket => ok false
+            | token.CssKind.OpenBrace => ok false
+            | token.CssKind.CloseBrace => ok false
+            | token.CssKind.Eof => ok false
+          selectors.anb_token.number source t.start t.stop b4
+        else
+          let b4 ←
+            match ck with
+            | token.CssKind.Bom => ok false
+            | token.CssKind.Whitespace => ok false
+            | token.CssKind.Comment => ok false
+            | token.CssKind.Ident => ok false
+            | token.CssKind.Function => ok false
+            | token.CssKind.AtKeyword => ok false
+            | token.CssKind.Hash => ok false
+            | token.CssKind.IdHash => ok false
+            | token.CssKind.String => ok false
+            | token.CssKind.BadString => ok false
+            | token.CssKind.Url => ok false
+            | token.CssKind.BadUrl => ok false
+            | token.CssKind.Delim => ok true
+            | token.CssKind.Number => ok false
+            | token.CssKind.Percentage => ok false
+            | token.CssKind.Dimension => ok false
+            | token.CssKind.Cdo => ok false
+            | token.CssKind.Cdc => ok false
+            | token.CssKind.Colon => ok false
+            | token.CssKind.Semicolon => ok false
+            | token.CssKind.Comma => ok false
+            | token.CssKind.OpenParen => ok false
+            | token.CssKind.CloseParen => ok false
+            | token.CssKind.OpenBracket => ok false
+            | token.CssKind.CloseBracket => ok false
+            | token.CssKind.OpenBrace => ok false
+            | token.CssKind.CloseBrace => ok false
+            | token.CssKind.Eof => ok false
+          if b4
+          then
+            let s ← identifier.peek source t.start
+            match s.value with
+            | 43#uscalar => ok selectors.anb_token.CssAnbToken.Plus
+            | 45#uscalar => ok selectors.anb_token.CssAnbToken.Minus
+            | _ => ok selectors.anb_token.CssAnbToken.Other
+          else ok selectors.anb_token.CssAnbToken.Other
+
 /-- [seedbed_css::selectors::argument::{impl core::clone::Clone for seedbed_css::selectors::argument::CssArgument}::clone]:
     Source: 'crates/seedbed_css/src/selectors/argument.rs', lines 5:9-5:14
     Visibility: public -/
@@ -4301,60 +4656,6 @@ impl_def selectors.n_term.CssNTerm.Insts.CoreCmpEq : core.cmp.Eq
     selectors.n_term.CssNTerm.Insts.CoreCmpEq
 }
 
-/-- [seedbed_css::selectors::n_term::digit_tail]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 12:4-19:1 -/
-@[rust_loop]
-def selectors.n_term.digit_tail_loop
-  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
-  Result Bool
-  := do
-  if pos < stop
-  then
-    let o ← run.run_point source pos run.CssRun.Name
-    match o with
-    | none => ok false
-    | some s =>
-      let b ← run.digit s.value
-      if b
-      then selectors.n_term.digit_tail_loop source s.next stop
-      else ok false
-  else ok (pos = stop)
-partial_fixpoint
-
-/-- [seedbed_css::selectors::n_term::digit_tail]:
-    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 11:0-19:1 -/
-@[reducible]
-def selectors.n_term.digit_tail
-  (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
-  Result Bool
-  := do
-  selectors.n_term.digit_tail_loop source pos stop
-
-/-- [seedbed_css::selectors::n_term::n_term]:
-    Source: 'crates/seedbed_css/src/selectors/n_term.rs', lines 22:0-31:1
-    Visibility: public -/
-def selectors.n_term.n_term
-  (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
-  Result (Option selectors.n_term.CssNTerm)
-  := do
-  let s ← lift (Array.to_slice (Array.make 1#usize [ 110#u8 ]))
-  let b ← spelling.name_matches source start stop s
-  if b
-  then ok (some selectors.n_term.CssNTerm.Plain)
-  else
-    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 110#u8, 45#u8 ]))
-    let o ← spelling.name_prefix_end source start stop s1
-    match o with
-    | none => ok none
-    | some i =>
-      if i = stop
-      then ok (some selectors.n_term.CssNTerm.Dash)
-      else
-        let b1 ← selectors.n_term.digit_tail source i stop
-        if b1
-        then ok (some selectors.n_term.CssNTerm.DashDigits)
-        else ok none
-
 /-- [seedbed_css::selectors::position::{impl core::clone::Clone for seedbed_css::selectors::position::CssPosition}::clone]:
     Source: 'crates/seedbed_css/src/selectors/position.rs', lines 6:9-6:14
     Visibility: public -/
@@ -4596,7 +4897,7 @@ def selectors.read.CssPseudoContext.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_css::selectors::lookup]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 57:4-70:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 59:4-72:1 -/
 @[rust_loop]
 def selectors.lookup_loop
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128)
@@ -4622,7 +4923,7 @@ def selectors.lookup_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::lookup]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 54:0-70:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 56:0-72:1 -/
 def selectors.lookup
   (table : Slice (Std.U128 × selectors.pseudos.CssPseudo)) (key : Std.U128) :
   Result (Option selectors.pseudos.CssPseudo)
@@ -4631,7 +4932,7 @@ def selectors.lookup
   selectors.lookup_loop table key 0#usize high
 
 /-- [seedbed_css::selectors::extend]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 28:0-37:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 30:0-39:1 -/
 def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
   if key = 0#u128
   then ok 0#u128
@@ -4655,7 +4956,7 @@ def selectors.extend (key : Std.U128) (c : Std.U32) : Result Std.U128 := do
         else ok 0#u128
 
 /-- [seedbed_css::selectors::name_key]: loop 0:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:4-52:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 43:4-54:1 -/
 @[rust_loop]
 def selectors.name_key_loop
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) (key : Std.U128)
@@ -4679,7 +4980,7 @@ def selectors.name_key_loop
 partial_fixpoint
 
 /-- [seedbed_css::selectors::name_key]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 39:0-52:1 -/
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 41:0-54:1 -/
 @[reducible]
 def selectors.name_key
   (source : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
@@ -4688,7 +4989,7 @@ def selectors.name_key
   selectors.name_key_loop source pos stop 1#u128
 
 /-- [seedbed_css::selectors::pseudo_role]:
-    Source: 'crates/seedbed_css/src/selectors.rs', lines 73:0-75:1
+    Source: 'crates/seedbed_css/src/selectors.rs', lines 75:0-77:1
     Visibility: public -/
 def selectors.pseudo_role
   (source : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :

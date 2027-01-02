@@ -17,6 +17,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | Pseudo token and context | `tokenRole`, `readPseudo` | `read_pseudo` | `read_pseudo_spec`, `readPseudo_nested`, `readPseudo_error` | Escaped names, WebKit compatibility, long suffixes, colon counts, nested `:has()` and diagnostic ranges |
 | Direction, language and highlight arguments | `reservedName`, `argumentStep`, `argumentComplete` | `argument_step`, `argument_complete` | `reservedName_iff`, `invalid_absorbs`, `argument_step_spec`, `argument_complete_spec` | Empty lists, commas, wildcards, strings, escaped identifiers and reserved names |
 | An+B name and unit | `nTerm`, `digitTail` | `n_term`, `digit_tail` | `digitTail_step`, `nTerm_eq`, `digit_tail_loop_spec`, `n_term_spec` | Escaped letters, hyphens and digits, 4,096 digits, non-ASCII digits, malformed bytes and truncated spans |
+| An+B tokens | `anbName`, `anbNumber`, `anbToken` | `anb_token` | `anb_token_spec` | Signs, integer flags, exponents, coefficients, escapes, parity, filter keywords and trivia |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -125,6 +126,13 @@ The three results distinguish `n`, `n-` and `n-` followed by one or more
 digits. Every other spelling returns `None`. Lean decodes the suffix to
 a list. Rust checks one decoded point at a time without allocating or
 converting the digits to a machine integer. Only ASCII digits count.
+
+`anb_token` classifies one token from the source. It reads a raw sign
+and digits to distinguish integer tokens from decimals and exponents.
+`Bare` covers the three identifier forms above. `Scaled` covers a leading
+minus in the identifier or an integer coefficient in a dimension.
+The distinction matters after a separate leading plus. A comment can
+intervene before a bare term. Whitespace there is an error.
 
 ## Open
 

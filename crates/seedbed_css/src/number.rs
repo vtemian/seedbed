@@ -1,7 +1,7 @@
 use crate::identifier::peek;
 use crate::{CssKind, CssRun, Token, run_end, starts_identifier};
 
-fn after_sign(source: &[u8], pos: usize) -> usize {
+pub(crate) fn after_sign(source: &[u8], pos: usize) -> usize {
     let s = peek(source, pos);
     if matches!(s.value, 43 | 45) {
         s.next
