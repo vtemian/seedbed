@@ -4,7 +4,7 @@ BIN := ../bazel-bin/rust
 PYTHON ?= python3
 ANTT_STD ?= ../../.tools/rattle/antt/lib
 
-.PHONY: build generated check boundaries conditions delimiters
+.PHONY: build generated check boundaries conditions delimiters modules
 
 build:
 	cd .. && $(BAZEL) build $(BAZEL_FLAGS) //rust:tokens //rust:tree
@@ -27,3 +27,6 @@ conditions:
 
 delimiters:
 	$(PYTHON) delimiters.py $(BIN)/tokens $(BIN)/tree "$(ANTT_STD)"
+
+modules:
+	$(PYTHON) modules.py $(BIN)/tokens $(BIN)/tree "$(ANTT_STD)"

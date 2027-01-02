@@ -50,7 +50,9 @@ struct Parser<'a> {
 }
 
 #[total]
-fn name(k: usize) -> bool {
+fn name(k: usize) -> bool
+    ensures { stream.NameDecision k result }
+{
     matches!(k, IDENT | RAW_IDENT)
 }
 
@@ -74,6 +76,7 @@ fn expected_close(k: usize) -> usize
 #[total]
 fn module_start(scope: usize, first: usize, next: usize) -> bool
     ensures { (result ≡ true) ↔ stream.ModuleStart scope first next }
+    ensures head { stream.HeadDecision scope first next result }
 {
     scope == 0 && (first == MOD_KW || first == UNSAFE_KW && next == MOD_KW)
 }

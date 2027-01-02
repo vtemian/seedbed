@@ -143,7 +143,7 @@ def compare(path, drivers, source, answer):
     tree, error = read_rows(drivers[1], path, 4)
     if answer is None:
         require(error is not None and error[0] != 6, ("expected syntax rejection", error))
-        return
+        return tokens
     require(error is None, ("unexpected rejection", error))
     require([t[1:] for t in tokens if t[0] > 6] == answer[0], "token spans")
     validate_tree(tree, size)
@@ -154,6 +154,7 @@ def compare(path, drivers, source, answer):
             items.append(tree[i][:3])
         i = tree[i][3] - 1
     require(items[::-1] == answer[1], (items[::-1], answer[1]))
+    return tokens
 
 
 def main():

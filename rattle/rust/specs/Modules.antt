@@ -1,0 +1,132 @@
+from std.Bool use Bool, false, true, false≢true, ◌&&◌, and-eq-true_iff
+from std.Logic use ◌↔◌
+from std.Path use refl, ◌≡◌
+
+pub data Input : Type 0 where
+    end : Input
+    inner outer visible unsafeKey modKey name semi other : Input → Input
+    braces : Input → Input → Input
+
+pub data Phase : Type 0 where
+    initial between attributed published marked introduced named : Phase
+
+pub data Boundary : Phase → Type 0 where
+    first : Boundary initial
+    following : Boundary between
+
+pub data Start : Phase → Type 0 where
+    bare : {p : Phase} → Boundary p → Start p
+    decorated : Start attributed
+
+pub data Safety : Phase → Type 0 where
+    privateHead : {p : Phase} → Start p → Safety p
+    publicHead : Safety published
+
+pub data Module : Phase → Type 0 where
+    normal : {p : Phase} → Safety p → Module p
+    unsafeHead : Module marked
+
+pub data Parse : Phase → Input → Type 0 where
+    stop : {p : Phase} → Boundary p → Parse p end
+    inside : {xs : Input} → Parse initial xs → Parse initial (inner xs)
+    outside : {p : Phase} {xs : Input} → Start p → Parse attributed xs → Parse p (outer xs)
+    visibility : {p : Phase} {xs : Input} → Start p → Parse published xs → Parse p (visible xs)
+    safety : {p : Phase} {xs : Input} → Safety p → Parse marked xs → Parse p (unsafeKey xs)
+    keyword : {p : Phase} {xs : Input} → Module p → Parse introduced xs → Parse p (modKey xs)
+    identifier : {xs : Input} → Parse named xs → Parse introduced (name xs)
+    unloaded : {xs : Input} → Parse between xs → Parse named (semi xs)
+    inlineBody : {body xs : Input} → Parse initial body → Parse between xs → Parse named (braces body xs)
+
+abbrev boundary : Phase → Bool
+boundary initial = true
+boundary between = true
+boundary _ = false
+
+abbrev start : Phase → Bool
+start attributed = true
+start p = boundary p
+
+abbrev beforeSafety : Phase → Bool
+beforeSafety published = true
+beforeSafety p = start p
+
+abbrev beforeMod : Phase → Bool
+beforeMod marked = true
+beforeMod p = beforeSafety p
+
+abbrev pub read : Input → Phase → Bool
+read end p = boundary p
+read (inner xs) initial = read xs initial
+read (outer xs) p = start p && read xs attributed
+read (visible xs) p = start p && read xs published
+read (unsafeKey xs) p = beforeSafety p && read xs marked
+read (modKey xs) p = beforeMod p && read xs introduced
+read (name xs) introduced = read xs named
+read (semi xs) named = read xs between
+read (braces body xs) named = read body initial && read xs between
+read _ _ = false
+
+boundary-ok : {p : Phase} → Boundary p → boundary p ≡ true
+boundary-ok first = refl
+boundary-ok following = refl
+
+start-ok : {p : Phase} → Start p → start p ≡ true
+start-ok (bare first) = refl
+start-ok (bare following) = refl
+start-ok decorated = refl
+
+safety-ok : {p : Phase} → Safety p → beforeSafety p ≡ true
+safety-ok (privateHead (bare first)) = refl
+safety-ok (privateHead (bare following)) = refl
+safety-ok (privateHead decorated) = refl
+safety-ok publicHead = refl
+
+module-ok : {p : Phase} → Module p → beforeMod p ≡ true
+module-ok (normal (privateHead (bare first))) = refl
+module-ok (normal (privateHead (bare following))) = refl
+module-ok (normal (privateHead decorated)) = refl
+module-ok (normal publicHead) = refl
+module-ok unsafeHead = refl
+
+both : {a b : Bool} → a ≡ true → b ≡ true → (a && b) ≡ true
+both {a} {b} l r = (and-eq-true_iff a b).1 (l, r)
+
+pub complete : {p : Phase} {xs : Input} → Parse p xs → read xs p ≡ true
+complete (stop b) = boundary-ok b
+complete (inside rest) = complete rest
+complete (outside s rest) = both (start-ok s) (complete rest)
+complete (visibility s rest) = both (start-ok s) (complete rest)
+complete (safety s rest) = both (safety-ok s) (complete rest)
+complete (keyword s rest) = both (module-ok s) (complete rest)
+complete (identifier rest) = complete rest
+complete (unloaded rest) = complete rest
+complete (inlineBody body rest) = both (complete body) (complete rest)
+
+pub sound : (xs : Input) (p : Phase) → read xs p ≡ true → Parse p xs
+sound end initial _ = stop first
+sound end between _ = stop following
+sound (inner xs) initial ok = inside (sound xs initial ok)
+sound (outer xs) initial ok = outside (bare first) (sound xs attributed ok)
+sound (outer xs) between ok = outside (bare following) (sound xs attributed ok)
+sound (outer xs) attributed ok = outside decorated (sound xs attributed ok)
+sound (visible xs) initial ok = visibility (bare first) (sound xs published ok)
+sound (visible xs) between ok = visibility (bare following) (sound xs published ok)
+sound (visible xs) attributed ok = visibility decorated (sound xs published ok)
+sound (unsafeKey xs) initial ok = safety (privateHead (bare first)) (sound xs marked ok)
+sound (unsafeKey xs) between ok = safety (privateHead (bare following)) (sound xs marked ok)
+sound (unsafeKey xs) attributed ok = safety (privateHead decorated) (sound xs marked ok)
+sound (unsafeKey xs) published ok = safety publicHead (sound xs marked ok)
+sound (modKey xs) initial ok = keyword (normal (privateHead (bare first))) (sound xs introduced ok)
+sound (modKey xs) between ok = keyword (normal (privateHead (bare following))) (sound xs introduced ok)
+sound (modKey xs) attributed ok = keyword (normal (privateHead decorated)) (sound xs introduced ok)
+sound (modKey xs) published ok = keyword (normal publicHead) (sound xs introduced ok)
+sound (modKey xs) marked ok = keyword unsafeHead (sound xs introduced ok)
+sound (name xs) introduced ok = identifier (sound xs named ok)
+sound (semi xs) named ok = unloaded (sound xs between ok)
+sound (braces body xs) named ok =
+    let parts = (and-eq-true_iff (read body initial) (read xs between)).0 ok in
+    inlineBody (sound body initial parts.0) (sound xs between parts.1)
+sound _ _ ok = absurd (false≢true ok)
+
+pub exact : (xs : Input) → (read xs initial ≡ true) ↔ Parse initial xs
+exact xs = (sound xs initial, complete)

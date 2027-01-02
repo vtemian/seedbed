@@ -1,8 +1,10 @@
 from Rattle.seedbed_rust.types use literal-Token as Token
 from Rattle.seedbed_rust.types use parser-Frame as Frame
-from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ, ◌<◌, ◌≡◌, ◌++◌, ◌⊎◌, cond, eqb
+from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ, ◌<◌, ◌≡◌, ◌++◌, ◌⊎◌, Bool, cond, eqb, false, ◌||◌
 from Prim.Native.Nat use ◌-◌, ◌*◌, ◌+◌
 from Rattle.seedbed_rust.specs.Delimiters use Symbol, opening, closing, leaf, round, square, brace
+from Rattle.seedbed_rust.specs.Modules use
+    Input, read, published, introduced, named, modKey, unsafeKey, name, other
 
 abbrev pub symbol : ℕ → Symbol
 symbol k =
@@ -22,6 +24,20 @@ Remaining frame = (18446744073709551615 - frame.end) * 3 + (2 - frame.phase)
 abbrev pub ModuleStart : ℕ → ℕ → ℕ → Type 0
 ModuleStart scope first next =
     scope ≡ 0 × ((first ≡ 44) ⊎ (first ≡ 58 × next ≡ 44))
+
+abbrev pub HeadDecision : ℕ → ℕ → ℕ → Bool → Type 0
+HeadDecision scope first next accepted =
+    (xs : Input) →
+        let afterUnsafe = cond (eqb next 44) (modKey xs) (other xs) in
+        let head = cond (eqb first 44) (modKey xs)
+            (cond (eqb first 58) (unsafeKey afterUnsafe) (other xs)) in
+        cond (eqb scope 0) (read head published) false ≡ cond accepted (read xs introduced) false
+
+abbrev pub NameDecision : ℕ → Bool → Type 0
+NameDecision k accepted =
+    (xs : Input) →
+        let input = cond (eqb k 9 || eqb k 10) (name xs) (other xs) in
+        read input introduced ≡ cond accepted (read xs named) false
 
 abbrev pub BoundEnd : ℕ → Type 0
 BoundEnd k =
