@@ -299,6 +299,33 @@ inductive selectors.position.Atom where
 | Combinator : selectors.position.Atom
 | Other : selectors.position.Atom
 
+/-- [seedbed_css::selectors::subject::CssSubject]
+    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 5:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive selectors.subject.CssSubject where
+| Real : selectors.subject.CssSubject
+| Generated : selectors.subject.CssSubject
+| Letter : selectors.subject.CssSubject
+| Search : selectors.subject.CssSubject
+| Backed : selectors.subject.CssSubject
+| Leaf : selectors.subject.CssSubject
+
+/-- [seedbed_css::selectors::read::CssPseudoContext]
+    Source: 'crates/seedbed_css/src/selectors/read.rs', lines 7:0-11:1
+    Visibility: public -/
+structure selectors.read.CssPseudoContext where
+  subject : selectors.subject.CssSubject
+  real_only : Bool
+  inside_has : Bool
+
+/-- [seedbed_css::selectors::member::CssSelectorMember]
+    Source: 'crates/seedbed_css/src/selectors/member.rs', lines 10:0-13:1
+    Visibility: public -/
+structure selectors.member.CssSelectorMember where
+  cursor : selectors.check.CssSelectorCursor
+  context : selectors.read.CssPseudoContext
+
 /-- [seedbed_css::selectors::pseudos::CssPseudo]
     Source: 'crates/seedbed_css/src/selectors/pseudos.rs', lines 2:0-22:1
     Visibility: public -/
@@ -323,25 +350,5 @@ inductive selectors.pseudos.CssPseudo where
 | Current : selectors.pseudos.CssPseudo
 | Highlight : selectors.pseudos.CssPseudo
 | Backed : selectors.pseudos.CssPseudo
-
-/-- [seedbed_css::selectors::subject::CssSubject]
-    Source: 'crates/seedbed_css/src/selectors/subject.rs', lines 5:0-12:1
-    Visibility: public -/
-@[discriminant isize]
-inductive selectors.subject.CssSubject where
-| Real : selectors.subject.CssSubject
-| Generated : selectors.subject.CssSubject
-| Letter : selectors.subject.CssSubject
-| Search : selectors.subject.CssSubject
-| Backed : selectors.subject.CssSubject
-| Leaf : selectors.subject.CssSubject
-
-/-- [seedbed_css::selectors::read::CssPseudoContext]
-    Source: 'crates/seedbed_css/src/selectors/read.rs', lines 7:0-11:1
-    Visibility: public -/
-structure selectors.read.CssPseudoContext where
-  subject : selectors.subject.CssSubject
-  real_only : Bool
-  inside_has : Bool
 
 end seedbed_css

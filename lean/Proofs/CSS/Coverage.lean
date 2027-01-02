@@ -19,6 +19,7 @@ import Proofs.CSS.Selector.AnbToken
 import Proofs.CSS.Selector.Argument
 import Proofs.CSS.Selector.Attribute
 import Proofs.CSS.Selector.AttributeCheck
+import Proofs.CSS.Selector.Member
 import Proofs.CSS.Selector.NTerm
 import Proofs.CSS.Selector.Namespace
 import Proofs.CSS.Selector.Position
@@ -176,6 +177,14 @@ theorem coverage.anb_complete : ∀ (a : selectors.anb.CssAnb),
     selectors.anb.anb_complete a ⦃ r => r = Spec.CSS.Selector.anbComplete (selectors.anb.specAnb a) ⦄ :=
   @selectors.anb.anb_complete_spec
 
+theorem coverage.advance_member : ∀ (src : Slice U8) (names : Slice (alloc.vec.Vec U32))
+    (m : selectors.member.CssSelectorMember) (t : token.Token) (nesting : Bool),
+    selectors.member.advance_member src names m t nesting ⦃ r =>
+      selectors.check.specResult selectors.member.specStep r =
+        Spec.CSS.Selector.advanceMember (specSource src) (names.val.map selectors.namespace.specName)
+          (selectors.member.specMember m) (specToken t) nesting ⦄ :=
+  @selectors.member.advance_member_spec
+
 theorem coverage.unquoted_url : ∀ (src : Slice U8) (p : Usize),
     url.unquoted_url src p ⦃ r => (specKind r.1, r.2.val) =
       Spec.CSS.unquotedUrl (specSource src) p.val ⦄ :=
@@ -317,6 +326,8 @@ run_cmd do
         `Spec.CSS.Selector.Anb, `Proofs.CSS.Selector.Anb, ``coverage.anb_step),
       (``selectors.anb.anb_complete, ``Spec.CSS.Selector.anbComplete,
         `Spec.CSS.Selector.Anb, `Proofs.CSS.Selector.Anb, ``coverage.anb_complete),
+      (``selectors.member.advance_member, ``Spec.CSS.Selector.advanceMember,
+        `Spec.CSS.Selector.Member, `Proofs.CSS.Selector.Member, ``coverage.advance_member),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -381,6 +392,7 @@ run_cmd do
       ``Spec.CSS.Selector.readPseudo_nested, ``Spec.CSS.Selector.readPseudo_error,
       ``Spec.CSS.Selector.reservedName_iff, ``Spec.CSS.Selector.invalid_absorbs,
       ``Spec.CSS.Selector.digitTail_step, ``Spec.CSS.Selector.nTerm_eq, ``Spec.CSS.Selector.anb_filter_iff,
+      ``Spec.CSS.Selector.advanceMember_origin,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,

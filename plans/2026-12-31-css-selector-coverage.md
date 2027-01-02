@@ -19,6 +19,7 @@ See the [plan](2026-12-31-css-selectors.md) for the editions and scope.
 | An+B name and unit | `nTerm`, `digitTail` | `n_term`, `digit_tail` | `digitTail_step`, `nTerm_eq`, `digit_tail_loop_spec`, `n_term_spec` | Escaped letters, hyphens and digits, 4,096 digits, non-ASCII digits, malformed bytes and truncated spans |
 | An+B tokens | `anbName`, `anbNumber`, `anbToken` | `anb_token` | `anb_token_spec` | Signs, integer flags, exponents, coefficients, escapes, parity, filter keywords and trivia |
 | An+B formulas | `Anb.shift`, `anbStep`, `anbComplete` | `anb_step`, `anb_complete` | `anb_filter_iff`, `anb_step_spec`, `anb_complete_spec` | Optional signs, attached and separate offsets, whitespace, comments, incomplete formulas and filter permission |
+| Selector member | `memberAllows`, `advanceMember` | `advance_member` | `advanceMember_origin`, `advance_member_spec` | Pseudo-element adjacency, escape terminators, logical subjects, nested `:has()`, literal and escaped ampersands |
 
 The inventory contains 77 distinct ASCII spellings. `Names` requires
 an exact decoded span using CSS escapes and ASCII case folding. A name
@@ -145,10 +146,22 @@ Stop at `Invalid` or `Filter`. The latter consumes the identifier `of`
 and requires a separate nonempty selector list that excludes
 pseudo-elements. The formula checker leaves that list to its caller.
 
+`advance_member` combines position, namespace resolution and pseudo
+restrictions for one token of a complex or relative selector. Start a
+fresh member for each list item. After a pseudo-element, only permitted
+pseudos can follow, without a combinator. In `::befor\65 :hover` the
+space terminates the escape. A second space would make `:hover` a
+descendant and the colon would fail. Enable the
+[nesting selector](https://www.w3.org/TR/css-nesting-1/#nest-selector)
+with `nesting`. An escaped ampersand remains an identifier in either mode.
+
+On success the operation returns the updated member and the role of any
+pseudo it just read. A function token requires a separate argument check.
+An opening bracket requires an attribute check. Resume the member after
+the component, then use `selector_complete` at a list boundary.
+
 ## Open
 
-Enclosing selector productions remain open. These include compound,
-pseudo-compound, complex and relative selectors and their lists.
-The enclosing validator still needs context propagation, nesting
-restrictions, selector-list arguments including `of` filters, list
-recovery and whole-input validation.
+The enclosing validator still needs to connect these steps across
+components, propagate contexts through selector-list arguments and
+`of` filters, handle list recovery and validate the whole input.

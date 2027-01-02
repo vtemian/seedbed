@@ -3,6 +3,7 @@ mod anb_token;
 mod argument;
 mod attribute;
 mod check;
+mod member;
 mod n_term;
 mod namespace;
 mod position;
@@ -21,6 +22,7 @@ pub use check::{
     CssAttributeCursor, CssSelectorCursor, CssSelectorDiagnostic, CssSelectorIssue,
     advance_attribute, advance_selector,
 };
+pub use member::{CssSelectorMember, advance_member};
 pub use n_term::{CssNTerm, n_term};
 pub use namespace::namespace_bound;
 pub use position::{CssPosition, selector_complete, selector_step};
