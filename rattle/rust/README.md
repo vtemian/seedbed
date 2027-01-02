@@ -151,14 +151,20 @@ and to Rattle's recursive group loop is tested on examples.
 
 [Modules.antt](specs/Modules.antt) models the clean module-only paths through
 [`parse_crate_mod`, `parse_mod` and `parse_item_mod`](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/item.rs#L30-L115).
-Input consists of significant tokens with braces already grouped and
-attributes and visibility classified. The end of the outer input denotes
-EOF. The end of a nested body denotes its closing brace. Each body starts
+The grouped grammar takes significant tokens with attributes and visibility
+classified. The end of the outer input denotes EOF. The end of a nested
+body denotes its closing brace. Each body starts
 with its own inner attributes. A completed declaration resumes between
 items, where an inner attribute or a stray semicolon is an error.
 
-`sound` and `complete` relate the executable reader to derivations at every
-phase, including inside nested bodies. The Rattle contracts on `module_start`
+`sound` and `complete` relate the grouped reader to derivations at every
+phase. The second reader, `scan`, takes flat tokens including individual
+braces. The theorem `flat-exact` states that it accepts precisely the streams
+that flatten from a valid grouped derivation. `reconstruct` recovers the
+body and remaining siblings at every open scope. `consume` proves that a
+derivation resumes at a valid continuation. No balance assumption is needed.
+
+The Rattle contracts on `module_start`
 and `name` check the head and identifier decisions for arbitrary continuations.
 They do not yet cover the enclosing item loop or prove the projection from
 source bytes.
