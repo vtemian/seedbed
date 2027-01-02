@@ -66,7 +66,7 @@ def keys : List (Rule × String) :=
 end ModuleSyntax
 
 def checkAlternatives : List (Rule × String) :=
-  Full.checkAlternatives ++ ModuleSyntax.keys
+  Full.checkAlternatives ++ (ModuleSyntax.keys ++ [(.private_name, "hash")])
 
 theorem checkAlternatives_unique : checkAlternatives.Nodup := by decide +kernel
 

@@ -1,4 +1,5 @@
 import Proofs.TypeScript.JavaScript.ModuleSyntax
+import Proofs.TypeScript.JavaScript.PrivateScope
 import Spec.TypeScript.JavaScript.DirectiveExamples
 import Spec.TypeScript.JavaScript.FlowExamples
 import Spec.TypeScript.JavaScript.PrivateExamples
@@ -78,22 +79,31 @@ private theorem shared_slot (e : Full.CheckEnv) (v : Full.Visit) (p : Usize)
 private theorem single (hit : Full.Best) : Full.firstIssue hit.toList = hit := by
   cases hit <;> rfl
 
+private theorem record_at {p : Usize} {rule : Rule} {alt : Alternative rule}
+    {s : Option text.Span} {expected : Option Span} {best : Option Issue} {b : Full.Best}
+    (key : JavaScript.checkAlternatives[p.val]? = some (rule, alt.val))
+    (found : s.map specSpan = expected)
+    (prior : BestRel best b) :
+    parser.full.checked.record best p s ⦃ r =>
+      BestRel r (Full.earlier b (expected.map fun span => ⟨rule, alt, span, p.val⟩)) ⦄ := by
+  cases s with
+  | none =>
+    simp only [← found, Option.map_none, Full.earlier_none]
+    exact (WP.spec_ok _).mpr prior
+  | some span =>
+    have hit : BestRel (some ⟨p, span⟩) (expected.map fun t => ⟨rule, alt, t, p.val⟩) := by
+      simp only [← found, Option.map_some]
+      exact .some ⟨rfl, rfl, key⟩
+    exact earlier_for_spec prior hit
+
 private theorem record_key {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
     {c : Full.SyntaxCheck} {s : Option text.Span} {best : Option Issue} {b : Full.Best}
     (key : JavaScript.checkAlternatives[p.val]? = some (c.rule, c.alternative.val))
     (found : s.map specSpan = c.run env v)
     (prior : BestRel best b) :
     parser.full.checked.record best p s ⦃ r =>
-      BestRel r (Full.earlier b (Full.SyntaxCheck.issue env v (c, p.val))) ⦄ := by
-  cases s with
-  | none =>
-    simp only [Full.SyntaxCheck.issue, ← found, Option.map_none, Full.earlier_none]
-    exact (WP.spec_ok _).mpr prior
-  | some span =>
-    have hit : BestRel (some ⟨p, span⟩) (Full.SyntaxCheck.issue env v (c, p.val)) := by
-      simp only [Full.SyntaxCheck.issue, ← found, Option.map_some]
-      exact .some ⟨rfl, rfl, key⟩
-    exact earlier_for_spec prior hit
+      BestRel r (Full.earlier b (Full.SyntaxCheck.issue env v (c, p.val))) ⦄ :=
+  record_at (alt := c.alternative) key found prior
 
 private theorem identifier_eq (t : Tag) : check.strict_names.simple t = ok (t.view == .identifier) := by
   cases t <;> rfl
@@ -255,9 +265,17 @@ private theorem sound {src : Slice U8} {x : source.SourceFile}
     intro fields fieldHit
     apply WP.spec_bind (earlier_for_spec withNames fieldHit)
     intro afterFields withFields
+    apply WP.spec_bind (check.class_private.scope.violation_spec all hdr path)
+    intro binding resolved
+    have recordedScope := record_at (p := PRIVATE_SCOPE) (rule := .private_name)
+      (alt := ⟨"hash", by decide⟩) (by unfold PRIVATE_SCOPE; exact JavaScript.Checks.private_key)
+      resolved withFields
+    rw [show PRIVATE_SCOPE.val = 360 by unfold PRIVATE_SCOPE; rfl, ← bytes] at recordedScope
+    apply WP.spec_bind recordedScope
+    intro afterScope withScope
     apply WP.spec_bind (module_syntax.issue_spec all node hdr (Full.CheckCursor.path fs))
     intro decl second
-    apply WP.spec_bind (earlier_for_spec withFields second)
+    apply WP.spec_bind (earlier_for_spec withScope second)
     intro candidate joint
     apply WP.spec_bind (earlier_for_spec best joint)
     intro r win

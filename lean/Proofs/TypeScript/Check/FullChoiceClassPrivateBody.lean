@@ -33,6 +33,11 @@ private theorem choose_member (k : Full.Kind) :
     Full.Privates.member k = (choose k).isSome := by
   cases k <;> rfl
 
+theorem member_spec (t : Tag) :
+    classify t ⦃ r => core.option.Option.is_some r = Full.Privates.member t.view ⦄ := by
+  rw [classify_eq, choose_member]
+  exact (WP.spec_ok _).mpr rfl
+
 private theorem choose_view (k : Full.Kind) : (choose k).all (fun s => s.view == k) = true := by
   cases k <;> rfl
 
@@ -40,10 +45,10 @@ private theorem compatible_eq (a b : «Sort») :
     compatible a b = ok (Full.compatiblePrivate a.view b.view) := by
   cases a <;> cases b <;> rfl
 
-private theorem private_eq (t : Tag) : «private» t = ok (t.view == .privateIdentifier) := by
+theorem private_eq (t : Tag) : «private» t = ok (t.view == .privateIdentifier) := by
   cases t <;> rfl
 
-private theorem class_eq (t : Tag) : «class» t = ok t.view.classLike := by
+theorem class_eq (t : Tag) : «class» t = ok t.view.classLike := by
   cases t <;> rfl
 
 structure Matches (src : Slice U8) (e : Entry) (want : Full.Privates.Entry) : Prop where
@@ -59,7 +64,7 @@ inductive Reading (src : Slice U8) : Option Entry → Option Full.Privates.Entry
 variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
   {s : Stack} {fs : List Full.CheckCursor.Frame}
 
-private theorem entry_spec (all : Complete (specSource src) x) (node : At (specSource src) x h n) :
+theorem entry_spec (all : Complete (specSource src) x) (node : At (specSource src) x h n) :
     entry src x h ⦃ r => Reading src r (Full.Privates.entry (specSource src) n) ⦄ := by
   rw [entry, Full.Privates.entry]
   apply WP.spec_bind (all.header node)

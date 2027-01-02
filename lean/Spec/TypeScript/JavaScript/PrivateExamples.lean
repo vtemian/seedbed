@@ -35,4 +35,17 @@ example : accepted "class C{#x;m(o){return ({[#x in o]:o?.#x,...o.#x})}}" = true
 example : accepted "class C{#x;m(o){return <A p={#x in o}>{o?.#x}</A>}}" .jsx =
     true := by decide +kernel
 
+private def scope (start stop : Nat) : ModuleExamples.Outcome :=
+  .violation .private_name "hash" ⟨start, stop⟩ 360
+
+example : outcome "class C{m(){return this.#π}}" = scope 24 27 := by decide +kernel
+example : outcome "class C{m(o){return #x in o}}" .mjs = scope 20 22 := by decide +kernel
+example : outcome "class C{#x;m(){return this?.#y}}" .jsx = scope 28 30 := by decide +kernel
+example : outcome "class C extends o.#x {#x}" = scope 18 20 := by decide +kernel
+example : outcome "class C{#x;m(){return super.#x}}" = scope 28 30 := by decide +kernel
+example : outcome "class C{#x;m(o){for(#x in o);}}" = scope 20 22 := by decide +kernel
+example : outcome "class C{m(){return this.#x}}break;" = scope 24 26 := by decide +kernel
+example : accepted "class C{#x;m(o){return class extends o.#x {}}}" .cjs =
+    true := by decide +kernel
+
 end Spec.TypeScript.JavaScript.PrivateExamples

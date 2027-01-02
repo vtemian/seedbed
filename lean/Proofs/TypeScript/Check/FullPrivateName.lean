@@ -32,7 +32,7 @@ private theorem class_eq (t : Tag) : «class» t = ok (Full.PrivateCheck.classKi
 private theorem in_keyword_eq (t : Tag) : in_keyword t = ok (t.view == .inKeyword) := by
   cases t <;> rfl
 
-private theorem site_of_spec (t : Tag) :
+theorem site_of_spec (t : Tag) :
     site_of t ⦃ r => r.view = Full.PrivateCheck.site t.view ⦄ := by
   cases t <;> simp only [site_of, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
     exact (WP.spec_ok _).mpr rfl
@@ -77,7 +77,7 @@ theorem inside_class_spec (all : Complete src x) (path : (projection src x).Path
     inside_class x s ⦃ r => r = Full.PrivateCheck.enclosed (Full.CheckCursor.path fs) ⦄ :=
   inside_class_loop_spec all path 0#usize
 
-private theorem membership_spec (all : Complete src x) (node : At src x h n) (left : Bool) :
+theorem membership_spec (all : Complete src x) (node : At src x h n) (left : Bool) :
     membership x h left ⦃ r => r = Full.PrivateCheck.membership n left ⦄ := by
   rw [membership, Full.PrivateCheck.membership]
   cases left with
