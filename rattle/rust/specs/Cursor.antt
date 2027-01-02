@@ -2,8 +2,9 @@ from Rattle.seedbed_rust.types use
     parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic, literal-Token as Token
 from RattleGenerated.Prelude use
     ℕ, Bool, true, false, ⊤, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌||◌, ◌⊎◌
-from Prim.Native.Nat use ◌+◌
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌
 from native.List use drop, drop-drop, get_or
+from Rattle.seedbed_rust.specs.Tree use last as lastNode
 from std.Path use ap, sym, ◌∙◌
 from Rattle.seedbed_rust.specs.CompilerCursor use
     View, Trees, Stack, root, eof, current, flatten, remaining, look, next, next-ok, at-index
@@ -58,6 +59,14 @@ compiler-eof p h =
 
 abbrev pub issue : Parser → ℕ → Diagnostic
 issue p code = record { code = code; offset = (peek p 0).start }
+
+abbrev pub Closed : ℕ → Parser → Type 0
+Closed close p =
+    let node = lastNode p.nodes in
+    let token = cond (eqb close 1) (peek p 0) (get_or p.tokens (p.pos - 1) (sentinel p)) in
+    0 < length p.nodes × node.first ≡ length p.nodes - 1 × node.kind ≡ close ×
+    token.kind ≡ close × node.start ≡ token.start × node.end ≡ token.end × p.end ≡ token.end ×
+    (¬ (close ≡ 1) → 0 < p.pos)
 
 abbrev pub Optional : ℕ → Parser → Parser → Bool → Type 0
 Optional kind p q hit =

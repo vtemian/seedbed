@@ -3,6 +3,8 @@
 use super::*;
 use super::types::lifetime;
 
+ghost { use Rattle.seedbed_rust.specs.Cursor as cursor };
+
 impl<'a> Parser<'a> {
     #[total]
     pub(super) fn value_path(&mut self) -> Step
@@ -147,10 +149,10 @@ impl<'a> Parser<'a> {
     #[total]
     fn members(&mut self, scope: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
+        ensures closing { result ≡ Ok tt → cursor.Closed 81 self.new }
     {
         self.need(LBRACE)?;
-        self.items(RBRACE, scope)?;
-        self.need(RBRACE)
+        self.items(RBRACE, scope)
     }
 
     #[total]
