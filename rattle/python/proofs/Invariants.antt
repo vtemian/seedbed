@@ -28,6 +28,7 @@ use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
+use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
 use Rattle.seedbed_python.specs.EscapeHex as escape_hex
 use Rattle.seedbed_python.specs.EscapeDispatch as escape_dispatch
 use Rattle.seedbed_python.specs.EscapeRange as escape_range
@@ -250,7 +251,7 @@ check-scan_future_imports = record {
 
 abbrev pub check-check_complex_keys {𝓁} : parser_frames.check-check_complex_keys-given {𝓁, _}
 check-check_complex_keys = record {
-  loop-offset = λ _. Unit {0};
+  loop-offset = λ now. pattern_keys.Keys now.source.now now.arena.now now.keys now.offset;
   loop-offset-measure = λ now. now.args.keys.len - now.offset;
 }
 

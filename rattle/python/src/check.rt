@@ -44,6 +44,7 @@ ghost { use Rattle.seedbed_python.specs.LiteralEscapes as literal_escapes };
 ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.MixedCheck as mixed_check };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.PatternKeys as pattern_keys };
 ghost { use Rattle.seedbed_python.specs.PatternNumber as pattern_number };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.TreeViews as tree_views };
@@ -1720,6 +1721,7 @@ fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), Pa
 #[total]
 fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError>
     ensures refusal { check_result.SyntaxOnly result }
+    ensures keys { result ≡ pattern_keys.result source.now arena.now keys }
 {
     let mut offset = 0;
     while offset < widen(keys.len) {

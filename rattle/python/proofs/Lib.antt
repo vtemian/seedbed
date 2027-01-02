@@ -24,6 +24,8 @@ use Rattle.seedbed_python.specs.FieldCheck as field_check
 use Rattle.seedbed_python.specs.FieldStream as field_stream
 use Rattle.seedbed_python.specs.FutureBuffer as future_buffer
 use Rattle.seedbed_python.specs.FutureImports as future_imports
+use Rattle.seedbed_python.specs.ArenaScan as arena_scan
+use Rattle.seedbed_python.specs.PatternKeys as pattern_keys
 use Rattle.seedbed_python.specs.FutureSpelling as future_spelling
 use Rattle.seedbed_python.specs.DigitCheck as digit_check
 use Rattle.seedbed_python.specs.DigitSpan as digit_span
@@ -230,6 +232,9 @@ from Rattle.seedbed_python.crate.needs use
     check-scan_future_imports-returns-in_err-more-clause-future-goal, check-scan_future_imports-returns-clause-future-goal,
     check-check_aliases-loop-offset-init-goal, check-check_aliases-loop-offset-preserved-goal,
     check-check_aliases-returns-in_err-check_alias-clause-names-goal, check-check_aliases-returns-clause-names-goal,
+    check-check_complex_keys-loop-offset-init-goal, check-check_complex_keys-loop-offset-preserved-goal,
+    check-check_complex_keys-returns-in_err-check_complex_value-clause-keys-goal,
+    check-check_complex_keys-returns-clause-keys-goal,
     check-future_name-loop-pos-init-goal, check-future_name-loop-pos-preserved-goal,
     check-future_name-returns-then-len-ge16-clause-normalized-goal, check-future_name-returns-clause-normalized-goal,
     check-future_spelling-returns-clause-decision-goal,
@@ -769,6 +774,39 @@ check-no_escape-returns-clause-fast known =
     escape_range.done known.args.source.now known.args.start known.args.end
         known.loop-pos.pos known.loop-pos.clean known.loop-pos.invariant.2
         (grind default_tactic) known.loop-pos.invariant.1
+
+pub check-check_complex_keys-loop-offset-init {𝓁} : check-check_complex_keys-loop-offset-init-goal {𝓁}
+check-check_complex_keys-loop-offset-init known =
+    arena_scan.begin known.args.arena.now known.args.keys
+        (pattern_keys.test known.args.source.now known.args.arena.now) 0
+
+pub check-check_complex_keys-loop-offset-preserved {𝓁} : check-check_complex_keys-loop-offset-preserved-goal {𝓁}
+check-check_complex_keys-loop-offset-preserved known =
+    let visit = pattern_keys.test known.args.source.now known.args.arena.now in
+    let i = known.loop-offset.offset in
+    let walk = known.loop-offset.invariant in
+    let step : pattern_keys.Keys known.args.source.now known.args.arena.now known.args.keys (i + 1) =
+      elim known.after-match-list_item.branch [
+        | inl way ↦ arena_scan.advance known.args.arena.now known.args.keys visit 0 i walk
+            way.in-Some.field-0 (grind default_tactic) keep_scanning (grind default_tactic)
+        | inr way ↦ arena_scan.skip known.args.arena.now known.args.keys visit 0 i walk
+            (grind default_tactic)
+      ] in
+    grind only (step, known.offset.is)
+
+pub check-check_complex_keys-returns-in_err-check_complex_value-clause-keys {𝓁} :
+    check-check_complex_keys-returns-in_err-check_complex_value-clause-keys-goal {𝓁}
+check-check_complex_keys-returns-in_err-check_complex_value-clause-keys known =
+    arena_scan.failed known.args.arena.now known.args.keys
+        (pattern_keys.test known.args.source.now known.args.arena.now) 0
+        known.loop-offset.offset known.loop-offset.invariant known.in-Some.field-0
+        (grind default_tactic) known.in_err-check_complex_value.field-0 (grind default_tactic)
+
+pub check-check_complex_keys-returns-clause-keys {𝓁} : check-check_complex_keys-returns-clause-keys-goal {𝓁}
+check-check_complex_keys-returns-clause-keys known =
+    arena_scan.done known.args.arena.now known.args.keys
+        (pattern_keys.test known.args.source.now known.args.arena.now) 0
+        known.loop-offset.offset known.loop-offset.invariant (grind default_tactic)
 
 pub check-check_aliases-loop-offset-init {𝓁} : check-check_aliases-loop-offset-init-goal {𝓁}
 check-check_aliases-loop-offset-init known =

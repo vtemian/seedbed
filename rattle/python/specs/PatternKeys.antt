@@ -1,0 +1,58 @@
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.ArenaScan as scan
+use Rattle.seedbed_python.specs.PatternNumber as number
+from Rattle.seedbed_python.types use tree-Tree as Tree, tree-NodeId as Id, tree-NodeList as Ids
+from Rattle.seedbed_python.specs.Ast use Node, elements
+from Rattle.seedbed_python.specs.AstMeaning use Means
+from Rattle.seedbed_python.specs.ArenaRead use available
+from Rattle.seedbed_python.specs.ArenaInversion use Paired, suffix
+from Rattle.seedbed_python.specs.DecodedViews use Sequence
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.TokenScan use Verdict
+from RattleGenerated.Prelude use List, ℕ, refl, true, ◌≡◌
+from native.List use drop
+from std.List use [], ◌∷◌, any
+from std.Path use ap, subst, sym, ◌∙◌
+
+mod _ (s : List ℕ) where
+  abbrev pub inspect : Node → scan.Step
+  inspect v = scan.resume (number.expected s v)
+
+  outcome : (v : Node) → scan.Outcome (number.sum_bad s v) (number.expected s v)
+  outcome (ast.binOp _ _ _ _) = grind
+  outcome _ = refl
+
+  mod _ (a : Tree) where
+    abbrev pub test : Id → scan.Step
+    test x = scan.resume (number.result s a x)
+
+    abbrev pub Keys : Ids → ℕ → Type 0
+    Keys l i = scan.Walk a l test 0 i true
+
+    abbrev pub result : Ids → Out
+    result l = scan.run a l test 0
+
+    point : (x : Id) (v : Node) → Means a x v →
+        scan.Outcome (number.sum_bad s v) (number.result s a x)
+    point x v h = subst (scan.Outcome (number.sum_bad s v)) (sym (number.correct s a x v h)) (outcome v)
+
+    ordered : (xs : List Id) (vs : List Node) → Paired a xs vs →
+        scan.scan test xs ≡ scan.scan inspect vs
+    unfolding Paired scan.scan
+    ordered [] [] _ = refl
+    ordered [] (_ ∷ _) h = absurd h
+    ordered (_ ∷ _) [] h = absurd h
+    ordered (x ∷ xs) (v ∷ vs) h =
+        ap (λ out. scan.next (scan.resume out) (scan.scan test xs)) (number.correct s a x v h.0) ∙
+        ap (scan.next (inspect v)) (ordered xs vs h.1)
+
+    mod _ (l : Ids) (ns : ast.Ast ast.many) (h : Sequence a l ns) where
+      pub exact_at : (i : ℕ) → scan.run a l test i ≡ scan.scan inspect (drop i (elements ns))
+      exact_at i = ordered (drop i (available a l)) (drop i (elements ns))
+          (suffix a i (available a l) (elements ns) h.1)
+
+      pub keys_at : (i : ℕ) → scan.Outcome (any (drop i (elements ns)) (number.sum_bad s)) (scan.run a l test i)
+      keys_at i = scan.all_at a (number.result s a) (number.sum_bad s) point l (elements ns) h.1 i
+
+      pub complete : Verdict (any (elements ns) (number.sum_bad s) ≡ true) (result l)
+      complete = scan.verdict (any (elements ns) (number.sum_bad s)) (result l) (keys_at 0)

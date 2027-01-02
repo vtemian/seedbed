@@ -1033,16 +1033,17 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-{goal} known ="))
 
     def test_complex_literal_checks_visit_every_marked_node(self):
-        for path in ("src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "proofs/Invariants.antt", "proofs/Lib.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
-        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
         check = native_model.native_check
         for step in (check.complex_values, check.mark_steps, check.visit_steps, check.mark_loops):
             step(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
         for contract in ("model { complexvalue.ComplexAt source.now arena.now id result }",
+                         "keys { result ≡ pattern_keys.result source.now arena.now keys }",
+                         "model { visitops.Keys source.now arena.now keys result }",
                          "model { visitops.Statement arena.now stmt.now marks.old marks.new }",
                          "model { visitops.PatternAt source.now arena.now pattern.now marks.old marks.new result }",
                          "model { markscan.GrowAt source.now arena.now marks.old marks.new result }",
@@ -1051,7 +1052,29 @@ class ImplementationLinks(unittest.TestCase):
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         for walk in ("WalkKeysAt", "WalkMarksAt", "WalkFreshMarks", "WalkScanAt", "WalkGrowAt", "WalkPatternsAt"):
             self.assertEqual(2, invariants.count(walk))
+        args = "now.source.now now.arena.now now.keys now.offset"
+        self.assertIn(f"pattern_keys.Keys {args} ×\n      WalkKeysAt {args};", invariants)
         proof = self.lib.read_text()
+        for role, step in (("init", "begin"), ("preserved", "more")):
+            head = f"\ncheck-check_complex_keys-loop-offset-{role} known ="
+            self.assertEqual(1, proof.count(head))
+            body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+            native, linked = body.split(f"{step}_keys known.args.source.now")
+            if role == "init":
+                self.assertIn("arena_scan.begin", native)
+            else:
+                self.assertIn("known.loop-offset.invariant.0", native)
+                self.assertIn("arena_scan.advance", native)
+                self.assertIn("arena_scan.skip", native)
+                self.assertIn("known.loop-offset.invariant.1", linked)
+                self.assertIn("way.check_complex_value.ensures.model", linked)
+        for branch in ("-in_err-check_complex_value", ""):
+            for label, slot in (("keys", 0), ("model", 1)):
+                head = f"\ncheck-check_complex_keys-returns{branch}-clause-{label} known ="
+                self.assertEqual(1, proof.count(head))
+                body = proof.split(head, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.loop-offset.invariant.{slot}", body)
+        self.assertIn("way.check_complex_keys.ensures.model", proof)
         for goal in ("mark_statement-returns-clause-model", "visit_kind-returns-in-Pattern-clause-model",
                      "scan_marked-returns-in_err-visit_marked-clause-model", "grow_marks-loop-changed-preserved",
                      "has_pattern-returns-in-Pattern-clause-model",

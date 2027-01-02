@@ -533,7 +533,7 @@ def tree_views(target, paths):
           evidence="(grind default_tactic, grind default_tactic, λ name present zero. grind default_tactic)")
 
 
-def pair_import_loop(target, function, index, begin, more, failure, clause):
+def pair_list_loop(target, function, index, begin, more, failure, clause):
     lib = target / "proofs/Lib.antt"
     text = lib.read_text()
     for role, proof in (("init", begin), ("preserved", more)):
@@ -568,7 +568,7 @@ def alias_checks(target, paths):
             inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (AliasedAt {inputs} way.in-Some.field-0)
                 way.in_ok-check_alias.is way.check_alias.ensures.model)
             | inr way ↦ inl ({grind}, refl) ]) known.offset.is"""
-    pair_import_loop(target, "check_aliases", "offset", f"begin_aliases {names}", more, "-in_err-check_alias", "names")
+    pair_list_loop(target, "check_aliases", "offset", f"begin_aliases {names}", more, "-in_err-check_alias", "names")
     paths(target, "check", "check_aliases", f"fn check_aliases({tree}, names: NodeList) -> {refused}",
           "AliasLoop", "Aliases", "end_aliases", ("-in_err-check_alias",), ("source.now", "arena.now", "names"),
           witnesses=("loop-offset.offset", "loop-offset.invariant.1"), evidence={
@@ -627,8 +627,8 @@ def future_scan(target, paths):
         | inr way ↦ empty_scan_future {places} {entered}
             (subst (ItemOf known.args.arena.now known.args.body known.loop-more.index) ({grind})
                 known.list_item.ensures.value) ({grind}) ({grind}) ]"""
-    pair_import_loop(target, "scan_future_imports", "more", f"begin_scan_future {scanning}", more,
-                     "-in_err-more", "future")
+    pair_list_loop(target, "scan_future_imports", "more", f"begin_scan_future {scanning}", more,
+                   "-in_err-more", "future")
     paths(target, "check", "scan_future_imports", signature,
           "FutureScan", "Scanned", "end_scan_future", ("-in_err-more",),
           ("source.now", "arena.now", "body", "from"), evidence={
@@ -709,24 +709,27 @@ def mark_steps(target, paths):
         | inr way ↦ inl ({grind}, {grind}) ])""")
     keys = "known.args.source.now known.args.arena.now known.args.keys"
     offset = "known.loop-offset.offset"
-    loop_steps(target, "check_complex_keys", ("loop-offset = λ _. Unit {0};", """loop-offset = λ now.
-      WalkKeysAt now.source.now now.arena.now now.keys now.offset;"""),
+    args = "now.source.now now.arena.now now.keys now.offset"
+    native = f"pattern_keys.Keys {args}"
+    loop_steps(target, "check_complex_keys", (f"{native};", f"{native} ×\n      WalkKeysAt {args};"),
                ("from Rattle.seedbed_python.specs.VisitOps use WalkKeys as WalkKeysAt",
                 "from Rattle.seedbed_python.specs.VisitOps use begin_keys, more_keys",
                 "from Rattle.seedbed_python.specs.ComplexValue use ComplexAt as ComplexIs",
                 "from Rattle.seedbed_python.specs.MarkOps use Marked as MarkedAs"),
-               (("loop-offset-init", f"begin_keys {keys}"),
-                ("loop-offset-preserved", f"""more_keys {keys} {offset} known.offset.result
-        known.list_item.result known.loop-offset.invariant
+               ())
+    more = f"""more_keys {keys} {offset} known.offset.result
+        known.list_item.result known.loop-offset.invariant.1
         ({grind}, known.list_item.ensures.value, elim known.after-match-list_item.branch [
             inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (ComplexIs known.args.source.now
                 known.args.arena.now way.in-Some.field-0) way.in_ok-check_complex_value.is
                 way.check_complex_value.ensures.model)
-            | inr way ↦ inl ({grind}, refl) ]) known.offset.is""")))
+            | inr way ↦ inl ({grind}, refl) ]) known.offset.is"""
+    pair_list_loop(target, "check_complex_keys", "offset", f"begin_keys {keys}", more,
+                   "-in_err-check_complex_value", "keys")
     paths(target, "check", "check_complex_keys",
           "fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError>",
           "VisitOps", "Keys", "end_keys", ("-in_err-check_complex_value",), ("source.now", "arena.now", "keys"),
-          witnesses=("loop-offset.offset", "loop-offset.invariant"), evidence={
+          witnesses=("loop-offset.offset", "loop-offset.invariant.1"), evidence={
               "-in_err-check_complex_value": f"""(inr ({grind}, known.in-Some.field-0, {grind},
         known.in_err-check_complex_value.field-0, subst (ComplexIs known.args.source.now known.args.arena.now
             known.in-Some.field-0) known.in_err-check_complex_value.is known.check_complex_value.ensures.model, refl))""",
