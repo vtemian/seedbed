@@ -17,6 +17,7 @@ use Rattle.seedbed_typescript.specs.Classes 256 as classes
 use Rattle.seedbed_typescript.specs.HeritageDecision 256 as heritage
 use Rattle.seedbed_typescript.specs.MemberStartProof as member-start
 use Rattle.seedbed_typescript.specs.MemberChoiceProof 256 as member-choice
+use Rattle.seedbed_typescript.specs.Derivations as runs
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DeclarationKinds 256 as origins
 use Rattle.seedbed_typescript.specs.MemberFields 256 as members
@@ -771,14 +772,14 @@ pub parser-declaration-module-loop-p-init :
 parser-declaration-module-loop-p-init known =
     (grind, grind, grind with_elements,
         (known.if-kind-eq25.p, (known.after-if-kind-eq162.ambient, grind, grind, grind), grind,
-            links.node (forms.opening (grind)) (λ _ h. elim h [ ])))
+            runs.node (forms.opening (grind)) (λ _ h. elim h [ ])))
 
 pub parser-declaration-module-loop-p-preserved :
     needs.parser-declaration-module-loop-p-preserved-goal
 parser-declaration-module-loop-p-preserved known =
     let head = known.loop-p.invariant.3 in
     (grind, grind, grind with_elements, (head.0, head.1, head.2,
-        links.node (forms.append (links.project head.3) (grind) (links.checked (grind with_elements) (grind) (grind)) (grind))
+        runs.node (forms.append (links.project head.3) (grind) (links.checked (grind with_elements) (grind) (grind)) (grind))
             (λ g needed. elim needed [
               | inl previous ↦ rw previous head.3
               | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
