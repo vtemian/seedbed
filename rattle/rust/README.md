@@ -199,8 +199,15 @@ decisions for arbitrary continuations. After attributes and visibility,
 either a semicolon or an opening brace. Its two success theorems characterize
 these alternatives by offsets in the original token list. `HeaderStep`
 specifies the new cursor and emitted leaves, including the prefix consumed
-before a failure. The enclosing item loop and the projection from source
-bytes remain open.
+before a failure.
+
+[CompilerModule.antt](specs/CompilerModule.antt) reads the same prefix by
+stepping a tree cursor. With aligned input, `decision` proves that its
+required suffix test agrees in both directions with the indexed `Header`
+predicate used by Rattle. Instantiate it with token 83 for a semicolon
+or 80 for an opening brace. On either success, `consumed` proves that the
+resulting cursors are still aligned. The enclosing item loop and the
+projection from source bytes remain open.
 
 `make -C rattle/rust modules` uses the same tools as `delimiters`. It checks
 acceptance on module examples, compares token and top-level item spans on

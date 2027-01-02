@@ -2,6 +2,7 @@ pub mod Ascii
 pub mod CompilerCursor
 pub mod Conditions
 pub mod Cursor
+pub mod CompilerModule
 pub mod Delimiters
 pub mod Modules
 pub mod Tree

@@ -575,9 +575,13 @@ mod tests {
             };
             (p.module_header(), p)
         }
-        let (r, p) = header(b"mod x; mod y;");
+        let (r, mut p) = header(b"mod x; unsafe mod y { mod z; }");
         assert!(matches!(r, Ok(false)));
-        assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (3, 6, MOD_KW, 3));
+        assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (3, 6, UNSAFE_KW, 3));
+        assert!(matches!(p.module_header(), Ok(true)));
+        assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (7, 21, MOD_KW, 7));
+        assert!(matches!(p.module_header(), Ok(false)));
+        assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (10, 28, RBRACE, 10));
         let (r, p) = header(b"unsafe mod r#match { mod child; }");
         assert!(matches!(r, Ok(true)));
         assert_eq!((p.pos, p.end, p.kind(), p.nodes.len()), (4, 20, MOD_KW, 4));
