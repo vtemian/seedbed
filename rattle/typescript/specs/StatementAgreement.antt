@@ -25,13 +25,13 @@ use Rattle.seedbed_typescript.specs.StatementDispatch cap as dispatch
 
 pub rows : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Many ts.Statement v
 rows empty = schema.empty
-rows (append {k = k} xs _ h _) = schema.append (rows xs) ((kinds.statement 256 k).1 (inl h))
+rows (append {k = k} xs _ h _) = schema.append (rows xs) ((kinds.statement k).1 (inl h))
 
 pub test : {v : View} → Test v → One ts.Expression v
 test d = (d.0, d.1, (d.2.0, d.2.1, (kinds.expression d.2.0).1 (inl d.2.2), d.2.3))
 
 arm : {s : List ℕ} {v : View} → flow.Arm s v → One ts.Statement v
-arm d = (d.1, d.2, (d.3.0, d.3.1, (kinds.statement 256 d.3.0).1 (inl d.3.2), d.3.3))
+arm d = (d.1, d.2, (d.3.0, d.3.1, (kinds.statement d.3.0).1 (inl d.3.2), d.3.3))
 
 condition : {s : List ℕ} {k : ℕ} {v : View} → flow.Shape s k v → Layout k v
 unfolding join

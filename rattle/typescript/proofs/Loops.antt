@@ -5,8 +5,8 @@ use Rattle.seedbed_typescript.specs.VariableLoop 256 as boundary
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.LoopAction as action
-use Rattle.seedbed_typescript.specs.Loops as loop
-use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.Loops 256 as loop
+use Rattle.seedbed_typescript.specs.Statements 256 as rules
 use Rattle.seedbed_typescript.specs.StatementRules 256 as statements
 from Rattle.core.specs.Lemmas.Auto use with_elements
 

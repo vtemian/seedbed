@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌⊎◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 pub from Rattle.seedbed_typescript.specs.Fields use Direct, final-row, earlier
 from Rattle.seedbed_typescript.specs.Fields use join, single, direct-split
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.FlowFields use Shape, Arm, simple, choice, repeat
 from Rattle.seedbed_typescript.specs.BodyFields use Test
 

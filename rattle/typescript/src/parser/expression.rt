@@ -8,7 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.TokenEvidence as token_evidence };
 ghost { use Rattle.seedbed_typescript.specs.UnaryDecision as unary_decision };
-ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Statements 256 as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions 256 as expr };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };

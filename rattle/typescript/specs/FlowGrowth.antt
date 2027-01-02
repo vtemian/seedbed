@@ -5,8 +5,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use control, handler, required, block, condition, binding-variable
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
-from Rattle.seedbed_typescript.specs.StatementEntry use control as kind
-from Rattle.seedbed_typescript.specs.StatementForms use protected, handled
+from Rattle.seedbed_typescript.specs.StatementForms use control as kind, protected, handled
 from Rattle.seedbed_typescript.specs.StatementRules use Derive, plain, alternative, post-test, protected-body,
     caught, uncaught, no-finally, finalized
 from Rattle.seedbed_typescript.specs.ConditionRules use OptionalSemi, Catch, unbound, bound, CatchCalls
@@ -25,7 +24,7 @@ flow {r = Err _} _ _ = tt
 flow {cap} {m} {a} {b} {r = Ok _} (plain {q = q} {u} {x} header _ _ _ end) next = λ xs start pre.
     let test = next (condition q u (Ok tt)) (inl refl) in
     let body = next (required u x (Ok tt)) (inr refl) in
-    finish m (kind cap a.token.kind) x b start (compose (compose pre (skip a q header.0)) (compose test body)) end
+    finish m (kind a.token.kind) x b start (compose (compose pre (skip a q header.0)) (compose test body)) end
 flow {m = m} {a} {b} {r = Ok _} (alternative {q = q} {u} {x} {y} {z} header _ _ token _ end) next = λ xs start pre.
     let test = next (condition q u (Ok tt)) (inl refl) in
     let left = next (required u x (Ok tt)) (inr (inl refl)) in

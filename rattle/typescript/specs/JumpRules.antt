@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, 
 mod JumpRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.StatementForms use nameError
+pub from Rattle.seedbed_typescript.specs.StatementForms use jump, JumpKind
 from Rattle.seedbed_typescript.specs.TagError use Unfinished, thrown
 from RattleGenerated.Prelude use length, inl, inr
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, close, enter, mark
@@ -9,13 +10,6 @@ from Rattle.seedbed_typescript.specs.VariableRules cap use Variables as Declarat
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
 from Rattle.seedbed_typescript.specs.Goals use Goal, seq, variables
-
-abbrev pub jump : ℕ → ℕ
-jump k = cond (eqb k 83) 253 (cond (eqb k 88) 252
-  (cond (eqb k 107) 254 (cond (eqb k 111) 258 260)))
-
-abbrev pub JumpKind : ℕ → Type 0
-JumpKind k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111)
 
 abbrev pub JumpTail : Parser → Type 0
 JumpTail a = a.line ≡ false × ¬ (a.token.kind ≡ 27) × ¬ (a.token.kind ≡ 20) × ¬ (a.token.kind ≡ 1) × ¬ (a.token.kind ≡ 3)

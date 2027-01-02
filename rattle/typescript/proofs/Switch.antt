@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Err, Ok
 mod Switch {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
-use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.Statements 256 as rules
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 from Rattle.core.specs.Lemmas.Auto use with_elements

@@ -84,8 +84,8 @@ from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, Frame, enter
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Jsx 256 as jsx
 use Rattle.seedbed_typescript.specs.Prediction as predict
-use Rattle.seedbed_typescript.specs.Statements as forms
-use Rattle.seedbed_typescript.specs.Loops as loops
+use Rattle.seedbed_typescript.specs.Statements 256 as forms
+use Rattle.seedbed_typescript.specs.Loops 256 as loops
 use Rattle.seedbed_typescript.specs.Expressions 256 as expr
 use Rattle.seedbed_typescript.specs.Arrows 256 as arrows
 use Rattle.seedbed_typescript.specs.ArrowGuard 256 as guard

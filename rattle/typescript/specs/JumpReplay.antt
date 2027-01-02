@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.JumpRules use Payload, Jump, operand-error, unfinished, standalone, separator-error, jumped,
     JumpChild, VariableStatement, VariableList
 from Rattle.seedbed_typescript.specs.TagError use limit
-from Rattle.seedbed_typescript.specs.JumpRules 256 use jump as kind
+from Rattle.seedbed_typescript.specs.StatementForms use jump as kind
 from Rattle.seedbed_typescript.specs.Goals use jump, variable-statement
 from Rattle.seedbed_typescript.specs.Replay use Lift, identical
 from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence

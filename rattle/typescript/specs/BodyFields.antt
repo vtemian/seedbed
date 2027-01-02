@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.FileFields use Origin
 from Rattle.seedbed_typescript.specs.StatementRules cap use body, restricted-body
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use grouped
 from Rattle.seedbed_typescript.specs.ConditionRules cap use tested
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.ItemActions use sequence, nested
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil

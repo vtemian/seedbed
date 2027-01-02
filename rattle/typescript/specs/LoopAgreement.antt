@@ -35,12 +35,12 @@ expr k h = (kinds.expression k).1 (inl h)
 classic : {s : List ℕ} {i start stop : ℕ} {a b c d : View} →
     Classic s i start stop a b c d → Layout 249 (Children a b c d)
 classic h = schema.for-statement (optional expr h.9) (optional expr h.10) (optional init h.8)
-    (item (λ k e. (kinds.statement 256 k).1 (inl e)) h.12)
+    (item (λ k e. (kinds.statement k).1 (inl e)) h.12)
 
 each : {s : List ℕ} {i k start stop : ℕ} {a b c d : View} →
     Each s i k start stop a b c d → Layout k (Children a b c d)
 each {a = a} {b} {c} {d} h =
-    let body : One ts.Statement d = item (λ k e. (kinds.statement 256 k).1 (inl e)) h.22 in
+    let body : One ts.Statement d = item (λ k e. (kinds.statement k).1 (inl e)) h.22 in
     elim h.16 [
       | inl form ↦
           let eq : Children a b c d ≡ join b (join c d) = grind only (form.2, left (join b (join c d))) in

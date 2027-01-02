@@ -20,7 +20,7 @@ ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test 
 ghost { use Rattle.seedbed_typescript.specs.StatementStart as statement_start };
 ghost { use Rattle.seedbed_typescript.specs.StatementResult as statement_result };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
-ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Statements 256 as forms };
 ghost { use Rattle.seedbed_typescript.specs.StatementRules as control_rules };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };

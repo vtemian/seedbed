@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, enter
 from Rattle.seedbed_typescript.specs.Fields use closed
 from Rattle.seedbed_typescript.specs.Roots use Expression
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 from Rattle.seedbed_typescript.specs.ExpressionRules use Sequence, first, pair, done
 from Rattle.seedbed_typescript.specs.VariableRules use Variables, empty, stopped, last as final
 from Rattle.seedbed_typescript.specs.StatementForms use expression, required

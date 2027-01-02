@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, inl, inr,
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
-from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.StatementForms use Statement
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.CompilerFields as compiler
 use Rattle.seedbed_typescript.specs.StatementAgreement as schema
@@ -215,7 +215,7 @@ pub classify : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Classi
 classify rows k _ _ _ path =
     let roles = follow rows path in
     let layout = cover roles.1 roles.2 roles.4 in
-    (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3,
+    (roles, layout, (kinds.statement k).1 (inl roles.2), schema.prove roles.1 layout roles.3,
         λ ok. expression roles.1 (rw ok at (roles.4.3 (inl ok))),
         λ kind. payload roles.1 kind (roles.4.6 (grind only (kind))).7,
         λ h. variables.list roles.1 (roles.4.11 h).7, containers.prove roles.1 roles.4,
