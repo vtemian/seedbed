@@ -1,0 +1,147 @@
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-NodeList as Ids, error-ParseError as Error, InvalidSyntax
+from Rattle.seedbed_python.specs.Ast use Node
+from Rattle.seedbed_python.specs.AstMeaning use Means
+from Rattle.seedbed_python.specs.ArenaRead use available
+from Rattle.seedbed_python.specs.ArenaInversion use Paired, suffix
+from Rattle.seedbed_python.specs.TreeViews use item_at
+from Rattle.seedbed_python.specs.CheckResult use Out
+from Rattle.seedbed_python.specs.TokenScan use Verdict
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, Result, Ok, Err, true, false, cond, ℕ, refl, length, ◌≡◌, ◌≤◌, ◌+◌, ◌||◌
+from native.List use get_elem?, get_elem?-eq-get_or, drop, drop_of_length-le, lengths, elements
+from std.List use [], ◌∷◌, any
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub Step : Type 0
+Step = Result Bool Error
+
+abbrev pub resume : Out → Step
+resume (Ok _) = Ok true
+resume (Err e) = Err e
+
+abbrev pub next : Step → Out → Out
+next (Ok more) rest = cond more rest (Ok tt)
+next (Err e) _ = Err e
+
+mod _ {A : Type 0} (visit : A → Step) where
+  unfoldable pub scan : List A → Out
+  scan [] = Ok tt
+  scan (x ∷ xs) = next (visit x) (scan xs)
+
+mod _ (a : Tree) (l : Ids) where
+  abbrev pub ids : List Id
+  ids = available a l
+
+  pub lookup : (i : ℕ) → get_elem? ids i ≡ item_at a l i
+  lookup i = grind (lengths, elements, get_elem?-eq-get_or ids a.root,
+      get_elem?-eq-get_or a.lists a.root)
+
+  past : (i : ℕ) → item_at a l i ≡ None → length ids ≤ i
+  past i miss = grind (lookup i, miss, get_elem?-eq-get_or ids a.root)
+
+  mod _ (visit : Id → Step) where
+    abbrev pub run : ℕ → Out
+    run i = scan visit (drop i ids)
+
+    empty : (i : ℕ) → length ids ≤ i → run i ≡ Ok tt
+    unfolding scan
+    empty i bound = ap (scan visit) (drop_of_length-le ids bound)
+
+    step : (i : ℕ) (x : Id) → item_at a l i ≡ Some x →
+        run i ≡ next (visit x) (run (i + 1))
+    unfolding scan
+    step i x hit = ap (scan visit) (drop_next ids i (lookup i ∙ hit))
+
+    mod _ (start : ℕ) where
+      abbrev pub Walk : ℕ → Bool → Type 0
+      Walk i more = run start ≡ cond more (run i) (Ok tt)
+
+      pub begin : Walk start true
+      begin = refl
+
+      mod _ (i : ℕ) (h : Walk i true) where
+        pub done : l.len ≤ i → Ok tt ≡ run start
+        done end = sym (h ∙ empty i (grind (end, lengths)))
+
+        pub missing : item_at a l i ≡ None → Walk i false
+        missing miss = h ∙ empty i (past i miss)
+
+        pub skip : item_at a l i ≡ None → Walk (i + 1) true
+        skip miss = missing miss ∙ sym (empty (i + 1) (grind only (past i miss)))
+
+        mod _ (x : Id) (hit : item_at a l i ≡ Some x) where
+          pub advance : (more : Bool) → visit x ≡ Ok more → Walk (i + 1) more
+          advance more ok = h ∙ step i x hit ∙ ap (λ r. next r (run (i + 1))) ok
+
+          pub failed : (e : Error) → visit x ≡ Err e → Err e ≡ run start
+          failed e bad = sym (h ∙ step i x hit ∙ ap (λ r. next r (run (i + 1))) bad)
+
+abbrev pub Outcome : Bool → Out → Type 0
+Outcome bad (Ok _) = bad ≡ false
+Outcome bad (Err (InvalidSyntax _)) = bad ≡ true
+Outcome _ (Err _) = ⊥
+
+pub verdict : (bad : Bool) (out : Out) → Outcome bad out → Verdict (bad ≡ true) out
+verdict bad (Ok tt) h =
+    (((λ _ issue. absurd (grind only (h, issue)), λ _. refl), tt), λ _ err. absurd (grind only err))
+verdict bad (Err (InvalidSyntax _)) h =
+    (((λ ok. absurd (grind only ok), λ clean. absurd (clean h)), tt), λ _ _. h)
+verdict _ (Err _) h = absurd h
+
+abbrev pub Response : Bool → Bool → Step → Type 0
+Response false _ step = step ≡ Ok false
+Response true bad (Ok more) = (more ≡ true) × (bad ≡ false)
+Response true bad (Err e) = Outcome bad (Err e)
+
+pub continued : (bad : Bool) (out : Out) → Outcome bad out → Response true bad (resume out)
+continued bad (Ok _) h = (refl, h)
+continued bad (Err _) h = h
+
+unfoldable pub take_while : (Node → Bool) → List Node → List Node
+take_while keep [] = []
+take_while keep (v ∷ vs) = cond (keep v) (v ∷ take_while keep vs) []
+
+whole : (vs : List Node) → take_while (λ _. true) vs ≡ vs
+unfolding take_while
+whole [] = refl
+whole (v ∷ vs) = ap (λ rest. v ∷ rest) (whole vs)
+
+combine : (keep bad : Bool) (step : Step) → Response keep bad step →
+    (later : Bool) (out : Out) → Outcome later out →
+    Outcome (cond keep (bad || later) false) (next step out)
+combine false _ step stop _ out _ = subst (λ q. Outcome false (next q out)) (sym stop) refl
+combine true bad (Ok more) h later out tail =
+    subst (λ b. Outcome (bad || later) (next (Ok b) out)) (sym h.0)
+      (subst (λ b. Outcome (b || later) out) (sym h.1) tail)
+combine true bad (Err (InvalidSyntax _)) h later _ _ = grind only h
+combine true _ (Err _) h _ _ _ = absurd h
+
+mod _ (a : Tree) where
+  pub ordered : (visit : Id → Step) (keep bad : Node → Bool) →
+      ((x : Id) (v : Node) → Means a x v → Response (keep v) (bad v) (visit x)) →
+      (xs : List Id) (vs : List Node) → Paired a xs vs →
+      Outcome (any (take_while keep vs) bad) (scan visit xs)
+  unfolding Paired scan take_while any
+  ordered _ _ _ _ [] [] _ = refl
+  ordered _ _ _ _ [] (_ ∷ _) h = absurd h
+  ordered _ _ _ _ (_ ∷ _) [] h = absurd h
+  ordered visit keep bad point (x ∷ xs) (v ∷ vs) h =
+      let tail = ordered visit keep bad point xs vs h.1 in
+      let later = any (take_while keep vs) bad in
+      let eq : any (take_while keep (v ∷ vs)) bad ≡ cond (keep v) (bad v || later) false = grind in
+      subst (λ b. Outcome b (scan visit (x ∷ xs))) (sym eq)
+        (combine (keep v) (bad v) (visit x) (point x v h.0) later (scan visit xs) tail)
+
+  pub all_at : (check : Id → Out) (bad : Node → Bool) →
+      ((x : Id) (v : Node) → Means a x v → Outcome (bad v) (check x)) →
+      (l : Ids) (vs : List Node) → Paired a (available a l) vs → (i : ℕ) →
+      Outcome (any (drop i vs) bad) (run a l (λ x. resume (check x)) i)
+  all_at check bad point l vs paired i =
+      let xs = available a l in
+      let visit : Id → Step = λ x. resume (check x) in
+      let all = ordered visit (λ _. true) bad
+          (λ x v p. continued (bad v) (check x) (point x v p))
+          (drop i xs) (drop i vs) (suffix a i xs vs paired) in
+      subst (λ rest. Outcome (any rest bad) (run a l visit i)) (whole (drop i vs)) all
