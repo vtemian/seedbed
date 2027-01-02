@@ -260,6 +260,7 @@ run_cmd do
     for dep in ← collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
+  let mut checked : NameSet := {}
   for (fn, spec, specModule, proofModule, witness) in [
       (``input.read_scalar, ``Spec.CSS.readScalar, `Spec.CSS.Input, `Proofs.CSS.Read, ``coverage.read_scalar),
       (``identifier.starts_identifier, ``Spec.CSS.startsIdentifier, `Spec.CSS.Identifier,
@@ -304,6 +305,18 @@ run_cmd do
         `Spec.CSS.Selector.Subject, `Proofs.CSS.Selector.Subject, ``coverage.pseudo_step),
       (``selectors.read.read_pseudo, ``Spec.CSS.Selector.readPseudo,
         `Spec.CSS.Selector.Read, `Proofs.CSS.Selector.Read, ``coverage.read_pseudo),
+      (``selectors.argument.argument_step, ``Spec.CSS.Selector.argumentStep,
+        `Spec.CSS.Selector.Argument, `Proofs.CSS.Selector.Argument, ``coverage.argument_step),
+      (``selectors.argument.argument_complete, ``Spec.CSS.Selector.argumentComplete,
+        `Spec.CSS.Selector.Argument, `Proofs.CSS.Selector.Argument, ``coverage.argument_complete),
+      (``selectors.n_term.n_term, ``Spec.CSS.Selector.nTerm,
+        `Spec.CSS.Selector.NTerm, `Proofs.CSS.Selector.NTerm, ``coverage.n_term),
+      (``selectors.anb_token.anb_token, ``Spec.CSS.Selector.anbToken,
+        `Spec.CSS.Selector.AnbToken, `Proofs.CSS.Selector.AnbToken, ``coverage.anb_token),
+      (``selectors.anb.anb_step, ``Spec.CSS.Selector.anbStep,
+        `Spec.CSS.Selector.Anb, `Proofs.CSS.Selector.Anb, ``coverage.anb_step),
+      (``selectors.anb.anb_complete, ``Spec.CSS.Selector.anbComplete,
+        `Spec.CSS.Selector.Anb, `Proofs.CSS.Selector.Anb, ``coverage.anb_complete),
       (``url.unquoted_url, ``Spec.CSS.unquotedUrl, `Spec.CSS.Url,
         `Proofs.CSS.Url, ``coverage.unquoted_url),
       (``ident.ident_like, ``Spec.CSS.identLike, `Spec.CSS.Ident, `Proofs.CSS.Ident, ``coverage.ident_like),
@@ -342,6 +355,12 @@ run_cmd do
     unless w.type.consumeMData.eqv p.type.consumeMData && w.value.consumeMData.isConstOf proof do
       throwError "Incorrect witness for {proof}"
     checkProof witness
+    if checked.contains witness then
+      throwError "Duplicate coverage witness {witness}"
+    checked := checked.insert witness
+  for (decl, _) in env.constants.map₂.toList do
+    if decl.getPrefix == `seedbed_css.coverage && !checked.contains decl then
+      throwError "Unregistered coverage witness {decl}"
   for decl in [``Spec.CSS.readScalar_progress, ``Spec.CSS.peek_zero, ``Spec.CSS.startsIdentifier_live,
       ``Spec.CSS.readEscaped_progress, ``Spec.CSS.runPoint_progress, ``run.run_end_longest,
       ``Spec.CSS.fallbackToken_advances, ``Spec.CSS.fallbackToken_eof,
@@ -360,6 +379,8 @@ run_cmd do
       ``Spec.CSS.Selector.advanceSelector_origin, ``Spec.CSS.Selector.advanceSelector_unknown,
       ``Spec.CSS.Selector.pseudoStep_realOnly,
       ``Spec.CSS.Selector.readPseudo_nested, ``Spec.CSS.Selector.readPseudo_error,
+      ``Spec.CSS.Selector.reservedName_iff, ``Spec.CSS.Selector.invalid_absorbs,
+      ``Spec.CSS.Selector.digitTail_step, ``Spec.CSS.Selector.nTerm_eq, ``Spec.CSS.Selector.anb_filter_iff,
       ``Spec.CSS.urlTail_close, ``Spec.CSS.urlTail_eof, ``Spec.CSS.urlTail_bad, ``Spec.CSS.urlTail_bounds,
       ``Spec.CSS.urlSpaces_exact, ``Spec.CSS.urlForm_advances, ``Spec.CSS.identLike_advances,
       ``Spec.CSS.scan_advances, ``Spec.CSS.scan_eof_iff, ``Spec.CSS.tokenization_unique, ``scan.scan_outcome,
