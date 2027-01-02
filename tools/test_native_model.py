@@ -1084,6 +1084,13 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(goal_body(name, original_proof), body)
             self.assertTrue(goal_body(f"{function}-returns-clause-model").strip())
 
+        for function in ("visit_pattern", "visit_kind", "visit_marked"):
+            name = f"{function}-returns-clause-visited"
+            self.assertEqual(goal_body(name, original_proof), goal_body(name))
+            self.assertTrue(goal_body(f"{function}-returns-clause-model").strip())
+        self.assertIn("mark_children.both", goal_body("visit_pattern-returns-clause-visited"))
+        self.assertEqual(3, source.count("ensures visited {"))
+
         for function, walk, module, advance, call, slot in (
             ("check_complex_keys", "keys", "arena_scan", "advance", "check_complex_value", 0),
             ("mark_list", "marks", "node_marks", "step", "mark", 1),

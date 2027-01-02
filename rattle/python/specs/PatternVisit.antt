@@ -1,0 +1,107 @@
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Ast as ast
+use Rattle.seedbed_python.specs.ArenaScan as scan
+use Rattle.seedbed_python.specs.MarkChildren as children
+use Rattle.seedbed_python.specs.PatternNumber as number
+use Rattle.seedbed_python.specs.PatternKeys as keys
+from Rattle.seedbed_python.types use
+    tree-Tree as Tree, tree-NodeId as Id, tree-Node as Raw, tree-Pattern as Pattern, tree-NodeKind as Kind
+from Rattle.seedbed_python.types use text-TextRange as Span
+from Rattle.seedbed_python.specs.ArenaRead use available, child, map, many
+from Rattle.seedbed_python.specs.Ast use Node, elements
+from Rattle.seedbed_python.specs.AstMeaning use Means, decode
+from Rattle.seedbed_python.specs.ArenaInversion use node, bound, mapped, listing
+from Rattle.seedbed_python.specs.RuleAgreement use Projects
+from Rattle.seedbed_python.specs.TokenScan use Verdict
+from Rattle.seedbed_python.specs.NodeMarks use Adds, optional
+from Rattle.seedbed_python.specs.CheckResult use Out
+from RattleGenerated.Prelude use Bool, List, Option, Some, None, Ok, ℕ, refl, false, true, ◌≡◌
+from std.List use [], ◌∷◌, any
+from std.Path use subst, sym
+from native.List use get_elem?
+
+mod _ (a : Tree) where
+  abbrev pub patterns : Pattern → List Id
+  patterns (rt.tree-Pattern.MatchMapping _ ps _) = available a ps
+  patterns (rt.tree-Pattern.MatchClass _ ps _ kw) = children.branches a ps kw
+  patterns (rt.tree-Pattern.MatchSequence ps) = available a ps
+  patterns (rt.tree-Pattern.MatchOr ps) = available a ps
+  patterns (rt.tree-Pattern.MatchAs x _) = optional x
+  patterns _ = []
+
+  abbrev pub child_ids : Kind → List Id
+  child_ids (rt.Mod m) = children.module_ids a m
+  child_ids (rt.tree-NodeKind.Stmt st) = children.statement a st
+  child_ids (rt.tree-NodeKind.MatchCase c) = children.arm a c
+  child_ids (rt.tree-NodeKind.ExceptHandler ex) = children.handler a ex
+  child_ids (rt.tree-NodeKind.Pattern p) = patterns p
+  child_ids _ = []
+
+  abbrev pub next : Option Raw → List Id
+  next (Some n) = child_ids n.kind
+  next None = []
+
+  abbrev pub kids : ℕ → List Id
+  kids i = next (get_elem? a.nodes i)
+
+mod _ (s : List ℕ) (a : Tree) where
+  abbrev pub pattern : Pattern → Out
+  pattern (rt.tree-Pattern.MatchValue x) = number.result s a x
+  pattern (rt.tree-Pattern.MatchMapping ks _ _) = keys.result s a ks
+  pattern _ = Ok tt
+
+  abbrev pub check : Kind → Out
+  check (rt.tree-NodeKind.Pattern p) = pattern p
+  check _ = Ok tt
+
+  abbrev pub inspect : Option Raw → Out
+  inspect (Some n) = check n.kind
+  inspect None = Ok tt
+
+  abbrev pub result : ℕ → Out
+  result i = inspect (get_elem? a.nodes i)
+
+  abbrev pub Visited : ℕ → List Bool → List Bool → Out → Type 0
+  Visited i xs ys out = Adds xs ys (kids a i) × (out ≡ result i)
+
+abbrev raw : Span → Kind → Raw
+raw r k = record { range = r; kind = k }
+
+mod _ (s : List ℕ) where
+  abbrev pub bad : Node → Bool
+  bad (ast.matchValue v _) = number.sum_bad s v
+  bad (ast.matchMapping ks _ _ _) = any (elements ks) (number.sum_bad s)
+  bad _ = false
+
+  abbrev pub expected : Node → Out
+  expected (ast.matchValue v _) = number.expected s v
+  expected (ast.matchMapping ks _ _ _) = scan.scan (keys.inspect s) (elements ks)
+  expected _ = Ok tt
+
+  abbrev pub Report : Out → Node → Type 0
+  Report out v = (out ≡ expected v) × Verdict (bad v ≡ true) out
+
+  mod _ (a : Tree) where
+    decoded : (r : Span) (k : Kind) (v : Node) → Projects (decode (raw r k)) a v →
+        Report (check s a k) v
+    decoded r (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchValue x)) v h =
+        let p = mapped a (child x) (λ u. ast.matchValue u r) v h in
+        subst (Report (number.result s a x)) (sym p.2)
+          (number.correct s a x p.0 p.1, number.complete s a x p.0 p.1)
+    decoded r (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchMapping ks ps rest)) v h =
+        let f : ast.Ast ast.many → ast.Ast ast.many → Node = λ xs ys. ast.matchMapping xs ys rest r in
+        let p = bound a (map ast.children (many ks)) (λ xs. map (f xs) (map ast.children (many ps))) v h in
+        let q = mapped a (map ast.children (many ps)) (f p.0) v p.2 in
+        let seen = (listing a ks p.0).0 p.1 in
+        subst (Report (keys.result s a ks)) (sym q.2)
+          (keys.exact_at s a ks p.0 seen 0, keys.complete s a ks p.0 seen)
+    decoded _ _ _ h = grind only h.1
+
+    pub correct : (x : Id) (v : Node) → Means a x v → Report (result s a x.field-0) v
+    correct x v h =
+        let p = node a x v h in
+        subst (λ n. Report (inspect s a n) v) (sym p.1) (decoded p.0.range p.0.kind v p.2)
+
+    pub visited : (x : Id) (v : Node) → Means a x v → (xs ys : List Bool) (out : Out) →
+        Visited s a x.field-0 xs ys out → Adds xs ys (kids a x.field-0) × Report out v
+    visited x v h xs ys out step = (step.0, subst (λ o. Report o v) (sym step.1) (correct x v h))

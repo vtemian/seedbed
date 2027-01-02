@@ -48,6 +48,7 @@ ghost { use Rattle.seedbed_python.specs.NodeMarks as node_marks };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.PatternKeys as pattern_keys };
 ghost { use Rattle.seedbed_python.specs.PatternNumber as pattern_number };
+ghost { use Rattle.seedbed_python.specs.PatternVisit as visit };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.TreeViews as tree_views };
 ghost { use Rattle.seedbed_python.specs.UnicodeEdges as unicode_edges };
@@ -1874,6 +1875,10 @@ fn visit_pattern(
 ) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures visited {
+        node_marks.Adds marks.old marks.new (visit.patterns arena.now pattern.now) ×
+        (result ≡ visit.pattern source.now arena.now pattern.now)
+    }
 {
     match pattern {
         Pattern::MatchValue { value } => check_complex_value(source, arena, *value),
@@ -1911,6 +1916,10 @@ fn visit_kind(
 ) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures visited {
+        node_marks.Adds marks.old marks.new (visit.child_ids arena.now kind.now) ×
+        (result ≡ visit.check source.now arena.now kind.now)
+    }
 {
     match kind {
         NodeKind::Mod(module) => mark_module(arena, marks, module),
@@ -1940,6 +1949,7 @@ fn visit_marked(
 ) -> Result<(), ParseError>
     ensures keeps { reach.Keeps marks.old marks.new }
     ensures refusal { check_result.SyntaxOnly result }
+    ensures visited { visit.Visited source.now arena.now index marks.old marks.new result }
 {
     match kind_at_index(arena, index) {
         Some(kind) => visit_kind(source, arena, marks, kind),
