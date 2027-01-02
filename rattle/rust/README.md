@@ -125,6 +125,22 @@ diagnostic returns and assume adequate machine stack and heap. Deep recursion
 can exhaust the native stack. The comparison with rustc 1.96.0 tests Rust 2024
 examples. Full grammar equivalence remains open.
 
+## Token consumption
+
+[Cursor.antt](specs/Cursor.antt) specifies parser operations on a flat token
+stream. As in rustc's [lookahead](https://github.com/rust-lang/rust/blob/ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96/compiler/rustc_parse/src/parser/mod.rs#L1135-L1165),
+distance zero reads the current token and a look beyond the stream returns
+EOF. The specification adds the distance using natural numbers, even when
+that sum would overflow a machine word.
+
+The Rattle contracts check the exact new parser state after consuming a
+token, including the emitted leaf and its byte range. EOF emits a leaf
+without moving the index. An optional mismatch leaves the state unchanged.
+For a required token or identifier, the contracts characterize success
+in both directions and give the diagnostic and unchanged state on failure.
+These operations start with Rattle's token list. Flattening rustc's tree
+cursor and its recovery machinery remain outside this correspondence.
+
 ## Token trees
 
 [Delimiters.antt](specs/Delimiters.antt) specifies the successful delimiter

@@ -1,0 +1,43 @@
+from Rattle.seedbed_rust.types use
+    parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic, literal-Token as Token
+from RattleGenerated.Prelude use
+    ℕ, Bool, true, false, ⊤, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌||◌
+from Prim.Native.Nat use ◌+◌
+from native.List use get_or
+
+abbrev pub peek : Parser → ℕ → Token
+peek p distance =
+    let size = length p.source.now in
+    get_or p.tokens (p.pos + distance)
+        record { kind = 1; start = size; end = size; code = 0; offset = 0 }
+
+abbrev pub mark : Parser → Mark
+mark p = record { start = (peek p 0).start; first = length p.nodes }
+
+abbrev pub finish : Mark → ℕ → Parser → Parser
+finish m kind p =
+    record p { nodes = p.nodes ++
+        [ record { kind = kind; start = m.start; end = p.end; first = m.first } ] }
+
+abbrev pub advance : Parser → Parser
+advance p =
+    let t = peek p 0 in
+    let next = cond (eqb t.kind 1) p.pos (p.pos + 1) in
+    finish (mark p) t.kind (record p { pos = next; end = t.end })
+
+abbrev pub issue : Parser → ℕ → Diagnostic
+issue p code = record { code = code; offset = (peek p 0).start }
+
+abbrev pub Optional : ℕ → Parser → Parser → Bool → Type 0
+Optional kind p q hit =
+    hit ≡ eqb (peek p 0).kind kind × q ≡ cond hit (advance p) p
+
+abbrev pub identifier : ℕ → Bool
+identifier k = eqb k 9 || eqb k 10
+
+abbrev pub Required : Bool → ℕ → Parser → Parser → Result ⊤ Diagnostic → Type 0
+Required hit code p q result =
+    elim result [
+      | Ok _ ↦ hit ≡ true × q ≡ advance p
+      | Err e ↦ hit ≡ false × q ≡ p × e ≡ issue p code
+    ]

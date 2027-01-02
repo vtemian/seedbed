@@ -6,6 +6,7 @@ use crate::{Token, tokenize};
 
 ghost { use Rattle.seedbed_rust.specs.Tokens as stream };
 ghost { use Rattle.seedbed_rust.specs.Tree as tree };
+ghost { use Rattle.seedbed_rust.specs.Cursor as cursor };
 
 mod block;
 mod expr;
@@ -52,6 +53,7 @@ struct Parser<'a> {
 #[total]
 fn name(k: usize) -> bool
     ensures { stream.NameDecision k result }
+    ensures classification { result ≡ cursor.identifier k }
 {
     matches!(k, IDENT | RAW_IDENT)
 }
@@ -96,16 +98,24 @@ fn allowed_item(scope: usize, kind: usize) -> bool
 
 impl<'a> Parser<'a> {
     #[total]
-    fn token(&self) -> Token {
+    fn token(&self) -> Token
+        ensures { result ≡ cursor.peek self.now 0 }
+    {
         if self.pos < self.tokens.len() { self.tokens[self.pos] }
         else { Token::new(END_OF_FILE, self.source.len(), self.source.len()) }
     }
 
     #[total]
-    fn kind(&self) -> usize { self.token().kind }
+    fn kind(&self) -> usize
+        ensures { result ≡ (cursor.peek self.now 0).kind }
+    {
+        self.token().kind
+    }
 
     #[total]
-    fn look(&self, n: usize) -> usize {
+    fn look(&self, n: usize) -> usize
+        ensures { result ≡ (cursor.peek self.now n).kind }
+    {
         if self.pos < self.tokens.len() && n < self.tokens.len() - self.pos {
             self.tokens[self.pos + n].kind
         } else { END_OF_FILE }
@@ -119,7 +129,9 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn error(&self, code: usize) -> Diagnostic {
+    fn error(&self, code: usize) -> Diagnostic
+        ensures { result ≡ cursor.issue self.now code }
+    {
         Diagnostic { code, offset: self.token().start }
     }
 
@@ -143,13 +155,16 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn mark(&self) -> Mark {
+    fn mark(&self) -> Mark
+        ensures { result ≡ cursor.mark self.now }
+    {
         Mark { start: self.token().start, first: self.nodes.len() }
     }
 
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
         ensures { self.new.frame ≡ self.old.frame }
+        ensures transition { self.new ≡ cursor.finish mark kind self.old }
         ensures root { (tree.last self.new.nodes).kind ≡ kind }
         ensures cursor {
             self.new.pos ≡ self.old.pos × self.new.tokens ≡ self.old.tokens × self.new.end ≡ self.old.end
@@ -161,6 +176,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn bump(&mut self)
         ensures { self.new.frame ≡ self.old.frame }
+        ensures transition { self.new ≡ cursor.advance self.old }
     {
         let t = self.token();
         let mark = self.mark();
@@ -172,6 +188,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn eat(&mut self, kind: usize) -> bool
         ensures { self.new.frame ≡ self.old.frame }
+        ensures transition { cursor.Optional kind self.old self.new result }
         ensures miss { result ≡ false → self.new ≡ self.old }
     {
         if self.kind() != kind { return false; }
@@ -182,6 +199,10 @@ impl<'a> Parser<'a> {
     #[total]
     fn need(&mut self, kind: usize) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
+        ensures transition {
+            cursor.Required (eqb (cursor.peek self.old 0).kind kind) 7 self.old self.new result
+        }
+        ensures decision { (result ≡ Ok tt) ↔ (cursor.peek self.old 0).kind ≡ kind }
     {
         if self.eat(kind) { Ok(()) } else { Err(self.error(7)) }
     }
@@ -189,6 +210,10 @@ impl<'a> Parser<'a> {
     #[total]
     fn ident(&mut self) -> Step
         ensures { result ≡ Ok tt → self.new.frame ≡ self.old.frame }
+        ensures transition {
+            cursor.Required (cursor.identifier (cursor.peek self.old 0).kind) 8 self.old self.new result
+        }
+        ensures decision { (result ≡ Ok tt) ↔ cursor.identifier (cursor.peek self.old 0).kind ≡ true }
     {
         if !name(self.kind()) { return Err(self.error(8)); }
         self.bump();
@@ -438,6 +463,32 @@ mod tests {
         assert!(parse(b"m!{[x}").is_err());
         assert!(parse(b"m!{()}]").is_err());
         assert!(parse(b"m!{[]").is_err());
+    }
+
+    #[test]
+    fn terminal_transitions() {
+        let source = b" r#mod /* gap */ ;";
+        let Ok(tokens) = significant(source) else { assert!(false); return; };
+        let mut p = Parser {
+            source, tokens, pos: 0, end: 0,
+            frame: Frame { end: 0, phase: 0 }, nodes: Vec::new(),
+        };
+        assert_eq!((p.kind(), p.look(0), p.look(1)), (RAW_IDENT, RAW_IDENT, SEMI));
+        assert_eq!((p.look(2), p.look(usize::MAX)), (END_OF_FILE, END_OF_FILE));
+        assert!(!p.eat(MOD_KW));
+        assert!(matches!(p.need(MOD_KW), Err(Diagnostic { code: 7, offset: 1 })));
+        assert_eq!((p.pos, p.end, p.nodes.len()), (0, 0, 0));
+        assert!(p.ident().is_ok());
+        assert_eq!((p.pos, p.end, p.nodes.len()), (1, 6, 1));
+        let n = p.nodes[0];
+        assert_eq!((n.kind, n.start, n.end, n.first), (RAW_IDENT, 1, 6, 0));
+        assert!(matches!(p.ident(), Err(Diagnostic { code: 8, offset: 17 })));
+        assert_eq!((p.pos, p.end, p.nodes.len()), (1, 6, 1));
+        assert!(p.need(SEMI).is_ok());
+        assert!(p.eat(END_OF_FILE));
+        let eof = p.nodes[2];
+        assert_eq!((p.pos, p.end, p.nodes.len()), (2, 18, 3));
+        assert_eq!((eof.kind, eof.start, eof.end, eof.first), (END_OF_FILE, 18, 18, 2));
     }
 
     #[test]
